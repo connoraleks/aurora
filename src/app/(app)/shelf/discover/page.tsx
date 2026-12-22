@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { LibraryTabs } from "@/components/library-tabs";
+import { AddBookButton, LibraryTabs } from "@/components/library-tabs";
 import { FeaturedRow, SuggestionRowView } from "@/components/suggestion-card";
 import { Popover } from "@/components/ui/popover";
 import { ButtonLink } from "@/components/ui/button";
@@ -269,7 +269,10 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/shelf/d
   const filters: DiscoverFilters = { genre: g, length: l };
   return (
     <>
-      <LibraryTabs active="discover" />
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <LibraryTabs active="discover" flush />
+        <AddBookButton />
+      </div>
       <PageHeader eyebrow="Library" title="Find your next read" />
       <Suspense fallback={<div className="mb-8 h-9" />}>
         <Toolbar filters={filters} />

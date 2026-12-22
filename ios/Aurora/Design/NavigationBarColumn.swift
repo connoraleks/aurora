@@ -33,7 +33,7 @@ enum NavigationBarColumn {
         guard bar.upperBound - bar.lowerBound > 0, column.upperBound > column.lowerBound else { return nil }
         var right = column.upperBound
         if case .book(let crease) = posture, crease.minX > column.lowerBound, crease.maxX < column.upperBound {
-            // A full-width page (Library) runs across the crease; its box stays in the left pane.
+            // A full-width page runs across the crease; its box stays in the left pane.
             right = crease.minX - CreaseGutter.margin
         }
         let left = column.lowerBound - bar.lowerBound

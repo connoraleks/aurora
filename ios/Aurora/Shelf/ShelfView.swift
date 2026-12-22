@@ -12,11 +12,11 @@ struct ShelfView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(SessionLog.self) private var sessions
 
-    /// How your whole Library is arranged on this phone: Arrange by, Stack series and the order
-    /// inside each shelf. It starts from the sort this phone used before Arrange by.
+    /// How your whole Library is arranged on this phone: Group by, Stack series and Sort by.
+    /// It starts from the sort this phone used before Group by.
     @AppStorage("library.arrange") private var arrangement: LibraryArrangement = .migrated()
     @AppStorage("shelf.layout") private var layout: BookcaseLayout = .covers
-    /// Custom shelves have their own sort, Custom order by default (drag covers to arrange).
+    /// Custom shelves have their own sort, My order by default (drag covers to arrange).
     @AppStorage("shelf.collectionSort") private var shelfSort: BookcaseSort = .custom
     /// Library sections folded shut on this phone (a JSON list of section ids).
     @AppStorage("library.collapsed") private var collapsedSections = "[]"
@@ -26,7 +26,12 @@ struct ShelfView: View {
     /// The Library's pushed screens, so a second tap on its rail tab can go back to the top.
     @State private var path = NavigationPath()
     @State private var arrangingShelves = false
-    /// Customize your page, open at Bookcase look (from the options menu).
+    /// The options sheet, and the tab it opens on: the one used last.
+    @State private var showsOptions = false
+    @State private var optionsTab: LibraryOptions.Tab = .filter
+    /// What the options were closed for: it opens once the sheet is away.
+    @State private var afterOptions: AfterOptions?
+    /// Customize your page, open at Bookcase look (from the options).
     @State private var showsBookcaseLook = false
     /// Select mode: books picked to move, shelve or remove together.
     @State private var selecting: Set<UUID>?
@@ -59,6 +64,8 @@ struct ShelfView: View {
     /// Goes up by one each time a tag link asks for the top of the Library.
     @State private var topJump = 0
     private static let topID = "library-top"
+    @FocusState private var searchFocused: Bool
+    /// The search box, in the shelf name's place.
     @State private var showsSearch = false
     @State private var discoverID = UUID()
     /// Books of your series that you don't have yet, for "+ Add" slots when arranging by series.
@@ -66,6 +73,8 @@ struct ShelfView: View {
     /// Arranged by genre: how many books are still being looked up (nil = not looking).
     @State private var findingGenres: Int?
     @Environment(DeepLinks.self) private var links
+
+    private enum AfterOptions { case bookcaseLook, select }
 
     enum LibraryMode: String, CaseIterable {
         case books = "My books"
@@ -122,7 +131,7 @@ struct ShelfView: View {
         return shelf.collections.first { Bookcase.shelfSectionId($0.id) == section.id }
     }
 
-    /// Whether dragging rearranges the books of a section: a custom shelf in Custom order, or
+    /// Whether dragging rearranges the books of a section: a custom shelf in My order, or
     /// your Library in your own order (its status and year sections, or a shelf's section).
     private func rearranges(_ section: Bookcase.Section<ShelfEntry>) -> Bool {
         if selectedShelf != nil { return shelfSort == .custom }
@@ -145,12 +154,13 @@ struct ShelfView: View {
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        Picker("Library", selection: $mode) {
-                            ForEach(LibraryMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        VStack(alignment: .leading, spacing: 8) {
+                            modeRow.beforeCrease()
+                            // Not while the first load or an empty Library has the page.
+                            if mode == .books, !shelf.entries.isEmpty || (!shelf.isLoading && !library.books.isEmpty) {
+                                ShelfDropRow(collections: shelf.collections) { shelfRow.beforeCrease() }
+                            }
                         }
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 480)
-                        .beforeCrease()
                         .id(Self.topID)
                         if mode == .discover {
                             DiscoverSection(api: api).id(discoverID).usageScreen("Discover")
@@ -161,35 +171,24 @@ struct ShelfView: View {
                         } else if shelf.entries.isEmpty && library.books.isEmpty {
                             emptyState
                         } else {
-                            header
                             if checkCount > 0 { checkBanner }
-                            let ofKind = Bookcase.filter(shelf.entries, kind: kindFilter)
-                            ShelfChips(
-                                total: ofKind.count,
-                                collections: shelf.collections,
-                                present: Set(ofKind.map(\.id)),
-                                selected: $selected,
-                                onNew: { newShelf = true },
-                                acceptsDrops: true,
-                                allLabel: kindFilter == .comics ? "All comics" : "All books",
-                                bleed: 20
-                            )
-                            // The row bleeds 20pt past its frame, so it then ends at the crease.
-                            .beforeCrease(margin: 20)
-                            if isFiltering { filterNote }
+                            if isFiltering {
+                                FilterNote(text: LibraryOptions.note(query: searchText, filter: filterName, shown: shownCount, total: openCount), clear: clearFilters)
+                            }
+                            if let d = selectedShelf?.description, !d.isEmpty {
+                                Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                            }
                             if isSearching {
                                 if sections.isEmpty {
-                                    EmptyNote("Nothing in your library matches.", detail: activeTag == nil ? "Try fewer words, or another status." : "Try fewer words, another status or another tag.")
+                                    EmptyNote("Nothing \(selectedShelf == nil ? "in your library" : "on this shelf") matches.",
+                                              detail: filterName == nil ? nil : "Try clearing the filter.")
                                     searchEverything
                                 }
                             } else if kindFilter != nil && selectedShelf == nil {
                                 if sections.isEmpty { EmptyNote("No \(kindFilter == .comics ? "comics" : "books") here yet.") }
-                            } else if let c = selectedShelf {
-                                if let d = c.description, !d.isEmpty {
-                                    Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
-                                }
+                            } else if selectedShelf != nil {
                                 if sections.isEmpty {
-                                    EmptyNote("No books on this shelf yet.", detail: "Hold a book and choose Add to shelf, or drag it onto this shelf’s pill.")
+                                    EmptyNote("No books on this shelf yet.", detail: "Hold a book and choose Add to shelf, or drag it to the shelf names that show up top.")
                                 }
                             } else if !untracked.isEmpty {
                                 notTracked
@@ -207,6 +206,8 @@ struct ShelfView: View {
                                                  dropOnStack: stacking ? addToStack(_:_:) : nil,
                                                  selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }),
                                                  sectionDrops: true,
+                                                 // One shelf has its name above, over its menu.
+                                                 titled: selectedShelf == nil,
                                                  folded: foldedSections,
                                                  shelfLook: ShelfLook(stored: shelfLookStored),
                                                  // Keepsakes stand in the whole Library, not in a search or one shelf.
@@ -216,14 +217,13 @@ struct ShelfView: View {
                                                  })
                         }
                     }
-                    // The filter box above ends where the books do, not at the Duo's side column.
-                    .navigationBarFollowsColumn()
                     .padding(.horizontal, 20)
                     .padding(.bottom, 32)
                     .frame(maxWidth: 900)
                     .frame(maxWidth: .infinity)
                 }
                 .scrollContentBackground(.hidden)
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: topJump) { reader.scrollTo(Self.topID, anchor: .top) }
             }
             .watchesBookDrags(bookActions)
@@ -235,19 +235,12 @@ struct ShelfView: View {
             }
             .animation(.snappy, value: selecting == nil)
             .ambientBackground()
-            .navigationTitle(mode == .discover ? "Library" : selecting.map { $0.isEmpty ? "Select books" : "\($0.count) selected" } ?? selectedShelf?.name ?? "Library")
+            .navigationTitle(mode == .discover ? "Library" : selecting.map { $0.isEmpty ? "Select books" : "\($0.count) selected" } ?? "Library")
             .wideTitleInline()
             .floatingNavigationBar()
             .toolbar { toolbar }
-            // Filters your own books, so only on My books: Discover has none to filter, and
-            // typing there did nothing (Sean, 2026-12-19). Searching for books is the Search tab.
-            .modifier(LibraryFilterBox(enabled: mode == .books, text: $searchText, isPresented: $showsSearch))
-            // The keyboard's Search key goes to Search when none of your books match.
-            .onSubmit(of: .search) {
-                if isSearching && sections.isEmpty { openSearch() }
-            }
             .onChange(of: mode) { _, new in
-                if new == .discover { showsSearch = false; searchText = "" }
+                if new == .discover { closeSearch() }
             }
             .refreshable {
                 if mode == .discover { discoverID = UUID() } else { await shelf.refresh() }
@@ -332,6 +325,17 @@ struct ShelfView: View {
                 selected = id
             }
         }
+        .sheet(isPresented: $showsOptions, onDismiss: finishOptions) {
+            LibraryOptionsSheet(
+                tab: $optionsTab,
+                filter: LibraryFilterOptions(status: $statusFilter, kind: kindBinding, tag: tagBinding, tags: shelf.tags.all),
+                view: LibraryViewOptions(layout: $layout,
+                                         arrangement: selectedShelf == nil ? $arrangement : nil,
+                                         sort: selectedShelf == nil ? nil : $shelfSort, ownOrder: true,
+                                         bookcaseLook: { afterOptions = .bookcaseLook },
+                                         selectBooks: shelf.entries.isEmpty || selecting != nil ? nil : { afterOptions = .select })
+            )
+        }
         .sheet(isPresented: $showsBookcaseLook) {
             // Saving writes the look this Library keeps on the phone (shelf.look), so it shows at once.
             CustomizePageSheet(api: api, startStep: .shelfLook)
@@ -344,7 +348,7 @@ struct ShelfView: View {
         }
         .sheet(item: $editingShelf) { c in
             ShelfNameSheet(
-                title: "Edit shelf",
+                title: "Rename shelf",
                 initialName: c.name,
                 initialDescription: c.description ?? "",
                 showsDescription: true,
@@ -353,11 +357,6 @@ struct ShelfView: View {
                 try await api.updateCollection(c.id, name: name, description: description)
                 await shelf.reloadCollections()
             }
-        }
-        .confirmationDialog("Delete “\(selectedShelf?.name ?? "")”?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete shelf", role: .destructive) { deleteSelected() }
-        } message: {
-            Text("Its books stay in your library.")
         }
         // Several at once: the MP3 parts of one audiobook (a single tap still picks one file).
         .fileImporter(isPresented: $showsImporter, allowedContentTypes: BookImporter.contentTypes, allowsMultipleSelection: true) { result in
@@ -396,26 +395,150 @@ struct ShelfView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var header: some View {
-        let read = shelf.finished.count
-        return HStack(alignment: .center, spacing: 10) {
-            Text("\(Bookcase.countLabel(shelf.entries.count)), \(read) read")
-                .font(.subheadline).foregroundStyle(Theme.inkMuted)
-            Spacer()
-            // On the Duo the toolbar's buttons stack in the side column above the tab rail and
-            // Search; Library's own two sit here instead, so the column never runs into the rail.
-            let onPage = LibraryToolbarPlan.pageItems(booksMode: mode == .books, column: usesSideColumn)
-            if selecting == nil {
-                if onPage.contains(.options) { optionsMenu(iconPill: true) }
-                if onPage.contains(.add) { addMenu(iconPill: true) }
+    // The Library's two rows, the same on every size: which list and +, then the open shelf's
+    // name (the way to the others), search and the options. On the Duo the toolbar's buttons
+    // stack in the side column above the tab rail, so Library's own sit on the page and never
+    // move there and back.
+
+    /// My books or Discover, and + for new ones.
+    private var modeRow: some View {
+        HStack(spacing: 12) {
+            Picker("Library", selection: $mode) {
+                ForEach(LibraryMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
-            if let username = shelf.username {
-                ShareLink(item: AppConfig.webURL.appending(path: "people/\(username)")) {
-                    Image(systemName: "square.and.arrow.up")
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 480)
+            .layoutPriority(1)
+            Spacer(minLength: 0)
+            addMenu
+        }
+    }
+
+    private var addMenu: some View {
+        Menu {
+            Button("Add a book", systemImage: "plus") { links.pending = .findBook }
+            Divider()
+            Button("Import a book, comic or audiobook", systemImage: "doc.badge.plus") { showsImporter = true }
+            Button("Read from a folder", systemImage: "folder") { showsFolders = true }
+        } label: {
+            Image(systemName: "plus")
+                .font(.body.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .foregroundStyle(.pagePrimaryInk)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(.pagePrimary))
+                .contentShape(Circle())
+        }
+        .accessibilityLabel("Add")
+        .disabled(isImporting || selecting != nil)
+        .opacity(selecting == nil ? 1 : 0.4)
+    }
+
+    /// The open shelf's name, search and options. Search opens in the name's place, so the row
+    /// stays one row.
+    private var shelfRow: some View {
+        HStack(spacing: 8) {
+            if showsSearch {
+                searchBox(prompt: selectedShelf.map { "Search \($0.name)" } ?? "Search your books")
+                Button(action: closeSearch) {
+                    Image(systemName: "xmark").modifier(RoundToolLook())
                 }
-                .buttonStyle(.smallPill)
-                .accessibilityLabel("Share my profile")
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close search")
+            } else {
+                ShelfNameMenu(total: shelf.entries.count, collections: shelf.collections, present: Set(shelf.entries.map(\.id)),
+                              selected: $selected,
+                              actions: .init(new: { newShelf = true }, reorder: { arrangingShelves = true },
+                                             rename: { editingShelf = $0 }, delete: { confirmDelete = true }))
+                    // On the name, so the question points at the shelf it's about.
+                    .confirmationDialog("Delete “\(selectedShelf?.name ?? "")”?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("Delete shelf", role: .destructive) { deleteSelected() }
+                    } message: {
+                        Text("Its books stay in your library.")
+                    }
+                Spacer(minLength: 4)
+                Button {
+                    showsSearch = true
+                } label: {
+                    Image(systemName: "magnifyingglass").modifier(RoundToolLook())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Search your books")
             }
+            OptionsButton(filter: filterName,
+                          value: selectedShelf == nil ? "\(layout.label), grouped by \(arrangement.summary.lowercased())" : "\(layout.label), \(shelfSort.label.lowercased())") {
+                searchFocused = false
+                showsOptions = true
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var filterName: String? { LibraryOptions.filterName(status: statusFilter, kind: kindFilter, tag: activeTag) }
+    /// How many books the open shelf (or the whole Library) holds, and how many of them show.
+    private var openCount: Int {
+        guard let c = selectedShelf else { return shelf.entries.count }
+        let present = Set(shelf.entries.map(\.id))
+        return c.entryIds.filter(present.contains).count
+    }
+    private var shownCount: Int { selectedShelf == nil ? visibleEntries.count : sections.first?.entries.count ?? 0 }
+
+    private func closeSearch() {
+        searchText = ""
+        searchFocused = false
+        showsSearch = false
+    }
+
+    private func clearFilters() {
+        closeSearch()
+        statusFilter = nil
+        kindFilter = nil
+        tagFilter = nil
+    }
+
+    private func searchBox(prompt: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint).accessibilityHidden(true)
+            TextField(prompt, text: $searchText)
+                .focused($searchFocused)
+                .onAppear { searchFocused = true }
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                // The keyboard's Search key goes to Search when none of your books match.
+                .onSubmit { if isSearching && sections.isEmpty { openSearch() } }
+                .accessibilityLabel("Search your books by title, author or series")
+            if !searchText.isEmpty {
+                Button {
+                    KeyboardDismissal.keepOpen()
+                    searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Theme.inkFaint)
+                        .frame(width: 32, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(Theme.ink)
+        .padding(.leading, 13)
+        .padding(.trailing, searchText.isEmpty ? 13 : 4)
+        .frame(minHeight: 44)
+        .background(Capsule().fill(Theme.surface))
+        .overlay(Capsule().stroke(Theme.fieldEdge))
+        .contentShape(Capsule())
+        .onTapGesture { searchFocused = true }
+    }
+
+    /// The options have slid away: open what they were closed for.
+    private func finishOptions() {
+        defer { afterOptions = nil }
+        switch afterOptions {
+        case .bookcaseLook: showsBookcaseLook = true
+        case .select: selecting = []
+        case nil: break
         }
     }
 
@@ -476,11 +599,6 @@ struct ShelfView: View {
                 .buttonStyle(.pillSecondary)
             Button("Import a book, comic or audiobook") { showsImporter = true }
                 .buttonStyle(.pillSecondary)
-            if usesSideColumn {
-                // On the Duo the + menu sits in the count row, which an empty Library hasn't got.
-                Button("Read from a folder") { showsFolders = true }
-                    .buttonStyle(.pillSecondary)
-            }
         }
         .padding(28)
         .glassPanel()
@@ -500,97 +618,9 @@ struct ShelfView: View {
                 Button("Done") { selecting = nil }.fontWeight(.semibold)
             }
         } else {
-            libraryToolbar
-        }
-    }
-
-    @ToolbarContentBuilder
-    private var libraryToolbar: some ToolbarContent {
-        // In the Duo's side column only the bell and the gear: options and + sit in the
-        // count row on the page there (see `header`).
-        let plan = LibraryToolbarPlan.toolbarItems(booksMode: mode == .books, column: usesSideColumn)
-        TabRootToolbar(column: usesSideColumn, bell: { path.append(NotificationsRoute()) },
-                       settings: { showsSettings = true }) {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if plan.contains(.options) {
-                    optionsMenu(iconPill: false).columnToolbarMeasured("options")
-                }
-                if plan.contains(.add) {
-                    addMenu(iconPill: false).columnToolbarMeasured("add")
-                }
-            }
-        }
-    }
-
-    /// Arrange, filter and view: the whole Library's menu, or a shelf's.
-    @ViewBuilder private func optionsMenu(iconPill: Bool) -> some View {
-        if selectedShelf != nil {
-            BookcaseOptionsMenu(
-                sort: $shelfSort, layout: $layout, allowsCustom: true, status: $statusFilter, kind: kindBinding,
-                tag: tagBinding, tags: shelf.tags.all,
-                shelfActions: shelfActions, iconPill: iconPill
-            )
-        } else {
-            LibraryOptionsMenu(arrangement: $arrangement, layout: $layout, status: $statusFilter, kind: kindBinding,
-                               tag: tagBinding, tags: shelf.tags.all,
-                               shelfActions: shelfActions, iconPill: iconPill,
-                               bookcaseLook: { showsBookcaseLook = true })
-        }
-    }
-
-    /// The options menu's Shelves section, the one place to arrange shelves or edit or
-    /// delete the selected one.
-    private var shelfActions: ShelfMenuActions {
-        let plan = LibraryToolbarPlan.shelfActions(shelfSelected: selectedShelf != nil, shelfCount: shelf.collections.count)
-        let c = selectedShelf
-        return ShelfMenuActions(
-            edit: plan.contains(.edit) ? { editingShelf = c } : nil,
-            arrange: plan.contains(.arrange) ? { arrangingShelves = true } : nil,
-            delete: plan.contains(.delete) ? { confirmDelete = true } : nil
-        )
-    }
-
-    private func addMenu(iconPill: Bool) -> some View {
-        Menu {
-            Button("Import a book, comic or audiobook", systemImage: "doc.badge.plus") { showsImporter = true }
-            Button("Read from a folder", systemImage: "folder") { showsFolders = true }
-            Divider()
-            if !shelf.entries.isEmpty {
-                Button("Select books", systemImage: "checkmark.circle") { selecting = [] }
-            }
-            Button("New shelf", systemImage: "rectangle.stack.badge.plus") { newShelf = true }
-        } label: {
-            if iconPill {
-                Image(systemName: "plus").modifier(SmallPillLook())
-            } else {
-                Image(systemName: "plus").foregroundStyle(Theme.ink).toolbarGlyph()
-            }
-        }
-        .accessibilityLabel("Add")
-        .disabled(isImporting)
-    }
-
-    /// What the search or status filter left, with a way back to everything.
-    private var filterNote: some View {
-        HStack(spacing: 10) {
-            let count = sections.reduce(0) { $0 + $1.entries.count }
-            let ofKind = Bookcase.filter(shelf.entries, kind: kindFilter)
-            // Inside one shelf, "3 of 6" counts against that shelf, not the whole Library.
-            let onShelf = selectedShelf.map { Set($0.entryIds) }
-            let total = onShelf.map { ids in ofKind.filter { ids.contains($0.id) }.count } ?? ofKind.count
-            let counted = Bookcase.countLabel(count, kind: kindFilter) + (isSearching ? " of \(total)" : "")
-            Text([statusFilter.flatMap { Bookcase.statusTitles[$0] }, activeTag.map { "Tagged \($0)" }, counted]
-                .compactMap { $0 }.joined(separator: " · "))
-                .font(.subheadline).foregroundStyle(Theme.inkMuted)
-            Spacer()
-            Button("Clear") {
-                searchText = ""
-                statusFilter = nil
-                kindFilter = nil
-                tagFilter = nil
-                showsSearch = false
-            }
-            .buttonStyle(.smallPill)
+            // Only the bell and the gear, on every size: Library's own buttons sit on the page.
+            TabRootToolbar(column: usesSideColumn, bell: { path.append(NotificationsRoute()) },
+                           settings: { showsSettings = true })
         }
     }
 
@@ -608,7 +638,7 @@ struct ShelfView: View {
     private func openSearch() {
         let words = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !Bookcase.searchKey(words).isEmpty else { return }
-        showsSearch = false
+        searchFocused = false
         links.pending = .search(words)
     }
 
@@ -627,7 +657,7 @@ struct ShelfView: View {
         .buttonStyle(.plain)
     }
 
-    /// Under the chips while the Library is arranged by genre: the lookup in progress, or how
+    /// Over the books while the Library is arranged by genre: the lookup in progress, or how
     /// to shelve a book that still has no genre.
     @ViewBuilder
     private var genreNote: some View {
@@ -679,7 +709,7 @@ struct ShelfView: View {
     /// A book dropped on another. On your Library: on the center of the cover of a book with
     /// the same status (a Read book of any year), the two are stacked; otherwise, from another
     /// status or year section, it moves there; near an edge, in your own order, it goes before
-    /// or after that book. On a custom shelf in Custom order, before or after.
+    /// or after that book. On a custom shelf in My order, before or after.
     private func bookDrop(onto target: ShelfEntry, in section: Bookcase.Section<ShelfEntry>, _ urls: [URL], intent: BookDropIntent) {
         guard let moved = bookActions.entry(dropped: urls), moved.id != target.id else {
             bookActions.endDrag()
@@ -720,7 +750,7 @@ struct ShelfView: View {
         return true
     }
 
-    /// Custom order: the moved book goes just before or after the target in the section (or shelf).
+    /// My order: the moved book goes just before or after the target in the section (or shelf).
     private func reorder(_ moved: ShelfEntry, onto target: ShelfEntry, after: Bool, in section: Bookcase.Section<ShelfEntry>) {
         let collection = selectedShelf ?? shelfShown(in: section)
         let current = collection?.entryIds ?? section.entries.map(\.id)
@@ -735,7 +765,7 @@ struct ShelfView: View {
                 if error != nil { await shelf.reloadCollections() }
             }
         } else if section.id == "finished" {
-            // The one Read shelf of "Arrange by Status" keeps its own order, apart from the year shelves'.
+            // The one Read shelf of "Group by Status" keeps its own order, apart from the year shelves'.
             withAnimation(.snappy) { shelf.setReadOrder(ids) }
             Haptics.success()
             Task {
@@ -797,25 +827,6 @@ struct ShelfView: View {
                     importError = error.localizedDescription
                 }
             }
-        }
-    }
-}
-
-/// The Library's filter box, shown only where there's a list of your own books to filter.
-private struct LibraryFilterBox: ViewModifier {
-    let enabled: Bool
-    @Binding var text: String
-    @Binding var isPresented: Bool
-
-    func body(content: Content) -> some View {
-        if enabled {
-            // A box under the title on every device. Left to iOS, iPad and the upright Duo
-            // folded it into a magnifier button, which sat beside the app's own Search button.
-            content.searchable(text: $text, isPresented: $isPresented,
-                               placement: .navigationBarDrawer(displayMode: .always),
-                               prompt: "Title, author or series")
-        } else {
-            content
         }
     }
 }

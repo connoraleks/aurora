@@ -2,7 +2,9 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { saveProfileBookcaseAction } from "@/app/(app)/profile-bookcase-actions";
-import { BookcaseLookLink, Check, Chevron, menuHeading, menuItem, SwitchKnob } from "@/components/arrange-menu";
+import { BookcaseLookLink } from "@/components/library-view-panel";
+import { Check, Chevron, SwitchKnob } from "@/components/ui/menu-icons";
+import { menuHeading, menuItem } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import { ARRANGE_LABELS, ARRANGEMENTS } from "@/domain/arrangement";
 import { changeProfileBookcase, togglePin, type ProfileBookcase } from "@/domain/profile-bookcase";
@@ -69,8 +71,8 @@ export function ProfileArrangeMenu({
       <p className="px-3 pb-1 text-xs text-ink-muted">Your own Library keeps its own arrangement.</p>
       {/* Near the top: the long menu scrolls, and the look is what people notice first. */}
       <BookcaseLookLink />
-      <div role="group" aria-label="Arrange by" className="border-t border-line pt-1">
-        <p className={menuHeading}>Arrange by</p>
+      <div role="group" aria-label="Group by" className="border-t border-line pt-1">
+        <p className={menuHeading}>Group by</p>
         {ARRANGEMENTS.map((by) => {
           // The year shelves are the dates.
           const off = by === "year" && !shown.showDates;
@@ -127,7 +129,7 @@ export function ProfileArrangeMenu({
         <p className={menuHeading}>Pinned first</p>
         {choices.length === 0 ? (
           <p className="px-3 pb-2 text-sm text-ink-muted">
-            Arrange by series, author or your shelves to pin your favorite groups to the top.
+            Group by series, author or your shelves to pin your favorite groups to the top.
           </p>
         ) : (
           choices.map((c) => {

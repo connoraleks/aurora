@@ -205,7 +205,7 @@ extension AuroraAPI {
             .execute()
     }
 
-    /// Saves the order of the books on a shelf (drag to reorder, "Custom order").
+    /// Saves the order of the books on a shelf (drag to reorder, "My order").
     func reorderCollectionBooks(_ collectionId: UUID, entryIds: [UUID]) async throws {
         struct Params: Encodable { let p_collection: UUID; let p_entries: [UUID] }
         try await client.rpc("reorder_collection_books", params: Params(p_collection: collectionId, p_entries: entryIds)).execute()
@@ -233,7 +233,7 @@ extension AuroraAPI {
         return Dictionary(rows.map { ($0.id, $0.library_position) }, uniquingKeysWith: { a, _ in a })
     }
 
-    /// Your own order of the one Read shelf ("Arrange by Status"): entry id -> place, for placed
+    /// Your own order of the one Read shelf ("Group by Status"): entry id -> place, for placed
     /// books only. Separate from the shelf query so the shelf still loads before the column
     /// is deployed.
     func readOrder() async throws -> [UUID: Int] {
@@ -457,7 +457,7 @@ extension AuroraAPI {
 
     // MARK: Genres
 
-    /// The reader's genre for their copy (the shelf it sits on in "Arrange by Genre"), or nil
+    /// The reader's genre for their copy (the shelf it sits on in "Group by Genre"), or nil
     /// for the book's own. Never changes the book for anyone else.
     func setGenre(shelfEntryId: UUID, genre: String?) async throws {
         struct Update: Encodable {

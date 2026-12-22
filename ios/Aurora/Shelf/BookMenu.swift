@@ -419,7 +419,7 @@ struct SelectionBar: View {
                 ForEach(shelf.collections) { c in
                     Button(c.name) { run { await actions.addToShelf(selected, c) } }
                 }
-                if shelf.collections.isEmpty { Text("Make a shelf first with + › New shelf") }
+                if shelf.collections.isEmpty { Text("No shelves yet. Make one with “New shelf”.") }
             } label: {
                 Text("Add to shelf…").frame(maxWidth: .infinity)
             }

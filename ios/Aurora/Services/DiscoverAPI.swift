@@ -187,7 +187,7 @@ enum Genres {
     /// The genre's place in the list, for ordering shelves that tie.
     static func rank(_ slug: String) -> Int { all.firstIndex { $0.slug == slug } ?? all.count }
 
-    /// The one genre a copy shelves under in "Arrange by Genre": the reader's own pick for
+    /// The one genre a copy shelves under in "Group by Genre": the reader's own pick for
     /// their copy, else the catalog's best fit, else Graphic novels for a comic. Nil = none
     /// known yet. Mirrors genreOf in src/domain/genres.ts.
     static func of(own: String?, subjects: [String]?, isComic: Bool) -> String? {

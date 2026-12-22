@@ -1,7 +1,7 @@
 /**
  * "How others see your bookcase": the arrangement of the bookcase on your profile, which you
- * set once for everyone who can see it (your own Library keeps its own, per-device Arrange
- * menu). Arrange by and Stack series work as in the Library; you can also hide when you read
+ * set once for everyone who can see it (your own Library keeps its own, per-device View
+ * menu). Group by and Stack series work as in the Library; you can also hide when you read
  * each book, and pin groups (a series, an author, a genre, one of your shelves) to the top. Stored in
  * user_settings.bookcase_*; other people get it from the profile_bookcase() function. Pure
  * TypeScript, mirrored on the iPhone in ios/Aurora/Shelf/ProfileBookcase.swift.

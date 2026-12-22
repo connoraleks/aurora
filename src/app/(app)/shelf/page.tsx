@@ -2,36 +2,28 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { Bookcase } from "@/components/bookcase";
-import { LibraryTabs } from "@/components/library-tabs";
+import { AddBookButton, LibraryTabs } from "@/components/library-tabs";
 import { Alert } from "@/components/ui/alert";
-import { NewShelfForm, RenameShelfForm } from "@/components/shelf-forms";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ARRANGE_COOKIE, arrangementFromSort, parseArrangement } from "@/domain/arrangement";
-import { COLLAPSED_COOKIE, countLabel, filterEntries, parseCollapsed, filterKind, offersKindFilter, parseKind, parseSort, parseStatus, parseView, stackYears } from "@/domain/bookcase";
+import { COLLAPSED_COOKIE, filterEntries, parseCollapsed, offersKindFilter, parseKind, parseSort, parseStatus, parseView, stackYears } from "@/domain/bookcase";
 import { filterByTag, parseTagParam } from "@/domain/book-tags";
 import { loadMyTags } from "@/lib/book-tags";
-import { getMyCollections, getMySeriesGaps, getMySettings, getMyShelf, getMyStacks } from "@/lib/data";
+import { getMyCollections, getMySeriesGaps, getMyShelf, getMyStacks } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
 import { getMyBookcaseLook } from "@/lib/profile-space";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { bookcasePalettes } from "@/lib/spine-colors";
-import { deleteShelfAction, deleteStackAction, renameStackAction } from "./actions";
+import { deleteStackAction, renameStackAction } from "./actions";
 
 // Room for the cover check that runs after the page is sent (see scheduleCoverRefresh).
 export const maxDuration = 60;
 
 export const metadata: Metadata = { title: "Library" };
-
-const VISIBILITY_NOTE: Record<string, string> = {
-  everyone: "Anyone on Book Worms can see your library.",
-  friends_and_clubs: "Your friends and clubmates can see your library.",
-  friends: "Your friends can see your library.",
-  only_me: "Only you can see your library.",
-};
 
 export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const params = await searchParams;
@@ -48,16 +40,15 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const [viewer, supabase, timeZone, cookieStore] = await Promise.all([getViewer(), createClient(), getViewerTimeZone(), cookies()]);
   // Sections folded shut on this device (SectionFold keeps the cookie).
   const collapsed = parseCollapsed(cookieStore.get(COLLAPSED_COOKIE)?.value);
-  // How the whole Library is arranged on this device (ArrangeMenu keeps the cookie). An old
+  // How the whole Library is arranged on this device (View keeps the cookie). An old
   // link's ?sort= still shows what that sort did.
   const arrangement =
     typeof params.sort === "string" && !shelfId ? arrangementFromSort(sort) : parseArrangement(cookieStore.get(ARRANGE_COOKIE)?.value);
   // One round of requests for the whole page; only the series gaps need the shelf first.
   const shelfLoad = getMyShelf();
-  const [shelf, collections, settings, stacks, stats, toCheck, gaps, shelfLook, myTags, palettes] = await Promise.all([
+  const [shelf, collections, stacks, stats, toCheck, gaps, shelfLook, myTags, palettes] = await Promise.all([
     shelfLoad,
     getMyCollections(),
-    getMySettings(),
     getMyStacks(),
     viewer ? loadReadingStats(supabase, viewer.id, timeZone) : null,
     viewer
@@ -83,8 +74,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const openStackYears = openStack ? stackYears(shelf.filter((e) => e.stack_id === openStack.id)) : null;
   await scheduleCoverRefresh(supabase, viewer?.id);
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
-  const read = shelf.filter((e) => e.status === "finished").length;
   const addButton = <ButtonLink href="/search?type=books">Add a book</ButtonLink>;
+  // Importing (Goodreads, StoryGraph, Hardcover, Audible) is a one-time job: it's on an empty Library, in Settings, and Search finds it.
   const importButton = (
     <ButtonLink href="/shelf/import" variant="secondary">
       Import your books
@@ -93,30 +84,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
 
   return (
     <>
-      {/* One row for the two views and Add a book (which opens Search), then a short title line: the books start high on a phone. */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <LibraryTabs active="books" flush />
-        <div className="flex gap-2">
-          {/* Importing (Goodreads, StoryGraph, Hardcover, Audible) is a one-time job: it's on an empty Library, in Settings, and Search finds it. */}
-          <ButtonLink href="/search?type=books" size="sm">
-            Add a book
-          </ButtonLink>
-        </div>
-      </div>
-      <header className="mb-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Your books</h1>
-        <p className="text-sm text-ink-muted">
-          {shelf.length === 0 ? (
-            "Log progress however you read: pages on paper, percent on an e-reader, or time in an audiobook."
-          ) : (
-            <>
-              {countLabel(shelf.length)}, {read} read
-              {/* Who can see it: said on wider screens, and always in Settings. */}
-              {VISIBILITY_NOTE[settings.shelf_visibility] && <span className="max-sm:hidden">. {VISIBILITY_NOTE[settings.shelf_visibility]}</span>}
-            </>
-          )}
-        </p>
-      </header>
+      {/* The tab bar says Library and the shelf's name says which books, so the page's title is for screen readers. */}
+      <h1 className="sr-only">Your books</h1>
       {!!toCheck && (
         <Alert tone="info" className="mb-6">
           {toCheck === 1 ? "One imported book needs" : `${toCheck} imported books need`} a quick check: we matched{" "}
@@ -127,24 +96,29 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
         </Alert>
       )}
       {shelf.length === 0 ? (
-        <EmptyState
-          title="Your library is empty"
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              {addButton}
-              {importButton}
-            </div>
-          }
-        >
-          {/* Same words as the iPhone's empty Library (ShelfView emptyState), which adds a line on files it can open. */}
-          Add what you&apos;re reading now, or bring in your history from Goodreads, StoryGraph, Hardcover or Audible. Kindle, library and paper books
-          all count too; you log progress by hand.
-        </EmptyState>
+        <>
+          <div className="mb-6">
+            <LibraryTabs active="books" flush />
+          </div>
+          <EmptyState
+            title="Your library is empty"
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                {addButton}
+                {importButton}
+              </div>
+            }
+          >
+            {/* Same words as the iPhone's empty Library (ShelfView emptyState), which adds a line on files it can open. */}
+            Add what you&apos;re reading now, or bring in your history from Goodreads, StoryGraph, Hardcover or Audible. Kindle, library and paper books
+            all count too; you log progress by hand.
+          </EmptyState>
+        </>
       ) : (
         <div className="flex flex-col gap-8">
           <Bookcase
             entries={filterByTag(filterEntries(shelf, { query, status, kind }), myTags, tag)}
-            search={{ query, status, total: filterKind(shelf, kind).length, tag, tags: myTags.all }}
+            search={{ query, status, total: shelf.length, tag, tags: myTags.all }}
             kind={kind}
             offerKinds={offersKindFilter(shelf, kind)}
             collections={collections}
@@ -154,7 +128,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             shelfId={selected?.id ?? null}
             estimates={stats?.estimates}
             today={stats?.today}
-            toolbarExtra={<NewShelfForm />}
+            lead={<LibraryTabs active="books" flush />}
+            action={<AddBookButton />}
             menus
             missing={gaps}
             stacks={stacks}
@@ -209,23 +184,6 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
                   <p className="mb-2 text-sm text-ink-muted">Unstacking keeps every book in your library.</p>
                   <Button type="submit" size="sm" variant="ghost">
                     Unstack all
-                  </Button>
-                </form>
-              </CardBody>
-            </Card>
-          )}
-          {selected && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Edit “{selected.name}”</CardTitle>
-              </CardHeader>
-              <CardBody className="flex flex-col gap-4">
-                <RenameShelfForm key={selected.id} shelfId={selected.id} name={selected.name} description={selected.description} />
-                <form action={deleteShelfAction} className="border-t border-line pt-4">
-                  <input type="hidden" name="shelfId" value={selected.id} />
-                  <p className="mb-2 text-sm text-ink-muted">Deleting a shelf keeps its books in your library.</p>
-                  <Button type="submit" size="sm" variant="ghost" className="text-danger">
-                    Delete this shelf
                   </Button>
                 </form>
               </CardBody>

@@ -17,7 +17,7 @@ protocol BookcaseItem: Identifiable, Hashable where ID == UUID {
     var bookcaseSeries: SeriesSource { get }
     /// Marked as a comic (single issue, collected edition, graphic novel or manga).
     var bookcaseIsComic: Bool { get }
-    /// The genre it shelves under in "Arrange by Genre" (a slug of Genres), nil when none is known.
+    /// The genre it shelves under in "Group by Genre" (a slug of Genres), nil when none is known.
     var bookcaseGenre: String? { get }
     /// How long the book is (the copy's pages, else the catalog's), for its spine's thickness.
     var bookcasePages: Int? { get }
@@ -50,7 +50,7 @@ enum BookcaseSort: String, CaseIterable, Identifiable {
     case recent, title, author, series, rating, finished, custom
     var id: String { rawValue }
 
-    /// Sorts for someone else's bookcase; Custom order (your own arrangement) is for your
+    /// Sorts for someone else's bookcase; My order (your own arrangement) is for your
     /// Library and custom shelves.
     static let general: [BookcaseSort] = [.recent, .title, .author, .series, .rating, .finished]
 
@@ -62,7 +62,7 @@ enum BookcaseSort: String, CaseIterable, Identifiable {
         case .series: return "Series"
         case .rating: return "Rating"
         case .finished: return "Date finished"
-        case .custom: return "Custom order"
+        case .custom: return "My order"
         }
     }
 }
@@ -206,7 +206,7 @@ enum Bookcase {
 
     /// Reading now, then what they've read (by year when sorting by date), want to read,
     /// and didn't finish. Empty sections are left out.
-    /// `order` is your own place for books within their section (Custom order): placed books
+    /// `order` is your own place for books within their section (My order): placed books
     /// by place, the rest first in the sort's order, so it reads as Recently updated (finished
     /// years by date) until you arrange. Mirrors bookcaseSections in src/domain/bookcase.ts.
     static func sections<T: BookcaseItem>(_ entries: [T], sort requested: BookcaseSort, missing: [String: [MissingSeriesBook]] = [:],

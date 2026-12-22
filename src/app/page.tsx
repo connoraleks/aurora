@@ -269,7 +269,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             id="library"
             eyebrow="Your library"
             title={<>A bookcase that looks like yours.</>}
-            body="Arrange your Library by year read, status, series, author, genre or your own shelves. Stack a whole series into one pile, drag books where they belong, and choose how friends see your bookcase."
+            body="Group your Library by year read, status, series, author, genre or your own shelves. Stack a whole series into one pile, drag books where they belong, and choose how friends see your bookcase."
             points={["Stack every series, even across years", "Your own shelves, folded or open", "Import from Goodreads, StoryGraph, Hardcover or Audible"]}
             art={<AppShot name="iphone-library-night" alt="The Library on iPhone: shelf filters, books you're reading now, and the books you've read with their star ratings." />}
           />

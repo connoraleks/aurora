@@ -18,7 +18,7 @@ export interface BookcaseEntry {
   progress_percent?: number | null;
   /** The reader's own place for it within its Library section (0 = not placed: newest first). */
   library_position?: number | null;
-  /** The reader's own place for it on the one Read shelf of "Arrange by Status" (0 = not placed). */
+  /** The reader's own place for it on the one Read shelf of "Group by Status" (0 = not placed). */
   read_position?: number | null;
   /** The stack it's grouped into in the reader's Library, if any. */
   stack_id?: string | null;
@@ -57,7 +57,7 @@ export const SORT_LABELS: Record<BookcaseSort, string> = {
   series: "Series",
   rating: "Rating",
   finished: "Date finished",
-  custom: "Custom order",
+  custom: "My order",
 };
 
 /**
@@ -79,7 +79,7 @@ export function byLibraryOrder<T extends { library_position?: number | null }>(l
 }
 
 /**
- * Your own order of the one Read shelf ("Arrange by Status"): the books you haven't placed
+ * Your own order of the one Read shelf ("Group by Status"): the books you haven't placed
  * keep `list`'s order (most recently finished first) ahead of the ones you have, so the shelf
  * reads by date read until you move a book and a book you just finished lands on top.
  */
@@ -279,7 +279,7 @@ export function bookcaseSections<T extends BookcaseEntry>(
   requested: BookcaseSort,
   missing: Record<string, MissingBook[]> = {},
 ): BookcaseSection<T>[] {
-  // Custom order on a whole bookcase: each section in your own order, unplaced books by
+  // My order on a whole bookcase: each section in your own order, unplaced books by
   // recently updated (finished years by date), so it reads as Recently updated until you arrange.
   const sort: BookcaseSort = requested === "custom" ? "recent" : requested;
   const own = (list: T[]) => (requested === "custom" ? byLibraryOrder(list) : list);

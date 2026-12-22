@@ -294,7 +294,7 @@ export interface ShelfEntry {
   title_series?: TitleSeries | null;
   /** Your own place for it within its Library section (0 = not placed). */
   library_position?: number;
-  /** Your own place for it on the one Read shelf of "Arrange by Status" (0 = not placed). */
+  /** Your own place for it on the one Read shelf of "Group by Status" (0 = not placed). */
   read_position?: number;
   /** The stack it's grouped into in your Library, if any. */
   stack_id?: string | null;
@@ -369,7 +369,7 @@ export interface ProgressEventRow {
 const BOOK_COLUMNS =
   "id, title, subtitle, authors, cover_url, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
 
-/** A bookcase's books also carry their comic kind (the Books / Comics filter) and genres (Arrange by Genre). */
+/** A bookcase's books also carry their comic kind (the Books / Comics filter) and genres (Group by Genre). */
 const SHELF_BOOK_COLUMNS = `${BOOK_COLUMNS}, comic_kind, subjects, subjects_checked_at`;
 
 /**
@@ -412,7 +412,7 @@ const SHELF_OWN_COLUMNS = "own_series_name, own_series_position, own_genre, libr
  * migration (the query fails with 42703, "no such column").
  */
 const withoutOwnGenre = (columns: string) => columns.replace(" own_genre,", "");
-/** Your own Library only: your place for a book on the Read shelf of "Arrange by Status". */
+/** Your own Library only: your place for a book on the Read shelf of "Group by Status". */
 const READ_ORDER_COLUMN = "read_position";
 const NO_SUCH_COLUMN = "42703";
 

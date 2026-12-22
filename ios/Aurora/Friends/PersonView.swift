@@ -28,6 +28,9 @@ struct PersonView: View {
     @State private var layout: BookcaseLayout = .covers
     /// Only books or only comics (nil = both).
     @State private var kind: BookcaseKind?
+    /// The bookcase's options, as in the Library.
+    @State private var showsOptions = false
+    @State private var optionsTab: LibraryOptions.Tab = .filter
     /// Profile sections folded shut on this phone, for every profile (keys carry the owner's
     /// short id; see Bookcase.profileFoldPrefix). Kept apart from the Library's "library.collapsed".
     @AppStorage("profile.collapsed") private var profileCollapsed = "[]"
@@ -125,6 +128,16 @@ struct PersonView: View {
         }
         .sheet(isPresented: $challenging) {
             if let page { ChallengeSheet(api: api, friends: [page.person.summary], preselected: page.person.id) }
+        }
+        .sheet(isPresented: $showsOptions) {
+            let offersKinds = page.map { Bookcase.offersKindFilter($0.shelf, kind: kind) } ?? false
+            LibraryOptionsSheet(
+                tab: $optionsTab,
+                filter: offersKinds ? LibraryFilterOptions(kind: $kind) : nil,
+                // One shelf on its own can be sorted; the whole bookcase is grouped by its owner.
+                view: LibraryViewOptions(layout: $layout, sort: selectedShelf == nil ? nil : $sort,
+                                         note: selectedShelf == nil ? page.map { "Grouped by \($0.bookcase.arrangeBy.label.lowercased())" } : nil)
+            )
         }
         .sheet(isPresented: $arranging) {
             if let page {
@@ -431,22 +444,7 @@ struct PersonView: View {
     private func bookcase(_ page: PersonPage) -> some View {
         let first = page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
         VStack(alignment: .leading, spacing: 14) {
-            // Centered: on the title's baseline the pill sat a little low.
-            SectionHeaderRow(alignment: .center) {
-                PageSectionTitle(text: page.isMe ? "Your bookcase" : "\(first)'s bookcase", theme: space.theme)
-            } trailing: {
-                if page.canSeeShelf, !page.shelf.isEmpty {
-                    // Covers or a list, books or comics; one shelf on its own can also be
-                    // sorted (the whole bookcase is arranged by its owner).
-                    BookcaseOptionsMenu(sort: $sort, layout: $layout,
-                                        kind: Bookcase.offersKindFilter(page.shelf, kind: kind) ? $kind : nil,
-                                        showsSort: selectedShelf != nil, asPill: true)
-                }
-            }
-            if page.canSeeShelf, !page.shelf.isEmpty {
-                Text("\(Bookcase.countLabel(page.shelf.count)), \(page.shelf.filter { $0.status == "finished" }.count) read")
-                    .font(.footnote).foregroundStyle(Theme.inkFaint)
-            }
+            PageSectionTitle(text: page.isMe ? "Your bookcase" : "\(first)'s bookcase", theme: space.theme)
             if page.isMe {
                 // Same note as the website, whose "Change who can see it" opens privacy settings.
                 VStack(alignment: .leading, spacing: 4) {
@@ -469,8 +467,6 @@ struct PersonView: View {
                     .accessibilityLabel("How others see your bookcase")
                     .accessibilityValue(page.bookcase.arrangement.summary)
                 }
-            } else if page.canSeeShelf, !page.shelf.isEmpty, selectedShelf == nil {
-                Text("Arranged by \(page.bookcase.arrangeBy.label.lowercased())").font(.footnote).foregroundStyle(Theme.inkFaint)
             }
             if !page.canSeeShelf {
                 Text("\(page.person.displayName)'s library isn't shared with you.")
@@ -484,16 +480,18 @@ struct PersonView: View {
                     .glassPanel()
             } else {
                 let shown = shownShelf(page)
-                if !page.collections.isEmpty {
-                    ShelfChips(total: shown.count, collections: page.collections, present: Set(shown.map(\.id)), selected: $selectedShelf,
-                               allLabel: kind == .comics ? "All comics" : "All books")
+                // The Library's own row: the open shelf's name over the others, and the options.
+                HStack(spacing: 8) {
+                    ShelfNameMenu(allLabel: kind == .comics ? "All comics" : "All books", total: shown.count, collections: page.collections,
+                                  present: Set(shown.map(\.id)), selected: $selectedShelf)
+                    Spacer(minLength: 4)
+                    OptionsButton(filter: LibraryOptions.filterName(kind: kind), filters: Bookcase.offersKindFilter(page.shelf, kind: kind),
+                                  value: layout.label) { showsOptions = true }
                 }
                 if let kind {
-                    HStack(spacing: 10) {
-                        Text(Bookcase.countLabel(shown.count, kind: kind)).font(.subheadline).foregroundStyle(Theme.inkMuted)
-                        Spacer()
-                        Button("Show all") { self.kind = nil }.buttonStyle(.smallPill)
-                    }
+                    let onShelf = selectedShelf.flatMap { id in page.collections.first { $0.id == id } }.map { Set($0.entryIds) }
+                    FilterNote(text: LibraryOptions.note(filter: LibraryOptions.filterName(kind: kind),
+                                                         shown: shown.filter { onShelf?.contains($0.id) ?? true }.count)) { self.kind = nil }
                 }
                 let chosen = selectedShelf.flatMap { id in page.collections.first { $0.id == id } }
                 if let d = chosen?.description, !d.isEmpty {

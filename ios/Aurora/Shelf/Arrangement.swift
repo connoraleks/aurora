@@ -1,13 +1,13 @@
 import Foundation
 
-/// "Arrange by" for your own Library: which shelves the bookcase is cut into (years, status,
+/// "Group by" for your own Library: which shelves the bookcase is cut into (years, status,
 /// series, authors, genres, your own shelves), the order inside each, and whether every series shows
 /// as one stack. Mirrors src/domain/arrangement.ts, so the app and the website arrange the
 /// same way. The choice is kept per device (here: an app setting). A profile's bookcase is
 /// arranged the same way by its owner (ProfileBookcase). A custom shelf opened on its own
 /// still uses the plain sorts (BookcaseSort).
 enum ArrangeBy: String, CaseIterable, Identifiable {
-    /// In the order the Arrange menus list them: Status, how a Library and a profile start, first.
+    /// In the order Group by lists them: Status, how a Library and a profile start, first.
     case status, year, series, author, genre, shelves
     var id: String { rawValue }
 
@@ -68,7 +68,7 @@ struct LibraryArrangement: Equatable {
     var summary: String { by.label + (stackSeries ? " · series stacked" : "") }
 
     /// The arrangement that shows what one of the old Library sorts did (the saved sort from
-    /// before Arrange by).
+    /// before Group by).
     init(sort: BookcaseSort) {
         switch sort {
         case .custom: self.init(by: .year, order: .mine)

@@ -1,13 +1,13 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Dragging books in the Library: hold a cover and move it onto a shelf pill to put it on that
-/// shelf, or (custom order) onto another cover to move it there. Status changes live in the
+/// Dragging books in the Library: hold a cover and move it onto a shelf's name to put it on that
+/// shelf (they take the place of the Library's shelf row while you drag, see ShelfDropRow), or (My order) onto another cover to move it there. Status changes live in the
 /// long-press menu's Move to (Connor dropped a status tray: two menus at once). The thing
 /// dragged is the book's web link, so dropping it in Messages or Notes shares it.
 ///
 /// SwiftUI says when a drag starts (its preview is drawn) but not when it ends, so the screen
-/// watches the drag over itself to light the shelf pills up only while a book is moving.
+/// watches the drag over itself to show the shelves only while a book is moving.
 extension BookActions {
     static func dragURL(_ entry: ShelfEntry) -> URL {
         AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())")
@@ -58,7 +58,7 @@ extension BookActions {
         withAnimation(.snappy) { dragging = nil }
     }
 
-    /// A book dropped on a custom shelf pill: put it on that shelf.
+    /// A book dropped on a custom shelf's name: put it on that shelf.
     func drop(_ urls: [URL], onShelf collection: ShelfCollection) -> Bool {
         endDrag()
         guard let entry = entry(dropped: urls) else { return false }
@@ -166,7 +166,7 @@ private struct BookDragWatcher: DropDelegate {
     }
 }
 
-/// A shelf pill that takes a dragged book.
+/// A shelf's name that takes a dragged book.
 struct ShelfDropTarget: ViewModifier {
     let collection: ShelfCollection
     @Environment(BookActions.self) private var actions

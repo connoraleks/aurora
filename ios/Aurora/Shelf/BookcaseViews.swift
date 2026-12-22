@@ -20,7 +20,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// someone else's bookcase: no menu).
     var ownEntry: (Item) -> ShelfEntry? = { _ in nil }
     /// A book dropped on another (your Library): on the middle of the cover it stacks with it
-    /// (where stacking applies); near an edge it goes before or after it (Custom order). From
+    /// (where stacking applies); near an edge it goes before or after it (My order). From
     /// another section it moves to that section.
     var dropOnBook: ((_ target: Item, _ section: Bookcase.Section<Item>, _ urls: [URL], _ intent: BookDropIntent) -> Void)?
     /// Which sections' books take drops, and where dropping on the middle of a cover stacks.
@@ -40,6 +40,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     var selection: Binding<Set<UUID>>?
     /// Your own Library: a book dropped on a status or year section moves there.
     var sectionDrops = false
+    /// Off where the screen draws the heading itself (one shelf opened in the Library).
+    var titled = true
     /// Section ids folded shut on this phone (your Library's, or a profile's). When set, a tap
     /// on a section's title folds it to just its title and count. A folded status or year section still
     /// takes dropped books. Matches the website (SectionFold).
@@ -101,7 +103,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
         ForEach(sections) { section in
             let isFolded = folded?.wrappedValue.contains(section.id) == true
             VStack(alignment: .leading, spacing: 14) {
-                sectionHeader(section, isFolded: isFolded)
+                if titled { sectionHeader(section, isFolded: isFolded) }
                 if let summary = section.summary {
                     Text(summary).font(.footnote).foregroundStyle(Theme.inkMuted).padding(.top, -8)
                 }
@@ -216,7 +218,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     }
 
     /// A book that opens its page; on your own Library it also has the long-press menu, can
-    /// be dragged, and (custom order) takes drops. While selecting, a tap picks it instead.
+    /// be dragged, and (My order) takes drops. While selecting, a tap picks it instead.
     @ViewBuilder
     private func bookLink<Content: View>(_ item: Item, in section: Bookcase.Section<Item>, keepsakes: KeepsakeTarget? = nil, @ViewBuilder label: () -> Content) -> some View {
         if let selection {
@@ -928,58 +930,7 @@ private struct BookcaseRow<Item: BookcaseItem>: View {
     }
 }
 
-/// "All books" plus each custom shelf, as a row of pills.
-struct ShelfChips: View {
-    let total: Int
-    let collections: [ShelfCollection]
-    /// Entry ids that exist, so counts skip books since removed.
-    let present: Set<UUID>
-    @Binding var selected: UUID?
-    var onNew: (() -> Void)?
-    /// Your own Library: shelf pills take dragged books.
-    var acceptsDrops = false
-    /// "All comics" while only comics are showing.
-    var allLabel = "All books"
-    /// The page's side margin, when the row should run to the screen edge (Library).
-    var bleed: CGFloat = 0
-
-    var body: some View {
-        PageRow(inset: bleed) {
-            HStack(spacing: 8) {
-                chip(allLabel, count: total, on: selected == nil) { selected = nil }
-                ForEach(collections) { c in
-                    if acceptsDrops {
-                        chip(c.name, count: c.entryIds.filter(present.contains).count, on: selected == c.id) { selected = c.id }
-                            .modifier(ShelfDropTarget(collection: c))
-                    } else {
-                        chip(c.name, count: c.entryIds.filter(present.contains).count, on: selected == c.id) { selected = c.id }
-                    }
-                }
-                if let onNew {
-                    Button(action: onNew) { Label("New shelf", systemImage: "plus") }
-                        .buttonStyle(.smallPill)
-                }
-            }
-            .padding(.vertical, 2)
-            // Filter pills, like the segmented control above them, stop growing at the first
-            // accessibility size: at AX5 one pill ("All books 15") filled the screen.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        }
-    }
-
-    private func chip(_ title: String, count: Int, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Text(title)
-                Text("\(count)").opacity(0.6).monospacedDigit()
-            }
-        }
-        .buttonStyle(.smallPill(selected: on))
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
-
-/// Drag the reader's shelves into the order their pills show in (Library and profile).
+/// Drag the reader's shelves into the order they're listed in (Library and profile).
 struct ArrangeShelvesSheet: View {
     let collections: [ShelfCollection]
     let save: ([UUID]) async throws -> Void
@@ -1001,7 +952,7 @@ struct ArrangeShelvesSheet: View {
                 }
             }
             .environment(\.editMode, .constant(.active))
-            .navigationTitle("Arrange shelves")
+            .navigationTitle("Reorder shelves")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
             .toolbar {
@@ -1022,220 +973,6 @@ struct ArrangeShelvesSheet: View {
         }
         .sheetClose("Cancel")
         .presentationDetents([.medium, .large])
-    }
-}
-
-/// The Library options menu's Shelves section: arrange the shelves, and edit or delete the
-/// selected one. A nil action is left out.
-struct ShelfMenuActions {
-    var edit: (() -> Void)?
-    var arrange: (() -> Void)?
-    /// Asks for confirmation before deleting.
-    var delete: (() -> Void)?
-
-    var isEmpty: Bool { edit == nil && arrange == nil && delete == nil }
-}
-
-/// The Shelves section, shared by both Library options menus.
-struct ShelvesMenuSection: View {
-    let actions: ShelfMenuActions?
-
-    var body: some View {
-        if let actions, !actions.isEmpty {
-            Section("Shelves") {
-                if let edit = actions.edit { Button("Edit shelf", systemImage: "pencil", action: edit) }
-                if let arrange = actions.arrange {
-                    Button("Arrange shelves", systemImage: "arrow.up.arrow.down", action: arrange)
-                }
-                // Asks first.
-                if let delete = actions.delete {
-                    Button("Delete shelf", systemImage: "trash", role: .destructive, action: delete)
-                }
-            }
-        }
-    }
-}
-
-/// Sort and covers/list, as one toolbar menu.
-struct BookcaseOptionsMenu: View {
-    @Binding var sort: BookcaseSort
-    @Binding var layout: BookcaseLayout
-    /// On a custom shelf: offer "Custom order" (drag covers to arrange them).
-    var allowsCustom = false
-    /// The owner's Library can also narrow to one status (nil = any).
-    var status: Binding<String?>? = nil
-    /// Only books or only comics (nil = both); offered when the bookcase holds both.
-    var kind: Binding<BookcaseKind?>? = nil
-    /// Your own Library can also narrow to one of your tags (nil = any).
-    var tag: Binding<String?>? = nil
-    var tags: [BookTags.Count] = []
-    /// Off for a profile's whole bookcase, which its owner arranged.
-    var showsSort = true
-    /// The Library's Shelves section, first in the menu.
-    var shelfActions: ShelfMenuActions? = nil
-    /// A small pill that says what it opens, for a place on the page (a profile's bookcase)
-    /// instead of an icon in the toolbar.
-    var asPill = false
-    /// The icon in a small pill, for a row on the page (Library's count row on the Duo).
-    var iconPill = false
-
-    private var narrowed: Bool { status?.wrappedValue != nil || kind?.wrappedValue != nil || tag?.wrappedValue != nil }
-    private var title: String { shelfActions.map { !$0.isEmpty } == true ? "Shelves, sort and view" : showsSort ? "Sort and view" : "View" }
-
-    var body: some View {
-        Menu {
-            ShelvesMenuSection(actions: shelfActions)
-            if let kind {
-                Picker("Show", selection: kind) {
-                    Text("Books and comics").tag(BookcaseKind?.none)
-                    ForEach(BookcaseKind.allCases) { Text("Only \($0.label.lowercased())").tag(BookcaseKind?.some($0)) }
-                }
-            }
-            if let status {
-                Picker("Filter by status", selection: status) {
-                    Text("Any status").tag(String?.none)
-                    ForEach(Bookcase.statusFilters, id: \.self) { s in
-                        Text(Bookcase.statusTitles[s] ?? s).tag(String?.some(s))
-                    }
-                }
-            }
-            if let tag { TagFilterPicker(tag: tag, tags: tags).pickerStyle(.menu) }
-            Picker("Show as", selection: $layout) {
-                Label("Covers", systemImage: "square.grid.3x2").tag(BookcaseLayout.covers)
-                Label("Spines", systemImage: "books.vertical").tag(BookcaseLayout.spines)
-                Label("List", systemImage: "list.bullet").tag(BookcaseLayout.list)
-            }
-            if showsSort {
-                Picker("Sort by", selection: $sort) {
-                    if allowsCustom { Text(BookcaseSort.custom.label).tag(BookcaseSort.custom) }
-                    ForEach(BookcaseSort.general) { Text($0.label).tag($0) }
-                }
-            }
-        } label: {
-            if asPill {
-                HStack(spacing: 6) {
-                    Image(systemName: "slider.horizontal.3").accessibilityHidden(true)
-                    Text(title)
-                }
-                .modifier(SmallPillLook(selected: narrowed))
-            } else if iconPill {
-                Image(systemName: "line.3.horizontal.decrease").modifier(SmallPillLook(selected: narrowed))
-            } else {
-                Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                    .foregroundStyle(Theme.ink)
-                    .toolbarGlyph()
-            }
-        }
-        .accessibilityLabel(title)
-    }
-}
-
-/// Narrows your Library to the books that carry one of your tags, most used first.
-struct TagFilterPicker: View {
-    @Binding var tag: String?
-    let tags: [BookTags.Count]
-
-    var body: some View {
-        Picker("Filter by tag", selection: $tag) {
-            Text("Any tag").tag(String?.none)
-            ForEach(tags) { t in
-                Text("\(t.tag) (\(t.books))").tag(String?.some(t.tag))
-            }
-        }
-    }
-}
-
-/// Your whole Library's menu: how it's arranged (Arrange by, Stack series, the order inside
-/// each shelf) and covers or a list. Matches the website's Arrange menu.
-struct LibraryOptionsMenu: View {
-    @Binding var arrangement: LibraryArrangement
-    @Binding var layout: BookcaseLayout
-    /// Narrow to one status (nil = any).
-    @Binding var status: String?
-    /// Only books or only comics (nil = both); offered when the Library holds both.
-    var kind: Binding<BookcaseKind?>? = nil
-    /// Only the books that carry one of your tags (nil = any); offered once you have a tag.
-    var tag: Binding<String?>? = nil
-    var tags: [BookTags.Count] = []
-
-    /// The Shelves section, first in the menu (Arrange shelves with more than one).
-    var shelfActions: ShelfMenuActions? = nil
-    /// The icon in a small pill, for a row on the page (Library's count row on the Duo).
-    var iconPill = false
-    /// Opens Bookcase look (shelf style and keepsakes) in Customize your page.
-    var bookcaseLook: (() -> Void)? = nil
-
-    private var narrowed: Bool { status != nil || kind?.wrappedValue != nil || tag?.wrappedValue != nil }
-
-    private var by: Binding<ArrangeBy> {
-        Binding(get: { arrangement.by },
-                set: { arrangement = LibraryArrangement(by: $0, order: arrangement.order, stackSeries: arrangement.stackSeries).normalized })
-    }
-
-    var body: some View {
-        Menu {
-            ShelvesMenuSection(actions: shelfActions)
-            Section {
-                // Submenus, so the menu stays short enough for a folded Duo: with the six
-                // ways to arrange listed here, the last rows sat below the screen. Each row
-                // names its current choice, which iOS doesn't add to a submenu by itself.
-                Picker(selection: by) {
-                    ForEach(ArrangeBy.allCases) { Text($0.label).tag($0) }
-                } label: {
-                    Text("Arrange by: \(arrangement.by.label)")
-                }
-                .pickerStyle(.menu)
-                Toggle(isOn: $arrangement.stackSeries) {
-                    Label("Stack series", systemImage: "square.stack")
-                }
-                if !arrangement.by.orders.isEmpty {
-                    Picker(selection: $arrangement.order) {
-                        ForEach(arrangement.by.orders) { Text($0.label).tag($0) }
-                    } label: {
-                        Text("Order inside: \(arrangement.order.label)")
-                    }
-                    .pickerStyle(.menu)
-                }
-                if let bookcaseLook {
-                    // The boards and keepsakes, a tap away from how the shelves are arranged.
-                    Button("Bookcase look", systemImage: "books.vertical") { bookcaseLook() }
-                }
-            }
-            Picker("Show as", selection: $layout) {
-                Label("Covers", systemImage: "square.grid.3x2").tag(BookcaseLayout.covers)
-                Label("Spines", systemImage: "books.vertical").tag(BookcaseLayout.spines)
-                Label("List", systemImage: "list.bullet").tag(BookcaseLayout.list)
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-            Section {
-                Picker("Filter by status", selection: $status) {
-                    Text("Any status").tag(String?.none)
-                    ForEach(Bookcase.statusFilters, id: \.self) { s in
-                        Text(Bookcase.statusTitles[s] ?? s).tag(String?.some(s))
-                    }
-                }
-                .pickerStyle(.menu)
-                if let kind {
-                    Picker("Books and comics", selection: kind) {
-                        Text("Books and comics").tag(BookcaseKind?.none)
-                        ForEach(BookcaseKind.allCases) { Text("Only \($0.label.lowercased())").tag(BookcaseKind?.some($0)) }
-                    }
-                    .pickerStyle(.menu)
-                }
-                if let tag { TagFilterPicker(tag: tag, tags: tags).pickerStyle(.menu) }
-            }
-        } label: {
-            if iconPill {
-                Image(systemName: "line.3.horizontal.decrease").modifier(SmallPillLook(selected: narrowed))
-            } else {
-                Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                    .foregroundStyle(Theme.ink)
-                    .toolbarGlyph()
-            }
-        }
-        .accessibilityLabel(shelfActions.map { !$0.isEmpty } == true ? "Shelves, arrange and view" : "Arrange and view")
-        .accessibilityValue(arrangement.summary)
     }
 }
 

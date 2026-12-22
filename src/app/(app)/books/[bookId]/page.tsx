@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Chevron } from "@/components/arrange-menu";
+import { Chevron } from "@/components/ui/menu-icons";
 import { BookFriendsRow } from "@/components/friend-notes-sections";
 import { buddiesHidingReviews, getBookFriendNotes } from "@/lib/friend-notes";
 import Link from "next/link";
@@ -405,7 +405,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                     })}
                   </ul>
                 )}
-                <NewShelfForm entryId={shelf.id} bookId={book.id} compact />
+                <NewShelfForm entryId={shelf.id} bookId={book.id} />
               </MoreRow>
             )}
 

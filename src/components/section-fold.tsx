@@ -29,6 +29,7 @@ export function SectionFold({
   foldable,
   initiallyCollapsed,
   store,
+  named = false,
   children,
 }: {
   sectionKey: string;
@@ -40,6 +41,8 @@ export function SectionFold({
   initiallyCollapsed: boolean;
   /** Where the fold is remembered: your Library's cookie unless a profile passes its own. */
   store?: { cookie: string; prefix: string };
+  /** The title is already on the page (an open shelf's name at the top): keep it for screen readers. */
+  named?: boolean;
   children: React.ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(foldable && initiallyCollapsed);
@@ -86,6 +89,10 @@ export function SectionFold({
             </button>
           </h2>
         </header>
+      ) : named ? (
+        <h2 id={headingId} className="sr-only">
+          {title}
+        </h2>
       ) : (
         <header className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
           <h2 id={headingId} className="font-display text-2xl font-semibold tracking-tight">
