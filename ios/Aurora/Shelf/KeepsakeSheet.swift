@@ -85,7 +85,10 @@ struct KeepsakeSheet: View {
     private var header: some View {
         VStack(spacing: 6) {
             ShelfSample(style: style) {
+                // The drawing stands on the bottom of its 72 by 108 box; only its own height
+                // takes room, so the picture sits just under the bar.
                 KeepsakeView(keepsake: keepsake, decorative: true).frame(width: 72, height: 108)
+                    .frame(height: 72 * keepsake.height, alignment: .bottom)
             }
             .frame(width: 140)
             .padding(.bottom, 4)
