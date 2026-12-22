@@ -12,6 +12,8 @@ enum WidgetSpines {
     static let gap = 2.0
     /// The smallest lettering on a spine, in points.
     static let smallest = 5.4
+    /// A little smaller still, only to save a whole title from losing words.
+    static let tightest = 4.8
     static let authorSize = Spines.authorMax * thicknessShelf
 
     /// How thick a book stands, in points: the Library's rule for its page count.
@@ -38,7 +40,8 @@ enum WidgetSpines {
 
     /// The title as it goes on a spine `thickness` points thick with `room` points down its length,
     /// best first: the whole title on one line, from its full size down; the whole title on two
-    /// lines (sooner on a thick spine, which has the room to set it bigger that way); then forms
+    /// lines (sooner on a thick spine, which has the room to set it bigger that way), then a touch
+    /// smaller than usual; then forms
     /// that lose words (`WidgetSnapshot.spineTitles`), those ending on a possessive last.
     /// - Parameter measure: how long a line runs at a size, in points.
     static func lettering(title: String, thickness: Double, room: Double, style: Spines.Style,
@@ -74,6 +77,7 @@ enum WidgetSpines {
         return (thick ? oneLine(whole.prefix(1), big) ?? twoLines() : nil)
             ?? oneLine(whole, sizes)
             ?? twoLines()
+            ?? oneLine(whole, [tightest])
             ?? oneLine(shorter.filter { !WidgetSnapshot.endsOnPossessive($0) }, sizes)
             ?? oneLine(shorter.filter(WidgetSnapshot.endsOnPossessive), sizes)
             ?? Lettering(lines: [forms.last ?? full], size: smallest)
@@ -91,7 +95,8 @@ enum WidgetSpines {
     }
 
     /// The author's surname for the foot of a spine and how long it runs, when the spine is thick
-    /// enough for one (as in the Library) and the whole title still fits above it.
+    /// enough for one (as in the Library) and the whole title still fits above it, not much smaller
+    /// than it would be alone.
     /// - Parameter room: the length the title would have without an author.
     static func author(_ author: String?, title: String, thickness: Double, room: Double, style: Spines.Style,
                        measure: (String, Double) -> Double) -> (name: String, length: Double)? {
@@ -99,6 +104,8 @@ enum WidgetSpines {
         let length = Double(name.utf16.count) * Spines.authorAdvance * authorSize + 4
         guard length + authorGap <= room * 0.5 else { return nil }
         let left = lettering(title: title, thickness: thickness, room: room - length - authorGap, style: style, measure: measure)
+        let alone = lettering(title: title, thickness: thickness, room: room, style: style, measure: measure)
+        guard left.size >= alone.size * 0.7 else { return nil }
         let whole = WidgetSnapshot.spineTitle(Spines.text(title))
         guard left.lines.joined(separator: " ") == whole, left.lines.allSatisfy({ measure($0, left.size) <= room - length - authorGap }) else { return nil }
         return (name, length)
@@ -119,8 +126,14 @@ enum WidgetSpines {
 
     static let emptyWidth = 13.0
 
-    /// How far the book being read leans, in degrees: less for a thick one, so its low corner
-    /// never comes out under the board.
+    /// The space before the book being read.
+    static let leanBefore = 6.0
+
+    /// How far past its foot the leaning book reaches at the height of the outlines after it.
+    static func leanAfter(thickness: Double) -> Double { lean(thickness: thickness) * 1.6 }
+
+    /// How far the book being read leans, in degrees: less for a thick one, so its raised corner
+    /// stays close to the board.
     static func lean(thickness: Double) -> Double {
         min(10, asin(min(1, 3.6 / max(thickness, 3.6))) * 180 / .pi)
     }

@@ -315,7 +315,10 @@ struct YearShelfView: View {
         return WidgetSpines.shelves(
             books: finished.map { WidgetSpines.thickness(pages: $0.pages) },
             // With the space before it and what its top leans over.
-            reading: entry.snapshot?.reading.first.map { WidgetSpines.thickness(pages: $0.pageCount) + 18 },
+            reading: entry.snapshot?.reading.first.map {
+                let thickness = WidgetSpines.thickness(pages: $0.pageCount)
+                return thickness + WidgetSpines.leanBefore + WidgetSpines.leanAfter(thickness: thickness)
+            },
             empties: max(0, booksGoal - finished.count),
             rows: rows, width: width
         )
@@ -333,7 +336,7 @@ struct YearShelfView: View {
             }
         case .reading:
             if let book = entry.snapshot?.reading.first {
-                let lean = WidgetSpines.lean(thickness: WidgetSpines.thickness(pages: book.pageCount))
+                let thickness = WidgetSpines.thickness(pages: book.pageCount)
                 // Full height: the book you're reading gets the longest spine, so its title fits.
                 WidgetSpine(title: book.title, author: book.authors.first, pages: book.pageCount, genre: book.genre,
                             palette: WidgetSpines.palette(book.spinePalette, tint: book.spineTint ?? book.tint, title: book.title),
@@ -341,10 +344,11 @@ struct YearShelfView: View {
                     .overlay(alignment: .top) {
                         Rectangle().fill(Color(red: 0.85, green: 0.39, blue: 0.35)).frame(width: 4, height: 14).offset(y: -5)
                     }
-                    .rotationEffect(.degrees(lean), anchor: .bottomLeading)
-                    .padding(.leading, 6)
+                    // Leaning on its right corner, which stays on the board (glass shows anything below it).
+                    .rotationEffect(.degrees(WidgetSpines.lean(thickness: thickness)), anchor: .bottomTrailing)
+                    .padding(.leading, WidgetSpines.leanBefore)
                     // Room for the lean, and drawn over the outlines after it, so nothing crosses its title.
-                    .padding(.trailing, beforeOutline ? lean : 0)
+                    .padding(.trailing, beforeOutline ? WidgetSpines.leanAfter(thickness: thickness) : 0)
                     .zIndex(1)
                     .accessibilityElement()
                     .accessibilityLabel("Reading now: \(book.title)")

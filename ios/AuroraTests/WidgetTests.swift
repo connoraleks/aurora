@@ -211,6 +211,7 @@ final class WidgetSpinesTests: XCTestCase {
         XCTAssertEqual(fit("The Butcher’s Masquerade", 13, 58).lines, ["Butcher's Masquerade"])
         XCTAssertEqual(fit("The Butcher’s Masquerade", 18, 45).lines, ["The Butcher's", "Masquerade"])
         XCTAssertEqual(fit("Tress of the Emerald Sea", 13, 55).lines, ["Tress of the Emerald"])
+        XCTAssertEqual(fit("To Kill a Mockingbird", 13, 52), .init(lines: ["To Kill a Mockingbird"], size: WidgetSpines.tightest))
         // A thick spine sets a long title bigger on two lines than it could on one.
         let thick = fit("The Dungeon Anarchist’s Cookbook", 30, 80)
         XCTAssertEqual(thick.lines, ["The Dungeon", "Anarchist's Cookbook"])
@@ -221,6 +222,8 @@ final class WidgetSpinesTests: XCTestCase {
     func testAuthorNeedsAThickSpineAndRoomForTheTitle() {
         XCTAssertEqual(WidgetSpines.author("Stephen King", title: "It", thickness: 38, room: 80, style: .condensed, measure: half)?.name, "King")
         XCTAssertNil(WidgetSpines.author("Stephen King", title: "It", thickness: 14, room: 80, style: .condensed, measure: half))
+        // It would fit, but only by making the title much smaller.
+        XCTAssertNil(WidgetSpines.author("Matt Dinniman", title: "Incidents Around the House", thickness: 38, room: 90, style: .plain, measure: half))
         XCTAssertNil(WidgetSpines.author("Pat Featherstonehaugh", title: "It", thickness: 38, room: 80, style: .condensed, measure: half))
         XCTAssertNil(WidgetSpines.author("Stephen King", title: "Incidents Around the House", thickness: 20, room: 60, style: .plain, measure: half))
     }
