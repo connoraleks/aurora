@@ -77,6 +77,24 @@ export function Popover({
     };
   }, [open, floating]);
 
+  // A panel under its button slides back inside the window when the button sits too close to the
+  // other side for it to fit (the Library's Filter on a phone hung off the left edge).
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!open || floating || !el) return;
+    function keepInside() {
+      if (!el) return;
+      el.style.translate = "none";
+      const r = el.getBoundingClientRect();
+      const room = document.documentElement.clientWidth;
+      const left = Math.max(8, Math.min(r.left, room - r.width - 8));
+      if (Math.abs(left - r.left) > 0.5) el.style.translate = `${left - r.left}px 0`;
+    }
+    keepInside();
+    window.addEventListener("resize", keepInside);
+    return () => window.removeEventListener("resize", keepInside);
+  }, [open, floating, align]);
+
   // A floating panel is placed once it's drawn and measured: under its button, on the side
   // asked for, moved back inside the window, and above the button when there's no room below.
   useLayoutEffect(() => {
