@@ -212,18 +212,18 @@ extension AuroraAPI {
         try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
     }
 
-    /// Moves one of your keepsakes to a shelf (a bookcase section id), or back to finding its
-    /// own (nil). The same on your Library and your profile. Matches the website's moveKeepsakeAction.
-    func moveKeepsake(_ keepsake: Keepsake, to section: String?) async throws {
+    /// Moves one of your keepsakes to a spot on a shelf, or back to finding its own (nil).
+    /// The same on your Library and your profile. Matches the website's moveKeepsakeAction.
+    func moveKeepsake(_ keepsake: Keepsake, to spot: ShelfLook.Spot?) async throws {
         let me = try await currentUserId()
-        struct Spots: Decodable { let bookcase_keepsake_spots: [String: String]? }
+        struct Spots: Decodable { let bookcase_keepsake_spots: [String: ShelfLook.Lenient]? }
         let rows: [Spots] = try await client.from("user_settings").select("bookcase_keepsake_spots")
             .eq("user_id", value: me.uuidString).limit(1).execute().value
-        let current = ShelfLook(spots: ShelfLook.cleanSpots(rows.first?.bookcase_keepsake_spots ?? [:]))
-        let moved = current.moving(keepsake, to: section).spots
+        let current = ShelfLook(spots: rows.first?.bookcase_keepsake_spots.map(ShelfLook.cleanSpots) ?? [:])
+        let moved = current.moving(keepsake, to: spot).spots
         struct Row: Encodable {
             let user_id: UUID
-            let bookcase_keepsake_spots: [String: String]
+            let bookcase_keepsake_spots: [String: ShelfLook.Spot]
         }
         let row = Row(user_id: me, bookcase_keepsake_spots: Dictionary(uniqueKeysWithValues: moved.map { ($0.key.rawValue, $0.value) }))
         try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()

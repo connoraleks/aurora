@@ -15,6 +15,7 @@ import {
 } from "@/app/(app)/shelf/actions";
 import { dropIntent, sectionDrop, type BookcaseStatus, type DropIntent, type SectionDrop } from "@/domain/bookcase";
 import { cn } from "@/lib/cn";
+import { sectionOutline, useKeepsakeDrop } from "./keepsake-dnd";
 import { useDialogFocus } from "./ui/use-dialog-focus";
 
 /**
@@ -577,6 +578,8 @@ export function SectionDropTarget({
   ...rest
 }: { sectionKey: string; title: string } & React.HTMLAttributes<HTMLElement>) {
   const lib = useLibrary();
+  // Keepsakes land here too, between the books (keepsake-dnd.tsx).
+  const keepsakes = useKeepsakeDrop(sectionKey, title);
   const [over, setOver] = useState(false);
   const [, start] = useTransition();
   const drop = (book: DragBook | null): SectionDrop | null =>
@@ -586,8 +589,9 @@ export function SectionDropTarget({
     <section
       {...rest}
       // Not while the book would stack onto a tile inside: it stacks there instead of moving here.
-      className={cn(className, "rounded-2xl transition", over && !lib?.stackTarget && "bg-accent/10 outline-2 outline-dashed outline-accent outline-offset-8")}
+      className={cn(className, "relative rounded-2xl transition", ((over && !lib?.stackTarget) || keepsakes.toEnd) && sectionOutline)}
       onDragOver={(e) => {
+        if (keepsakes.over(e)) return;
         if (!lib || lib.selecting || !e.dataTransfer.types.includes(MIME)) return;
         // Reordering a custom shelf happens on the covers themselves.
         if (lib.dragging && !drop(lib.dragging)) return;
@@ -595,9 +599,11 @@ export function SectionDropTarget({
         setOver(true);
       }}
       onDragLeave={(e) => {
+        keepsakes.leave(e);
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
       }}
       onDrop={(e) => {
+        if (keepsakes.drop(e)) return;
         setOver(false);
         if (!lib || e.defaultPrevented) return;
         const book = readDrag(e);
@@ -614,6 +620,7 @@ export function SectionDropTarget({
       }}
     >
       {children}
+      {keepsakes.bar}
     </section>
   );
 }

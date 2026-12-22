@@ -137,6 +137,14 @@ async function iphoneLibraries() {
 const FONTS = [
   { name: "Fraunces", where: "web", url: "https://github.com/undercasetype/Fraunces", file: "src/assets/fonts/OFL.txt" },
   { name: "Inter", where: "web", url: "https://github.com/rsms/inter", file: "src/assets/fonts/OFL-Inter.txt" },
+  // The type on drawn book spines (Spines view), by genre: both apps.
+  { name: "Anton", where: "both", url: "https://github.com/googlefonts/AntonFont", file: "src/assets/fonts/OFL-anton.txt" },
+  { name: "Bebas Neue", where: "both", url: "https://github.com/dharmatype/Bebas-Neue", file: "src/assets/fonts/OFL-bebasneue.txt" },
+  { name: "Cinzel", where: "both", url: "https://github.com/NDISCOVER/Cinzel", file: "src/assets/fonts/OFL-cinzel.txt" },
+  { name: "Exo 2", where: "both", url: "https://github.com/NDISCOVER/Exo-2.0", file: "src/assets/fonts/OFL-exo2.txt" },
+  { name: "Fredoka", where: "both", url: "https://github.com/hafontia/Fredoka-One", file: "src/assets/fonts/OFL-fredoka.txt" },
+  { name: "Libre Baskerville", where: "both", url: "https://github.com/impallari/Libre-Baskerville", file: "src/assets/fonts/OFL-librebaskerville.txt" },
+  { name: "Oswald", where: "both", url: "https://github.com/googlefonts/OswaldFont", file: "src/assets/fonts/OFL-oswald.txt" },
   {
     name: "OpenDyslexic",
     where: "iphone",

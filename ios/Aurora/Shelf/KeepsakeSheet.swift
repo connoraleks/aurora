@@ -54,7 +54,7 @@ struct KeepsakeSheet: View {
                 if actions != nil {
                     Section {
                         choice(nil, title: "Automatic",
-                               detail: picked == nil ? "Now on \(shelves.first { $0.id == standsOn }?.title ?? "a shelf")" : "Finds a shelf of its own")
+                               detail: picked == nil ? "Now on \(shelves.first { $0.id == standsOn }?.title ?? "a shelf")" : "Finds a shelf by itself")
                         ForEach(shelves) { shelf in choice(shelf.id, title: shelf.title) }
                     } header: {
                         Text("Stands on")
@@ -131,11 +131,12 @@ struct KeepsakeSheet: View {
         let before = picked
         picked = section
         saving = true
+        let spot = section.map { ShelfLook.Spot(section: $0) }
         Task {
             do {
-                try await actions.api.moveKeepsake(keepsake, to: section)
+                try await actions.api.moveKeepsake(keepsake, to: spot)
                 let k = keepsake
-                actions.changed { $0.moving(k, to: section) }
+                actions.changed { $0.moving(k, to: spot) }
             } catch {
                 picked = before
                 self.error = "Couldn't move it. Try again."

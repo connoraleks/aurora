@@ -2,18 +2,24 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { KEEPSAKES, MAX_SPOT_LENGTH, cleanSpots, earnedKeepsakes, moveKeepsake, parseShelfLook, toggleKeepsake } from "@/domain/shelf-look";
+import { KEEPSAKES, MAX_BEFORE_LENGTH, MAX_SPOT_LENGTH, MAX_SPOT_ORDER, cleanSpots, earnedKeepsakes, moveKeepsake, parseShelfLook, toggleKeepsake, type KeepsakeSpot } from "@/domain/shelf-look";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 /**
- * Keepsakes from the bookcase itself: tap one to move it to another shelf or put it away,
+ * Keepsakes from the bookcase itself: drag one anywhere, tap it to pick a shelf or put it away,
  * and set one out from its stamp in your trophy case. Customize your page still has the
  * whole Bookcase look (style and every keepsake). The iPhone app does the same through
  * ProfileSpaceAPI (moveKeepsake, setKeepsake).
  */
 
 const keepsakeSchema = z.enum(KEEPSAKES);
-const sectionSchema = z.string().min(1).max(MAX_SPOT_LENGTH).nullable();
+const spotSchema = z
+  .object({
+    section: z.string().min(1).max(MAX_SPOT_LENGTH),
+    before: z.string().min(1).max(MAX_BEFORE_LENGTH).optional(),
+    order: z.number().min(-MAX_SPOT_ORDER).max(MAX_SPOT_ORDER).optional(),
+  })
+  .nullable();
 
 /** Your bookcase shows on your Library and your profile: both are drawn again. */
 async function refreshBookcases(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
@@ -22,12 +28,12 @@ async function refreshBookcases(supabase: Awaited<ReturnType<typeof createClient
   if (me?.username) revalidatePath(`/people/${me.username}`);
 }
 
-/** Move one of your keepsakes to a shelf (a bookcase section key), or back to finding its own (null). */
-export async function moveKeepsakeAction(keepsake: string, section: string | null): Promise<{ error?: string }> {
+/** Move one of your keepsakes to a spot on a shelf, or back to finding its own (null). */
+export async function moveKeepsakeAction(keepsake: string, spot: KeepsakeSpot | null): Promise<{ error?: string }> {
   const viewer = await getViewer();
   if (!viewer) return { error: "Sign in again to move keepsakes." };
   const k = keepsakeSchema.safeParse(keepsake);
-  const s = sectionSchema.safeParse(section);
+  const s = spotSchema.safeParse(spot);
   if (!k.success || !s.success) return { error: "That shelf isn't one we know." };
 
   const supabase = await createClient();

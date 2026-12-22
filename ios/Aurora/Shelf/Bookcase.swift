@@ -19,10 +19,16 @@ protocol BookcaseItem: Identifiable, Hashable where ID == UUID {
     var bookcaseIsComic: Bool { get }
     /// The genre it shelves under in "Arrange by Genre" (a slug of Genres), nil when none is known.
     var bookcaseGenre: String? { get }
+    /// How long the book is (the copy's pages, else the catalog's), for its spine's thickness.
+    var bookcasePages: Int? { get }
+    /// The cover address as stored, the key of its spine colors (SpineColors).
+    var bookcaseCoverAddress: String? { get }
 }
 
 extension BookcaseItem {
     var bookcaseGenre: String? { nil }
+    var bookcasePages: Int? { nil }
+    var bookcaseCoverAddress: String? { bookcaseCoverURL?.absoluteString }
 }
 
 extension ShelfEntry: BookcaseItem {
@@ -30,6 +36,8 @@ extension ShelfEntry: BookcaseItem {
     var bookcaseTitle: String { book.title }
     var bookcaseAuthors: [String] { book.authors }
     var bookcaseCoverURL: URL? { coverUrl.flatMap(URL.init(string:)) }
+    var bookcasePages: Int? { totalPages ?? book.pageCount }
+    var bookcaseCoverAddress: String? { coverUrl }
     var bookcaseBookId: UUID { bookId }
     var bookcaseIsComic: Bool { book.comicKind != nil }
     var bookcaseSeries: SeriesSource {
@@ -68,8 +76,19 @@ enum BookcaseKind: String, CaseIterable, Identifiable {
 }
 
 enum BookcaseLayout: String, CaseIterable, Identifiable {
-    case covers, list
+    case covers, spines, list
     var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .covers: "Covers"
+        case .spines: "Spines"
+        case .list: "List"
+        }
+    }
+
+    /// In the Spines view the books being read stand face-out; every other section shows spines.
+    static let faceOutSection = "reading"
 }
 
 /// Arranging a reader's books for display. Mirrors src/domain/bookcase.ts on the web, so

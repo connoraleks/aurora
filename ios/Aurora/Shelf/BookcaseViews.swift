@@ -47,17 +47,22 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// The owner's shelf style and keepsakes: with a style, every row of covers stands on a board.
     var shelfLook = ShelfLook()
     /// The whole bookcase (not a search, or one shelf, stack or series): the keepsakes stand
-    /// among the books, one at the end of each section that has any.
+    /// among the books, where they were put, else one at the end of each section that has any.
     var keepsakes = false
-    /// Your own bookcase: a keepsake's sheet can move it to another shelf or put it away
-    /// (nil: someone else's, where the sheet only shows it).
+    /// Your own bookcase: a keepsake can be dragged, and its sheet can move it to another shelf
+    /// or put it away (nil: someone else's, where the sheet only shows it).
     var keepsakeActions: KeepsakeActions? = nil
     /// The keepsake shown up close (KeepsakeSheet).
     @State private var inspecting: Keepsake?
+    /// The keepsake being dragged over this bookcase.
+    @State private var carry = KeepsakeCarry()
+    @State private var moveError: String?
     /// iPad (and other regular-width windows): bigger covers, so a wide shelf isn't a row of
     /// thumbnails in one corner.
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var coverMin: CGFloat { sizeClass == .regular ? 124 : 92 }
+    private var spineShelf: CGFloat { Spines.shelfHeight(regular: sizeClass == .regular) }
+    private var spineColors = SpineColors.shared
     private var coverMax: CGFloat { sizeClass == .regular ? 180 : 150 }
 
     var body: some View {
@@ -72,10 +77,11 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
             let shelves = keepsakeShelves
             KeepsakeSheet(keepsake: keepsake, style: shelfLook.shelf,
                           standsOn: shelves.first { standingKeepsakes(inSectionId: $0.id).contains(keepsake) }?.id,
-                          chosen: shelfLook.spots[keepsake].flatMap { spot in shelves.contains { $0.id == spot } ? spot : nil },
+                          chosen: (shelfLook.spots[keepsake]?.section).flatMap { section in shelves.contains { $0.id == section } ? section : nil },
                           shelves: shelves, actions: keepsakeActions)
                 .presentationDetents(keepsakeActions == nil ? [.medium] : [.large])
         }
+        .errorAlert($moveError)
         #if DEBUG
         .task {
             // Showcase harness: `-showcaseKeepsake <name>` opens its sheet.
@@ -105,7 +111,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 } else if items(section).isEmpty && section.missing.isEmpty {
                     // Every book of this section sits in a stack shown in another one.
                     EmptyView()
-                } else if layout == .covers {
+                } else if layout == .spines && section.id != BookcaseLayout.faceOutSection {
+                    // Spines view: every section but Reading now stands spine-out.
+                    SpineShelf(shelf: spineShelf, board: shelfLook.shelf.material, pieces: spinePieces(section))
+                } else if layout != .list {
                     coverGrid(section, numbered: section.summary != nil)
                         // The shelf the covers stand on: a line, unless each row has its board.
                         .padding(.bottom, 6)
@@ -160,7 +169,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                     }
                 }
             }
-            .modifier(SectionDropTarget(id: section.id, title: section.title, enabled: sectionDrops && selection == nil))
+            .modifier(SectionDropTarget(id: section.id, title: section.title, enabled: sectionDrops && selection == nil,
+                                        keepsakes: keepsakeTarget(section, standingTiles(section), folded: isFolded)))
         }
     }
 
@@ -208,7 +218,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// A book that opens its page; on your own Library it also has the long-press menu, can
     /// be dragged, and (custom order) takes drops. While selecting, a tap picks it instead.
     @ViewBuilder
-    private func bookLink<Content: View>(_ item: Item, in section: Bookcase.Section<Item>, @ViewBuilder label: () -> Content) -> some View {
+    private func bookLink<Content: View>(_ item: Item, in section: Bookcase.Section<Item>, keepsakes: KeepsakeTarget? = nil, @ViewBuilder label: () -> Content) -> some View {
         if let selection {
             let on = selection.wrappedValue.contains(item.id)
             Button {
@@ -227,7 +237,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
                 .modifier(BookDropTarget(enabled: dropOnBook != nil && takesBookDrops(section), canStack: canStack(section),
-                                         vertical: layout == .list) { urls, intent in
+                                         vertical: layout == .list, tile: Self.tile(.book(item)), keepsakes: keepsakes) { urls, intent in
                     dropOnBook?(item, section, urls, intent)
                 })
         }
@@ -237,10 +247,79 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
         stackLayout?[section.id]?.items ?? section.entries.map { .book($0) }
     }
 
-    /// The keepsakes standing at the end of a section's books (see `ShelfLook.spots`).
-    private func standingKeepsakes(in section: Bookcase.Section<Item>) -> [Keepsake] {
-        standingKeepsakes(inSectionId: section.id)
+    /// One tile of a section as it is drawn.
+    private enum Standing: Identifiable {
+        case item(Bookcase.SectionItem<Item>)
+        case missing(MissingSeriesBook)
+        /// `last`: it stands after the section's last book.
+        case keepsake(Keepsake, last: Bool)
+
+        var id: String {
+            switch self {
+            case .item(let item): item.id
+            case .missing(let book): "missing-\(book.id)"
+            case .keepsake(let keepsake, _): "keepsake-\(keepsake.rawValue)"
+            }
+        }
+
+        var tile: ShelfLook.Tile {
+            switch self {
+            case .item(let item): BookcaseSectionsView.tile(item)
+            case .missing(let book): .book("\(book.id)".lowercased())
+            case .keepsake(let keepsake, _): .keepsake(keepsake)
+            }
+        }
     }
+
+    private static func tile(_ item: Bookcase.SectionItem<Item>) -> ShelfLook.Tile { .book(bookIds(item).first ?? "") }
+
+    /// The ids of the books in a tile: one, or every book of a stack.
+    private static func bookIds(_ item: Bookcase.SectionItem<Item>) -> [String] {
+        switch item {
+        case .book(let book): [book.id.uuidString.lowercased()]
+        case .stack(_, _, let entries): entries.map { $0.id.uuidString.lowercased() }
+        }
+    }
+
+    /// Everything standing in a section, in order: its books, stacks and empty series slots,
+    /// with the keepsakes among them (see `ShelfLook.gaps`).
+    private func standingTiles(_ section: Bookcase.Section<Item>) -> [Standing] {
+        let books = items(section).map { (ids: Self.bookIds($0), tile: Standing.item($0)) }
+            + section.missing.map { (ids: ["\($0.id)".lowercased()], tile: Standing.missing($0)) }
+        let keepsakes = standingKeepsakes(inSectionId: section.id)
+        guard !keepsakes.isEmpty else { return books.map(\.tile) }
+        let gaps = ShelfLook.gaps(section: section.id, tiles: books.map(\.ids), standing: keepsakes, spots: shelfLook.spots)
+        return gaps.enumerated().flatMap { i, gap in
+            gap.map { Standing.keepsake($0, last: i == books.count) } + (i < books.count ? [books[i].tile] : [])
+        }
+    }
+
+    /// Lets the drop areas of a shelf take a keepsake; nil where they can't be moved.
+    private func keepsakeTarget(_ section: Bookcase.Section<Item>, _ tiles: [Standing], folded: Bool = false) -> KeepsakeTarget? {
+        guard let keepsakeActions, keepsakes, selection == nil, !tiles.isEmpty, !shelfLook.keepsakes.isEmpty, layout != .list else { return nil }
+        let spines = layout == .spines && section.id != BookcaseLayout.faceOutSection
+        return KeepsakeTarget(section: section.id, tiles: tiles.map(\.tile), gap: spines ? 2 : 14, folded: folded, look: shelfLook, carry: carry) { keepsake, spot in
+            move(keepsake, to: spot, with: keepsakeActions)
+        }
+    }
+
+    /// A keepsake let go somewhere: it stands there at once, and goes back if that can't be saved.
+    private func move(_ keepsake: Keepsake, to spot: ShelfLook.Spot, with actions: KeepsakeActions) {
+        let before = shelfLook.spots[keepsake]
+        withAnimation(.snappy) { actions.changed { $0.moving(keepsake, to: spot) } }
+        Haptics.success()
+        Task {
+            do {
+                try await actions.api.moveKeepsake(keepsake, to: spot)
+            } catch {
+                withAnimation(.snappy) { actions.changed { $0.moving(keepsake, to: before) } }
+                moveError = "Couldn't move the \(keepsake.name.lowercased()). Try again."
+            }
+        }
+    }
+
+    /// Picked up from here, on your own bookcase (not while selecting books).
+    private var keepsakeSource: KeepsakeCarry? { keepsakeActions != nil && selection == nil ? carry : nil }
 
     private func standingKeepsakes(inSectionId id: String) -> [Keepsake] {
         guard keepsakes, !shelfLook.keepsakes.isEmpty else { return [] }
@@ -252,14 +331,15 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// A stack tile: opens the stack. One of your own stacks takes a book with the same
     /// status dropped on it; a series stack fills itself.
     @ViewBuilder
-    private func stackLink<Content: View>(_ ref: Bookcase.StackRef, @ViewBuilder label: () -> Content) -> some View {
+    private func stackLink<Content: View>(_ ref: Bookcase.StackRef, tile: ShelfLook.Tile? = nil, keepsakes: KeepsakeTarget? = nil, @ViewBuilder label: () -> Content) -> some View {
         if selection != nil {
             label().opacity(0.4)
         } else if case .own(let id) = ref {
             stackNavigation(ref, label: label)
-                .modifier(StackDropTarget(enabled: dropOnStack != nil) { urls in dropOnStack?(id, urls) ?? false })
+                .modifier(StackDropTarget(enabled: dropOnStack != nil, tile: tile, keepsakes: keepsakes) { urls in dropOnStack?(id, urls) ?? false })
         } else {
             stackNavigation(ref, label: label)
+                .modifier(StackDropTarget(enabled: false, tile: tile, keepsakes: keepsakes) { _ in false })
         }
     }
 
@@ -278,34 +358,108 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
         }
     }
 
+    /// A section's books as spines, with its stacks, empty series slots and keepsakes.
+    private func spinePieces(_ section: Bookcase.Section<Item>) -> [SpinePiece] {
+        let shelf = spineShelf
+        func layoutOf(_ item: Item) -> Spines.Layout {
+            Spines.layout(title: item.bookcaseTitle, author: item.bookcaseAuthors.first,
+                          pages: Spines.pages(item.bookcasePages, nil), genre: item.bookcaseGenre)
+        }
+        let standing = standingTiles(section)
+        let target = keepsakeTarget(section, standing)
+        return standing.map { piece in
+            switch piece {
+            case .item(.book(let item)):
+                let layout = layoutOf(item)
+                let number = section.summary != nil ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil
+                let label = [
+                    "\(number.map { "#\(seriesNumber($0)) " } ?? "")\(item.bookcaseTitle)\(item.bookcaseAuthors.first.map { " by \($0)" } ?? "")",
+                    item.rating.map { "rated \(Double($0) / 2) of 5" },
+                ].compactMap { $0 }.joined(separator: ", ")
+                return SpinePiece(id: item.id.uuidString, width: shelf * layout.width, content: AnyView(
+                    bookLink(item, in: section, keepsakes: target) {
+                        SpineView(layout: layout, palette: spineColors.palette(for: item), shelf: shelf)
+                            .contentShape(Rectangle())
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(label)
+                    }
+                ))
+            case .item(.stack(let ref, let name, let entries)):
+                let shown = Array(entries.prefix(12))
+                let layouts = shown.map(layoutOf)
+                let width = layouts.reduce(0) { $0 + shelf * $1.width } + CGFloat(max(0, shown.count - 1))
+                return SpinePiece(id: "stack-\(piece.id)", width: width, content: AnyView(
+                    stackLink(ref, tile: piece.tile, keepsakes: target) {
+                        HStack(alignment: .bottom, spacing: 1) {
+                            ForEach(shown.indices, id: \.self) { i in
+                                SpineView(layout: layouts[i], palette: spineColors.palette(for: shown[i]), shelf: shelf)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(name), stack of \(Bookcase.countLabel(entries.count))")
+                    }
+                ))
+            case .missing(let book):
+                let layout = Spines.layout(title: book.title, author: nil, pages: Spines.defaultPages, genre: nil)
+                return SpinePiece(id: piece.id, width: shelf * max(layout.width, 0.16), content: AnyView(
+                    NavigationLink(value: BookRoute(bookId: book.id)) {
+                        MissingSpineView(title: book.title, layout: layout, shelf: shelf)
+                            .contentShape(Rectangle())
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(book.position.map { "#\(seriesNumber($0)) " } ?? "")\(book.title), not in your library")
+                            .accessibilityHint("Opens the book to add it")
+                    }
+                    .buttonStyle(.plain)
+                    .keepsakeNeighbor(piece.tile, on: target)
+                ))
+            case .keepsake(let keepsake, let last):
+                // Between two books a keepsake has a width of its own. After the last one it squeezes
+                // into what's left of the row (down to 15% of the shelf's height, drawn smaller), so it
+                // rarely drops onto a board of its own. Same rule as `.spine-keepsake` on the web.
+                return SpinePiece(id: piece.id, width: shelf * (last ? 0.15 : 0.4), content: AnyView(
+                    KeepsakeView(keepsake: keepsake, decorative: true)
+                        .frame(minWidth: shelf * (last ? 0.15 : 0.4), maxWidth: shelf * (last ? 0.5 : 0.4))
+                        .frame(height: shelf * 0.75)
+                        .frame(height: shelf, alignment: .bottom)
+                        .contentShape(ReachRight())
+                        .keepsakeTap(keepsake, movable: keepsakeActions != nil, onTap: selection == nil ? { inspecting = keepsake } : nil)
+                        .keepsakeDrag(keepsake, carry: keepsakeSource)
+                        .keepsakeNeighbor(piece.tile, on: target)
+                ))
+            }
+        }
+    }
+
     @ViewBuilder
     private func coverGrid(_ section: Bookcase.Section<Item>, numbered: Bool = false) -> some View {
         let material = shelfLook.shelf.material
-        let standing = standingKeepsakes(in: section)
-        let firstKeepsake = items(section).count + section.missing.count
-        let tiles = Group {
-            ForEach(items(section)) { tile in
-                switch tile {
-                case .book(let item):
-                    bookLink(item, in: section) {
-                        CoverTile(item: item, image: localCover(item), inApp: inApp(item),
-                                  number: numbered ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil,
-                                  caption: caption(item))
-                    }
-                    .shelfTile()
-                case .stack(let ref, let name, let entries):
-                    stackLink(ref) { StackTile(name: name, entries: entries, image: localCover) }
-                        .shelfTile()
+        let standing = standingTiles(section)
+        let target = keepsakeTarget(section, standing)
+        // The keepsakes after the last book: they may fill rows of their own.
+        let last = standing.compactMap { tile -> Keepsake? in if case .keepsake(let k, last: true) = tile { k } else { nil } }
+        let tiles = ForEach(Array(standing.enumerated()), id: \.element.id) { index, tile in
+            switch tile {
+            case .item(.book(let item)):
+                bookLink(item, in: section, keepsakes: target) {
+                    CoverTile(item: item, image: localCover(item), inApp: inApp(item),
+                              number: numbered ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil,
+                              caption: caption(item))
                 }
-            }
-            ForEach(section.missing) { book in
+                .shelfTile()
+            case .item(.stack(let ref, let name, let entries)):
+                stackLink(ref, tile: tile.tile, keepsakes: target) { StackTile(name: name, entries: entries, image: localCover) }
+                    .shelfTile()
+            case .missing(let book):
                 NavigationLink(value: BookRoute(bookId: book.id)) { MissingSeriesTile(book: book) }
                     .buttonStyle(.plain)
                     .shelfTile()
-            }
-            ForEach(Array(standing.enumerated()), id: \.element) { offset, keepsake in
-                KeepsakeTile(keepsake: keepsake, index: firstKeepsake + offset, firstKeepsake: firstKeepsake, all: standing, plain: material == nil,
+                    .keepsakeNeighbor(tile.tile, on: target)
+            case .keepsake(let keepsake, _):
+                KeepsakeTile(keepsake: keepsake, index: index, firstKeepsake: standing.count - last.count, all: last, plain: material == nil,
                              onTap: selection == nil ? { inspecting = keepsake } : nil, movable: keepsakeActions != nil)
+                    .keepsakeDrag(keepsake, carry: keepsakeSource)
+                    .keepsakeNeighbor(tile.tile, on: target)
             }
         }
         CoverGrid(minimum: coverMin, maximum: coverMax, eager: eager, board: material) { tiles }
@@ -436,13 +590,17 @@ private struct BookDropTarget: ViewModifier {
     let canStack: Bool
     /// List rows: top half before, bottom half after (and the middle stacks).
     let vertical: Bool
+    /// Your own bookcase: a keepsake can be let go beside it (KeepsakeDrag.swift).
+    let tile: ShelfLook.Tile
+    var keepsakes: KeepsakeTarget? = nil
     let drop: ([URL], BookDropIntent) -> Void
     @State private var size: CGSize = .zero
     @State private var intent: BookDropIntent?
 
     func body(content: Content) -> some View {
-        if enabled {
+        if enabled || keepsakes != nil {
             content
+                .keepsakeFrame(tile, on: keepsakes)
                 .background {
                     GeometryReader { g in
                         Color.clear
@@ -466,7 +624,8 @@ private struct BookDropTarget: ViewModifier {
                 }
                 .scaleEffect(intent == .stack ? 1.08 : 1)
                 .animation(.snappy(duration: 0.18), value: intent)
-                .onDrop(of: [.url], delegate: BookDropDelegate(
+                .onDrop(of: (enabled ? [.url] : []) + (keepsakes != nil ? [.auroraKeepsake] : []), delegate: BookDropDelegate(
+                    takesBooks: enabled, tile: tile, width: size.width, keepsakes: keepsakes,
                     intentAt: { point in
                         guard size.width > 0, size.height > 0 else { return .after }
                         return .at(x: point.x / size.width, y: point.y / size.height, vertical: vertical, canStack: canStack)
@@ -491,19 +650,33 @@ private struct BookDropTarget: ViewModifier {
 }
 
 private struct BookDropDelegate: DropDelegate {
+    let takesBooks: Bool
+    let tile: ShelfLook.Tile
+    let width: CGFloat
+    let keepsakes: KeepsakeTarget?
     let intentAt: (CGPoint) -> BookDropIntent
     let show: (BookDropIntent?) -> Void
     let drop: ([URL], BookDropIntent) -> Void
 
-    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.url]) }
-    func dropEntered(info: DropInfo) { show(intentAt(info.location)) }
+    private func keepsake(_ info: DropInfo) -> KeepsakeTarget? { keepsakes.flatMap { $0.carries(info) ? $0 : nil } }
+
+    func validateDrop(info: DropInfo) -> Bool { keepsake(info) != nil || (takesBooks && info.hasItemsConforming(to: [.url])) }
+    func dropEntered(info: DropInfo) { hover(info) }
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        show(intentAt(info.location))
+        hover(info)
         return DropProposal(operation: .move)
     }
-    func dropExited(info: DropInfo) { show(nil) }
+    func dropExited(info: DropInfo) {
+        show(nil)
+        keepsakes?.leave(tile)
+    }
+
+    private func hover(_ info: DropInfo) {
+        if let keepsakes = keepsake(info) { keepsakes.hover(info, over: tile, width: width) } else { show(intentAt(info.location)) }
+    }
 
     func performDrop(info: DropInfo) -> Bool {
+        if let keepsakes = keepsake(info) { return keepsakes.drop(info, over: tile, width: width) }
         // Decided by where the book is let go, not by any state the exit may have cleared.
         let intent = intentAt(info.location)
         show(nil)
@@ -516,21 +689,35 @@ private struct BookDropDelegate: DropDelegate {
     }
 }
 
-/// A stack tile that takes a book dropped on it.
+/// A stack tile that takes a book dropped on it (one of your own stacks), and a keepsake
+/// beside it.
 private struct StackDropTarget: ViewModifier {
     let enabled: Bool
+    let tile: ShelfLook.Tile?
+    let keepsakes: KeepsakeTarget?
     let drop: ([URL]) -> Bool
     @State private var targeted = false
+    @State private var width: CGFloat = 0
 
     func body(content: Content) -> some View {
-        if enabled {
+        let keepsakes = tile == nil ? nil : self.keepsakes
+        if enabled || keepsakes != nil {
             content
+                .keepsakeFrame(tile ?? .book(""), on: keepsakes)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
                 .scaleEffect(targeted ? 1.08 : 1)
                 .animation(.snappy(duration: 0.18), value: targeted)
-                .dropDestination(for: URL.self) { urls, _ in drop(urls) } isTargeted: { on in
-                    targeted = on
-                    if on { UISelectionFeedbackGenerator().selectionChanged() }
-                }
+                .onDrop(of: (enabled ? [.url] : []) + (keepsakes != nil ? [.auroraKeepsake] : []), delegate: BookDropDelegate(
+                    takesBooks: enabled, tile: tile ?? .book(""), width: width, keepsakes: keepsakes,
+                    intentAt: { _ in .stack },
+                    show: { intent in
+                        let on = intent != nil
+                        guard on != targeted else { return }
+                        targeted = on
+                        if on { UISelectionFeedbackGenerator().selectionChanged() }
+                    },
+                    drop: { urls, _ in _ = drop(urls) }
+                ))
         } else {
             content
         }
@@ -916,6 +1103,7 @@ struct BookcaseOptionsMenu: View {
             if let tag { TagFilterPicker(tag: tag, tags: tags).pickerStyle(.menu) }
             Picker("Show as", selection: $layout) {
                 Label("Covers", systemImage: "square.grid.3x2").tag(BookcaseLayout.covers)
+                Label("Spines", systemImage: "books.vertical").tag(BookcaseLayout.spines)
                 Label("List", systemImage: "list.bullet").tag(BookcaseLayout.list)
             }
             if showsSort {
@@ -1016,6 +1204,7 @@ struct LibraryOptionsMenu: View {
             }
             Picker("Show as", selection: $layout) {
                 Label("Covers", systemImage: "square.grid.3x2").tag(BookcaseLayout.covers)
+                Label("Spines", systemImage: "books.vertical").tag(BookcaseLayout.spines)
                 Label("List", systemImage: "list.bullet").tag(BookcaseLayout.list)
             }
             .pickerStyle(.inline)

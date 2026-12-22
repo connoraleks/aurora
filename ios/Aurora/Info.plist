@@ -60,6 +60,19 @@
 			</array>
 		</dict>
 	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Keepsake from your bookcase</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.connoraleks.aurora.keepsake</string>
+		</dict>
+	</array>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict>
@@ -145,6 +158,13 @@
 		<string>OpenDyslexic-Bold.otf</string>
 		<string>OpenDyslexic-Italic.otf</string>
 		<string>OpenDyslexic-BoldItalic.otf</string>
+		<string>Cinzel-Bold.ttf</string>
+		<string>Exo2-Bold.ttf</string>
+		<string>Oswald-SemiBold.ttf</string>
+		<string>BebasNeue-Regular.ttf</string>
+		<string>Anton-Regular.ttf</string>
+		<string>LibreBaskerville-Bold.ttf</string>
+		<string>Fredoka-SemiBold.ttf</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

@@ -196,21 +196,37 @@ struct ShelfDropTarget: ViewModifier {
     }
 }
 
-/// A section of your own Library that takes a dragged book and moves it there. Outlined
-/// while a book that would change hovers over it.
+/// A section of your own Library that takes a dragged book and moves it there, and of any
+/// bookcase of yours that takes your keepsakes (KeepsakeDrag.swift). Outlined while a book that
+/// would change, or a keepsake going to the end of the shelf, hovers over it; a keepsake going
+/// between two books shows a bar there.
 struct SectionDropTarget: ViewModifier {
     let id: String
     let title: String
     let enabled: Bool
+    var keepsakes: KeepsakeTarget? = nil
     @Environment(BookActions.self) private var actions: BookActions?
     @State private var targeted = false
 
+    private var books: BookActions? { enabled && Bookcase.sectionTakesDrops(id) ? actions : nil }
+
     func body(content: Content) -> some View {
-        if enabled, Bookcase.sectionTakesDrops(id), let actions {
+        if books != nil || keepsakes != nil {
+            let mark = keepsakes?.carry.mark.flatMap { $0.section == id ? $0 : nil }
+            let outlined = targeted || (mark != nil && mark?.bar == nil)
             content
+                .coordinateSpace(.named(KeepsakeTarget.space(id)))
+                .overlay(alignment: .topLeading) {
+                    if let bar = mark?.bar {
+                        Capsule().fill(Theme.accent)
+                            .frame(width: bar.width, height: bar.height)
+                            .offset(x: bar.minX, y: bar.minY)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .padding(8)
                 .background {
-                    if targeted {
+                    if outlined {
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .fill(Theme.accent.opacity(0.08))
                             .overlay {
@@ -221,17 +237,56 @@ struct SectionDropTarget: ViewModifier {
                     }
                 }
                 .padding(-8)
-                .animation(.snappy(duration: 0.18), value: targeted)
-                .dropDestination(for: URL.self) { urls, _ in
-                    actions.drop(urls, onSection: id, title: title)
-                } isTargeted: { on in
-                    let wants = on && actions.sectionWants(id)
-                    if wants && !targeted { UISelectionFeedbackGenerator().selectionChanged() }
-                    targeted = wants
-                    if on { actions.keepDragging() }
-                }
+                .animation(.snappy(duration: 0.18), value: outlined)
+                .onDrop(of: (books != nil ? [.url] : []) + (keepsakes != nil ? [.auroraKeepsake] : []),
+                        delegate: SectionDropDelegate(id: id, title: title, books: books, keepsakes: keepsakes, targeted: $targeted))
         } else {
             content
         }
+    }
+}
+
+private struct SectionDropDelegate: DropDelegate {
+    let id: String
+    let title: String
+    let books: BookActions?
+    let keepsakes: KeepsakeTarget?
+    @Binding var targeted: Bool
+
+    private func keepsake(_ info: DropInfo) -> KeepsakeTarget? { keepsakes.flatMap { $0.carries(info) ? $0 : nil } }
+
+    func validateDrop(info: DropInfo) -> Bool { keepsake(info) != nil || (books != nil && info.hasItemsConforming(to: [.url])) }
+
+    func dropEntered(info: DropInfo) { hover(info) }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        hover(info)
+        return DropProposal(operation: .move)
+    }
+
+    private func hover(_ info: DropInfo) {
+        if let keepsakes = keepsake(info) { return keepsakes.hover(info, over: nil) }
+        guard let books else { return }
+        let wants = books.sectionWants(id)
+        if wants && !targeted { UISelectionFeedbackGenerator().selectionChanged() }
+        if wants != targeted { targeted = wants }
+        books.keepDragging()
+    }
+
+    func dropExited(info: DropInfo) {
+        targeted = false
+        keepsakes?.leave(nil)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        targeted = false
+        if let keepsakes = keepsake(info) { return keepsakes.drop(info, over: nil) }
+        guard let books, let provider = info.itemProviders(for: [.url]).first else { return false }
+        _ = provider.loadObject(ofClass: URL.self) { url, _ in
+            Task { @MainActor in
+                if let url { _ = books.drop([url], onSection: id, title: title) } else { books.endDrag() }
+            }
+        }
+        return true
     }
 }

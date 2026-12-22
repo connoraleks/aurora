@@ -6,6 +6,7 @@ import { useEffect, useOptimistic, useRef, useState, useTransition } from "react
 import { moveKeepsakeAction, setKeepsakeAction } from "@/app/(app)/keepsake-actions";
 import { KEEPSAKE_INFO, keepsakeGoal, keepsakeStampName, type Keepsake, type ShelfStyle } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
+import { useKeepsakeDrag } from "./keepsake-dnd";
 import { KeepsakeMark, ShelfSample } from "./shelf-look";
 import { Button } from "./ui/button";
 import { useDialogFocus } from "./ui/use-dialog-focus";
@@ -17,9 +18,10 @@ export interface KeepsakeShelf {
 }
 
 /**
- * A keepsake standing among the books of a cover grid, the size of a small book. Tap it to
- * see it up close: its name and the stamp it came with. On your own bookcase the same card
- * moves it to another shelf or puts it away. Matches the iPhone app's KeepsakeSheet.
+ * A keepsake standing among the books of a cover grid, the size of a small book, or on a
+ * shelf of spines. Tap it to see it up close: its name and the stamp it came with. On your
+ * own bookcase it can be dragged to another place (keepsake-dnd.tsx), and the same card moves
+ * it to another shelf or puts it away. Matches the iPhone app's KeepsakeSheet.
  */
 export function KeepsakeButton({
   keepsake,
@@ -28,6 +30,7 @@ export function KeepsakeButton({
   chosen,
   shelves,
   owner,
+  spines = false,
 }: {
   keepsake: Keepsake;
   /** The board style, for the card's own bit of shelf. */
@@ -40,9 +43,12 @@ export function KeepsakeButton({
   shelves: KeepsakeShelf[];
   /** Your own bookcase (your Library or your profile): it can be moved and put away. */
   owner: boolean;
+  /** Standing among spines: it fills the width it is given and answers taps the row's whole height. */
+  spines?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLDivElement>(null);
+  const drag = useKeepsakeDrag(keepsake, standsOn);
   const label = `${KEEPSAKE_INFO[keepsake].name}, a keepsake from the ${keepsakeStampName(keepsake)} stamp`;
   const close = () => {
     setOpen(false);
@@ -50,17 +56,29 @@ export function KeepsakeButton({
   };
   return (
     <>
-      <button
+      {/* Not a <button>: Firefox doesn't start a drag from one. */}
+      <div
         ref={opener}
-        type="button"
+        {...drag.props}
+        role="button"
+        tabIndex={0}
         aria-haspopup="dialog"
         aria-label={owner ? `${label}. Move or put away` : label}
         onClick={() => setOpen(true)}
-        className="shelf-stand relative block aspect-[2/3] w-full cursor-pointer overflow-visible rounded-lg transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          setOpen(true);
+        }}
+        className={cn(
+          "relative block w-full cursor-pointer overflow-visible rounded-lg transition-[filter,opacity] select-none hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+          spines ? "h-full" : "shelf-stand aspect-[2/3]",
+          drag.faded && "opacity-40",
+        )}
       >
-        <KeepsakeMark keepsake={keepsake} className="absolute inset-x-[9%] bottom-0 w-[82%]" />
-        <span aria-hidden className="shelf-shadow absolute inset-x-[16%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
-      </button>
+        <KeepsakeMark keepsake={keepsake} className={cn("absolute bottom-0", spines ? "inset-x-0 w-full" : "inset-x-[9%] w-[82%]")} />
+        {!spines && <span aria-hidden className="shelf-shadow absolute inset-x-[16%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />}
+      </div>
       {open && <KeepsakeCard keepsake={keepsake} shelf={shelf} standsOn={standsOn} chosen={chosen} shelves={shelves} owner={owner} onClose={close} />}
     </>
   );
@@ -103,7 +121,7 @@ function KeepsakeCard({
     setError(null);
     start(async () => {
       setPicked(section);
-      const result = await moveKeepsakeAction(keepsake, section);
+      const result = await moveKeepsakeAction(keepsake, section ? { section } : null);
       if (result.error) return setError(result.error);
       router.refresh();
     });
@@ -120,7 +138,7 @@ function KeepsakeCard({
   }
 
   const choices: { key: string | null; title: string; detail?: string }[] = [
-    { key: null, title: "Automatic", detail: picked == null ? `Now on ${titleOf(standsOn) ?? "a shelf"}` : "Finds a shelf of its own" },
+    { key: null, title: "Automatic", detail: picked == null ? `Now on ${titleOf(standsOn) ?? "a shelf"}` : "Finds a shelf by itself" },
     ...shelves.map((s) => ({ key: s.key, title: s.title })),
   ];
 

@@ -232,9 +232,12 @@ struct BookSummary: Decodable, Hashable, Identifiable {
     var comicKind: String? = nil
     /// Only loaded on a friend's shelf: genre slugs from the catalog, most fitting first.
     var subjects: [String]? = nil
+    /// Only loaded on a friend's shelf: the catalog's page count, for the Spines view.
+    var pageCount: Int? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, title, authors, subtitle, subjects
+        case pageCount = "page_count"
         case coverUrl = "cover_url"
         case seriesName = "series_name"
         case seriesPosition = "series_position"
@@ -254,6 +257,7 @@ struct BookSummary: Decodable, Hashable, Identifiable {
         copy.seriesCount = seriesCount
         copy.comicKind = comicKind
         copy.subjects = subjects
+        copy.pageCount = pageCount
         return copy
     }
 }

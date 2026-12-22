@@ -249,12 +249,16 @@ export function filterEntries<T extends BookcaseEntry>(
   });
 }
 
-export const VIEWS = ["covers", "list"] as const;
+/** Covers in a grid, a list, or spines on shelves (src/domain/spines.ts) with Reading now face-out. */
+export const VIEWS = ["covers", "list", "spines"] as const;
 export type BookcaseView = (typeof VIEWS)[number];
 
 export function parseView(value: unknown): BookcaseView {
-  return value === "list" ? "list" : "covers";
+  return value === "list" || value === "spines" ? value : "covers";
 }
+
+/** In the Spines view, the books being read stand face-out; every other section shows spines. */
+export const FACE_OUT_SECTION = "reading";
 
 export interface BookcaseSection<T> {
   key: string;

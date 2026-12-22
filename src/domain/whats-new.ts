@@ -41,6 +41,19 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-22b",
+    // Spines view.
+    liveAt: "2026-12-22T22:00:00Z",
+    items: [
+      {
+        title: "Your books, spine out",
+        how: "In Library, switch the view to Spines. What you're reading stands face out, and every other book shows its spine: as thick as its page count, in its cover's colors, with type that fits its genre.",
+        icon: "book",
+        action: { label: "Open Library", to: "library" },
+      },
+    ],
+  },
+  {
     id: "2026-12-20c",
     // Highlights kept with your account.
     liveAt: "2026-12-20T01:45:00Z",

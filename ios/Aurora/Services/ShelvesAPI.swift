@@ -95,9 +95,12 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
     /// The stack of theirs this book is in, and its place in it (0 or nil = unplaced).
     var stackId: UUID?
     var stackPosition: Int?
+    /// Their copy's length, for its spine in the Spines view.
+    var totalPages: Int? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, status, rating, book
+        case totalPages = "total_pages"
         case progressPercent = "progress_percent"
         case finishedOn = "finished_on"
         case updatedAt = "updated_at"
@@ -112,6 +115,8 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
     var bookcaseTitle: String { book.title }
     var bookcaseAuthors: [String] { book.authors }
     var bookcaseCoverURL: URL? { ownCoverUrl.flatMap(URL.init(string:)) ?? book.coverURL }
+    var bookcaseCoverAddress: String? { ownCoverUrl ?? book.coverUrl }
+    var bookcasePages: Int? { totalPages ?? book.pageCount }
     var bookcaseBookId: UUID { book.id }
     var bookcaseIsComic: Bool { book.comicKind != nil }
     var bookcaseGenre: String? { Genres.of(own: genre, subjects: book.subjects, isComic: book.comicKind != nil) }
@@ -389,8 +394,8 @@ extension AuroraAPI {
     /// A friend's whole shelf as their profile shows it (empty when it isn't shared with the
     /// reader). profile_shelf() blanks the dates when the owner hides them from others.
     func friendShelf(userId: UUID) async throws -> [FriendShelfEntry] {
-        let book = "book:books!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind, subjects)"
-        let columns = "id, status, progress_percent, rating, finished_on, updated_at, cover_url, own_series_name, own_series_position"
+        let book = "book:books!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind, subjects, page_count)"
+        let columns = "id, status, progress_percent, rating, finished_on, updated_at, cover_url, own_series_name, own_series_position, total_pages"
         struct Params: Encodable { let p_user: UUID }
         let rows: [FriendShelfEntry]
         do {

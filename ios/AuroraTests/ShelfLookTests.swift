@@ -74,27 +74,86 @@ final class ShelfLookTests: XCTestCase {
     }
 
     /// The same cases as src/domain/shelf-look.test.ts.
-    func testStandsOnTheShelfItWasMovedToTheRestOnShelvesNobodyChose() {
-        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b", "c"], keepsakes: [.plant, .cat, .mug], chosen: [.cat: "a"]), [[.cat], [.plant], [.mug]])
-        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant, .cat], chosen: [.plant: "b", .cat: "b"]), [[], [.plant, .cat]])
-        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant, .cat], chosen: [.plant: "finished-2019"]), [[.plant], [.cat]])
-        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant, .cat, .mug], chosen: [.plant: "a", .cat: "b"]), [[.plant, .mug], [.cat]])
-        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant], chosen: [.cat: "a"]), [[.plant], []])
+    func testStandsOnTheShelfItWasMovedToAndNeverMovesAnother() {
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b", "c"], keepsakes: [.plant, .cat, .mug], chosen: [.cat: .init(section: "a")]), [[.plant, .cat], [], [.mug]])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant, .cat], chosen: [.plant: .init(section: "b"), .cat: .init(section: "b")]), [[], [.plant, .cat]])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant, .cat], chosen: [.plant: .init(section: "b", order: 2), .cat: .init(section: "b")]), [[], [.cat, .plant]])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant, .cat], chosen: [.plant: .init(section: "finished-2019", order: 9)]), [[.plant], [.cat]])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant], chosen: [.cat: .init(section: "a")]), [[.plant], []])
     }
 
-    func testMovesToAShelfAndBack() {
-        let look = ShelfLook(keepsakes: [.plant]).moving(.plant, to: "reading")
-        XCTAssertEqual(look.spots, [.plant: "reading"])
+    func testStandsInFrontOfTheBookItWasPutBefore() {
+        let tiles = [["1"], ["2", "3"], ["4"]]
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: tiles, standing: [.plant, .cat]), [[], [], [], [.plant, .cat]])
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: tiles, standing: [.plant, .cat], spots: [.plant: .init(section: "a", before: "1")]), [[.plant], [], [], [.cat]])
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: tiles, standing: [.plant], spots: [.plant: .init(section: "a", before: "3")]), [[], [.plant], [], []])
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: tiles, standing: [.plant], spots: [.plant: .init(section: "a", before: "9")]), [[], [], [], [.plant]])
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: tiles, standing: [.plant], spots: [.plant: .init(section: "b", before: "1")]), [[], [], [], [.plant]])
+    }
+
+    func testGoesWhereItIsLetGo() {
+        let look = ShelfLook(keepsakes: [.plant, .cat, .mug])
+        let books: [ShelfLook.Tile] = [.book("a1"), .book("b2")]
+        XCTAssertEqual(look.placing(.plant, in: "a", tiles: books, at: 0), .init(section: "a", before: "a1"))
+        XCTAssertEqual(look.placing(.plant, in: "a", tiles: books, at: 1), .init(section: "a", before: "b2"))
+        XCTAssertEqual(look.placing(.plant, in: "a", tiles: books, at: 2), .init(section: "a"))
+        let withCat: [ShelfLook.Tile] = [.book("a1"), .keepsake(.cat), .book("b2")]
+        XCTAssertEqual(look.placing(.plant, in: "a", tiles: withCat, at: 1), .init(section: "a", before: "b2", order: 0))
+        XCTAssertEqual(look.placing(.plant, in: "a", tiles: withCat, at: 2), .init(section: "a", before: "b2", order: 2))
+        XCTAssertEqual(look.placing(.plant, in: "a", tiles: [.book("a1"), .keepsake(.cat), .keepsake(.mug)], at: 2), .init(section: "a", order: 1.5))
+        XCTAssertNil(look.placing(.cat, in: "a", tiles: withCat, at: 1))
+        XCTAssertNil(look.placing(.cat, in: "a", tiles: withCat, at: 2))
+        XCTAssertEqual(look.placing(.cat, in: "a", tiles: withCat, at: 3), .init(section: "a"))
+        XCTAssertEqual(look.placing(.cat, in: "a", tiles: withCat, at: 0), .init(section: "a", before: "a1"))
+    }
+
+    func testStandsExactlyThereAfterwards() {
+        let books = ["1", "2", "3"]
+        var look = ShelfLook(keepsakes: [.plant, .cat, .mug, .globe])
+        func draw() -> [ShelfLook.Tile] {
+            let standing = ShelfLook.spots(sections: ["a"], keepsakes: look.keepsakes, chosen: look.spots)[0]
+            return ShelfLook.gaps(section: "a", tiles: books.map { [$0] }, standing: standing, spots: look.spots).enumerated().flatMap { i, gap in
+                gap.map(ShelfLook.Tile.keepsake) + (i < books.count ? [.book(books[i])] : [])
+            }
+        }
+        for step in 0 ..< 200 {
+            let keepsake = look.keepsakes[(step * 7) % 4]
+            let before = draw()
+            let at = (step * 5) % (before.count + 1)
+            let me = ShelfLook.Tile.keepsake(keepsake)
+            let expected = before.prefix(at).filter { $0 != me } + [me] + before.dropFirst(at).filter { $0 != me }
+            if let spot = look.placing(keepsake, in: "a", tiles: before, at: at) { look = look.moving(keepsake, to: spot) }
+            XCTAssertEqual(draw(), expected, "step \(step)")
+        }
+    }
+
+    func testFindsTheNearestTileWithNoDeadSpace() {
+        // Two rows of three, 100 by 150, 20 apart; the second row has one tile.
+        let boxes = [0, 120, 240].map { CGRect(x: $0, y: 0, width: 100, height: 150) } + [CGRect(x: 0, y: 180, width: 100, height: 150)]
+        func near(_ x: CGFloat, _ y: CGFloat) -> [Int]? { ShelfLook.nearestTile(boxes, to: CGPoint(x: x, y: y)).map { [$0.index, $0.after ? 1 : 0] } }
+        XCTAssertEqual(near(130, 70), [1, 0])
+        XCTAssertEqual(near(200, 70), [1, 1])
+        XCTAssertEqual(near(236, 70), [2, 0])
+        XCTAssertEqual(near(330, 290), [3, 1])
+        XCTAssertNil(ShelfLook.nearestTile([], to: .zero))
+    }
+
+    func testMovesToASpotAndBack() {
+        let look = ShelfLook(keepsakes: [.plant]).moving(.plant, to: .init(section: "reading"))
+        XCTAssertEqual(look.spots, [.plant: .init(section: "reading")])
         XCTAssertEqual(look.moving(.plant, to: nil).spots, [:])
-        XCTAssertEqual(ShelfLook().moving(.plant, to: String(repeating: "x", count: 300)).spots[.plant]?.count, 200)
-        XCTAssertEqual(ShelfLook.cleanSpots(["plant": "reading", "sword": "reading", "cat": "", "tome": String(repeating: "x", count: 201)]), [.plant: "reading"])
+        XCTAssertEqual(ShelfLook().moving(.plant, to: .init(section: String(repeating: "x", count: 300))).spots[.plant]?.section.count, 200)
         XCTAssertEqual(Keepsake.comingWith(stamp: "goal_getter"), .trophy)
         XCTAssertNil(Keepsake.comingWith(stamp: "nothing"))
     }
 
     func testReadsSpotsFromTheProfileRowAndTheSettingsColumns() throws {
-        XCTAssertEqual(try decode(#"{"shelf":"oak","keepsakes":["plant"],"keepsake_spots":{"plant":"finished-2025"}}"#).spots, [.plant: "finished-2025"])
-        XCTAssertEqual(try decode(#"{"bookcase_shelf":"oak","bookcase_keepsakes":[],"bookcase_keepsake_spots":{"cat":"reading"}}"#).spots, [.cat: "reading"])
+        XCTAssertEqual(try decode(#"{"shelf":"oak","keepsakes":["plant"],"keepsake_spots":{"plant":{"section":"finished-2025","before":"ABC","order":1.5}}}"#).spots,
+                       [.plant: .init(section: "finished-2025", before: "abc", order: 1.5)])
+        XCTAssertEqual(try decode(#"{"bookcase_shelf":"oak","bookcase_keepsakes":[],"bookcase_keepsake_spots":{"cat":{"section":"reading"}}}"#).spots, [.cat: .init(section: "reading")])
+        // One spot that can't be read doesn't cost the others.
+        XCTAssertEqual(try decode(#"{"shelf":"oak","keepsakes":[],"keepsake_spots":{"plant":"reading","sword":{"section":"a"},"mug":{"section":""},"cat":{"section":"a","before":3,"order":"x"}}}"#).spots,
+                       [.cat: .init(section: "a")])
         XCTAssertEqual(try decode(#"{"shelf":"oak","keepsakes":[],"keepsake_spots":[1]}"#).spots, [:])
     }
 
@@ -155,8 +214,8 @@ final class ShelfLookTests: XCTestCase {
         XCTAssertEqual(ShelfLook(stored: "marble|sword,plant"), ShelfLook(keepsakes: [.plant]))
         XCTAssertEqual(ShelfLook(stored: "glass"), ShelfLook(shelf: .glass))
         // Spots follow as JSON; a key can hold a bar.
-        let moved = ShelfLook(shelf: .oak, keepsakes: [.plant, .cat], spots: [.cat: "series-a|b"])
-        XCTAssertEqual(moved.stored, #"oak|plant,cat|{"cat":"series-a|b"}"#)
+        let moved = ShelfLook(shelf: .oak, keepsakes: [.plant, .cat], spots: [.cat: .init(section: "series-a|b", before: "a1")])
+        XCTAssertEqual(moved.stored, #"oak|plant,cat|{"cat":{"before":"a1","section":"series-a|b"}}"#)
         XCTAssertEqual(ShelfLook(stored: moved.stored), moved)
         XCTAssertEqual(ShelfLook(stored: "oak|plant|not json"), ShelfLook(shelf: .oak, keepsakes: [.plant]))
     }

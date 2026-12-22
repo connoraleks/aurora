@@ -219,8 +219,16 @@ struct KeepsakeTile: View {
             }
             .padding(.bottom, gap)
             .contentShape(Rectangle())
-            .onTapGesture { onTap?() }
+            .keepsakeTap(keepsake, movable: movable, onTap: onTap)
             .shelfTile(stand: stand)
+    }
+}
+
+extension View {
+    /// A tap on a keepsake shows it up close, and VoiceOver says what it is. A gesture, not a
+    /// Button, so a cover grid's tile stays the grid's own child. Nil: it only stands there.
+    func keepsakeTap(_ keepsake: Keepsake, movable: Bool, onTap: (() -> Void)?) -> some View {
+        onTapGesture { onTap?() }
             .accessibilityElement()
             .accessibilityLabel(keepsake.label)
             .accessibilityHint(onTap == nil ? "" : movable ? "Shows it up close, to move it or put it away" : "Shows it up close")

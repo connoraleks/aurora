@@ -8,7 +8,9 @@ import {
   KEEPSAKES,
   KEEPSAKE_INFO,
   MAX_KEEPSAKES,
+  MAX_BEFORE_LENGTH,
   MAX_SPOT_LENGTH,
+  MAX_SPOT_ORDER,
   SHELF_BOARD,
   SHELF_LABELS,
   SHELF_MATERIALS,
@@ -16,6 +18,7 @@ import {
   KEEPSAKE_WIDTH,
   cleanKeepsakes,
   earnedKeepsakes,
+  keepsakeGaps,
   keepsakeGoal,
   keepsakeHeight,
   keepsakeSpots,
@@ -23,9 +26,14 @@ import {
   cleanSpots,
   keepsakeStand,
   keepsakeStampName,
+  nearestTile,
   parseShelfLook,
+  placeKeepsake,
   shelfLookToStore,
   toggleKeepsake,
+  type Keepsake,
+  type KeepsakeSpots,
+  type ShelfTile,
 } from "./shelf-look";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
@@ -34,17 +42,13 @@ describe("shelf look", () => {
   it("reads the row other people get and the reader's own settings", () => {
     expect(parseShelfLook({ shelf: "oak", keepsakes: ["plant", "cat"] })).toEqual({ shelf: "oak", keepsakes: ["plant", "cat"], spots: {} });
     expect(parseShelfLook({ bookcase_shelf: "glass", bookcase_keepsakes: ["tome"] })).toEqual({ shelf: "glass", keepsakes: ["tome"], spots: {} });
-    expect(parseShelfLook({ shelf: "oak", keepsakes: ["plant"], keepsake_spots: { plant: "finished-2025" } }).spots).toEqual({ plant: "finished-2025" });
-    expect(parseShelfLook({ bookcase_shelf: "oak", bookcase_keepsakes: [], bookcase_keepsake_spots: { cat: "reading" } }).spots).toEqual({ cat: "reading" });
+    expect(parseShelfLook({ shelf: "oak", keepsakes: ["plant"], keepsake_spots: { plant: { section: "finished-2025" } } }).spots).toEqual({ plant: { section: "finished-2025" } });
+    expect(parseShelfLook({ bookcase_shelf: "oak", bookcase_keepsakes: [], bookcase_keepsake_spots: { cat: { section: "reading" } } }).spots).toEqual({ cat: { section: "reading" } });
   });
 
   it("falls back to the plain look for anything it can't read", () => {
     for (const row of [null, undefined, {}, { shelf: "marble" }, { shelf: 3, keepsakes: "plant" }]) expect(parseShelfLook(row as never)).toEqual(DEFAULT_SHELF_LOOK);
     expect(parseShelfLook({ shelf: "walnut", keepsakes: ["plant", "sword", "plant", 4] })).toEqual({ shelf: "walnut", keepsakes: ["plant"], spots: {} });
-    expect(cleanSpots({ plant: "reading", sword: "reading", cat: "", mug: 3, tome: "x".repeat(201), globe: "x".repeat(200) })).toEqual({
-      plant: "reading",
-      globe: "x".repeat(200),
-    });
     for (const raw of [null, "plant", ["plant"], 3]) expect(cleanSpots(raw)).toEqual({});
   });
 
@@ -95,23 +99,97 @@ describe("keepsakes", () => {
     expect(keepsakeSpots(["a", "b"], [])).toEqual([[], []]);
   });
 
-  it("stand on the shelf they were moved to, the rest on the shelves nobody chose", () => {
-    // The cat was moved to the first shelf: the plant and mug go round the other two.
-    expect(keepsakeSpots(["a", "b", "c"], ["plant", "cat", "mug"], { cat: "a" })).toEqual([["cat"], ["plant"], ["mug"]]);
-    // Two on one shelf, in the order they were set out.
-    expect(keepsakeSpots(["a", "b"], ["plant", "cat"], { plant: "b", cat: "b" })).toEqual([[], ["plant", "cat"]]);
-    // A shelf that isn't shown (another arrangement, an empty section) is no spot.
-    expect(keepsakeSpots(["a", "b"], ["plant", "cat"], { plant: "finished-2019" })).toEqual([["plant"], ["cat"]]);
-    // Every shelf has a chosen keepsake: the others go round all of them.
-    expect(keepsakeSpots(["a", "b"], ["plant", "cat", "mug"], { plant: "a", cat: "b" })).toEqual([["plant", "mug"], ["cat"]]);
+  // The same cases as ShelfLookTests on iPhone.
+  it("stand on the shelf they were moved to, and moving one never moves another", () => {
+    expect(keepsakeSpots(["a", "b", "c"], ["plant", "cat", "mug"], { cat: { section: "a" } })).toEqual([["plant", "cat"], [], ["mug"]]);
+    // Two on one shelf, in the order they were set out unless they were put in another.
+    expect(keepsakeSpots(["a", "b"], ["plant", "cat"], { plant: { section: "b" }, cat: { section: "b" } })).toEqual([[], ["plant", "cat"]]);
+    expect(keepsakeSpots(["a", "b"], ["plant", "cat"], { plant: { section: "b", order: 2 }, cat: { section: "b" } })).toEqual([[], ["cat", "plant"]]);
+    // A shelf that isn't shown (another arrangement, an empty section) is no spot, and its order means nothing.
+    expect(keepsakeSpots(["a", "b"], ["plant", "cat"], { plant: { section: "finished-2019", order: 9 } })).toEqual([["plant"], ["cat"]]);
     // A spot for a keepsake that isn't set out does nothing.
-    expect(keepsakeSpots(["a", "b"], ["plant"], { cat: "a" })).toEqual([["plant"], []]);
+    expect(keepsakeSpots(["a", "b"], ["plant"], { cat: { section: "a" } })).toEqual([["plant"], []]);
   });
 
-  it("move to a shelf, and back to finding their own", () => {
-    expect(moveKeepsake({}, "plant", "reading")).toEqual({ plant: "reading" });
-    expect(moveKeepsake({ plant: "reading", cat: "a" }, "plant", null)).toEqual({ cat: "a" });
-    expect(moveKeepsake({}, "plant", "x".repeat(300)).plant).toHaveLength(200);
+  it("stand in front of the book they were put before, or after the last", () => {
+    const tiles = [["1"], ["2", "3"], ["4"]];
+    expect(keepsakeGaps("a", tiles, ["plant", "cat"])).toEqual([[], [], [], ["plant", "cat"]]);
+    expect(keepsakeGaps("a", tiles, ["plant", "cat"], { plant: { section: "a", before: "1" } })).toEqual([["plant"], [], [], ["cat"]]);
+    // A book inside a stack: in front of the stack.
+    expect(keepsakeGaps("a", tiles, ["plant"], { plant: { section: "a", before: "3" } })).toEqual([[], ["plant"], [], []]);
+    // The book has left the shelf, or the spot is on another one.
+    expect(keepsakeGaps("a", tiles, ["plant"], { plant: { section: "a", before: "9" } })).toEqual([[], [], [], ["plant"]]);
+    expect(keepsakeGaps("a", tiles, ["plant"], { plant: { section: "b", before: "1" } })).toEqual([[], [], [], ["plant"]]);
+  });
+
+  it("go where they are let go", () => {
+    const look = { keepsakes: ["plant", "cat", "mug"] as Keepsake[], spots: {} };
+    const books: ShelfTile[] = [{ id: "A1" }, { id: "b2" }];
+    expect(placeKeepsake(look, "plant", "a", books, 0)).toEqual({ section: "a", before: "a1" });
+    expect(placeKeepsake(look, "plant", "a", books, 1)).toEqual({ section: "a", before: "b2" });
+    expect(placeKeepsake(look, "plant", "a", books, 2)).toEqual({ section: "a" });
+    // Beside another keepsake: before the same book, in order (the cat is second of the three, 1).
+    const withCat: ShelfTile[] = [{ id: "a1" }, { keepsake: "cat" }, { id: "b2" }];
+    expect(placeKeepsake(look, "plant", "a", withCat, 1)).toEqual({ section: "a", before: "b2", order: 0 });
+    expect(placeKeepsake(look, "plant", "a", withCat, 2)).toEqual({ section: "a", before: "b2", order: 2 });
+    // Between two.
+    const two: ShelfTile[] = [{ id: "a1" }, { keepsake: "cat" }, { keepsake: "mug" }];
+    expect(placeKeepsake(look, "plant", "a", two, 2)).toEqual({ section: "a", order: 1.5 });
+    // Where it already stands, on either side of itself: no move.
+    expect(placeKeepsake(look, "cat", "a", withCat, 1)).toBeNull();
+    expect(placeKeepsake(look, "cat", "a", withCat, 2)).toBeNull();
+    expect(placeKeepsake(look, "cat", "a", withCat, 3)).toEqual({ section: "a" });
+    expect(placeKeepsake(look, "cat", "a", withCat, 0)).toEqual({ section: "a", before: "a1" });
+  });
+
+  it("stand exactly there afterwards, wherever they are let go", () => {
+    const keepsakes: Keepsake[] = ["plant", "cat", "mug", "globe"];
+    const books = ["1", "2", "3"];
+    const draw = (spots: KeepsakeSpots): ShelfTile[] => {
+      const gaps = keepsakeGaps("a", books.map((b) => [b]), keepsakeSpots(["a"], keepsakes, spots)[0], spots);
+      return gaps.flatMap((list, i) => [...list.map((keepsake) => ({ keepsake })), ...(books[i] ? [{ id: books[i] }] : [])]);
+    };
+    const name = (t: ShelfTile) => ("id" in t ? t.id : t.keepsake);
+    let spots: KeepsakeSpots = {};
+    for (let step = 0; step < 200; step++) {
+      const keepsake = keepsakes[(step * 7) % 4];
+      const before = draw(spots).map(name);
+      const at = (step * 5) % (before.length + 1);
+      const spot = placeKeepsake({ keepsakes, spots }, keepsake, "a", draw(spots), at);
+      const expected = [...before.slice(0, at).filter((n) => n !== keepsake), keepsake, ...before.slice(at).filter((n) => n !== keepsake)];
+      if (spot) spots = moveKeepsake(spots, keepsake, spot);
+      expect(draw(spots).map(name), `step ${step}`).toEqual(expected);
+    }
+  });
+
+  it("find the nearest tile, with no dead space", () => {
+    // Two rows of three, 100 by 150, 20 apart; the second row has one tile.
+    const boxes = [0, 120, 240].map((x) => ({ x, y: 0, width: 100, height: 150 })).concat([{ x: 0, y: 180, width: 100, height: 150 }]);
+    expect(nearestTile(boxes, 130, 70)).toEqual({ index: 1, after: false });
+    expect(nearestTile(boxes, 200, 70)).toEqual({ index: 1, after: true });
+    expect(nearestTile(boxes, 236, 70)).toEqual({ index: 2, after: false }); // in the gap
+    expect(nearestTile(boxes, 330, 290)).toEqual({ index: 3, after: true }); // the empty end of the row
+    expect(nearestTile([], 0, 0)).toBeNull();
+  });
+
+  it("move to a spot, and back to finding their own", () => {
+    expect(moveKeepsake({}, "plant", { section: "reading" })).toEqual({ plant: { section: "reading" } });
+    expect(moveKeepsake({ plant: { section: "reading" }, cat: { section: "a" } }, "plant", null)).toEqual({ cat: { section: "a" } });
+    expect(moveKeepsake({}, "plant", { section: "x".repeat(300) }).plant!.section).toHaveLength(200);
+  });
+
+  it("read only spots that make sense", () => {
+    expect(
+      cleanSpots({
+        plant: { section: "reading", before: "ABC", order: 1.5 },
+        cat: { section: "reading", before: 3, order: "x" },
+        mug: { section: "" },
+        globe: "reading",
+        sword: { section: "reading" },
+        tome: { section: "x".repeat(201) },
+      }),
+    ).toEqual({ plant: { section: "reading", before: "abc", order: 1.5 }, cat: { section: "reading" } });
+    expect(cleanSpots(["plant"])).toEqual({});
   });
 
   it("make a row of their own as tall as its tallest", () => {
@@ -167,7 +245,9 @@ describe("keepsakes", () => {
     const styles = [...sql.slice(sql.indexOf("bookcase_shelf in (")).split(")")[0].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
     expect(styles).toEqual([...SHELF_STYLES]);
     expect(sql).toContain(`cardinality(p) <= ${MAX_KEEPSAKES}`);
-    expect(read("supabase/migrations/20270307000100_keepsake_spots.sql")).toContain(`between 1 and ${MAX_SPOT_LENGTH}`);
+    expect(read("supabase/migrations/20270309000100_keepsake_spots.sql")).toContain(`length(p ->> 'section') not between 1 and ${MAX_SPOT_LENGTH}`);
+    expect(read("supabase/migrations/20270309000100_keepsake_spots.sql")).toContain(`length(p ->> 'before') not between 1 and ${MAX_BEFORE_LENGTH}`);
+    expect(read("supabase/migrations/20270309000100_keepsake_spots.sql")).toContain(`abs((p ->> 'order')::numeric) > ${MAX_SPOT_ORDER}`);
 
     // The iPhone app's own copy of the rules (ios/Aurora/Domain/ShelfLook.swift).
     const swift = read("ios/Aurora/Domain/ShelfLook.swift");
@@ -183,6 +263,8 @@ describe("keepsakes", () => {
     expect(swift).toContain(`case plain = "none"\n        case ${SHELF_STYLES.filter((x) => x !== "none").join(", ")}\n`);
     expect(swift).toContain(`static let maxKeepsakes = ${MAX_KEEPSAKES}`);
     expect(swift).toContain(`static let maxSpotLength = ${MAX_SPOT_LENGTH}`);
+    expect(swift).toContain(`static let maxBeforeLength = ${MAX_BEFORE_LENGTH}`);
+    expect(swift).toContain(`static let maxSpotOrder: Double = ${MAX_SPOT_ORDER}`);
     expect(swift).toContain(`static let boardHeight: CGFloat = ${SHELF_BOARD.height}`);
     expect(swift).toContain(`static let boardTop: CGFloat = ${SHELF_BOARD.top}`);
     // "#d9b077" is Tint("#d9b077"); "rgba(190, 215, 230, 0.30)" is Tint("#bed7e6", 0.30).
