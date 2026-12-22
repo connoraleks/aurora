@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Chevron } from "@/components/arrange-menu";
+import { Chevron } from "@/components/ui/menu-icons";
 import { BookFriendsRow } from "@/components/friend-notes-sections";
 import { buddiesHidingReviews, getBookFriendNotes } from "@/lib/friend-notes";
 import Link from "next/link";

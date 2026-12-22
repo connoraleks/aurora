@@ -41,6 +41,19 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-22c",
+    // Library: Filter, View and +.
+    liveAt: "2026-12-23T03:00:00Z",
+    items: [
+      {
+        title: "A tidier Library",
+        how: "Filter picks which books you see, and View picks how they look: covers, spines or a list, how they're grouped and sorted, and your bookcase's look. Rename, reorder or delete a shelf from the three dots by its name.",
+        icon: "list",
+        action: { label: "Open Library", to: "library" },
+      },
+    ],
+  },
+  {
     id: "2026-12-22b",
     // Spines view.
     liveAt: "2026-12-22T22:00:00Z",

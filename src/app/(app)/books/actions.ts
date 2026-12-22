@@ -528,7 +528,7 @@ export async function setSeriesAction(formData: FormData) {
   revalidatePath("/shelf");
 }
 
-/** The reader's genre for their copy (the shelf it sits on in "Arrange by Genre"), or back to the book's. */
+/** The reader's genre for their copy (the shelf it sits on in "Group by Genre"), or back to the book's. */
 export async function setGenreAction(formData: FormData) {
   const shelfId = z.uuid().parse(formData.get("shelfId"));
   const bookId = z.uuid().parse(formData.get("bookId"));

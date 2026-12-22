@@ -205,7 +205,7 @@ export async function reorderLibraryAction(formData: FormData): Promise<{ ok: bo
   return { ok: !error };
 }
 
-/** Save your own order of the one Read shelf ("Arrange by Status"); the year shelves keep theirs. */
+/** Save your own order of the one Read shelf ("Group by Status"); the year shelves keep theirs. */
 export async function reorderReadShelfAction(formData: FormData): Promise<{ ok: boolean }> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("reorder_read_shelf", { p_entries: ids(formData) });
@@ -240,7 +240,7 @@ export async function reorderShelvesAction(formData: FormData): Promise<{ ok: bo
 }
 
 /**
- * "Arrange by Genre" with books the catalog was never asked about: looks a few of them up.
+ * "Group by Genre" with books the catalog was never asked about: looks a few of them up.
  * The Library calls it again while `remaining` is above 0 and the last call checked some.
  */
 export async function fillGenresAction(): Promise<{ checked: number; remaining: number }> {

@@ -29,6 +29,7 @@ export function SectionFold({
   foldable,
   initiallyCollapsed,
   store,
+  menu,
   children,
 }: {
   sectionKey: string;
@@ -40,6 +41,8 @@ export function SectionFold({
   initiallyCollapsed: boolean;
   /** Where the fold is remembered: your Library's cookie unless a profile passes its own. */
   store?: { cookie: string; prefix: string };
+  /** A menu at the end of the heading: a custom shelf's own (not on a section that folds). */
+  menu?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(foldable && initiallyCollapsed);
@@ -87,11 +90,14 @@ export function SectionFold({
           </h2>
         </header>
       ) : (
-        <header className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
-          <h2 id={headingId} className="font-display text-2xl font-semibold tracking-tight">
+        <header className={cn("flex justify-between gap-3 border-b border-line pb-2", menu ? "items-center" : "items-baseline")}>
+          <h2 id={headingId} className="min-w-0 font-display text-2xl font-semibold tracking-tight">
             {title}
           </h2>
-          {countText}
+          <span className="flex shrink-0 items-center gap-2">
+            {countText}
+            {menu}
+          </span>
         </header>
       )}
       <div id={bodyId} hidden={collapsed}>

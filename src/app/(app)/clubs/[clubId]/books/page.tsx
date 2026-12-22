@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Chevron } from "@/components/arrange-menu";
+import { Chevron } from "@/components/ui/menu-icons";
 import { ClubQuestBars } from "@/components/league";
 import { RaceLine, type RacePerson } from "@/components/race-line";
 import { SharePictureButton } from "@/components/share-picture";

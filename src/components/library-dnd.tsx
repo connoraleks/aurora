@@ -22,7 +22,7 @@ import { useDialogFocus } from "./ui/use-dialog-focus";
  * Drag and drop and select mode for your own Library on the website, matching the iPhone
  * app (ios/Aurora/Shelf/BookDrag.swift, BookMenu.swift): drag a cover onto a shelf pill
  * or onto another section (Want to read, Read in 2024, Read, date unknown…) to move it there;
- * in Custom order, drop a cover on another in the same section (or on a custom shelf)
+ * in My order, drop a cover on another in the same section (or on a custom shelf)
  * on another to move it there; drop it on the center of a cover with the same status (Read
  * books of any year) to stack them; drag shelf pills to arrange them; Select to act on several.
  */
@@ -149,7 +149,8 @@ export function LibraryProvider({
     <Ctx.Provider value={value}>
       {children}
       {dating && <FinishDateDialog {...dating} onClose={() => setDating(null)} toast={setMessage} />}
-      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex flex-col items-center gap-2 px-3">
+      {/* On a phone it sits above the tab bar, not on it. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.75rem)] z-40 flex flex-col items-center gap-2 px-3 sm:bottom-4">
         {message && (
           <p
             role="status"
@@ -238,7 +239,7 @@ export interface Arrange {
   shelfId: string | null;
   /** The open stack being arranged. */
   stackId?: string | null;
-  /** The one Read shelf of "Arrange by Status": its order is saved apart from the year shelves'. */
+  /** The one Read shelf of "Group by Status": its order is saved apart from the year shelves'. */
   readShelf?: boolean;
 }
 
@@ -254,7 +255,7 @@ function pointerAt(e: React.DragEvent<HTMLElement>): { x: number; y: number } {
 }
 
 /**
- * Wraps one book tile: makes it draggable, a reorder target (Custom order), a stack target
+ * Wraps one book tile: makes it draggable, a reorder target (My order), a stack target
  * (drop on the direct center of the cover), and selectable. While a book hovers, a bar shows
  * the side it will land on, or an outline shows it will stack.
  */
@@ -287,7 +288,7 @@ export function LibraryBook({
     if (!arranging(entryId) && !canStack) return null;
     const { x, y } = pointerAt(e);
     const it = dropIntent(x, y, vertical, canStack);
-    // Without Custom order, the edges do nothing; only the center (stack) does.
+    // Without My order, the edges do nothing; only the center (stack) does.
     return it === "stack" || arranging(entryId) ? it : null;
   };
 
@@ -440,26 +441,7 @@ export function StackDropTarget({
   );
 }
 
-export function SelectToggle() {
-  const lib = useLibrary();
-  if (!lib) return null;
-  return (
-    <button
-      type="button"
-      onClick={() => lib.setSelecting(!lib.selecting)}
-      aria-pressed={lib.selecting}
-      className={cn(
-        "rounded-full border px-3 py-1 text-sm font-medium transition-colors",
-        lib.selecting
-          ? "border-transparent bg-primary text-primary-ink"
-          : "glass border-line text-ink-muted hover:text-ink",
-      )}
-    >
-      {lib.selecting ? "Done" : "Select"}
-    </button>
-  );
-}
-
+/** While picking books (View › Select books): what to do with them, and Done. */
 function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) {
   const lib = useLibrary()!;
   const [pending, start] = useTransition();
@@ -478,7 +460,7 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
 
   const select = "glass h-10 rounded-full border border-line px-3 text-sm text-ink disabled:opacity-50";
   return (
-    <div className="glass pointer-events-auto flex w-full max-w-xl flex-wrap items-center gap-2 rounded-3xl p-2.5 shadow-xl">
+    <div className="glass pointer-events-auto bg-surface-raised flex w-full max-w-xl flex-wrap items-center gap-2 rounded-3xl p-2.5 shadow-xl">
       <span className="px-2 text-sm font-medium text-ink">{count ? `${n} selected` : "Pick books"}</span>
       <select
         aria-label="Move to"
@@ -550,6 +532,9 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
           Remove
         </button>
       )}
+      <button type="button" onClick={() => lib.setSelecting(false)} className="ml-auto h-10 rounded-full bg-primary px-4 text-sm font-semibold text-primary-ink">
+        Done
+      </button>
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { saveToCatalog } from "@/lib/catalog-writes";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Giving the books in people's libraries a genre, for "Arrange by Genre". A book's genres are
+ * Giving the books in people's libraries a genre, for "Group by Genre". A book's genres are
  * normally looked up the first time someone opens it or Discover; most books in a library
  * never were. Two ways to catch up:
  *  - fillLibraryGenres: for the reader who is looking at their Library by genre right now,

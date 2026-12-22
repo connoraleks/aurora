@@ -1,5 +1,5 @@
 /**
- * "Arrange by" for your own Library: which shelves the bookcase is cut into (years, status,
+ * "Group by" for your own Library: which shelves the bookcase is cut into (years, status,
  * series, authors, your own shelves), the order inside each, and whether every series shows
  * as one stack. Pure TypeScript; the iPhone app mirrors it in ios/Aurora/Shelf/Arrangement.swift.
  * The choice is kept per device (web: a cookie, so the page arrives arranged; iPhone: app
@@ -21,7 +21,7 @@ import {
 import { genre, genreOf, genreRank } from "./genres";
 import { seriesShelves, type MissingBook } from "./series-shelf";
 
-/** In the order the Arrange menus list them: Status, how a Library and a profile start, first. */
+/** In the order the View menus list them: Status, how a Library and a profile start, first. */
 export const ARRANGEMENTS = ["status", "year", "series", "author", "genre", "shelves"] as const;
 export type ArrangeBy = (typeof ARRANGEMENTS)[number];
 

@@ -44,14 +44,31 @@ export function NewShelfForm({ entryId, bookId, compact = false }: { entryId?: s
   );
 }
 
-export function RenameShelfForm({ shelfId, name, description }: { shelfId: string; name: string; description: string | null }) {
-  const [state, action, pending] = useActionState<ShelfFormState, FormData>(renameShelfAction, {});
+/** Your shelf's name and description, in the dialog its three-dot menu opens. */
+export function RenameShelfForm({
+  shelfId,
+  name,
+  description,
+  onSaved,
+  onCancel,
+}: {
+  shelfId: string;
+  name: string;
+  description: string | null;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const [state, action, pending] = useActionState<ShelfFormState, FormData>(async (previous, data) => {
+    const next = await renameShelfAction(previous, data);
+    if (next.ok) onSaved();
+    return next;
+  }, {});
   return (
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="shelfId" value={shelfId} />
       <label className="flex flex-col gap-1 text-sm font-medium">
         Name
-        <Input name="name" defaultValue={name} maxLength={60} required className="h-10" />
+        <Input name="name" defaultValue={name} maxLength={60} required data-autofocus className="h-10" />
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
         Description <span className="font-normal text-ink-faint">(optional, friends see it)</span>
@@ -62,9 +79,11 @@ export function RenameShelfForm({ shelfId, name, description }: { shelfId: strin
           {state.error}
         </p>
       )}
-      {state.ok && <p className="text-sm text-success">{state.ok}</p>}
-      <div>
-        <Button type="submit" size="sm" variant="secondary" disabled={pending}>
+      <div className="mt-2 flex justify-end gap-2">
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Saving…" : "Save"}
         </Button>
       </div>
