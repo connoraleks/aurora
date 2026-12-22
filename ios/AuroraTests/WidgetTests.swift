@@ -242,7 +242,7 @@ final class WidgetSpinesTests: XCTestCase {
     }
 
     func testReadsSnapshotsFromOlderBuilds() throws {
-        let old = #"{"title":"Dune","tint":"#C8722A"}"#
+        let old = ##"{"title":"Dune","tint":"#C8722A"}"##
         let spine = try JSONDecoder().decode(WidgetSnapshot.Spine.self, from: Data(old.utf8))
         XCTAssertNil(spine.palette)
         XCTAssertNil(spine.pages)
