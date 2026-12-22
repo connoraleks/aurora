@@ -6,6 +6,7 @@ import {
   parseStoredPicks,
   pickMatches,
   picksPrompt,
+  sharedShelf,
   storedPick,
   type PicksShelfEntry,
   type StoredPick,
@@ -69,6 +70,20 @@ describe("picksPrompt", () => {
   it("waits for three finished books", () => {
     expect(canPick([{ status: "finished" }, { status: "finished" }, { status: "want_to_read" }])).toBe(false);
     expect(canPick([{ status: "finished" }, { status: "finished" }, { status: "finished" }])).toBe(true);
+  });
+
+  it("never goes by a book the reader keeps private", () => {
+    const shelf = [
+      { ...entry("Dune", "Frank Herbert", "finished", 9), private: false },
+      { ...entry("A Secret Book", "An Author", "finished", 10), private: true },
+      // Before the column existed: shared.
+      { ...entry("Emma", "Jane Austen", "finished", 8), private: null },
+    ];
+    const shared = sharedShelf(shelf);
+    expect(shared.map((e) => e.title)).toEqual(["Dune", "Emma"]);
+    expect(picksPrompt({ shelf: shared, turnedDown: [], taste: { genres: [], avoidGenres: [], maxPages: null } })).not.toContain("A Secret Book");
+    // Two shared finished books aren't enough to go on, whatever is private.
+    expect(canPick(shared)).toBe(false);
   });
 });
 

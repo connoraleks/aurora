@@ -1072,7 +1072,17 @@ struct BookDetailView: View {
     private func setPrivate(_ entry: ShelfEntry, _ on: Bool) {
         shelf.setPrivate(on, entryId: entry.id)
         Task {
-            await perform($error) { try await api.setPrivate(entryId: entry.id, on: on) }
+            do {
+                try await api.setPrivate(entryId: entry.id, on: on)
+            } catch {
+                // The reload below can fail the same way (offline), which
+                // would leave the switch saying something the server doesn't.
+                shelf.setPrivate(!on, entryId: entry.id)
+                self.error = on
+                    ? "Couldn't make this book private. It's still shared. Try again."
+                    : "Couldn't share this book again. It's still private. Try again."
+                return
+            }
             await shelf.reloadPrivate()
         }
     }

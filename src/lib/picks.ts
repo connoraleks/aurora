@@ -20,6 +20,7 @@ import {
   picksBasis,
   picksPrompt,
   PICKS_SYSTEM,
+  sharedShelf,
   storedPick,
   type PicksShelfEntry,
   type RawPick,
@@ -141,6 +142,7 @@ interface ShelfBookRow {
   rating: number | null;
   moods: string[] | null;
   updated_at: string;
+  private: boolean | null;
   book: { title: string; authors: string[]; open_library_id: string | null };
 }
 
@@ -153,7 +155,7 @@ async function makePicks(userId: string) {
   const [{ data: shelfData }, { data: dismissals }, { data: taste }] = await Promise.all([
     admin
       .from("user_books")
-      .select("status, rating, moods, updated_at, book:books!inner(title, authors, open_library_id)")
+      .select("status, rating, moods, updated_at, private, book:books!inner(title, authors, open_library_id)")
       .eq("user_id", userId)
       .order("updated_at", { ascending: false })
       .limit(300),
@@ -170,13 +172,15 @@ async function makePicks(userId: string) {
       .maybeSingle<{ genres: string[]; avoid_genres: string[]; max_pages: number | null }>(),
   ]);
   const shelf = (shelfData ?? []) as unknown as ShelfBookRow[];
-  if (!canPick(shelf)) return;
+  // Books the reader keeps private are never sent anywhere: the list is written from the rest.
+  const shared = sharedShelf(shelf);
+  if (!canPick(shared)) return;
 
   // The spending guard. Nothing below runs unless the database says this call is allowed.
   const { data: allowed, error } = await admin.rpc("claim_reader_picks", { p_user: userId });
   if (error || allowed !== true) return;
 
-  const entries: PicksShelfEntry[] = shelf.map((e) => ({
+  const entries: PicksShelfEntry[] = shared.map((e) => ({
     status: e.status,
     rating: e.rating,
     moods: e.moods,
@@ -205,6 +209,7 @@ async function makePicks(userId: string) {
 
   const checked = await Promise.all(raw.map((p) => checkPick(p)));
   const known = new Set<string>(dismissed.map((d) => d.item_key));
+  // Checked here, on our side, against every book they have, so a private one is never picked for them.
   for (const e of shelf) keysFor(e.book.open_library_id, e.book.title, e.book.authors).forEach((k) => known.add(k));
   const picks = finalPicks(
     checked.filter((p): p is StoredPick => !!p),
@@ -216,7 +221,7 @@ async function makePicks(userId: string) {
   }
   const { error: saveError } = await admin
     .from("reader_picks")
-    .update({ picks, basis: picksBasis(shelf), made_at: new Date().toISOString() })
+    .update({ picks, basis: picksBasis(shared), made_at: new Date().toISOString() })
     .eq("user_id", userId);
   if (saveError) console.warn("Picks: saving failed", saveError);
 }

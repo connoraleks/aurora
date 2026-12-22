@@ -167,3 +167,110 @@ describe("streak fixes", () => {
     expect(await fixed(reader)).toHaveLength(4);
   });
 });
+
+// 20270306000100_private_books_followups.sql: the places the first pass missed.
+describe("private books, second pass", () => {
+  let hiddenBook: string;
+  let hiddenCopy: string;
+  type Sent = { kind: string; percent: number | null; outcome: string | null; reached_at: string | null; book: { id: string } };
+  const sentAbout = async (bookId: string) =>
+    (await db.as(friend, (q) => q<{ r: Sent[] }>("select public.sent_friend_notes() as r")))[0].r.filter((n) => n.book.id === bookId);
+  const told = (kind: string) =>
+    db.admin<{ subject_id: string }>("select subject_id from public.notifications where user_id = $1 and kind = $2", [reader, kind]);
+
+  beforeAll(async () => {
+    hiddenBook = (
+      await db.admin<{ id: string }>(
+        "insert into public.books (title, authors, page_count, subjects) values ('A Hidden Case', '{An Author}', 300, '{true-crime}') returning id",
+      )
+    )[0].id;
+    hiddenCopy = await db.as(reader, async (q) => (await q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, 'reading') returning id", [hiddenBook]))[0].id);
+    await db.as(reader, (q) => q("insert into public.progress_events (user_book_id, format, percent) values ($1, 'physical', 20)", [hiddenCopy]));
+    await db.as(reader, (q) => q("update public.user_books set private = true where id = $1", [hiddenCopy]));
+  });
+
+  it("keep shared quotes off the book's page for everyone else", async () => {
+    type Page = { locked_count: number; quotes: { body: string }[] };
+    // The friend has finished the same book, so nothing is held back for spoilers.
+    await db.as(friend, (q) => q("update public.user_books set status = 'finished' where book_id = $1", [secretBook]));
+    const theirs = await db.as(friend, (q) => q<{ r: Page }>("select public.book_quotes($1) as r", [secretBook]));
+    expect(theirs[0].r.quotes).toEqual([]);
+    expect(theirs[0].r.locked_count).toBe(0);
+    const open = await db.as(friend, (q) => q<{ r: Page }>("select public.book_quotes($1) as r", [openBook]));
+    expect(open[0].r.quotes.map((x) => x.body)).toEqual(["An open line"]);
+    const mine = await db.as(reader, (q) => q<{ r: Page }>("select public.book_quotes($1) as r", [secretBook]));
+    expect(mine[0].r.quotes.map((x) => x.body)).toEqual(["A secret line"]);
+  });
+
+  it("don't tell a friend who recommends the book that it's already there", async () => {
+    await db.as(friend, (q) => q("insert into public.friend_notes (recipient_id, book_id, kind, body) values ($1, $2, 'recommend', 'Try this')", [reader, hiddenBook]));
+    await db.as(friend, (q) => q("insert into public.friend_notes (recipient_id, book_id, kind, body) values ($1, $2, 'recommend', 'And this')", [reader, openBook]));
+    expect((await sentAbout(hiddenBook)).map((n) => n.outcome)).toEqual([null]);
+    // A copy the friend can see still answers, as before.
+    expect((await sentAbout(openBook)).map((n) => n.outcome)).toEqual(["added"]);
+    const raw = await db.as(friend, (q) => q<{ outcome: string | null }>("select outcome from public.friend_notes where book_id = $1", [hiddenBook]));
+    expect(raw).toEqual([{ outcome: null }]);
+  });
+
+  it("don't let notes left at spots follow the reader through the book", async () => {
+    await db.as(friend, (q) =>
+      q("insert into public.friend_notes (recipient_id, book_id, kind, percent, body) values ($1, $2, 'spot', 10, 'Early'), ($1, $2, 'spot', 30, 'Later')", [reader, hiddenBook]),
+    );
+    const spots = async () => (await sentAbout(hiddenBook)).filter((n) => n.kind === "spot").map((n) => n.reached_at);
+    expect(await spots()).toEqual([null, null]);
+    // The reader is at 20%: the first note is theirs to read already, and they were told so.
+    const readable = () => db.as(reader, (q) => q<{ body: string }>("select body from public.friend_notes where book_id = $1 and kind = 'spot' order by percent", [hiddenBook]));
+    expect((await readable()).map((n) => n.body)).toEqual(["Early"]);
+    expect(await told("spot_note_reached")).toHaveLength(1);
+    expect(await told("spot_note")).toHaveLength(1);
+
+    await db.as(reader, (q) => q("insert into public.progress_events (user_book_id, format, percent) values ($1, 'physical', 40)", [hiddenCopy]));
+    expect((await readable()).map((n) => n.body)).toEqual(["Early", "Later"]);
+    expect(await spots()).toEqual([null, null]);
+    const raw = await db.as(friend, (q) => q<{ reached_at: string | null }>("select reached_at from public.friend_notes where book_id = $1 and kind = 'spot'", [hiddenBook]));
+    expect(raw.map((n) => n.reached_at)).toEqual([null, null]);
+    expect(await told("spot_note_reached")).toHaveLength(2);
+    expect(await told("spot_note")).toHaveLength(0);
+
+    // Told once per note, however often the place moves; and nobody else can read the marks.
+    await db.as(reader, (q) => q("insert into public.progress_events (user_book_id, format, percent) values ($1, 'physical', 50)", [hiddenCopy]));
+    expect(await told("spot_note_reached")).toHaveLength(2);
+    await expect(db.as(friend, (q) => q("select * from app.friend_note_reached"))).rejects.toThrow();
+    await expect(db.as(reader, (q) => q("select * from app.friend_note_reached"))).rejects.toThrow();
+  });
+
+  it("stamp the notes again once the reader shares the book, without telling them twice", async () => {
+    await db.as(reader, (q) => q("update public.user_books set private = false where id = $1", [hiddenCopy]));
+    await db.as(reader, (q) => q("insert into public.progress_events (user_book_id, format, percent) values ($1, 'physical', 55)", [hiddenCopy]));
+    const sent = (await sentAbout(hiddenBook)).filter((n) => n.kind === "spot");
+    expect(sent.every((n) => n.reached_at !== null)).toBe(true);
+    expect(await told("spot_note_reached")).toHaveLength(2);
+    await db.as(reader, (q) => q("update public.user_books set private = true where id = $1", [hiddenCopy]));
+  });
+
+  it("keep the club board to the club's members", async () => {
+    const outsider = await db.createUser("private-outsider@example.com");
+    await db.as(outsider, (q) => q("insert into public.friendships (addressee_id) values ($1)", [reader]));
+    await db.as(reader, (q) => q("update public.friendships set status = 'accepted' where addressee_id = $1", [reader]));
+    // A friend of the reader's who isn't in the club learns nothing from its id.
+    expect(await db.as(outsider, (q) => q("select user_id from public.club_leaderboard($1)", [club]))).toEqual([]);
+    const board = await db.as(clubmate, (q) => q<{ user_id: string }>("select user_id from public.club_leaderboard($1)", [club]));
+    expect(board.map((r) => r.user_id)).toContain(reader);
+  });
+
+  it("leave a private book's genre and series out of the portrait others see", async () => {
+    type Portrait = { books: number; genre_books: number; genres: { slug: string; books: number }[]; series: { started: number } };
+    await db.admin("update public.books set subjects = '{fantasy}', series_name = 'Open Tales', series_position = 1 where id = $1", [openBook]);
+    await db.admin("update public.books set series_name = 'Hidden Cases', series_position = 1 where id = $1", [hiddenBook]);
+    await db.as(reader, (q) => q("update public.user_books set status = 'finished' where id = any($1)", [[openCopy, hiddenCopy]]));
+    const theirs = (await db.as(friend, (q) => q<{ r: Portrait }>("select public.reader_portrait($1) as r", [reader])))[0].r;
+    expect(theirs.genres).toEqual([{ slug: "fantasy", books: 1 }]);
+    expect(theirs.genre_books).toBe(1);
+    expect(theirs.series.started).toBe(1);
+    // The totals still count every finished book, and the reader sees their own in full.
+    expect(theirs.books).toBe(3);
+    const mine = (await db.as(reader, (q) => q<{ r: Portrait }>("select public.reader_portrait($1) as r", [reader])))[0].r;
+    expect(mine.genres.map((g) => g.slug).sort()).toEqual(["fantasy", "true-crime"]);
+    expect(mine.series.started).toBe(2);
+  });
+});
