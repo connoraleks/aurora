@@ -416,15 +416,16 @@ struct HomeView: View {
                     homeColumn {
                         bookAndNews(lead.strips)
                         if hasAlso { alsoReading }
-                        // Up next stays in this column too: full width under both it left
-                        // a tall gap beside Your clubs, then an empty half beside itself.
-                        if !shelf.upNext.isEmpty { upNext }
                     }
                     homeColumn {
                         thisWeek()
                         if let clubList { yourClubs(clubList) }
                     }
                 }
+                // Up next runs the full width under both columns. Kept in the left column,
+                // its row of covers was cut off halfway across the screen with an empty half
+                // beside it (Connor, 2026-12-22).
+                if !shelf.upNext.isEmpty { upNext }
             } else {
                 if betweenBooks { firstDayCard }
                 HStack(alignment: .top, spacing: 20) {
