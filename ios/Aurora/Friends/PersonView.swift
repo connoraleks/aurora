@@ -510,7 +510,11 @@ struct PersonView: View {
                                      folded: foldedSections(page, shelf: chosen),
                                      shelfLook: page.bookcase.look,
                                      // Keepsakes stand in the whole bookcase, not in one shelf or one kind.
-                                     keepsakes: chosen == nil && kind == nil)
+                                     keepsakes: chosen == nil && kind == nil,
+                                     // Your own: a keepsake's sheet moves it or puts it away.
+                                     keepsakeActions: page.isMe && preview == nil ? KeepsakeActions(api: api) { update in
+                                         if let look = self.page?.bookcase.look { self.page?.bookcase.look = update(look) }
+                                     } : nil)
             }
         }
     }

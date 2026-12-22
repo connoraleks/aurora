@@ -184,7 +184,9 @@ extension AuroraAPI {
         struct Stamp: Decodable { let key: String }
         async let rows: [ShelfLook] = client
             .from("user_settings")
-            .select("bookcase_shelf, bookcase_keepsakes")
+            // Every column: the keepsakes' spots too once that migration is live, without
+            // failing before it is.
+            .select("*")
             .eq("user_id", value: userId.uuidString)
             .limit(1)
             .execute()
@@ -208,6 +210,39 @@ extension AuroraAPI {
         }
         let row = Row(user_id: try await currentUserId(), bookcase_shelf: look.shelf.rawValue, bookcase_keepsakes: look.keepsakes.map(\.rawValue))
         try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
+    }
+
+    /// Moves one of your keepsakes to a spot on a shelf, or back to finding its own (nil).
+    /// The same on your Library and your profile. Matches the website's moveKeepsakeAction.
+    func moveKeepsake(_ keepsake: Keepsake, to spot: ShelfLook.Spot?) async throws {
+        let me = try await currentUserId()
+        struct Spots: Decodable { let bookcase_keepsake_spots: [String: ShelfLook.Lenient]? }
+        let rows: [Spots] = try await client.from("user_settings").select("bookcase_keepsake_spots")
+            .eq("user_id", value: me.uuidString).limit(1).execute().value
+        let current = ShelfLook(spots: rows.first?.bookcase_keepsake_spots.map(ShelfLook.cleanSpots) ?? [:])
+        let moved = current.moving(keepsake, to: spot).spots
+        struct Row: Encodable {
+            let user_id: UUID
+            let bookcase_keepsake_spots: [String: ShelfLook.Spot]
+        }
+        let row = Row(user_id: me, bookcase_keepsake_spots: Dictionary(uniqueKeysWithValues: moved.map { ($0.key.rawValue, $0.value) }))
+        try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
+    }
+
+    /// Sets one of your keepsakes out on your shelf, or puts it away, keeping the rest as they
+    /// are. Only earned ones, six at most. Matches the website's setKeepsakeAction.
+    func setKeepsake(_ keepsake: Keepsake, on: Bool) async throws {
+        let (look, earned) = try await myShelfLookSettings(userId: try await currentUserId())
+        switch look.toggling(keepsake, on: on, earned: earned) {
+        case .failure(let why): throw SocialError.message(why.message)
+        case .success(let next):
+            struct Row: Encodable {
+                let user_id: UUID
+                let bookcase_keepsakes: [String]
+            }
+            let row = Row(user_id: try await currentUserId(), bookcase_keepsakes: next.keepsakes.map(\.rawValue))
+            try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
+        }
     }
 
     /// Your theme and whether it reaches the whole app, for AppThemeStore. Nil before you

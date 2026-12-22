@@ -64,7 +64,7 @@ export function MissingSpine({ href, title, position, layout }: { href: string; 
 /** A row of spines standing on boards: every line of books gets its own board. */
 export function SpineShelf({ children, style, shelf }: { children: React.ReactNode; style?: React.CSSProperties; shelf?: string }) {
   return (
-    <ul className="spine-shelf" style={style} data-shelf={shelf}>
+    <ul className="spine-shelf" data-shelf-tiles style={style} data-shelf={shelf}>
       {children}
     </ul>
   );

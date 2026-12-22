@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
 import { Popover } from "@/components/ui/popover";
@@ -115,7 +116,28 @@ export function ArrangeMenu({ arrangement }: { arrangement: LibraryArrangement }
           ))
         )}
       </div>
+      <BookcaseLookLink />
     </Popover>
+  );
+}
+
+/**
+ * The last row of the Arrange menus (your Library and "How others see it"): the boards your
+ * books stand on and the keepsakes set out among them, in Customize your page.
+ */
+export function BookcaseLookLink() {
+  return (
+    <div className="mt-1 border-t border-line pt-1">
+      <Link href="/profile/customize#shelf-look" className={menuItem}>
+        <span className="flex flex-col">
+          <span>Bookcase look</span>
+          <span className="text-xs text-ink-faint">Shelf style and keepsakes</span>
+        </span>
+        <svg aria-hidden viewBox="0 0 20 20" className="size-4 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m8 5 5 5-5 5" />
+        </svg>
+      </Link>
+    </div>
   );
 }
 

@@ -58,6 +58,9 @@ enum Showcase {
     /// `-showcaseShelf "oak|plant,bookends,cat"`: every bookcase (your Library and each profile)
     /// stands on those boards with those keepsakes out (ShelfLook.stored). Plain without it.
     static let shelfLook = argument("-showcaseShelf").map(ShelfLook.init(stored:))
+    /// `-showcaseKeepsake trophy`: that keepsake's sheet opens on its own once the bookcase
+    /// shows it (KeepsakeSheet), for screenshots of the sheet.
+    static let openKeepsake = argument("-showcaseKeepsake").flatMap(Keepsake.init(rawValue:))
     /// `-showcaseGoal pages` (or `hours`): the year's goal counts that instead of books, on
     /// Home, Stats, Settings and your profile.
     static let goalUnit = argument("-showcaseGoal").flatMap(GoalUnit.init(rawValue:)) ?? .books

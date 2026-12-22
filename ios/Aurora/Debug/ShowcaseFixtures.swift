@@ -427,6 +427,12 @@ enum ShowcaseFixtures {
             return [[
                 "arrange": "status", "stack_series": false, "show_dates": true, "pinned": [String](),
                 "shelf": look.shelf.rawValue, "keepsakes": look.keepsakes.map(\.rawValue),
+                "keepsake_spots": Dictionary(uniqueKeysWithValues: look.spots.map { keepsake, spot in
+                    var fields: [String: Any] = ["section": spot.section]
+                    fields["before"] = spot.before
+                    fields["order"] = spot.order
+                    return (keepsake.rawValue, fields)
+                }),
             ] as [String: Any]]
         case "invite_prompt_state":
             // `-showcaseHome invite`: Home's "Reading's better together" card (logged, not

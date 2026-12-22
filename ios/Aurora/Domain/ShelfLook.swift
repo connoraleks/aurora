@@ -84,10 +84,37 @@ enum Keepsake: String, CaseIterable, Identifiable {
 
 /// Shelf look and keepsakes: the boards your bookcase stands on (oak, walnut, white or glass;
 /// plain keeps today's look) and up to six keepsakes set out among your books. Stored in
-/// user_settings.bookcase_shelf and bookcase_keepsakes; other people get them from
-/// profile_bookcase(), which leaves out any keepsake whose stamp isn't held.
+/// user_settings.bookcase_shelf, bookcase_keepsakes and bookcase_keepsake_spots (the shelf
+/// each keepsake was moved to); other people get them from profile_bookcase(), which leaves
+/// out any keepsake whose stamp isn't held.
 /// Mirrors src/domain/shelf-look.ts.
 struct ShelfLook: Equatable {
+    /// Where a keepsake was moved to.
+    struct Spot: Codable, Equatable {
+        /// The shelf: a bookcase section id ("reading", "finished-2025", "series-…").
+        var section: String
+        /// What it stands in front of: a book on that shelf (its shelf entry's id, or the
+        /// book's id for an empty series slot), in lowercase. Without one, or once that book
+        /// has left the shelf, it stands after the last book.
+        var before: String?
+        /// Its place among the keepsakes standing in the same gap, low to high.
+        var order: Double?
+
+        init(section: String, before: String? = nil, order: Double? = nil) {
+            self.section = section
+            self.before = before
+            self.order = order
+        }
+
+        /// Anything unreadable but the section is left out.
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            section = try c.decode(String.self, forKey: .section)
+            before = try? c.decode(String.self, forKey: .before)
+            order = try? c.decode(Double.self, forKey: .order)
+        }
+    }
+
     enum Style: String, CaseIterable, Identifiable {
         /// No boards: stored as "none".
         case plain = "none"
@@ -140,8 +167,17 @@ struct ShelfLook: Equatable {
     var shelf: Style = .plain
     /// The keepsakes set out, in order.
     var keepsakes: [Keepsake] = []
+    /// Where keepsakes were moved to. One without a spot finds its own (see
+    /// `spots(sections:keepsakes:chosen:)`).
+    var spots: [Keepsake: Spot] = [:]
 
     static let maxKeepsakes = 6
+    /// The longest section id a spot can name (series and author ids come from names).
+    static let maxSpotLength = 200
+    /// The longest id of a book a keepsake can stand in front of.
+    static let maxBeforeLength = 64
+    /// A spot's order stays within this, either way.
+    static let maxSpotOrder: Double = 1000
     /// How wide a keepsake stands in a cover's space: a little narrower than a cover.
     static let keepsakeWidth = 0.82
     /// How thick a board is drawn, in points, and the lit line along its top.
@@ -187,14 +223,128 @@ struct ShelfLook: Equatable {
         return .success(copy)
     }
 
-    /// Where the keepsakes stand: one at the end of each section's books, the first keepsake
-    /// in the first section and so on, coming back around when there are more keepsakes than
-    /// sections. One list per section.
-    static func spots(sections: Int, keepsakes: [Keepsake]) -> [[Keepsake]] {
-        guard sections > 0 else { return [] }
-        var spots = Array(repeating: [Keepsake](), count: sections)
-        for (i, keepsake) in keepsakes.enumerated() { spots[i % sections].append(keepsake) }
+    /// Spots as they are stored: known keepsakes, each with a readable spot.
+    static func cleanSpots(_ raw: [String: Spot]) -> [Keepsake: Spot] {
+        var spots: [Keepsake: Spot] = [:]
+        for (key, value) in raw {
+            guard let k = Keepsake(rawValue: key), !value.section.isEmpty, value.section.count <= maxSpotLength else { continue }
+            spots[k] = Spot(section: value.section,
+                            before: value.before.flatMap { $0.isEmpty || $0.count > maxBeforeLength ? nil : $0.lowercased() },
+                            order: value.order.flatMap { abs($0) <= maxSpotOrder ? $0 : nil })
+        }
         return spots
+    }
+
+    /// Spots by keepsake name, one unreadable spot not costing the others.
+    static func cleanSpots(_ raw: [String: Lenient]) -> [Keepsake: Spot] { cleanSpots(raw.compactMapValues(\.spot)) }
+
+    /// A spot, or nil when it can't be read.
+    struct Lenient: Decodable {
+        let spot: Spot?
+        init(from decoder: Decoder) throws { spot = try? Spot(from: decoder) }
+    }
+
+    /// A keepsake's place among the others in a gap: its own order there, or the order it was set out in.
+    private static func rank(_ k: Keepsake, in section: String, keepsakes: [Keepsake], spots: [Keepsake: Spot]) -> Double {
+        if let spot = spots[k], spot.section == section, let order = spot.order { return order }
+        return Double(keepsakes.firstIndex(of: k) ?? -1)
+    }
+
+    /// Which section each keepsake stands in, given the ids of the sections that have books
+    /// (in order). A keepsake moved to one of them stands there. The rest are dealt out by the
+    /// order they were set out in, the first in the first section and so on, coming back
+    /// around, so moving one keepsake never moves another. A spot whose section isn't shown
+    /// counts as no spot. One list per section, in the order they stand.
+    static func spots(sections: [String], keepsakes: [Keepsake], chosen: [Keepsake: Spot] = [:]) -> [[Keepsake]] {
+        guard !sections.isEmpty else { return [] }
+        var spots = Array(repeating: [Keepsake](), count: sections.count)
+        for (n, keepsake) in keepsakes.enumerated() {
+            let i = chosen[keepsake].flatMap { sections.firstIndex(of: $0.section) }
+            spots[i ?? n % sections.count].append(keepsake)
+        }
+        return zip(sections, spots).map { section, list in
+            // Ties keep the order they were set out in.
+            list.enumerated().sorted {
+                let a = rank($0.element, in: section, keepsakes: keepsakes, spots: chosen)
+                let b = rank($1.element, in: section, keepsakes: keepsakes, spots: chosen)
+                return a == b ? $0.offset < $1.offset : a < b
+            }.map(\.element)
+        }
+    }
+
+    /// Where a section's keepsakes stand among its tiles. `tiles` holds each tile's ids (a
+    /// book's one, every book's of a stack), in lowercase. The keepsakes in front of each
+    /// tile, and after the last one those that stand at the end.
+    static func gaps(section: String, tiles: [[String]], standing: [Keepsake], spots: [Keepsake: Spot] = [:]) -> [[Keepsake]] {
+        var gaps = Array(repeating: [Keepsake](), count: tiles.count + 1)
+        for keepsake in standing {
+            var at: Int?
+            if let spot = spots[keepsake], spot.section == section, let before = spot.before {
+                at = tiles.firstIndex { $0.contains(before) }
+            }
+            gaps[at ?? tiles.count].append(keepsake)
+        }
+        return gaps
+    }
+
+    /// One tile of a section as it is drawn: a book, stack or empty series slot (by its first
+    /// id, in lowercase), or a keepsake.
+    enum Tile: Hashable {
+        case book(String)
+        case keepsake(Keepsake)
+    }
+
+    /// The spot of a keepsake let go in a section, in front of the tile at `at` (tiles.count:
+    /// after the last one). `tiles` is the section as it is drawn, the keepsake itself included
+    /// when it stands there. Nil when that is where it already stands.
+    func placing(_ keepsake: Keepsake, in section: String, tiles: [Tile], at: Int) -> Spot? {
+        let own = tiles.firstIndex(of: .keepsake(keepsake))
+        if let own, at == own || at == own + 1 { return nil }
+        let rest = tiles.filter { $0 != .keepsake(keepsake) }
+        let i = own.map { at > $0 ? at - 1 : at } ?? at
+        func neighbor(_ n: Int) -> Double? {
+            guard rest.indices.contains(n), case .keepsake(let k) = rest[n] else { return nil }
+            return Self.rank(k, in: section, keepsakes: keepsakes, spots: spots)
+        }
+        let book = rest.dropFirst(i).lazy.compactMap { tile -> String? in
+            if case .book(let id) = tile { id } else { nil }
+        }.first
+        let order: Double? = switch (neighbor(i - 1), neighbor(i)) {
+        case (let left?, let right?): (left + right) / 2
+        case (let left?, nil): left + 1
+        case (nil, let right?): right - 1
+        case (nil, nil): nil
+        }
+        return Spot(section: String(section.prefix(Self.maxSpotLength)), before: book,
+                    order: order.map { min(Self.maxSpotOrder, max(-Self.maxSpotOrder, $0)) })
+    }
+
+    /// Where something let go at `point` goes: beside the nearest tile of the nearest row,
+    /// before it on its left half and after it on its right. Between tiles and in the empty
+    /// end of a row the nearest one still counts, so there is no dead space. Nil with no tiles.
+    static func nearestTile(_ tiles: [CGRect], to point: CGPoint) -> (index: Int, after: Bool)? {
+        var best: (index: Int, after: Bool)?
+        var near = (dx: CGFloat.infinity, dy: CGFloat.infinity)
+        for (index, tile) in tiles.enumerated() {
+            let dx = max(tile.minX - point.x, 0, point.x - tile.maxX)
+            let dy = max(tile.minY - point.y, 0, point.y - tile.maxY)
+            if dy > near.dy || (dy == near.dy && dx >= near.dx) { continue }
+            near = (dx, dy)
+            best = (index, point.x >= tile.midX)
+        }
+        return best
+    }
+
+    /// This look with a keepsake moved to a spot, or back to finding its own (nil).
+    func moving(_ keepsake: Keepsake, to spot: Spot?) -> ShelfLook {
+        var copy = self
+        if var spot, !spot.section.isEmpty {
+            spot.section = String(spot.section.prefix(Self.maxSpotLength))
+            copy.spots[keepsake] = spot
+        } else {
+            copy.spots[keepsake] = nil
+        }
+        return copy
     }
 
     /// Why this look can't be saved, or nil. Keepsakes must be earned.
@@ -234,20 +384,29 @@ struct ShelfLook: Equatable {
     }
 }
 
-/// The profile_bookcase() row (shelf, keepsakes), or the user_settings columns
-/// (bookcase_shelf, bookcase_keepsakes). Anything unreadable is the plain look.
+extension Keepsake {
+    /// The keepsake a stamp comes with (by the stamp's key), if any.
+    static func comingWith(stamp: String) -> Keepsake? { allCases.first { $0.stamp == stamp } }
+}
+
+/// The profile_bookcase() row (shelf, keepsakes, keepsake_spots), or the user_settings
+/// columns (bookcase_shelf, bookcase_keepsakes, bookcase_keepsake_spots). Anything unreadable
+/// is the plain look.
 extension ShelfLook: Decodable {
     private enum CodingKeys: String, CodingKey {
         case shelf, keepsakes
+        case keepsakeSpots = "keepsake_spots"
         case bookcaseShelf = "bookcase_shelf"
         case bookcaseKeepsakes = "bookcase_keepsakes"
+        case bookcaseKeepsakeSpots = "bookcase_keepsake_spots"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let style = (try? c.decode(String.self, forKey: .shelf)) ?? (try? c.decode(String.self, forKey: .bookcaseShelf))
         let list = (try? c.decode([String].self, forKey: .keepsakes)) ?? (try? c.decode([String].self, forKey: .bookcaseKeepsakes))
-        self.init(shelf: style.flatMap(Style.init(rawValue:)) ?? .plain, keepsakes: Self.clean(list ?? []))
+        let spots = (try? c.decode([String: Lenient].self, forKey: .keepsakeSpots)) ?? (try? c.decode([String: Lenient].self, forKey: .bookcaseKeepsakeSpots))
+        self.init(shelf: style.flatMap(Style.init(rawValue:)) ?? .plain, keepsakes: Self.clean(list ?? []), spots: spots.map(Self.cleanSpots) ?? [:])
     }
 }
 
@@ -256,12 +415,22 @@ extension ShelfLook {
     static let storageKey = "shelf.look"
 
     /// "oak|plant,cat": the look as one line, for remembering it on this phone between launches.
-    var stored: String { "\(shelf.rawValue)|\(keepsakes.map(\.rawValue).joined(separator: ","))" }
+    /// Spots follow as JSON after a second bar: "oak|plant,cat|{"cat":{"section":"reading"}}".
+    var stored: String {
+        let line = "\(shelf.rawValue)|\(keepsakes.map(\.rawValue).joined(separator: ","))"
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        guard !spots.isEmpty,
+              let data = try? encoder.encode(Dictionary(uniqueKeysWithValues: spots.map { ($0.key.rawValue, $0.value) })),
+              let json = String(data: data, encoding: .utf8) else { return line }
+        return "\(line)|\(json)"
+    }
 
     init(stored: String) {
-        let parts = stored.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+        let parts = stored.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
         let style = parts.first.flatMap { Style(rawValue: String($0)) } ?? .plain
         let list = parts.count > 1 ? parts[1].split(separator: ",").map(String.init) : []
-        self.init(shelf: style, keepsakes: Self.clean(list))
+        let spots = parts.count > 2 ? (try? JSONDecoder().decode([String: Lenient].self, from: Data(parts[2].utf8))) : nil
+        self.init(shelf: style, keepsakes: Self.clean(list), spots: spots.map(Self.cleanSpots) ?? [:])
     }
 }

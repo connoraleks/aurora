@@ -26,6 +26,8 @@ struct ShelfView: View {
     /// The Library's pushed screens, so a second tap on its rail tab can go back to the top.
     @State private var path = NavigationPath()
     @State private var arrangingShelves = false
+    /// Customize your page, open at Bookcase look (from the options menu).
+    @State private var showsBookcaseLook = false
     /// Select mode: books picked to move, shelve or remove together.
     @State private var selecting: Set<UUID>?
     @State private var selected: UUID?
@@ -208,7 +210,10 @@ struct ShelfView: View {
                                                  folded: foldedSections,
                                                  shelfLook: ShelfLook(stored: shelfLookStored),
                                                  // Keepsakes stand in the whole Library, not in a search or one shelf.
-                                                 keepsakes: selectedShelf == nil && !isFiltering)
+                                                 keepsakes: selectedShelf == nil && !isFiltering,
+                                                 keepsakeActions: KeepsakeActions(api: api) { update in
+                                                     shelfLookStored = update(ShelfLook(stored: shelfLookStored)).stored
+                                                 })
                         }
                     }
                     // The filter box above ends where the books do, not at the Duo's side column.
@@ -326,6 +331,10 @@ struct ShelfView: View {
                 await shelf.reloadCollections()
                 selected = id
             }
+        }
+        .sheet(isPresented: $showsBookcaseLook) {
+            // Saving writes the look this Library keeps on the phone (shelf.look), so it shows at once.
+            CustomizePageSheet(api: api, startStep: .shelfLook)
         }
         .sheet(isPresented: $arrangingShelves) {
             ArrangeShelvesSheet(collections: shelf.collections) { ids in
@@ -524,7 +533,8 @@ struct ShelfView: View {
         } else {
             LibraryOptionsMenu(arrangement: $arrangement, layout: $layout, status: $statusFilter, kind: kindBinding,
                                tag: tagBinding, tags: shelf.tags.all,
-                               shelfActions: shelfActions, iconPill: iconPill)
+                               shelfActions: shelfActions, iconPill: iconPill,
+                               bookcaseLook: { showsBookcaseLook = true })
         }
     }
 

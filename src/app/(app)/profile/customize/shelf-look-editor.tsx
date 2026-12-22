@@ -118,7 +118,7 @@ export function ShelfLookSection({ value, earned, onChange }: { value: ShelfLook
           })}
         </div>
         <p className="text-sm text-ink-muted" role="status">
-          {note ?? "Tap a keepsake to set it out, and again to put it away. One stands at the end of each section of your bookcase, in the order you tap them."}
+          {note ?? "Tap a keepsake to set it out, and again to put it away. Each finds a shelf of its own at the end of a section; tap one on your bookcase to see it up close or move it to another shelf."}
         </p>
       </fieldset>
     </Section>

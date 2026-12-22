@@ -195,6 +195,11 @@ struct AchievementDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var saving = false
     @State private var error: String?
+    /// Your own: the keepsakes on your shelf now (nil until loaded), for this stamp's keepsake.
+    @State private var keepsakesOut: [Keepsake]?
+
+    /// The keepsake this stamp comes with, if any.
+    private var keepsake: Keepsake? { Keepsake.comingWith(stamp: entry.key) }
 
     var body: some View {
         // A top bar with Done, like the app's other sheets: swiping down was the only way out.
@@ -226,6 +231,7 @@ struct AchievementDetailSheet: View {
                 }
                 .padding(.horizontal, 32)
             }
+            if let keepsake { keepsakeRow(keepsake) }
             if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
             if isMe, entry.earned {
                 Button(entry.pinned ? "Unpin" : "Pin to front") { togglePin() }
@@ -236,6 +242,57 @@ struct AchievementDetailSheet: View {
         }
         .frame(maxWidth: .infinity)
         .ambientBackground()
+        .task {
+            guard isMe, entry.earned, keepsake != nil else { return }
+            keepsakesOut = try? await api.myShelfLookSettings(userId: try await api.currentUserId()).look.keepsakes
+        }
+    }
+
+    /// Stamps that come with a keepsake say so, and on your own profile set it out from here.
+    private func keepsakeRow(_ keepsake: Keepsake) -> some View {
+        let out = keepsakesOut?.contains(keepsake) == true
+        return HStack(spacing: 12) {
+            KeepsakeView(keepsake: keepsake, decorative: true).frame(width: 30, height: 45)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Comes with a keepsake: the \(keepsake.name.lowercased())").font(.subheadline).foregroundStyle(Theme.ink)
+                Text(!isMe ? "It can stand among the books on a bookcase."
+                     : !entry.earned ? "Earn this stamp to set it out among your books."
+                     : out ? "It's on your shelf. Tap it there to move it."
+                     : "Set it out among the books on your shelf.")
+                    .font(.caption).foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            if isMe, entry.earned, keepsakesOut != nil {
+                Button(out ? "Put away" : "Set it out") { setKeepsake(keepsake, on: !out) }
+                    .buttonStyle(.smallPill)
+                    .disabled(saving)
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
+        .padding(.horizontal, 24)
+    }
+
+    private func setKeepsake(_ keepsake: Keepsake, on: Bool) {
+        saving = true
+        Task {
+            do {
+                try await api.setKeepsake(keepsake, on: on)
+                var out = keepsakesOut ?? []
+                out.removeAll { $0 == keepsake }
+                if on { out.append(keepsake) }
+                keepsakesOut = out
+                // Your Library and your page show it (or stop showing it) right away.
+                if let look = try? await api.myShelfLook() { UserDefaults.standard.set(look.stored, forKey: ShelfLook.storageKey) }
+                NotificationCenter.default.post(name: .auroraProfileChanged, object: nil)
+            } catch SocialError.message(let text) {
+                self.error = text
+            } catch {
+                self.error = "Couldn't change your keepsakes. Try again."
+            }
+            saving = false
+        }
     }
 
     private func togglePin() {
