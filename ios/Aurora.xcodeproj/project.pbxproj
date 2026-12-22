@@ -84,6 +84,19 @@
 			);
 			target = DA1F8857ED84263E04F50814 /* AuroraShare */;
 		};
+		7D41C0A92E5B46F1A3C85E17 /* Exceptions for "Aurora" folder in "AuroraWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				"Resources/Fonts/Anton-Regular.ttf",
+				"Resources/Fonts/BebasNeue-Regular.ttf",
+				"Resources/Fonts/Cinzel-Bold.ttf",
+				"Resources/Fonts/Exo2-Bold.ttf",
+				"Resources/Fonts/Fredoka-SemiBold.ttf",
+				"Resources/Fonts/LibreBaskerville-Bold.ttf",
+				"Resources/Fonts/Oswald-SemiBold.ttf",
+			);
+			target = D96C476148C6407E6FDCCA54 /* AuroraWidgets */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -112,6 +125,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				FD0FEE5BFF90C807D3F06B4A /* Exceptions for "Aurora" folder in "Aurora" target */,
+				7D41C0A92E5B46F1A3C85E17 /* Exceptions for "Aurora" folder in "AuroraWidgets" target */,
 			);
 			path = Aurora;
 			sourceTree = "<group>";

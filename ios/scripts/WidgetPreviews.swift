@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -8,6 +9,13 @@ import WidgetKit
 @main
 enum WidgetPreviews {
     @MainActor static func main() throws {
+        // The spines' faces: a tool has no Info.plist to list them in.
+        if let fonts = CommandLine.arguments.dropFirst(2).first {
+            let folder = URL(fileURLWithPath: fonts, isDirectory: true)
+            for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "ttf" {
+                CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
+            }
+        }
         let path = CommandLine.arguments.dropFirst().first ?? NSTemporaryDirectory() + "aurora-widget-previews"
         let out = URL(fileURLWithPath: path, isDirectory: true)
         let covers = out.appendingPathComponent("covers", isDirectory: true)
@@ -152,7 +160,8 @@ struct ShelfSheet: View {
         var reading = Samples.reader
         reading.reading = [.init(id: UUID(), bookId: UUID(), title: "The Butcher's Masquerade", authors: ["Matt Dinniman"], percent: 72,
                                  remaining: nil, finishText: nil, coverFile: style.isGlass ? "ember.png" : nil, format: "audiobook",
-                                 totalSeconds: 90000, tint: style.isGlass ? "#C4512A" : "#3FA34D")]
+                                 totalSeconds: 90000, pageCount: 720, tint: style.isGlass ? "#C4512A" : "#3FA34D", genre: "fantasy",
+                                 spinePalette: .init(base: "#040603", accent: "#26f307", ink: "#26f307"))]
         return reading
     }
 
@@ -349,22 +358,45 @@ enum Samples {
                   remaining: "200 pages left", finishText: "Done by Saturday at your pace", coverFile: "saltwater.png",
                   format: "physical", totalPages: 340),
         ],
-        goal: .init(year: Calendar.current.component(.year, from: Date()), target: 24, finished: 18, paceText: "Right on track"),
+        goal: .init(year: Calendar.current.component(.year, from: Date()), target: 28, finished: 22, paceText: "Right on track"),
         streak: .init(current: 12, atRisk: false, day: day(0), longest: 30),
         updatedAt: Date(),
         finished: spines,
         days: days(pages: [22, 0, 35, 18, 41, 9, 14], minutes: [0, 25, 0, 0, 20, 0, 0])
     )
 
-    /// A year of finished books: short and long titles, subtitles, dark and pale covers.
-    static let spines: [WidgetSnapshot.Spine] = [
-        ("Dungeon Crawler Carl", "#B8312F"), ("Carl's Doomsday Scenario", "#2E6F9E"), ("The Dungeon Anarchist's Cookbook", "#D9A441"),
-        ("Project Hail Mary", "#1B1B2F"), ("Piranesi", "#7A6A4F"), ("Dune", "#C8722A"), ("Circe", "#E3B23C"),
-        ("Babel: Or the Necessity of Violence", "#22252B"), ("The Butcher's Masquerade", "#5B1A1A"), ("The Way of Kings", "#3C5A8C"),
-        ("Mistborn: The Final Empire", "#8A8F98"), ("Red Rising", "#A3201D"), ("Neuromancer", "#2A9D8F"),
-        ("Station Eleven", "#1F3A5F"), ("The Martian", "#D2552B"), ("Klara and the Sun", "#E9D8A6"),
-        ("Tress of the Emerald Sea", "#1E6B52"), ("Fern Country", nil),
-    ].map { WidgetSnapshot.Spine(title: $0.0, tint: $0.1) }
+    /// A year of finished books with the spine colors the website works out from their covers (as
+    /// in the app's `-showcaseSpines`): short and long titles, thin and thick, dark and pale covers.
+    private static let books: [(String, String, Int, String, String, String, String)] = [
+        ("Red Rising", "Pierce Brown", 442, "fantasy", "#171313", "#ca3635", "#f4ebdd"),
+        ("The Waste Lands", "Stephen King", 566, "fantasy", "#0b0b0e", "#951f31", "#f4ebdd"),
+        ("Roadside Picnic", "Arkady Strugatsky", 170, "science-fiction", "#819986", "#0a0d0e", "#0a0d0e"),
+        ("Carl’s Doomsday Scenario", "Matt Dinniman", 384, "fantasy", "#14070b", "#fe01dc", "#fe01dc"),
+        ("The Dungeon Anarchist’s Cookbook", "Matt Dinniman", 544, "fantasy", "#1c100e", "#e1ca10", "#e1ca10"),
+        ("1984", "George Orwell", 368, "dystopian", "#ce0101", "#e5b9b3", "#f4ebdd"),
+        ("The Fall of Hyperion", "Dan Simmons", 561, "science-fiction", "#110f0f", "#c78f1f", "#c78f1f"),
+        ("Animal Farm", "George Orwell", 128, "politics", "#382726", "#a38b66", "#f4ebdd"),
+        ("The Time Machine", "H. G. Wells", 120, "science-fiction", "#3498ac", "#213639", "#1b1a1f"),
+        ("The Gate of the Feral Gods", "Matt Dinniman", 600, "fantasy", "#010101", "#f1f703", "#f1f703"),
+        ("A Short Stay in Hell", "Steven L. Peck", 104, "fantasy", "#ae9b84", "#4e4139", "#1b1a1f"),
+        ("The Hitchhiker's Guide to the Galaxy", "Douglas Adams", 216, "humor", "#251b47", "#c9dade", "#c9dade"),
+        ("The Shining", "Stephen King", 497, "horror", "#406f66", "#fafae7", "#f4ebdd"),
+        ("Annihilation", "Jeff Vandermeer", 195, "thriller", "#fbeec9", "#0d0908", "#0d0908"),
+        ("11/22/63", "Stephen King", 849, "fantasy", "#c7b38e", "#cf292d", "#1b1a1f"),
+        ("To Kill a Mockingbird", "Harper Lee", 323, "classics", "#1f0e0f", "#676e5d", "#f4ebdd"),
+        ("The Three-Body Problem", "Liu Cixin", 472, "science-fiction", "#1d3e7b", "#92b143", "#f4ebdd"),
+        ("The Lightning Thief", "Rick Riordan", 377, "fantasy", "#212a21", "#b8cdae", "#b8cdae"),
+        ("It", "Stephen King", 1184, "horror", "#e1e1dc", "#82130b", "#82130b"),
+        ("The Gunslinger", "Stephen King", 255, "fantasy", "#39190e", "#d57f2b", "#d57f2b"),
+    ]
+
+    /// Then two whose colors aren't known: one with its cover's main color, one with nothing.
+    static let spines: [WidgetSnapshot.Spine] = books.map {
+        .init(title: $0.0, tint: nil, author: $0.1, pages: $0.2, genre: $0.3, palette: .init(base: $0.4, accent: $0.5, ink: $0.6))
+    } + [
+        .init(title: "Tress of the Emerald Sea", tint: "#1E6B52", author: "Brandon Sanderson", pages: 369, genre: "fantasy"),
+        .init(title: "Fern Country", tint: nil),
+    ]
 
     /// Three books in, with most of the goal still to go.
     static let earlyYear = WidgetSnapshot(

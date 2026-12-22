@@ -5,9 +5,10 @@ import Foundation
 /// and a type style that fits its genre. Every size is a share of the shelf's height (the
 /// tallest a spine can be). Mirrors src/domain/spines.ts, which spines.test.ts checks this
 /// file against; the colors themselves are worked out by the website and kept in
-/// cover_palettes (see SpineColors).
+/// cover_palettes (see SpineColors). Shared with the widgets, whose Year bookshelf draws the
+/// same spines a size smaller (WidgetSpines).
 enum Spines {
-    struct Palette: Equatable, Hashable, Decodable {
+    struct Palette: Equatable, Hashable, Codable {
         let base: String
         let accent: String
         let ink: String

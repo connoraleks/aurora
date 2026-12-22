@@ -11,7 +11,7 @@
  * - a type style that fits its genre.
  *
  * Every size here is a share of the shelf's height (the tallest a spine can be), so the
- * website (CSS) and the iPhone app (ios/Aurora/Domain/Spines.swift) lay a spine out the same
+ * website (CSS) and the iPhone app (ios/Shared/Spines.swift) lay a spine out the same
  * way at any size. spines.test.ts checks the Swift copy keeps the same numbers.
  */
 

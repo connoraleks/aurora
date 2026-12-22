@@ -30,6 +30,10 @@ struct WidgetSnapshot: Codable, Equatable {
         var tint: String? = nil
         /// The cover's main colour, "#RRGGBB" (for its spine on the bookshelf; see `SpineColour`).
         var spineTint: String? = nil
+        /// The genre it shelves under (its spine's type style), and its spine's colors as the
+        /// Library draws them. Nil in snapshots from older builds, or when not known yet.
+        var genre: String? = nil
+        var spinePalette: Spines.Palette? = nil
         /// "Book 2 · The Ashfall Cycle", or just the series name when its number isn't known.
         var series: String? = nil
         /// Where each chapter starts and ends (for the Cover widget's chapter line). Nil when the
@@ -149,6 +153,12 @@ struct WidgetSnapshot: Codable, Equatable {
         let title: String
         /// The cover's main colour, "#RRGGBB" (see `SpineColour.dominant`).
         let tint: String?
+        /// What the Library's Spines view draws the book from: the author, how many pages it has,
+        /// its genre and its cover's colors. Nil in snapshots from older builds, or when not known.
+        var author: String? = nil
+        var pages: Int? = nil
+        var genre: String? = nil
+        var palette: Spines.Palette? = nil
 
         /// The title as printed down the spine: the main title, without a subtitle or a series
         /// note ("Mistborn: The Final Empire" is "Mistborn"; "Carl (Dungeon Crawler Carl, #1)" is "Carl").
