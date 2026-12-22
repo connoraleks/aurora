@@ -2,7 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { saveProfileBookcaseAction } from "@/app/(app)/profile-bookcase-actions";
-import { Check, Chevron, menuHeading, menuItem, SwitchKnob } from "@/components/arrange-menu";
+import { BookcaseLookLink, Check, Chevron, menuHeading, menuItem, SwitchKnob } from "@/components/arrange-menu";
 import { Popover } from "@/components/ui/popover";
 import { ARRANGE_LABELS, ARRANGEMENTS } from "@/domain/arrangement";
 import { changeProfileBookcase, togglePin, type ProfileBookcase } from "@/domain/profile-bookcase";
@@ -67,6 +67,8 @@ export function ProfileArrangeMenu({
     >
       <p className="px-3 pt-2 text-sm font-semibold text-ink">How others see your bookcase</p>
       <p className="px-3 pb-1 text-xs text-ink-muted">Your own Library keeps its own arrangement.</p>
+      {/* Near the top: the long menu scrolls, and the look is what people notice first. */}
+      <BookcaseLookLink />
       <div role="group" aria-label="Arrange by" className="border-t border-line pt-1">
         <p className={menuHeading}>Arrange by</p>
         {ARRANGEMENTS.map((by) => {

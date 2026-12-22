@@ -55,7 +55,7 @@ export default async function SpinesShowcase({ searchParams }: PageProps<"/desig
         sort="recent"
         shelfId={null}
         arrangement={{ ...DEFAULT_ARRANGEMENT, by: "year" }}
-        shelfLook={{ shelf, keepsakes: ["plant", "mug"] }}
+        shelfLook={{ shelf, keepsakes: ["plant", "mug"], spots: {} }}
         palettes={palettes}
       />
     </main>

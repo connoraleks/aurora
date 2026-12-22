@@ -312,6 +312,9 @@ struct CustomizePageSheet: View {
     var onSaved: (MyPageSettings) -> Void = { _ in }
     /// Debug layout harness only: show these settings and choices instead of loading yours.
     var preview: Preview? = nil
+    /// The step to open once loaded: Bookcase look, from the Library's menu, "How others see
+    /// your bookcase" or a keepsake's sheet.
+    var startStep: Step? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var settings = MyPageSettings()
     @State private var original = MyPageSettings()
@@ -915,6 +918,7 @@ struct CustomizePageSheet: View {
             original.featuredReviewId = nil
         }
         loaded = true
+        if let startStep, steps.contains(startStep) { path = [startStep] }
     }
 
     private func save() {

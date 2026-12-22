@@ -1,5 +1,5 @@
 import { KEEPSAKE_ART, KEEPSAKE_BOX } from "@/domain/keepsake-art";
-import { KEEPSAKE_INFO, SHELF_MATERIALS, keepsakeStampName, type Keepsake, type ShelfStyle } from "@/domain/shelf-look";
+import { SHELF_MATERIALS, type Keepsake, type ShelfStyle } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
 
 /** A board's colors as the custom properties the shelf rules in globals.css read. */
@@ -39,17 +39,6 @@ export function KeepsakeMark({ keepsake, className, title }: { keepsake: Keepsak
         ),
       )}
     </svg>
-  );
-}
-
-/** A keepsake standing among the books of a cover grid, the size of a small book. */
-export function KeepsakeTile({ keepsake }: { keepsake: Keepsake }) {
-  const label = `${KEEPSAKE_INFO[keepsake].name}, a keepsake from the ${keepsakeStampName(keepsake)} stamp`;
-  return (
-    <span className="shelf-stand relative block aspect-[2/3] overflow-visible" title={label}>
-      <KeepsakeMark keepsake={keepsake} title={label} className="absolute inset-x-[9%] bottom-0 w-[82%]" />
-      <span aria-hidden className="shelf-shadow absolute inset-x-[16%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
-    </span>
   );
 }
 

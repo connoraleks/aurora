@@ -3,10 +3,11 @@
  * none keeps the plain look) and up to six small keepsakes set out among your books. Each
  * keepsake comes with a stamp, and can only be set out once that stamp is earned.
  *
- * Stored in user_settings.bookcase_shelf and bookcase_keepsakes; other people get them from
- * profile_bookcase(), which leaves out any keepsake whose stamp isn't held. The lists here
- * match the migration (20270216000100_shelf_look.sql) and ios/Aurora/Domain/ShelfLook.swift;
- * tests on both sides compare them. Pure TypeScript.
+ * Stored in user_settings.bookcase_shelf, bookcase_keepsakes and bookcase_keepsake_spots (where
+ * each keepsake was moved to); other people get them from profile_bookcase(), which
+ * leaves out any keepsake whose stamp isn't held. The lists here match the migrations
+ * (20270216000100_shelf_look.sql, 20270309000100_keepsake_spots.sql) and
+ * ios/Aurora/Domain/ShelfLook.swift; tests on both sides compare them. Pure TypeScript.
  */
 
 import { ACHIEVEMENTS } from "./achievements";
@@ -55,13 +56,37 @@ export const KEEPSAKE_INFO: Record<Keepsake, { name: string; stamp: string; firs
 
 export const MAX_KEEPSAKES = 6;
 
+/** Where a keepsake was moved to. */
+export interface KeepsakeSpot {
+  /** The shelf: a bookcase section key ("reading", "finished-2025", "series-…"). */
+  section: string;
+  /**
+   * What it stands in front of: a book on that shelf (its shelf entry's id, or the book's id
+   * for an empty series slot). Without one, or once that book has left the shelf, it stands
+   * after the last book.
+   */
+  before?: string;
+  /** Its place among the keepsakes standing in the same gap, low to high. */
+  order?: number;
+}
+export type KeepsakeSpots = Partial<Record<Keepsake, KeepsakeSpot>>;
+
 export interface ShelfLook {
   shelf: ShelfStyle;
   /** The keepsakes set out, in order. */
   keepsakes: Keepsake[];
+  /** Where keepsakes were moved to; one without a spot finds its own (see keepsakeSpots). */
+  spots: KeepsakeSpots;
 }
 
-export const DEFAULT_SHELF_LOOK: ShelfLook = { shelf: "none", keepsakes: [] };
+export const DEFAULT_SHELF_LOOK: ShelfLook = { shelf: "none", keepsakes: [], spots: {} };
+
+/** The longest section key a spot can name (series and author keys come from names). */
+export const MAX_SPOT_LENGTH = 200;
+/** The longest id of a book a keepsake can stand in front of. */
+export const MAX_BEFORE_LENGTH = 64;
+/** A spot's order stays within this, either way. */
+export const MAX_SPOT_ORDER = 1000;
 
 const isKeepsake = (v: unknown): v is Keepsake => KEEPSAKES.includes(v as Keepsake);
 
@@ -70,9 +95,32 @@ export function cleanKeepsakes(list: readonly unknown[]): Keepsake[] {
   return [...new Set(list.filter(isKeepsake))].slice(0, MAX_KEEPSAKES);
 }
 
+/** One spot as it is stored, or null when it isn't one. An unreadable book or order is left out. */
+export function cleanSpot(raw: unknown): KeepsakeSpot | null {
+  if (!raw || typeof raw !== "object") return null;
+  const { section, before, order } = raw as Record<string, unknown>;
+  if (typeof section !== "string" || section.length === 0 || section.length > MAX_SPOT_LENGTH) return null;
+  const spot: KeepsakeSpot = { section };
+  if (typeof before === "string" && before.length > 0 && before.length <= MAX_BEFORE_LENGTH) spot.before = before.toLowerCase();
+  if (typeof order === "number" && Math.abs(order) <= MAX_SPOT_ORDER) spot.order = order;
+  return spot;
+}
+
+/** Spots as they are stored: known keepsakes, each with a readable spot. */
+export function cleanSpots(raw: unknown): KeepsakeSpots {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const spots: KeepsakeSpots = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const spot = isKeepsake(k) ? cleanSpot(v) : null;
+    if (spot) spots[k as Keepsake] = spot;
+  }
+  return spots;
+}
+
 /**
- * The profile_bookcase() row (shelf, keepsakes) or the user_settings columns (bookcase_shelf,
- * bookcase_keepsakes) as a ShelfLook; anything unreadable is the plain look.
+ * The profile_bookcase() row (shelf, keepsakes, keepsake_spots) or the user_settings columns
+ * (bookcase_shelf, bookcase_keepsakes, bookcase_keepsake_spots) as a ShelfLook; anything
+ * unreadable is the plain look.
  */
 export function parseShelfLook(row: Record<string, unknown> | null | undefined): ShelfLook {
   if (!row) return DEFAULT_SHELF_LOOK;
@@ -81,6 +129,7 @@ export function parseShelfLook(row: Record<string, unknown> | null | undefined):
   return {
     shelf: SHELF_STYLES.includes(shelf as ShelfStyle) ? (shelf as ShelfStyle) : "none",
     keepsakes: cleanKeepsakes(Array.isArray(keepsakes) ? keepsakes : []),
+    spots: cleanSpots(row.keepsake_spots ?? row.bookcase_keepsake_spots),
   };
 }
 
@@ -88,6 +137,11 @@ export function parseShelfLook(row: Record<string, unknown> | null | undefined):
 export function earnedKeepsakes(stamps: Iterable<string>): Keepsake[] {
   const held = new Set(stamps);
   return KEEPSAKES.filter((k) => held.has(KEEPSAKE_INFO[k].stamp));
+}
+
+/** The keepsake a stamp comes with (by the stamp's key), if any. */
+export function keepsakeFor(stamp: string): Keepsake | null {
+  return KEEPSAKES.find((k) => KEEPSAKE_INFO[k].stamp === stamp) ?? null;
 }
 
 /** What earning a keepsake takes, e.g. "Read 7 days in a row". */
@@ -115,16 +169,109 @@ export function toggleKeepsake(
   return { keepsakes: [...rest, keepsake] };
 }
 
+/** A keepsake's place among the others in a gap: its own order there, or the order it was set out in. */
+function rank(k: Keepsake, section: string, keepsakes: readonly Keepsake[], spots: KeepsakeSpots): number {
+  const spot = spots[k];
+  return (spot?.section === section ? spot.order : undefined) ?? keepsakes.indexOf(k);
+}
+
 /**
- * Where the keepsakes stand: one at the end of each section's books, the first keepsake in
- * the first section and so on, coming back around when there are more keepsakes than
- * sections. Returns one list per section.
+ * Which section each keepsake stands in, given the keys of the sections that have books (in
+ * order). A keepsake moved to one of them stands there. The rest are dealt out by the order
+ * they were set out in, the first in the first section and so on, coming back around, so
+ * moving one keepsake never moves another. A spot whose section isn't shown (another
+ * arrangement, an empty section) counts as no spot. Returns one list per section, in the
+ * order they stand.
  */
-export function keepsakeSpots(sections: number, keepsakes: readonly Keepsake[]): Keepsake[][] {
-  const spots: Keepsake[][] = Array.from({ length: Math.max(0, sections) }, () => []);
+export function keepsakeSpots(sections: readonly string[], keepsakes: readonly Keepsake[], chosen: KeepsakeSpots = {}): Keepsake[][] {
+  const spots: Keepsake[][] = sections.map(() => []);
   if (spots.length === 0) return spots;
-  keepsakes.forEach((k, i) => spots[i % spots.length].push(k));
-  return spots;
+  keepsakes.forEach((k, n) => {
+    const i = chosen[k] ? sections.indexOf(chosen[k]!.section) : -1;
+    spots[i >= 0 ? i : n % spots.length].push(k);
+  });
+  return spots.map((list, i) => list.sort((a, b) => rank(a, sections[i], keepsakes, chosen) - rank(b, sections[i], keepsakes, chosen)));
+}
+
+/**
+ * Where a section's keepsakes stand among its tiles. `tiles` holds each tile's ids (a book's
+ * one, every book's of a stack). Returns the keepsakes in front of each tile, and after the
+ * last one those that stand at the end: the ones with no book to stand before.
+ */
+export function keepsakeGaps(section: string, tiles: readonly (readonly string[])[], standing: readonly Keepsake[], spots: KeepsakeSpots = {}): Keepsake[][] {
+  const gaps: Keepsake[][] = Array.from({ length: tiles.length + 1 }, () => []);
+  for (const k of standing) {
+    const spot = spots[k];
+    const i = spot?.section === section && spot.before ? tiles.findIndex((ids) => ids.includes(spot.before!)) : -1;
+    gaps[i >= 0 ? i : tiles.length].push(k);
+  }
+  return gaps;
+}
+
+/** One tile of a section as it is drawn: a book, stack or empty series slot (by its first id), or a keepsake. */
+export type ShelfTile = { id: string } | { keepsake: Keepsake };
+
+/**
+ * The spot of a keepsake let go in a section, in front of the tile at `at` (tiles.length: after
+ * the last one). `tiles` is the section as it is drawn, the keepsake itself included when it
+ * stands there. Null when that is where it already stands.
+ */
+export function placeKeepsake(
+  { keepsakes, spots }: { keepsakes: readonly Keepsake[]; spots: KeepsakeSpots },
+  keepsake: Keepsake,
+  section: string,
+  tiles: readonly ShelfTile[],
+  at: number,
+): KeepsakeSpot | null {
+  const own = tiles.findIndex((t) => "keepsake" in t && t.keepsake === keepsake);
+  if (own >= 0 && (at === own || at === own + 1)) return null;
+  const rest = tiles.filter((_, i) => i !== own);
+  const i = own >= 0 && at > own ? at - 1 : at;
+  const neighbor = (t: ShelfTile | undefined) => (t && "keepsake" in t ? rank(t.keepsake, section, keepsakes, spots) : null);
+  const left = neighbor(rest[i - 1]);
+  const right = neighbor(rest[i]);
+  const book = rest.slice(i).find((t): t is { id: string } => "id" in t);
+  const spot: KeepsakeSpot = { section: section.slice(0, MAX_SPOT_LENGTH) };
+  if (book) spot.before = book.id.toLowerCase();
+  if (left != null && right != null) spot.order = (left + right) / 2;
+  else if (left != null) spot.order = left + 1;
+  else if (right != null) spot.order = right - 1;
+  if (spot.order != null) spot.order = Math.min(MAX_SPOT_ORDER, Math.max(-MAX_SPOT_ORDER, spot.order));
+  return spot;
+}
+
+/** A tile's box, in whatever space the pointer is measured in. */
+export interface TileBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Where something let go at (x, y) goes: beside the nearest tile of the nearest row, before it
+ * on its left half and after it on its right. Between tiles and in the empty end of a row the
+ * nearest one still counts, so there is no dead space. Null with no tiles.
+ */
+export function nearestTile(tiles: readonly TileBox[], x: number, y: number): { index: number; after: boolean } | null {
+  let best: { index: number; after: boolean } | null = null;
+  let near = { dx: Infinity, dy: Infinity };
+  tiles.forEach((t, index) => {
+    const dx = Math.max(t.x - x, 0, x - (t.x + t.width));
+    const dy = Math.max(t.y - y, 0, y - (t.y + t.height));
+    if (dy > near.dy || (dy === near.dy && dx >= near.dx)) return;
+    near = { dx, dy };
+    best = { index, after: x >= t.x + t.width / 2 };
+  });
+  return best;
+}
+
+/** Move a keepsake to a spot, or back to finding its own (null). */
+export function moveKeepsake(spots: KeepsakeSpots, keepsake: Keepsake, spot: KeepsakeSpot | null): KeepsakeSpots {
+  const next = { ...spots };
+  if (spot) next[keepsake] = { ...spot, section: spot.section.slice(0, MAX_SPOT_LENGTH) };
+  else delete next[keepsake];
+  return next;
 }
 
 /** How wide a keepsake stands in a cover's space: a little narrower than a cover. */

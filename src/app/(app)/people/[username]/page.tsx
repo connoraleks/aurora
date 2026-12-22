@@ -122,6 +122,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           front={showcase(achievements)}
           isMe={isMe}
           firstName={person.display_name.split(" ")[0]}
+          keepsakesOut={isMe ? page.shelfLook.keepsakes : undefined}
         />
       ),
     review: space.featured_review && (

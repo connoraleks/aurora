@@ -741,8 +741,8 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   pointer-events: none;
 }
 /*
- * Keepsakes stand after a section's books, the size of a cover. When one starts a row, that
- * row and any after it hold keepsakes alone, so they stand in a shorter space (--stand-shape)
+ * A keepsake stands in a cover's space. The ones after a section's last book are .keepsake-li:
+ * when one starts a row, that row and any after it hold keepsakes alone, so they stand in a shorter space (--stand-shape)
  * instead of leaving a cover's height empty above them: as tall as the row's tallest keepsake
  * (--keepsake-shape, set on each keepsake from itself and the ones after it, so the row's
  * first is the tallest). The shorter ones stand on the row's bottom edge with it.
@@ -939,9 +939,14 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A keepsake fits in what's left of a row (down to 30% of the shelf's height), so it doesn't drop onto a board of its own. */
-.spine-keepsake { flex: 1 0 calc(var(--spine-h) * 0.15); max-width: calc(var(--spine-h) * 0.5); }
-.spine-keepsake > * { width: 100%; }
+/* A keepsake between two books has a width of its own. After the last one it fits in what's
+   left of the row (down to 15% of the shelf's height), so it doesn't drop onto a board of its own. */
+.spine-keepsake { flex: 0 0 calc(var(--spine-h) * 0.4); }
+.spine-keepsake-last { flex: 1 0 calc(var(--spine-h) * 0.15); max-width: calc(var(--spine-h) * 0.5); }
+/* When it's narrow its touch area grows to the right, never over the spine before it. */
+@media (pointer: coarse) {
+  .spine-keepsake > [role="button"]::after { inset: 0 max(-1rem, min(0px, calc(100% - 2.75rem))) 0 0; }
+}
 /* A stack: its books lean together and open as one. */
 .spine-stack { display: flex; align-items: flex-end; gap: 1px; border-radius: 3px; }
 .spine-stack:hover > .spine { transform: translateY(-4px); }

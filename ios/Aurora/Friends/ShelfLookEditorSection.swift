@@ -13,7 +13,7 @@ struct ShelfLookEditorSection: View {
     @State private var note: String?
 
     private static let hint = "The boards your books stand on, and small keepsakes set out among them. They show on your profile and in your own Library. Each keepsake comes with a stamp."
-    private static let how = "Tap a keepsake to set it out, and again to put it away. One stands at the end of each section of your bookcase, in the order you tap them."
+    private static let how = "Tap a keepsake to set it out, and again to put it away. Each finds a shelf of its own at the end of a section; tap one on your bookcase to see it up close or move it to another shelf."
 
     var body: some View {
         Section {

@@ -65,10 +65,20 @@ describe("shelf look and keepsakes", () => {
     expect(await lookAs(stranger)).toEqual([]);
   });
 
+  const spotsAs = (viewer: string) => db.as(viewer, (q) => q<{ keepsake_spots: unknown }>("select keepsake_spots from public.profile_bookcase($1)", [reader]));
+
   it("keeps the other bookcase choices in the same row", async () => {
     await settings(reader, { bookcase_arrange: "series" });
     expect(await db.as(friend, (q) => q("select * from public.profile_bookcase($1)", [reader]))).toEqual([
-      { arrange: "series", stack_series: false, show_dates: true, pinned: [], shelf: "walnut", keepsakes: ["plant", "bookends", "candle"] },
+      {
+        arrange: "series",
+        stack_series: false,
+        show_dates: true,
+        pinned: [],
+        shelf: "walnut",
+        keepsakes: ["plant", "bookends", "candle"],
+        keepsake_spots: {},
+      },
     ]);
   });
 
@@ -85,6 +95,59 @@ describe("shelf look and keepsakes", () => {
     await settings(reader, { bookcase_keepsakes: ["bookends", "plant", "candle", "mug", "hourglass", "globe"] });
     await settings(reader, { bookcase_keepsakes: [] });
     expect(await lookAs(friend)).toEqual([{ shelf: "walnut", keepsakes: [] }]);
+  });
+
+  it("remembers where a keepsake stands, and shows only the spots of keepsakes set out", async () => {
+    const plant = { section: "finished-2025", before: "some-book", order: 1.5 };
+    await settings(reader, {
+      bookcase_keepsakes: ["plant", "bookends"],
+      bookcase_keepsake_spots: JSON.stringify({ plant, candle: { section: "reading" } }),
+    });
+    // The candle is put away: where it stood stays private (and is kept for when it comes back).
+    expect(await spotsAs(friend)).toEqual([{ keepsake_spots: { plant } }]);
+    expect(await spotsAs(reader)).toEqual([{ keepsake_spots: { plant } }]);
+    expect(await spotsAs(stranger)).toEqual([]);
+    await settings(reader, { bookcase_keepsakes: ["plant", "candle"] });
+    expect(await spotsAs(friend)).toEqual([{ keepsake_spots: { plant, candle: { section: "reading" } } }]);
+  });
+
+  it("doesn't name a private book a keepsake stands before to anyone else", async () => {
+    const [{ id: book }] = await db.admin<{ id: string }>("insert into public.books (title) values ('Hush') returning id");
+    const [{ id: copy }] = await db.admin<{ id: string }>("insert into public.user_books (user_id, book_id, status) values ($1, $2, 'reading') returning id", [reader, book]);
+    const plant = { section: "reading", before: copy, order: 0 };
+    await settings(reader, { bookcase_keepsakes: ["plant"], bookcase_keepsake_spots: JSON.stringify({ plant }) });
+    expect(await spotsAs(friend)).toEqual([{ keepsake_spots: { plant } }]);
+    await db.admin("update public.user_books set private = true where id = $1", [copy]);
+    expect(await spotsAs(friend)).toEqual([{ keepsake_spots: { plant: { section: "reading", order: 0 } } }]);
+    expect(await spotsAs(reader)).toEqual([{ keepsake_spots: { plant } }]);
+  });
+
+  it("refuses spots for unknown keepsakes, and spots it can't read", async () => {
+    const ok = { section: "reading" };
+    for (const bad of [
+      { sword: ok },
+      { plant: "reading" },
+      { plant: 3 },
+      { plant: null },
+      { plant: [] },
+      { plant: {} },
+      { plant: { section: "" } },
+      { plant: { section: 3 } },
+      { plant: { section: "x".repeat(201) } },
+      { plant: { ...ok, before: "" } },
+      { plant: { ...ok, before: null } },
+      { plant: { ...ok, before: "x".repeat(65) } },
+      { plant: { ...ok, order: "1" } },
+      { plant: { ...ok, order: 1001 } },
+      { plant: { ...ok, note: "hi" } },
+      { plant: ok, cat: "reading" },
+      ["plant"],
+      "plant",
+    ]) {
+      await expect(settings(reader, { bookcase_keepsake_spots: JSON.stringify(bad) }), JSON.stringify(bad)).rejects.toThrow(/user_settings_bookcase_keepsake_spots/);
+    }
+    await settings(reader, { bookcase_keepsake_spots: JSON.stringify({}) });
+    await settings(reader, { bookcase_keepsakes: [] });
   });
 
   it("is the reader's alone to change", async () => {

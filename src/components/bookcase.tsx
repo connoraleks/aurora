@@ -46,6 +46,7 @@ import {
   type BookcaseStatus,
   type BookcaseView,
   FACE_OUT_SECTION,
+  type SectionItem,
 } from "@/domain/bookcase";
 import { ARRANGE_LABELS, arrangedSections, NO_GENRE_KEY, type LibraryArrangement } from "@/domain/arrangement";
 import { GenreCatchUp } from "@/components/genre-catch-up";
@@ -53,16 +54,24 @@ import { ProfileArrangeMenu } from "@/components/profile-arrange-menu";
 import { genreOf, needsGenreLookup } from "@/domain/genres";
 import { pinChoices, pinSections, type ProfileBookcase } from "@/domain/profile-bookcase";
 import type { TagCount } from "@/domain/book-tags";
-import { keepsakeSpots, keepsakeStand, type ShelfLook } from "@/domain/shelf-look";
+import { keepsakeGaps, keepsakeSpots, keepsakeStand, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
 import { seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
 import { cn } from "@/lib/cn";
-import { KeepsakeTile, ShelfPlank, shelfVars } from "./shelf-look";
+import { KeepsakeButton } from "./keepsake-card";
+import { KeepsakeDragProvider, KeepsakeSection } from "./keepsake-dnd";
+import { ShelfPlank, shelfVars } from "./shelf-look";
 import { MissingSpine, SpineFace, SpineLink, SpineShelf } from "./spine-shelf";
 import { spineLayout, spinePages, type SpinePalette } from "@/domain/spines";
 
 type Entry = ShelfEntry & { book: BookRow };
+
+/** One tile of a section: a book or stack, an empty series slot, or a keepsake. `rest`: standing after the last book, it and the keepsakes after it. */
+type Standing =
+  | { kind: "item"; id: string; item: SectionItem<Entry> }
+  | { kind: "missing"; id: string; book: MissingBook }
+  | { kind: "keepsake"; keepsake: Keepsake; rest: Keepsake[] | null };
 
 const pill =
   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors whitespace-nowrap";
@@ -264,12 +273,53 @@ export function Bookcase({
   const itemsOf = (section: { key: string; entries: Entry[] }) =>
     layout?.[section.key]?.items ?? section.entries.map((entry) => ({ kind: "book" as const, entry }));
   // Shelf look: the covers stand on boards wherever they show, and the keepsakes stand among
-  // the books of the whole bookcase (one at the end of each section that has books), not in a
-  // search or inside one shelf, stack or series.
+  // the books of the whole bookcase (where they were put, else one at the end of each section
+  // that has books), not in a search or inside one shelf, stack or series.
   const shelved = !!shelfLook && shelfLook.shelf !== "none";
   const plank = shelved ? <ShelfPlank /> : null;
   const standing = shelfLook && arranged && !filtering ? sections.filter((s) => itemsOf(s).length > 0 || !!s.series?.missing.length) : [];
-  const keepsakesOf = new Map(keepsakeSpots(standing.length, shelfLook?.keepsakes ?? []).map((list, i) => [standing[i].key, list] as const));
+  const keepsakesOf = new Map(
+    keepsakeSpots(
+      standing.map((s) => s.key),
+      shelfLook?.keepsakes ?? [],
+      shelfLook?.spots,
+    ).map((list, i) => [standing[i].key, list] as const),
+  );
+  // The shelves a keepsake can be moved to: the sections it could stand in.
+  const keepsakeShelves = standing.map((s) => ({ key: s.key, title: s.title }));
+  // Your own bookcase: your Library, or your profile (where you set how others see it).
+  const ownBookcase = menus || !!profileSettings;
+  /** Everything standing in a section, in order: its books, stacks and empty series slots, with the keepsakes among them. */
+  const standingIn = (section: BookcaseSection<Entry>): Standing[] => {
+    const tiles: { ids: string[]; tile: Standing }[] = [
+      ...itemsOf(section).map((item) =>
+        item.kind === "stack"
+          ? { ids: item.entries.map((e) => e.id), tile: { kind: "item" as const, id: item.entries[0].id, item } }
+          : { ids: [item.entry.id], tile: { kind: "item" as const, id: item.entry.id, item } },
+      ),
+      ...(section.series?.missing ?? []).map((book) => ({ ids: [book.id], tile: { kind: "missing" as const, id: book.id, book } })),
+    ];
+    const gaps = keepsakeGaps(section.key, tiles.map((t) => t.ids), keepsakesOf.get(section.key) ?? [], shelfLook?.spots);
+    const last = tiles.length;
+    return gaps.flatMap((list, i): Standing[] => [
+      ...list.map((keepsake, n) => ({ kind: "keepsake" as const, keepsake, rest: i === last ? list.slice(n) : null })),
+      ...(i < last ? [tiles[i].tile] : []),
+    ]);
+  };
+  const keepsakeButton = (keepsake: Keepsake, section: string, spines = false) => {
+    const chosen = shelfLook?.spots[keepsake]?.section;
+    return (
+      <KeepsakeButton
+        keepsake={keepsake}
+        shelf={shelfLook?.shelf ?? "none"}
+        standsOn={section}
+        chosen={chosen && keepsakeShelves.some((s) => s.key === chosen) ? chosen : null}
+        shelves={keepsakeShelves}
+        owner={ownBookcase}
+        spines={spines}
+      />
+    );
+  };
   // Inside an open stack: each book's number in the series, and the year it was read when
   // the stack reaches across years.
   const stackBooks = openStack ? (sections[0]?.entries ?? []) : [];
@@ -281,6 +331,9 @@ export function Bookcase({
     const year = dated && entry.status === "finished" && entry.finished_on ? entry.finished_on.slice(0, 4) : null;
     return [n != null ? `#${n}` : null, year].filter(Boolean).join(" · ") || null;
   };
+
+  // Your own keepsakes can be dragged wherever they show.
+  const dragging = ownBookcase && keepsakesOf.size > 0 && !!shelfLook?.keepsakes.length;
 
   const body = (
     <div className="flex flex-col gap-6">
@@ -498,7 +551,7 @@ export function Bookcase({
         </p>
       ) : (
         sections.map((section) => (
-          <SectionBox key={section.key} drops={!!menus} sectionKey={section.key} title={section.title} aria-labelledby={`shelf-${section.key}`} className="flex flex-col gap-4">
+          <SectionBox key={section.key} drops={!!menus} keepsakes={dragging} sectionKey={section.key} title={section.title} aria-labelledby={`shelf-${section.key}`} className="flex flex-col gap-4">
             <SectionFold
               sectionKey={section.key}
               title={section.title}
@@ -510,9 +563,24 @@ export function Bookcase({
             >
               {itemsOf(section).length === 0 && !section.series?.missing.length ? null : view === "spines" && section.key !== FACE_OUT_SECTION ? (
                 <SpineShelf shelf={shelved ? shelfLook?.shelf : undefined} style={shelved && shelfLook ? shelfVars(shelfLook.shelf) : undefined}>
-                  {itemsOf(section).map((item) =>
-                    item.kind === "stack" ? (
-                      <li key={item.id}>
+                  {standingIn(section).map((tile) => {
+                    if (tile.kind === "keepsake")
+                      return (
+                        <li key={`keepsake-${tile.keepsake}`} data-keepsake={tile.keepsake} className={cn("spine-keepsake", tile.rest && "spine-keepsake-last")}>
+                          {keepsakeButton(tile.keepsake, section.key, true)}
+                        </li>
+                      );
+                    if (tile.kind === "missing") {
+                      const m = tile.book;
+                      return (
+                        <li key={m.id} data-tile={tile.id}>
+                          <MissingSpine href={`/books/${m.id}`} title={m.title} position={m.position ?? null} layout={spineLayout({ title: m.title, pages: spinePages(null, null) })} />
+                        </li>
+                      );
+                    }
+                    const { item } = tile;
+                    return item.kind === "stack" ? (
+                      <li key={item.id} data-tile={tile.id}>
                         {item.series ? (
                           <SpineStack href={tileHref(item)} name={item.name} entries={item.entries} palettes={palettes} />
                         ) : (
@@ -522,7 +590,7 @@ export function Bookcase({
                         )}
                       </li>
                     ) : (
-                      <li key={item.entry.id}>
+                      <li key={item.entry.id} data-tile={tile.id}>
                         {withMenu(
                           item.entry,
                           <SpineLink
@@ -536,18 +604,8 @@ export function Bookcase({
                           true,
                         )}
                       </li>
-                    ),
-                  )}
-                  {section.series?.missing.map((m) => (
-                    <li key={m.id}>
-                      <MissingSpine href={`/books/${m.id}`} title={m.title} position={m.position ?? null} layout={spineLayout({ title: m.title, pages: spinePages(null, null) })} />
-                    </li>
-                  ))}
-                  {keepsakesOf.get(section.key)?.map((k) => (
-                    <li key={`keepsake-${k}`} className="spine-keepsake">
-                      <KeepsakeTile keepsake={k} />
-                    </li>
-                  ))}
+                    );
+                  })}
                 </SpineShelf>
               ) : view === "list" ? (
                 <ul className="flex flex-col divide-y divide-line">
@@ -587,12 +645,35 @@ export function Bookcase({
               ) : (
                 <ul
                   className={cn("cover-shelf grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6", shelved && "shelved")}
+                  data-shelf-tiles
                   data-shelf={shelved ? shelfLook?.shelf : undefined}
                   style={shelved && shelfLook ? shelfVars(shelfLook.shelf) : undefined}
                 >
-                  {itemsOf(section).map((item) =>
-                    item.kind === "stack" ? (
-                      <li key={item.id}>
+                  {standingIn(section).map((tile) => {
+                    if (tile.kind === "keepsake")
+                      return (
+                        // The ones after the last book: in a row of keepsakes alone, the row is as tall as
+                        // its tallest, so each says how tall it and the ones after it are (the row's first decides).
+                        <li
+                          key={`keepsake-${tile.keepsake}`}
+                          data-keepsake={tile.keepsake}
+                          className={tile.rest ? "keepsake-li" : undefined}
+                          style={tile.rest ? ({ "--keepsake-shape": `1 / ${keepsakeStand(tile.rest)}` } as React.CSSProperties) : undefined}
+                        >
+                          {plank}
+                          {keepsakeButton(tile.keepsake, section.key)}
+                        </li>
+                      );
+                    if (tile.kind === "missing")
+                      return (
+                        <li key={tile.id} data-tile={tile.id}>
+                          {plank}
+                          <MissingTile book={tile.book} />
+                        </li>
+                      );
+                    const { item } = tile;
+                    return item.kind === "stack" ? (
+                      <li key={item.id} data-tile={tile.id}>
                         {plank}
                         {item.series ? (
                           <StackTile href={tileHref(item)} name={item.name} entries={item.entries} />
@@ -603,7 +684,7 @@ export function Bookcase({
                         )}
                       </li>
                     ) : (
-                      <li key={item.entry.id}>
+                      <li key={item.entry.id} data-tile={tile.id}>
                         {plank}
                         {withMenu(
                           item.entry,
@@ -614,22 +695,8 @@ export function Bookcase({
                           arrangeFor(section),
                         )}
                       </li>
-                    ),
-                  )}
-                  {section.series?.missing.map((m) => (
-                    <li key={m.id}>
-                      {plank}
-                      <MissingTile book={m} />
-                    </li>
-                  ))}
-                  {keepsakesOf.get(section.key)?.map((k, i, all) => (
-                    // In a row of keepsakes alone, the row is as tall as its tallest: each says
-                    // how tall it and the ones after it are (the row's first decides).
-                    <li key={`keepsake-${k}`} className="keepsake-li" style={{ "--keepsake-shape": `1 / ${keepsakeStand(all.slice(i))}` } as React.CSSProperties}>
-                      {plank}
-                      <KeepsakeTile keepsake={k} />
-                    </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
               {layout?.[section.key]?.elsewhere.map((stack) => (
@@ -649,16 +716,24 @@ export function Bookcase({
     </div>
   );
 
+  const bookcase =
+    dragging && shelfLook ? (
+      <KeepsakeDragProvider keepsakes={shelfLook.keepsakes} spots={shelfLook.spots} sections={keepsakeShelves.map((s) => s.key)}>
+        {body}
+      </KeepsakeDragProvider>
+    ) : (
+      body
+    );
   return menus ? (
     <LibraryProvider
       // Stacks hold books of one status (Read books of any year), whatever the sort.
       stackGroupOf={stacking || openStack ? Object.fromEntries(entries.map((e) => [e.id, stackGroupKey(e)] as const)) : undefined}
       shelves={collections.map((c) => ({ id: c.id, name: c.name }))}
     >
-      {body}
+      {bookcase}
     </LibraryProvider>
   ) : (
-    body
+    bookcase
   );
 }
 
@@ -837,15 +912,18 @@ function StackGlyph() {
   );
 }
 
-/** A bookcase section; on your own Library a status or year section takes dropped books. */
+/** A bookcase section; on your own Library a status or year section takes dropped books, and any takes your keepsakes. */
 function SectionBox({
   drops,
+  keepsakes,
   sectionKey,
   title,
   ...rest
-}: { drops: boolean; sectionKey: string; title: string } & React.HTMLAttributes<HTMLElement>) {
+}: { drops: boolean; keepsakes: boolean; sectionKey: string; title: string } & React.HTMLAttributes<HTMLElement>) {
   return drops && sectionTakesDrops(sectionKey) ? (
     <SectionDropTarget sectionKey={sectionKey} title={title} {...rest} />
+  ) : keepsakes ? (
+    <KeepsakeSection sectionKey={sectionKey} title={title} {...rest} />
   ) : (
     <section {...rest} />
   );

@@ -148,6 +148,14 @@ export function picksPrompt(input: PicksInput): string {
   return `<reader_lists>\n${parts.filter(Boolean).join("\n\n")}\n</reader_lists>`;
 }
 
+/**
+ * The part of a shelf that may leave Book Worms to have picks written from it: never a book
+ * the reader keeps private.
+ */
+export function sharedShelf<T extends { private?: boolean | null }>(shelf: readonly T[]): T[] {
+  return shelf.filter((e) => e.private !== true);
+}
+
 /** Enough to go on: a few finished books. */
 export function canPick(shelf: { status: string }[]): boolean {
   return shelf.filter((e) => e.status === "finished").length >= MIN_FINISHED_FOR_PICKS;
