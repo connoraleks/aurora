@@ -307,10 +307,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
             )))
         }
         for keepsake in standingKeepsakes(in: section) {
-            // A keepsake fits in what's left of a row (down to 30% of the shelf's height), so it
-            // doesn't drop onto a board of its own.
-            pieces.append(SpinePiece(id: "keepsake-\(keepsake.rawValue)", width: shelf * 0.3, content: AnyView(
-                KeepsakeView(keepsake: keepsake).frame(minWidth: shelf * 0.3, maxWidth: shelf * 0.5).frame(height: shelf * 0.75)
+            // A keepsake squeezes into what's left of a row (down to 15% of the shelf's height, drawn
+            // smaller), so it rarely drops onto a board of its own. Same rule as `.spine-keepsake` on the web.
+            pieces.append(SpinePiece(id: "keepsake-\(keepsake.rawValue)", width: shelf * 0.15, content: AnyView(
+                KeepsakeView(keepsake: keepsake).frame(minWidth: shelf * 0.15, maxWidth: shelf * 0.5).frame(height: shelf * 0.75)
             )))
         }
         return pieces
