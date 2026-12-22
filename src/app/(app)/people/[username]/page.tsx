@@ -30,7 +30,8 @@ import { getMyProfile, getPerson } from "@/lib/data";
 import { getGuestbook, getMyAppTheme, getProfileSpace } from "@/lib/profile-space";
 import { washStops } from "@/domain/app-theme";
 import { getReaderQuotes } from "@/lib/quotes";
-import { getViewer } from "@/lib/supabase/server";
+import { createClient, getViewer } from "@/lib/supabase/server";
+import { bookcasePalettes } from "@/lib/spine-colors";
 import { respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
 import { PersonMenu } from "./person-menu";
 
@@ -48,7 +49,12 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   // A blocked person's profile is invisible (RLS), so this 404s across a block either way.
   if (!page) notFound();
   // getMyAppTheme is the layout's own read (cached for this request), so this costs nothing.
-  const [space, appTheme] = await Promise.all([getProfileSpace(page.person.id), getMyAppTheme()]);
+  const [space, appTheme, palettes] = await Promise.all([
+    getProfileSpace(page.person.id),
+    getMyAppTheme(),
+    // The Spines view draws each book in its cover's colors.
+    view === "spines" && page.canSeeShelf ? createClient().then((supabase) => bookcasePalettes(supabase, page.shelf.map((e) => e.book.cover_url))) : undefined,
+  ]);
   const filterProfanity = me?.filter_profanity ?? true;
   const firstName = page.person.display_name.split(" ")[0];
   const { person, isMe, friendship, sharedClubs, collections, canSeeShelf, acceptsFriendRequests, bookcase } = page;
@@ -175,6 +181,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             pinned={bookcase.pinned}
             profileSettings={isMe ? bookcase : undefined}
             shelfLook={page.shelfLook}
+            palettes={palettes}
             stacks={page.stacks}
             stackId={stackId}
             seriesKey={seriesKey}

@@ -18,6 +18,7 @@ import { getMyBookcaseLook } from "@/lib/profile-space";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
+import { bookcasePalettes } from "@/lib/spine-colors";
 import { deleteShelfAction, deleteStackAction, renameStackAction } from "./actions";
 
 // Room for the cover check that runs after the page is sent (see scheduleCoverRefresh).
@@ -53,7 +54,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
     typeof params.sort === "string" && !shelfId ? arrangementFromSort(sort) : parseArrangement(cookieStore.get(ARRANGE_COOKIE)?.value);
   // One round of requests for the whole page; only the series gaps need the shelf first.
   const shelfLoad = getMyShelf();
-  const [shelf, collections, settings, stacks, stats, toCheck, gaps, shelfLook, myTags] = await Promise.all([
+  const [shelf, collections, settings, stacks, stats, toCheck, gaps, shelfLook, myTags, palettes] = await Promise.all([
     shelfLoad,
     getMyCollections(),
     getMySettings(),
@@ -73,6 +74,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
     getMyBookcaseLook(),
     // Your own tags, for the tag row (none while the table isn't deployed yet).
     loadMyTags(supabase),
+    // The Spines view draws each book in its cover's colors.
+    view === "spines" ? shelfLoad.then((entries) => bookcasePalettes(supabase, entries.map((e) => e.book.cover_url))) : undefined,
   ]);
   const tag = parseTagParam(params.tag, myTags.all);
   const openStack = stackParam && stacks[stackParam] != null ? { id: stackParam, name: stacks[stackParam] } : null;
@@ -160,6 +163,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             seriesKey={seriesParam}
             collapsed={collapsed}
             shelfLook={shelfLook}
+            palettes={palettes}
           />
           {seriesParam && !openStack && !selected && (
             <p className="text-sm text-ink-muted">

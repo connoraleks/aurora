@@ -367,6 +367,48 @@
       "where": "web"
     },
     {
+      "name": "Anton",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://github.com/googlefonts/AntonFont",
+      "where": "both"
+    },
+    {
+      "name": "Bebas Neue",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://github.com/dharmatype/Bebas-Neue",
+      "where": "both"
+    },
+    {
+      "name": "Cinzel",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://github.com/NDISCOVER/Cinzel",
+      "where": "both"
+    },
+    {
+      "name": "Exo 2",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://github.com/NDISCOVER/Exo-2.0",
+      "where": "both"
+    },
+    {
+      "name": "Fredoka",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://github.com/hafontia/Fredoka-One",
+      "where": "both"
+    },
+    {
+      "name": "Libre Baskerville",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://github.com/impallari/Libre-Baskerville",
+      "where": "both"
+    },
+    {
+      "name": "Oswald",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://github.com/googlefonts/OswaldFont",
+      "where": "both"
+    },
+    {
       "name": "OpenDyslexic",
       "license": "SIL Open Font License 1.1",
       "url": "https://opendyslexic.org",

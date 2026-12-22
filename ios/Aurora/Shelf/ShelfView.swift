@@ -257,6 +257,11 @@ struct ShelfView: View {
                 if let look = try? await api.myShelfLook() { shelfLookStored = look.stored }
             }
             .onChange(of: mode) { selecting = nil }
+            // Spines view: the website's colors for your covers (new books get theirs on the way).
+            .task(id: layout == .spines ? shelf.version : -1) {
+                guard layout == .spines, !shelf.entries.isEmpty else { return }
+                await SpineColors.shared.load(api: api, user: nil)
+            }
             .task(id: arrangement.by == .series ? shelf.version : -1) {
                 guard arrangement.by == .series, !shelf.entries.isEmpty else { return }
                 if let gaps = try? await api.seriesGaps(for: shelf.entries) { seriesGaps = gaps }

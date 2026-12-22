@@ -52,6 +52,8 @@ enum Showcase {
     /// `-showcaseCovers`: every book has made-up cover art (ShowcaseFixtures.coverArt), so the
     /// backdrop has covers to glow with ("Cover glow" vs "Calm" in Settings → Appearance).
     static let covers = ProcessInfo.processInfo.arguments.contains("-showcaseCovers")
+    /// `-showcaseSpines`: well-known books with real covers and their spine colors (spineSample in ShowcaseFixtures).
+    static let spines = ProcessInfo.processInfo.arguments.contains("-showcaseSpines")
 
     /// `-showcaseShelf "oak|plant,bookends,cat"`: every bookcase (your Library and each profile)
     /// stands on those boards with those keepsakes out (ShelfLook.stored). Plain without it.

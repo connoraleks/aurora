@@ -145,6 +145,13 @@
 		<string>OpenDyslexic-Bold.otf</string>
 		<string>OpenDyslexic-Italic.otf</string>
 		<string>OpenDyslexic-BoldItalic.otf</string>
+		<string>Cinzel-Bold.ttf</string>
+		<string>Exo2-Bold.ttf</string>
+		<string>Oswald-SemiBold.ttf</string>
+		<string>BebasNeue-Regular.ttf</string>
+		<string>Anton-Regular.ttf</string>
+		<string>LibreBaskerville-Bold.ttf</string>
+		<string>Fredoka-SemiBold.ttf</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

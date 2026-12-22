@@ -1,0 +1,254 @@
+import SwiftUI
+
+// The Spines view: books standing spine-out in rows, each row on a board. Every size comes
+// from Spines (ios/Aurora/Domain/Spines.swift) as a share of the shelf's height, the same
+// rules the website draws with (src/components/spine-shelf.tsx and the .spine rules in
+// globals.css). The colors come from the website (SpineColors).
+
+/// The spine colors of the covers on the bookcases you open, worked out once per cover by the
+/// website and kept in cover_palettes, so both apps draw the same spine.
+@MainActor @Observable
+final class SpineColors {
+    static let shared = SpineColors()
+
+    /// By cover address, as stored.
+    private(set) var palettes: [String: Spines.Palette] = [:]
+    @ObservationIgnored private var loadedAt: [UUID?: Date] = [:]
+
+    func palette(for item: some BookcaseItem) -> Spines.Palette {
+        item.bookcaseCoverAddress.flatMap { palettes[$0] } ?? Spines.fallback(title: item.bookcaseTitle)
+    }
+
+    /// The colors for a bookcase (yours when `user` is nil). The website reads a couple of
+    /// dozen new covers each time it's asked, so a big shelf asks a few times.
+    func load(api: AuroraAPI, user: UUID?) async {
+        if let at = loadedAt[user], Date().timeIntervalSince(at) < 600 { return }
+        loadedAt[user] = Date()
+        for _ in 0 ..< 6 {
+            guard let answer = try? await api.spineColors(user: user) else {
+                loadedAt[user] = nil
+                return
+            }
+            palettes.merge(answer.palettes) { _, new in new }
+            guard answer.pending > 0, !Task.isCancelled else { return }
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+}
+
+extension AuroraAPI {
+    /// The spine colors of a bookcase's covers (yours, or the reader's you name), from the website.
+    func spineColors(user: UUID?) async throws -> (palettes: [String: Spines.Palette], pending: Int) {
+        struct Answer: Decodable {
+            let palettes: [String: Spines.Palette]
+            let pending: Int
+        }
+        let token = try await client.auth.session.accessToken
+        var request = URLRequest(url: AppConfig.webURL.appending(path: "api/v1/spine-colors"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: user.map { ["user": $0.uuidString.lowercased()] } ?? [String: String]())
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
+        let answer = try JSONDecoder().decode(Answer.self, from: data)
+        return (answer.palettes.compactMapValues(Spines.checked), answer.pending)
+    }
+}
+
+extension Spines {
+    /// The tallest a spine stands, in points: the height of a row.
+    static func shelfHeight(regular: Bool) -> CGFloat { regular ? 190 : 150 }
+
+    static func font(_ style: Style, size: CGFloat) -> Font {
+        if let name = types[style]?.font { return .custom(name, fixedSize: size) }
+        return .system(size: size, weight: .semibold, design: .serif)
+    }
+}
+
+/// One book standing spine-out: its colors, two bands near the top, the title down the spine
+/// in its genre's type and the author's surname at the foot.
+struct SpineView: View {
+    let layout: Spines.Layout
+    let palette: Spines.Palette
+    /// The shelf's height in points.
+    let shelf: CGFloat
+
+    var body: some View {
+        let type = Spines.types[layout.style]!
+        let base = Color(UIColor(hex: palette.base))
+        let accent = Color(UIColor(hex: palette.accent))
+        let ink = Color(UIColor(hex: palette.ink))
+        let height = shelf * layout.height
+        ZStack(alignment: .top) {
+            base
+            ForEach(Spines.bands.indices, id: \.self) { i in
+                Rectangle().fill(accent).opacity(Spines.bands[i].opacity)
+                    .frame(height: shelf * Spines.bandHeight)
+                    .offset(y: shelf * Spines.bands[i].top)
+            }
+            VStack(spacing: 0) {
+                let size = shelf * layout.titleSize
+                VerticalLines(lines: layout.lines, font: Spines.font(layout.style, size: size), size: size,
+                              tracking: type.upper ? size * 0.04 : 0, upper: type.upper, color: ink)
+                    .padding(.top, shelf * Spines.titleTop)
+                    .padding(.bottom, shelf * Spines.titleBottom)
+                    .frame(maxHeight: .infinity)
+                if let author = layout.author {
+                    let size = shelf * layout.authorSize
+                    let length = min(CGFloat(author.utf16.count) * Spines.authorAdvance * size + 4, height * 0.4)
+                    VStack(spacing: 0) {
+                        Rectangle().fill(accent.opacity(0.7)).frame(height: 2)
+                        VerticalLines(lines: [author], font: .system(size: size, weight: .semibold), size: size, tracking: size * 0.06, upper: true,
+                                      color: ink.opacity(0.88))
+                            .frame(height: length)
+                            .padding(.top, 6)
+                            .padding(.bottom, 8)
+                    }
+                    .padding(.top, 4)
+                }
+            }
+            // The light on a round spine: darker at both edges, a soft shine just left of center.
+            LinearGradient(stops: [
+                .init(color: .black.opacity(0.38), location: 0),
+                .init(color: .white.opacity(0.10), location: 0.18),
+                .init(color: .white.opacity(0.02), location: 0.40),
+                .init(color: .black.opacity(0.05), location: 0.70),
+                .init(color: .black.opacity(0.42), location: 1),
+            ], startPoint: .leading, endPoint: .trailing)
+            .allowsHitTesting(false)
+        }
+        .frame(width: shelf * layout.width, height: height)
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 2, bottomLeadingRadius: 1, bottomTrailingRadius: 1, topTrailingRadius: 2, style: .continuous))
+        .shadow(color: .black.opacity(0.35), radius: 2, y: 2)
+    }
+}
+
+/// Lines of text set down a spine (turned a quarter clockwise, read top to bottom, the
+/// first line on the right), each cut short with an ellipsis if it doesn't fit.
+private struct VerticalLines: View {
+    let lines: [String]
+    let font: Font
+    let size: CGFloat
+    let tracking: CGFloat
+    let upper: Bool
+    let color: Color
+
+    var body: some View {
+        GeometryReader { g in
+            VStack(spacing: 0) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    Text(line)
+                        .font(font)
+                        .tracking(tracking)
+                        .textCase(upper ? .uppercase : nil)
+                        .foregroundStyle(color)
+                        .lineLimit(1)
+                        // Shrink a little before cutting short (the size is worked out from the
+                        // title's length, and some faces run wider than that guess).
+                        .minimumScaleFactor(0.7)
+                        .truncationMode(.tail)
+                        .frame(width: g.size.height, height: size * Spines.lineHeight)
+                }
+            }
+            .frame(width: g.size.height, height: g.size.width)
+            .rotationEffect(.degrees(90))
+            .frame(width: g.size.width, height: g.size.height)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A book of the series you don't have yet: an empty dashed spine.
+struct MissingSpineView: View {
+    let title: String
+    let layout: Spines.Layout
+    let shelf: CGFloat
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text("+").font(.system(size: 14, weight: .semibold))
+            VerticalLines(lines: [title], font: .system(size: 11), size: 11, tracking: 0, upper: false, color: Theme.inkMuted)
+                .frame(maxHeight: .infinity)
+        }
+        .foregroundStyle(Theme.inkMuted)
+        .padding(.vertical, 8)
+        .frame(width: shelf * max(layout.width, 0.16), height: shelf * layout.height)
+        .overlay {
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .strokeBorder(Theme.lineStrong, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+        }
+    }
+}
+
+/// One thing standing on a spine shelf: a spine, a stack of them, an empty series slot or a
+/// keepsake, and how wide it is.
+struct SpinePiece: Identifiable {
+    let id: String
+    /// The width it takes on a row (a keepsake's narrowest: it widens into room that's left).
+    let width: CGFloat
+    let content: AnyView
+}
+
+/// Rows of spines, as many as fit across, each standing on a board (or a plain ledge with no
+/// shelf style). Every row is a shelf's height tall.
+struct SpineShelf: View {
+    let shelf: CGFloat
+    let board: ShelfLook.Material?
+    let pieces: [SpinePiece]
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            ForEach(Array(Self.rows(pieces.map(\.width), width: width > 0 ? width : 340, gap: 2).enumerated()), id: \.offset) { _, row in
+                VStack(spacing: 0) {
+                    HStack(alignment: .bottom, spacing: 2) {
+                        ForEach(row.map { pieces[$0] }) { $0.content }
+                    }
+                    .padding(.horizontal, 4)
+                    // minWidth 0: when the window narrows (Split View, folding the Duo) the rows reflow
+                    // instead of holding the page at its old width.
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: shelf, maxHeight: shelf, alignment: .bottomLeading)
+                    if let board {
+                        ShelfBoard(material: board).padding(.horizontal, -6)
+                    } else {
+                        PlainLedge()
+                    }
+                }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+    }
+
+    /// Which pieces go on each row: in order, as many as fit across `width`.
+    static func rows(_ widths: [CGFloat], width: CGFloat, gap: CGFloat) -> [[Int]] {
+        var rows: [[Int]] = []
+        var row: [Int] = []
+        var used: CGFloat = 0
+        let room = width - 8
+        for (i, w) in widths.enumerated() {
+            if !row.isEmpty, used + gap + w > room {
+                rows.append(row)
+                row = []
+                used = 0
+            }
+            used += (row.isEmpty ? 0 : gap) + w
+            row.append(i)
+        }
+        if !row.isEmpty { rows.append(row) }
+        return rows
+    }
+}
+
+/// The ledge under a row of spines when the bookcase has no shelf style: in the theme's colors.
+private struct PlainLedge: View {
+    var body: some View {
+        Rectangle()
+            .fill(Theme.lineStrong)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.inkFaint).frame(height: ShelfLook.boardTop) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+            .frame(height: ShelfLook.boardHeight)
+            .accessibilityHidden(true)
+    }
+}
