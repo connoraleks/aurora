@@ -1,7 +1,7 @@
 import XCTest
 @testable import Aurora
 
-/// The Library's Filter and View buttons.
+/// The Library's options: what's narrowing it, and the line that says so.
 final class LibraryOptionsTests: XCTestCase {
     func testFilterSaysWhatIsOn() {
         XCTAssertNil(LibraryOptions.filterName())
@@ -11,14 +11,13 @@ final class LibraryOptionsTests: XCTestCase {
         XCTAssertNil(LibraryOptions.filterName(status: "someday"))
     }
 
-    /// Every single status fits the button beside the folded Duo's search box whole.
-    func testStatusesFitTheButton() {
-        for status in Bookcase.statusFilters {
-            let name = LibraryOptions.filterName(status: status) ?? ""
-            XCTAssertEqual(LibraryOptions.short(name, limit: 14), name)
-        }
-        XCTAssertEqual(LibraryOptions.short("Read, Comics, cozy", limit: 14), "Read, Comics,…")
-        XCTAssertEqual(LibraryOptions.short("comfort reads for winter", limit: 9), "comfort…")
+    /// The line over a narrowed bookcase, in the website's words.
+    func testNoteSaysWhatShows() {
+        XCTAssertEqual(LibraryOptions.note(filter: "Read", shown: 7, total: 9), "Read: 7 of 9 books")
+        XCTAssertEqual(LibraryOptions.note(query: " king ", filter: "Read, Comics", shown: 0, total: 52), "“king”, Read, Comics: 0 of 52 books")
+        XCTAssertEqual(LibraryOptions.note(query: "king", filter: nil, shown: 1, total: 1), "“king”: 1 of 1 book")
+        // Spaces alone aren't a search.
+        XCTAssertEqual(LibraryOptions.note(query: "  ", filter: "Comics", shown: 5), "Comics: 5 books")
     }
 
     /// My order leads on your own shelf; someone else's has no order of yours.

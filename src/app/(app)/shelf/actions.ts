@@ -231,7 +231,7 @@ export async function reorderShelfBooksAction(formData: FormData): Promise<{ ok:
   return { ok: !error };
 }
 
-/** Save the order of your shelves (drag a shelf pill onto another). */
+/** Save the order of your shelves (Reorder shelves, in the shelf menu). */
 export async function reorderShelvesAction(formData: FormData): Promise<{ ok: boolean }> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("reorder_collections", { p_ids: ids(formData, "shelfIds") });

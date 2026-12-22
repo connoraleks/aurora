@@ -405,7 +405,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                     })}
                   </ul>
                 )}
-                <NewShelfForm entryId={shelf.id} bookId={book.id} compact />
+                <NewShelfForm entryId={shelf.id} bookId={book.id} />
               </MoreRow>
             )}
 

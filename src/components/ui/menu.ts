@@ -1,5 +1,5 @@
 /**
- * How the rows of a pop-up menu look (View, Filter, the three-dot menus). Plain strings
+ * How the rows of a pop-up menu look (the Library's options, the three-dot menus). Plain strings
  * in a file of their own, so pages drawn on the server can use them too.
  */
 export const menuHeading = "px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-ink-faint";
@@ -15,9 +15,9 @@ export const menuChip = (on: boolean) =>
     on ? "border-transparent bg-primary text-primary-ink" : "border-line text-ink-muted hover:border-line-strong hover:text-ink"
   }`;
 
-/** The Library's Filter and View buttons. */
+/** The Library's round search and options buttons. */
 export const toolButton =
-  "glass inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-3.5 text-sm font-medium text-ink transition-colors hover:border-line-strong";
-/** Filter while it's narrowing the Library: cream, so it's never forgotten. */
+  "tap-target glass grid size-10 shrink-0 place-items-center rounded-full border border-line text-ink transition-colors hover:border-line-strong lg:size-9";
+/** Options while a filter is on: cream, so it's never forgotten. */
 export const toolButtonOn =
-  "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-transparent bg-primary px-3.5 text-sm font-medium text-primary-ink transition-colors";
+  "tap-target grid size-10 shrink-0 place-items-center rounded-full border border-transparent bg-primary text-primary-ink transition-colors lg:size-9";

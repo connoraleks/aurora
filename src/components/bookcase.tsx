@@ -1,13 +1,14 @@
 import Link from "next/link";
-import { LibraryFilterMenu, type LibraryFilter } from "@/components/library-filter-menu";
-import { LibraryViewMenu } from "@/components/library-view-menu";
+import { LibraryBar } from "@/components/library-bar";
+import { filterNames, LibraryFilterPanel, type LibraryFilter } from "@/components/library-filter-panel";
+import { LibraryOptions } from "@/components/library-options";
+import { LibraryViewPanel } from "@/components/library-view-panel";
 import { ShelfMenu } from "@/components/shelf-menu";
 import { BookMenu } from "@/components/book-menu";
 import {
   LibraryBook,
   LibraryProvider,
   SectionDropTarget,
-  ShelfPillTarget,
   StackDropTarget,
   type Arrange,
 } from "@/components/library-dnd";
@@ -66,11 +67,6 @@ type Standing =
   | { kind: "missing"; id: string; book: MissingBook }
   | { kind: "keepsake"; keepsake: Keepsake; rest: Keepsake[] | null };
 
-const pill =
-  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors whitespace-nowrap";
-const pillOff = "glass border-line text-ink-muted hover:text-ink hover:border-line-strong";
-const pillOn = "border-transparent bg-primary text-primary-ink";
-
 /**
  * A reader's books as a bookcase: covers standing on shelves (or a list), grouped into
  * reading now, read (by year), want to read and didn't finish, with their custom shelves as
@@ -85,7 +81,6 @@ export function Bookcase({
   shelfId,
   estimates,
   today,
-  toolbarExtra,
   lead,
   action,
   menus = false,
@@ -114,9 +109,7 @@ export function Bookcase({
   shelfId: string | null;
   estimates?: Record<string, FinishEstimate>;
   today?: string;
-  /** Extra controls at the end of the shelf filters (the owner's "New shelf"). */
-  toolbarExtra?: React.ReactNode;
-  /** Your Library's top row: My books / Discover at one end, Add a book at the other. Wide windows put the search box, Filter and View between them. */
+  /** Your Library's top row: My books / Discover at one end, Add a book at the other. Wide windows put the shelf's name, search and options between them. */
   lead?: React.ReactNode;
   action?: React.ReactNode;
   /** The reader's own Library: each book gets the right-click / ⋯ book menu. */
@@ -335,123 +328,101 @@ export function Bookcase({
   // Your own keepsakes can be dragged wherever they show.
   const dragging = ownBookcase && keepsakesOf.size > 0 && !!shelfLook?.keepsakes.length;
 
-  // A shelf of yours opened on its own: rename, reorder and delete sit by its name.
-  const shelfMenu =
-    menus && selected ? (
-      <ShelfMenu key={selected.id} shelf={{ id: selected.id, name: selected.name, description: selected.description }} shelves={collections.map((c) => ({ id: c.id, name: c.name }))} />
-    ) : null;
+  // The shelf's name at the top names it, so an open shelf has no heading of its own. Your
+  // own counts are whole shelves, filtered or not; the line under the bar says what's showing.
+  const countOn = (c: ShelfCollection) => (search ? c.entryIds.length : c.entryIds.filter((id) => byId.has(id)).length);
+  const total = selected ? countOn(selected) : (search?.total ?? entries.length);
+  const showing = selected ? selected.entryIds.filter((id) => byId.has(id)).length : entries.length;
+  const names = filterNames(filter);
+  const clearHref = bookcaseHref(base, { view, sort: hrefSort(selected?.id ?? null), shelf: selected?.id ?? null, own: menus });
 
   const body = (
-    <div className="flex flex-col gap-6">
-      {/* Three one-job tools: Filter (which books), View (how they look) and, in your Library, Add a book.
-          Narrow windows: tabs and Add a book, your shelves, then search, Filter and View. Wide ones
-          put the tools in the top row; the reading flow follows what's on screen. */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-3 [reading-flow:flex-visual]">
-        {lead && <div className="flex min-w-0 items-center gap-4">{lead}</div>}
-        {action && <div className="ml-auto lg:order-2 lg:ml-2">{action}</div>}
-        <nav aria-label="Shelves" className={cn("-mx-1 -my-1.5 flex w-[calc(100%+0.5rem)] gap-2 overflow-x-auto px-1 py-1.5", lead && "lg:order-last")}>
-          <Link
-            href={href({ shelf: null })}
-            className={cn(pill, !selected ? pillOn : pillOff)}
-            aria-current={!selected ? "page" : undefined}
+    <div className="flex flex-col gap-5">
+      {/* Two rows on a phone: the tabs and Add a book, then the open shelf's name (tap it for
+          the others), search and one options button. Wide windows make it one row; the reading
+          flow follows what's on screen. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 [reading-flow:flex-visual] lg:gap-x-5">
+        {lead}
+        {action && <div className="ml-auto lg:order-2 lg:ml-0">{action}</div>}
+        <div className={cn("flex w-full min-w-0 items-center gap-2", lead && "lg:order-1 lg:w-auto lg:flex-1")}>
+          <LibraryBar
+            key={search?.query}
+            name={
+              openStack || openSeries ? (
+                <Link href={bookcaseHref(base, { view, kind, own: menus })} className="tap-target text-sm font-medium text-ink-muted transition-colors hover:text-ink">
+                  ← {menus ? "Your library" : "The whole bookcase"}
+                </Link>
+              ) : (
+                <ShelfMenu
+                  all={{ name: kind === "comics" && !search ? "All comics" : "All books", count: search?.total ?? entries.length, href: href({ shelf: null }) }}
+                  shelves={collections.map((c) => ({ id: c.id, name: c.name, description: c.description, count: countOn(c), href: href({ shelf: c.id }) }))}
+                  openId={selected?.id ?? null}
+                  own={menus}
+                />
+              )
+            }
+            search={
+              search && !openStack && !openSeries
+                ? {
+                    query: search.query,
+                    action: base,
+                    placeholder: selected ? `Search ${selected.name}` : "Search your books",
+                    // What the page keeps while searching.
+                    keep: {
+                      shelf: selected?.id,
+                      status: search.status,
+                      tag: search.tag,
+                      type: kind,
+                      sort: sort !== defaultSort(!!selected || menus) ? sort : null,
+                      view: view !== "covers" ? view : null,
+                    },
+                    closeHref: bookcaseHref(base, { view, sort: hrefSort(selected?.id ?? null), shelf: selected?.id ?? null, own: menus, ...filter }),
+                  }
+                : undefined
+            }
           >
-            {kind === "comics" ? "All comics" : "All books"} <span className="opacity-70">{entries.length}</span>
-          </Link>
-          {collections.map((c) => {
-            const on = selected?.id === c.id;
-            const link = (
-              <Link
-                key={c.id}
-                href={href({ shelf: c.id })}
-                className={cn(pill, on ? pillOn : pillOff)}
-                aria-current={on ? "page" : undefined}
-              >
-                {c.name} <span className="opacity-70">{c.entryIds.filter((id) => byId.has(id)).length}</span>
-              </Link>
-            );
-            return menus ? (
-              <ShelfPillTarget key={c.id} shelfId={c.id} name={c.name} shelfIds={collections.map((x) => x.id)}>
-                {link}
-              </ShelfPillTarget>
-            ) : (
-              link
-            );
-          })}
-          {toolbarExtra}
-        </nav>
-
-        <div className={cn("flex w-full items-center gap-2", lead && "lg:order-1 lg:ml-auto lg:w-auto")}>
-          {arranged && profileSettings ? (
-            <ProfileArrangeMenu bookcase={profileSettings} choices={pinChoices(sections, pinned ?? [])} />
-          ) : arranged && !menus ? (
-            // A profile: the owner chose the arrangement.
-            <span className="text-sm text-ink-faint">Grouped by {ARRANGE_LABELS[arranged.by].toLowerCase()}</span>
-          ) : null}
-          {search && (
-            <form action={base} role="search" className={cn("relative min-w-0 grow basis-32", lead && "lg:w-64 lg:grow-0 lg:basis-auto")}>
-              {selected && <input type="hidden" name="shelf" value={selected.id} />}
-              {search.status && <input type="hidden" name="status" value={search.status} />}
-              {search.tag && <input type="hidden" name="tag" value={search.tag} />}
-              {kind && <input type="hidden" name="type" value={kind} />}
-              {sort !== defaultSort(!!selected || menus) && <input type="hidden" name="sort" value={sort} />}
-              {view !== "covers" && <input type="hidden" name="view" value={view} />}
-              <input
-                type="search"
-                name="q"
-                defaultValue={search.query}
-                key={search.query}
-                placeholder="Search your books"
-                aria-label="Search your books"
-                enterKeyHint="search"
-                className="h-9 w-full min-w-0 rounded-full border border-line bg-surface-sunken pr-4 pl-10 text-base text-ellipsis placeholder:text-ellipsis text-ink placeholder:text-ink-faint hover:border-line-strong focus:border-focus sm:text-sm"
-              />
-              {/* Return searches; the magnifier says what the box is for and can be pressed too. */}
-              <button type="submit" aria-label="Search" className="absolute inset-y-0 left-0 grid w-10 place-items-center text-ink-faint hover:text-ink">
-                <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <circle cx="9" cy="9" r="5.5" />
-                  <path d="m13.5 13.5 3.5 3.5" />
-                </svg>
-              </button>
-            </form>
-          )}
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {(search || offerKinds) && (
-              <LibraryFilterMenu
-                filter={filter}
-                statuses={!!search}
-                kinds={offerKinds}
-                tags={search?.tags}
-                hrefFor={(f) => bookcaseHref(base, { view, sort: hrefSort(selected?.id ?? null), shelf: selected?.id ?? null, query: search?.query, own: menus, ...f })}
-              />
-            )}
-            <LibraryViewMenu
-              view={view}
-              viewHrefs={{ covers: href({ view: "covers" }), spines: href({ view: "spines" }), list: href({ view: "list" }) }}
-              arrangement={arranged && menus ? arranged : undefined}
-              sorts={
-                selected || (!arranged && !openStack && !openSeries)
-                  ? (selected || menus ? (["custom", ...GENERAL_SORTS] as const) : GENERAL_SORTS).map((s) => ({ label: SORT_LABELS[s], href: href({ sort: s }), on: s === sort }))
-                  : undefined
+            {arranged && profileSettings && <ProfileArrangeMenu bookcase={profileSettings} choices={pinChoices(sections, pinned ?? [])} />}
+            <LibraryOptions
+              on={names}
+              filter={
+                (search || offerKinds) && (
+                  <LibraryFilterPanel
+                    filter={filter}
+                    statuses={!!search}
+                    kinds={offerKinds}
+                    tags={search?.tags}
+                    hrefFor={(f) => bookcaseHref(base, { view, sort: hrefSort(selected?.id ?? null), shelf: selected?.id ?? null, query: search?.query, own: menus, ...f })}
+                  />
+                )
               }
-              look={menus}
-              select={menus}
+              view={
+                <LibraryViewPanel
+                  view={view}
+                  viewHrefs={{ covers: href({ view: "covers" }), spines: href({ view: "spines" }), list: href({ view: "list" }) }}
+                  arrangement={arranged && menus ? arranged : undefined}
+                  sorts={
+                    selected || (!arranged && !openStack && !openSeries)
+                      ? (selected || menus ? (["custom", ...GENERAL_SORTS] as const) : GENERAL_SORTS).map((s) => ({ label: SORT_LABELS[s], href: href({ sort: s }), on: s === sort }))
+                      : undefined
+                  }
+                  look={menus}
+                  select={menus}
+                  // A profile: the owner chose the arrangement.
+                  note={arranged && !menus && !profileSettings ? `Grouped by ${ARRANGE_LABELS[arranged.by].toLowerCase()}` : undefined}
+                />
+              }
             />
-          </div>
+          </LibraryBar>
         </div>
       </div>
-      {(openStack || openSeries) && (
-        <Link href={bookcaseHref(base, { view, kind, own: menus })} className="tap-target self-start text-sm font-medium text-ink-muted transition-colors hover:text-ink">
-          ← {menus ? "Your library" : "The whole bookcase"}
-        </Link>
-      )}
-      {search && filtering && (
+      {filtering && (
         <p className="-mt-2 text-sm text-ink-muted" role="status">
-          {entries.length === 0 ? "No books match." : `${countLabel(entries.length, kind)} of ${search.total} match.`}{" "}
-          <Link href={bookcaseHref(base, { view, sort: hrefSort(selected?.id ?? null), shelf: selected?.id ?? null, own: menus })} className="font-medium text-ink underline underline-offset-2">
+          {[search?.query && `“${search.query}”`, ...names].filter(Boolean).join(", ")}: {search ? `${showing} of ${countLabel(total)}` : countLabel(showing)}{" "}
+          <Link href={clearHref} className="tap-target ml-1 font-medium text-ink underline underline-offset-2">
             Clear
           </Link>
           {/* Your own Library has nothing by that name: the rest (books to add, authors, people) is one tap away. */}
-          {menus && entries.length === 0 && search.query && (
+          {menus && showing === 0 && search?.query && (
             <>
               {" · "}
               <Link href={`/search?${new URLSearchParams({ q: search.query })}`} className="font-medium text-ink underline underline-offset-2">
@@ -471,22 +442,15 @@ export function Bookcase({
       )}
 
       {sections.length === 0 || sections.every((s) => s.entries.length === 0) ? (
-        <div className="flex flex-col gap-4">
-          {/* An empty shelf still shows its name, with its menu. */}
-          {selected && (
-            <header className="flex items-center justify-between gap-3 border-b border-line pb-2">
-              <h2 className="font-display text-2xl font-semibold tracking-tight">{selected.name}</h2>
-              {shelfMenu}
-            </header>
-          )}
           <p className="rounded-2xl border border-dashed border-line px-5 py-10 text-center text-sm text-ink-muted">
           {searching
-            ? "Nothing in your library matches. Try fewer words, or another status."
+            ? search.query
+              ? `Nothing ${selected ? "on this shelf" : "in your library"} matches. Try fewer words${names.length ? ", or clear the filter" : ""}.`
+              : `Nothing ${selected ? "on this shelf" : "in your library"} matches that filter.`
             : selected
               ? `No ${kind === "comics" ? "comics" : "books"} on this shelf yet.${kind ? "" : " Add them from a book's page."}`
               : `No ${kind === "comics" ? "comics" : "books"} here yet.`}
           </p>
-        </div>
       ) : (
         sections.map((section) => (
           <SectionBox key={section.key} drops={!!menus} keepsakes={dragging} sectionKey={section.key} title={section.title} aria-labelledby={`shelf-${section.key}`} className="flex flex-col gap-4">
@@ -498,7 +462,7 @@ export function Bookcase({
               foldable={foldable}
               initiallyCollapsed={folded.has(section.key)}
               store={foldStore}
-              menu={shelfMenu}
+              named={!!selected}
             >
               {itemsOf(section).length === 0 && !section.series?.missing.length ? null : view === "spines" && section.key !== FACE_OUT_SECTION ? (
                 <SpineShelf shelf={shelved ? shelfLook?.shelf : undefined} style={shelved && shelfLook ? shelfVars(shelfLook.shelf) : undefined}>

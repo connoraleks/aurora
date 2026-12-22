@@ -2,7 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { saveProfileBookcaseAction } from "@/app/(app)/profile-bookcase-actions";
-import { BookcaseLookLink } from "@/components/library-view-menu";
+import { BookcaseLookLink } from "@/components/library-view-panel";
 import { Check, Chevron, SwitchKnob } from "@/components/ui/menu-icons";
 import { menuHeading, menuItem } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";

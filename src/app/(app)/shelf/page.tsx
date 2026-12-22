@@ -4,12 +4,11 @@ import Link from "next/link";
 import { Bookcase } from "@/components/bookcase";
 import { AddBookButton, LibraryTabs } from "@/components/library-tabs";
 import { Alert } from "@/components/ui/alert";
-import { NewShelfForm } from "@/components/shelf-forms";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ARRANGE_COOKIE, arrangementFromSort, parseArrangement } from "@/domain/arrangement";
-import { COLLAPSED_COOKIE, countLabel, filterEntries, parseCollapsed, offersKindFilter, parseKind, parseSort, parseStatus, parseView, stackYears } from "@/domain/bookcase";
+import { COLLAPSED_COOKIE, filterEntries, parseCollapsed, offersKindFilter, parseKind, parseSort, parseStatus, parseView, stackYears } from "@/domain/bookcase";
 import { filterByTag, parseTagParam } from "@/domain/book-tags";
 import { loadMyTags } from "@/lib/book-tags";
 import { getMyCollections, getMySeriesGaps, getMyShelf, getMyStacks } from "@/lib/data";
@@ -75,7 +74,6 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const openStackYears = openStack ? stackYears(shelf.filter((e) => e.stack_id === openStack.id)) : null;
   await scheduleCoverRefresh(supabase, viewer?.id);
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
-  const read = shelf.filter((e) => e.status === "finished").length;
   const addButton = <ButtonLink href="/search?type=books">Add a book</ButtonLink>;
   // Importing (Goodreads, StoryGraph, Hardcover, Audible) is a one-time job: it's on an empty Library, in Settings, and Search finds it.
   const importButton = (
@@ -84,21 +82,9 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
     </ButtonLink>
   );
 
-  const lead = (
-    <>
-      <LibraryTabs active="books" flush />
-      {/* On a phone the All books pill has the total. */}
-      {shelf.length > 0 && (
-        <p className="text-sm whitespace-nowrap text-ink-muted max-lg:hidden">
-          {countLabel(shelf.length)}, {read} read
-        </p>
-      )}
-    </>
-  );
-
   return (
     <>
-      {/* The tab bar says Library and the pills say which books, so the page's title is for screen readers. */}
+      {/* The tab bar says Library and the shelf's name says which books, so the page's title is for screen readers. */}
       <h1 className="sr-only">Your books</h1>
       {!!toCheck && (
         <Alert tone="info" className="mb-6">
@@ -142,8 +128,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             shelfId={selected?.id ?? null}
             estimates={stats?.estimates}
             today={stats?.today}
-            toolbarExtra={<NewShelfForm />}
-            lead={lead}
+            lead={<LibraryTabs active="books" flush />}
             action={<AddBookButton />}
             menus
             missing={gaps}

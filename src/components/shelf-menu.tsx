@@ -1,62 +1,117 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { deleteShelfAction, reorderShelvesAction } from "@/app/(app)/shelf/actions";
-import { RenameShelfForm } from "@/components/shelf-forms";
+import { MakeShelfForm, RenameShelfForm } from "@/components/shelf-forms";
 import { Button } from "@/components/ui/button";
-import { MoreMenu, MoreMenuDivider, MoreMenuItem } from "@/components/ui/more-menu";
+import { menuItem } from "@/components/ui/menu";
+import { Check, Chevron } from "@/components/ui/menu-icons";
+import { MoreMenuDivider, MoreMenuItem } from "@/components/ui/more-menu";
+import { Popover } from "@/components/ui/popover";
 import { useDialogFocus } from "@/components/ui/use-dialog-focus";
+import { cn } from "@/lib/cn";
 
 /**
- * The three-dot menu beside one of your own shelves' names: rename it, put your shelves in
- * order, delete it. Each opens a small dialog. Matches the iPhone Library's shelf menu.
+ * The open shelf's name at the top of a bookcase, which is also the way to the others: every
+ * shelf with its count, and in your own Library making, ordering, renaming and deleting them
+ * (each opens a small dialog). On a profile with no shelves it's only a name. Matches the
+ * iPhone Library's shelf menu.
  */
 export function ShelfMenu({
-  shelf,
+  all,
   shelves,
+  openId,
+  own = false,
 }: {
-  shelf: { id: string; name: string; description: string | null };
-  shelves: { id: string; name: string }[];
+  /** The whole bookcase: "All books" and how many. */
+  all: { name: string; count: number; href: string };
+  shelves: { id: string; name: string; description: string | null; count: number; href: string }[];
+  /** The shelf showing on its own; null = the whole bookcase. */
+  openId: string | null;
+  own?: boolean;
 }) {
-  const [open, setOpen] = useState<"rename" | "reorder" | "delete" | null>(null);
-  const root = useRef<HTMLSpanElement>(null);
+  const [dialog, setDialog] = useState<"new" | "rename" | "reorder" | "delete" | null>(null);
+  const root = useRef<HTMLDivElement>(null);
   function close() {
-    setOpen(null);
-    // The menu row that opened the dialog is gone: focus goes back to the three dots.
+    setDialog(null);
+    // The menu row that opened the dialog is gone: focus goes back to the shelf's name.
     requestAnimationFrame(() => root.current?.querySelector("button")?.focus());
   }
+  const open = shelves.find((s) => s.id === openId) ?? null;
+  const now = open ?? all;
+  const name = (
+    <>
+      <span className="min-w-0 truncate">{now.name}</span>
+      <span className="font-normal text-ink-faint">{now.count}</span>
+    </>
+  );
+  const nameLook = "flex min-w-0 items-center gap-2 text-lg font-semibold text-ink";
+  if (!own && shelves.length === 0) return <p className={nameLook}>{name}</p>;
   return (
-    <span ref={root} className="inline-flex">
-      <MoreMenu label={`More for ${shelf.name}`}>
-        <MoreMenuItem onSelect={() => setOpen("rename")}>Rename shelf</MoreMenuItem>
-        {shelves.length > 1 && <MoreMenuItem onSelect={() => setOpen("reorder")}>Reorder shelves</MoreMenuItem>}
-        <MoreMenuDivider />
-        <MoreMenuItem danger onSelect={() => setOpen("delete")}>
-          Delete shelf
-        </MoreMenuItem>
-      </MoreMenu>
-      {open === "rename" && (
-        <Dialog title="Rename shelf" onClose={close}>
-          <RenameShelfForm
-            shelfId={shelf.id}
-            name={shelf.name}
-            description={shelf.description}
-            onSaved={close}
-            onCancel={close}
-          />
+    <div ref={root} className="min-w-0">
+      <Popover
+        align="left"
+        menu
+        ariaLabel={`Shelf: ${now.name}, ${now.count}`}
+        panelClassName="w-[min(18rem,calc(100vw-1rem))]"
+        buttonClassName={cn(nameLook, "tap-target group h-10 max-w-full lg:h-9")}
+        label={
+          <>
+            {name}
+            <Chevron />
+          </>
+        }
+      >
+        {[{ ...all, id: null }, ...shelves].map((s) => {
+          const on = s.id === (open?.id ?? null);
+          return (
+            <Link key={s.id ?? "all"} role="menuitemradio" aria-checked={on} href={s.href} className={menuItem}>
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className="truncate">{s.name}</span>
+                <span className="text-ink-faint">{s.count}</span>
+              </span>
+              {on && <Check />}
+            </Link>
+          );
+        })}
+        {own && (
+          <>
+            <MoreMenuDivider />
+            <MoreMenuItem onSelect={() => setDialog("new")}>New shelf</MoreMenuItem>
+            {shelves.length > 1 && <MoreMenuItem onSelect={() => setDialog("reorder")}>Reorder shelves</MoreMenuItem>}
+            {open && (
+              <>
+                <MoreMenuItem onSelect={() => setDialog("rename")}>Rename this shelf</MoreMenuItem>
+                <MoreMenuItem danger onSelect={() => setDialog("delete")}>
+                  Delete this shelf
+                </MoreMenuItem>
+              </>
+            )}
+          </>
+        )}
+      </Popover>
+      {dialog === "new" && (
+        <Dialog title="New shelf" onClose={close}>
+          <MakeShelfForm onSaved={close} onCancel={close} />
         </Dialog>
       )}
-      {open === "reorder" && (
+      {dialog === "reorder" && (
         <Dialog title="Reorder shelves" onClose={close}>
           <ReorderShelves shelves={shelves} onClose={close} />
         </Dialog>
       )}
-      {open === "delete" && (
-        <Dialog title={`Delete “${shelf.name}”?`} onClose={close}>
+      {open && dialog === "rename" && (
+        <Dialog title="Rename shelf" onClose={close}>
+          <RenameShelfForm shelfId={open.id} name={open.name} description={open.description} onSaved={close} onCancel={close} />
+        </Dialog>
+      )}
+      {open && dialog === "delete" && (
+        <Dialog title={`Delete “${open.name}”?`} onClose={close}>
           <p className="text-sm text-ink-muted">Its books stay in your library.</p>
           <form action={deleteShelfAction} className="flex justify-end gap-2">
-            <input type="hidden" name="shelfId" value={shelf.id} />
+            <input type="hidden" name="shelfId" value={open.id} />
             <Button type="button" size="sm" variant="ghost" onClick={close} data-autofocus>
               Cancel
             </Button>
@@ -66,11 +121,11 @@ export function ShelfMenu({
           </form>
         </Dialog>
       )}
-    </span>
+    </div>
   );
 }
 
-/** Your shelves in a list, each with a way up and down (dragging the shelf pills works too, with a mouse). */
+/** Your shelves in a list, each with a way up and down. */
 function ReorderShelves({ shelves, onClose }: { shelves: { id: string; name: string }[]; onClose: () => void }) {
   const [list, setList] = useState(shelves);
   const [failed, setFailed] = useState(false);

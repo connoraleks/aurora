@@ -1,24 +1,36 @@
 import SwiftUI
 
-/// The Library's two option buttons and the sheets they open, the same on a profile's bookcase:
+/// The Library's one options button and the sheet it opens, the same on a profile's bookcase.
+/// Two tabs:
 ///
 /// - **Filter** is which books show: a status, only books or only comics, one of your tags.
-///   While something is on, its button turns cream and names it.
+///   While something is on, the button turns cream and a line under it names what.
 /// - **View** is how they look: covers, spines or a list, Group by, Sort by, Stack series and
 ///   the bookcase's look, and Select books last.
 ///
-/// Matches the website's Filter and View menus (src/components/library-filter-menu.tsx and
-/// library-view-menu.tsx). Adding books is the + beside My books and Discover.
+/// Matches the website's options panel (src/components/library-options.tsx, with
+/// library-filter-panel.tsx and library-view-panel.tsx). Shelves are in the menu under the open
+/// shelf's name (ShelfNameMenu); adding books is the + beside My books and Discover.
 enum LibraryOptions {
-    /// What the Filter button says while something is on ("Read, Comics"); nil when nothing is.
+    enum Tab: String, CaseIterable, Identifiable {
+        case filter = "Filter"
+        case view = "View"
+        var id: Self { self }
+    }
+
+    /// What's narrowing the bookcase, by name ("Read, Comics"); nil when nothing is.
     static func filterName(status: String? = nil, kind: BookcaseKind? = nil, tag: String? = nil) -> String? {
         let names = [status.flatMap { Bookcase.statusTitles[$0] }, kind?.label, tag].compactMap { $0 }
         return names.isEmpty ? nil : names.joined(separator: ", ")
     }
 
-    /// The name cut to fit the button; the sheet shows all of it.
-    static func short(_ name: String, limit: Int) -> String {
-        name.count <= limit ? name : name.prefix(limit - 1).trimmingCharacters(in: .whitespaces) + "…"
+    /// The line over a narrowed bookcase: "Read, Comics: 3 of 52 books", with what was searched
+    /// for first. Without a `total` (a profile) it's only how many show.
+    static func note(query: String = "", filter: String?, shown: Int, total: Int? = nil) -> String {
+        let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let names = [words.isEmpty ? nil : "“\(words)”", filter].compactMap { $0 }.joined(separator: ", ")
+        let count = total.map { "\(shown) of \(Bookcase.countLabel($0))" } ?? Bookcase.countLabel(shown)
+        return names.isEmpty ? count : "\(names): \(count)"
     }
 
     /// The sorts of one shelf opened on its own: your own order first where books can be moved.
@@ -27,78 +39,216 @@ enum LibraryOptions {
     }
 }
 
-/// The Filter button: cream, and named after what's on, while the bookcase is narrowed.
-struct FilterPill: View {
+/// The options button: cream while the bookcase is narrowed.
+struct OptionsButton: View {
     /// What's on (LibraryOptions.filterName); nil when every book shows.
-    let name: String?
-    /// Just the icon, while the search box beside it needs the room.
-    var iconOnly = false
-    var tall = false
-    /// The most letters of the name to show (14 keeps "Didn't finish" whole beside the search box).
-    var limit = 14
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: "line.3.horizontal.decrease").accessibilityHidden(true)
-                if !iconOnly { Text(name.map { LibraryOptions.short($0, limit: limit) } ?? "Filter").fixedSize() }
-            }
-            .modifier(OptionPillLook(selected: name != nil, tall: tall))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Filter")
-        .accessibilityValue(name ?? "All books")
-    }
-}
-
-/// The View button.
-struct ViewPill: View {
-    var iconOnly = false
-    var tall = false
+    var filter: String? = nil
+    /// False where there's nothing to filter (a profile with only books): the sheet is View alone.
+    var filters = true
     /// Said by VoiceOver: "Covers, grouped by status".
     var value = ""
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: "slider.horizontal.3").accessibilityHidden(true)
-                if !iconOnly { Text("View").fixedSize() }
-            }
-            .modifier(OptionPillLook(tall: tall))
+            Image(systemName: "slider.horizontal.3").modifier(RoundToolLook(selected: filter != nil))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("View")
-        .accessibilityValue(value)
+        .accessibilityLabel(filters ? "Filter and view" : "View")
+        .accessibilityValue([filter.map { "Showing \($0)" }, value].compactMap { $0 }.joined(separator: ". "))
     }
 }
 
-/// The small pill's look, or `tall` (44pt) beside the Library's search box.
-private struct OptionPillLook: ViewModifier {
+/// A round 44pt button on the Library's own rows: search and options.
+struct RoundToolLook: ViewModifier {
     var selected = false
-    var tall = false
 
     func body(content: Content) -> some View {
-        if tall {
-            content
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                .padding(.horizontal, 13)
-                .frame(minWidth: 44, minHeight: 44)
-                .foregroundStyle(selected ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(Theme.ink))
-                .background(Capsule().fill(selected ? AnyShapeStyle(.pagePrimary) : AnyShapeStyle(Theme.surface)))
-                .overlay { if !selected { Capsule().stroke(Theme.line) } }
-                .contentShape(Capsule())
-        } else {
-            content.modifier(SmallPillLook(selected: selected))
+        content
+            .font(.body.weight(.medium))
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .frame(width: 44, height: 44)
+            .foregroundStyle(selected ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(Theme.ink))
+            .background(Circle().fill(selected ? AnyShapeStyle(.pagePrimary) : AnyShapeStyle(Theme.surface)))
+            .overlay { if !selected { Circle().stroke(Theme.line) } }
+            .contentShape(Circle())
+    }
+}
+
+/// What a search or filter left, with a way back to everything.
+struct FilterNote: View {
+    let text: String
+    let clear: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(text).foregroundStyle(Theme.inkMuted)
+            Button(action: clear) {
+                Text("Clear").fontWeight(.semibold).underline().foregroundStyle(Theme.ink)
+                    // One line of text, with a full-size target around it.
+                    .padding(12)
+                    .contentShape(Rectangle())
+                    .padding(-12)
+            }
+            .buttonStyle(.plain)
+            Spacer(minLength: 0)
         }
+        .font(.subheadline)
+    }
+}
+
+/// The open shelf's name and count, which is also the way to your other shelves: tap it for all
+/// of them and, in your own Library, for making, ordering, renaming and deleting them. On a
+/// profile without shelves it's only a name. Matches the website (src/components/shelf-menu.tsx).
+struct ShelfNameMenu: View {
+    /// "All books", or "All comics" while a profile shows only those.
+    var allLabel = "All books"
+    let total: Int
+    let collections: [ShelfCollection]
+    /// Entry ids that exist, so counts skip books since removed.
+    let present: Set<UUID>
+    @Binding var selected: UUID?
+    /// Your own Library only.
+    var actions: Actions? = nil
+
+    struct Actions {
+        let new: () -> Void
+        let reorder: () -> Void
+        let rename: (ShelfCollection) -> Void
+        let delete: () -> Void
+    }
+
+    private var open: ShelfCollection? { selected.flatMap { id in collections.first { $0.id == id } } }
+    private func count(_ c: ShelfCollection) -> Int { c.entryIds.filter(present.contains).count }
+
+    var body: some View {
+        if collections.isEmpty && actions == nil {
+            name(menu: false)
+        } else {
+            Menu {
+                Picker("Shelf", selection: $selected) {
+                    Text("\(allLabel) (\(total))").tag(UUID?.none)
+                    ForEach(collections) { Text("\($0.name) (\(count($0)))").tag(UUID?.some($0.id)) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                if let actions {
+                    Section {
+                        Button("New shelf", systemImage: "plus", action: actions.new)
+                        if collections.count > 1 {
+                            Button("Reorder shelves", systemImage: "arrow.up.arrow.down", action: actions.reorder)
+                        }
+                    }
+                    if let open {
+                        Section {
+                            Button("Rename this shelf", systemImage: "pencil") { actions.rename(open) }
+                            // Asks first.
+                            Button("Delete this shelf", systemImage: "trash", role: .destructive, action: actions.delete)
+                        }
+                    }
+                }
+            } label: {
+                name(menu: true)
+            }
+            // Shelves in their own order, wherever the menu opens.
+            .menuOrder(.fixed)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Shelf")
+            .accessibilityValue("\(open?.name ?? allLabel), \(Bookcase.countLabel(open.map(count) ?? total))")
+        }
+    }
+
+    private func name(menu: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Text(open?.name ?? allLabel).font(.title3.weight(.semibold)).foregroundStyle(Theme.ink)
+            Text("\(open.map(count) ?? total)").font(.title3).monospacedDigit().foregroundStyle(Theme.inkFaint)
+            if menu {
+                Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                    .accessibilityHidden(true)
+            }
+        }
+        .lineLimit(1)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Swaps your Library's shelf row for your shelves' names while a book is being dragged, each
+/// taking the book. Its own view, so only this row redraws as a drag starts and ends.
+struct ShelfDropRow<Content: View>: View {
+    let collections: [ShelfCollection]
+    @ViewBuilder let content: Content
+    @Environment(BookActions.self) private var actions
+
+    var body: some View {
+        let dropping = actions.dragging != nil && !collections.isEmpty
+        ZStack(alignment: .leading) {
+            content
+                .opacity(dropping ? 0 : 1)
+                .allowsHitTesting(!dropping)
+                .accessibilityHidden(dropping)
+            if dropping {
+                PageRow {
+                    HStack(spacing: 8) {
+                        Text("Add to").font(.footnote).foregroundStyle(Theme.inkMuted)
+                        ForEach(collections) { c in
+                            Text(c.name).modifier(SmallPillLook()).modifier(ShelfDropTarget(collection: c))
+                        }
+                    }
+                    .padding(.vertical, 2)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                }
+                // The row bleeds 20pt past its frame, so it then ends at the crease.
+                .beforeCrease(margin: 20)
+                .transition(.opacity)
+            }
+        }
+    }
+}
+
+/// The Library's options: Filter and View as two tabs of one sheet, or View alone where there
+/// is nothing to filter.
+struct LibraryOptionsSheet: View {
+    @Binding var tab: LibraryOptions.Tab
+    var filter: LibraryFilterOptions? = nil
+    let view: LibraryViewOptions
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Group {
+                    if let filter, tab == .filter { filter } else { view }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 20)
+            }
+            .navigationTitle(filter == nil ? "View" : "")
+            .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .toolbar {
+                if filter != nil {
+                    ToolbarItem(placement: .principal) {
+                        Picker("Options", selection: $tab) {
+                            ForEach(LibraryOptions.Tab.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 220)
+                    }
+                }
+            }
+        }
+        .sheetClose("Done")
+        // One height for both tabs, so switching doesn't move the sheet.
+        .presentationDetents(filter == nil && view.isShort ? [.height(240), .medium] : [.fraction(0.8), .large])
+        .followsAppTheme()
     }
 }
 
 /// Which books show. Every tap applies at once, behind the sheet.
-struct LibraryFilterSheet: View {
+struct LibraryFilterOptions: View {
     /// Your own Library: narrow to one status (nil = any).
     var status: Binding<String?>? = nil
     /// Only books or only comics (nil = both); offered when the bookcase holds both.
@@ -110,58 +260,43 @@ struct LibraryFilterSheet: View {
     private var narrowed: Bool { status?.wrappedValue != nil || kind?.wrappedValue != nil || tag?.wrappedValue != nil }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    if let status {
-                        ChipGroup("Status") {
-                            ChoiceChip("Any", value: nil, selection: status)
-                            ForEach(Bookcase.statusFilters, id: \.self) { s in
-                                ChoiceChip(Bookcase.statusTitles[s] ?? s, value: s, selection: status)
-                            }
-                        }
-                    }
-                    if let kind {
-                        ChipGroup("Books or comics") {
-                            ChoiceChip("Both", value: nil, selection: kind)
-                            ForEach(BookcaseKind.allCases) { ChoiceChip($0.label, value: $0, selection: kind) }
-                        }
-                    }
-                    if let tag {
-                        ChipGroup("Your tags") {
-                            ChoiceChip("Any", value: nil, selection: tag)
-                            // Most used first.
-                            ForEach(tags) { ChoiceChip($0.tag, count: $0.books, value: $0.tag, selection: tag) }
-                        }
+        VStack(alignment: .leading, spacing: 22) {
+            if let status {
+                ChipGroup("Status") {
+                    ChoiceChip("Any", value: nil, selection: status)
+                    ForEach(Bookcase.statusFilters, id: \.self) { s in
+                        ChoiceChip(Bookcase.statusTitles[s] ?? s, value: s, selection: status)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
             }
-            .navigationTitle("Filter")
-            .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if narrowed {
-                        Button("Clear") {
-                            status?.wrappedValue = nil
-                            kind?.wrappedValue = nil
-                            tag?.wrappedValue = nil
-                        }
-                    }
+            if let kind {
+                ChipGroup("Books or comics") {
+                    ChoiceChip("Both", value: nil, selection: kind)
+                    ForEach(BookcaseKind.allCases) { ChoiceChip($0.label, value: $0, selection: kind) }
                 }
+            }
+            if let tag {
+                ChipGroup("Your tags") {
+                    ChoiceChip("Any", value: nil, selection: tag)
+                    // Most used first.
+                    ForEach(tags) { ChoiceChip($0.tag, count: $0.books, value: $0.tag, selection: tag) }
+                }
+            }
+            if narrowed {
+                Button("Clear filter") {
+                    status?.wrappedValue = nil
+                    kind?.wrappedValue = nil
+                    tag?.wrappedValue = nil
+                }
+                .buttonStyle(.smallPill)
             }
         }
-        .sheetClose("Done")
-        .presentationDetents([.medium, .large])
-        .followsAppTheme()
     }
 }
 
 /// How the books look. Only the rows that apply show: a shelf opened on its own has its own
 /// sorts, and someone's profile is grouped by its owner.
-struct LibraryViewSheet: View {
+struct LibraryViewOptions: View {
     @Binding var layout: BookcaseLayout
     /// Your whole Library: how it's grouped and sorted, and series as stacks.
     var arrangement: Binding<LibraryArrangement>? = nil
@@ -173,40 +308,31 @@ struct LibraryViewSheet: View {
     var bookcaseLook: (() -> Void)? = nil
     /// Starts picking several books once this sheet is away.
     var selectBooks: (() -> Void)? = nil
+    /// Someone's profile: how they arranged it ("Grouped by year").
+    var note: String? = nil
     @Environment(\.dismiss) private var dismiss
 
-    private var isShort: Bool { arrangement == nil && sort == nil && bookcaseLook == nil && selectBooks == nil }
+    var isShort: Bool { arrangement == nil && sort == nil && bookcaseLook == nil && selectBooks == nil }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    ChipGroup("Show as", wraps: false) {
-                        Picker("Show as", selection: $layout) {
-                            ForEach(BookcaseLayout.allCases) { Text($0.label).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .frame(maxWidth: 480)
-                    }
-                    if let arrangement { groupAndSort(arrangement) }
-                    if let sort {
-                        ChipGroup("Sort by") {
-                            ForEach(LibraryOptions.sorts(ownOrder: ownOrder)) { ChoiceChip($0.label, value: $0, selection: sort) }
-                        }
-                    }
-                    if arrangement != nil || bookcaseLook != nil || selectBooks != nil { rows }
+        VStack(alignment: .leading, spacing: 22) {
+            ChipGroup("Show as", wraps: false) {
+                Picker("Show as", selection: $layout) {
+                    ForEach(BookcaseLayout.allCases) { Text($0.label).tag($0) }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 480)
             }
-            .navigationTitle("View")
-            .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            if let arrangement { groupAndSort(arrangement) }
+            if let sort {
+                ChipGroup("Sort by") {
+                    ForEach(LibraryOptions.sorts(ownOrder: ownOrder)) { ChoiceChip($0.label, value: $0, selection: sort) }
+                }
+            }
+            if arrangement != nil || bookcaseLook != nil || selectBooks != nil { rows }
+            if let note { Text(note).font(.footnote).foregroundStyle(Theme.inkMuted) }
         }
-        .sheetClose("Done")
-        .presentationDetents(isShort ? [.height(220), .medium] : [.fraction(0.8), .large])
-        .followsAppTheme()
     }
 
     @ViewBuilder

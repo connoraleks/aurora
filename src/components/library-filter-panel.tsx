@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ChipGroup } from "@/components/ui/chip-group";
-import { menuChip, menuItem, toolButton, toolButtonOn } from "@/components/ui/menu";
-import { Popover } from "@/components/ui/popover";
+import { menuChip, menuItem } from "@/components/ui/menu";
 import type { TagCount } from "@/domain/book-tags";
 import {
   KIND_LABELS,
@@ -20,12 +19,21 @@ export interface LibraryFilter {
   tag: string | null;
 }
 
+/** The filters in use, by name: "Read", "Comics", "comfort reads". Empty when every book shows. */
+export function filterNames(filter: LibraryFilter): string[] {
+  return [
+    filter.status && STATUS_TITLES[filter.status],
+    filter.kind && KIND_LABELS[filter.kind],
+    filter.tag,
+  ].filter((name): name is string => !!name);
+}
+
 /**
- * "Filter": which books show. Status and your own tags in your Library; books or comics
- * wherever a bookcase holds both. While something is on, the button turns cream and says
- * what. How the books look is View's job. Matches the iPhone Library's Filter sheet.
+ * The Filter half of the Library's options: which books show. Status and your own tags in
+ * your Library; books or comics wherever a bookcase holds both. How the books look is View's
+ * job. Matches the iPhone Library's options sheet.
  */
-export function LibraryFilterMenu({
+export function LibraryFilterPanel({
   filter,
   hrefFor,
   statuses = false,
@@ -41,36 +49,8 @@ export function LibraryFilterMenu({
   kinds?: boolean;
   tags?: TagCount[];
 }) {
-  const names = [
-    filter.status && STATUS_TITLES[filter.status],
-    filter.kind && KIND_LABELS[filter.kind],
-    filter.tag,
-  ].filter(Boolean);
-  const on = names.length > 0;
   return (
-    <Popover
-      ariaLabel={on ? `${names.join(", ")}: filter` : "Filter"}
-      panelClassName="w-[min(20.5rem,calc(100vw-1rem))]"
-      buttonClassName={on ? toolButtonOn : toolButton}
-      label={
-        <>
-          <svg
-            aria-hidden
-            viewBox="0 0 20 20"
-            className="size-4 max-[430px]:hidden"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          >
-            <path d="M3 5.5h14M5.5 10h9M8 14.5h4" />
-          </svg>
-          <span className="max-w-[5.75rem] truncate min-[360px]:max-w-[7.5rem] sm:max-w-[12rem]">
-            {on ? names.join(", ") : "Filter"}
-          </span>
-        </>
-      }
-    >
+    <>
       {statuses && (
         <ChipGroup label="Status">
           {([null, ...STATUS_FILTERS] as const).map((s) => (
@@ -123,7 +103,7 @@ export function LibraryFilterMenu({
           })}
         </ChipGroup>
       )}
-      {on && (
+      {filterNames(filter).length > 0 && (
         <div className="mt-1 border-t border-line pt-1">
           <Link
             role="menuitem"
@@ -135,6 +115,6 @@ export function LibraryFilterMenu({
           </Link>
         </div>
       )}
-    </Popover>
+    </>
   );
 }

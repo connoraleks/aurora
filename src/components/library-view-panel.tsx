@@ -5,9 +5,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
 import { useLibrary } from "@/components/library-dnd";
 import { ChipGroup } from "@/components/ui/chip-group";
-import { menuChip, menuHeading, menuItem, toolButton } from "@/components/ui/menu";
+import { menuChip, menuHeading, menuItem } from "@/components/ui/menu";
 import { Forward, SwitchKnob } from "@/components/ui/menu-icons";
-import { Popover } from "@/components/ui/popover";
 import type { BookcaseView } from "@/domain/bookcase";
 import {
   ARRANGE_COOKIE,
@@ -33,19 +32,20 @@ const VIEWS: { view: BookcaseView; label: string; icon: string }[] = [
 ];
 
 /**
- * "View": how the books look, all in one panel. Covers, spines or a list; which shelves your
+ * The View half of the Library's options: how the books look. Covers, spines or a list; which shelves your
  * Library is cut into (Group by) and the order inside each (Sort by); each series as one
  * stack; the boards and keepsakes; and picking several books. A shelf opened on its own, or
  * someone's profile, shows only the rows that apply to it. Which books show is Filter's job.
- * Matches the iPhone Library's View sheet.
+ * Matches the iPhone Library's options sheet.
  */
-export function LibraryViewMenu({
+export function LibraryViewPanel({
   view,
   viewHrefs,
   arrangement,
   sorts,
   look = false,
   select = false,
+  note,
 }: {
   view: BookcaseView;
   viewHrefs: Record<BookcaseView, string>;
@@ -57,6 +57,8 @@ export function LibraryViewMenu({
   look?: boolean;
   /** Your own Library: pick several books to move, shelve, stack or remove. */
   select?: boolean;
+  /** Someone's profile: how they arranged it ("Grouped by year"). */
+  note?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -84,32 +86,8 @@ export function LibraryViewMenu({
   }
 
   const orders = shown ? ordersFor(shown.by) : [];
-  const now = VIEWS.find((v) => v.view === view)!.label.toLowerCase();
   return (
-    <Popover
-      closeOnSubmit={false}
-      panelClassName="w-[min(20.5rem,calc(100vw-1rem))]"
-      ariaLabel={`View: ${now}${shown ? `, grouped by ${ARRANGE_LABELS[shown.by].toLowerCase()}${shown.stackSeries ? ", series stacked" : ""}` : ""}`}
-      buttonClassName={cn(toolButton, pending && "opacity-70")}
-      label={
-        <>
-          <svg
-            aria-hidden
-            viewBox="0 0 20 20"
-            className="size-4 max-[430px]:hidden"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          >
-            <path d="M3 6.5h6M13 6.5h4M3 13.5h2M9 13.5h8" />
-            <circle cx="11" cy="6.5" r="2" />
-            <circle cx="7" cy="13.5" r="2" />
-          </svg>
-          View
-        </>
-      }
-    >
+    <div className={cn("flex flex-col gap-0.5 transition-opacity", pending && "opacity-70")}>
       <div role="group" aria-label="Show as">
         <p className={menuHeading}>Show as</p>
         <div className="mx-1.5 mb-1 grid grid-cols-3 rounded-full border border-line bg-surface-sunken/60 p-0.5">
@@ -229,7 +207,8 @@ export function LibraryViewMenu({
           </button>
         </div>
       )}
-    </Popover>
+      {note && <p className="px-3 pt-1 pb-2 text-sm text-ink-muted">{note}</p>}
+    </div>
   );
 }
 

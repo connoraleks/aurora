@@ -42,12 +42,12 @@ export type WhatsNewRelease = {
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-22c",
-    // Library: Filter, View and +.
+    // Library: the shelf's name, search and one options button.
     liveAt: "2026-12-23T03:00:00Z",
     items: [
       {
-        title: "A tidier Library",
-        how: "Filter picks which books you see, and View picks how they look: covers, spines or a list, how they're grouped and sorted, and your bookcase's look. Rename, reorder or delete a shelf from the three dots by its name.",
+        title: "A simpler Library",
+        how: "Tap All books at the top to switch shelves, make a new one or put them in order. The button with the sliders holds everything else: which books show, how they're grouped and sorted, covers, spines or a list, and your bookcase's look.",
         icon: "list",
         action: { label: "Open Library", to: "library" },
       },

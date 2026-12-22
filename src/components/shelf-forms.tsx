@@ -9,7 +9,7 @@ import { Input, Textarea } from "@/components/ui/field";
  * "New shelf" as a small disclosure. On a book page pass entryId and bookId and the book goes
  * straight onto the new shelf.
  */
-export function NewShelfForm({ entryId, bookId, compact = false }: { entryId?: string; bookId?: string; compact?: boolean }) {
+export function NewShelfForm({ entryId, bookId }: { entryId?: string; bookId?: string }) {
   const [state, action, pending] = useActionState<ShelfFormState, FormData>(createShelfAction, {});
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -17,13 +17,7 @@ export function NewShelfForm({ entryId, bookId, compact = false }: { entryId?: s
   }, [state]);
   return (
     <details className="group shrink-0">
-      <summary
-        className={
-          compact
-            ? "flex h-9 cursor-pointer list-none items-center rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-sunken"
-            : "glass inline-flex h-8 cursor-pointer list-none items-center rounded-full border border-dashed border-line-strong px-3.5 text-sm font-medium text-ink-muted hover:text-ink"
-        }
-      >
+      <summary className="flex h-9 cursor-pointer list-none items-center rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-sunken">
         + New shelf
       </summary>
       <form ref={form} action={action} className="mt-2 flex w-64 max-w-full flex-col gap-2">
@@ -44,7 +38,34 @@ export function NewShelfForm({ entryId, bookId, compact = false }: { entryId?: s
   );
 }
 
-/** Your shelf's name and description, in the dialog its three-dot menu opens. */
+/** A new shelf's name, in the dialog the Library's shelf menu opens. */
+export function MakeShelfForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) {
+  const [state, action, pending] = useActionState<ShelfFormState, FormData>(async (previous, data) => {
+    const next = await createShelfAction(previous, data);
+    if (next.ok) onSaved();
+    return next;
+  }, {});
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <Input name="name" placeholder="Favorites, Cozy fantasy…" maxLength={60} required aria-label="Shelf name" data-autofocus className="h-10" />
+      {state.error && (
+        <p role="alert" className="text-sm text-danger">
+          {state.error}
+        </p>
+      )}
+      <div className="mt-2 flex justify-end gap-2">
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending ? "Making…" : "Make shelf"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Your shelf's name and description, in the dialog the Library's shelf menu opens. */
 export function RenameShelfForm({
   shelfId,
   name,

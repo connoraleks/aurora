@@ -8,7 +8,6 @@ import {
   reorderLibraryAction,
   reorderReadShelfAction,
   reorderShelfBooksAction,
-  reorderShelvesAction,
   reorderStackAction,
   stackBooksAction,
   toggleShelfBookAction,
@@ -20,11 +19,11 @@ import { useDialogFocus } from "./ui/use-dialog-focus";
 
 /**
  * Drag and drop and select mode for your own Library on the website, matching the iPhone
- * app (ios/Aurora/Shelf/BookDrag.swift, BookMenu.swift): drag a cover onto a shelf pill
- * or onto another section (Want to read, Read in 2024, Read, date unknown…) to move it there;
+ * app (ios/Aurora/Shelf/BookDrag.swift, BookMenu.swift): drag a cover onto a shelf
+ * (they line up along the bottom while you drag) or onto another section (Want to read, Read in 2024, Read, date unknown…) to move it there;
  * in My order, drop a cover on another in the same section (or on a custom shelf)
  * on another to move it there; drop it on the center of a cover with the same status (Read
- * books of any year) to stack them; drag shelf pills to arrange them; Select to act on several.
+ * books of any year) to stack them; Select books to act on several.
  */
 
 export interface DragBook {
@@ -160,74 +159,53 @@ export function LibraryProvider({
           </p>
         )}
         {selecting && <SelectionBar shelves={shelves} />}
+        {dragging && !selecting && shelves.length > 0 && <ShelfTray shelves={shelves} />}
       </div>
     </Ctx.Provider>
   );
 }
 
-/** A shelf pill that takes a dragged book, and can itself be dragged to arrange shelves. */
-export function ShelfPillTarget({
-  shelfId,
-  name,
-  shelfIds,
-  children,
-}: {
-  shelfId: string;
-  name: string;
-  /** Every shelf in order, for rearranging. */
-  shelfIds: string[];
-  children: React.ReactNode;
-}) {
-  const lib = useLibrary();
+/** While a book is dragged: your shelves along the bottom of the window, each taking the book. */
+function ShelfTray({ shelves }: { shelves: { id: string; name: string }[] }) {
+  return (
+    <div className="glass pointer-events-auto flex max-w-xl flex-wrap items-center justify-center gap-2 rounded-3xl bg-surface-raised p-2.5 shadow-xl">
+      <span className="px-1.5 text-sm text-ink-muted">Add to</span>
+      {shelves.map((s) => (
+        <ShelfDrop key={s.id} shelf={s} />
+      ))}
+    </div>
+  );
+}
+
+function ShelfDrop({ shelf }: { shelf: { id: string; name: string } }) {
+  const lib = useLibrary()!;
   const [over, setOver] = useState(false);
   const [, start] = useTransition();
-  if (!lib) return <>{children}</>;
   return (
     <span
+      data-shelf-drop={shelf.id}
       className={cn(
-        "inline-flex shrink-0 rounded-full transition",
-        lib.dragging && "ring-1 ring-accent/60 ring-dashed",
-        over && "scale-105 ring-2 ring-accent",
+        "inline-flex h-10 max-w-52 items-center rounded-full border px-3.5 text-sm font-medium transition",
+        over ? "scale-105 border-transparent bg-primary text-primary-ink" : "border-line-strong text-ink",
       )}
-      draggable={!lib.selecting}
-      onDragStart={(e) => {
-        e.dataTransfer.setData("application/x-aurora-shelf", shelfId);
-        e.dataTransfer.effectAllowed = "move";
-      }}
       onDragOver={(e) => {
-        const types = e.dataTransfer.types;
-        if (types.includes(MIME) || types.includes("application/x-aurora-shelf")) {
-          e.preventDefault();
-          setOver(true);
-        }
+        if (!e.dataTransfer.types.includes(MIME)) return;
+        e.preventDefault();
+        setOver(true);
       }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => {
         e.preventDefault();
-        setOver(false);
-        const movedShelf = e.dataTransfer.getData("application/x-aurora-shelf");
-        if (movedShelf) {
-          if (movedShelf === shelfId) return;
-          const next = shelfIds.filter((id) => id !== movedShelf);
-          const from = shelfIds.indexOf(movedShelf);
-          const to = next.indexOf(shelfId);
-          next.splice(from < shelfIds.indexOf(shelfId) ? to + 1 : to, 0, movedShelf);
-          start(async () => {
-            const { ok } = await reorderShelvesAction(form({ shelfIds: JSON.stringify(next) }));
-            lib.toast(ok ? "Shelves rearranged" : "Couldn't save that order. Try again.");
-          });
-          return;
-        }
         const book = readDrag(e);
         lib.setDragging(null);
         if (!book) return;
         start(async () => {
-          await toggleShelfBookAction(form({ shelfId, entryId: book.entryId, bookId: book.bookId, on: "true" }));
-          lib.toast(`Added to ${name}`);
+          await toggleShelfBookAction(form({ shelfId: shelf.id, entryId: book.entryId, bookId: book.bookId, on: "true" }));
+          lib.toast(`Added to ${shelf.name}`);
         });
       }}
     >
-      {children}
+      <span className="pointer-events-none truncate">{shelf.name}</span>
     </span>
   );
 }
@@ -441,7 +419,7 @@ export function StackDropTarget({
   );
 }
 
-/** While picking books (View › Select books): what to do with them, and Done. */
+/** While picking books (options › View › Select books): what to do with them, and Done. */
 function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) {
   const lib = useLibrary()!;
   const [pending, start] = useTransition();

@@ -931,58 +931,7 @@ private struct BookcaseRow<Item: BookcaseItem>: View {
     }
 }
 
-/// "All books" plus each custom shelf, as a row of pills.
-struct ShelfChips: View {
-    let total: Int
-    let collections: [ShelfCollection]
-    /// Entry ids that exist, so counts skip books since removed.
-    let present: Set<UUID>
-    @Binding var selected: UUID?
-    var onNew: (() -> Void)?
-    /// Your own Library: shelf pills take dragged books.
-    var acceptsDrops = false
-    /// "All comics" while only comics are showing.
-    var allLabel = "All books"
-    /// The page's side margin, when the row should run to the screen edge (Library).
-    var bleed: CGFloat = 0
-
-    var body: some View {
-        PageRow(inset: bleed) {
-            HStack(spacing: 8) {
-                chip(allLabel, count: total, on: selected == nil) { selected = nil }
-                ForEach(collections) { c in
-                    if acceptsDrops {
-                        chip(c.name, count: c.entryIds.filter(present.contains).count, on: selected == c.id) { selected = c.id }
-                            .modifier(ShelfDropTarget(collection: c))
-                    } else {
-                        chip(c.name, count: c.entryIds.filter(present.contains).count, on: selected == c.id) { selected = c.id }
-                    }
-                }
-                if let onNew {
-                    Button(action: onNew) { Label("New shelf", systemImage: "plus") }
-                        .buttonStyle(.smallPill)
-                }
-            }
-            .padding(.vertical, 2)
-            // Filter pills, like the segmented control above them, stop growing at the first
-            // accessibility size: at AX5 one pill ("All books 15") filled the screen.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        }
-    }
-
-    private func chip(_ title: String, count: Int, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Text(title)
-                Text("\(count)").opacity(0.6).monospacedDigit()
-            }
-        }
-        .buttonStyle(.smallPill(selected: on))
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
-
-/// Drag the reader's shelves into the order their pills show in (Library and profile).
+/// Drag the reader's shelves into the order they're listed in (Library and profile).
 struct ArrangeShelvesSheet: View {
     let collections: [ShelfCollection]
     let save: ([UUID]) async throws -> Void
