@@ -411,7 +411,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                             .accessibilityHint("Opens the book to add it")
                     }
                     .buttonStyle(.plain)
-                    .keepsakeNeighbor(piece.tile, on: target)
+                    .keepsakeFrame(piece.tile, on: target)
                 ))
             case .keepsake(let keepsake, let last):
                 // Between two books a keepsake has a width of its own. After the last one it squeezes
@@ -425,7 +425,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                         .contentShape(ReachRight())
                         .keepsakeTap(keepsake, movable: keepsakeActions != nil, onTap: selection == nil ? { inspecting = keepsake } : nil)
                         .keepsakeDrag(keepsake, carry: keepsakeSource)
-                        .keepsakeNeighbor(piece.tile, on: target)
+                        .keepsakeFrame(piece.tile, on: target)
                 ))
             }
         }
@@ -454,12 +454,12 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 NavigationLink(value: BookRoute(bookId: book.id)) { MissingSeriesTile(book: book) }
                     .buttonStyle(.plain)
                     .shelfTile()
-                    .keepsakeNeighbor(tile.tile, on: target)
+                    .keepsakeFrame(tile.tile, on: target)
             case .keepsake(let keepsake, _):
                 KeepsakeTile(keepsake: keepsake, index: index, firstKeepsake: standing.count - last.count, all: last, plain: material == nil,
                              onTap: selection == nil ? { inspecting = keepsake } : nil, movable: keepsakeActions != nil)
                     .keepsakeDrag(keepsake, carry: keepsakeSource)
-                    .keepsakeNeighbor(tile.tile, on: target)
+                    .keepsakeFrame(tile.tile, on: target)
             }
         }
         CoverGrid(minimum: coverMin, maximum: coverMax, eager: eager, board: material) { tiles }
@@ -598,7 +598,7 @@ private struct BookDropTarget: ViewModifier {
     @State private var intent: BookDropIntent?
 
     func body(content: Content) -> some View {
-        if enabled || keepsakes != nil {
+        if enabled {
             content
                 .keepsakeFrame(tile, on: keepsakes)
                 .background {
@@ -624,8 +624,8 @@ private struct BookDropTarget: ViewModifier {
                 }
                 .scaleEffect(intent == .stack ? 1.08 : 1)
                 .animation(.snappy(duration: 0.18), value: intent)
-                .onDrop(of: (enabled ? [.url] : []) + (keepsakes != nil ? [.auroraKeepsake] : []), delegate: BookDropDelegate(
-                    takesBooks: enabled, tile: tile, width: size.width, keepsakes: keepsakes,
+                .onDrop(of: [.url] + (keepsakes != nil ? [.auroraKeepsake] : []), delegate: BookDropDelegate(
+                    tile: tile, width: size.width, keepsakes: keepsakes,
                     intentAt: { point in
                         guard size.width > 0, size.height > 0 else { return .after }
                         return .at(x: point.x / size.width, y: point.y / size.height, vertical: vertical, canStack: canStack)
@@ -637,7 +637,7 @@ private struct BookDropTarget: ViewModifier {
                     drop: drop
                 ))
         } else {
-            content
+            content.keepsakeFrame(tile, on: keepsakes)
         }
     }
 
@@ -650,7 +650,6 @@ private struct BookDropTarget: ViewModifier {
 }
 
 private struct BookDropDelegate: DropDelegate {
-    let takesBooks: Bool
     let tile: ShelfLook.Tile
     let width: CGFloat
     let keepsakes: KeepsakeTarget?
@@ -660,7 +659,7 @@ private struct BookDropDelegate: DropDelegate {
 
     private func keepsake(_ info: DropInfo) -> KeepsakeTarget? { keepsakes.flatMap { $0.carries(info) ? $0 : nil } }
 
-    func validateDrop(info: DropInfo) -> Bool { keepsake(info) != nil || (takesBooks && info.hasItemsConforming(to: [.url])) }
+    func validateDrop(info: DropInfo) -> Bool { keepsake(info) != nil || info.hasItemsConforming(to: [.url]) }
     func dropEntered(info: DropInfo) { hover(info) }
     func dropUpdated(info: DropInfo) -> DropProposal? {
         hover(info)
@@ -701,14 +700,14 @@ private struct StackDropTarget: ViewModifier {
 
     func body(content: Content) -> some View {
         let keepsakes = tile == nil ? nil : self.keepsakes
-        if enabled || keepsakes != nil {
+        if enabled {
             content
                 .keepsakeFrame(tile ?? .book(""), on: keepsakes)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
                 .scaleEffect(targeted ? 1.08 : 1)
                 .animation(.snappy(duration: 0.18), value: targeted)
-                .onDrop(of: (enabled ? [.url] : []) + (keepsakes != nil ? [.auroraKeepsake] : []), delegate: BookDropDelegate(
-                    takesBooks: enabled, tile: tile ?? .book(""), width: width, keepsakes: keepsakes,
+                .onDrop(of: [.url] + (keepsakes != nil ? [.auroraKeepsake] : []), delegate: BookDropDelegate(
+                    tile: tile ?? .book(""), width: width, keepsakes: keepsakes,
                     intentAt: { _ in .stack },
                     show: { intent in
                         let on = intent != nil
@@ -719,7 +718,7 @@ private struct StackDropTarget: ViewModifier {
                     drop: { urls, _ in _ = drop(urls) }
                 ))
         } else {
-            content
+            content.keepsakeFrame(tile ?? .book(""), on: keepsakes)
         }
     }
 }

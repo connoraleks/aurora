@@ -8,8 +8,9 @@ import UniformTypeIdentifiers
 // `ShelfLook.placing`.
 //
 // A keepsake has a type of its own, not a link like a book's, so nothing outside the bookcase
-// takes it. The drop areas inside a shelf (a cover, a stack) sit in front of the shelf's own,
-// so each of them passes a keepsake on to the shelf's KeepsakeTarget.
+// takes it. The shelf is the drop area (SectionDropTarget in BookDrag.swift). A cover or stack
+// that takes books has one of its own in front of it, which hides the shelf's, so it hands a
+// keepsake on to the shelf's KeepsakeTarget. Every other tile leaves drops to the shelf.
 
 extension UTType {
     /// A keepsake being dragged (declared in Info.plist).
@@ -133,7 +134,8 @@ extension View {
             } preview: {
                 KeepsakeView(keepsake: keepsake, decorative: true)
                     .frame(width: 76, height: 76 * max(keepsake.height, 0.6))
-                    .padding(8)
+                    // Only the drawing is lifted, not the square around it.
+                    .contentShape(.dragPreview, KeepsakeOutline(keepsake: keepsake))
             }
         } else {
             self
@@ -152,43 +154,6 @@ extension View {
             self
         }
     }
-
-    /// A tile that takes nothing but keepsakes: another keepsake, or an empty series slot.
-    func keepsakeNeighbor(_ tile: ShelfLook.Tile, on target: KeepsakeTarget?) -> some View {
-        modifier(KeepsakeNeighbor(tile: tile, target: target))
-    }
-}
-
-private struct KeepsakeNeighbor: ViewModifier {
-    let tile: ShelfLook.Tile
-    let target: KeepsakeTarget?
-    @State private var width: CGFloat = 0
-
-    func body(content: Content) -> some View {
-        if let target {
-            content
-                .keepsakeFrame(tile, on: target)
-                .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
-                .onDrop(of: [.auroraKeepsake], delegate: KeepsakeDropDelegate(target: target, tile: tile, width: width))
-        } else {
-            content
-        }
-    }
-}
-
-private struct KeepsakeDropDelegate: DropDelegate {
-    let target: KeepsakeTarget
-    let tile: ShelfLook.Tile
-    let width: CGFloat
-
-    func validateDrop(info: DropInfo) -> Bool { target.carries(info) }
-    func dropEntered(info: DropInfo) { target.hover(info, over: tile, width: width) }
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        target.hover(info, over: tile, width: width)
-        return DropProposal(operation: .move)
-    }
-    func dropExited(info: DropInfo) { target.leave(tile) }
-    func performDrop(info: DropInfo) -> Bool { target.drop(info, over: tile, width: width) }
 }
 
 /// A touch area at least 44 points wide that grows to the right, for a keepsake squeezed
@@ -196,5 +161,24 @@ private struct KeepsakeDropDelegate: DropDelegate {
 struct ReachRight: Shape {
     func path(in rect: CGRect) -> Path {
         Path(CGRect(x: rect.minX, y: rect.minY, width: max(rect.width, 44), height: rect.height))
+    }
+}
+
+/// A keepsake's drawing as one shape, placed as KeepsakeView draws it.
+private struct KeepsakeOutline: Shape {
+    let keepsake: Keepsake
+
+    func path(in rect: CGRect) -> Path {
+        let boxWidth = CGFloat(KeepsakeArt.boxWidth), boxHeight = CGFloat(KeepsakeArt.boxHeight)
+        let scale = min(rect.width / boxWidth, rect.height / boxHeight)
+        let move = CGAffineTransform(translationX: rect.midX - boxWidth * scale / 2, y: rect.maxY - boxHeight * scale)
+            .scaledBy(x: scale, y: scale)
+        return keepsake.art.reduce(Path()) { shape, layer in
+            var path = KeepsakeView.path(layer.d)
+            if layer.stroke != nil {
+                path = path.strokedPath(StrokeStyle(lineWidth: CGFloat(layer.width ?? 1), lineCap: .round, lineJoin: .round))
+            }
+            return shape.union(path.applying(move))
+        }
     }
 }

@@ -156,7 +156,8 @@ private struct BookDragWatcher: DropDelegate {
     func dropEntered(info: DropInfo) { actions.keepDragging() }
     func dropUpdated(info: DropInfo) -> DropProposal? {
         actions.keepDragging()
-        return DropProposal(operation: .cancel)
+        // Not .cancel: iOS then never says the book was let go, and the pills stay lit.
+        return DropProposal(operation: .move)
     }
     func dropExited(info: DropInfo) { actions.endDragSoon() }
     func performDrop(info: DropInfo) -> Bool {
@@ -238,8 +239,12 @@ struct SectionDropTarget: ViewModifier {
                 }
                 .padding(-8)
                 .animation(.snappy(duration: 0.18), value: outlined)
-                .onDrop(of: (books != nil ? [.url] : []) + (keepsakes != nil ? [.auroraKeepsake] : []),
-                        delegate: SectionDropDelegate(id: id, title: title, books: books, keepsakes: keepsakes, targeted: $targeted))
+                // The gaps between covers and the empty end of a row take drops too.
+                .contentShape(Rectangle())
+                // A drop area hides the ones behind it, the screen's BookDragWatcher included, so
+                // this one takes books even when the section doesn't want them, and passes that on.
+                .onDrop(of: (actions != nil ? [.url] : []) + (keepsakes != nil ? [.auroraKeepsake] : []),
+                        delegate: SectionDropDelegate(id: id, title: title, actions: actions, takesBooks: books != nil, keepsakes: keepsakes, targeted: $targeted))
         } else {
             content
         }
@@ -249,24 +254,32 @@ struct SectionDropTarget: ViewModifier {
 private struct SectionDropDelegate: DropDelegate {
     let id: String
     let title: String
-    let books: BookActions?
+    let actions: BookActions?
+    /// False when no book can be moved here (a series, or while selecting).
+    let takesBooks: Bool
     let keepsakes: KeepsakeTarget?
     @Binding var targeted: Bool
 
+    private var books: BookActions? { takesBooks ? actions : nil }
+
     private func keepsake(_ info: DropInfo) -> KeepsakeTarget? { keepsakes.flatMap { $0.carries(info) ? $0 : nil } }
 
-    func validateDrop(info: DropInfo) -> Bool { keepsake(info) != nil || (books != nil && info.hasItemsConforming(to: [.url])) }
+    func validateDrop(info: DropInfo) -> Bool { keepsake(info) != nil || (actions != nil && info.hasItemsConforming(to: [.url])) }
 
     func dropEntered(info: DropInfo) { hover(info) }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
         hover(info)
+        // Also where no book can be moved (see BookDragWatcher): letting go there moves nothing.
         return DropProposal(operation: .move)
     }
 
     private func hover(_ info: DropInfo) {
         if let keepsakes = keepsake(info) { return keepsakes.hover(info, over: nil) }
-        guard let books else { return }
+        guard let books else {
+            actions?.keepDragging()
+            return
+        }
         let wants = books.sectionWants(id)
         if wants && !targeted { UISelectionFeedbackGenerator().selectionChanged() }
         if wants != targeted { targeted = wants }
@@ -281,7 +294,10 @@ private struct SectionDropDelegate: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         targeted = false
         if let keepsakes = keepsake(info) { return keepsakes.drop(info, over: nil) }
-        guard let books, let provider = info.itemProviders(for: [.url]).first else { return false }
+        guard let books, let provider = info.itemProviders(for: [.url]).first else {
+            actions?.endDrag()
+            return false
+        }
         _ = provider.loadObject(ofClass: URL.self) { url, _ in
             Task { @MainActor in
                 if let url { _ = books.drop([url], onSection: id, title: title) } else { books.endDrag() }
