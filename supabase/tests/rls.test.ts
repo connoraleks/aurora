@@ -384,6 +384,25 @@ describe("shelves", () => {
   });
 });
 
+describe("cover palettes", () => {
+  it("are read by any signed-in reader and written only by the server", async () => {
+    const url = "https://covers.openlibrary.org/b/id/12345-L.jpg";
+    await db.admin("insert into public.cover_palettes (cover_url, base, accent, ink) values ($1, '#18285a', '#ebc83c', '#ebc83c')", [url]);
+    const seen = await db.as(outsider, (q) => q<{ base: string }>("select base from public.cover_palettes where cover_url = $1", [url]));
+    expect(seen).toEqual([{ base: "#18285a" }]);
+    await expectDenied(
+      db.as(member, (q) =>
+        q("insert into public.cover_palettes (cover_url, base, accent, ink) values ('https://example.com/x.jpg', '#000000', '#ffffff', '#ffffff')"),
+      ),
+    );
+    await expectDenied(db.as(member, (q) => q("update public.cover_palettes set base = '#000000'")));
+    await expectDenied(db.as(member, (q) => q("delete from public.cover_palettes")));
+    // Colors must be real colors, or none at all for a cover that couldn't be read.
+    await expectDenied(db.admin("insert into public.cover_palettes (cover_url, base, accent, ink) values ('https://a.example/b.jpg', 'red', '#000000', '#ffffff')"));
+    await db.admin("insert into public.cover_palettes (cover_url, failed) values ('https://a.example/gone.jpg', true)");
+  });
+});
+
 describe("meetings", () => {
   it("are created by admins and RSVP'd by members", async () => {
     await expectDenied(
@@ -438,7 +457,7 @@ describe("reports", () => {
 
 describe("signed-out access", () => {
   it("reads nothing from any table", async () => {
-    for (const table of ["clubs", "club_memberships", "books", "user_books", "comments", "meetings", "reports"]) {
+    for (const table of ["clubs", "club_memberships", "books", "user_books", "comments", "meetings", "reports", "cover_palettes"]) {
       const rows = await db.as(null, (q) => q(`select * from public.${table}`)).catch(() => []);
       expect(rows, table).toHaveLength(0);
     }

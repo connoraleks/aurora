@@ -101,6 +101,11 @@ struct PersonView: View {
         // Your own profile arranged by genre: books the catalog was never asked about get
         // looked up (as in your Library), then the shelves redraw.
         .task(id: page?.isMe == true && page?.bookcase.arrangeBy == .genre) { await findGenres() }
+        // Spines view: the website's colors for their covers.
+        .task(id: layout == .spines ? page?.person.id : nil) {
+            guard layout == .spines, let page else { return }
+            await SpineColors.shared.load(api: api, user: page.isMe ? nil : page.person.id)
+        }
         .refreshable { await load() }
         // Settings saved a change to your profile: show it now, not when Settings closes.
         .onReceive(NotificationCenter.default.publisher(for: .auroraProfileChanged)) { _ in

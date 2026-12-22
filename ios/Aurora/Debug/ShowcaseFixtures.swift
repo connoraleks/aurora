@@ -205,6 +205,7 @@ enum ShowcaseFixtures {
             entry(ePines, book: pines, status: "finished", format: "physical", percent: 100, pages: 296, rating: 8, finished: day(-9), started: day(-20), updated: 60 * 24 * 9),
             entry(eSalt, book: salt, status: "finished", format: "ebook", percent: 100, pages: 352, rating: 10, finished: day(-30), updated: 60 * 24 * 30),
         ] + extraEntries(Showcase.extraBooks)
+        if Showcase.spines { t["user_books"] = spineEntries() }
         t["profiles"] = people.map { p in
             var row = person(p.0)
             row["bio"] = p.0 == me ? "Mysteries on the train, fantasy before bed." : NSNull()
@@ -688,6 +689,7 @@ enum ShowcaseFixtures {
         case "/api/v1/stats": return stats()
         case "/api/v1/whats-new": return ["items": [Any]()]
         case "/api/v1/stacks": return ["names": [String: String]()]
+        case "/api/v1/spine-colors": return ["palettes": Showcase.spines ? spinePalettes() : [:], "pending": 0] as [String: Any]
         case "/api/v1/month-wrap": return monthWraps()
         case "/api/v1/books/search": return ["results": bookSearch(items.first { $0.name == "q" }?.value ?? "")]
         // Library > Discover with nothing to suggest, filtered or not. (Home's quick rows aren't answered.)
@@ -954,4 +956,91 @@ enum ShowcaseFixtures {
         return []
     }
 }
+// `-showcaseSpines`: the Library and profiles hold well-known books with their Open Library
+// covers, and the website's spine colors for them (the same sample as /design/spines on the
+// website, src/app/design/spines/sample.ts), for screenshots of the Spines view.
+extension ShowcaseFixtures {
+    /// (status, Open Library cover id, title, author, pages, genre, base, accent, ink)
+    static let spineSample: [(String, Int, String, String, Int, String, String, String, String)] = [
+        ("reading", 15258912, "The Butcher’s Masquerade", "Matt Dinniman", 720, "fantasy", "#040603", "#26f307", "#26f307"),
+        ("reading", 15248706, "Wizard and Glass", "Stephen King", 718, "fantasy", "#37200f", "#e5ca25", "#e5ca25"),
+        ("finished", 14641706, "Incidents Around the House", "Josh Malerman", 384, "thriller", "#151c26", "#c81322", "#f4ebdd"),
+        ("finished", 14373773, "In the Tall Grass", "Stephen King", 31, "horror", "#040402", "#bb202f", "#f4ebdd"),
+        ("finished", 8185003, "Red Rising", "Pierce Brown", 442, "fantasy", "#171313", "#ca3635", "#f4ebdd"),
+        ("finished", 15128767, "The Outsider", "Stephen King", 576, "thriller", "#151412", "#bfbfbf", "#bfbfbf"),
+        ("finished", 8093841, "Roadside Picnic", "Arkady Strugatsky", 170, "science-fiction", "#819986", "#0a0d0e", "#0a0d0e"),
+        ("finished", 400387, "The Waste Lands", "Stephen King", 566, "fantasy", "#0b0b0e", "#951f31", "#f4ebdd"),
+        ("finished", 15225419, "Animal Farm", "George Orwell", 128, "politics", "#382726", "#a38b66", "#f4ebdd"),
+        ("finished", 13012357, "A Short Stay in Hell", "Steven L. Peck", 104, "fantasy", "#ae9b84", "#4e4139", "#1b1a1f"),
+        ("finished", 10138259, "The Ballad of Black Tom", "Victor D. LaValle", 154, "fantasy", "#221925", "#a09192", "#a09192"),
+        ("finished", 12588892, "The Time Machine", "H. G. Wells", 120, "science-fiction", "#3498ac", "#213639", "#1b1a1f"),
+        ("finished", 15142854, "Dungeon Crawler Carl", "Matt Dinniman", 465, "fantasy", "#040202", "#f9c334", "#f9c334"),
+        ("finished", 15258910, "The Dungeon Anarchist’s Cookbook", "Matt Dinniman", 544, "fantasy", "#1c100e", "#e1ca10", "#e1ca10"),
+        ("finished", 15255001, "Carl’s Doomsday Scenario", "Matt Dinniman", 384, "fantasy", "#14070b", "#fe01dc", "#fe01dc"),
+        ("finished", 15258911, "The Gate of the Feral Gods", "Matt Dinniman", 600, "fantasy", "#010101", "#f1f703", "#f1f703"),
+        ("finished", 369137, "The Fall of Hyperion", "Dan Simmons", 561, "science-fiction", "#110f0f", "#c78f1f", "#c78f1f"),
+        ("finished", 369091, "Hyperion", "Dan Simmons", 489, "science-fiction", "#281c16", "#e7bb99", "#e7bb99"),
+        ("finished", 14849629, "There Is No Antimemetics Division", "qntm", 272, "dystopian", "#3b2e25", "#b59e60", "#b59e60"),
+        ("finished", 12900600, "Annihilation", "Jeff Vandermeer", 195, "thriller", "#fbeec9", "#0d0908", "#0d0908"),
+        ("finished", 10226290, "Piranesi", "Susanna Clarke", 272, "fantasy", "#010206", "#865026", "#f4ebdd"),
+        ("finished", 10327331, "The Fisherman", "John Langan", 304, "horror", "#222323", "#baa881", "#baa881"),
+        ("finished", 8546991, "Doctor Sleep", "Stephen King", 560, "horror", "#261313", "#b9a19f", "#b9a19f"),
+        ("finished", 14432997, "The Drawing of the Three", "Stephen King", 455, "fantasy", "#25181d", "#e9dee0", "#e9dee0"),
+        ("finished", 9037571, "'Salem’s Lot", "Stephen King", 509, "horror", "#090a0c", "#86948e", "#86948e"),
+        ("finished", 14432996, "The Gunslinger", "Stephen King", 255, "fantasy", "#39190e", "#d57f2b", "#d57f2b"),
+        ("finished", 15122390, "The Hitchhiker's Guide to the Galaxy", "Douglas Adams", 216, "humor", "#251b47", "#c9dade", "#c9dade"),
+        ("finished", 14654084, "The 5th Wave", "Rick Yancey", 457, "dystopian", "#0b0505", "#ecdb79", "#ecdb79"),
+        ("finished", 15090298, "The Lightning Thief", "Rick Riordan", 377, "fantasy", "#212a21", "#b8cdae", "#b8cdae"),
+        ("finished", 15279181, "1984", "George Orwell", 368, "dystopian", "#ce0101", "#e5b9b3", "#f4ebdd"),
+        ("finished", 15153357, "To Kill a Mockingbird", "Harper Lee", 323, "classics", "#1f0e0f", "#676e5d", "#f4ebdd"),
+        ("finished", 8292369, "11/22/63", "Stephen King", 849, "fantasy", "#c7b38e", "#cf292d", "#1b1a1f"),
+        ("finished", 15255797, "The Stand", "Stephen King", 1153, "horror", "#3a342c", "#bf9c52", "#bf9c52"),
+        ("finished", 14652285, "It", "Stephen King", 1184, "horror", "#e1e1dc", "#82130b", "#82130b"),
+        ("finished", 12455001, "Project Hail Mary", "Andy Weir", 496, "science-fiction", "#030302", "#cfb545", "#cfb545"),
+        ("finished", 9261044, "The Hobbit", "J.R.R. Tolkien", 310, "fantasy", "#8f8370", "#f6eddb", "#1b1a1f"),
+        ("finished", 8747497, "The Dark Forest", "Liu Cixin", 513, "science-fiction", "#201a1f", "#cf9014", "#cf9014"),
+        ("finished", 15282926, "The Three-Body Problem", "Liu Cixin", 472, "science-fiction", "#1d3e7b", "#92b143", "#f4ebdd"),
+        ("finished", 10246599, "Death's End", "Cixin Liu", 726, "science-fiction", "#180e0f", "#a2d6de", "#a2d6de"),
+        ("finished", 14817043, "The Shining", "Stephen King", 497, "horror", "#406f66", "#fafae7", "#f4ebdd"),
+        ("finished", 14811162, "The Great Gatsby", "F. Scott Fitzgerald", 180, "classics", "#2e4b7f", "#e5b670", "#e5b670"),
+        ("finished", 10654711, "Of Mice and Men", "John Steinbeck", 107, "literary-fiction", "#f1e6c7", "#3d3c3a", "#3d3c3a"),
+        ("want_to_read", 8152006, "Fahrenheit 451", "Ray Bradbury", 249, "science-fiction", "#614541", "#eac32d", "#eac32d"),
+        ("want_to_read", 228503, "House of Leaves", "Mark Z. Danielewski", 736, "thriller", "#2e2f34", "#3c3d3c", "#f4ebdd"),
+        ("want_to_read", 8478857, "All Systems Red", "Martha Wells", 158, "science-fiction", "#373f3b", "#b6bbb4", "#b6bbb4"),
+        ("want_to_read", 15283052, "Neuromancer", "William Gibson", 317, "science-fiction", "#02ea02", "#b5b8b6", "#1b1a1f"),
+        ("want_to_read", 15351550, "Golden Son", "Pierce Brown", 464, "science-fiction", "#020202", "#c09849", "#c09849"),
+        ("want_to_read", 15287739, "Morning Star", "Pierce Brown", 672, "science-fiction", "#01000e", "#91b6bc", "#91b6bc"),
+        ("want_to_read", 7436634, "Dark Matter", "Blake Crouch", 342, "thriller", "#fb4044", "#1d2323", "#1b1a1f"),
+        ("want_to_read", 14818006, "A Game of Thrones", "George R. R. Martin", 801, "fantasy", "#065882", "#a2b7bf", "#f4ebdd"),
+        ("want_to_read", 12836959, "Foundation", "Isaac Asimov", 244, "science-fiction", "#0b0504", "#8f7b73", "#8f7b73"),
+        ("want_to_read", 14641755, "The Martian", "Andy Weir", 369, "science-fiction", "#fc9750", "#2e0607", "#2e0607"),
+    ]
+
+    static func spineCover(_ id: Int) -> String { "https://covers.openlibrary.org/b/id/\(id)-L.jpg" }
+
+    static func spineEntries() -> [[String: Any]] {
+        spineSample.enumerated().map { i, b in
+            let bookId = s(id(30_000 + i))
+            let finished = b.0 == "finished" ? day(-(20 + i * 23)) as Any : NSNull()
+            let book: [String: Any] = [
+                "id": bookId, "title": b.2, "authors": [b.3], "cover_url": spineCover(b.1), "isbn13": NSNull(), "subtitle": NSNull(),
+                "series_name": NSNull(), "series_position": NSNull(), "series_count": NSNull(), "hardcover_series_id": NSNull(),
+                "comic_kind": NSNull(), "page_count": b.4, "subjects": [b.5], "subjects_checked_at": NSNull(),
+            ]
+            return [
+                "id": s(id(40_000 + i)), "user_id": s(me), "book_id": bookId, "status": b.0, "format": "physical",
+                "progress_percent": b.0 == "reading" ? Double(20 + (i * 37) % 60) : b.0 == "finished" ? 100.0 : 0.0,
+                "total_pages": b.4, "total_seconds": NSNull(), "rating": b.0 == "finished" ? (6 + i % 5) as Any : NSNull(),
+                "review": NSNull(), "review_has_spoilers": false, "moods": [String](), "pace": NSNull(), "finished_on": finished,
+                "spoiler_shield": true, "updated_at": ago(minutes: Double(i) * 600), "cover_url": NSNull(), "own_series_name": NSNull(),
+                "own_series_position": NSNull(), "book": book, "started_on": NSNull(), "stack_id": NSNull(),
+            ] as [String: Any]
+        }
+    }
+
+    static func spinePalettes() -> [String: [String: String]] {
+        Dictionary(uniqueKeysWithValues: spineSample.map { (spineCover($0.1), ["base": $0.6, "accent": $0.7, "ink": $0.8]) })
+    }
+}
+
 #endif

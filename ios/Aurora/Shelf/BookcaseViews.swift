@@ -53,6 +53,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// thumbnails in one corner.
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var coverMin: CGFloat { sizeClass == .regular ? 124 : 92 }
+    private var spineShelf: CGFloat { Spines.shelfHeight(regular: sizeClass == .regular) }
+    private var spineColors = SpineColors.shared
     private var coverMax: CGFloat { sizeClass == .regular ? 180 : 150 }
 
     var body: some View {
@@ -77,7 +79,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 } else if items(section).isEmpty && section.missing.isEmpty {
                     // Every book of this section sits in a stack shown in another one.
                     EmptyView()
-                } else if layout == .covers {
+                } else if layout == .spines && section.id != BookcaseLayout.faceOutSection {
+                    // Spines view: every section but Reading now stands spine-out.
+                    SpineShelf(shelf: spineShelf, board: shelfLook.shelf.material, pieces: spinePieces(section))
+                } else if layout != .list {
                     coverGrid(section, numbered: section.summary != nil)
                         // The shelf the covers stand on: a line, unless each row has its board.
                         .padding(.bottom, 6)
@@ -244,6 +249,69 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 NavigationLink(value: SeriesStackRoute(key: key)) { label() }.buttonStyle(.plain)
             }
         }
+    }
+
+    /// A section's books as spines, with its stacks, empty series slots and keepsakes.
+    private func spinePieces(_ section: Bookcase.Section<Item>) -> [SpinePiece] {
+        let shelf = spineShelf
+        func layoutOf(_ item: Item) -> Spines.Layout {
+            Spines.layout(title: item.bookcaseTitle, author: item.bookcaseAuthors.first,
+                          pages: Spines.pages(item.bookcasePages, nil), genre: item.bookcaseGenre)
+        }
+        var pieces: [SpinePiece] = items(section).map { tile in
+            switch tile {
+            case .book(let item):
+                let layout = layoutOf(item)
+                let number = section.summary != nil ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil
+                let label = [
+                    "\(number.map { "#\(seriesNumber($0)) " } ?? "")\(item.bookcaseTitle)\(item.bookcaseAuthors.first.map { " by \($0)" } ?? "")",
+                    item.rating.map { "rated \(Double($0) / 2) of 5" },
+                ].compactMap { $0 }.joined(separator: ", ")
+                return SpinePiece(id: item.id.uuidString, width: shelf * layout.width, content: AnyView(
+                    bookLink(item, in: section) {
+                        SpineView(layout: layout, palette: spineColors.palette(for: item), shelf: shelf)
+                            .contentShape(Rectangle())
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(label)
+                    }
+                ))
+            case .stack(let ref, let name, let entries):
+                let shown = Array(entries.prefix(12))
+                let layouts = shown.map(layoutOf)
+                let width = layouts.reduce(0) { $0 + shelf * $1.width } + CGFloat(max(0, shown.count - 1))
+                return SpinePiece(id: "stack-\(tile.id)", width: width, content: AnyView(
+                    stackLink(ref) {
+                        HStack(alignment: .bottom, spacing: 1) {
+                            ForEach(shown.indices, id: \.self) { i in
+                                SpineView(layout: layouts[i], palette: spineColors.palette(for: shown[i]), shelf: shelf)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(name), stack of \(Bookcase.countLabel(entries.count))")
+                    }
+                ))
+            }
+        }
+        for book in section.missing {
+            let layout = Spines.layout(title: book.title, author: nil, pages: Spines.defaultPages, genre: nil)
+            pieces.append(SpinePiece(id: "missing-\(book.id)", width: shelf * max(layout.width, 0.16), content: AnyView(
+                NavigationLink(value: BookRoute(bookId: book.id)) {
+                    MissingSpineView(title: book.title, layout: layout, shelf: shelf)
+                        .contentShape(Rectangle())
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(book.position.map { "#\(seriesNumber($0)) " } ?? "")\(book.title), not in your library")
+                        .accessibilityHint("Opens the book to add it")
+                }
+                .buttonStyle(.plain)
+            )))
+        }
+        for keepsake in standingKeepsakes(in: section) {
+            pieces.append(SpinePiece(id: "keepsake-\(keepsake.rawValue)", width: shelf * 0.5, content: AnyView(
+                KeepsakeView(keepsake: keepsake).frame(width: shelf * 0.5, height: shelf * 0.75)
+            )))
+        }
+        return pieces
     }
 
     @ViewBuilder
@@ -883,6 +951,7 @@ struct BookcaseOptionsMenu: View {
             if let tag { TagFilterPicker(tag: tag, tags: tags).pickerStyle(.menu) }
             Picker("Show as", selection: $layout) {
                 Label("Covers", systemImage: "square.grid.3x2").tag(BookcaseLayout.covers)
+                Label("Spines", systemImage: "books.vertical").tag(BookcaseLayout.spines)
                 Label("List", systemImage: "list.bullet").tag(BookcaseLayout.list)
             }
             if showsSort {
@@ -977,6 +1046,7 @@ struct LibraryOptionsMenu: View {
             }
             Picker("Show as", selection: $layout) {
                 Label("Covers", systemImage: "square.grid.3x2").tag(BookcaseLayout.covers)
+                Label("Spines", systemImage: "books.vertical").tag(BookcaseLayout.spines)
                 Label("List", systemImage: "list.bullet").tag(BookcaseLayout.list)
             }
             .pickerStyle(.inline)

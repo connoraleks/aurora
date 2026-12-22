@@ -45,11 +45,12 @@ import {
   type BookcaseSort,
   type BookcaseStatus,
   type BookcaseView,
+  FACE_OUT_SECTION,
 } from "@/domain/bookcase";
 import { ARRANGE_LABELS, arrangedSections, NO_GENRE_KEY, type LibraryArrangement } from "@/domain/arrangement";
 import { GenreCatchUp } from "@/components/genre-catch-up";
 import { ProfileArrangeMenu } from "@/components/profile-arrange-menu";
-import { needsGenreLookup } from "@/domain/genres";
+import { genreOf, needsGenreLookup } from "@/domain/genres";
 import { pinChoices, pinSections, type ProfileBookcase } from "@/domain/profile-bookcase";
 import type { TagCount } from "@/domain/book-tags";
 import { keepsakeSpots, keepsakeStand, type ShelfLook } from "@/domain/shelf-look";
@@ -58,6 +59,8 @@ import type { FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { KeepsakeTile, ShelfPlank, shelfVars } from "./shelf-look";
+import { MissingSpine, SpineFace, SpineLink, SpineShelf } from "./spine-shelf";
+import { spineLayout, spinePages, type SpinePalette } from "@/domain/spines";
 
 type Entry = ShelfEntry & { book: BookRow };
 
@@ -95,6 +98,7 @@ export function Bookcase({
   profileSettings,
   seriesKey = null,
   shelfLook,
+  palettes,
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -146,6 +150,8 @@ export function Bookcase({
   seriesKey?: string | null;
   /** The owner's shelf style and keepsakes: the covers stand on boards, with keepsakes among them. */
   shelfLook?: ShelfLook;
+  /** Spines view: each cover's spine colors by cover address (src/lib/spine-colors.ts). */
+  palettes?: Record<string, SpinePalette>;
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
@@ -196,7 +202,7 @@ export function Bookcase({
     `${base}?series=${encodeURIComponent(key)}${kind ? `&type=${kind}` : ""}${view !== "covers" ? `&view=${view}` : ""}`;
   const tileHref = (stack: { id: string; series?: string }) => (stack.series ? seriesHref(stack.series) : stackHref(stack.id));
 
-  const withMenu = (entry: Entry, child: React.ReactNode, arrange: Arrange | null) =>
+  const withMenu = (entry: Entry, child: React.ReactNode, arrange: Arrange | null, compact = false) =>
     menus ? (
       <LibraryBook
         book={{ entryId: entry.id, bookId: entry.book.id, status: entry.status, finishedOn: entry.finished_on, stackId: entry.stack_id }}
@@ -210,6 +216,7 @@ export function Bookcase({
           status={entry.status}
           inStack={!!entry.stack_id && !!stacks?.[entry.stack_id]}
           shelves={collections.map((c) => ({ id: c.id, name: c.name, on: c.entryIds.includes(entry.id) }))}
+          compact={compact}
         >
           {child}
         </BookMenu>
@@ -431,7 +438,7 @@ export function Bookcase({
         )}
         {menus && <SelectToggle />}
         <div role="group" aria-label="View" className="glass inline-flex rounded-full border border-line p-0.5">
-          {(["covers", "list"] as const).map((v) => (
+          {(["covers", "spines", "list"] as const).map((v) => (
             <Link
               key={v}
               href={href({ view: v })}
@@ -441,10 +448,12 @@ export function Bookcase({
                 view === v ? "bg-surface-sunken text-ink" : "text-ink-muted hover:text-ink",
               )}
             >
-              <span className="max-sm:sr-only">{v === "covers" ? "Covers" : "List"}</span>
+              <span className="max-sm:sr-only">{VIEW_LABELS[v]}</span>
               <svg aria-hidden viewBox="0 0 20 20" className="size-4 sm:hidden" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 {v === "covers" ? (
                   <path d="M4 4h5v5H4zM11 4h5v5h-5zM4 11h5v5H4zM11 11h5v5h-5z" />
+                ) : v === "spines" ? (
+                  <path d="M4 4.5h2.5v11H4zM8.5 3h2.5v12.5H8.5zM13 5.5l2.4-.6 2.6 10-2.4.6zM2.5 15.5h15" />
                 ) : (
                   <path d="M4 5.5h12M4 10h12M4 14.5h12" />
                 )}
@@ -499,7 +508,48 @@ export function Bookcase({
               initiallyCollapsed={folded.has(section.key)}
               store={foldStore}
             >
-              {itemsOf(section).length === 0 && !section.series?.missing.length ? null : view === "list" ? (
+              {itemsOf(section).length === 0 && !section.series?.missing.length ? null : view === "spines" && section.key !== FACE_OUT_SECTION ? (
+                <SpineShelf shelf={shelved ? shelfLook?.shelf : undefined} style={shelved && shelfLook ? shelfVars(shelfLook.shelf) : undefined}>
+                  {itemsOf(section).map((item) =>
+                    item.kind === "stack" ? (
+                      <li key={item.id}>
+                        {item.series ? (
+                          <SpineStack href={tileHref(item)} name={item.name} entries={item.entries} palettes={palettes} />
+                        ) : (
+                          <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
+                            <SpineStack href={tileHref(item)} name={item.name} entries={item.entries} palettes={palettes} />
+                          </StackDropTarget>
+                        )}
+                      </li>
+                    ) : (
+                      <li key={item.entry.id}>
+                        {withMenu(
+                          item.entry,
+                          <SpineLink
+                            href={`/books/${item.entry.book.id}`}
+                            label={spineLabel(item.entry, section.series ? seriesNumber(item.entry) : null)}
+                            title={item.entry.book.title}
+                            layout={layoutOf(item.entry)}
+                            palette={item.entry.book.cover_url ? palettes?.[item.entry.book.cover_url] : null}
+                          />,
+                          arrangeFor(section),
+                          true,
+                        )}
+                      </li>
+                    ),
+                  )}
+                  {section.series?.missing.map((m) => (
+                    <li key={m.id}>
+                      <MissingSpine href={`/books/${m.id}`} title={m.title} position={m.position ?? null} layout={spineLayout({ title: m.title, pages: spinePages(null, null) })} />
+                    </li>
+                  ))}
+                  {keepsakesOf.get(section.key)?.map((k) => (
+                    <li key={`keepsake-${k}`} className="w-[calc(var(--spine-h)*0.5)] [&>*]:w-full">
+                      <KeepsakeTile keepsake={k} />
+                    </li>
+                  ))}
+                </SpineShelf>
+              ) : view === "list" ? (
                 <ul className="flex flex-col divide-y divide-line">
                   {itemsOf(section).map((item) =>
                     item.kind === "stack" ? (
@@ -637,6 +687,37 @@ function SortLinks({
         </Link>
       ))}
     </span>
+  );
+}
+
+const VIEW_LABELS: Record<BookcaseView, string> = { covers: "Covers", spines: "Spines", list: "List" };
+
+/** How a book's spine is drawn: its pages (the copy's, else the catalog's), title, author and genre. */
+function layoutOf(entry: Entry) {
+  return spineLayout({ title: entry.book.title, author: entry.book.authors[0], pages: spinePages(entry.total_pages, entry.book.page_count), genre: genreOf(entry) });
+}
+
+/** What a spine says to a screen reader: the whole title, author, place in the series and rating. */
+function spineLabel(entry: Entry, number: number | null): string {
+  const { book } = entry;
+  return [
+    `${number != null ? `#${number} ` : ""}${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`,
+    entry.rating != null ? `rated ${entry.rating / 2} of 5` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** A stack on a spine shelf: its books side by side, opening the stack. */
+function SpineStack({ href, name, entries, palettes }: { href: string; name: string; entries: Entry[]; palettes?: Record<string, SpinePalette> }) {
+  const years = stackYears(entries);
+  const label = `${name}: ${countLabel(entries.length)}${years ? `, read ${years}` : ""}`;
+  return (
+    <Link href={href} title={label} aria-label={label} className="spine-stack">
+      {entries.slice(0, 12).map((e) => (
+        <SpineFace key={e.id} title={e.book.title} layout={layoutOf(e)} palette={e.book.cover_url ? palettes?.[e.book.cover_url] : null} />
+      ))}
+    </Link>
   );
 }
 

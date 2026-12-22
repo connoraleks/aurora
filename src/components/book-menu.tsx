@@ -38,6 +38,7 @@ export function BookMenu({
   status,
   shelves,
   inStack = false,
+  compact = false,
   children,
   className,
 }: {
@@ -48,6 +49,8 @@ export function BookMenu({
   /** In a stack: offer "Take out of stack". */
   inStack?: boolean;
   shelves: BookMenuShelf[];
+  /** A book too narrow for the ⋯ button (a spine): it shows only for the keyboard; right-click still opens the menu. */
+  compact?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -137,8 +140,10 @@ export function BookMenu({
         aria-controls={open ? menuId : undefined}
         title={`More for ${title}`}
         className={cn(
-          "absolute right-1.5 top-1.5 z-10 grid size-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition-opacity",
-          "opacity-0 group-hover/menu:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+          "absolute z-10 grid size-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition-opacity",
+          compact
+            ? "top-1.5 left-1/2 -translate-x-1/2 opacity-0 focus-visible:opacity-100"
+            : "top-1.5 right-1.5 opacity-0 group-hover/menu:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
           open && "opacity-100",
         )}
       >

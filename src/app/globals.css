@@ -816,3 +816,130 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
       0 8px 12px -4px rgb(33 29 24 / 0.28);
   }
 }
+
+/*
+ * Spines view (src/components/spine-shelf.tsx): books standing spine-out in rows that wrap,
+ * each row on a board. Every spine's size is a share of --spine-h (src/domain/spines.ts).
+ * Each row is exactly --spine-h tall, so the boards are painted as one repeating background:
+ * a board under every row, then the gap to the next. With no shelf style the board is a plain
+ * ledge in the theme's own colors.
+ */
+.spine-shelf {
+  --spine-h: 150px;
+  --spine-gap: 1.75rem;
+  --spine-board: 11px;
+  --shelf-top: var(--line-strong);
+  --shelf-from: var(--surface-sunken);
+  --shelf-to: var(--surface-sunken);
+  --shelf-edge: var(--line);
+  --board-at: var(--spine-h);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: 2px;
+  row-gap: var(--spine-gap);
+  padding-inline: 0.25rem;
+  padding-bottom: var(--spine-gap);
+  background-image: linear-gradient(
+    to bottom,
+    transparent 0 var(--board-at),
+    var(--shelf-top) var(--board-at) calc(var(--board-at) + 2px),
+    var(--shelf-from) calc(var(--board-at) + 2px),
+    var(--shelf-to) calc(var(--board-at) + var(--spine-board) - 1px),
+    var(--shelf-edge) calc(var(--board-at) + var(--spine-board) - 1px) calc(var(--board-at) + var(--spine-board)),
+    rgb(0 0 0 / 0.28) calc(var(--board-at) + var(--spine-board)),
+    transparent calc(var(--board-at) + var(--spine-board) + 9px)
+  );
+  background-size: 100% calc(var(--spine-h) + var(--spine-gap));
+  background-repeat: repeat-y;
+}
+@media (min-width: 40rem) {
+  .spine-shelf { --spine-h: 190px; }
+}
+.spine-shelf > li {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: var(--spine-h);
+}
+.spine-link { display: block; border-radius: 2px; }
+.spine {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 2px 2px 1px 1px;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.35);
+}
+/* The light on a round spine: darker at both edges, a soft shine just left of center. */
+.spine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.38) 0%, rgb(255 255 255 / 0.1) 18%, rgb(255 255 255 / 0.02) 40%, rgb(0 0 0 / 0.05) 70%, rgb(0 0 0 / 0.42) 100%);
+}
+.spine-band {
+  position: absolute;
+  inset-inline: 0;
+  height: calc(var(--spine-h) * 0.013);
+  background: var(--spine-accent);
+}
+.spine-title {
+  flex: 1 1 0;
+  min-height: 0;
+  max-width: 100%;
+  padding-top: calc(var(--spine-h) * 0.107);
+  padding-bottom: calc(var(--spine-h) * 0.027);
+  writing-mode: vertical-rl;
+  line-height: 1.18;
+  text-align: center;
+  overflow: hidden;
+}
+.spine-title > span,
+.spine-author > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spine-author {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 0 8px;
+  border-top: 2px solid color-mix(in srgb, var(--spine-accent) 70%, transparent);
+  writing-mode: vertical-rl;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.88;
+}
+.spine-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  overflow: hidden;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 2px;
+  color: var(--ink-muted);
+  transition: color 150ms, border-color 150ms;
+}
+.spine-missing:hover { color: var(--ink); border-color: var(--ink-muted); }
+.spine-missing-title {
+  flex: 1 1 0;
+  min-height: 0;
+  writing-mode: vertical-rl;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A stack: its books lean together and open as one. */
+.spine-stack { display: flex; align-items: flex-end; gap: 1px; border-radius: 3px; }
+.spine-stack:hover > .spine { transform: translateY(-4px); }
+.spine-stack > .spine { transition: transform 200ms; }
