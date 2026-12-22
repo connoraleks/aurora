@@ -28,6 +28,6 @@ xcrun --sdk iphonesimulator swiftc -parse-as-library -Onone -D DEBUG \
   $SOURCES scripts/WidgetPreviews.swift scripts/CoverWidgetPreviews.swift -o "$BUILD/widget-previews"
 
 mkdir -p "$OUT"
-xcrun simctl spawn "$UDID" "$BUILD/widget-previews" "$OUT"
+xcrun simctl spawn "$UDID" "$BUILD/widget-previews" "$OUT" "$PWD/Aurora/Resources/Fonts"
 rm -rf "$BUILD" "$OUT/covers"
 echo "$OUT"

@@ -156,8 +156,8 @@ describe("spine colors", () => {
   });
 });
 
-describe("the iPhone app's copy (ios/Aurora/Domain/Spines.swift)", () => {
-  const swift = readFileSync(join(process.cwd(), "ios/Aurora/Domain/Spines.swift"), "utf8");
+describe("the iPhone app's copy (ios/Shared/Spines.swift)", () => {
+  const swift = readFileSync(join(process.cwd(), "ios/Shared/Spines.swift"), "utf8");
 
   it("keeps the same sizes", () => {
     const numbers: [string, number][] = [

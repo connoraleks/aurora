@@ -6,7 +6,7 @@ Aurora ships these widgets in the `AuroraWidgets` extension (`ios/AuroraWidgets`
 |---|---|---|---|
 | Continue reading | Small, Medium, Large, Lock Screen inline + rectangular | Cover, %, time left, finish estimate; Large adds "Also reading". Long-press → Edit Widget to pin one book. | The book (the reader if the file is on the phone, else its page) |
 | Book and stats | Small, Medium, Large, Lock Screen inline + rectangular | Cover, title and % next to the streak, this week's pages or listening time, and the yearly goal as a count (a percent when the goal is in pages or hours); Large adds a bar for each of the last seven days. For looking only: no buttons. Long-press → Edit Widget to pin one book. | The book; the stats open Stats on Medium and Large |
-| Year bookshelf | Medium, Large | A spine for each book finished this year, in its cover's colour with its title down the side; the current book leans at the end, and outlines stand for the rest of the goal | Stats |
+| Year bookshelf | Medium, Large | A spine for each book finished this year, drawn by the same rules as the Library's Spines view: its cover's colors, its genre's lettering, as thick as it is long. The current book leans at the end, and outlines stand for the rest of the goal | Library |
 | Reading goal | Small, Lock Screen circular | Yearly goal ring + streak | Stats |
 | Reading streak | Lock Screen circular + inline | Streak days; "read today" when it's at risk | Stats |
 
@@ -14,6 +14,11 @@ Book and stats (and the Year bookshelf) at every size and state, drawn from the 
 `ios/scripts/render-widgets.sh` (large iPhone, then the smallest):
 [large](widgets/book-stats-large-phone.jpg), [small](widgets/book-stats-small-phone.jpg).
 Run the script again after changing the widget and replace the two images.
+
+The bookshelf's spines come from `ios/Shared/Spines.swift` (the rules the Library and the website share)
+and `ios/Shared/WidgetSpines.swift` (fitting them on a shelf half as tall). The spine typefaces live in
+`ios/Aurora/Resources/Fonts` and are members of the widget extension too, listed in its `UIAppFonts`:
+a new face needs both.
 
 Research, mockups and what comes next (book club, log progress, extra-large dashboard):
 project files `aurora/widgets/`.

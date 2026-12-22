@@ -258,6 +258,19 @@ struct BookQuery: EntityQuery {
 // MARK: - Sample data for previews and the widget gallery
 
 extension WidgetSnapshot {
+    /// Title, author, pages and genre.
+    private static let sampleSpines: [(String, String, Int, String?)] = [
+        ("Night Orchard", "Ines Calder", 412, "fantasy"), ("Iron Gardens", "Theo Marsh", 688, "science-fiction"),
+        ("Salt and Silver", "Ada Okafor", 304, "historical-fiction"), ("The Lantern Year", "M. Hale", 356, "literary-fiction"),
+        ("Paper Moons", "J. Ruiz", 248, "poetry"), ("Low Tide", "Priya Nair", 322, "mystery"),
+        ("A House of Rooks", "Owen Vale", 540, "horror"), ("Glasswork", "Lena Fox", 276, nil),
+        ("Field Notes", "Sam Birch", 198, "memoir"), ("The Quiet Engine", "Theo Marsh", 460, "science-fiction"),
+        ("Ember Street", "Cole Dane", 384, "thriller"), ("North of Here", "Ada Okafor", 330, "literary-fiction"),
+        ("Small Hours", "Rosa Lind", 290, "humor"), ("Brightwater", "Ines Calder", 726, "fantasy"),
+        ("The Cartographer", "Hugh Penn", 368, "history"), ("Wild Thyme", "Nell Ash", 220, "cooking"),
+        ("Second Winter", "Cole Dane", 610, "dystopian"), ("Ashes & Ink", "Priya Nair", 344, "mystery"),
+    ]
+
     static let sample = WidgetSnapshot(
         reading: [
             Book(id: UUID(), bookId: UUID(), title: "Saltwater Hymns", authors: ["Ada Okafor"], percent: 41,
@@ -276,10 +289,7 @@ extension WidgetSnapshot {
             Ring(key: "week", label: "This week", value: 4, target: 5, caption: "4 of 5 days"),
             Ring(key: "streak", label: "Streak", value: 12, target: 14, caption: "12 of 14 days"),
         ],
-        finished: ["Night Orchard", "Iron Gardens", "Salt and Silver", "The Lantern Year", "Paper Moons", "Low Tide",
-                   "A House of Rooks", "Glasswork", "Field Notes", "The Quiet Engine", "Ember Street", "North of Here",
-                   "Small Hours", "Brightwater", "The Cartographer", "Wild Thyme", "Second Winter", "Ashes & Ink"]
-            .map { Spine(title: $0, tint: nil) },
+        finished: sampleSpines.map { Spine(title: $0.0, tint: nil, author: $0.1, pages: $0.2, genre: $0.3) },
         days: zip([22, 0, 35, 18, 41, 9, 14], [0, 1500, 0, 0, 1200, 0, 0]).enumerated().map { i, amount in
             let day = Calendar.current.date(byAdding: .day, value: i - 6, to: Calendar.current.startOfDay(for: Date())) ?? Date()
             // About half a page per listened minute, as a typical audiobook works out.

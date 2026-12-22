@@ -181,6 +181,91 @@ final class WidgetSpineTests: XCTestCase {
     }
 }
 
+/// The Year bookshelf's spines: the Library's rules on a small shelf.
+final class WidgetSpinesTests: XCTestCase {
+    /// A plain stand-in for measuring: every letter half as wide as it is tall.
+    private let half: (String, Double) -> Double = { Double($0.count) * $1 * 0.5 }
+
+    func testThicknessFollowsTheLibrary() {
+        XCTAssertEqual(WidgetSpines.thickness(pages: nil), Spines.width(pages: 320) * 108, accuracy: 0.001)
+        XCTAssertEqual(WidgetSpines.thickness(pages: 1184), 0.36 * 108, accuracy: 0.001)
+        XCTAssertGreaterThan(WidgetSpines.thickness(pages: 600), WidgetSpines.thickness(pages: 400))
+    }
+
+    func testColorsAreTheLibrarysThenTheCoversThenACloth() {
+        let known = Spines.Palette(base: "#0b0b0e", accent: "#951f31", ink: "#f4ebdd")
+        XCTAssertEqual(WidgetSpines.palette(known, tint: "#1E6B52", title: "Dune"), known)
+        let toned = WidgetSpines.palette(nil, tint: "#1E6B52", title: "Dune")
+        XCTAssertEqual(toned.base, SpineColour.shelf(SpineColour.RGB(hex: "#1E6B52")!).hex)
+        XCTAssertNotNil(Spines.checked(toned))
+        XCTAssertEqual(WidgetSpines.palette(nil, tint: nil, title: "Dune"), Spines.fallback(title: "Dune"))
+        XCTAssertEqual(WidgetSpines.palette(.init(base: "red", accent: "", ink: ""), tint: nil, title: "Dune"), Spines.fallback(title: "Dune"))
+    }
+
+    func testTitlesShrinkThenBreakThenLoseWords() {
+        func fit(_ title: String, _ thickness: Double, _ room: Double) -> WidgetSpines.Lettering {
+            WidgetSpines.lettering(title: title, thickness: thickness, room: room, style: .plain, measure: half)
+        }
+        XCTAssertEqual(fit("Dune", 14, 80).lines, ["Dune"])
+        XCTAssertEqual(fit("The Butcher’s Masquerade", 13, 70).lines, ["The Butcher's Masquerade"])
+        XCTAssertEqual(fit("The Butcher’s Masquerade", 13, 58).lines, ["Butcher's Masquerade"])
+        XCTAssertEqual(fit("The Butcher’s Masquerade", 18, 45).lines, ["The Butcher's", "Masquerade"])
+        XCTAssertEqual(fit("Tress of the Emerald Sea", 13, 55).lines, ["Tress of the Emerald"])
+        XCTAssertEqual(fit("To Kill a Mockingbird", 13, 52), .init(lines: ["To Kill a Mockingbird"], size: WidgetSpines.tightest))
+        // A thick spine sets a long title bigger on two lines than it could on one.
+        let thick = fit("The Dungeon Anarchist’s Cookbook", 30, 80)
+        XCTAssertEqual(thick.lines, ["The Dungeon", "Anarchist's Cookbook"])
+        XCTAssertGreaterThan(thick.size, 6)
+        for width in [12.0, 16, 22, 38] { XCTAssertGreaterThanOrEqual(fit("The Hitchhiker's Guide to the Galaxy", width, 80).size, WidgetSpines.tightest) }
+    }
+
+    func testAuthorNeedsAThickSpineAndRoomForTheTitle() {
+        XCTAssertEqual(WidgetSpines.author("Stephen King", title: "It", thickness: 38, room: 80, style: .condensed, measure: half)?.name, "King")
+        XCTAssertNil(WidgetSpines.author("Stephen King", title: "It", thickness: 14, room: 80, style: .condensed, measure: half))
+        // It would fit, but only by making the title much smaller.
+        XCTAssertNil(WidgetSpines.author("Matt Dinniman", title: "Incidents Around the House", thickness: 38, room: 90, style: .plain, measure: half))
+        XCTAssertNil(WidgetSpines.author("Pat Featherstonehaugh", title: "It", thickness: 38, room: 80, style: .condensed, measure: half))
+        XCTAssertNil(WidgetSpines.author("Stephen King", title: "Incidents Around the House", thickness: 20, room: 60, style: .plain, measure: half))
+    }
+
+    func testShelvesKeepTheNewestBooksAndTheOneBeingRead() {
+        // Each book takes 20 and a gap of 2: four to a shelf of 88.
+        let books = Array(repeating: 20.0, count: 10)
+        XCTAssertEqual(WidgetSpines.shelves(books: books, reading: 30, empties: 5, rows: 1, width: 88), [[.book(8), .book(9), .reading]])
+        XCTAssertEqual(WidgetSpines.shelves(books: books, reading: nil, empties: 0, rows: 3, width: 88),
+                       [[.book(0), .book(1), .book(2), .book(3)], [.book(4), .book(5), .book(6), .book(7)], [.book(8), .book(9)]])
+        XCTAssertEqual(WidgetSpines.shelves(books: [20], reading: 30, empties: 9, rows: 1, width: 88), [[.book(0), .reading, .empty, .empty]])
+        XCTAssertEqual(WidgetSpines.shelves(books: [], reading: nil, empties: 0, rows: 3, width: 88), [[], [], []])
+        XCTAssertEqual(WidgetSpines.shelves(books: books, reading: 30, empties: 5, rows: 2, width: 0).count, 2)
+    }
+
+    func testThickBooksLeanLess() {
+        XCTAssertEqual(WidgetSpines.lean(thickness: 12), 10)
+        XCTAssertLessThan(WidgetSpines.lean(thickness: 38), 6)
+    }
+
+    func testReadsSnapshotsFromOlderBuilds() throws {
+        let old = ##"{"title":"Dune","tint":"#C8722A"}"##
+        let spine = try JSONDecoder().decode(WidgetSnapshot.Spine.self, from: Data(old.utf8))
+        XCTAssertNil(spine.palette)
+        XCTAssertNil(spine.pages)
+        let full = WidgetSnapshot.Spine(title: "Dune", tint: nil, author: "Frank Herbert", pages: 600, genre: "science-fiction",
+                                        palette: .init(base: "#c8722a", accent: "#000000", ink: "#000000"))
+        XCTAssertEqual(try JSONDecoder().decode(WidgetSnapshot.Spine.self, from: JSONEncoder().encode(full)), full)
+    }
+
+    func testTheWidgetExtensionCarriesEveryFace() throws {
+        let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+        let widgets = try XCTUnwrap(Bundle(url: plugIns.appendingPathComponent("AuroraWidgets.appex")))
+        let listed = try XCTUnwrap(widgets.object(forInfoDictionaryKey: "UIAppFonts") as? [String])
+        for style in Spines.Style.allCases {
+            guard let name = Spines.types[style]?.font else { continue }
+            XCTAssertTrue(listed.contains(name + ".ttf"), name)
+            XCTAssertNotNil(widgets.url(forResource: name, withExtension: "ttf"), name)
+        }
+    }
+}
+
 final class SpineColourTests: XCTestCase {
     private typealias RGB = SpineColour.RGB
 
