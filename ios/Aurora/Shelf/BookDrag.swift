@@ -156,7 +156,8 @@ private struct BookDragWatcher: DropDelegate {
     func dropEntered(info: DropInfo) { actions.keepDragging() }
     func dropUpdated(info: DropInfo) -> DropProposal? {
         actions.keepDragging()
-        return DropProposal(operation: .cancel)
+        // Not .cancel: iOS then never says the book was let go, and the pills stay lit.
+        return DropProposal(operation: .move)
     }
     func dropExited(info: DropInfo) { actions.endDragSoon() }
     func performDrop(info: DropInfo) -> Bool {
@@ -269,7 +270,8 @@ private struct SectionDropDelegate: DropDelegate {
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
         hover(info)
-        return DropProposal(operation: keepsake(info) != nil || takesBooks ? .move : .cancel)
+        // Also where no book can be moved (see BookDragWatcher): letting go there moves nothing.
+        return DropProposal(operation: .move)
     }
 
     private func hover(_ info: DropInfo) {
