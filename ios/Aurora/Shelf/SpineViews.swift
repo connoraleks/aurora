@@ -11,34 +11,51 @@ import SwiftUI
 final class SpineColors {
     static let shared = SpineColors()
 
+    typealias Answer = (palettes: [String: Spines.Palette], pending: Int)
+
     /// By cover address, as stored.
     private(set) var palettes: [String: Spines.Palette] = [:]
+    /// When a bookcase last had all its colors in.
     @ObservationIgnored private var loadedAt: [UUID?: Date] = [:]
+    /// The bookcases being asked about now.
+    @ObservationIgnored private var loading: [UUID?: Task<Void, Never>] = [:]
 
     func palette(for item: some BookcaseItem) -> Spines.Palette {
         item.bookcaseCoverAddress.flatMap { palettes[$0] } ?? Spines.fallback(title: item.bookcaseTitle)
     }
 
-    /// The colors for a bookcase (yours when `user` is nil). The website reads a couple of
-    /// dozen new covers each time it's asked, so a big shelf asks a few times.
+    /// The colors for a bookcase (yours when `user` is nil).
     func load(api: AuroraAPI, user: UUID?) async {
+        await load(user: user) { try await api.spineColors(user: user) }
+    }
+
+    /// The website reads a couple of dozen new covers each time it's asked, so a big shelf asks
+    /// a few times. The asking runs in a task of its own: the Library asks again each time the
+    /// shelf reloads, which cancels the view's last ask, and the colors must still arrive.
+    /// A failed or unfinished ask isn't counted as loaded, so the next reload picks it up.
+    func load(user: UUID?, pause: Duration = .seconds(1), ask: @escaping @MainActor () async throws -> Answer) async {
+        if let running = loading[user] { return await running.value }
         if let at = loadedAt[user], Date().timeIntervalSince(at) < 600 { return }
-        loadedAt[user] = Date()
-        for _ in 0 ..< 6 {
-            guard let answer = try? await api.spineColors(user: user) else {
-                loadedAt[user] = nil
-                return
+        let task = Task { @MainActor in
+            defer { loading[user] = nil }
+            for _ in 0 ..< 6 {
+                guard let answer = try? await ask() else { return }
+                palettes.merge(answer.palettes) { _, new in new }
+                if answer.pending == 0 {
+                    loadedAt[user] = Date()
+                    return
+                }
+                try? await Task.sleep(for: pause)
             }
-            palettes.merge(answer.palettes) { _, new in new }
-            guard answer.pending > 0, !Task.isCancelled else { return }
-            try? await Task.sleep(for: .seconds(1))
         }
+        loading[user] = task
+        await task.value
     }
 }
 
 extension AuroraAPI {
     /// The spine colors of a bookcase's covers (yours, or the reader's you name), from the website.
-    func spineColors(user: UUID?) async throws -> (palettes: [String: Spines.Palette], pending: Int) {
+    func spineColors(user: UUID?) async throws -> SpineColors.Answer {
         struct Answer: Decodable {
             let palettes: [String: Spines.Palette]
             let pending: Int

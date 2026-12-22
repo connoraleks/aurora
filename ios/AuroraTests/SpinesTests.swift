@@ -43,4 +43,43 @@ final class SpinesTests: XCTestCase {
             XCTAssertNotNil(UIFont(name: name, size: 12), name)
         }
     }
+
+    private static let sample = Spines.Palette(base: "#18285a", accent: "#ebc83c", ink: "#ebc83c")
+
+    /// The Library's ask is canceled when the shelf reloads and a second one follows straight
+    /// away: the colors still arrive, from one request.
+    @MainActor func testColorsArriveWhenTheShelfReloadsMidAsk() async {
+        let colors = SpineColors()
+        var asks = 0
+        let ask: @MainActor () async throws -> SpineColors.Answer = {
+            asks += 1
+            try await Task.sleep(for: .milliseconds(100))
+            return (["https://a/1.jpg": Self.sample], 0)
+        }
+        let first = Task { await colors.load(user: nil, ask: ask) }
+        try? await Task.sleep(for: .milliseconds(20))
+        first.cancel()
+        await colors.load(user: nil, ask: ask)
+        XCTAssertEqual(colors.palettes.count, 1)
+        XCTAssertEqual(asks, 1)
+    }
+
+    /// A failed ask is tried again on the next reload; a big shelf asks until nothing is
+    /// pending; then it leaves the website alone.
+    @MainActor func testColorsRetryAfterFailingAndStopWhenComplete() async {
+        let colors = SpineColors()
+        var asks = 0
+        let ask: @MainActor () async throws -> SpineColors.Answer = {
+            asks += 1
+            if asks == 1 { throw URLError(.badServerResponse) }
+            return (["https://a/\(asks).jpg": Self.sample], asks == 2 ? 5 : 0)
+        }
+        await colors.load(user: nil, pause: .zero, ask: ask)
+        XCTAssertTrue(colors.palettes.isEmpty)
+        await colors.load(user: nil, pause: .zero, ask: ask)
+        XCTAssertEqual(asks, 3)
+        XCTAssertEqual(colors.palettes.count, 2)
+        await colors.load(user: nil, pause: .zero, ask: ask)
+        XCTAssertEqual(asks, 3)
+    }
 }
