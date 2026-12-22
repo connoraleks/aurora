@@ -54,7 +54,7 @@ export function ShelfMenu({
       <Popover
         align="left"
         menu
-        ariaLabel={`Shelf: ${now.name}, ${now.count}`}
+        ariaLabel={`${now.name} ${now.count}, choose a shelf`}
         panelClassName="w-[min(18rem,calc(100vw-1rem))]"
         buttonClassName={cn(nameLook, "tap-target group h-10 max-w-full lg:h-9")}
         label={
