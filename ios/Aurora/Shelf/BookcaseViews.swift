@@ -76,6 +76,14 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                           shelves: shelves, actions: keepsakeActions)
                 .presentationDetents(keepsakeActions == nil ? [.medium] : [.medium, .large])
         }
+        #if DEBUG
+        .task {
+            // Showcase harness: `-showcaseKeepsake <name>` opens its sheet.
+            guard let k = Showcase.openKeepsake, keepsakes, shelfLook.keepsakes.contains(k) else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            inspecting = k
+        }
+        #endif
     }
 
     /// The sections a keepsake can stand in: the ones with books, in order.
