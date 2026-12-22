@@ -16,7 +16,18 @@ enum WidgetSync {
     private static let fullPixels = 1700
 
     static func update(shelf: ShelfModel, library: LibraryStore) async {
-        guard WidgetStore.isAvailable, shelf.loadedAt != nil else { return }
+        guard await write(shelf: shelf, library: library), let api else { return }
+        // Some spines' colors weren't known: ask for them, and draw the shelf again if any came.
+        let known = SpineColors.shared.palettes.count
+        await SpineColors.shared.load(api: api, user: nil)
+        if SpineColors.shared.palettes.count > known, !Task.isCancelled { _ = await write(shelf: shelf, library: library) }
+    }
+
+    /// Writes the snapshot. Returns whether a spine on the year's shelf is still waiting for its
+    /// cover's colors.
+    private static func write(shelf: ShelfModel, library: LibraryStore) async -> Bool {
+        guard WidgetStore.isAvailable, shelf.loadedAt != nil else { return false }
+        var palettes = SpinePalettes()
         await WidgetActions.flush()
         let stats = shelf.stats
         var books: [WidgetSnapshot.Book] = []
@@ -46,6 +57,9 @@ enum WidgetSync {
                 pageCount: entry.totalPages ?? entry.book.pageCount,
                 tint: tint,
                 spineTint: spineTint,
+                genre: entry.bookcaseGenre,
+                // The colors belong to the cover's address, so not when the book file's own cover shows.
+                spinePalette: source == entry.coverUrl ? palettes.of(source) : nil,
                 series: series,
                 chapters: marks?.marks,
                 audioSeconds: marks?.audioSeconds
@@ -68,8 +82,13 @@ enum WidgetSync {
             .sorted { ($0.finishedOn ?? "") < ($1.finishedOn ?? "") }
             .suffix(60)
         for entry in finishedThisYear {
-            finished.append(.init(title: entry.book.title, tint: await spineTint(for: entry, source: entry.coverUrl, coverFile: nil)))
+            let palette = palettes.of(entry.coverUrl)
+            // Until its colors are known, the cover's main color stands in.
+            let tint = palette == nil ? await spineTint(for: entry, source: entry.coverUrl, coverFile: nil) : nil
+            finished.append(.init(title: entry.book.title, tint: tint, author: entry.book.authors.first, pages: entry.bookcasePages,
+                                  genre: entry.bookcaseGenre, palette: palette))
         }
+        palettes.save()
         var snapshot = WidgetSnapshot(reading: books, goal: goal, streak: streak, updatedAt: Date(), rings: rings, finished: finished)
         snapshot.days = stats?.lastSevenDays.map {
             .init(date: $0.date, pages: $0.pages, seconds: $0.seconds, percent: $0.percent, listenedPages: $0.listenedPages)
@@ -88,6 +107,38 @@ enum WidgetSync {
             WidgetCenter.shared.reloadAllTimelines()
         }
         pruneCovers(keeping: Set(books.compactMap(\.coverFile)))
+        return palettes.missing
+    }
+
+    /// The spine colors the Library draws with (SpineColors), remembered between launches so the
+    /// shelf doesn't change color each time the app starts and asks for them again.
+    private struct SpinePalettes {
+        private static let key = "widgetSpinePalettes"
+        private let remembered: [String: Spines.Palette]
+        private var used: [String: Spines.Palette] = [:]
+        /// A cover was asked for whose colors aren't known.
+        private(set) var missing = false
+
+        init() {
+            remembered = UserDefaults.standard.data(forKey: Self.key)
+                .flatMap { try? JSONDecoder().decode([String: Spines.Palette].self, from: $0) } ?? [:]
+        }
+
+        @MainActor mutating func of(_ address: String?) -> Spines.Palette? {
+            guard let address, !address.isEmpty else { return nil }
+            guard let palette = SpineColors.shared.palettes[address] ?? remembered[address] else {
+                missing = true
+                return nil
+            }
+            used[address] = palette
+            return palette
+        }
+
+        /// Keeps only the colors on the widgets now.
+        func save() {
+            guard used != remembered, let data = try? JSONEncoder().encode(used) else { return }
+            UserDefaults.standard.set(data, forKey: Self.key)
+        }
     }
 
     /// Lets widget logs reach the server: the app's flush asks the signed-in client for a fresh

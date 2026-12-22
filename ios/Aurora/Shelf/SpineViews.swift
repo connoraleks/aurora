@@ -1,7 +1,7 @@
 import SwiftUI
 
 // The Spines view: books standing spine-out in rows, each row on a board. Every size comes
-// from Spines (ios/Aurora/Domain/Spines.swift) as a share of the shelf's height, the same
+// from Spines (ios/Shared/Spines.swift) as a share of the shelf's height, the same
 // rules the website draws with (src/components/spine-shelf.tsx and the .spine rules in
 // globals.css). The colors come from the website (SpineColors).
 
@@ -60,11 +60,6 @@ extension AuroraAPI {
 extension Spines {
     /// The tallest a spine stands, in points: the height of a row.
     static func shelfHeight(regular: Bool) -> CGFloat { regular ? 190 : 150 }
-
-    static func font(_ style: Style, size: CGFloat) -> Font {
-        if let name = types[style]?.font { return .custom(name, fixedSize: size) }
-        return .system(size: size, weight: .semibold, design: .serif)
-    }
 }
 
 /// One book standing spine-out: its colors, two bands near the top, the title down the spine

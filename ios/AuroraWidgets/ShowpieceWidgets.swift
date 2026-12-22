@@ -138,7 +138,7 @@ struct YearShelfWidget: Widget {
                 }
         }
         .configurationDisplayName("Year bookshelf")
-        .description("Every book you finish this year adds a spine in its cover's color, with its title down the side.")
+        .description("Every book you finish this year adds a spine, drawn like the ones in your Library: its cover's colors, as thick as it is long.")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
@@ -249,13 +249,14 @@ struct YearShelfView: View {
 
     private var family: WidgetFamily { size ?? widgetFamily }
     private var rows: Int { family == .systemLarge ? 3 : 1 }
-    private let perRow = 16
+    /// Between two shelves, and the height of the board under each.
+    private static let shelfGap: CGFloat = 6
+    fileprivate static let boardHeight: CGFloat = 6
 
     var body: some View {
         let finished = entry.snapshot?.finished ?? []
         // The shelf counts books: a pages or hours goal has no number of spines to aim for.
         let goal = entry.snapshot?.goal.flatMap { $0.countsBooks ? $0 : nil }
-        let items = shelfItems
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(String(entry.snapshot?.goal?.year ?? Calendar.current.component(.year, from: entry.date))) shelf")
@@ -263,21 +264,21 @@ struct YearShelfView: View {
                 Spacer()
                 count(goal.map { "\(finished.count) of \($0.target)" } ?? "\(finished.count) finished")
             }
-            ForEach(0 ..< rows, id: \.self) { row in
-                let slice = Array(items.dropFirst(row * perRow).prefix(perRow))
-                VStack(spacing: 0) {
-                    HStack(alignment: .bottom, spacing: 2) {
-                        ForEach(Array(slice.enumerated()), id: \.offset) { _, item in
-                            item.view(style)
+            GeometryReader { geo in
+                let stood = shelves(width: geo.size.width)
+                let height = max(0, (geo.size.height - Self.shelfGap * CGFloat(rows - 1)) / CGFloat(rows) - Self.boardHeight)
+                VStack(spacing: Self.shelfGap) {
+                    ForEach(0 ..< rows, id: \.self) { row in
+                        VStack(spacing: 0) {
+                            HStack(alignment: .bottom, spacing: WidgetSpines.gap) {
+                                ForEach(Array(stood[row].enumerated()), id: \.offset) { i, slot in
+                                    self.slot(slot, shelf: height, beforeOutline: i + 1 < stood[row].count)
+                                }
+                            }
+                            .frame(width: geo.size.width, height: height, alignment: .bottomLeading)
+                            if style.isGlass { GlassLedge() } else { Plank() }
                         }
-                        Spacer(minLength: 0)
                     }
-                    // A full row of wide spines on the narrowest phones runs off the right end of
-                    // the shelf, never off both ends. The zero minimum keeps the row at the shelf's
-                    // width, so a wide row can't push the heading and the other shelves sideways.
-                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    if style.isGlass { GlassLedge() } else { Plank() }
                 }
             }
         }
@@ -307,91 +308,87 @@ struct YearShelfView: View {
         }
     }
 
-    /// Spines, then the book you're reading (leaning), then outlines for the rest of the goal.
-    private var shelfItems: [ShelfItem] {
+    /// The finished books, the book you're reading (leaning), then outlines for the rest of the goal.
+    private func shelves(width: CGFloat) -> [[WidgetSpines.Slot]] {
         let finished = entry.snapshot?.finished ?? []
-        let capacity = rows * perRow
-        let shown = Array(finished.suffix(capacity - 1))
         let booksGoal = entry.snapshot?.goal.flatMap { $0.countsBooks ? $0.target : nil } ?? 0
-        let left = max(0, booksGoal - finished.count)
-        var items: [ShelfItem] = shown.enumerated().map { .spine($0.offset, $0.element) }
-        if let current = entry.snapshot?.reading.first {
-            // Outlines only follow it on the same shelf when it isn't the last book of its row.
-            let outlines = min(left, max(0, capacity - items.count - 1))
-            items.append(.reading(current, gap: outlines > 0 && (items.count + 1) % perRow != 0))
-        }
-        items += Array(repeating: .empty, count: min(left, max(0, capacity - items.count)))
-        return items
-    }
-}
-
-private enum ShelfItem {
-    case spine(Int, WidgetSnapshot.Spine)
-    /// The book being read; `gap` leaves room for its lean when outlines stand after it.
-    case reading(WidgetSnapshot.Book, gap: Bool)
-    case empty
-
-    /// The spine's colour on the shelf: the cover's main colour (else the stable hue the
-    /// placeholder cover uses), toned so it neither sinks into the shadow nor glares.
-    static func colour(_ hex: String?, title: String) -> SpineColour.RGB {
-        SpineColour.shelf(SpineColour.RGB(hex: hex) ?? SpineColour.RGB(h: WidgetCover.hue(for: title), s: 0.45, b: 0.5))
+        return WidgetSpines.shelves(
+            books: finished.map { WidgetSpines.thickness(pages: $0.pages) },
+            // With the space before it and what its top leans over.
+            reading: entry.snapshot?.reading.first.map { WidgetSpines.thickness(pages: $0.pageCount) + 18 },
+            empties: max(0, booksGoal - finished.count),
+            rows: rows, width: width
+        )
     }
 
-    @ViewBuilder func view(_ style: ShelfStyle) -> some View {
-        switch self {
-        case .spine(let index, let spine):
-            let seed = Int(WidgetCover.hue(for: spine.title) * 360) % 7 + index
-            let colour = ShelfItem.colour(spine.tint, title: spine.title)
-            ShelfItem.cloth(colour, style: style)
-                .widgetAccentable()
-                // The title goes on after the accent, so a tinted Home Screen keeps it readable.
-                .overlay { SpineTitle(title: spine.title, spine: colour) }
-                .frame(width: CGFloat(12 + seed % 5), height: nil)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.top, CGFloat(seed % 4) * 4)
-                .accessibilityElement()
-                .accessibilityLabel(spine.title)
-        case .reading(let book, let gap):
-            let colour = ShelfItem.colour(book.spineTint ?? book.tint, title: book.title)
-            ShelfItem.cloth(colour, style: style, reading: true)
-                .overlay { SpineTitle(title: book.title, spine: colour) }
-                .overlay(alignment: .top) {
-                    Rectangle().fill(Color(red: 0.85, green: 0.39, blue: 0.35)).frame(width: 4, height: 14).offset(y: -5)
-                }
-                .frame(width: 15)
+    @ViewBuilder private func slot(_ slot: WidgetSpines.Slot, shelf: CGFloat, beforeOutline: Bool) -> some View {
+        switch slot {
+        case .book(let i):
+            if let book = entry.snapshot?.finished?[i] {
+                WidgetSpine(title: book.title, author: book.author, pages: book.pages, genre: book.genre,
+                            palette: WidgetSpines.palette(book.palette, tint: book.tint, title: book.title),
+                            style: style, shelf: shelf, height: shelf * Spines.height(title: book.title))
+                    .accessibilityElement()
+                    .accessibilityLabel(book.title)
+            }
+        case .reading:
+            if let book = entry.snapshot?.reading.first {
+                let lean = WidgetSpines.lean(thickness: WidgetSpines.thickness(pages: book.pageCount))
                 // Full height: the book you're reading gets the longest spine, so its title fits.
-                .rotationEffect(.degrees(10), anchor: .bottomLeading)
-                .padding(.leading, 6)
-                // Room for the lean, and drawn over the outlines after it, so nothing crosses its title.
-                .padding(.trailing, gap ? 10 : 0)
-                .zIndex(1)
-                .accessibilityElement()
-                .accessibilityLabel("Reading now: \(book.title)")
+                WidgetSpine(title: book.title, author: book.authors.first, pages: book.pageCount, genre: book.genre,
+                            palette: WidgetSpines.palette(book.spinePalette, tint: book.spineTint ?? book.tint, title: book.title),
+                            style: style, shelf: shelf, height: shelf)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(Color(red: 0.85, green: 0.39, blue: 0.35)).frame(width: 4, height: 14).offset(y: -5)
+                    }
+                    .rotationEffect(.degrees(lean), anchor: .bottomLeading)
+                    .padding(.leading, 6)
+                    // Room for the lean, and drawn over the outlines after it, so nothing crosses its title.
+                    .padding(.trailing, beforeOutline ? lean : 0)
+                    .zIndex(1)
+                    .accessibilityElement()
+                    .accessibilityLabel("Reading now: \(book.title)")
+            }
         case .empty:
             RoundedRectangle(cornerRadius: 2)
                 .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 .foregroundStyle(WidgetTheme.ink.opacity(0.25))
-                .frame(width: 13)
-                .padding(.top, 18)
+                .frame(width: WidgetSpines.emptyWidth, height: max(0, shelf - 18))
         }
     }
+}
 
-    /// A spine without its title. Cozy: flat cloth with a shadowed edge and a band near the top.
-    /// Glass: rounder, with light catching its left edge and a soft shadow on the ledge.
-    @ViewBuilder static func cloth(_ colour: SpineColour.RGB, style: ShelfStyle, reading: Bool = false) -> some View {
-        if !style.isGlass {
-            if reading {
-                RoundedRectangle(cornerRadius: 2).fill(Color(colour))
-            } else {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(Color(colour))
-                    .overlay(alignment: .trailing) { Rectangle().fill(.black.opacity(0.25)).frame(width: 2) }
-                    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.18)).frame(height: 1.5).padding(.top, 8) }
-            }
-        } else {
+/// One book standing spine-out, drawn as the Library's Spines view draws it (SpineView in the
+/// app): its cover's colors, two bands near the top, the title down the spine in its genre's type
+/// and, on a thick book, the author's surname at the foot. `WidgetSpines` fits the lettering.
+private struct WidgetSpine: View {
+    let title: String
+    let author: String?
+    let pages: Int?
+    let genre: String?
+    let palette: Spines.Palette
+    let style: ShelfStyle
+    /// The height of the shelf, which the bands and margins are shares of.
+    let shelf: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        let thickness = WidgetSpines.thickness(pages: pages)
+        cloth
+            .widgetAccentable()
+            // The lettering goes on after the accent, so a tinted Home Screen keeps it readable.
+            .overlay(alignment: .top) { printing(thickness: thickness) }
+            .frame(width: thickness, height: height)
+    }
+
+    /// The spine without its lettering. Cozy: round, with the Library's light and shade. Glass:
+    /// light catching its left edge and a soft shadow on the ledge.
+    @ViewBuilder private var cloth: some View {
+        let base = Color(hex: palette.base) ?? .gray
+        if style.isGlass {
             let shape = UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 1.5, bottomTrailingRadius: 1.5, topTrailingRadius: 3)
             shape
-                .fill(Color(colour))
+                .fill(base)
                 .overlay {
                     shape.fill(LinearGradient(stops: [.init(color: .white.opacity(0.2), location: 0), .init(color: .clear, location: 0.3),
                                                       .init(color: .black.opacity(0.28), location: 1)],
@@ -399,80 +396,84 @@ private enum ShelfItem {
                 }
                 .overlay { shape.strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
                 .shadow(color: .black.opacity(0.35), radius: 3, y: 1.5)
+        } else {
+            let shape = UnevenRoundedRectangle(topLeadingRadius: 2, bottomLeadingRadius: 1, bottomTrailingRadius: 1, topTrailingRadius: 2)
+            shape
+                .fill(base)
+                .overlay {
+                    shape.fill(LinearGradient(stops: [.init(color: .black.opacity(0.38), location: 0), .init(color: .white.opacity(0.10), location: 0.18),
+                                                      .init(color: .white.opacity(0.02), location: 0.40), .init(color: .black.opacity(0.05), location: 0.70),
+                                                      .init(color: .black.opacity(0.42), location: 1)],
+                                              startPoint: .leading, endPoint: .trailing))
+                }
+                // A hairline of light, so black covers don't sink into the dark behind the shelf.
+                .overlay { shape.strokeBorder(.white.opacity(0.12), lineWidth: 0.5) }
         }
+    }
+
+    private func printing(thickness: Double) -> some View {
+        let type = Spines.style(genre: genre)
+        let accent = Color(hex: palette.accent) ?? .white, ink = Color(hex: palette.ink) ?? .white
+        let top = shelf * Spines.titleTop, bottom = shelf * Spines.titleBottom
+        let whole = Double(max(0, height - top - bottom))
+        let measure = { (text: String, size: Double) in Double(Spines.length(text, style: type, size: size)) }
+        let author = WidgetSpines.author(self.author, title: title, thickness: thickness, room: whole, style: type, measure: measure)
+        let room = whole - (author.map { $0.length + WidgetSpines.authorGap } ?? 0)
+        let lettering = WidgetSpines.lettering(title: title, thickness: thickness, room: room, style: type, measure: measure)
+        return ZStack(alignment: .top) {
+            ForEach(Spines.bands.indices, id: \.self) { i in
+                Rectangle().fill(accent).opacity(Spines.bands[i].opacity)
+                    .frame(height: max(1, shelf * Spines.bandHeight))
+                    .offset(y: shelf * Spines.bands[i].top)
+            }
+            VStack(spacing: 0) {
+                DownSpine(lines: lettering.lines, font: Spines.font(type, size: lettering.size), size: lettering.size,
+                          tracking: Spines.tracking(type, size: lettering.size), upper: Spines.types[type]?.upper ?? false,
+                          thickness: thickness, length: room)
+                    .foregroundStyle(ink)
+                if let author {
+                    let size = WidgetSpines.authorSize
+                    Rectangle().fill(accent.opacity(0.7)).frame(height: 1).padding(.top, 2)
+                    DownSpine(lines: [author.name], font: .system(size: size, weight: .semibold), size: size, tracking: size * 0.06, upper: true,
+                              thickness: thickness, length: author.length)
+                        .foregroundStyle(ink.opacity(0.88))
+                        .padding(.top, 3)
+                        .padding(.bottom, 2)
+                }
+            }
+            .padding(.top, top)
+        }
+        .frame(width: thickness, height: height, alignment: .top)
+        .accessibilityHidden(true)
     }
 }
 
-/// A book's title printed down its spine, top to bottom, in small serif lettering like a real
-/// spine, in a soft tone of the spine's own colour (see `SpineColour.lettering`) so it looks
-/// stamped into the cloth. A title too long for its spine is set smaller first, the way a long
-/// title is on a real book, then loses words from the end ("Tress of the Emerald"), and is cut
-/// only when not even its first word fits.
-private struct SpineTitle: View {
-    let title: String
-    /// The spine's colour as drawn on the shelf.
-    let spine: SpineColour.RGB
-
-    /// The lettering sizes tried for each form of the title, as a share of the spine's own size.
-    static let steps: [CGFloat] = [1, 0.88, 0.78]
-    /// The smallest lettering on any spine (a 7pt spine at its last step). A wide spine, like the
-    /// book you're reading, starts bigger, so it goes down to this too before losing words.
-    static let smallest: CGFloat = 7 * 0.78
-    /// Two lines go on a spine only if this size fits twice across it; smaller isn't readable.
-    static let smallestTwoLine: CGFloat = 5.3
-
-    private var ink: Color { Color(SpineColour.lettering(on: spine)) }
-
-    /// What to try, best first: each whole form of the title on one line, from the spine's own
-    /// size down to the smallest; then the whole title on two lines across a spine wide enough
-    /// ("Butcher's / Masquerade"), as real spines do; only then forms that lose words.
-    static func choices(forms: [String], size: CGFloat, thickness: CGFloat) -> [(text: String, size: CGFloat)] {
-        guard let full = forms.first else { return [] }
-        // The whole title, and the whole title without its "The" (a suffix of it); the rest lose words.
-        let whole = forms.prefix { full.hasSuffix($0) }
-        let shorter = forms.dropFirst(whole.count)
-        let cut = shorter.filter(WidgetSnapshot.endsOnPossessive)
-        let trimmed = shorter.filter { !WidgetSnapshot.endsOnPossessive($0) }
-        var sizes = steps.map { size * $0 }
-        if let last = sizes.last, last > smallest + 0.1 { sizes.append(smallest) }
-        func oneLine(_ list: [String]) -> [(text: String, size: CGFloat)] {
-            list.flatMap { form in sizes.map { (text: form, size: $0) } }
-        }
-        // Two lines of lettering, about 1.2 times its size each, across the spine.
-        let twoLineSize = min(size * steps[1], (thickness - 2) / 2.4)
-        let twoLines: [(text: String, size: CGFloat)] = twoLineSize >= smallestTwoLine
-            ? whole.compactMap { form in WidgetSnapshot.twoLines(form).map { (text: $0, size: twoLineSize) } }
-            : []
-        return oneLine(Array(whole)) + twoLines + oneLine(Array(trimmed)) + oneLine(Array(cut))
-    }
+/// Lines of lettering down a spine, turned a quarter clockwise and read top to bottom, the first
+/// line on the right.
+private struct DownSpine: View {
+    let lines: [String]
+    let font: Font
+    let size: CGFloat
+    let tracking: CGFloat
+    let upper: Bool
+    let thickness: CGFloat
+    let length: CGFloat
 
     var body: some View {
-        let forms = WidgetSnapshot.spineTitles(title)
-        GeometryReader { geo in
-            let size = min(8, max(7, geo.size.width * 0.56))
-            // One flat list: ViewThatFits needs every choice to have its own id.
-            let choices = Self.choices(forms: forms, size: size, thickness: geo.size.width)
-            // Laid out sideways at the spine's length, then turned; it starts under the top band.
-            ViewThatFits(in: .horizontal) {
-                ForEach(Array(choices.enumerated()), id: \.offset) { _, choice in
-                    Text(choice.text).font(Self.font(choice.size)).lineSpacing(-1).fixedSize()
-                }
-                Text(forms.last ?? title).font(Self.font(Self.smallest)).lineLimit(1)
+        VStack(spacing: 0) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(line)
+                    .font(font)
+                    .tracking(tracking)
+                    .textCase(upper ? .uppercase : nil)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .frame(width: max(0, length), height: size * Spines.lineHeight)
             }
-            .foregroundStyle(ink)
-            .multilineTextAlignment(.leading)
-            // 11pt clear at the top (under the highlight band) and 3pt at the foot, so a long title
-            // gets as much of the spine as it can.
-            .frame(width: max(0, geo.size.height - 14), alignment: .leading)
-            .rotationEffect(.degrees(90))
-            .frame(width: geo.size.width, height: geo.size.height)
-            .offset(x: -0.5, y: 4)
         }
-        .accessibilityHidden(true)
-    }
-
-    private static func font(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .semibold, design: .serif)
+        .frame(width: max(0, length), height: thickness)
+        .rotationEffect(.degrees(90))
+        .frame(width: thickness, height: max(0, length))
     }
 }
 
@@ -482,7 +483,7 @@ private struct GlassLedge: View {
         RoundedRectangle(cornerRadius: 3)
             .fill(LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.1)], startPoint: .top, endPoint: .bottom))
             .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.55)).frame(height: 0.5).padding(.horizontal, 2) }
-            .frame(height: 6)
+            .frame(height: YearShelfView.boardHeight)
             .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
     }
 }
@@ -491,7 +492,7 @@ private struct Plank: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 2)
             .fill(LinearGradient(colors: [Color(red: 0.42, green: 0.29, blue: 0.2), Color(red: 0.24, green: 0.16, blue: 0.11)], startPoint: .top, endPoint: .bottom))
-            .frame(height: 6)
+            .frame(height: YearShelfView.boardHeight)
             .shadow(color: .black.opacity(0.6), radius: 4, y: 3)
     }
 }

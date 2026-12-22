@@ -27,5 +27,15 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Anton-Regular.ttf</string>
+		<string>BebasNeue-Regular.ttf</string>
+		<string>Cinzel-Bold.ttf</string>
+		<string>Exo2-Bold.ttf</string>
+		<string>Fredoka-SemiBold.ttf</string>
+		<string>LibreBaskerville-Bold.ttf</string>
+		<string>Oswald-SemiBold.ttf</string>
+	</array>
 </dict>
 </plist>
