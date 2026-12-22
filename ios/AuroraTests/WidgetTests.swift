@@ -216,7 +216,7 @@ final class WidgetSpinesTests: XCTestCase {
         let thick = fit("The Dungeon Anarchist’s Cookbook", 30, 80)
         XCTAssertEqual(thick.lines, ["The Dungeon", "Anarchist's Cookbook"])
         XCTAssertGreaterThan(thick.size, 6)
-        for width in [12.0, 16, 22, 38] { XCTAssertGreaterThanOrEqual(fit("The Hitchhiker's Guide to the Galaxy", width, 80).size, WidgetSpines.smallest) }
+        for width in [12.0, 16, 22, 38] { XCTAssertGreaterThanOrEqual(fit("The Hitchhiker's Guide to the Galaxy", width, 80).size, WidgetSpines.tightest) }
     }
 
     func testAuthorNeedsAThickSpineAndRoomForTheTitle() {

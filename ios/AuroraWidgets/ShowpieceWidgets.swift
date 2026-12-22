@@ -337,10 +337,11 @@ struct YearShelfView: View {
         case .reading:
             if let book = entry.snapshot?.reading.first {
                 let thickness = WidgetSpines.thickness(pages: book.pageCount)
-                // Full height: the book you're reading gets the longest spine, so its title fits.
+                // The longest spine, so its title fits; a little under full height, as leaning lifts its
+                // top and the ribbon must stay clear of the count.
                 WidgetSpine(title: book.title, author: book.authors.first, pages: book.pageCount, genre: book.genre,
                             palette: WidgetSpines.palette(book.spinePalette, tint: book.spineTint ?? book.tint, title: book.title),
-                            style: style, shelf: shelf, height: shelf)
+                            style: style, shelf: shelf, height: max(0, shelf - 4))
                     .overlay(alignment: .top) {
                         Rectangle().fill(Color(red: 0.85, green: 0.39, blue: 0.35)).frame(width: 4, height: 14).offset(y: -5)
                     }
