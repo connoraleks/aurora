@@ -3,10 +3,11 @@
  * none keeps the plain look) and up to six small keepsakes set out among your books. Each
  * keepsake comes with a stamp, and can only be set out once that stamp is earned.
  *
- * Stored in user_settings.bookcase_shelf and bookcase_keepsakes; other people get them from
- * profile_bookcase(), which leaves out any keepsake whose stamp isn't held. The lists here
- * match the migration (20270216000100_shelf_look.sql) and ios/Aurora/Domain/ShelfLook.swift;
- * tests on both sides compare them. Pure TypeScript.
+ * Stored in user_settings.bookcase_shelf, bookcase_keepsakes and bookcase_keepsake_spots (the
+ * shelf each keepsake was moved to); other people get them from profile_bookcase(), which
+ * leaves out any keepsake whose stamp isn't held. The lists here match the migrations
+ * (20270216000100_shelf_look.sql, 20270307000100_keepsake_spots.sql) and
+ * ios/Aurora/Domain/ShelfLook.swift; tests on both sides compare them. Pure TypeScript.
  */
 
 import { ACHIEVEMENTS } from "./achievements";
@@ -55,13 +56,21 @@ export const KEEPSAKE_INFO: Record<Keepsake, { name: string; stamp: string; firs
 
 export const MAX_KEEPSAKES = 6;
 
+/** The shelf (a bookcase section key: "reading", "finished-2025", "series-…") a keepsake was moved to. */
+export type KeepsakeSpots = Partial<Record<Keepsake, string>>;
+
 export interface ShelfLook {
   shelf: ShelfStyle;
   /** The keepsakes set out, in order. */
   keepsakes: Keepsake[];
+  /** Where keepsakes were moved to; one without a spot finds its own (see keepsakeSpots). */
+  spots: KeepsakeSpots;
 }
 
-export const DEFAULT_SHELF_LOOK: ShelfLook = { shelf: "none", keepsakes: [] };
+export const DEFAULT_SHELF_LOOK: ShelfLook = { shelf: "none", keepsakes: [], spots: {} };
+
+/** The longest section key a spot can name (series and author keys come from names). */
+export const MAX_SPOT_LENGTH = 200;
 
 const isKeepsake = (v: unknown): v is Keepsake => KEEPSAKES.includes(v as Keepsake);
 
@@ -70,9 +79,20 @@ export function cleanKeepsakes(list: readonly unknown[]): Keepsake[] {
   return [...new Set(list.filter(isKeepsake))].slice(0, MAX_KEEPSAKES);
 }
 
+/** Spots as they are stored: known keepsakes, each to a section key of 1 to 200 characters. */
+export function cleanSpots(raw: unknown): KeepsakeSpots {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const spots: KeepsakeSpots = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (isKeepsake(k) && typeof v === "string" && v.length > 0 && v.length <= MAX_SPOT_LENGTH) spots[k] = v;
+  }
+  return spots;
+}
+
 /**
- * The profile_bookcase() row (shelf, keepsakes) or the user_settings columns (bookcase_shelf,
- * bookcase_keepsakes) as a ShelfLook; anything unreadable is the plain look.
+ * The profile_bookcase() row (shelf, keepsakes, keepsake_spots) or the user_settings columns
+ * (bookcase_shelf, bookcase_keepsakes, bookcase_keepsake_spots) as a ShelfLook; anything
+ * unreadable is the plain look.
  */
 export function parseShelfLook(row: Record<string, unknown> | null | undefined): ShelfLook {
   if (!row) return DEFAULT_SHELF_LOOK;
@@ -81,6 +101,7 @@ export function parseShelfLook(row: Record<string, unknown> | null | undefined):
   return {
     shelf: SHELF_STYLES.includes(shelf as ShelfStyle) ? (shelf as ShelfStyle) : "none",
     keepsakes: cleanKeepsakes(Array.isArray(keepsakes) ? keepsakes : []),
+    spots: cleanSpots(row.keepsake_spots ?? row.bookcase_keepsake_spots),
   };
 }
 
@@ -88,6 +109,11 @@ export function parseShelfLook(row: Record<string, unknown> | null | undefined):
 export function earnedKeepsakes(stamps: Iterable<string>): Keepsake[] {
   const held = new Set(stamps);
   return KEEPSAKES.filter((k) => held.has(KEEPSAKE_INFO[k].stamp));
+}
+
+/** The keepsake a stamp comes with (by the stamp's key), if any. */
+export function keepsakeFor(stamp: string): Keepsake | null {
+  return KEEPSAKES.find((k) => KEEPSAKE_INFO[k].stamp === stamp) ?? null;
 }
 
 /** What earning a keepsake takes, e.g. "Read 7 days in a row". */
@@ -116,15 +142,34 @@ export function toggleKeepsake(
 }
 
 /**
- * Where the keepsakes stand: one at the end of each section's books, the first keepsake in
- * the first section and so on, coming back around when there are more keepsakes than
- * sections. Returns one list per section.
+ * Where the keepsakes stand, at the end of a section's books, given the keys of the sections
+ * that have books (in order). A keepsake moved to one of them stands there. The rest are
+ * dealt out over the sections nobody chose, the first in the first and so on, coming back
+ * around when there are more keepsakes than sections (over every section when each has a
+ * chosen one). A spot whose section isn't shown (another arrangement, an empty section)
+ * counts as no spot. Returns one list per section, in the order the keepsakes were set out.
  */
-export function keepsakeSpots(sections: number, keepsakes: readonly Keepsake[]): Keepsake[][] {
-  const spots: Keepsake[][] = Array.from({ length: Math.max(0, sections) }, () => []);
+export function keepsakeSpots(sections: readonly string[], keepsakes: readonly Keepsake[], chosen: KeepsakeSpots = {}): Keepsake[][] {
+  const spots: Keepsake[][] = sections.map(() => []);
   if (spots.length === 0) return spots;
-  keepsakes.forEach((k, i) => spots[i % spots.length].push(k));
+  const at = (k: Keepsake) => (chosen[k] != null ? sections.indexOf(chosen[k]!) : -1);
+  const taken = new Set(keepsakes.map(at).filter((i) => i >= 0));
+  const free = sections.map((_, i) => i).filter((i) => !taken.has(i));
+  const deal = free.length > 0 ? free : sections.map((_, i) => i);
+  let next = 0;
+  for (const k of keepsakes) {
+    const i = at(k);
+    spots[i >= 0 ? i : deal[next++ % deal.length]].push(k);
+  }
   return spots;
+}
+
+/** Move a keepsake to a section (by key), or back to finding its own spot (null). */
+export function moveKeepsake(spots: KeepsakeSpots, keepsake: Keepsake, section: string | null): KeepsakeSpots {
+  const next = { ...spots };
+  if (section) next[keepsake] = section.slice(0, MAX_SPOT_LENGTH);
+  else delete next[keepsake];
+  return next;
 }
 
 /** How wide a keepsake stands in a cover's space: a little narrower than a cover. */

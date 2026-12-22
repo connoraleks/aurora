@@ -68,7 +68,15 @@ describe("shelf look and keepsakes", () => {
   it("keeps the other bookcase choices in the same row", async () => {
     await settings(reader, { bookcase_arrange: "series" });
     expect(await db.as(friend, (q) => q("select * from public.profile_bookcase($1)", [reader]))).toEqual([
-      { arrange: "series", stack_series: false, show_dates: true, pinned: [], shelf: "walnut", keepsakes: ["plant", "bookends", "candle"] },
+      {
+        arrange: "series",
+        stack_series: false,
+        show_dates: true,
+        pinned: [],
+        shelf: "walnut",
+        keepsakes: ["plant", "bookends", "candle"],
+        keepsake_spots: {},
+      },
     ]);
   });
 
@@ -85,6 +93,28 @@ describe("shelf look and keepsakes", () => {
     await settings(reader, { bookcase_keepsakes: ["bookends", "plant", "candle", "mug", "hourglass", "globe"] });
     await settings(reader, { bookcase_keepsakes: [] });
     expect(await lookAs(friend)).toEqual([{ shelf: "walnut", keepsakes: [] }]);
+  });
+
+  it("remembers the shelf a keepsake stands on, and shows only the spots of keepsakes set out", async () => {
+    await settings(reader, {
+      bookcase_keepsakes: ["plant", "bookends"],
+      bookcase_keepsake_spots: JSON.stringify({ plant: "finished-2025", candle: "reading" }),
+    });
+    const spotsAs = (viewer: string) => db.as(viewer, (q) => q<{ keepsake_spots: unknown }>("select keepsake_spots from public.profile_bookcase($1)", [reader]));
+    // The candle is put away: where it stood stays private (and is kept for when it comes back).
+    expect(await spotsAs(friend)).toEqual([{ keepsake_spots: { plant: "finished-2025" } }]);
+    expect(await spotsAs(reader)).toEqual([{ keepsake_spots: { plant: "finished-2025" } }]);
+    expect(await spotsAs(stranger)).toEqual([]);
+    await settings(reader, { bookcase_keepsakes: ["plant", "candle"] });
+    expect(await spotsAs(friend)).toEqual([{ keepsake_spots: { plant: "finished-2025", candle: "reading" } }]);
+  });
+
+  it("refuses spots for unknown keepsakes, and empty or odd section keys", async () => {
+    for (const bad of [{ sword: "reading" }, { plant: "" }, { plant: 3 }, { plant: "x".repeat(201) }, ["plant"], "plant"]) {
+      await expect(settings(reader, { bookcase_keepsake_spots: JSON.stringify(bad) })).rejects.toThrow(/user_settings_bookcase_keepsake_spots/);
+    }
+    await settings(reader, { bookcase_keepsake_spots: JSON.stringify({}) });
+    await settings(reader, { bookcase_keepsakes: [] });
   });
 
   it("is the reader's alone to change", async () => {

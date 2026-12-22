@@ -16,10 +16,27 @@ struct ProfileBookcaseSheet: View {
     @State private var choice = ProfileBookcase()
     @State private var loaded = false
     @State private var error: String?
+    /// Customize your page, open at Bookcase look.
+    @State private var customizing = false
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    // First: the long list scrolls, and the look is what people notice first.
+                    Button { customizing = true } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Bookcase look").foregroundStyle(Theme.ink)
+                                Text("Shelf style and keepsakes").font(.caption).foregroundStyle(Theme.inkFaint)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
                 Section {
                     ForEach(ArrangeBy.allCases) { by in
                         // The year shelves are the dates.
@@ -110,6 +127,7 @@ struct ProfileBookcaseSheet: View {
             .errorAlert($error)
         }
         .sheetClose("Done")
+        .sheet(isPresented: $customizing) { CustomizePageSheet(api: api, startStep: .shelfLook) }
         .presentationDetents([.medium, .large])
     }
 

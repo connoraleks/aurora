@@ -49,6 +49,11 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// The whole bookcase (not a search, or one shelf, stack or series): the keepsakes stand
     /// among the books, one at the end of each section that has any.
     var keepsakes = false
+    /// Your own bookcase: a keepsake's sheet can move it to another shelf or put it away
+    /// (nil: someone else's, where the sheet only shows it).
+    var keepsakeActions: KeepsakeActions? = nil
+    /// The keepsake shown up close (KeepsakeSheet).
+    @State private var inspecting: Keepsake?
     /// iPad (and other regular-width windows): bigger covers, so a wide shelf isn't a row of
     /// thumbnails in one corner.
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -56,11 +61,26 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     private var coverMax: CGFloat { sizeClass == .regular ? 180 : 150 }
 
     var body: some View {
-        if eager {
-            VStack(alignment: .leading, spacing: 26) { sectionViews }
-        } else {
-            LazyVStack(alignment: .leading, spacing: 26) { sectionViews }
+        Group {
+            if eager {
+                VStack(alignment: .leading, spacing: 26) { sectionViews }
+            } else {
+                LazyVStack(alignment: .leading, spacing: 26) { sectionViews }
+            }
         }
+        .sheet(item: $inspecting) { keepsake in
+            let shelves = keepsakeShelves
+            KeepsakeSheet(keepsake: keepsake, style: shelfLook.shelf,
+                          standsOn: shelves.first { standingKeepsakes(inSectionId: $0.id).contains(keepsake) }?.id,
+                          chosen: shelfLook.spots[keepsake].flatMap { spot in shelves.contains { $0.id == spot } ? spot : nil },
+                          shelves: shelves, actions: keepsakeActions)
+                .presentationDetents(keepsakeActions == nil ? [.medium] : [.medium, .large])
+        }
+    }
+
+    /// The sections a keepsake can stand in: the ones with books, in order.
+    private var keepsakeShelves: [KeepsakeSheet.Shelf] {
+        sections.filter { !items($0).isEmpty || !$0.missing.isEmpty }.map { KeepsakeSheet.Shelf(id: $0.id, title: $0.title) }
     }
 
     private var sectionViews: some View {
@@ -211,10 +231,14 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
 
     /// The keepsakes standing at the end of a section's books (see `ShelfLook.spots`).
     private func standingKeepsakes(in section: Bookcase.Section<Item>) -> [Keepsake] {
+        standingKeepsakes(inSectionId: section.id)
+    }
+
+    private func standingKeepsakes(inSectionId id: String) -> [Keepsake] {
         guard keepsakes, !shelfLook.keepsakes.isEmpty else { return [] }
-        let standing = sections.filter { !items($0).isEmpty || !$0.missing.isEmpty }
-        guard let at = standing.firstIndex(where: { $0.id == section.id }) else { return [] }
-        return ShelfLook.spots(sections: standing.count, keepsakes: shelfLook.keepsakes)[at]
+        let standing = sections.filter { !items($0).isEmpty || !$0.missing.isEmpty }.map(\.id)
+        guard let at = standing.firstIndex(of: id) else { return [] }
+        return ShelfLook.spots(sections: standing, keepsakes: shelfLook.keepsakes, chosen: shelfLook.spots)[at]
     }
 
     /// A stack tile: opens the stack. One of your own stacks takes a book with the same
@@ -272,7 +296,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                     .shelfTile()
             }
             ForEach(Array(standing.enumerated()), id: \.element) { offset, keepsake in
-                KeepsakeTile(keepsake: keepsake, index: firstKeepsake + offset, firstKeepsake: firstKeepsake, all: standing, plain: material == nil)
+                KeepsakeTile(keepsake: keepsake, index: firstKeepsake + offset, firstKeepsake: firstKeepsake, all: standing, plain: material == nil,
+                             onTap: selection == nil ? { inspecting = keepsake } : nil, movable: keepsakeActions != nil)
             }
         }
         CoverGrid(minimum: coverMin, maximum: coverMax, eager: eager, board: material) { tiles }
@@ -942,6 +967,8 @@ struct LibraryOptionsMenu: View {
     var shelfActions: ShelfMenuActions? = nil
     /// The icon in a small pill, for a row on the page (Library's count row on the Duo).
     var iconPill = false
+    /// Opens Bookcase look (shelf style and keepsakes) in Customize your page.
+    var bookcaseLook: (() -> Void)? = nil
 
     private var narrowed: Bool { status != nil || kind?.wrappedValue != nil || tag?.wrappedValue != nil }
 
@@ -973,6 +1000,10 @@ struct LibraryOptionsMenu: View {
                         Text("Order inside: \(arrangement.order.label)")
                     }
                     .pickerStyle(.menu)
+                }
+                if let bookcaseLook {
+                    // The boards and keepsakes, a tap away from how the shelves are arranged.
+                    Button("Bookcase look", systemImage: "books.vertical") { bookcaseLook() }
                 }
             }
             Picker("Show as", selection: $layout) {

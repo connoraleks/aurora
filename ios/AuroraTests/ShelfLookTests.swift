@@ -67,10 +67,35 @@ final class ShelfLookTests: XCTestCase {
     }
 
     func testStandsOneKeepsakeAtTheEndOfEachSectionComingBackAround() {
-        XCTAssertEqual(ShelfLook.spots(sections: 3, keepsakes: [.plant, .cat]), [[.plant], [.cat], []])
-        XCTAssertEqual(ShelfLook.spots(sections: 2, keepsakes: [.plant, .cat, .mug]), [[.plant, .mug], [.cat]])
-        XCTAssertEqual(ShelfLook.spots(sections: 0, keepsakes: [.plant]), [])
-        XCTAssertEqual(ShelfLook.spots(sections: 2, keepsakes: []), [[], []])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b", "c"], keepsakes: [.plant, .cat]), [[.plant], [.cat], []])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant, .cat, .mug]), [[.plant, .mug], [.cat]])
+        XCTAssertEqual(ShelfLook.spots(sections: [], keepsakes: [.plant]), [])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: []), [[], []])
+    }
+
+    /// The same cases as src/domain/shelf-look.test.ts.
+    func testStandsOnTheShelfItWasMovedToTheRestOnShelvesNobodyChose() {
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b", "c"], keepsakes: [.plant, .cat, .mug], chosen: [.cat: "a"]), [[.cat], [.plant], [.mug]])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant, .cat], chosen: [.plant: "b", .cat: "b"]), [[], [.plant, .cat]])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant, .cat], chosen: [.plant: "finished-2019"]), [[.plant], [.cat]])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant, .cat, .mug], chosen: [.plant: "a", .cat: "b"]), [[.plant, .mug], [.cat]])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant], chosen: [.cat: "a"]), [[.plant], []])
+    }
+
+    func testMovesToAShelfAndBack() {
+        let look = ShelfLook(keepsakes: [.plant]).moving(.plant, to: "reading")
+        XCTAssertEqual(look.spots, [.plant: "reading"])
+        XCTAssertEqual(look.moving(.plant, to: nil).spots, [:])
+        XCTAssertEqual(ShelfLook().moving(.plant, to: String(repeating: "x", count: 300)).spots[.plant]?.count, 200)
+        XCTAssertEqual(ShelfLook.cleanSpots(["plant": "reading", "sword": "reading", "cat": "", "tome": String(repeating: "x", count: 201)]), [.plant: "reading"])
+        XCTAssertEqual(Keepsake.comingWith(stamp: "goal_getter"), .trophy)
+        XCTAssertNil(Keepsake.comingWith(stamp: "nothing"))
+    }
+
+    func testReadsSpotsFromTheProfileRowAndTheSettingsColumns() throws {
+        XCTAssertEqual(try decode(#"{"shelf":"oak","keepsakes":["plant"],"keepsake_spots":{"plant":"finished-2025"}}"#).spots, [.plant: "finished-2025"])
+        XCTAssertEqual(try decode(#"{"bookcase_shelf":"oak","bookcase_keepsakes":[],"bookcase_keepsake_spots":{"cat":"reading"}}"#).spots, [.cat: "reading"])
+        XCTAssertEqual(try decode(#"{"shelf":"oak","keepsakes":[],"keepsake_spots":[1]}"#).spots, [:])
     }
 
     func testSavesOnlyEarnedKeepsakes() {
@@ -129,6 +154,11 @@ final class ShelfLookTests: XCTestCase {
         XCTAssertEqual(ShelfLook(stored: ""), ShelfLook())
         XCTAssertEqual(ShelfLook(stored: "marble|sword,plant"), ShelfLook(keepsakes: [.plant]))
         XCTAssertEqual(ShelfLook(stored: "glass"), ShelfLook(shelf: .glass))
+        // Spots follow as JSON; a key can hold a bar.
+        let moved = ShelfLook(shelf: .oak, keepsakes: [.plant, .cat], spots: [.cat: "series-a|b"])
+        XCTAssertEqual(moved.stored, #"oak|plant,cat|{"cat":"series-a|b"}"#)
+        XCTAssertEqual(ShelfLook(stored: moved.stored), moved)
+        XCTAssertEqual(ShelfLook(stored: "oak|plant|not json"), ShelfLook(shelf: .oak, keepsakes: [.plant]))
     }
 
     func testOnlyThePlainLookHasNoBoard() {

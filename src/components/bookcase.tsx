@@ -57,7 +57,8 @@ import { seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf
 import type { FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
 import { cn } from "@/lib/cn";
-import { KeepsakeTile, ShelfPlank, shelfVars } from "./shelf-look";
+import { KeepsakeButton } from "./keepsake-card";
+import { ShelfPlank, shelfVars } from "./shelf-look";
 
 type Entry = ShelfEntry & { book: BookRow };
 
@@ -262,7 +263,17 @@ export function Bookcase({
   const shelved = !!shelfLook && shelfLook.shelf !== "none";
   const plank = shelved ? <ShelfPlank /> : null;
   const standing = shelfLook && arranged && !filtering ? sections.filter((s) => itemsOf(s).length > 0 || !!s.series?.missing.length) : [];
-  const keepsakesOf = new Map(keepsakeSpots(standing.length, shelfLook?.keepsakes ?? []).map((list, i) => [standing[i].key, list] as const));
+  const keepsakesOf = new Map(
+    keepsakeSpots(
+      standing.map((s) => s.key),
+      shelfLook?.keepsakes ?? [],
+      shelfLook?.spots,
+    ).map((list, i) => [standing[i].key, list] as const),
+  );
+  // The shelves a keepsake can be moved to (tap it): the sections it could stand in.
+  const keepsakeShelves = standing.map((s) => ({ key: s.key, title: s.title }));
+  // Your own bookcase: your Library, or your profile (where you set how others see it).
+  const ownBookcase = menus || !!profileSettings;
   // Inside an open stack: each book's number in the series, and the year it was read when
   // the stack reaches across years.
   const stackBooks = openStack ? (sections[0]?.entries ?? []) : [];
@@ -577,7 +588,14 @@ export function Bookcase({
                     // how tall it and the ones after it are (the row's first decides).
                     <li key={`keepsake-${k}`} className="keepsake-li" style={{ "--keepsake-shape": `1 / ${keepsakeStand(all.slice(i))}` } as React.CSSProperties}>
                       {plank}
-                      <KeepsakeTile keepsake={k} />
+                      <KeepsakeButton
+                        keepsake={k}
+                        shelf={shelfLook?.shelf ?? "none"}
+                        standsOn={section.key}
+                        chosen={shelfLook?.spots[k] && keepsakeShelves.some((s) => s.key === shelfLook.spots[k]) ? shelfLook.spots[k]! : null}
+                        shelves={keepsakeShelves}
+                        owner={ownBookcase}
+                      />
                     </li>
                   ))}
                 </ul>

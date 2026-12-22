@@ -1,9 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { pinAchievementAction } from "@/app/(app)/achievement-actions";
+import { setKeepsakeAction } from "@/app/(app)/keepsake-actions";
 import { CATEGORY_TITLES, type AchievementCategory, type AchievementView } from "@/domain/achievements";
+import { KEEPSAKE_INFO, keepsakeFor, type Keepsake } from "@/domain/shelf-look";
 import { AchievementStamp } from "./achievement-stamp";
+import { KeepsakeMark } from "./shelf-look";
 import { Button } from "./ui/button";
 import { Card, CardBody } from "./ui/card";
 import { ProgressBar } from "./ui/progress";
@@ -20,12 +24,15 @@ export function TrophyCase({
   front,
   isMe,
   firstName,
+  keepsakesOut = [],
 }: {
   views: AchievementView[];
   /** The three shown up front (pinned first, then newest). */
   front: AchievementView[];
   isMe: boolean;
   firstName: string;
+  /** Your own profile: the keepsakes set out on your shelf now (a stamp's comes with it). */
+  keepsakesOut?: readonly Keepsake[];
 }) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -78,7 +85,7 @@ export function TrophyCase({
             </ul>
           )}
 
-          {detail && <Detail view={detail} isMe={isMe} onClose={closeDetail} />}
+          {detail && <Detail view={detail} isMe={isMe} keepsakesOut={keepsakesOut} onClose={closeDetail} />}
 
           {listed.length > front.length && (
             <div className="flex flex-col gap-4">
@@ -132,9 +139,22 @@ export function TrophyCase({
   );
 }
 
-function Detail({ view, isMe, onClose }: { view: AchievementView; isMe: boolean; onClose: () => void }) {
+function Detail({
+  view,
+  isMe,
+  keepsakesOut,
+  onClose,
+}: {
+  view: AchievementView;
+  isMe: boolean;
+  keepsakesOut: readonly Keepsake[];
+  onClose: () => void;
+}) {
+  const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const keepsake = keepsakeFor(view.key);
+  const out = !!keepsake && keepsakesOut.includes(keepsake);
   const panel = useRef<HTMLElement>(null);
   // A panel in the page, not a pop-up: focus moves to it so a screen reader reads it out,
   // and Escape or Close goes back to the stamp.
@@ -168,6 +188,40 @@ function Detail({ view, isMe, onClose }: { view: AchievementView; isMe: boolean;
             <p className="text-xs text-ink-faint tabular-nums">
               {Math.floor(view.next.value).toLocaleString()} of {view.next.target.toLocaleString()}
             </p>
+          </div>
+        )}
+        {keepsake && (
+          // Stamps that come with a keepsake say so, and on your own profile set it out from here.
+          <div className="mt-1 flex items-center gap-3 rounded-xl border border-line px-3 py-2">
+            <KeepsakeMark keepsake={keepsake} className="w-8 flex-none" />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <p className="text-sm text-ink">Comes with a keepsake: the {KEEPSAKE_INFO[keepsake].name.toLowerCase()}</p>
+              <p className="text-xs text-ink-muted">
+                {!isMe
+                  ? "It can stand among the books on a bookcase."
+                  : !view.earned
+                    ? "Earn this stamp to set it out among your books."
+                    : out
+                      ? "It's on your shelf. Tap it there to move it."
+                      : "Set it out among the books on your shelf."}
+              </p>
+            </div>
+            {isMe && view.earned && (
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-busy={pending}
+                onClick={() =>
+                  start(async () => {
+                    const result = await setKeepsakeAction(keepsake, !out);
+                    setError(result.error ?? null);
+                    if (!result.error) router.refresh();
+                  })
+                }
+              >
+                {out ? "Put away" : "Set it out"}
+              </Button>
+            )}
           </div>
         )}
         {error && <p className="text-sm text-danger">{error}</p>}
