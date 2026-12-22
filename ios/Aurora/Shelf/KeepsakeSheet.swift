@@ -69,7 +69,9 @@ struct KeepsakeSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.bg)
+            .listSectionSpacing(.compact)
+            .contentMargins(.top, 4, for: .scrollContent)
+            .background(Theme.bg.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(placement: .confirmationAction)
         }
@@ -83,10 +85,10 @@ struct KeepsakeSheet: View {
     private var header: some View {
         VStack(spacing: 6) {
             ShelfSample(style: style) {
-                KeepsakeView(keepsake: keepsake, decorative: true).frame(width: 96, height: 144)
+                KeepsakeView(keepsake: keepsake, decorative: true).frame(width: 72, height: 108)
             }
-            .frame(width: 180)
-            .padding(.bottom, 8)
+            .frame(width: 140)
+            .padding(.bottom, 4)
             Text(keepsake.name).font(Theme.display(26)).foregroundStyle(Theme.ink)
             Text("A keepsake from the \(keepsake.stampName) stamp")
                 .font(.subheadline).foregroundStyle(Theme.ink)

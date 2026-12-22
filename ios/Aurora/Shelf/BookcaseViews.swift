@@ -74,7 +74,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                           standsOn: shelves.first { standingKeepsakes(inSectionId: $0.id).contains(keepsake) }?.id,
                           chosen: shelfLook.spots[keepsake].flatMap { spot in shelves.contains { $0.id == spot } ? spot : nil },
                           shelves: shelves, actions: keepsakeActions)
-                .presentationDetents(keepsakeActions == nil ? [.medium] : [.medium, .large])
+                .presentationDetents(keepsakeActions == nil ? [.medium] : [.large])
         }
         #if DEBUG
         .task {
