@@ -358,11 +358,6 @@ struct ShelfView: View {
                 await shelf.reloadCollections()
             }
         }
-        .confirmationDialog("Delete “\(selectedShelf?.name ?? "")”?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete shelf", role: .destructive) { deleteSelected() }
-        } message: {
-            Text("Its books stay in your library.")
-        }
         // Several at once: the MP3 parts of one audiobook (a single tap still picks one file).
         .fileImporter(isPresented: $showsImporter, allowedContentTypes: BookImporter.contentTypes, allowsMultipleSelection: true) { result in
             if case .success(let urls) = result, !urls.isEmpty { importBooks(urls) }
@@ -455,6 +450,12 @@ struct ShelfView: View {
                               selected: $selected,
                               actions: .init(new: { newShelf = true }, reorder: { arrangingShelves = true },
                                              rename: { editingShelf = $0 }, delete: { confirmDelete = true }))
+                    // On the name, so the question points at the shelf it's about.
+                    .confirmationDialog("Delete “\(selectedShelf?.name ?? "")”?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("Delete shelf", role: .destructive) { deleteSelected() }
+                    } message: {
+                        Text("Its books stay in your library.")
+                    }
                 Spacer(minLength: 4)
                 Button {
                     showsSearch = true
