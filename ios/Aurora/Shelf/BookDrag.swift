@@ -6,8 +6,8 @@ import UniformTypeIdentifiers
 /// long-press menu's Move to (Connor dropped a status tray: two menus at once). The thing
 /// dragged is the book's web link, so dropping it in Messages or Notes shares it.
 ///
-/// SwiftUI says when a drag starts (its preview is drawn) but not when it ends, so the screen
-/// watches the drag over itself to show the shelves only while a book is moving.
+/// SwiftUI says when a book is picked up but not when it's let go, so everything that takes drops
+/// says when the drag is over it and when it leaves. The shelves show only in between.
 extension BookActions {
     static func dragURL(_ entry: ShelfEntry) -> URL {
         AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())")
@@ -25,15 +25,15 @@ extension BookActions {
         return nil
     }
 
-    /// The drag preview was built. iOS builds it when a long-press lifts the cover, before
-    /// anyone knows whether this is a drag or the menu, so only remember the book here; the
-    /// tray comes up once the finger actually moves it over the screen (keepDragging).
+    /// A long-press lifted the cover. Nobody knows yet whether this is a drag or the menu, so
+    /// only remember the book here; the shelves come up once the finger actually moves it over
+    /// the screen (keepDragging).
     func beginDrag(_ entry: ShelfEntry) {
         pendingDrag = entry
     }
 
-    /// The drag is moving over something that takes drops: bring up the tray if it isn't,
-    /// and keep it up.
+    /// The drag is moving over something that takes drops: bring up the shelves if they aren't,
+    /// and keep them up. Every drop area calls this, because each hides the ones behind it.
     func keepDragging() {
         endTask?.cancel()
         guard dragging == nil, let entry = pendingDrag else { return }
@@ -41,13 +41,13 @@ extension BookActions {
         withAnimation(.snappy) { dragging = entry }
     }
 
-    /// The finger left the screen's drop areas, or the drag ended without a drop.
+    /// The finger left a drop area, or the drag ended without a drop. The next area it enters
+    /// calls this off. The book stays remembered: it may only be passing over the title.
     func endDragSoon() {
         endTask?.cancel()
         endTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled else { return }
-            self?.pendingDrag = nil
             withAnimation(.snappy) { self?.dragging = nil }
         }
     }
@@ -139,10 +139,14 @@ private struct BookDragSource: ViewModifier {
     @Environment(BookActions.self) private var actions
 
     func body(content: Content) -> some View {
-        content.draggable(BookActions.dragURL(entry)) {
+        // Not .draggable: it only says a drag started by drawing the preview, which iOS keeps and
+        // doesn't draw again the next time the same book is picked up.
+        content.onDrag {
+            actions.beginDrag(entry)
+            return NSItemProvider(object: BookActions.dragURL(entry) as NSURL)
+        } preview: {
             BookCoverView(title: entry.book.title, author: entry.book.authors.first, image: image,
                           url: entry.coverUrl.flatMap(URL.init(string:)), width: 92)
-                .onAppear { actions.beginDrag(entry) }
         }
     }
 }
@@ -289,6 +293,8 @@ private struct SectionDropDelegate: DropDelegate {
     func dropExited(info: DropInfo) {
         targeted = false
         keepsakes?.leave(nil)
+        // Straight onto the title bar, no other drop area would say the drag left.
+        actions?.endDragSoon()
     }
 
     func performDrop(info: DropInfo) -> Bool {
