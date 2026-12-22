@@ -63,7 +63,7 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
         /// When the catalog was last asked for genres (nil = never).
         var subjectsCheckedAt: String? = nil
 
-        /// A book the catalog was never asked about: "Arrange by Genre" looks its genre up.
+        /// A book the catalog was never asked about: "Group by Genre" looks its genre up.
         var needsGenreLookup: Bool { comicKind == nil && subjectsCheckedAt == nil && (subjects ?? []).isEmpty }
 
         enum CodingKeys: String, CodingKey {

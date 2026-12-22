@@ -28,6 +28,9 @@ struct PersonView: View {
     @State private var layout: BookcaseLayout = .covers
     /// Only books or only comics (nil = both).
     @State private var kind: BookcaseKind?
+    /// The bookcase's Filter and View sheets, as in the Library.
+    @State private var filtering = false
+    @State private var viewing = false
     /// Profile sections folded shut on this phone, for every profile (keys carry the owner's
     /// short id; see Bookcase.profileFoldPrefix). Kept apart from the Library's "library.collapsed".
     @AppStorage("profile.collapsed") private var profileCollapsed = "[]"
@@ -125,6 +128,10 @@ struct PersonView: View {
         }
         .sheet(isPresented: $challenging) {
             if let page { ChallengeSheet(api: api, friends: [page.person.summary], preselected: page.person.id) }
+        }
+        .sheet(isPresented: $filtering) { LibraryFilterSheet(kind: $kind) }
+        .sheet(isPresented: $viewing) {
+            LibraryViewSheet(layout: $layout, sort: selectedShelf == nil ? nil : $sort)
         }
         .sheet(isPresented: $arranging) {
             if let page {
@@ -436,11 +443,14 @@ struct PersonView: View {
                 PageSectionTitle(text: page.isMe ? "Your bookcase" : "\(first)'s bookcase", theme: space.theme)
             } trailing: {
                 if page.canSeeShelf, !page.shelf.isEmpty {
-                    // Covers or a list, books or comics; one shelf on its own can also be
-                    // sorted (the whole bookcase is arranged by its owner).
-                    BookcaseOptionsMenu(sort: $sort, layout: $layout,
-                                        kind: Bookcase.offersKindFilter(page.shelf, kind: kind) ? $kind : nil,
-                                        showsSort: selectedShelf != nil, asPill: true)
+                    // The Library's own two buttons. One shelf on its own can also be sorted
+                    // (the whole bookcase is grouped by its owner).
+                    HStack(spacing: 8) {
+                        if Bookcase.offersKindFilter(page.shelf, kind: kind) {
+                            FilterPill(name: LibraryOptions.filterName(kind: kind)) { filtering = true }
+                        }
+                        ViewPill(value: layout.label) { viewing = true }
+                    }
                 }
             }
             if page.canSeeShelf, !page.shelf.isEmpty {
@@ -470,7 +480,7 @@ struct PersonView: View {
                     .accessibilityValue(page.bookcase.arrangement.summary)
                 }
             } else if page.canSeeShelf, !page.shelf.isEmpty, selectedShelf == nil {
-                Text("Arranged by \(page.bookcase.arrangeBy.label.lowercased())").font(.footnote).foregroundStyle(Theme.inkFaint)
+                Text("Grouped by \(page.bookcase.arrangeBy.label.lowercased())").font(.footnote).foregroundStyle(Theme.inkFaint)
             }
             if !page.canSeeShelf {
                 Text("\(page.person.displayName)'s library isn't shared with you.")

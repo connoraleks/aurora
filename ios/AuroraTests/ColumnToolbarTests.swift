@@ -10,7 +10,7 @@ final class ColumnToolbarTests: XCTestCase {
         XCTAssertEqual(DuoTabRailLayout.fit(toolbarBottom: nil, railBottom: railBottom, tabs: 4), .slim)
     }
 
-    /// Bell, gear, options and + end at 378: 258pt of room for a 208pt rail.
+    /// Four buttons (Library's old options and + under bell and gear) end at 378: 258pt of room for a 208pt rail.
     func testFourButtonsLeaveTheRailSlim() {
         XCTAssertEqual(DuoTabRailLayout.fit(toolbarBottom: 378, railBottom: railBottom, tabs: 4), .slim)
     }
@@ -31,27 +31,11 @@ final class ColumnToolbarTests: XCTestCase {
         XCTAssertEqual(iconsOnly.height(tabs: 4), 176)
     }
 
-    /// Options and + on every device; no separate shelf menu.
-    func testLibraryHoldsOptionsAndAddOnly() {
-        XCTAssertEqual(LibraryToolbarPlan.items(booksMode: true), [.options, .add])
-        XCTAssertEqual(LibraryToolbarPlan.items(booksMode: false), [.add])
-    }
-
-    /// In a top bar Library's own two stay in the toolbar; in the Duo's side column they move
-    /// to the page's count row, so the column holds only the bell and the gear.
-    func testLibraryButtonsMoveToThePageInTheColumn() {
-        XCTAssertEqual(LibraryToolbarPlan.toolbarItems(booksMode: true, column: false), [.options, .add])
-        XCTAssertEqual(LibraryToolbarPlan.pageItems(booksMode: true, column: false), [])
-        XCTAssertEqual(LibraryToolbarPlan.toolbarItems(booksMode: true, column: true), [])
-        XCTAssertEqual(LibraryToolbarPlan.pageItems(booksMode: true, column: true), [.options, .add])
-        XCTAssertEqual(LibraryToolbarPlan.toolbarItems(booksMode: false, column: true), [])
-    }
-
     /// Since Search's round button: the rail's foot sits 68pt higher (60pt button + 8pt gap),
     /// at 576 on the folded Duo.
     private let railBottomWithSearch: CGFloat = 644 - 60 - DuoTabRailLayout.searchButtonGap
 
-    /// Connor's 2026-12-19 screenshot: Library's four column buttons with a Live Activity end
+    /// Connor's 2026-12-19 screenshot: Library's four column buttons of then with a Live Activity end
     /// about 438pt down, and not even the icon-only rail (176pt) fits above Search any more.
     func testFourColumnButtonsWithALiveActivityNoLongerFitAboveSearch() {
         let room = railBottomWithSearch - 438 - DuoTabRailLayout.toolbarGap
@@ -78,19 +62,5 @@ final class ColumnToolbarTests: XCTestCase {
     func testThreeColumnButtonsStillFitAboveSearch() {
         let fit = DuoTabRailLayout.fit(toolbarBottom: 386, railBottom: railBottomWithSearch, tabs: 4)
         XCTAssertLessThanOrEqual(fit.height(tabs: 4), railBottomWithSearch - 386 - DuoTabRailLayout.toolbarGap)
-    }
-
-    /// The Shelves section: Arrange with more than one shelf, Edit and Delete for the
-    /// selected one, nothing for a lone shelf with none selected.
-    func testShelvesSection() {
-        XCTAssertEqual(LibraryToolbarPlan.shelfActions(shelfSelected: true, shelfCount: 3), [.edit, .arrange, .delete])
-        XCTAssertEqual(LibraryToolbarPlan.shelfActions(shelfSelected: true, shelfCount: 1), [.edit, .delete])
-        XCTAssertEqual(LibraryToolbarPlan.shelfActions(shelfSelected: false, shelfCount: 3), [.arrange])
-        XCTAssertEqual(LibraryToolbarPlan.shelfActions(shelfSelected: false, shelfCount: 1), [])
-    }
-
-    func testEmptyShelfActionsShowNoSection() {
-        XCTAssertTrue(ShelfMenuActions(edit: nil, arrange: nil, delete: nil).isEmpty)
-        XCTAssertFalse(ShelfMenuActions(edit: nil, arrange: {}, delete: nil).isEmpty)
     }
 }

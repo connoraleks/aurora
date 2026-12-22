@@ -15,7 +15,7 @@ final class ShelfModel {
     private(set) var avatarUrl: String?
     /// Your own order within each Library section: entry id -> place (unplaced books absent).
     private(set) var libraryOrder: [UUID: Int] = [:]
-    /// Your own places on the one Read shelf of "Arrange by Status" (placed books only).
+    /// Your own places on the one Read shelf of "Group by Status" (placed books only).
     private(set) var readOrder: [UUID: Int] = [:]
     /// Your stacks (books grouped like iPhone folders): names by id, and each stacked book's stack.
     private(set) var stackNames: [UUID: String] = [:]

@@ -64,7 +64,7 @@ struct ProfileBookcaseSheet: View {
                         .accessibilityAddTraits(choice.arrange == by ? .isSelected : [])
                     }
                 } header: {
-                    Text("Arrange by")
+                    Text("Group by")
                 } footer: {
                     Text("Your own Library keeps its own arrangement.")
                 }
@@ -92,7 +92,7 @@ struct ProfileBookcaseSheet: View {
                 Section {
                     let groups = choices(choice)
                     if groups.isEmpty {
-                        Text("Arrange by series, author or your shelves to pin your favorite groups to the top.")
+                        Text("Group by series, author or your shelves to pin your favorite groups to the top.")
                             .font(.subheadline).foregroundStyle(Theme.inkMuted)
                     }
                     ForEach(groups) { group in

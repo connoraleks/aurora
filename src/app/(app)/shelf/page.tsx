@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { Bookcase } from "@/components/bookcase";
-import { LibraryTabs } from "@/components/library-tabs";
+import { AddBookButton, LibraryTabs } from "@/components/library-tabs";
 import { Alert } from "@/components/ui/alert";
 import { NewShelfForm } from "@/components/shelf-forms";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -77,6 +77,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const read = shelf.filter((e) => e.status === "finished").length;
   const addButton = <ButtonLink href="/search?type=books">Add a book</ButtonLink>;
+  // Importing (Goodreads, StoryGraph, Hardcover, Audible) is a one-time job: it's on an empty Library, in Settings, and Search finds it.
   const importButton = (
     <ButtonLink href="/shelf/import" variant="secondary">
       Import your books
@@ -93,15 +94,6 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
         </p>
       )}
     </>
-  );
-  // Importing (Goodreads, StoryGraph, Hardcover, Audible) is a one-time job: it's on an empty Library, in Settings, and Search finds it.
-  const add = (
-    <ButtonLink href="/search?type=books" size="sm" className="lg:h-9">
-      {/* The narrowest phones keep it on the tabs' row. */}
-      <span>
-        Add<span className="max-[359px]:sr-only"> a book</span>
-      </span>
-    </ButtonLink>
   );
 
   return (
@@ -152,7 +144,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             today={stats?.today}
             toolbarExtra={<NewShelfForm />}
             lead={lead}
-            action={add}
+            action={<AddBookButton />}
             menus
             missing={gaps}
             stacks={stacks}

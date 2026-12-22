@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Dragging books in the Library: hold a cover and move it onto a shelf pill to put it on that
-/// shelf, or (custom order) onto another cover to move it there. Status changes live in the
+/// shelf, or (My order) onto another cover to move it there. Status changes live in the
 /// long-press menu's Move to (Connor dropped a status tray: two menus at once). The thing
 /// dragged is the book's web link, so dropping it in Messages or Notes shares it.
 ///

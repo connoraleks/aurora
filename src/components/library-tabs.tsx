@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
 /** Library's two views: the reader's own books, and suggestions for what to read next. */
@@ -27,5 +28,17 @@ export function LibraryTabs({ active, flush = false }: { active: "books" | "disc
         ))}
       </ul>
     </nav>
+  );
+}
+
+/** At the end of the tabs' row on both views: the way to a new book. The iPhone's is a + with file imports in it. */
+export function AddBookButton() {
+  return (
+    <ButtonLink href="/search?type=books" size="sm" className="lg:h-9">
+      {/* The narrowest phones keep it on the tabs' row. */}
+      <span>
+        Add<span className="max-[359px]:sr-only"> a book</span>
+      </span>
+    </ButtonLink>
   );
 }
