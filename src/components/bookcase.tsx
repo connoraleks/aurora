@@ -544,7 +544,7 @@ export function Bookcase({
                     </li>
                   ))}
                   {keepsakesOf.get(section.key)?.map((k) => (
-                    <li key={`keepsake-${k}`} className="w-[calc(var(--spine-h)*0.5)] [&>*]:w-full">
+                    <li key={`keepsake-${k}`} className="spine-keepsake">
                       <KeepsakeTile keepsake={k} />
                     </li>
                   ))}

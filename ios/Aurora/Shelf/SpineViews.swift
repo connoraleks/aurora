@@ -145,6 +145,9 @@ private struct VerticalLines: View {
                         .textCase(upper ? .uppercase : nil)
                         .foregroundStyle(color)
                         .lineLimit(1)
+                        // Shrink a little before cutting short (the size is worked out from the
+                        // title's length, and some faces run wider than that guess).
+                        .minimumScaleFactor(0.7)
                         .truncationMode(.tail)
                         .frame(width: g.size.height, height: size * Spines.lineHeight)
                 }
@@ -183,6 +186,7 @@ struct MissingSpineView: View {
 /// keepsake, and how wide it is.
 struct SpinePiece: Identifiable {
     let id: String
+    /// The width it takes on a row (a keepsake's narrowest: it widens into room that's left).
     let width: CGFloat
     let content: AnyView
 }
@@ -203,7 +207,9 @@ struct SpineShelf: View {
                         ForEach(row.map { pieces[$0] }) { $0.content }
                     }
                     .padding(.horizontal, 4)
-                    .frame(maxWidth: .infinity, minHeight: shelf, maxHeight: shelf, alignment: .bottomLeading)
+                    // minWidth 0: when the window narrows (Split View, folding the Duo) the rows reflow
+                    // instead of holding the page at its old width.
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: shelf, maxHeight: shelf, alignment: .bottomLeading)
                     if let board {
                         ShelfBoard(material: board).padding(.horizontal, -6)
                     } else {
@@ -239,8 +245,8 @@ struct SpineShelf: View {
 private struct PlainLedge: View {
     var body: some View {
         Rectangle()
-            .fill(Theme.surfaceSunken)
-            .overlay(alignment: .top) { Rectangle().fill(Theme.lineStrong).frame(height: ShelfLook.boardTop) }
+            .fill(Theme.lineStrong)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.inkFaint).frame(height: ShelfLook.boardTop) }
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
             .frame(height: ShelfLook.boardHeight)
             .accessibilityHidden(true)

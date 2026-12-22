@@ -828,9 +828,9 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --spine-h: 150px;
   --spine-gap: 1.75rem;
   --spine-board: 11px;
-  --shelf-top: var(--line-strong);
-  --shelf-from: var(--surface-sunken);
-  --shelf-to: var(--surface-sunken);
+  --shelf-top: var(--ink-faint);
+  --shelf-from: var(--line-strong);
+  --shelf-to: var(--line-strong);
   --shelf-edge: var(--line);
   --board-at: var(--spine-h);
   display: flex;
@@ -939,6 +939,9 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A keepsake fits in what's left of a row (down to 30% of the shelf's height), so it doesn't drop onto a board of its own. */
+.spine-keepsake { flex: 1 0 calc(var(--spine-h) * 0.3); max-width: calc(var(--spine-h) * 0.5); }
+.spine-keepsake > * { width: 100%; }
 /* A stack: its books lean together and open as one. */
 .spine-stack { display: flex; align-items: flex-end; gap: 1px; border-radius: 3px; }
 .spine-stack:hover > .spine { transform: translateY(-4px); }
