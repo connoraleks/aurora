@@ -5,6 +5,11 @@ import { authenticateRequest } from "@/lib/supabase/request";
  * GET /api/v1/me/export — everything Book Worms stores about the signed-in reader, as JSON.
  * Cookie or bearer token. Every query runs under RLS as the reader, filtered to their own rows.
  */
+const FRIEND_NOTE_COLUMNS = "id, kind, percent, body, created_at, reached_at, outcome, book:books(title, authors, isbn13)";
+
+/** The account holds 100,000 marks at most (20270305000300_annotations.sql). */
+const MAX_MARKS = 100_000;
+
 export async function GET(request: Request) {
   const auth = await authenticateRequest(request);
   if (!auth) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -13,6 +18,7 @@ export async function GET(request: Request) {
   const [
     profile, settings, shelf, collections, goals, measureGoals, friendships, clubs, comments, rsvps, ballots, pollVotes, cheers, quotes,
     page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices, lastActive, streakFixes,
+    notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
@@ -64,6 +70,28 @@ export async function GET(request: Request) {
     supabase.from("user_last_active").select("active_at").eq("user_id", userId).maybeSingle(),
     // Days you marked as read to keep a streak going (they add no pages).
     supabase.from("streak_fixes").select("day, created_at").eq("user_id", userId).order("day"),
+    // Notes between you and friends about a book. To you: recommendations, and notes at spots
+    // you've reached (one you haven't reached yet isn't yours to read, here either).
+    supabase.from("friend_notes").select(`${FRIEND_NOTE_COLUMNS}, author_id`).eq("recipient_id", userId).order("created_at").limit(1000),
+    // From you: the rows the table hands over, and the list the app shows (which also holds
+    // notes to a friend whose library you can no longer see).
+    supabase.from("friend_notes").select(`${FRIEND_NOTE_COLUMNS}, recipient_id`).eq("author_id", userId).order("created_at").limit(1000),
+    supabase.rpc("sent_friend_notes"),
+    supabase
+      .from("buddy_read_members")
+      .select("status, role, created_at, responded_at, buddy_read:buddy_reads(created_at, starts_on, ends_on, ended_at, book:books(title, authors, isbn13))")
+      .eq("user_id", userId),
+    // Every duel you were in, however old. Columns are named: the table doesn't hand over all of them.
+    supabase
+      .from("duels")
+      .select(
+        "metric, length_days, status, created_at, starts_at, ends_at, finished_at, challenger_id, opponent_id, challenger_score, opponent_score, winner_id, book:books(title, authors, isbn13)",
+      )
+      .or(`challenger_id.eq.${userId},opponent_id.eq.${userId}`)
+      .order("created_at")
+      .limit(1000),
+    supabase.from("book_tags").select("tag, user_book_id, created_at").eq("user_id", userId).limit(10_000),
+    supabase.from("reading_timers").select("user_book_id, started_at, paused_at, paused_seconds").eq("user_id", userId).maybeSingle(),
   ]);
   // Progress is paged: the Data API caps a response at 1000 rows.
   const events: unknown[] = [];
@@ -76,6 +104,22 @@ export async function GET(request: Request) {
       .range(from, from + 999);
     if (error || !data?.length) break;
     events.push(...data);
+    if (data.length < 1000) break;
+  }
+  // Highlights, notes, bookmarks and saved words from the iPhone reader, paged the same way.
+  // Ones you removed are left out: only an empty marker of them is kept, for your other devices.
+  const marks: unknown[] = [];
+  for (let from = 0; from < MAX_MARKS; from += 1000) {
+    const { data, error } = await supabase
+      .from("annotations")
+      .select("kind, book_title, chapter_title, chapter_index, char_offset, length, color, excerpt, note, context, created_at, updated_at, book:books(title, authors, isbn13)")
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .order("created_at")
+      .order("id")
+      .range(from, from + 999);
+    if (error || !data?.length) break;
+    marks.push(...data);
     if (data.length < 1000) break;
   }
 
@@ -114,6 +158,15 @@ export async function GET(request: Request) {
     push_devices: devices.data ?? [],
     last_active: lastActive.data?.active_at ?? null,
     streak_fixes: streakFixes.data ?? [],
+    reader_marks: marks,
+    friend_notes: {
+      received: notesReceived.data ?? [],
+      sent: mergeSentNotes(notesSentRows.data, notesSentList.data),
+    },
+    buddy_reads: buddyReads.data ?? [],
+    duels: duels.data ?? [],
+    book_tags: tags.data ?? [],
+    reading_timer: timer.data ?? null,
   };
 
   const date = new Date().toISOString().slice(0, 10);
@@ -124,4 +177,31 @@ export async function GET(request: Request) {
       "Cache-Control": "private, no-store",
     },
   });
+}
+
+/**
+ * Notes you sent, once each: the table's rows first, then any the app's own list has that
+ * the table no longer hands over.
+ */
+function mergeSentNotes(rows: unknown, list: unknown): unknown[] {
+  const out: unknown[] = Array.isArray(rows) ? [...rows] : [];
+  const seen = new Set(out.map((r) => (r as { id?: unknown }).id));
+  for (const note of Array.isArray(list) ? list : []) {
+    const id = (note as { id?: unknown } | null)?.id;
+    if (typeof id !== "string" || seen.has(id)) continue;
+    const n = note as Record<string, unknown>;
+    const book = (n.book ?? null) as { title?: unknown; authors?: unknown } | null;
+    out.push({
+      id,
+      kind: n.kind ?? null,
+      percent: n.percent ?? null,
+      body: n.body ?? null,
+      created_at: n.created_at ?? null,
+      reached_at: n.reached_at ?? null,
+      outcome: n.outcome ?? null,
+      recipient_id: (n.recipient as { id?: unknown } | null)?.id ?? null,
+      book: book ? { title: book.title ?? null, authors: book.authors ?? [] } : null,
+    });
+  }
+  return out;
 }

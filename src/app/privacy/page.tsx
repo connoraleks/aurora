@@ -127,8 +127,8 @@ export default function PrivacyPage() {
             Anthropic (the maker of Claude) writes the weekly &ldquo;Picked for you&rdquo; list in Discover. To do
             that it receives the titles and authors on your shelves and where each one stands (reading, finished,
             not finished, want to read), your ratings and moods for them, the genres and length you set in Discover,
-            and the picks you turned down with your reason. It isn&rsquo;t sent your name, email or anything else
-            about you. You can switch the list off in{" "}
+            and the picks you turned down with your reason. Books you keep private are left out. It isn&rsquo;t sent
+            your name, email or anything else about you. You can switch the list off in{" "}
             <Link href="/settings#privacy" className="underline underline-offset-4">Settings → Privacy</Link>, on the
             website or in the iPhone app: then nothing is sent and your current list is removed.
           </li>
