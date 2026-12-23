@@ -46,6 +46,10 @@ describe("the way back", () => {
     expect(walk("/friends", "/people/new", "/books/1").map((p) => p.path)).toEqual(["/friends", "/people/new", "/books/1"]);
   });
 
+  it("never leads back to something you deleted", () => {
+    expect(walk("/clubs", "/clubs/1", "/clubs/1/meetings/2", "/clubs/1/meetings/2/edit", "/clubs/1/meetings").map((p) => p.path)).toEqual(["/clubs", "/clubs/1", "/clubs/1/meetings"]);
+  });
+
   it("starts over on a tab's own page, which has no way back", () => {
     const trail = walk("/home", "/books/1", "/shelf");
     expect(trail.map((p) => p.path)).toEqual(["/shelf"]);

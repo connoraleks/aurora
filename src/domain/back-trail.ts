@@ -38,7 +38,9 @@ export function visit(trail: readonly TrailPage[], page: { path: string; url: st
   if (last?.path === page.path) return [...trail.slice(0, -1), { ...last, url: page.url }];
   if (page.path in ROOTS) return [{ ...page, label: ROOTS[page.path] }];
   const step = !!last && STEP.test(last.path);
-  const rest = step ? trail.slice(0, -1) : trail;
+  let rest = step ? trail.slice(0, -1) : trail;
+  // Editing something and landing anywhere but on it: it was deleted, so there's no going back to it.
+  if (step && last.path.endsWith("/edit") && last.path !== `${page.path}/edit`) rest = rest.filter((p) => last.path !== `${p.path}/edit`);
   // Done with a form: anywhere it leads that you'd been already is a way back too.
   const at = step ? rest.findLastIndex((p) => p.path === page.path) : trail.at(-2)?.path === page.path ? trail.length - 2 : -1;
   if (at >= 0) return [...rest.slice(0, at), { ...rest[at], url: page.url }];

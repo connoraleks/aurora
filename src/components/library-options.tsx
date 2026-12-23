@@ -24,7 +24,7 @@ export function LibraryOptions({
       closeOnSubmit={false}
       panelClassName={
         filter
-          ? "@container/options w-[min(20.5rem,calc(100vw-1rem))] md:w-[38.5rem] md:max-h-[80dvh]!"
+          ? "@container/options w-[min(20.5rem,calc(100vw-1rem))] md:w-[41rem] md:max-h-[80dvh]!"
           : "@container/options w-[min(20.5rem,calc(100vw-1rem))]"
       }
       ariaLabel={on.length ? `${what}, showing ${on.join(", ")}` : what}
