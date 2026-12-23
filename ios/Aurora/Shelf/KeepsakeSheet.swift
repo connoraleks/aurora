@@ -9,11 +9,17 @@ struct KeepsakeSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView { header.padding(.horizontal, 20) }
+            GeometryReader { proxy in
+                ScrollView {
+                    // In the middle of the sheet: a folded Duo has no bar above it to hold it off the edge.
+                    header.padding(.horizontal, 20).padding(.vertical, 12)
+                        .frame(minHeight: proxy.size.height)
+                }
                 .scrollBounceBehavior(.basedOnSize)
-                .background(Theme.bg.ignoresSafeArea())
-                .navigationBarTitleDisplayMode(.inline)
-                .sheetCloseToolbarItem(placement: .confirmationAction)
+            }
+            .background(Theme.bg.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem(placement: .confirmationAction)
         }
         .sheetClose("Done")
     }
