@@ -5,7 +5,7 @@ import { ShareLinkButton } from "@/components/share-link-button";
 import { Stars } from "@/components/star-rating";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClasses } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
 import {
   DESCRIPTION_SOURCE_LABEL,
@@ -32,6 +32,7 @@ import { MarkItem } from "@/components/marks";
 import { marksSummary } from "@/domain/marks";
 import { getBookMarks } from "@/lib/marks";
 import { deleteProgressEventAction } from "../actions";
+import { AskFirstButton } from "@/components/ui/ask-first";
 import { ReadersFold } from "@/components/what-readers-say";
 import { Suspense } from "react";
 import { minutesText } from "@/domain/reading-timer";
@@ -391,7 +392,7 @@ function LogRow({ event, previous, bookId }: { event: ProgressEventRow; previous
     event.minutes ? minutesText(event.minutes) : null,
   ].filter(Boolean);
   return (
-    <li className="flex items-start justify-between gap-3 py-2.5">
+    <li className="flex flex-wrap items-start justify-between gap-3 py-2.5">
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-sm">
           {/* "Page 161" never splits; the details after it wrap between items, not inside one. */}
@@ -405,15 +406,19 @@ function LogRow({ event, previous, bookId }: { event: ProgressEventRow; previous
         </span>
         {event.note && <p className="text-sm text-ink-muted">{event.note}</p>}
       </div>
-      <span className="flex shrink-0 items-center gap-1 text-xs text-ink-faint">
+      {/* Undo asks first (the entry's pages, time and note go for good); the question takes the line below. */}
+      <span className="flex shrink-0 flex-wrap items-center gap-1 text-xs text-ink-faint has-[[role=alertdialog]]:basis-full">
         <time dateTime={event.created_at}>{dateFmt.format(new Date(event.created_at))}</time>
-        <form action={deleteProgressEventAction}>
-          <input type="hidden" name="eventId" value={event.id} />
-          <input type="hidden" name="bookId" value={bookId} />
-          <Button type="submit" size="sm" variant="ghost" aria-label="Undo: delete this entry">
-            Undo
-          </Button>
-        </form>
+        <AskFirstButton
+          label="Undo"
+          ariaLabel="Undo: delete this entry"
+          question="Delete this entry?"
+          detail="It comes off your reading log, with its note."
+          confirmLabel="Delete"
+          danger
+          action={deleteProgressEventAction}
+          fields={{ eventId: String(event.id), bookId }}
+        />
       </span>
     </li>
   );

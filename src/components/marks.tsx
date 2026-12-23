@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
 import { MoreMenu, MoreMenuDivider, MoreMenuItem } from "@/components/ui/more-menu";
+import { openOwnMenu } from "@/components/ui/right-click-menu";
 import { MARK_NOTE_MAX, markColor, markShareText, type BookMark, type MarkColor } from "@/domain/marks";
 import { cn } from "@/lib/cn";
 
@@ -82,7 +83,7 @@ export function MarkItem({ mark, book }: { mark: BookMark; book: { id: string; t
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   return (
-    <li>
+    <li data-own-menu onContextMenu={openOwnMenu}>
       <figure className="flex flex-col gap-2">
         <blockquote className={cn("border-l-2 pl-3 font-display text-[17px] leading-relaxed whitespace-pre-line text-ink", BAR[markColor(mark.color)])}>
           {mark.excerpt}

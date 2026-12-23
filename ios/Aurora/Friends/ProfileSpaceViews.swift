@@ -115,7 +115,6 @@ struct TopEightView: View {
                                     }
                             }
                             .buttonStyle(.plain)
-                            .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverUrl.flatMap(URL.init(string:)))
                             .accessibilityLabel("Number \(index + 1): \(book.title)")
                         }
                     }
@@ -140,8 +139,6 @@ struct ThemeBookView: View {
                               url: themeBook.book.coverUrl.flatMap(URL.init(string:)), width: 92)
             }
             .buttonStyle(.plain)
-            .bookMenu(bookId: themeBook.book.id, title: themeBook.book.title, author: themeBook.book.authors.first,
-                      coverURL: themeBook.book.coverUrl.flatMap(URL.init(string:)))
             VStack(alignment: .leading, spacing: 6) {
                 Text("THEME BOOK").font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(theme.tint)
                 Text(themeBook.book.title).font(theme.font.font(22)).foregroundStyle(Theme.ink).lineLimit(3)
@@ -172,7 +169,9 @@ struct GuestbookSection: View {
     let isMe: Bool
     let canSign: Bool
     let theme: PageTheme
-    @State private var notes: [GuestbookNote]?
+    /// Kept by the page, which asks for the notes first: with none to show this section draws
+    /// nothing at all, and a view that isn't there can't run its own load.
+    @Binding var notes: [GuestbookNote]?
     @State private var me: UUID?
     @State private var filterProfanity = true
     @State private var draft = ""
@@ -278,13 +277,19 @@ struct GuestbookSection: View {
             }
         }
         .glassPanel(padding: 14)
+        // Where a note has a ⋯ (someone's note on your own page), holding it opens the same menu.
+        .heldMenu(when: isMe && !mine) {
+            Button("Remove", systemImage: "trash", role: .destructive) { removing = note }
+            Button("Report", systemImage: "flag") { reporting = note }
+        }
     }
 
     private func load() async {
         async let fresh = api.guestbook(profileId: ownerId)
         async let profile = api.editableProfile()
         async let id = api.currentUserId()
-        notes = (try? await fresh) ?? []
+        // A failed reload keeps the notes already showing, rather than reading as none.
+        notes = (try? await fresh) ?? notes ?? []
         if let p = try? await profile { filterProfanity = p.filterProfanity }
         me = try? await id
     }

@@ -78,7 +78,6 @@ struct QuoteRowView: View {
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
                 if let noteText {
                     Text(noteText)
                         .font(.subheadline)
@@ -97,6 +96,7 @@ struct QuoteRowView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             actions
         }
+        .heldMenu { menuItems }
         .confirmationDialog("Delete this quote?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { onDelete?() }
         }
@@ -131,6 +131,21 @@ struct QuoteRowView: View {
     /// Share, and what else this reader may do: change, pin or delete their own, report someone else's.
     private var actions: some View {
         Menu {
+            menuItems
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.inkMuted)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Quote options")
+        // A 44 pt tap area that takes up the room of the 36 pt mark it is drawn as.
+        .padding(-4)
+    }
+
+    /// What the ⋯ offers; holding the quote opens the same menu.
+    @ViewBuilder private var menuItems: some View {
             ShareLink(item: shareText) { Label("Share", systemImage: "square.and.arrow.up") }
             if let onShareCard { Button("Share as picture", systemImage: "photo", action: onShareCard) }
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = shareText }
@@ -150,16 +165,6 @@ struct QuoteRowView: View {
             } else if let onReport {
                 Button("Report", systemImage: "flag", action: onReport)
             }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.inkMuted)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel("Quote options")
-        // A 44 pt tap area that takes up the room of the 36 pt mark it is drawn as.
-        .padding(-4)
     }
 }
 
@@ -583,8 +588,10 @@ struct ProfileQuotesSection: View {
     let userId: UUID
     let firstName: String
     let isMe: Bool
+    /// Kept by the page, which asks for the quotes first: with none to show this section draws
+    /// nothing at all, and a view that isn't there can't run its own load.
+    @Binding var data: ReaderQuotes?
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
-    @State private var data: ReaderQuotes?
     @State private var filterProfanity = true
     @State private var draft: QuoteDraft?
     @State private var card: QuoteCard.Request?

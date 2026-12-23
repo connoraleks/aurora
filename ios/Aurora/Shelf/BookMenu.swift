@@ -665,22 +665,33 @@ extension BookActions {
     }
 }
 
-// MARK: - Swipe actions (Library list view)
+// MARK: - Swipe actions (every row of a book of yours)
 
 extension View {
     /// Swipe a row right to log (or start) it, left for Move to and Remove. Like Mail's rows.
+    /// On every row that shows a book of yours: the Library's list view, stack pages, your
+    /// profile, Home's "Also reading" and your books in Search.
     @ViewBuilder
     func bookSwipeActions(ifOwn entry: ShelfEntry?) -> some View {
-        if let entry { modifier(BookSwipeActions(entry: entry)) } else { self }
+        if let entry { modifier(BookSwipeHost(entry: entry)) } else { self }
+    }
+}
+
+/// Finds the screen's `BookActions`; a screen with none (a sheet of its own) has no swipe.
+private struct BookSwipeHost: ViewModifier {
+    let entry: ShelfEntry
+    @Environment(BookActions.self) private var actions: BookActions?
+
+    func body(content: Content) -> some View {
+        if let actions { content.modifier(BookSwipeActions(entry: entry, actions: actions)) } else { content }
     }
 }
 
 private struct BookSwipeActions: ViewModifier {
     let entry: ShelfEntry
-    @Environment(BookActions.self) private var actions
+    let actions: BookActions
     @State private var offset: CGFloat = 0
     @State private var base: CGFloat = 0
-    @State private var horizontal: Bool?
 
     private let leadingWidth: CGFloat = 84
     private let trailingWidth: CGFloat = 156
@@ -698,13 +709,15 @@ private struct BookSwipeActions: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(Color.clear)
-            .offset(x: offset)
+            // While open, a tap on the row itself just closes it. On the row before it slides,
+            // so it moves with it: laid over the whole width it also sat on the buttons the
+            // swipe uncovers, and a tap on Log, Move or Remove only closed the row.
             .overlay {
-                // While open, a tap anywhere on the row just closes it.
                 if offset != 0 {
                     Color.clear.contentShape(Rectangle()).onTapGesture { settle(0) }
                 }
             }
+            .offset(x: offset)
             .background(alignment: .leading) {
                 if let leading, offset > 0 {
                     Button {
@@ -749,34 +762,28 @@ private struct BookSwipeActions: ViewModifier {
                     .frame(width: trailingWidth)
                 }
             }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 18)
-                    .onChanged { value in
-                        if horizontal == nil {
-                            horizontal = abs(value.translation.width) > abs(value.translation.height) * 1.4
-                        }
-                        guard horizontal == true else { return }
-                        let x = base + value.translation.width
-                        let maxRight: CGFloat = leading == nil ? 0 : fullSwipe + 30
-                        offset = min(max(x, -trailingWidth - 30), maxRight)
-                    }
-                    .onEnded { value in
-                        defer { horizontal = nil }
-                        guard horizontal == true else { return }
-                        if offset > fullSwipe, let leading {
-                            settle(0)
-                            Haptics.success()
-                            leading.run()
-                        } else if offset > leadingWidth * 0.6, leading != nil {
-                            settle(leadingWidth)
-                        } else if offset < -trailingWidth * 0.4 {
-                            settle(-trailingWidth)
-                        } else {
-                            settle(0)
-                        }
-                    }
-            )
-            .clipped()
+            // A sideways pan of its own (see `SidewaysSwipe`): once it begins it takes the touch
+            // from the row, so letting go no longer also opens the book, and up-and-down drags
+            // stay with the page.
+            .modifier(SidewaysSwipe(changed: { dx in
+                let maxRight: CGFloat = leading == nil ? 0 : fullSwipe + 30
+                offset = min(max(base + dx, -trailingWidth - 30), maxRight)
+            }, ended: { _, _ in
+                if offset > fullSwipe, let leading {
+                    settle(0)
+                    Haptics.success()
+                    leading.run()
+                } else if offset > leadingWidth * 0.6, leading != nil {
+                    settle(leadingWidth)
+                } else if offset < -trailingWidth * 0.4 {
+                    settle(-trailingWidth)
+                } else {
+                    settle(0)
+                }
+            }))
+            // Clipped to the row only while it is slid aside: at rest the cover's shadow keeps
+            // its soft edge.
+            .clipShape(Rectangle().inset(by: offset == 0 ? -24 : 0))
     }
 
     private func settle(_ x: CGFloat) {

@@ -165,6 +165,8 @@ struct ProfileStackView: View {
     var caption: (FriendShelfEntry) -> String? = { _ in nil }
     /// The owner's shelf style: the stack stands on the same boards as their bookcase.
     var shelfLook = ShelfLook()
+    /// Pull to refresh: loads the profile this stack belongs to again.
+    var refresh: () async -> Void = {}
 
     var body: some View {
         ScrollView {
@@ -183,6 +185,7 @@ struct ProfileStackView: View {
         }
         .ambientBackground()
         .scrollContentBackground(.hidden)
+        .refreshable { await refresh() }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }

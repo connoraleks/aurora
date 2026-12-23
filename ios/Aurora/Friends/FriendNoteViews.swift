@@ -131,6 +131,11 @@ struct FriendNoteRowView: View {
             }
         }
         .padding(.vertical, 8)
+        // Where a note has a ⋯, holding it opens the same menu.
+        .heldMenu(when: !(mine || note.body == nil)) {
+            Button("Remove", systemImage: "trash", role: .destructive) { confirmingRemove = true }
+            Button("Report", systemImage: "flag", action: report)
+        }
         .confirmationDialog(mine ? "Take this back?" : "Remove this?", isPresented: $confirmingRemove, titleVisibility: .visible) {
             Button(mine ? "Take back" : "Remove", role: .destructive, action: remove)
         } message: {
@@ -164,7 +169,6 @@ struct RecommendationRowView: View {
                     BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 48)
                 }
                 .buttonStyle(.plain)
-                .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverUrl.flatMap(URL.init(string:)))
                 .accessibilityLabel(book.title)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)

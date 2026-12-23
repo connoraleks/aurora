@@ -63,6 +63,44 @@ private struct ScreenConfirmation<Actions: View, Message: View>: ViewModifier {
 }
 
 extension View {
+    /// "Remove this note?" before something is deleted for good: one more tap, or Cancel. Every
+    /// delete in the app asks this way (the website's is `AskFirst`).
+    func asksFirst(_ question: String, isPresented: Binding<Bool>, confirm: String, message: String? = nil,
+                   action: @escaping () -> Void) -> some View {
+        screenConfirmation(question, isPresented: isPresented) {
+            Button(confirm, role: .destructive, action: action)
+        } message: {
+            if let message { Text(message) }
+        }
+    }
+
+    /// The same question about one thing out of a list (`item` is the one being asked about).
+    func asksFirst<Item>(_ question: String, about item: Binding<Item?>, confirm: String, message: String? = nil,
+                         action: @escaping (Item) -> Void) -> some View {
+        asksFirst(question, isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } }),
+                  confirm: confirm, message: message) {
+            if let chosen = item.wrappedValue { action(chosen) }
+        }
+    }
+
+    /// Holding a comment, note, quote, highlight or poll opens the same menu as its ⋯, the way
+    /// holding a book opens the book's. Pass the items the ⋯ shows. (The website: right-click.)
+    /// `when` false: this one has no ⋯ (a single choice shows as a button instead), so no menu.
+    @ViewBuilder
+    func heldMenu<Items: View>(when shown: Bool = true, @ViewBuilder _ items: @escaping () -> Items) -> some View {
+        if shown {
+            // The blank space answers a hold too, not only the words. The lifted copy gets a
+            // little room on every side so its rounded corners don't cut into the content.
+            contentShape(Rectangle())
+                .padding(8)
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contextMenu(menuItems: items)
+                .padding(-8)
+        } else {
+            self
+        }
+    }
+
     /// See `ScreenConfirmation`: a centred alert from iOS 26, the action sheet before.
     func screenConfirmation<A: View, M: View>(
         _ title: String, isPresented: Binding<Bool>,

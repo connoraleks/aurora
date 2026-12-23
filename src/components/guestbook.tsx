@@ -5,6 +5,7 @@ import { useActionState, useState, useTransition } from "react";
 import { deleteGuestbookNoteAction, signGuestbookAction, type GuestbookState } from "@/app/(app)/people/[username]/guestbook-actions";
 import { ReportForm } from "@/components/report-button";
 import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
+import { openOwnMenu } from "@/components/ui/right-click-menu";
 import { Alert } from "@/components/ui/alert";
 import { AskFirst } from "@/components/ui/ask-first";
 import { Avatar } from "@/components/ui/avatar";
@@ -84,7 +85,7 @@ export function GuestbookNoteItem({
   const name = note.author?.display_name ?? "Someone";
   const plate = note.author?.bookplate ?? null;
   return (
-    <li className="glass flex gap-3 rounded-2xl p-4">
+    <li data-own-menu onContextMenu={openOwnMenu} className="glass flex gap-3 rounded-2xl p-4">
       {note.author ? (
         <Link href={`/people/${note.author.username}`} className="shrink-0">
           {plate && !note.author.avatar_url ? <BookplateMark plate={plate} size={36} owner={name} /> : <Avatar name={name} src={note.author.avatar_url} />}

@@ -103,7 +103,6 @@ struct BookMarkRowView: View {
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
                 if let note {
                     Text(note)
                         .font(.subheadline)
@@ -116,10 +115,7 @@ struct BookMarkRowView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Menu {
-                Button(note == nil ? "Add a note" : "Edit note", systemImage: "note.text", action: onNote)
-                Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = shareText }
-                ShareLink(item: shareText) { Label("Share", systemImage: "square.and.arrow.up") }
-                Button("Remove", systemImage: "trash", role: .destructive, action: onRemove)
+                menuItems
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.subheadline.weight(.semibold))
@@ -131,5 +127,14 @@ struct BookMarkRowView: View {
             // A 44 pt tap area that takes up the room of the 36 pt mark it is drawn as.
             .padding(-4)
         }
+        .heldMenu { menuItems }
+    }
+
+    /// What the ⋯ offers; holding the highlight opens the same menu.
+    @ViewBuilder private var menuItems: some View {
+        Button(note == nil ? "Add a note" : "Edit note", systemImage: "note.text", action: onNote)
+        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = shareText }
+        ShareLink(item: shareText) { Label("Share", systemImage: "square.and.arrow.up") }
+        Button("Remove", systemImage: "trash", role: .destructive, action: onRemove)
     }
 }

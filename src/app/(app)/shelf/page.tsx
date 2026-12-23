@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Bookcase } from "@/components/bookcase";
 import { AddBookButton, LibraryTabs } from "@/components/library-tabs";
 import { Alert } from "@/components/ui/alert";
+import { AskFirstButton } from "@/components/ui/ask-first";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -179,13 +180,18 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
                   </Button>
                   <p className="basis-full text-xs text-ink-muted">Clear the name to name the stack after its series (or author) again.</p>
                 </form>
-                <form action={deleteStackAction} className="border-t border-line pt-4">
-                  <input type="hidden" name="stackId" value={openStack.id} />
-                  <p className="mb-2 text-sm text-ink-muted">Unstacking keeps every book in your library.</p>
-                  <Button type="submit" size="sm" variant="ghost">
-                    Unstack all
-                  </Button>
-                </form>
+                {/* Asks first, as the stack's own menu in the Library and the iPhone app do. */}
+                <div className="flex flex-wrap border-t border-line pt-4">
+                  <AskFirstButton
+                    label="Unstack all"
+                    question={`Unstack “${openStack.name}”?`}
+                    detail="Every book stays in your library."
+                    confirmLabel="Unstack all"
+                    danger
+                    action={deleteStackAction}
+                    fields={{ stackId: openStack.id }}
+                  />
+                </div>
               </CardBody>
             </Card>
           )}

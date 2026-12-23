@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
 import { MoreMenu, MoreMenuDivider, MoreMenuItem, MoreMenuSubmit } from "@/components/ui/more-menu";
+import { openOwnMenu } from "@/components/ui/right-click-menu";
 import { menuItem } from "@/components/ui/menu";
 import { chapterAt, type Chapter } from "@/domain/chapters";
 import { displayText } from "@/domain/moderation";
@@ -392,7 +393,7 @@ export function QuoteItem({ quote, byline, source, coveredText, filterProfanity,
   const body = quote.mine ? quote.body : displayText(quote.body, filterProfanity);
   const note = quote.note && (quote.mine ? quote.note : displayText(quote.note, filterProfanity));
   return (
-    <li className={className}>
+    <li data-own-menu onContextMenu={openOwnMenu} className={className}>
       <figure className="flex flex-col gap-2">
         <blockquote className="border-l-2 border-accent pl-3 font-display text-[17px] leading-relaxed whitespace-pre-line text-ink">“{body}”</blockquote>
         {note && <p className="pl-3.5 text-sm text-ink-muted">{note}</p>}

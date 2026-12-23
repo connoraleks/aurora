@@ -43,6 +43,8 @@ struct ShelfView: View {
     @State private var importError: String?
     @State private var openBook: LocalBook?
     @State private var linkingBook: LocalBook?
+    /// A file about to be removed from this device (PhoneBookMenu asks first).
+    @State private var removingBook: LocalBook?
     @State private var newShelf = false
     /// The gear at the top right: Settings, as from the You tab.
     @State private var showsSettings = false
@@ -372,6 +374,7 @@ struct ShelfView: View {
         .sheet(item: $linkingBook) { book in
             LinkBookSheet(book: book, api: api, library: library)
         }
+        .removesPhoneBook($removingBook, from: library)
         .alert("Couldn't add that book", isPresented: .constant(importError != nil)) {
             Button("OK") { importError = nil }
         } message: {
@@ -569,7 +572,7 @@ struct ShelfView: View {
                                 .buttonStyle(.smallPill)
                                 .accessibilityLabel("Track \(book.title)")
                         }
-                        .contextMenu { PhoneBookMenu(book: book, linkingBook: $linkingBook) }
+                        .contextMenu { PhoneBookMenu(book: book, linkingBook: $linkingBook, removing: $removingBook) }
                     }
                 }
                 .padding(.vertical, 4)

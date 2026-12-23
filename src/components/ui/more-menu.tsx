@@ -29,7 +29,8 @@ export function MoreMenu({
       menu
       panelClassName="w-56"
       buttonClassName={cn(
-        "tap-target grid size-8 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink",
+        // `more-menu`: how a right-click on its row finds it (ui/right-click-menu.tsx).
+        "more-menu tap-target grid size-8 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink",
         className,
       )}
       label={

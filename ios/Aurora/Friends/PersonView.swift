@@ -18,6 +18,10 @@ struct PersonView: View {
     /// Your own library, so the books on your own profile move and drag as they do there.
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @State private var page: PersonPage?
+    /// What the quotes and guestbook sections show; loaded here (see `loadSections`).
+    @State private var quotesData: ReaderQuotes?
+    @State private var guestbookNotes: [GuestbookNote]?
+    @State private var sectionsOwner: UUID?
     @State private var loaded = false
     @State private var error: String?
     @State private var reporting = false
@@ -139,7 +143,13 @@ struct PersonView: View {
             guard layout == .spines, let page else { return }
             await SpineColors.shared.load(api: api, user: page.isMe ? nil : page.person.id)
         }
-        .refreshable { await load() }
+        // In a task of its own, so a redraw while it runs can't call the pull's load off.
+        .refreshable {
+            await Task {
+                await load()
+                if let page { await loadSections(page) }
+            }.value
+        }
         // A book moved, shelved or removed from its menu or by a drag on your own profile:
         // the bookcase here is a copy of your library, so fetch it again.
         .onChange(of: ownLibraryMark) { _, _ in
@@ -314,6 +324,32 @@ struct PersonView: View {
                 ForEach(columns.trailing) { panelView($0, page, firstName: firstName) }
             }
         }
+        // Asked for here, not by the two sections: each draws nothing until it has something
+        // to show, and a view that isn't on the page never runs its own load. Again when the
+        // notes open up to you (a friend request accepted on this page).
+        .task(id: "\(page.person.id) \(mayReadNotes(page))") { await loadSections(page) }
+    }
+
+    /// Who the guestbook shows for: you, anyone who may see their shelf, and their friends.
+    private func mayReadNotes(_ page: PersonPage) -> Bool {
+        page.isMe || page.canSeeShelf || page.friendship?.status == "accepted"
+    }
+
+    /// Their quotes and guestbook notes, for `ProfileQuotesSection` and `GuestbookSection`.
+    private func loadSections(_ page: PersonPage) async {
+        guard preview == nil else { return }
+        let id = page.person.id
+        if sectionsOwner != id {
+            quotesData = nil
+            guestbookNotes = nil
+            sectionsOwner = id
+        }
+        async let quotes = api.readerQuotes(userId: id)
+        if mayReadNotes(page) {
+            // A failed reload keeps the notes already showing, rather than reading as none.
+            guestbookNotes = (try? await api.guestbook(profileId: id)) ?? guestbookNotes ?? []
+        }
+        if let fresh = try? await quotes { quotesData = fresh }
     }
 
     /// Your own page's buttons, each with its name: make it yours, its library card, its link.
@@ -397,13 +433,14 @@ struct PersonView: View {
         case .quotes:
             // Their saved quotes; the database only sends the ones this viewer may see.
             if preview == nil {
-                ProfileQuotesSection(api: api, userId: page.person.id, firstName: firstName, isMe: page.isMe)
+                ProfileQuotesSection(api: api, userId: page.person.id, firstName: firstName, isMe: page.isMe, data: $quotesData)
             }
         case .guestbook:
-            if preview == nil, page.isMe || page.canSeeShelf || page.friendship?.status == "accepted" {
+            if preview == nil, mayReadNotes(page) {
                 GuestbookSection(
                     api: api, ownerId: page.person.id, firstName: firstName, isMe: page.isMe,
-                    canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme
+                    canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme,
+                    notes: $guestbookNotes
                 )
             }
         }
@@ -554,7 +591,7 @@ struct PersonView: View {
                                      stackDestination: { ref in
                                          let stack = Bookcase.profileStack(ref, entries: shown, names: page.stacks)
                                          return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption,
-                                                                         shelfLook: page.bookcase.look))
+                                                                         shelfLook: page.bookcase.look, refresh: { await load() }))
                                      },
                                      sectionDrops: own,
                                      folded: foldedSections(page, shelf: chosen),

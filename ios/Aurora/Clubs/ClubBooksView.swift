@@ -23,6 +23,7 @@ struct ClubBooksView: View {
     @State private var confirmingReplace = false
     /// The current book, while "Mark finished" asks first: it ends the book for the whole club.
     @State private var finishing: ClubBook?
+    @State private var removing: ClubBook?
     @State private var logging: ShelfEntry?
     @State private var picture: ShareCard.Request?
 
@@ -75,6 +76,9 @@ struct ClubBooksView: View {
             }
         } message: {
             Text("It moves to the club's finished books for everyone.")
+        }
+        .asksFirst("Remove \(removing?.book.title ?? "this book") from Up next?", about: $removing, confirm: "Remove") { book in
+            act { try await api.setClubBookStatus(clubId: clubId, clubBookId: book.id, status: "remove") }
         }
         .sheet(item: $logging) { entry in
             LogProgressSheet(api: api, entry: entry, via: .club) {
@@ -256,9 +260,7 @@ struct ClubBooksView: View {
                                         Button("Start reading it now", systemImage: "play") {
                                             act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "current") }
                                         }
-                                        Button("Remove", systemImage: "trash", role: .destructive) {
-                                            act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "remove") }
-                                        }
+                                        Button("Remove", systemImage: "trash", role: .destructive) { removing = cb }
                                     } label: {
                                         upNextMark("ellipsis")
                                     }

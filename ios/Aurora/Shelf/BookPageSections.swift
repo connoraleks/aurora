@@ -1077,6 +1077,8 @@ struct BookReadingLogRow: View {
     var today: String
     var onUndo: (ProgressEvent) -> Void
     @State private var showsAll = false
+    /// The entry "Undo" was tapped on: it asks before the entry is deleted.
+    @State private var undoing: ProgressEvent?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let shown = 3
@@ -1112,6 +1114,8 @@ struct BookReadingLogRow: View {
                 }
             }
         }
+        .asksFirst("Delete this entry?", about: $undoing, confirm: "Delete",
+                   message: "It comes off your reading log, with its note.") { onUndo($0) }
     }
 
     /// "+22 pages · 42%" for an entry, and its chapter.
@@ -1155,10 +1159,10 @@ struct BookReadingLogRow: View {
             }
             Spacer(minLength: 0)
             Text(Timestamp.short(event.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
-            Button("Undo") { onUndo(event) }
+            Button("Undo") { undoing = event }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.accent)
-                .accessibilityLabel("Delete this entry")
+                .accessibilityLabel("Undo: delete this entry")
         }
         .padding(.vertical, 9)
     }
