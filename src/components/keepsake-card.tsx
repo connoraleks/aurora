@@ -167,7 +167,7 @@ export function KeepsakeButton({
           >
             Put away
           </button>
-          <Link role="menuitem" href="/profile/customize#shelf-look" className={menuItemClass}>
+          <Link role="menuitem" href="/profile/customize/bookcase" className={menuItemClass}>
             Bookcase look
           </Link>
         </div>

@@ -701,7 +701,8 @@ struct FeaturedSuggestionCard: View {
     }
 }
 
-/// What a suggestion's long-press menu (and the big card's ••• menu) offers.
+/// What a suggestion's long-press menu (and the big card's ••• menu) offers: everything in
+/// one list, as on the website (src/components/suggestion-menu.tsx), never a menu in a menu.
 struct SuggestionMenuItems: View {
     let item: Suggestion
     var rounds: [OpenRound] = []
@@ -715,14 +716,10 @@ struct SuggestionMenuItems: View {
             Button("I've read it", systemImage: "checkmark.circle", action: onRead)
         }
         Button("More like this", systemImage: "sparkles", action: onMoreLike)
-        if !rounds.isEmpty {
-            Menu("Suggest to a club", systemImage: "person.3") {
-                ForEach(rounds) { r in
-                    Button(r.clubName) { onSuggest(r) }
-                }
-            }
+        ForEach(rounds) { r in
+            Button("Suggest to \(r.clubName)", systemImage: "person.3") { onSuggest(r) }
         }
-        Menu("Not for me", systemImage: "hand.thumbsdown") {
+        Section("Not for me") {
             Button("Not interested", systemImage: "hand.thumbsdown") { onDismiss(.notInterested) }
             if !item.genres.isEmpty {
                 Button("Not my kind of book", systemImage: "books.vertical") { onDismiss(.notMyKind) }
@@ -733,8 +730,8 @@ struct SuggestionMenuItems: View {
             if let author = item.candidate.authors.first {
                 Button("Not \(author)", systemImage: "person.slash") { onDismiss(.notThisAuthor) }
             }
+            Button("Not now", systemImage: "clock") { onDismiss(.notNow) }
         }
-        Button("Not now", systemImage: "clock") { onDismiss(.notNow) }
     }
 }
 

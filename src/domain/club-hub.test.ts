@@ -5,6 +5,7 @@ import {
   meetingsStatus,
   peopleStatus,
   pollsStatus,
+  reportsStatus,
   voteStatus,
   wishlistStatus,
 } from "./club-hub";
@@ -70,6 +71,10 @@ describe("row statuses", () => {
     expect(pollsStatus(0)).toBe("Ask the club a question");
     expect(pollsStatus(1)).toBe("1 open poll");
     expect(pollsStatus(2)).toBe("2 open polls");
+  });
+  it("reports", () => {
+    expect(reportsStatus(1)).toBe("1 report to look at");
+    expect(reportsStatus(2)).toBe("2 reports to look at");
   });
   it("wishlists", () => {
     expect(wishlistStatus(3, "Dune", 4)).toBe("3 books on 2+ lists, top: Dune");

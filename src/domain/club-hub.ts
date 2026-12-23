@@ -56,6 +56,11 @@ export function pollsStatus(openPolls: number): string {
   return `${openPolls} open ${openPolls === 1 ? "poll" : "polls"}`;
 }
 
+/** The Reports row, there for admins while a report is open. */
+export function reportsStatus(open: number): string {
+  return `${open} ${open === 1 ? "report" : "reports"} to look at`;
+}
+
 export function wishlistStatus(overlapCount: number, topTitle: string | null, lists: number): string {
   if (overlapCount > 0) {
     return `${overlapCount} ${overlapCount === 1 ? "book" : "books"} on 2+ lists${topTitle ? `, top: ${topTitle}` : ""}`;

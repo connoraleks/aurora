@@ -87,6 +87,7 @@ struct FriendNoteRowView: View {
     var showBook = false
     let remove: () -> Void
     let report: () -> Void
+    @State private var confirmingRemove = false
 
     var body: some View {
         let mine = note.author?.id == me
@@ -117,17 +118,24 @@ struct FriendNoteRowView: View {
                     .font(.caption).foregroundStyle(Theme.inkFaint)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Menu {
-                Button(mine ? "Take back" : "Remove", systemImage: "trash", role: .destructive, action: remove)
-                if !mine, note.body != nil {
+            if mine || note.body == nil {
+                RowAction(title: mine ? "Take back" : "Remove") { confirmingRemove = true }
+            } else {
+                Menu {
+                    Button("Remove", systemImage: "trash", role: .destructive) { confirmingRemove = true }
                     Button("Report", systemImage: "flag", action: report)
+                } label: {
+                    Image(systemName: "ellipsis").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44)
                 }
-            } label: {
-                Image(systemName: "ellipsis").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44)
+                .accessibilityLabel("More")
             }
-            .accessibilityLabel("More")
         }
         .padding(.vertical, 8)
+        .confirmationDialog(mine ? "Take this back?" : "Remove this?", isPresented: $confirmingRemove, titleVisibility: .visible) {
+            Button(mine ? "Take back" : "Remove", role: .destructive, action: remove)
+        } message: {
+            Text(mine ? "It's deleted, and \(FriendNoteCopy.firstName(name)) won't see it anymore." : "It's deleted for both of you.")
+        }
     }
 
     private func headline(mine: Bool, name: String) -> String {

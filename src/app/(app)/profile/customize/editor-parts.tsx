@@ -16,17 +16,21 @@ export function SingleStep({ children }: { children: React.ReactNode }) {
   return <OnlyStep.Provider value={true}>{children}</OnlyStep.Provider>;
 }
 
+/** Links to a part of a step ("Change" on your page's theme book) open its step and go to it. */
+const STEP_OF: Record<string, string> = { "theme-book": "theme", "featured-review": "featured", "featured-shelf": "featured" };
+
 /**
  * The list of steps. Customize used to lay every picker out down one page, ten screens long
  * on a phone; now each step is a row that says what's chosen and opens its picker under it.
  * A link to a step (`/profile/customize#top8`) arrives with it open.
  */
 export function StepList({ children }: { children: React.ReactNode }) {
-  const [open, setOpen] = useState<string | null>(null);
+  // `at` is what to bring into view: the step, or the part of it a link asked for.
+  const [{ open, at }, setOpen] = useState<{ open: string | null; at: string | null }>({ open: null, at: null });
   useEffect(() => {
     const fromLink = () => {
       const id = decodeURIComponent(window.location.hash.slice(1));
-      if (id) setOpen(id);
+      if (id) setOpen({ open: STEP_OF[id] ?? id, at: id });
     };
     fromLink();
     window.addEventListener("hashchange", fromLink);
@@ -34,13 +38,13 @@ export function StepList({ children }: { children: React.ReactNode }) {
   }, []);
   // Closing the step above moves this one; bring its title back under the top bar if it left.
   useEffect(() => {
-    if (!open) return;
-    const el = document.getElementById(open);
+    if (!at) return;
+    const el = document.getElementById(at);
     if (!el) return;
     const top = el.getBoundingClientRect().top;
     if (top < 88 || top > window.innerHeight - 160) el.scrollIntoView({ block: "start" });
-  }, [open]);
-  const value = useMemo(() => ({ open, toggle: (id: string) => setOpen((now) => (now === id ? null : id)) }), [open]);
+  }, [at]);
+  const value = useMemo(() => ({ open, toggle: (id: string) => setOpen((now) => (now.open === id ? { open: null, at: null } : { open: id, at: id })) }), [open]);
   return (
     <OpenStep.Provider value={value}>
       <div className="flex flex-col gap-2">{children}</div>
@@ -52,13 +56,13 @@ export function StepList({ children }: { children: React.ReactNode }) {
  * One step of the Customize your page screen: a row with its title and what's chosen now
  * (`value`), opening to its hint and picker.
  */
-export function Section({ id, title, hint, value, children }: { id: string; title: string; hint: string; value?: React.ReactNode; children: React.ReactNode }) {
+export function Section({ id, title, hint, value, children }: { id: string; title: string; hint?: string; value?: React.ReactNode; children: React.ReactNode }) {
   const { open, toggle } = useContext(OpenStep);
   const isOpen = open === id;
   if (useContext(OnlyStep)) {
     return (
       <section id={id} aria-label={title} className="glass flex flex-col gap-4 rounded-3xl p-5 sm:p-6">
-        <p className="text-sm text-ink-muted">{hint}</p>
+        {hint && <p className="text-sm text-ink-muted">{hint}</p>}
         {children}
       </section>
     );
@@ -82,10 +86,25 @@ export function Section({ id, title, hint, value, children }: { id: string; titl
       </h2>
       {isOpen && (
         <div id={`${id}-step`} className="flex flex-col gap-4 px-5 pb-5 sm:px-6 sm:pb-6">
-          <p className="text-sm text-ink-muted">{hint}</p>
+          {hint && <p className="text-sm text-ink-muted">{hint}</p>}
           {children}
         </div>
       )}
+    </section>
+  );
+}
+
+/** One of the things a step holds, when it holds more than one: its title, hint and picker. */
+export function Part({ id, title, hint, children }: { id: string; title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-24 flex-col gap-3 border-t border-line pt-5 first:border-t-0 first:pt-0">
+      <div className="flex flex-col gap-1">
+        <h3 id={`${id}-title`} className="font-medium text-ink">
+          {title}
+        </h3>
+        <p className="text-sm text-ink-muted">{hint}</p>
+      </div>
+      {children}
     </section>
   );
 }

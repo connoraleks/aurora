@@ -3,7 +3,9 @@ import SwiftUI
 /// A club's page as a hub (Connor's pick, 2026-12-19, replacing four numbered sections),
 /// matching the website's /clubs/[id]: the first card answers "this week" (the book with
 /// Discussion and Log, the next meeting with RSVP), and one list under it opens everything
-/// else, each row with a short status (ClubHub). Every club action lives in the ••• menu.
+/// else, each row with a short status (ClubHub). The things you do for the club are on those
+/// pages: Invite on People, Choose a book on Books, Schedule on Meetings, Start a poll on Polls.
+/// The gear opens Club settings.
 /// The cover and title open the book's page; where everyone is in it is on ClubBooksView, the
 /// members on ClubPeopleView.
 struct ClubView: View {
@@ -35,30 +37,15 @@ struct ClubView: View {
     @State private var loaded = false
     @State private var error: String?
     @State private var choosingBook = false
-    /// Where a book chosen in the sheet goes: "current" (Reading now) or "upcoming" (Up next).
-    @State private var chooseAs = "current"
-    @State private var confirmingReplace = false
     @State private var showsInvites = false
     @State private var openedInvites = false
-    @State private var reporting = false
     @State private var scheduling = false
     @State private var showsSettings = false
     /// Set when you leave or delete the club from settings: the page closes once the sheet has.
     @State private var leftClub = false
-    /// The new poll form, straight from the ••• menu. Once a poll is made its page opens.
-    @State private var startingPoll = false
-    @State private var madePoll = false
-    /// A page the ••• menu opens (Reports), or the polls after a new one: menus can't hold
-    /// NavigationLinks.
-    @State private var opened: MenuPage?
     @State private var backdrop: UIImage?
     /// The current book's log sheet, opened straight from this page.
     @State private var logging: ShelfEntry?
-
-    enum MenuPage: Hashable, Identifiable {
-        case polls, reports
-        var id: Self { self }
-    }
 
     var body: some View {
         screenBody
@@ -86,40 +73,22 @@ struct ClubView: View {
         .floatingNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if let club { clubMenu(club) }
-            }
-        }
-        .navigationDestination(item: $opened) { page in
-            switch page {
-            case .polls: PollsView(api: api, clubId: clubId)
-            case .reports: ClubReportsView(api: api, clubId: clubId)
+                if club != nil {
+                    Button { showsSettings = true } label: {
+                        Image(systemName: "gearshape").foregroundStyle(Theme.ink)
+                    }
+                    .accessibilityLabel("Club settings")
+                }
             }
         }
         .task { await load() }
         .task { notificationsModel?.seen(club: clubId) }
         .refreshable { await load() }
         .sheet(isPresented: $choosingBook) {
-            BookSearchSheet(api: api, purpose: .club(clubId), initialClubStatus: chooseAs, currentTitle: club?.current?.book.title) { await load() }
-        }
-        .confirmationDialog(
-            "Replace \(club?.current?.book.title ?? "the current book")?",
-            isPresented: $confirmingReplace,
-            titleVisibility: .visible
-        ) {
-            Button("Choose a new book") { choose("current") }
-            Button("Add to Up next instead") { choose("upcoming") }
-        } message: {
-            Text("The book you pick becomes the club's current read, and \(club?.current?.book.title ?? "this one") moves to finished books.")
+            BookSearchSheet(api: api, purpose: .club(clubId), initialClubStatus: "current", currentTitle: club?.current?.book.title) { await load() }
         }
         .sheet(isPresented: $showsInvites) {
             if let club { InvitesSheet(api: api, clubId: club.id, invites: club.invites, canGrantAdmin: club.myRole == .owner) { await load() } }
-        }
-        .sheet(isPresented: $startingPoll, onDismiss: {
-            guard madePoll else { return }
-            madePoll = false
-            opened = .polls
-        }) {
-            NewPollSheet(api: api, clubId: clubId) { madePoll = true }
         }
         .sheet(isPresented: $scheduling) {
             if let club { MeetingFormSheet(api: api, clubId: club.id, books: club.books, meeting: nil) { _ in await load() } }
@@ -129,9 +98,6 @@ struct ClubView: View {
                 ClubSettingsView(api: api, club: club, me: me, superlatives: superlatives.enabled, startsAtSuperlatives: false) { await load() } onGone: { leftClub = true }
             }
         }
-        .sheet(isPresented: $reporting) {
-            ReportSheet(api: api, subject: .club, subjectId: clubId, title: "Report club")
-        }
         .sheet(item: $logging) { entry in
             LogProgressSheet(api: api, entry: entry, via: .club) {
                 await shelf.refresh()
@@ -139,50 +105,6 @@ struct ClubView: View {
             }
         }
         .errorAlert($error)
-    }
-
-    /// Every club action in one place, grouped: the club's jobs for admins, then settings and
-    /// the rest. The website's ClubMenu has the same rows.
-    private func clubMenu(_ club: AuroraAPI.ClubDetail) -> some View {
-        Menu {
-            if club.myRole.isAdmin {
-                Section("For the club") {
-                    Button("Invite people", systemImage: "person.badge.plus") { showsInvites = true }
-                    if let current = club.current {
-                        Menu("Choose a book", systemImage: "book") {
-                            Button("Add to Up next", systemImage: "text.badge.plus") { choose("upcoming") }
-                            Button("Replace \(current.book.title)…", systemImage: "arrow.triangle.2.circlepath") { confirmingReplace = true }
-                        }
-                    } else {
-                        Button("Choose a book", systemImage: "book") { choose("current") }
-                    }
-                    Button("Schedule a meeting", systemImage: "calendar.badge.plus") { scheduling = true }
-                    startPollButton
-                }
-            } else {
-                // Any member can ask the club something.
-                Section { startPollButton }
-            }
-            Section {
-                Button("Club settings", systemImage: "gearshape") { showsSettings = true }
-                if club.myRole.isAdmin {
-                    Button(openReports > 0 ? "Reports (\(openReports))" : "Reports", systemImage: "flag") { opened = .reports }
-                }
-                Link(destination: AppConfig.webURL.appending(path: "clubs/\(club.id.uuidString.lowercased())")) {
-                    Label("Open on the web", systemImage: "safari")
-                }
-                if !club.myRole.isAdmin {
-                    Button("Report club", systemImage: "flag") { reporting = true }
-                }
-            }
-        } label: {
-            Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
-        }
-        .accessibilityLabel("Club options")
-    }
-
-    private var startPollButton: some View {
-        Button("Start a poll", systemImage: "chart.bar") { startingPoll = true }
     }
 
     /// One column when flat. Half open like a book: the club and this week on the left, the
@@ -228,11 +150,6 @@ struct ClubView: View {
         .padding(.top, 4)
     }
 
-    private func choose(_ status: String) {
-        chooseAs = status
-        choosingBook = true
-    }
-
     // MARK: This week
 
     private func thisWeek(_ club: AuroraAPI.ClubDetail) -> some View {
@@ -242,7 +159,7 @@ struct ClubView: View {
             } else {
                 EmptyNote("No book picked yet", detail: club.myRole.isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read.")
                 if club.myRole.isAdmin {
-                    Button("Choose a book") { choose("current") }.buttonStyle(.smallPill(selected: true))
+                    Button("Choose a book") { choosingBook = true }.buttonStyle(.smallPill(selected: true))
                 }
             }
             RowDivider()
@@ -341,7 +258,10 @@ struct ClubView: View {
         let vote = ClubHub.vote(title: openRound?.title, status: openRound?.status)
         let pastUnread = pastBooks.reduce(0) { $0 + (unread[$1.id] ?? 0) }
         let ranked = board.map { ClubHub.Week(userId: $0.userId, days: $0.daysThisWeek) }
-        var items: [HubRow] = [
+        // Reports wait for an admin, so they come first; settled ones stay in Club settings.
+        let reports = openReports > 0
+            ? [HubRow(route: .reports(club.id), title: "Reports", status: ClubHub.reports(open: openReports), badge: "\(openReports)")] : []
+        var items: [HubRow] = reports + [
             HubRow(route: .vote(club.id), title: "Next book vote", status: vote.line, badge: vote.badge),
             HubRow(route: .polls(club.id), title: "Polls", status: ClubHub.polls(open: polls.filter(\.isOpen).count)),
             HubRow(route: .wishlists(club.id), title: "Wishlists",

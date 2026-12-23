@@ -28,7 +28,7 @@ import {
 import { MAX_GENRES, SUGGESTED_GENRES, parseGenres } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { MyPage } from "@/lib/profile-space";
-import { LibraryPicker, Section } from "./editor-parts";
+import { LibraryPicker, Part, Section } from "./editor-parts";
 
 const chip = "rounded-full border px-3 py-1 text-sm transition-colors";
 const chipOn = "border-transparent bg-primary text-primary-ink";
@@ -236,10 +236,33 @@ export function PromptsSection({ prompts, onChange }: { prompts: PromptAnswer[];
   );
 }
 
-export function FeaturedReviewSection({ page, reviewId, onChange }: { page: MyPage; reviewId: string; onChange: (reviewId: string) => void }) {
+/** A review and a shelf to show on your page, in one step. */
+export function FeaturedSection({
+  page,
+  reviewId,
+  onReview,
+  shelfId,
+  onShelf,
+}: {
+  page: MyPage;
+  reviewId: string;
+  onReview: (reviewId: string) => void;
+  shelfId: string;
+  onShelf: (shelfId: string) => void;
+}) {
+  const shown = [page.reviewed.find((r) => r.entryId === reviewId)?.title, page.shelves.find((s) => s.id === shelfId)?.name].filter(Boolean);
+  return (
+    <Section id="featured" title="Featured" value={shown.join(", ") || "None"}>
+      <FeaturedReview page={page} reviewId={reviewId} onChange={onReview} />
+      <FeaturedShelf page={page} shelfId={shelfId} onChange={onShelf} />
+    </Section>
+  );
+}
+
+function FeaturedReview({ page, reviewId, onChange }: { page: MyPage; reviewId: string; onChange: (reviewId: string) => void }) {
   const picked = page.reviewed.find((r) => r.entryId === reviewId);
   return (
-    <Section id="featured-review" title="Featured review" value={picked?.title ?? "None"} hint="One review you're proud of, shown on your page. People who can see your library see it.">
+    <Part id="featured-review" title="Featured review" hint="One review you're proud of, shown on your page. People who can see your library see it.">
       {picked ? (
         <div className="flex items-start gap-4">
           <BookCover title={picked.title} authors={picked.authors} src={picked.cover_url} className="w-16" />
@@ -265,13 +288,13 @@ export function FeaturedReviewSection({ page, reviewId, onChange }: { page: MyPa
           empty="Write a review on any book's page and you can feature it here."
         />
       )}
-    </Section>
+    </Part>
   );
 }
 
-export function FeaturedShelfSection({ page, shelfId, onChange }: { page: MyPage; shelfId: string; onChange: (shelfId: string) => void }) {
+function FeaturedShelf({ page, shelfId, onChange }: { page: MyPage; shelfId: string; onChange: (shelfId: string) => void }) {
   return (
-    <Section id="featured-shelf" title="Featured shelf" value={page.shelves.find((s) => s.id === shelfId)?.name ?? "None"} hint="One of your shelves, covers out, on your page. People who can see your library see it.">
+    <Part id="featured-shelf" title="Featured shelf" hint="One of your shelves, covers out, on your page. People who can see your library see it.">
       {page.shelves.length === 0 ? (
         <p className="text-sm text-ink-muted">
           Make a shelf in your{" "}
@@ -295,7 +318,7 @@ export function FeaturedShelfSection({ page, shelfId, onChange }: { page: MyPage
           ))}
         </div>
       )}
-    </Section>
+    </Part>
   );
 }
 

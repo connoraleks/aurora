@@ -269,11 +269,11 @@ export function parseSeriesFix(input: {
   mode: string;
   name?: string | null;
   position?: string | null;
-}): { series_name: string | null; series_position: number | null } | { error: string } {
+}): SeriesFix | { error: string } {
   if (input.mode === "reset") return { series_name: null, series_position: null };
   if (input.mode === "none") return { series_name: "", series_position: null };
   const name = (input.name ?? "").trim().replace(/\s+/g, " ");
-  if (!name) return { error: "Give the series a name, or choose “Not in a series”." };
+  if (!name) return { error: "Give the series a name, or clear its number too." };
   if (name.length > 120) return { error: "Keep the series name under 120 characters." };
   const raw = (input.position ?? "").trim().replace(/^#/, "");
   if (!raw) return { series_name: name, series_position: null };
@@ -281,4 +281,28 @@ export function parseSeriesFix(input: {
   if (!Number.isFinite(position) || position <= 0 || position >= 10000)
     return { error: "The number should be like 1, 2 or 2.5." };
   return { series_name: name, series_position: Math.round(position * 100) / 100 };
+}
+
+type SeriesFix = { series_name: string | null; series_position: number | null };
+
+/** The series a copy would show without the reader's own fix. */
+export function bookSeries(entry: SeriesSource): SeriesPlacement | null {
+  return seriesOf({ ...entry, series_name: null, series_position: null });
+}
+
+/**
+ * What saving the Edit details form does to the copy's series: null leaves it alone. Only a
+ * series that was changed is written, so saving a genre never turns a guess from the title
+ * into the reader's own pick; typing the book's own series back in goes back to following it.
+ */
+export function seriesEdit(entry: SeriesSource, typed: { name: string; position: string }): SeriesFix | { error: string } | null {
+  const name = typed.name.trim().replace(/\s+/g, " ");
+  const position = typed.position.trim().replace(/^#/, "");
+  const is = (placement: SeriesPlacement | null) =>
+    name === (placement?.name ?? "") && position === (placement?.position != null ? String(placement.position) : "");
+  if (is(seriesOf(entry))) return null;
+  const book = bookSeries(entry);
+  if (is(book)) return parseSeriesFix({ mode: "reset" });
+  if (!name && !position) return parseSeriesFix({ mode: "none" });
+  return parseSeriesFix({ mode: "set", name, position });
 }

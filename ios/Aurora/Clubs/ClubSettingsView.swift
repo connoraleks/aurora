@@ -13,7 +13,7 @@ enum ClubPermissions {
 
 /// Club settings, matching the website's /clubs/[id]/settings: name and description, the
 /// club's look (emblem and motto), its superlatives switch, members and roles, handing the
-/// club over, leaving or deleting it.
+/// club over, reports (admins see them, members report the club), leaving or deleting it.
 struct ClubSettingsView: View {
     let api: AuroraAPI
     let club: AuroraAPI.ClubDetail
@@ -38,6 +38,8 @@ struct ClubSettingsView: View {
     @State private var showsDelete = false
     @State private var deleteText = ""
     @State private var members: [ClubMember]
+    @State private var reporting = false
+    @State private var openReports = 0
     @Environment(\.dismiss) private var dismiss
 
     /// Opened from "Turn on superlatives": the form starts at that switch.
@@ -104,6 +106,18 @@ struct ClubSettingsView: View {
                     }
 
                     Section {
+                        if myRole.isAdmin {
+                            NavigationLink(value: ClubRoute.reports(club.id)) {
+                                LabeledContent("Reports", value: openReports > 0 ? "\(openReports) open" : "")
+                            }
+                        } else {
+                            Button("Report club") { reporting = true }
+                        }
+                    } footer: {
+                        if myRole.isAdmin { Text("What members reported in this club's discussions and meetings.") }
+                    }
+
+                    Section {
                         if ClubPermissions.canLeave(myRole) {
                             Button("Leave \(club.name)…", role: .destructive) { confirmLeave = true }
                         } else {
@@ -163,6 +177,12 @@ struct ClubSettingsView: View {
                 Text("Its discussion, meetings, votes, polls and invites are erased. Members keep their own books and progress. Type the club's name to confirm.")
             }
             .errorAlert($error)
+            // Reports, and the discussions they're about, open inside this sheet.
+            .socialDestinations(api: api)
+            .task { if myRole.isAdmin { openReports = await api.openReportCount(clubId: club.id) } }
+            .sheet(isPresented: $reporting) {
+                ReportSheet(api: api, subject: .club, subjectId: club.id, title: "Report club")
+            }
         }
         .sheetClose("Done")
     }

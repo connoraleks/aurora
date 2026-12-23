@@ -249,22 +249,26 @@ struct ClubBooksView: View {
                     ForEach(club.upNext) { cb in
                         HStack(spacing: 12) {
                             bookLink(cb)
-                            Menu {
-                                Button("Share as picture", systemImage: "square.and.arrow.up") {
-                                    picture = ShareCard.Request(.clubPick(clubBookId: cb.id, bookId: cb.bookId, clubName: club.name, title: cb.book.title))
-                                }
+                            Group {
                                 if club.myRole.isAdmin {
-                                    Button("Start reading it now", systemImage: "play") {
-                                        act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "current") }
+                                    Menu {
+                                        Button("Share as picture", systemImage: "square.and.arrow.up") { share(cb, in: club) }
+                                        Button("Start reading it now", systemImage: "play") {
+                                            act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "current") }
+                                        }
+                                        Button("Remove", systemImage: "trash", role: .destructive) {
+                                            act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "remove") }
+                                        }
+                                    } label: {
+                                        upNextMark("ellipsis")
                                     }
-                                    Button("Remove", systemImage: "trash", role: .destructive) {
-                                        act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "remove") }
-                                    }
+                                    .accessibilityLabel("Options for \(cb.book.title)")
+                                } else {
+                                    Button { share(cb, in: club) } label: { upNextMark("square.and.arrow.up") }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel("Share \(cb.book.title) as a picture")
                                 }
-                            } label: {
-                                Image(systemName: "ellipsis").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44).contentShape(Rectangle())
                             }
-                            .accessibilityLabel("Options for \(cb.book.title)")
                             // A 44 pt tap area that takes up the room of the 32 pt mark it is drawn as.
                             .padding(-6)
                         }
@@ -272,6 +276,14 @@ struct ClubBooksView: View {
                 }
             }
         }
+    }
+
+    private func upNextMark(_ symbol: String) -> some View {
+        Image(systemName: symbol).foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44).contentShape(Rectangle())
+    }
+
+    private func share(_ cb: ClubBook, in club: AuroraAPI.ClubDetail) {
+        picture = ShareCard.Request(.clubPick(clubBookId: cb.id, bookId: cb.bookId, clubName: club.name, title: cb.book.title))
     }
 
     // MARK: Finished

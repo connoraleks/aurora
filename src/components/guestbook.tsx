@@ -6,6 +6,7 @@ import { deleteGuestbookNoteAction, signGuestbookAction, type GuestbookState } f
 import { ReportForm } from "@/components/report-button";
 import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
 import { Alert } from "@/components/ui/alert";
+import { AskFirst } from "@/components/ui/ask-first";
 import { Avatar } from "@/components/ui/avatar";
 import { BookplateMark } from "@/components/bookplate";
 import { Button } from "@/components/ui/button";
@@ -76,6 +77,7 @@ export function GuestbookNoteItem({
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   if (gone) return null;
   const mine = note.author?.id === viewerId;
   const canRemove = mine || ownerId === viewerId;
@@ -103,32 +105,48 @@ export function GuestbookNoteItem({
           <time dateTime={note.created_at} className="text-xs text-ink-faint">
             {noteTime(note.created_at)}
           </time>
-          {/* Remove (its author, or whose page it is) and Report (everyone else), behind three dots. */}
-          <MoreMenu label={`More for ${mine ? "your" : `${name}'s`} note`} className="-my-1 ml-auto self-center">
-            {canRemove && (
-              <MoreMenuItem
-                danger
-                disabled={pending}
-                onSelect={() =>
-                  start(async () => {
-                    const r = await deleteGuestbookNoteAction(note.id);
-                    if (r.error) setError(r.error);
-                    else setGone(true);
-                  })
-                }
-              >
+          {/* Its author can remove it and a visitor report it. Whose page it is can do both, behind three dots. */}
+          {!mine && canRemove ? (
+            <MoreMenu label={`More for ${name}'s note`} className="-my-1 ml-auto self-center">
+              <MoreMenuItem danger disabled={pending} onSelect={() => setRemoving(true)}>
                 Remove
               </MoreMenuItem>
-            )}
-            {!mine && (
               <MoreMenuItem danger onSelect={() => setReporting(true)}>
                 Report
               </MoreMenuItem>
-            )}
-          </MoreMenu>
+            </MoreMenu>
+          ) : (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={pending}
+              aria-label={mine ? "Remove your note" : `Report ${name}'s note`}
+              onClick={() => (mine ? setRemoving(true) : setReporting(true))}
+              className="-my-1 -mr-2 ml-auto self-center"
+            >
+              {mine ? "Remove" : "Report"}
+            </Button>
+          )}
         </div>
         <p className={cn("whitespace-pre-line break-words text-ink", pending && "opacity-60")}>{displayText(note.body, filterProfanity)}</p>
         {error && <p className="text-sm text-danger">{error}</p>}
+        {removing && (
+          <AskFirst
+            question="Remove this note?"
+            detail="It's deleted for good."
+            confirmLabel="Remove"
+            danger
+            action={() =>
+              start(async () => {
+                const r = await deleteGuestbookNoteAction(note.id);
+                if (r.error) setError(r.error);
+                else setGone(true);
+              })
+            }
+            fields={{}}
+            onCancel={() => setRemoving(false)}
+          />
+        )}
         {reporting && <ReportForm subjectType="guestbook" subjectId={note.id} onCancel={() => setReporting(false)} />}
       </div>
     </li>

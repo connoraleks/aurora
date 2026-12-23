@@ -136,12 +136,8 @@ struct QuoteRowView: View {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = shareText }
             if quote.mine {
                 if let onPostToClub, quote.percent != nil {
-                    if clubs.count == 1, let club = clubs.first {
+                    ForEach(clubs) { club in
                         Button("Post to \(club.clubName)", systemImage: "bubble.left") { onPostToClub(club) }
-                    } else if clubs.count > 1 {
-                        Menu("Post to club", systemImage: "bubble.left") {
-                            ForEach(clubs) { club in Button(club.clubName) { onPostToClub(club) } }
-                        }
                     }
                 }
                 if let onEdit { Button("Edit", systemImage: "pencil", action: onEdit) }

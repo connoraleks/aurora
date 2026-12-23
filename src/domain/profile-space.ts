@@ -34,7 +34,7 @@ export const HEADING_FONTS = ["serif", "sans", "rounded", "mono"] as const;
 export type HeadingFont = (typeof HEADING_FONTS)[number];
 
 export const BACKDROP_LABELS: Record<(typeof BACKDROPS)[number], string> = {
-  glow: "Aurora",
+  glow: "Book Worms",
   cover: "Book cover",
   library: "Old library",
   rain: "Rainy window",

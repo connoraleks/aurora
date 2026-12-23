@@ -5,6 +5,7 @@ import SwiftUI
 /// Pause or Resume, and Stop, which opens the log form with the time read filled in.
 struct ReadingTimerBar: View {
     private var store = ReadingTimerStore.shared
+    @State private var confirmingDiscard = false
 
     var body: some View {
         if let timer = store.timer {
@@ -41,18 +42,14 @@ struct ReadingTimerBar: View {
                 barButton("stop.fill", label: ReadingTimer.Words.stop) {
                     Task { await store.stopAndLog() }
                 }
-                Menu {
-                    Button(ReadingTimer.Words.discard + " timer", systemImage: "trash", role: .destructive) {
-                        Task { await store.discard() }
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Theme.inkMuted)
-                        .frame(width: 36, height: 44)
-                        .contentShape(Rectangle())
+                barButton("trash", label: ReadingTimer.Words.discard + " timer", size: 17, color: Theme.inkMuted) {
+                    confirmingDiscard = true
                 }
-                .accessibilityLabel("More for the reading timer")
+                .confirmationDialog("Discard this timer?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+                    Button(ReadingTimer.Words.discard, role: .destructive) { Task { await store.discard() } }
+                } message: {
+                    Text("The time you read isn't saved.")
+                }
             }
             .padding(.leading, 10)
             .padding(.trailing, 4)
@@ -73,11 +70,11 @@ struct ReadingTimerBar: View {
         }
     }
 
-    private func barButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+    private func barButton(_ symbol: String, label: String, size: CGFloat = 20, color: Color = Theme.ink, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(Theme.ink)
+                .font(.system(size: size, weight: .semibold))
+                .foregroundStyle(color)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

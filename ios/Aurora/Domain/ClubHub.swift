@@ -38,6 +38,11 @@ enum ClubHub {
         open <= 0 ? "Ask the club a question" : "\(open) open \(open == 1 ? "poll" : "polls")"
     }
 
+    /// The Reports row, there for admins while a report is open.
+    static func reports(open: Int) -> String {
+        "\(open) \(open == 1 ? "report" : "reports") to look at"
+    }
+
     static func wishlists(overlaps: Int, top: String?, lists: Int) -> String {
         if overlaps > 0 {
             return "\(overlaps) \(overlaps == 1 ? "book" : "books") on 2+ lists" + (top.map { ", top: \($0)" } ?? "")

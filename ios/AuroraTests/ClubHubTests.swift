@@ -26,6 +26,8 @@ final class ClubHubTests: XCTestCase {
     }
 
     func testRowStatuses() {
+        XCTAssertEqual(ClubHub.reports(open: 1), "1 report to look at")
+        XCTAssertEqual(ClubHub.reports(open: 2), "2 reports to look at")
         XCTAssertEqual(ClubHub.vote(title: nil, status: nil).line, "No round open")
         XCTAssertNil(ClubHub.vote(title: nil, status: nil).badge)
         XCTAssertEqual(ClubHub.vote(title: "Spring", status: "voting").line, "Spring: voting open")

@@ -40,9 +40,9 @@ import type { Bookplate } from "@/domain/bookplate";
 import type { ShelfLook } from "@/domain/shelf-look";
 import { savePageAction } from "./actions";
 import { BookplateSection } from "./bookplate-editor";
-import { LibraryPicker, Section, SingleStep, StepList } from "./editor-parts";
+import { LibraryPicker, Part, Section, SingleStep, StepList } from "./editor-parts";
 import { ShelfLookSection } from "./shelf-look-editor";
-import { ArrangeSection, FavoritesSection, FeaturedReviewSection, FeaturedShelfSection, PromptsSection } from "./showcase-editor";
+import { ArrangeSection, FavoritesSection, FeaturedSection, PromptsSection } from "./showcase-editor";
 
 /** Save stays in reach while the page scrolls, above the phone's tab bar. */
 const saveBar =
@@ -233,7 +233,7 @@ export function PageEditor({
         <Section
           id="theme"
           title="Theme"
-          value={PRESETS.find((p) => p.id === preset)?.label ?? "Your own"}
+          value={[PRESETS.find((p) => p.id === preset)?.label ?? "Your own", themeBook?.title].filter(Boolean).join(", ")}
           hint="Pick a ready-made theme or mix your own: the backdrop behind your page, a color for buttons, links and little touches, and the font for every heading."
         >
           <div className={cn("relative isolate overflow-hidden rounded-2xl border border-line p-5", themeClasses(shownTheme))} style={themeStyle(shownTheme)}>
@@ -342,34 +342,34 @@ export function PageEditor({
             </span>
             <input type="checkbox" role="switch" checked={appWide} onChange={(e) => setAppWide(e.target.checked)} className="mt-1 size-5 shrink-0 accent-accent" />
           </label>
+
+          <Part id="theme-book" title="Theme book" hint="One book that sums you up, shown big near the top of your page, with a line about it.">
+            {themeBook ? (
+              <div className="flex items-start gap-4">
+                <BookCover title={themeBook.title} authors={themeBook.authors} src={themeBook.cover_url} className="w-20" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <p className="font-medium text-ink">{themeBook.title}</p>
+                  <Input
+                    value={note}
+                    maxLength={THEME_NOTE_MAX}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="I reread it every winter"
+                    aria-label="A line about your theme book"
+                  />
+                  <div>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setThemeBook(null)}>
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <LibraryPicker library={page.library} exclude={new Set()} onPick={setThemeBook} label="Search your library for a theme book" />
+            )}
+          </Part>
         </Section>
 
         {page.shelfLookReady && <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} onChange={setShelfLook} />}
-
-        <Section id="theme-book" title="Theme book" value={themeBook?.title ?? "None"} hint="One book that sums you up, shown big near the top of your page, with a line about it.">
-          {themeBook ? (
-            <div className="flex items-start gap-4">
-              <BookCover title={themeBook.title} authors={themeBook.authors} src={themeBook.cover_url} className="w-20" />
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <p className="font-medium text-ink">{themeBook.title}</p>
-                <Input
-                  value={note}
-                  maxLength={THEME_NOTE_MAX}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="I reread it every winter"
-                  aria-label="A line about your theme book"
-                />
-                <div>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setThemeBook(null)}>
-                    Remove
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <LibraryPicker library={page.library} exclude={new Set()} onPick={setThemeBook} label="Search your library for a theme book" />
-          )}
-        </Section>
 
         <Section id="top8" title="Top 8" value={top.length > 0 ? `${top.length} of ${TOP_BOOKS_MAX}` : "None"} hint={`Up to ${TOP_BOOKS_MAX} all-time favorites, in your order. Friends who can see your library see them.`}>
           {top.length > 0 && (
@@ -410,8 +410,7 @@ export function PageEditor({
           <>
             <FavoritesSection page={page} authors={authors} series={series} genres={genres} onAuthors={setAuthors} onSeries={setSeries} onGenres={setGenres} />
             <PromptsSection prompts={prompts} onChange={setPrompts} />
-            <FeaturedReviewSection page={page} reviewId={reviewId} onChange={setReviewId} />
-            <FeaturedShelfSection page={page} shelfId={shelfId} onChange={setShelfId} />
+            <FeaturedSection page={page} reviewId={reviewId} onReview={setReviewId} shelfId={shelfId} onShelf={setShelfId} />
             <ArrangeSection panels={panels} onChange={setPanels} />
           </>
         )}
