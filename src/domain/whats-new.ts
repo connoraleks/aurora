@@ -151,7 +151,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       },
       {
         title: "Your club on one page",
-        how: "A club opens with the book you're reading and the next meeting up top, then one row each for the vote, meetings, books and people. Club actions are in the ••• menu.",
+        how: "A club opens with the book you're reading and the next meeting up top, then one row each for the vote, meetings, books and people. The gear by its name opens Club settings.",
         icon: "people",
         action: { label: "Open Social", to: "clubs" },
       },

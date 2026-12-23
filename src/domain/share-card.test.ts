@@ -148,7 +148,7 @@ describe("year in books picture", () => {
     expect(card.issues).toBe(1);
     expect(card.pages).toBe(624);
     expect(card.seconds).toBe(36_000);
-    expect(card.covers.at(-1)).toContain("old-L");
+    expect(card.covers.at(-1)).toEqual({ title: "Old import", url: "https://covers.openlibrary.org/b/id/old-L.jpg" });
     expect(card.covers).toHaveLength(2);
     // The later of two equal ratings.
     expect(card.topRated).toEqual({ title: "March one", rating: 9 });

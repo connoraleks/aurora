@@ -21,6 +21,7 @@ import {
   streakFacts,
   yearFacts,
   yearLabel,
+  type BookCover,
   type ClubPickCardData,
   type FinishedCardData,
   type LibraryCardData,
@@ -61,6 +62,62 @@ interface Frame {
 }
 
 const GRADIENT = "linear-gradient(135deg, #e8a44a, #d9645a 52%, #7b5ea7)";
+
+/**
+ * Words filled with the gradient. The color only paints inside the text's own box, and these
+ * sizes sit in tight lines with tight letters, so a g or a y lost its tail and a number's last
+ * digit its edge. The box is made bigger and pulled back by the same amount: nothing moves.
+ */
+function gradientText(size: number, { marginTop = 0 }: { marginTop?: number } = {}) {
+  const below = Math.round(size * 0.24);
+  const beside = Math.round(size * 0.08);
+  return {
+    display: "flex",
+    fontSize: size,
+    fontWeight: 600,
+    marginTop,
+    paddingBottom: below,
+    marginBottom: -below,
+    paddingLeft: beside,
+    marginLeft: -beside,
+    paddingRight: beside,
+    marginRight: -beside,
+    backgroundImage: GRADIENT,
+    backgroundClip: "text",
+    color: "transparent",
+  } as const;
+}
+
+/** A cover on a card. One that is missing or wouldn't load is the book's title on a plain tile. */
+function CoverTile({ frame, src, title, width, marginLeft }: { frame: Frame; src: string | null; title: string; width: number; marginLeft: number }) {
+  const height = Math.round(width * 1.5);
+  const radius = Math.round(width / 16);
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
+    <img src={src} alt="" width={width} height={height} style={{ objectFit: "cover", marginLeft, borderRadius: radius, border: `1px solid ${frame.look.edge}` }} />
+  ) : (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width,
+        height,
+        marginLeft,
+        padding: Math.round(width / 12),
+        borderRadius: radius,
+        border: `1px solid ${frame.look.edge}`,
+        backgroundColor: frame.look.well,
+        color: frame.look.ink,
+        fontSize: Math.max(13, Math.round(width / 8.5)),
+        lineHeight: 1.2,
+        textAlign: "center",
+      }}
+    >
+      {clip(title, width < 120 ? 28 : 44)}
+    </div>
+  );
+}
 
 function Eyebrow({ frame, children }: { frame: Frame; children: ReactNode }) {
   return (
@@ -281,7 +338,10 @@ function ClubPick({ frame, data, cover }: { frame: Frame; data: ClubPickCardData
 }
 
 function Streak({ frame, data }: { frame: Frame; data: StreakCardData }) {
-  const cell = frame.tall ? 96 : 56;
+  const cell = frame.tall ? 96 : 52;
+  const count = formatCount(data.current);
+  // On a square the number shares its line with the days, so a longer streak is drawn smaller.
+  const size = frame.tall ? 360 : count.length <= 2 ? 280 : count.length === 3 ? 236 : 156;
   const gap = frame.tall ? 18 : 12;
   const weeks = Array.from({ length: data.strip.length / 7 }, (_, w) => data.strip.slice(w * 7, w * 7 + 7));
   const last = data.strip.length - 1;
@@ -292,19 +352,14 @@ function Streak({ frame, data }: { frame: Frame; data: StreakCardData }) {
         <div style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start", ...(frame.tall ? {} : { flex: 1 }) }}>
           <div
             style={{
-              display: "flex",
-              fontSize: frame.tall ? 360 : 280,
-              fontWeight: 600,
+              ...gradientText(size),
               lineHeight: 0.9,
               letterSpacing: "-0.04em",
-              backgroundImage: GRADIENT,
-              backgroundClip: "text",
-              color: "transparent",
             }}
           >
-            {formatCount(data.current)}
+            {count}
           </div>
-          <div style={{ display: "flex", marginTop: 16, fontSize: frame.tall ? 56 : 46, fontWeight: 600, color: frame.look.ink }}>{STREAK_LABEL}</div>
+          <div style={{ display: "flex", marginTop: 16, fontSize: frame.tall ? 56 : 42, fontWeight: 600, color: frame.look.ink }}>{STREAK_LABEL}</div>
           <Facts frame={frame} facts={streakFacts(data)} center={frame.tall} />
         </div>
         {frame.tall && <div style={{ display: "flex", height: 80 }} />}
@@ -337,7 +392,7 @@ function Streak({ frame, data }: { frame: Frame; data: StreakCardData }) {
   );
 }
 
-function Year({ frame, data, covers }: { frame: Frame; data: YearCardData; covers: string[] }) {
+function Year({ frame, data, covers }: { frame: Frame; data: YearCardData; covers: DrawnCover[] }) {
   const perRow = frame.tall ? 5 : 6;
   const gap = frame.tall ? 18 : 14;
   const width = Math.floor((frame.width - 96 * 2 - gap * (perRow - 1)) / perRow);
@@ -349,15 +404,9 @@ function Year({ frame, data, covers }: { frame: Frame; data: YearCardData; cover
           <Eyebrow frame={frame}>{`My ${data.year} in books`}</Eyebrow>
           <div
             style={{
-              display: "flex",
-              marginTop: 8,
-              fontSize: frame.tall ? 300 : 220,
-              fontWeight: 600,
+              ...gradientText(frame.tall ? 300 : 220, { marginTop: 8 }),
               lineHeight: 0.95,
               letterSpacing: "-0.04em",
-              backgroundImage: GRADIENT,
-              backgroundClip: "text",
-              color: "transparent",
             }}
           >
             {formatCount(data.books)}
@@ -379,16 +428,8 @@ function Year({ frame, data, covers }: { frame: Frame; data: YearCardData; cover
         <div style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start" }}>
           {rows.map((row, r) => (
             <div key={r} style={{ display: "flex", marginTop: r ? gap : 0 }}>
-              {row.map((src, i) => (
-                // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
-                <img
-                  key={i}
-                  src={src}
-                  alt=""
-                  width={width}
-                  height={Math.round(width * 1.5)}
-                  style={{ objectFit: "cover", marginLeft: i ? gap : 0, borderRadius: Math.round(width / 16), border: `1px solid ${frame.look.edge}` }}
-                />
+              {row.map((cover, i) => (
+                <CoverTile key={i} frame={frame} src={cover.src} title={cover.title} width={width} marginLeft={i ? gap : 0} />
               ))}
             </div>
           ))}
@@ -402,7 +443,7 @@ function Year({ frame, data, covers }: { frame: Frame; data: YearCardData; cover
  * The monthly wrap: the month's name, the numbers the reader picked (one on its own is drawn
  * big, more sit two to a row), the top rated book when picked, and the month's covers.
  */
-function Month({ frame, data, show, covers }: { frame: Frame; data: MonthWrapData; show: WrapStat[]; covers: string[] }) {
+function Month({ frame, data, show, covers }: { frame: Frame; data: MonthWrapData; show: WrapStat[]; covers: DrawnCover[] }) {
   const tiles = show.filter((s) => s !== "top_rated").flatMap((s) => wrapTile(data, s) ?? []);
   const top = show.includes("top_rated") ? data.topRated : null;
   const inner = frame.width - 96 * 2;
@@ -417,14 +458,9 @@ function Month({ frame, data, show, covers }: { frame: Frame; data: MonthWrapDat
   const number = (tile: WrapTile, size: number) => (
     <div
       style={{
-        display: "flex",
-        fontSize: size,
-        fontWeight: 600,
+        ...gradientText(size),
         lineHeight: 1,
         letterSpacing: "-0.03em",
-        backgroundImage: GRADIENT,
-        backgroundClip: "text",
-        color: "transparent",
       }}
     >
       {tile.value}
@@ -483,16 +519,8 @@ function Month({ frame, data, show, covers }: { frame: Frame; data: MonthWrapDat
       )}
       {covers.length > 0 && (
         <div style={{ display: "flex", justifyContent: frame.tall ? "center" : "flex-start", width: inner }}>
-          {covers.map((src, i) => (
-            // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
-            <img
-              key={i}
-              src={src}
-              alt=""
-              width={coverWidth}
-              height={Math.round(coverWidth * 1.5)}
-              style={{ objectFit: "cover", marginLeft: i ? coverGap : 0, borderRadius: Math.round(coverWidth / 16), border: `1px solid ${frame.look.edge}` }}
-            />
+          {covers.map((cover, i) => (
+            <CoverTile key={i} frame={frame} src={cover.src} title={cover.title} width={coverWidth} marginLeft={i ? coverGap : 0} />
           ))}
         </div>
       )}
@@ -524,15 +552,9 @@ function Portrait({ frame, data }: { frame: Frame; data: PortraitCardData }) {
         <Eyebrow frame={frame}>My reader portrait</Eyebrow>
         <div
           style={{
-            display: "flex",
-            marginTop: frame.tall ? 28 : 18,
-            fontSize: frame.tall ? (long ? 96 : 124) : long ? 88 : 104,
-            fontWeight: 600,
+            ...gradientText(frame.tall ? (long ? 96 : 124) : long ? 88 : 104, { marginTop: frame.tall ? 28 : 18 }),
             lineHeight: 1.04,
             letterSpacing: "-0.02em",
-            backgroundImage: GRADIENT,
-            backgroundClip: "text",
-            color: "transparent",
             textAlign: frame.tall ? "center" : "left",
           }}
         >
@@ -570,7 +592,6 @@ function LibraryCard({ frame, data, named, covers, plate }: { frame: Frame; data
   const shelf = data.favorites.slice(0, LIBRARY_CARD_COVERS).map((book, i) => ({ title: book.title, cover: covers[i] ?? null }));
   const across = frame.tall ? perRow : Math.max(shelf.length, 1);
   const coverWidth = Math.min(frame.tall ? 170 : 150, Math.floor((inner - gap * (across - 1)) / across));
-  const coverHeight = Math.round(coverWidth * 1.5);
   const rows = Array.from({ length: Math.ceil(shelf.length / perRow) }, (_, r) => shelf.slice(r * perRow, r * perRow + perRow));
   const plateSize = frame.tall ? 180 : 190;
   const align = frame.tall ? "center" : "flex-start";
@@ -579,15 +600,9 @@ function LibraryCard({ frame, data, named, covers, plate }: { frame: Frame; data
       <Eyebrow frame={frame}>{LIBRARY_CARD_EYEBROW}</Eyebrow>
       <div
         style={{
-          display: "flex",
-          marginTop: frame.tall ? 24 : 14,
-          fontSize: frame.tall ? (long ? 92 : 120) : long ? 76 : 96,
-          fontWeight: 600,
+          ...gradientText(frame.tall ? (long ? 92 : 120) : long ? 76 : 96, { marginTop: frame.tall ? 24 : 14 }),
           lineHeight: 1.04,
           letterSpacing: "-0.02em",
-          backgroundImage: GRADIENT,
-          backgroundClip: "text",
-          color: "transparent",
           textAlign: frame.tall ? "center" : "left",
         }}
       >
@@ -633,41 +648,9 @@ function LibraryCard({ frame, data, named, covers, plate }: { frame: Frame; data
           </div>
           {rows.map((row, r) => (
             <div key={r} style={{ display: "flex", marginTop: r ? gap : 0 }}>
-              {row.map((book, i) =>
-                book.cover ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
-                  <img
-                    key={i}
-                    src={book.cover}
-                    alt=""
-                    width={coverWidth}
-                    height={coverHeight}
-                    style={{ objectFit: "cover", marginLeft: i ? gap : 0, borderRadius: Math.round(coverWidth / 16), border: `1px solid ${frame.look.edge}` }}
-                  />
-                ) : (
-                  <div
-                    key={i}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      width: coverWidth,
-                      height: coverHeight,
-                      marginLeft: i ? gap : 0,
-                      padding: Math.round(coverWidth / 12),
-                      borderRadius: Math.round(coverWidth / 16),
-                      border: `1px solid ${frame.look.edge}`,
-                      backgroundColor: frame.look.well,
-                      color: frame.look.ink,
-                      fontSize: Math.max(13, Math.round(coverWidth / 8.5)),
-                      lineHeight: 1.2,
-                      textAlign: "center",
-                    }}
-                  >
-                    {clip(book.title, coverWidth < 120 ? 28 : 44)}
-                  </div>
-                ),
-              )}
+              {row.map((book, i) => (
+                <CoverTile key={i} frame={frame} src={book.cover} title={book.title} width={coverWidth} marginLeft={i ? gap : 0} />
+              ))}
             </div>
           ))}
         </div>
@@ -676,10 +659,23 @@ function LibraryCard({ frame, data, named, covers, plate }: { frame: Frame; data
   );
 }
 
-/** The covers that loaded, in order, up to a count. A few extra are tried for the ones that won't. */
-async function loadCovers(urls: string[], count: number): Promise<string[]> {
-  const tried = await Promise.all(urls.slice(0, count + 4).map((u) => loadCover(u)));
-  return tried.filter((c): c is string => !!c).slice(0, count);
+/** A cover as it goes on a card: the picture, or null when it wouldn't load. */
+interface DrawnCover {
+  title: string;
+  src: string | null;
+}
+
+/**
+ * Up to `count` covers in order. A few extra are tried to fill in for ones that won't load;
+ * when there still aren't enough, those books keep their place with their title, so a slow
+ * night at the cover service never makes a year look smaller. No covers at all: no row.
+ */
+async function loadCovers(books: BookCover[], count: number): Promise<DrawnCover[]> {
+  const tried = await Promise.all(books.slice(0, count + 4).map(async (b) => ({ title: b.title, src: await loadCover(b.url) })));
+  const loaded = tried.filter((c) => c.src).length;
+  if (!loaded) return [];
+  let missing = Math.max(0, Math.min(count, tried.length) - loaded);
+  return tried.filter((c) => c.src || missing-- > 0).slice(0, count);
 }
 
 /** The picture as a PNG response. */
@@ -694,7 +690,7 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
       : input.kind === "month"
         ? input.covers
           ? loadCovers(input.data.covers, WRAP_COVERS[shape])
-          : Promise.resolve([] as string[])
+          : Promise.resolve([] as DrawnCover[])
         : input.kind === "finished" || input.kind === "club_pick"
         ? loadCover(input.data.coverUrl)
         : Promise.resolve(null);

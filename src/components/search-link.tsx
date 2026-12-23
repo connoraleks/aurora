@@ -42,7 +42,8 @@ export function HeaderSearch() {
   return (
     <>
       <form action="/search" role="search" className="relative hidden items-center lg:flex">
-        <SearchIcon className="pointer-events-none absolute left-3 size-4 text-ink-faint" />
+        {/* Above the box: its glass blur would otherwise paint over the icon. */}
+        <SearchIcon className="pointer-events-none absolute left-3 z-10 size-4 text-ink-faint" />
         <input
           ref={input}
           type="search"
