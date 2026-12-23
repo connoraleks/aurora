@@ -29,9 +29,9 @@ export function filterNames(filter: LibraryFilter): string[] {
 }
 
 /**
- * The Filter half of the Library's options: which books show. Status and your own tags in
- * your Library; books or comics wherever a bookcase holds both. How the books look is View's
- * job. Matches the iPhone Library's options sheet.
+ * The top of the Library's options: which books show. Status and your own tags in
+ * your Library; books or comics wherever a bookcase holds both. How the books look is
+ * LibraryViewPanel's job. Matches the iPhone Library's options sheet.
  */
 export function LibraryFilterPanel({
   filter,
@@ -68,7 +68,7 @@ export function LibraryFilterPanel({
         </ChipGroup>
       )}
       {kinds && (
-        <ChipGroup label="Books or comics">
+        <ChipGroup label="Type">
           {([null, ...KINDS] as const).map((k) => (
             <Link
               key={k ?? "both"}

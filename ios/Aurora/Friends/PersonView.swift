@@ -33,7 +33,6 @@ struct PersonView: View {
     @State private var kind: BookcaseKind?
     /// The bookcase's options, as in the Library.
     @State private var showsOptions = false
-    @State private var optionsTab: LibraryOptions.Tab = .filter
     /// Profile sections folded shut on this phone, for every profile (keys carry the owner's
     /// short id; see Bookcase.profileFoldPrefix). Kept apart from the Library's "library.collapsed".
     @AppStorage("profile.collapsed") private var profileCollapsed = "[]"
@@ -160,7 +159,6 @@ struct PersonView: View {
         .sheet(isPresented: $showsOptions) {
             let offersKinds = page.map { Bookcase.offersKindFilter($0.shelf, kind: kind) } ?? false
             LibraryOptionsSheet(
-                tab: $optionsTab,
                 filter: offersKinds ? LibraryFilterOptions(kind: $kind) : nil,
                 // One shelf on its own can be sorted; the whole bookcase is grouped by its owner.
                 view: LibraryViewOptions(layout: $layout, sort: selectedShelf == nil ? nil : $sort,

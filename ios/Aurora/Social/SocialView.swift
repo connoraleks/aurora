@@ -51,16 +51,6 @@ struct SocialView: View {
                     section = .friends
                     path = NavigationPath()
                     friends.showCheers += 1
-                case .findFriends:
-                    // "Add a friend": Friends, with the list where you search for people open.
-                    links.pending = nil
-                    section = .friends
-                    path = NavigationPath()
-                    Task {
-                        // The sheet this came from has to finish sliding away before another can open.
-                        try? await Task.sleep(for: .milliseconds(450))
-                        friends.showsPeople = true
-                    }
                 default:
                     break
                 }

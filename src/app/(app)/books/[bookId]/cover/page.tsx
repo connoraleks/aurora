@@ -9,6 +9,7 @@ import { listCoverOptions, type CoverBook } from "@/lib/covers";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { chooseClubCoverAction, chooseCoverAction } from "../../cover-actions";
 import { UploadCover } from "./upload-cover";
+import { BackField } from "@/components/back-trail";
 import { BackLink } from "@/components/ui/back-link";
 
 export const metadata: Metadata = { title: "Choose cover art" };
@@ -47,6 +48,8 @@ export default async function ChooseCoverPage({ params, searchParams }: PageProp
     <>
       <input type="hidden" name="bookId" value={book.id} />
       {forClub && <input type="hidden" name="clubBookId" value={forClub.id} />}
+      {/* Picked from a book's menu in the Library, it goes back there. */}
+      <BackField href={forClub ? `/clubs/${forClub.club_id}/books/${forClub.id}` : `/books/${book.id}`} />
     </>
   );
 

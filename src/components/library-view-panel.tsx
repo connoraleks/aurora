@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
 import { useLibrary } from "@/components/library-dnd";
 import { ChipGroup } from "@/components/ui/chip-group";
-import { menuChip, menuHeading, menuItem } from "@/components/ui/menu";
+import { menuChip, menuItem } from "@/components/ui/menu";
 import { Forward, SwitchKnob } from "@/components/ui/menu-icons";
 import type { BookcaseView } from "@/domain/bookcase";
 import {
@@ -32,10 +32,10 @@ const VIEWS: { view: BookcaseView; label: string; icon: string }[] = [
 ];
 
 /**
- * The View half of the Library's options: how the books look. Covers, spines or a list; which shelves your
+ * The rest of the Library's options: how the books look. Covers, spines or a list; which shelves your
  * Library is cut into (Group by) and the order inside each (Sort by); each series as one
  * stack; the boards and keepsakes; and picking several books. A shelf opened on its own, or
- * someone's profile, shows only the rows that apply to it. Which books show is Filter's job.
+ * someone's profile, shows only the rows that apply to it. Which books show is LibraryFilterPanel's job.
  * Matches the iPhone Library's options sheet.
  */
 export function LibraryViewPanel({
@@ -88,9 +88,8 @@ export function LibraryViewPanel({
   const orders = shown ? ordersFor(shown.by) : [];
   return (
     <div className={cn("flex flex-col gap-0.5 transition-opacity", pending && "opacity-70")}>
-      <div role="group" aria-label="Show as">
-        <p className={menuHeading}>Show as</p>
-        <div className="mx-1.5 mb-1 grid grid-cols-3 rounded-full border border-line bg-surface-sunken/60 p-0.5">
+      <ChipGroup label="Show as">
+        <div className="mb-1 grid w-full grid-cols-3 rounded-full border border-line bg-surface-sunken/60 p-0.5 @xl/options:mb-0 @xl/options:max-w-sm">
           {VIEWS.map((v) => (
             <Link
               key={v.view}
@@ -119,7 +118,7 @@ export function LibraryViewPanel({
             </Link>
           ))}
         </div>
-      </div>
+      </ChipGroup>
       {shown && (
         <>
           <ChipGroup label="Group by">
@@ -214,12 +213,12 @@ export function LibraryViewPanel({
 
 /**
  * A row of the menus of your own bookcase (View, and "How others see it"): the boards your
- * books stand on and the keepsakes set out among them, in Customize your page.
+ * books stand on and the keepsakes set out among them. Its page leads back to where you were.
  */
 export function BookcaseLookLink() {
   return (
     <div className="mt-1 border-t border-line pt-1">
-      <Link href="/profile/customize#shelf-look" className={menuItem}>
+      <Link href="/profile/customize/bookcase" className={menuItem}>
         <span className="flex flex-col">
           <span>Bookcase look</span>
           <span className="text-xs text-ink-faint">Shelf style and keepsakes</span>

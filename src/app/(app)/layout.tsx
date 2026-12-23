@@ -1,6 +1,7 @@
-import type { CSSProperties } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand";
+import { BackTrail } from "@/components/back-trail";
 import { AchievementUnlocks } from "@/components/achievement-unlocks";
 import { AccountThemeSync } from "@/components/theme-toggle";
 import { TimeZoneSync } from "@/components/time-zone-sync";
@@ -56,6 +57,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       } as CSSProperties}
     >
       <TimeZoneSync saved={notify.time_zone} />
+      <Suspense fallback={null}>
+        <BackTrail me={profile.username} />
+      </Suspense>
       <UsageStatsMount />
       <AchievementUnlocks />
       <WhatsNewPopup releases={releasesFor("web")} joinedAt={profile.onboarded_at} />

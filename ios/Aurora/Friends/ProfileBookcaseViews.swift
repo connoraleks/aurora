@@ -16,7 +16,7 @@ struct ProfileBookcaseSheet: View {
     @State private var choice = ProfileBookcase()
     @State private var loaded = false
     @State private var error: String?
-    /// Customize your page, open at Bookcase look.
+    /// Bookcase look, over this sheet. Closing it comes back here.
     @State private var customizing = false
 
     var body: some View {

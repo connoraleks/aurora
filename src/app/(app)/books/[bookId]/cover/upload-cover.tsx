@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { useWayBack } from "@/components/back-trail";
 import { Button } from "@/components/ui/button";
 import { fitWithin, uploadedCoverPath } from "@/domain/uploaded-covers";
 import { browserClient } from "@/lib/supabase/lazy-client";
@@ -23,6 +24,7 @@ async function shrinkCover(file: File): Promise<Blob> {
 /** "Upload your own": a photo of your copy, or art for an edition no catalog has. */
 export function UploadCover({ bookId, userId, disabled }: { bookId: string; userId: string; disabled?: boolean }) {
   const router = useRouter();
+  const back = useWayBack({ href: `/books/${bookId}`, label: "" }).href;
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -41,7 +43,7 @@ export function UploadCover({ bookId, userId, disabled }: { bookId: string; user
           setError(failed);
           return;
         }
-        router.push(`/books/${bookId}`);
+        router.push(back);
       } catch {
         setError("Couldn't upload that picture. Try a JPEG or PNG.");
       }

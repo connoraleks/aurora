@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { useWayBack } from "@/components/back-trail";
 import { BookCover } from "@/components/ui/book-cover";
 import { Alert } from "@/components/ui/alert";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
@@ -38,9 +40,13 @@ import type { Bookplate } from "@/domain/bookplate";
 import type { ShelfLook } from "@/domain/shelf-look";
 import { savePageAction } from "./actions";
 import { BookplateSection } from "./bookplate-editor";
-import { LibraryPicker, Section, StepList } from "./editor-parts";
+import { LibraryPicker, Section, SingleStep, StepList } from "./editor-parts";
 import { ShelfLookSection } from "./shelf-look-editor";
 import { ArrangeSection, FavoritesSection, FeaturedReviewSection, FeaturedShelfSection, PromptsSection } from "./showcase-editor";
+
+/** Save stays in reach while the page scrolls, above the phone's tab bar. */
+const saveBar =
+  "sticky bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.5rem)] z-10 flex w-fit flex-wrap gap-2 rounded-full border border-line bg-surface-raised p-1.5 shadow-lg sm:bottom-4";
 
 function Choice({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -91,7 +97,22 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
-export function PageEditor({ page, username, name, genres: savedGenres }: { page: MyPage; username: string; name: string; genres: string[] }) {
+export function PageEditor({
+  page,
+  username,
+  name,
+  genres: savedGenres,
+  only,
+}: {
+  page: MyPage;
+  username: string;
+  name: string;
+  genres: string[];
+  /** Just this step (Bookcase look, from your bookcase): saving goes back to where it was opened. */
+  only?: "shelf-look";
+}) {
+  const router = useRouter();
+  const back = useWayBack({ href: "/shelf", label: "Library" });
   const [bookplate, setBookplate] = useState<Bookplate | null>(page.bookplate);
   const [shelfLook, setShelfLook] = useState<ShelfLook>(page.shelfLook);
   const [status, setStatus] = useState(page.status.text);
@@ -131,36 +152,55 @@ export function PageEditor({ page, username, name, genres: savedGenres }: { page
 
   function save() {
     start(async () => {
-      setResult(
-        await savePageAction({
-          status,
-          pinned,
-          backdrop: shownTheme.backdrop,
-          accent: shownTheme.accent,
-          font: shownTheme.font,
-          accentColor: shownTheme.accentColor,
-          backdropColor: shownTheme.backdropColor,
-          appWide,
-          themeBookId: themeBook?.id ?? "",
-          themeNote: note,
-          topBooks: top.map((b) => b.id),
-          bookplate: page.bookplateReady ? bookplate : undefined,
-          shelfLook: page.shelfLookReady ? shelfLook : undefined,
-          showcase: page.showcaseReady
-            ? {
-                panelOrder: panels.order,
-                panelsHidden: panels.hidden,
-                favoriteAuthors: authors,
-                favoriteSeries: series,
-                favoriteGenres: genres,
-                prompts,
-                featuredReviewId: reviewId,
-                featuredShelfId: shelfId,
-              }
-            : undefined,
-        }),
-      );
+      const saved = await savePageAction({
+        status,
+        pinned,
+        backdrop: shownTheme.backdrop,
+        accent: shownTheme.accent,
+        font: shownTheme.font,
+        accentColor: shownTheme.accentColor,
+        backdropColor: shownTheme.backdropColor,
+        appWide,
+        themeBookId: themeBook?.id ?? "",
+        themeNote: note,
+        topBooks: top.map((b) => b.id),
+        bookplate: page.bookplateReady ? bookplate : undefined,
+        shelfLook: page.shelfLookReady ? shelfLook : undefined,
+        showcase: page.showcaseReady
+          ? {
+              panelOrder: panels.order,
+              panelsHidden: panels.hidden,
+              favoriteAuthors: authors,
+              favoriteSeries: series,
+              favoriteGenres: genres,
+              prompts,
+              featuredReviewId: reviewId,
+              featuredShelfId: shelfId,
+            }
+          : undefined,
+      });
+      setResult(saved);
+      if (only && !saved.error) router.push(back.href);
     });
+  }
+
+  if (only) {
+    return (
+      <div className="flex flex-col gap-6">
+        <SingleStep>
+          <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} onChange={setShelfLook} />
+        </SingleStep>
+        {result.error && <Alert tone="danger">{result.error}</Alert>}
+        <div className={saveBar}>
+          <Button type="button" onClick={save} disabled={pending}>
+            {pending ? "Saving…" : "Save"}
+          </Button>
+          <ButtonLink href={back.href} variant="secondary">
+            Cancel
+          </ButtonLink>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -379,7 +419,7 @@ export function PageEditor({ page, username, name, genres: savedGenres }: { page
 
       {result.error && <Alert tone="danger">{result.error}</Alert>}
       {result.saved && !result.error && <Alert tone="success">Saved. Your page is updated.</Alert>}
-      <div className="sticky bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.5rem)] z-10 flex w-fit flex-wrap gap-2 rounded-full border border-line bg-surface-raised p-1.5 shadow-lg sm:bottom-4">
+      <div className={saveBar}>
         <Button type="button" onClick={save} disabled={pending}>
           {pending ? "Saving…" : "Save my page"}
         </Button>
