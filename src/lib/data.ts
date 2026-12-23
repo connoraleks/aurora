@@ -537,6 +537,8 @@ export interface BookPage {
   comic: BookComic | null;
   /** For a trade (from comic search or the Books tab): the issues it reprints and how many the viewer read singly. */
   collects: CollectsProgress | null;
+  /** The entry this one was joined into (it was the same book twice): that page is the one to show. */
+  mergedInto: string | null;
 }
 
 export interface BookComic {
@@ -618,11 +620,11 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
       .limit(50),
     // Who added a book isn't readable; only whether it was you.
     supabase.rpc("book_added_by_me", { p_book: bookId }),
-    // A trade's single issues, in a query of its own so the page still loads before that
-    // migration is live.
+    // A trade's single issues, and the entry this one was joined into, in a query of its own so
+    // the page still loads before that migration is live.
     (async () => {
-      const found = await supabase.from("books").select("collects_metron_ids, collects_label, gcd_id").eq("id", bookId).maybeSingle();
-      return found.error ? supabase.from("books").select("collects_metron_ids, collects_label").eq("id", bookId).maybeSingle() : found;
+      const found = await supabase.from("books").select("collects_metron_ids, collects_label, gcd_id, merged_into").eq("id", bookId).maybeSingle();
+      return found.error ? supabase.from("books").select("collects_metron_ids, collects_label, gcd_id").eq("id", bookId).maybeSingle() : found;
     })(),
   ]);
   if (!bookRow.data) return null;
@@ -636,7 +638,12 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
 
   const trade = collectsRow.error
     ? null
-    : (collectsRow.data as { collects_metron_ids: string[] | null; collects_label: string | null; gcd_id?: string | null } | null);
+    : (collectsRow.data as {
+        collects_metron_ids: string[] | null;
+        collects_label: string | null;
+        gcd_id: string | null;
+        merged_into?: string | null;
+      } | null);
   // The label alone when Metron didn't know the issues (nothing to count as read then).
   const collects: CollectsProgress | null = trade?.collects_label
     ? {
@@ -710,6 +717,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     comic,
     collects,
     series,
+    mergedInto: trade?.merged_into ?? null,
   };
 }
 

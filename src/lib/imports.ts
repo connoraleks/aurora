@@ -107,29 +107,10 @@ export async function confirmMatch(supabase: SupabaseClient, entryId: string) {
   await supabase.rpc("confirm_import_match", { p_entry: entryId });
 }
 
-const originalSchema = z.object({
-  title: z.string().trim().min(1).max(500),
-  authors: z.array(z.string().max(200)).max(10).default([]),
-  pages: z.number().int().positive().max(50_000).nullable().default(null),
-});
-
-/** "Wrong book": move the entry to a book made from the export's own title and author. */
+/** "Wrong book": move the entry to the book the export named (never the one it was matched to). */
 export async function swapToOriginal(supabase: SupabaseClient, entryId: string): Promise<boolean> {
-  const { data: entry } = await supabase.from("user_books").select("id, import_original").eq("id", entryId).maybeSingle();
-  const original = originalSchema.safeParse(entry?.import_original);
-  if (!entry || !original.success) return false;
-  // A plain book of its own (no catalog ids), so it can't latch onto the wrong match again.
-  const { data: book } = await supabase
-    .from("books")
-    .insert({ title: original.data.title, authors: original.data.authors, page_count: original.data.pages })
-    .select("id")
-    .single();
-  if (!book) return false;
-  const { error } = await supabase
-    .from("user_books")
-    .update({ book_id: book.id, needs_check: false, import_original: null, cover_url: null })
-    .eq("id", entryId);
-  return !error;
+  const { data, error } = await supabase.rpc("use_import_original", { p_entry: entryId });
+  return !error && data === true;
 }
 
 // Matching and saving one batch of import rows. Rows with an ISBN (or a Goodreads or

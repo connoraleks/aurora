@@ -107,9 +107,16 @@ export function isbn10to13(isbn10: string | null | undefined): string | null {
   return body + ((10 - (sum % 10)) % 10);
 }
 
+const FRACTIONS: Record<string, string> = { "½": "1/2", "¼": "1/4", "¾": "3/4", "⅓": "1/3", "⅔": "2/3", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8" };
+
+/** "7½" and "7 ½" as "7 1/2", the other way catalogs write it (app.spell_fractions in SQL). */
+export function spellFractions(text: string): string {
+  return text.replace(/\s*([½¼¾⅓⅔⅛⅜⅝⅞])\s*/g, (_, f: string) => ` ${FRACTIONS[f]} `);
+}
+
 /** Lowercase, accents and punctuation stripped, so "Carl’s" matches "Carl's". */
 export function titleKey(title: string): string {
-  return title
+  return spellFractions(title)
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()

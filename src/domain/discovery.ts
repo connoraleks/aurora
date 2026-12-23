@@ -1,4 +1,5 @@
 import { parseOpenLibrary, type BookCandidate } from "./book-search";
+import { spellFractions } from "./covers";
 import { genresFromSubjects } from "./genres";
 
 /**
@@ -58,7 +59,7 @@ export interface SuggestionRow {
 
 /** "The Name of the Wind: Kingkiller Chronicle" by "Patrick Rothfuss" -> "nameofthewind|rothfuss" */
 export function bookTitleKey(title: string, authors: string[]): string {
-  const t = title
+  const t = spellFractions(title)
     .trim()
     .toLowerCase()
     .replace(/\s*[:([].*$/, "")

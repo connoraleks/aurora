@@ -33,6 +33,9 @@ describe("bookTitleKey", () => {
     );
     expect(bookTitleKey("The Hobbit (Middle-earth #0)", ["Tolkien, J. R. R."])).toBe("hobbit|tolkien");
     expect(bookTitleKey("A Wizard of Earthsea", [])).toBe("wizardofearthsea|");
+    for (const title of ["The 7½ Deaths of Evelyn Hardcastle", "The 7 ½ Deaths of Evelyn Hardcastle", "The 7 1/2 deaths of Evelyn Hardcastle"]) {
+      expect(bookTitleKey(title, ["Stuart Turton"])).toBe("712deathsofevelynhardcastle|turton");
+    }
   });
 
   it("keys on the work when there is one", () => {
