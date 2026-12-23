@@ -326,10 +326,21 @@ struct PollCard: View {
     var onVote: (UUID, Bool) -> Void
     var onClose: (() -> Void)?
     var onDelete: (() -> Void)?
+    @State private var deleting = false
+
+    /// What the ⋯ offers whoever may manage the poll; holding the poll opens the same menu.
+    @ViewBuilder private var menuItems: some View {
+        if poll.isOpen, let onClose { Button("Close poll", systemImage: "lock", action: onClose) }
+        if onDelete != nil { Button("Delete poll", systemImage: "trash", role: .destructive) { deleting = true } }
+    }
 
     var body: some View {
+        card.heldMenu(when: canManage) { menuItems }
+    }
+
+    private var card: some View {
         let total = max(1, poll.votes.count)
-        VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(poll.question).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
@@ -345,8 +356,7 @@ struct PollCard: View {
                 Spacer()
                 if canManage {
                     Menu {
-                        if poll.isOpen, let onClose { Button("Close poll", systemImage: "lock", action: onClose) }
-                        if let onDelete { Button("Delete poll", systemImage: "trash", role: .destructive, action: onDelete) }
+                        menuItems
                     } label: {
                         Image(systemName: "ellipsis").foregroundStyle(Theme.inkFaint).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
@@ -354,6 +364,7 @@ struct PollCard: View {
                     // A 44 pt tap area that takes up the room of the 28 x 22 pt mark it is drawn as.
                     .padding(.horizontal, -8)
                     .padding(.vertical, -11)
+                    .asksFirst("Delete this poll?", isPresented: $deleting, confirm: "Delete poll", message: "Its votes go with it.") { onDelete?() }
                 }
             }
             ForEach(poll.sortedOptions) { option in

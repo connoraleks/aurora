@@ -292,11 +292,37 @@ private struct CommentRow: View {
     var onEdit: () -> Void
     var onModerate: (String) -> Void
     var onReport: () -> Void
+    @State private var deleting = false
+
+    /// What the ⋯ offers, and holding the comment too (as holding a book opens the book's menu).
+    @ViewBuilder private var menuItems: some View {
+        Button("Reply", systemImage: "arrowshape.turn.up.left") { onReply() }
+        Button("Copy", systemImage: "doc.on.doc") {
+            UIPasteboard.general.string = mine ? comment.body : DiscussionCopy.display(comment.body, filter: filter)
+        }
+        if mine {
+            Button("Edit", systemImage: "pencil") { onEdit() }
+            Button("Delete", systemImage: "trash", role: .destructive) { deleting = true }
+        } else {
+            if isAdmin {
+                Button(comment.hiddenAt == nil ? "Hide" : "Unhide", systemImage: comment.hiddenAt == nil ? "eye.slash" : "eye") {
+                    onModerate(comment.hiddenAt == nil ? "hide" : "unhide")
+                }
+            }
+            Button("Report", systemImage: "flag") { onReport() }
+        }
+    }
 
     var body: some View {
         if comment.deletedAt != nil {
             Text("Comment deleted.").font(.footnote).italic().foregroundStyle(Theme.inkFaint)
         } else {
+            row.heldMenu { menuItems }
+        }
+    }
+
+    private var row: some View {
+        Group {
             HStack(alignment: .top, spacing: 12) {
                 PersonLink(username: comment.author?.username, reach: 6) {
                     AvatarImage(url: comment.author?.avatarUrl, name: comment.authorName)
@@ -317,18 +343,7 @@ private struct CommentRow: View {
                                 .accessibilityLabel("New")
                         }
                         Menu {
-                            Button("Reply", systemImage: "arrowshape.turn.up.left") { onReply() }
-                            if mine {
-                                Button("Edit", systemImage: "pencil") { onEdit() }
-                                Button("Delete", systemImage: "trash", role: .destructive) { onModerate("delete") }
-                            } else {
-                                if isAdmin {
-                                    Button(comment.hiddenAt == nil ? "Hide" : "Unhide", systemImage: comment.hiddenAt == nil ? "eye.slash" : "eye") {
-                                        onModerate(comment.hiddenAt == nil ? "hide" : "unhide")
-                                    }
-                                }
-                                Button("Report", systemImage: "flag") { onReport() }
-                            }
+                            menuItems
                         } label: {
                             Image(systemName: "ellipsis").foregroundStyle(Theme.inkFaint).frame(width: 44, height: 44).contentShape(Rectangle())
                         }
@@ -336,6 +351,7 @@ private struct CommentRow: View {
                         // A 44 pt tap area that takes up the room of the 28 x 22 pt mark it is drawn as.
                         .padding(.horizontal, -8)
                         .padding(.vertical, -11)
+                        .asksFirst("Delete your comment?", isPresented: $deleting, confirm: "Delete", message: "Replies to it stay.") { onModerate("delete") }
                     }
                     HStack(spacing: 6) {
                         Text(Timestamp.dayTime(comment.createdAt) + (comment.editedAt != nil ? " · edited" : ""))
@@ -348,7 +364,6 @@ private struct CommentRow: View {
                         .font(.callout)
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
                     FlowLayout(spacing: 8) {
                         ForEach(tally.filter { $0.count > 0 }) { t in
                             let label = DiscussionCopy.reactionLabels[t.kind] ?? t.kind

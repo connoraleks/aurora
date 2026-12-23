@@ -115,7 +115,6 @@ struct TopEightView: View {
                                     }
                             }
                             .buttonStyle(.plain)
-                            .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverUrl.flatMap(URL.init(string:)))
                             .accessibilityLabel("Number \(index + 1): \(book.title)")
                         }
                     }
@@ -140,8 +139,6 @@ struct ThemeBookView: View {
                               url: themeBook.book.coverUrl.flatMap(URL.init(string:)), width: 92)
             }
             .buttonStyle(.plain)
-            .bookMenu(bookId: themeBook.book.id, title: themeBook.book.title, author: themeBook.book.authors.first,
-                      coverURL: themeBook.book.coverUrl.flatMap(URL.init(string:)))
             VStack(alignment: .leading, spacing: 6) {
                 Text("THEME BOOK").font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(theme.tint)
                 Text(themeBook.book.title).font(theme.font.font(22)).foregroundStyle(Theme.ink).lineLimit(3)
@@ -278,6 +275,11 @@ struct GuestbookSection: View {
             }
         }
         .glassPanel(padding: 14)
+        // Where a note has a ⋯ (someone's note on your own page), holding it opens the same menu.
+        .heldMenu(when: isMe && !mine) {
+            Button("Remove", systemImage: "trash", role: .destructive) { removing = note }
+            Button("Report", systemImage: "flag") { reporting = note }
+        }
     }
 
     private func load() async {

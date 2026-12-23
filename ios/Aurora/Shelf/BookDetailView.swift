@@ -134,6 +134,9 @@ struct BookDetailView: View {
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
         .ambientBackground(cover: backdrop)
         .scrollContentBackground(.hidden)
+        // Pull down for the latest, as on every other screen: your place and log, and what
+        // friends, clubs and the catalogs say about the book.
+        .refreshable { await reload() }
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
         .toolbar {
@@ -193,6 +196,14 @@ struct BookDetailView: View {
             Text("Its progress history, rating and review go too. Books on this \(DeviceName.casual) stay in the reader.")
         }
         .errorAlert($error)
+    }
+
+    private func reload() async {
+        // The shelf first: the reading log follows `shelf.version` by itself.
+        await shelf.refresh()
+        guard let bookId else { return }
+        if entry == nil, let fresh = try? await api.book(bookId) { catalogBook = fresh }
+        await model.load(api: api, bookId: bookId, force: true)
     }
 
     // MARK: Layout

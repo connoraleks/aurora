@@ -44,6 +44,7 @@ struct LibraryResultRow: View {
         .buttonStyle(.plain)
         .bookMenu(bookId: entry.bookId, title: entry.book.title, author: entry.book.authors.first,
                   coverURL: entry.coverUrl.flatMap(URL.init(string:)), known: entry)
+        .bookSwipeActions(ifOwn: entry)
     }
 }
 

@@ -31,6 +31,7 @@ import { getViewer } from "@/lib/supabase/server";
 import { setClubBookStatusAction } from "../../actions";
 import { NewCount } from "../new-count";
 import { MarkFinished } from "./mark-finished";
+import { AskFirstButton } from "@/components/ui/ask-first";
 
 export const metadata: Metadata = { title: "Club books" };
 
@@ -224,14 +225,15 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
               <>
                 <ul className="flex flex-col gap-3">
                   {upNext.map((cb) => (
-                    <li key={cb.id} className="flex items-center gap-3">
+                    <li key={cb.id} className="flex flex-wrap items-center gap-3">
                       <BookCoverLink book={cb.book} className="w-10" />
                       <Link href={`/books/${cb.book.id}`} className="flex min-w-0 flex-1 flex-col hover:text-accent">
                         <span className="truncate font-medium">{cb.book.title}</span>
                         <span className="truncate text-sm text-ink-muted">{cb.book.authors.join(", ")}</span>
                       </Link>
                       {isAdmin && (
-                        <span className="flex gap-1">
+                        // "Remove …?" takes the line under the book while it asks.
+                        <span className="flex flex-wrap gap-1 has-[[role=alertdialog]]:basis-full">
                           <form action={setClubBookStatusAction}>
                             <input type="hidden" name="clubId" value={club.id} />
                             <input type="hidden" name="clubBookId" value={cb.id} />
@@ -240,14 +242,15 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                               Start
                             </Button>
                           </form>
-                          <form action={setClubBookStatusAction}>
-                            <input type="hidden" name="clubId" value={club.id} />
-                            <input type="hidden" name="clubBookId" value={cb.id} />
-                            <input type="hidden" name="status" value="remove" />
-                            <Button type="submit" size="sm" variant="ghost">
-                              Remove
-                            </Button>
-                          </form>
+                          <AskFirstButton
+                            label="Remove"
+                            ariaLabel={`Remove ${cb.book.title} from Up next`}
+                            question={`Remove ${cb.book.title} from Up next?`}
+                            confirmLabel="Remove"
+                            danger
+                            action={setClubBookStatusAction}
+                            fields={{ clubId: club.id, clubBookId: cb.id, status: "remove" }}
+                          />
                         </span>
                       )}
                     </li>

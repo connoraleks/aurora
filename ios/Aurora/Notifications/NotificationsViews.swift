@@ -80,12 +80,27 @@ struct NewForYouCard: View {
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
                 ForEach(unread.prefix(5)) { n in
-                    SwipeToClearRow {
-                        open(n)
-                    } clear: {
-                        withAnimation(.snappy) { model.markRead(n) }
-                    } content: {
-                        NotificationRow(notification: n, filterProfanity: model.filterProfanity)
+                    HStack(alignment: .top, spacing: 0) {
+                        SwipeToClearRow {
+                            open(n)
+                        } clear: {
+                            withAnimation(.snappy) { model.markRead(n) }
+                        } content: {
+                            NotificationRow(notification: n, filterProfanity: model.filterProfanity)
+                        }
+                        // A ✕ you can see, as on the website: the sideways swipe still works, but
+                        // nothing on the row says so. VoiceOver has the row's "Mark read" action.
+                        Button {
+                            withAnimation(.snappy) { model.markRead(n) }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Theme.inkFaint)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHidden(true)
                     }
                     .transition(.asymmetric(insertion: .identity, removal: .move(edge: .leading).combined(with: .opacity)))
                 }

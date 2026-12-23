@@ -665,19 +665,31 @@ extension BookActions {
     }
 }
 
-// MARK: - Swipe actions (Library list view)
+// MARK: - Swipe actions (every row of a book of yours)
 
 extension View {
     /// Swipe a row right to log (or start) it, left for Move to and Remove. Like Mail's rows.
+    /// On every row that shows a book of yours: the Library's list view, stack pages, your
+    /// profile, Home's "Also reading" and your books in Search.
     @ViewBuilder
     func bookSwipeActions(ifOwn entry: ShelfEntry?) -> some View {
-        if let entry { modifier(BookSwipeActions(entry: entry)) } else { self }
+        if let entry { modifier(BookSwipeHost(entry: entry)) } else { self }
+    }
+}
+
+/// Finds the screen's `BookActions`; a screen with none (a sheet of its own) has no swipe.
+private struct BookSwipeHost: ViewModifier {
+    let entry: ShelfEntry
+    @Environment(BookActions.self) private var actions: BookActions?
+
+    func body(content: Content) -> some View {
+        if let actions { content.modifier(BookSwipeActions(entry: entry, actions: actions)) } else { content }
     }
 }
 
 private struct BookSwipeActions: ViewModifier {
     let entry: ShelfEntry
-    @Environment(BookActions.self) private var actions
+    let actions: BookActions
     @State private var offset: CGFloat = 0
     @State private var base: CGFloat = 0
     @State private var horizontal: Bool?

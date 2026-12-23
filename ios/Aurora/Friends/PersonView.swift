@@ -554,7 +554,7 @@ struct PersonView: View {
                                      stackDestination: { ref in
                                          let stack = Bookcase.profileStack(ref, entries: shown, names: page.stacks)
                                          return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption,
-                                                                         shelfLook: page.bookcase.look))
+                                                                         shelfLook: page.bookcase.look, refresh: { await load() }))
                                      },
                                      sectionDrops: own,
                                      folded: foldedSections(page, shelf: chosen),

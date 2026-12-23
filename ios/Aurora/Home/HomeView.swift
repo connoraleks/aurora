@@ -796,6 +796,8 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                     .bookMenu(entry, image: library.entryCover(for: entry))
+                    // The same swipe as a row in the Library: right to log, left to move or remove.
+                    .bookSwipeActions(ifOwn: entry)
                     // Lines between books only, none under the last.
                     if entry.id != shelf.reading.last?.id { Divider().overlay(Theme.line) }
                 }

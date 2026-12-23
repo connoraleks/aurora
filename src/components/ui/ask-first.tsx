@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -27,7 +27,12 @@ export function AskFirst({
   onCancel: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.focus(), []);
+  // All of it in view, clear of the header and (on a phone) the tab bar: it often opens at the
+  // foot of a list, where the buttons would otherwise sit under the bar.
+  useEffect(() => {
+    box.current?.focus({ preventScroll: true });
+    box.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   return (
     <div
       ref={box}
@@ -35,7 +40,7 @@ export function AskFirst({
       role="alertdialog"
       aria-label={question}
       onKeyDown={(e) => e.key === "Escape" && onCancel()}
-      className="flex basis-full flex-col gap-3 rounded-xl border border-line bg-surface-sunken p-4"
+      className="flex basis-full scroll-mt-24 scroll-mb-28 flex-col gap-3 rounded-xl border border-line bg-surface-sunken p-4 sm:scroll-mb-6"
     >
       <p className="text-sm text-ink-muted">
         <span className="font-medium text-ink">{question}</span>
@@ -53,5 +58,30 @@ export function AskFirst({
         </Button>
       </form>
     </div>
+  );
+}
+
+/**
+ * A button that asks first: tapped, the question takes its place, with the button that does it
+ * and Cancel. For removing or deleting something from a page that otherwise has no state of its
+ * own. Put it in a row that wraps: the question takes a line to itself.
+ */
+export function AskFirstButton({
+  label,
+  ariaLabel,
+  variant = "ghost",
+  ...ask
+}: Omit<Parameters<typeof AskFirst>[0], "onCancel"> & {
+  label: string;
+  /** Starts with `label`, then says what it's for ("Remove Dune from Up next"). */
+  ariaLabel?: string;
+  variant?: "ghost" | "secondary";
+}) {
+  const [asking, setAsking] = useState(false);
+  if (asking) return <AskFirst {...ask} onCancel={() => setAsking(false)} />;
+  return (
+    <Button size="sm" variant={variant} aria-label={ariaLabel} onClick={() => setAsking(true)}>
+      {label}
+    </Button>
   );
 }

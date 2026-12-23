@@ -73,6 +73,7 @@ struct StackView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollContentBackground(.hidden)
+        .refreshable { await shelf.refresh() }
         .navigationTitle(name)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

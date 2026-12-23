@@ -3,7 +3,9 @@
 import { useActionState, useState } from "react";
 import { ReportForm } from "@/components/report-button";
 import { MoreMenu, MoreMenuDivider, MoreMenuItem, MoreMenuSubmit } from "@/components/ui/more-menu";
+import { openOwnMenu } from "@/components/ui/right-click-menu";
 import { Alert } from "@/components/ui/alert";
+import { AskFirst } from "@/components/ui/ask-first";
 import { PersonLink, PersonPhotoLink } from "@/components/person-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -106,7 +108,7 @@ export function CommentItem({
   canReply: boolean;
   note?: string;
 }) {
-  const [mode, setMode] = useState<"view" | "reply" | "edit" | "report">("view");
+  const [mode, setMode] = useState<"view" | "reply" | "edit" | "report" | "delete">("view");
   const [reacting, setReacting] = useState(false);
   const mine = comment.author_id === ctx.viewerId;
   const isNew = isNewComment(comment, ctx.news, ctx.viewerId);
@@ -119,7 +121,7 @@ export function CommentItem({
   }
 
   return (
-    <article id={`comment-${comment.id}`} className="flex scroll-mt-28 gap-3">
+    <article id={`comment-${comment.id}`} data-own-menu onContextMenu={openOwnMenu} className="flex scroll-mt-28 gap-3">
       <PersonPhotoLink person={comment.author} name={name} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -172,7 +174,9 @@ export function CommentItem({
                 <>
                   <MoreMenuItem onSelect={() => setMode("edit")}>Edit</MoreMenuItem>
                   <MoreMenuDivider />
-                  <ModerateItem ctx={ctx} commentId={comment.id} op="delete" label="Delete" danger />
+                  <MoreMenuItem danger onSelect={() => setMode("delete")}>
+                    Delete
+                  </MoreMenuItem>
                 </>
               )}
               {ctx.isAdmin && !mine && (
@@ -185,6 +189,17 @@ export function CommentItem({
               )}
             </MoreMenu>
           </div>
+        )}
+        {mode === "delete" && (
+          <AskFirst
+            question="Delete your comment?"
+            detail="Replies to it stay."
+            confirmLabel="Delete"
+            danger
+            action={moderateCommentAction}
+            fields={{ clubId: ctx.clubId, clubBookId: ctx.clubBookId, commentId: comment.id, op: "delete" }}
+            onCancel={() => setMode("view")}
+          />
         )}
         {mode === "report" && <ReportForm subjectType="comment" subjectId={comment.id} onCancel={() => setMode("view")} />}
         {mode === "reply" && (

@@ -12,6 +12,7 @@ struct PhoneBooksView: View {
 
     @State private var openBook: LocalBook?
     @State private var linkingBook: LocalBook?
+    @State private var removingBook: LocalBook?
     @State private var showsFolders = false
 
     var body: some View {
@@ -26,7 +27,7 @@ struct PhoneBooksView: View {
                 ForEach(library.sortedBooks) { book in
                     Button { openBook = book } label: { BookRow(book: book, cover: library.coverImage(for: book)) }
                         .buttonStyle(.plain)
-                        .contextMenu { PhoneBookMenu(book: book, linkingBook: $linkingBook) }
+                        .contextMenu { PhoneBookMenu(book: book, linkingBook: $linkingBook, removing: $removingBook) }
                     Divider().overlay(Theme.line)
                 }
                 Text("Books and audiobooks stay on this device. Only your place in them is shared with Book Worms. Press and hold one to link or remove it.")
@@ -56,20 +57,31 @@ struct PhoneBooksView: View {
         .sheet(item: $linkingBook) { book in
             LinkBookSheet(book: book, api: api, library: library)
         }
+        .removesPhoneBook($removingBook, from: library)
     }
 }
 
-/// Link or remove an imported file.
+/// Link or remove an imported file. Removing asks first (`removesPhoneBook` on the screen).
 struct PhoneBookMenu: View {
     let book: LocalBook
     @Binding var linkingBook: LocalBook?
-    @Environment(LibraryStore.self) private var library
+    @Binding var removing: LocalBook?
 
     var body: some View {
         Button(book.isLinked ? "Change Book Worms link" : "Link to Book Worms", systemImage: "link") {
             linkingBook = book
         }
         Button("Remove from this device", systemImage: "trash", role: .destructive) {
+            removing = book
+        }
+    }
+}
+
+extension View {
+    /// "Remove … from this device?" for `PhoneBookMenu`: the file is deleted, so it asks first.
+    func removesPhoneBook(_ removing: Binding<LocalBook?>, from library: LibraryStore) -> some View {
+        asksFirst("Remove “\(removing.wrappedValue?.title ?? "this book")” from this device?", about: removing, confirm: "Remove",
+                  message: "The file is deleted from this \(DeviceName.casual). What you logged in your library stays.") { book in
             library.remove(book)
         }
     }

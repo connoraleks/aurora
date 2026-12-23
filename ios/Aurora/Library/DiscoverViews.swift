@@ -564,6 +564,25 @@ struct SuggestionCardView: View {
             .overlay(alignment: .topTrailing) {
                 QuickAddButton(item: item, busy: busy, added: added, action: onWant)
             }
+            // The rest behind a ⋯ you can see, in the same corner as on the website. Holding
+            // the card still opens the same menu.
+            .overlay(alignment: .bottomTrailing) {
+                Menu {
+                    SuggestionMenuItems(item: item, rounds: rounds, onRead: onRead, onMoreLike: onMoreLike, onSuggest: onSuggest, onDismiss: onDismiss)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 30, height: 30)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 1))
+                        // A 44pt tap target around the 30pt circle, as for the "+" above it.
+                        .padding(7)
+                        .contentShape(Rectangle())
+                        .padding(-1)
+                }
+                .accessibilityLabel("More options for \(c.title)")
+            }
 
             Text(c.title)
                 // Display sizes follow the app-wide text size, not the card's cap, so it is capped here too.
@@ -698,10 +717,14 @@ struct FeaturedSuggestionCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .glassPanel(padding: 16)
+        // Holding the big card opens the same menu as its ⋯, as on the small cards.
+        .heldMenu {
+            SuggestionMenuItems(item: item, rounds: rounds, onRead: onRead, onMoreLike: onMoreLike, onSuggest: onSuggest, onDismiss: onDismiss)
+        }
     }
 }
 
-/// What a suggestion's long-press menu (and the big card's ••• menu) offers: everything in
+/// What a suggestion's ⋯ offers, and holding its card: everything in
 /// one list, as on the website (src/components/suggestion-menu.tsx), never a menu in a menu.
 struct SuggestionMenuItems: View {
     let item: Suggestion

@@ -166,8 +166,9 @@ final class BookPageModel {
         clubs.compactMap(\.meeting).min { $0.startsAt < $1.startsAt }
     }
 
-    func load(api: AuroraAPI, bookId: UUID) async {
-        guard loadedFor != bookId else { return }
+    /// `force`: pull to refresh asks again for a book that's already loaded.
+    func load(api: AuroraAPI, bookId: UUID, force: Bool = false) async {
+        guard force || loadedFor != bookId else { return }
         loadedFor = bookId
         // Each part shows as soon as it answers; the outside catalogs can be slow.
         async let details: Void = loadDetails(api, bookId)
