@@ -93,9 +93,19 @@ export function ReadingTimerBar({ timer }: { timer: ReadingTimer & { bookId: str
         >
           {TIMER_WORDS.stop}
         </Button>
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => setDiscarding(true)}>
-          {TIMER_WORDS.discard}
-        </Button>
+        {/* A mark, as in the iPhone app: a third word left no room for the book's title on a phone. */}
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => setDiscarding(true)}
+          aria-label={`${TIMER_WORDS.discard} timer`}
+          title={`${TIMER_WORDS.discard} timer`}
+          className="tap-target grid size-8 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink"
+        >
+          <svg aria-hidden viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3.5 5.5h13M8 5.5V3.75h4V5.5M5 5.5l.75 11h8.5l.75-11M8.4 8.75v4.75M11.6 8.75v4.75" />
+          </svg>
+        </button>
       </div>
       {discarding && (
         <AskFirst
