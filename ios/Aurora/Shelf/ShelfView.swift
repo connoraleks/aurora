@@ -226,7 +226,6 @@ struct ShelfView: View {
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: topJump) { reader.scrollTo(Self.topID, anchor: .top) }
             }
-            .watchesBookDrags(bookActions)
             .overlay(alignment: .bottom) {
                 if let picked = selecting {
                     SelectionBar(selected: shelf.entries.filter { picked.contains($0.id) }) { selecting = nil }
@@ -311,6 +310,9 @@ struct ShelfView: View {
             .notificationsDestination(path: $path)
             .overlay { if isImporting { ProgressView("Adding book…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12)) } }
         }
+        // On the whole stack, not the page in it: iOS says nothing when a book leaves the page for
+        // the title bar, so a page's own watcher would never hear of a book let go there.
+        .watchesBookDrags(bookActions)
         .bookActions(bookActions)
         .sheet(isPresented: $importingBooks, onDismiss: { Task { await loadCheckCount() } }) {
             ImportBooksView(api: api) { await shelf.refresh() }

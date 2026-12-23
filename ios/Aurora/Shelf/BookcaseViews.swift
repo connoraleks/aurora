@@ -596,6 +596,7 @@ private struct BookDropTarget: ViewModifier {
     let tile: ShelfLook.Tile
     var keepsakes: KeepsakeTarget? = nil
     let drop: ([URL], BookDropIntent) -> Void
+    @Environment(BookActions.self) private var actions: BookActions?
     @State private var size: CGSize = .zero
     @State private var intent: BookDropIntent?
 
@@ -627,7 +628,7 @@ private struct BookDropTarget: ViewModifier {
                 .scaleEffect(intent == .stack ? 1.08 : 1)
                 .animation(.snappy(duration: 0.18), value: intent)
                 .onDrop(of: [.url] + (keepsakes != nil ? [.auroraKeepsake] : []), delegate: BookDropDelegate(
-                    tile: tile, width: size.width, keepsakes: keepsakes,
+                    tile: tile, width: size.width, keepsakes: keepsakes, actions: actions,
                     intentAt: { point in
                         guard size.width > 0, size.height > 0 else { return .after }
                         return .at(x: point.x / size.width, y: point.y / size.height, vertical: vertical, canStack: canStack)
@@ -655,6 +656,7 @@ private struct BookDropDelegate: DropDelegate {
     let tile: ShelfLook.Tile
     let width: CGFloat
     let keepsakes: KeepsakeTarget?
+    let actions: BookActions?
     let intentAt: (CGPoint) -> BookDropIntent
     let show: (BookDropIntent?) -> Void
     let drop: ([URL], BookDropIntent) -> Void
@@ -670,10 +672,13 @@ private struct BookDropDelegate: DropDelegate {
     func dropExited(info: DropInfo) {
         show(nil)
         keepsakes?.leave(tile)
+        actions?.endDragSoon()
     }
 
     private func hover(_ info: DropInfo) {
-        if let keepsakes = keepsake(info) { keepsakes.hover(info, over: tile, width: width) } else { show(intentAt(info.location)) }
+        if let keepsakes = keepsake(info) { return keepsakes.hover(info, over: tile, width: width) }
+        show(intentAt(info.location))
+        actions?.keepDragging(info)
     }
 
     func performDrop(info: DropInfo) -> Bool {
@@ -681,6 +686,7 @@ private struct BookDropDelegate: DropDelegate {
         // Decided by where the book is let go, not by any state the exit may have cleared.
         let intent = intentAt(info.location)
         show(nil)
+        actions?.endDrag()
         guard let provider = info.itemProviders(for: [.url]).first else { return false }
         _ = provider.loadObject(ofClass: URL.self) { url, _ in
             guard let url else { return }
@@ -697,6 +703,7 @@ private struct StackDropTarget: ViewModifier {
     let tile: ShelfLook.Tile?
     let keepsakes: KeepsakeTarget?
     let drop: ([URL]) -> Bool
+    @Environment(BookActions.self) private var actions: BookActions?
     @State private var targeted = false
     @State private var width: CGFloat = 0
 
@@ -709,7 +716,7 @@ private struct StackDropTarget: ViewModifier {
                 .scaleEffect(targeted ? 1.08 : 1)
                 .animation(.snappy(duration: 0.18), value: targeted)
                 .onDrop(of: [.url] + (keepsakes != nil ? [.auroraKeepsake] : []), delegate: BookDropDelegate(
-                    tile: tile ?? .book(""), width: width, keepsakes: keepsakes,
+                    tile: tile ?? .book(""), width: width, keepsakes: keepsakes, actions: actions,
                     intentAt: { _ in .stack },
                     show: { intent in
                         let on = intent != nil

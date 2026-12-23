@@ -36,8 +36,6 @@ final class BookActions {
     /// The book being dragged around the Library, while the status tray is up (BookDrag.swift).
     var dragging: ShelfEntry?
     @ObservationIgnored var endTask: Task<Void, Never>?
-    /// The book whose drag preview was built (a long-press), not yet moved.
-    @ObservationIgnored var pendingDrag: ShelfEntry?
 
     @ObservationIgnored let api: AuroraAPI
     @ObservationIgnored weak var shelf: ShelfModel?

@@ -45,7 +45,6 @@ struct SeriesStackView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollContentBackground(.hidden)
-        .watchesBookDrags(actions)
         .navigationTitle(sections.first?.title ?? "Series")
         .task(id: shelf.version) {
             guard !entries.isEmpty else { return }
