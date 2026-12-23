@@ -51,14 +51,16 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// The whole bookcase (not a search, or one shelf, stack or series): the keepsakes stand
     /// among the books, where they were put, else one at the end of each section that has any.
     var keepsakes = false
-    /// Your own bookcase: a keepsake can be dragged, and its sheet can move it to another shelf
-    /// or put it away (nil: someone else's, where the sheet only shows it).
+    /// Your own bookcase: a keepsake can be dragged, and holding it opens a menu to move it to
+    /// another shelf or put it away (nil: someone else's, where a tap only shows it).
     var keepsakeActions: KeepsakeActions? = nil
     /// The keepsake shown up close (KeepsakeSheet).
     @State private var inspecting: Keepsake?
     /// The keepsake being dragged over this bookcase.
     @State private var carry = KeepsakeCarry()
-    @State private var moveError: String?
+    @State private var keepsakeError: String?
+    /// Bookcase look, opened from a keepsake's menu.
+    @State private var customizing = false
     /// iPad (and other regular-width windows): bigger covers, so a wide shelf isn't a row of
     /// thumbnails in one corner.
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -76,14 +78,13 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
             }
         }
         .sheet(item: $inspecting) { keepsake in
-            let shelves = keepsakeShelves
-            KeepsakeSheet(keepsake: keepsake, style: shelfLook.shelf,
-                          standsOn: shelves.first { standingKeepsakes(inSectionId: $0.id).contains(keepsake) }?.id,
-                          chosen: (shelfLook.spots[keepsake]?.section).flatMap { section in shelves.contains { $0.id == section } ? section : nil },
-                          shelves: shelves, actions: keepsakeActions)
-                .presentationDetents(keepsakeActions == nil ? [.medium] : [.large])
+            KeepsakeSheet(keepsake: keepsake, style: shelfLook.shelf)
+                .presentationDetents([.medium])
         }
-        .errorAlert($moveError)
+        .sheet(isPresented: $customizing) {
+            if let api = keepsakeActions?.api { CustomizePageSheet(api: api, startStep: .shelfLook) }
+        }
+        .errorAlert($keepsakeError)
         #if DEBUG
         .task {
             // Showcase harness: `-showcaseKeepsake <name>` opens its sheet.
@@ -95,8 +96,23 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     }
 
     /// The sections a keepsake can stand in: the ones with books, in order.
-    private var keepsakeShelves: [KeepsakeSheet.Shelf] {
-        sections.filter { !items($0).isEmpty || !$0.missing.isEmpty }.map { KeepsakeSheet.Shelf(id: $0.id, title: $0.title) }
+    private var keepsakeShelves: [KeepsakeMenu.Shelf] {
+        sections.filter { !items($0).isEmpty || !$0.missing.isEmpty }.map { KeepsakeMenu.Shelf(id: $0.id, title: $0.title) }
+    }
+
+    /// A keepsake's menu on your own bookcase (not while selecting books).
+    private func keepsakeMenu(_ keepsake: Keepsake, in section: Bookcase.Section<Item>) -> KeepsakeMenu? {
+        guard let keepsakeActions, selection == nil else { return nil }
+        let shelves = keepsakeShelves
+        let chosen = shelfLook.spots[keepsake]?.section
+        return KeepsakeMenu(standsOn: section.id, chosen: shelves.contains { $0.id == chosen } ? chosen : nil, shelves: shelves) { shelf in
+            move(keepsake, to: shelf.map { ShelfLook.Spot(section: $0.id) }, with: keepsakeActions,
+                 said: shelf.map { "\(keepsake.name) moved to \($0.title)" } ?? "\(keepsake.name) finds its own shelf now")
+        } putAway: {
+            putAway(keepsake, with: keepsakeActions)
+        } customize: {
+            customizing = true
+        }
     }
 
     private var sectionViews: some View {
@@ -305,17 +321,49 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
         }
     }
 
-    /// A keepsake let go somewhere: it stands there at once, and goes back if that can't be saved.
-    private func move(_ keepsake: Keepsake, to spot: ShelfLook.Spot, with actions: KeepsakeActions) {
+    /// A keepsake let go somewhere, or sent to a shelf from its menu (nil: Automatic): it stands
+    /// there at once, and goes back if that can't be saved.
+    private func move(_ keepsake: Keepsake, to spot: ShelfLook.Spot?, with actions: KeepsakeActions, said note: String? = nil) {
         let before = shelfLook.spots[keepsake]
         withAnimation(.snappy) { actions.changed { $0.moving(keepsake, to: spot) } }
         Haptics.success()
         Task {
             do {
                 try await actions.api.moveKeepsake(keepsake, to: spot)
+                if let note { actions.said(note) }
             } catch {
                 withAnimation(.snappy) { actions.changed { $0.moving(keepsake, to: before) } }
-                moveError = "Couldn't move the \(keepsake.name.lowercased()). Try again."
+                keepsakeError = "Couldn't move the \(keepsake.name.lowercased()). Try again."
+            }
+        }
+    }
+
+    /// Off the shelf at once, and back in its place if that can't be saved.
+    private func putAway(_ keepsake: Keepsake, with actions: KeepsakeActions) {
+        let place = shelfLook.keepsakes.firstIndex(of: keepsake) ?? 0
+        withAnimation(.snappy) {
+            actions.changed { look in
+                var next = look
+                next.keepsakes.removeAll { $0 == keepsake }
+                return next
+            }
+        }
+        Haptics.success()
+        Task {
+            do {
+                try await actions.api.setKeepsake(keepsake, on: false)
+                actions.said("\(keepsake.name) put away")
+            } catch {
+                withAnimation(.snappy) {
+                    actions.changed { look in
+                        guard !look.keepsakes.contains(keepsake) else { return look }
+                        var next = look
+                        next.keepsakes.insert(keepsake, at: min(place, next.keepsakes.count))
+                        return next
+                    }
+                }
+                if case SocialError.message(let text) = error { keepsakeError = text }
+                else { keepsakeError = "Couldn't put the \(keepsake.name.lowercased()) away. Try again." }
             }
         }
     }
@@ -425,7 +473,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                         .frame(height: shelf * 0.75)
                         .frame(height: shelf, alignment: .bottom)
                         .contentShape(ReachRight())
-                        .keepsakeTap(keepsake, movable: keepsakeActions != nil, onTap: selection == nil ? { inspecting = keepsake } : nil)
+                        .keepsakeTap(keepsake, onTap: selection == nil ? { inspecting = keepsake } : nil)
+                        .keepsakeMenu(keepsake, keepsakeMenu(keepsake, in: section))
                         .keepsakeDrag(keepsake, carry: keepsakeSource)
                         .keepsakeFrame(piece.tile, on: target)
                 ))
@@ -459,7 +508,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                     .keepsakeFrame(tile.tile, on: target)
             case .keepsake(let keepsake, _):
                 KeepsakeTile(keepsake: keepsake, index: index, firstKeepsake: standing.count - last.count, all: last, plain: material == nil,
-                             onTap: selection == nil ? { inspecting = keepsake } : nil, movable: keepsakeActions != nil)
+                             onTap: selection == nil ? { inspecting = keepsake } : nil)
+                    .keepsakeMenu(keepsake, keepsakeMenu(keepsake, in: section))
                     .keepsakeDrag(keepsake, carry: keepsakeSource)
                     .keepsakeFrame(tile.tile, on: target)
             }

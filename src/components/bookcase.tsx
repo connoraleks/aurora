@@ -308,7 +308,6 @@ export function Bookcase({
         standsOn={section}
         chosen={chosen && keepsakeShelves.some((s) => s.key === chosen) ? chosen : null}
         shelves={keepsakeShelves}
-        owner={ownBookcase}
         spines={spines}
       />
     );
@@ -469,7 +468,7 @@ export function Bookcase({
                   {standingIn(section).map((tile) => {
                     if (tile.kind === "keepsake")
                       return (
-                        <li key={`keepsake-${tile.keepsake}`} data-keepsake={tile.keepsake} className={cn("spine-keepsake", tile.rest && "spine-keepsake-last")}>
+                        <li key={`keepsake-${tile.keepsake}`} data-keepsake={tile.keepsake} className={cn("spine-keepsake relative", tile.rest && "spine-keepsake-last")}>
                           {keepsakeButton(tile.keepsake, section.key, true)}
                         </li>
                       );
@@ -560,7 +559,7 @@ export function Bookcase({
                         <li
                           key={`keepsake-${tile.keepsake}`}
                           data-keepsake={tile.keepsake}
-                          className={tile.rest ? "keepsake-li" : undefined}
+                          className={cn("relative", tile.rest && "keepsake-li")}
                           style={tile.rest ? ({ "--keepsake-shape": `1 / ${keepsakeStand(tile.rest)}` } as React.CSSProperties) : undefined}
                         >
                           {plank}

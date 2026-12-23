@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useTransition } from "react";
-import { moveKeepsakeAction } from "@/app/(app)/keepsake-actions";
+import { moveKeepsakeAction, setKeepsakeAction } from "@/app/(app)/keepsake-actions";
 import { KEEPSAKE_INFO, nearestTile, placeKeepsake, type Keepsake, type KeepsakeSpot, type KeepsakeSpots, type ShelfTile } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
 
@@ -32,6 +32,9 @@ interface KeepsakeDragState {
   /** The keepsake whose move is being saved. */
   moving: Keepsake | null;
   drop: (carried: Carried, spot: KeepsakeSpot, title: string) => void;
+  /** From its menu: stand at the end of a shelf, or (null) find one by itself. */
+  move: (keepsake: Keepsake, shelf: { key: string; title: string } | null) => void;
+  putAway: (keepsake: Keepsake) => void;
 }
 
 const Ctx = createContext<KeepsakeDragState | null>(null);
@@ -50,22 +53,32 @@ export function KeepsakeDragProvider({ keepsakes, spots, sections, children }: {
     return () => clearTimeout(t);
   }, [message]);
 
-  const drop = useCallback(
-    ({ keepsake, from }: Carried, spot: KeepsakeSpot, title: string) => {
+  /** Saves a change to a keepsake, then says what happened (if there's anything to say). */
+  const save = useCallback(
+    (keepsake: Keepsake, change: () => Promise<{ error?: string }>, said: string | null) => {
       setSaving(keepsake);
       start(async () => {
-        const { error } = await moveKeepsakeAction(keepsake, spot).catch(() => ({ error: "Couldn't move it. Try again." }));
+        const { error } = await change().catch(() => ({ error: "Couldn't save that. Try again." }));
         if (error) return setMessage(error);
-        if (spot.section !== from) setMessage(`${KEEPSAKE_INFO[keepsake].name} moved to ${title}`);
+        if (said) setMessage(said);
         router.refresh();
       });
     },
     [router],
   );
+  const changes = useMemo<Pick<KeepsakeDragState, "drop" | "move" | "putAway">>(() => {
+    const nameOf = (k: Keepsake) => KEEPSAKE_INFO[k].name;
+    return {
+      drop: ({ keepsake: k, from }, spot, title) => save(k, () => moveKeepsakeAction(k, spot), spot.section !== from ? `${nameOf(k)} moved to ${title}` : null),
+      move: (k, shelf) =>
+        save(k, () => moveKeepsakeAction(k, shelf && { section: shelf.key }), shelf ? `${nameOf(k)} moved to ${shelf.title}` : `${nameOf(k)} finds its own shelf now`),
+      putAway: (k) => save(k, () => setKeepsakeAction(k, false), `${nameOf(k)} put away`),
+    };
+  }, [save]);
 
   const value = useMemo<KeepsakeDragState>(
-    () => ({ keepsakes, spots, sections: new Set(sections), carried, carry, moving: pending ? saving : null, drop }),
-    [keepsakes, spots, sections, carried, pending, saving, drop],
+    () => ({ keepsakes, spots, sections: new Set(sections), carried, carry, moving: pending ? saving : null, ...changes }),
+    [keepsakes, spots, sections, carried, pending, saving, changes],
   );
   return (
     <Ctx.Provider value={value}>
@@ -79,6 +92,11 @@ export function KeepsakeDragProvider({ keepsakes, spots, sections, children }: {
       )}
     </Ctx.Provider>
   );
+}
+
+/** What a keepsake's menu can do; null off your own bookcase, where it has none. */
+export function useKeepsakeChanges(): Pick<KeepsakeDragState, "move" | "putAway"> | null {
+  return useContext(Ctx);
 }
 
 /** What makes a keepsake draggable, for the element that draws it; nothing off your own bookcase. */

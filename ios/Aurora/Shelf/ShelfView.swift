@@ -214,6 +214,8 @@ struct ShelfView: View {
                                                  keepsakes: selectedShelf == nil && !isFiltering,
                                                  keepsakeActions: KeepsakeActions(api: api) { update in
                                                      shelfLookStored = update(ShelfLook(stored: shelfLookStored)).stored
+                                                 } said: { note in
+                                                     bookActions.show(note)
                                                  })
                         }
                     }
