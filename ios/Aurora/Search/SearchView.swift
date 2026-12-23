@@ -39,6 +39,8 @@ struct SearchView: View {
     /// The words "Add it by hand" was tapped for.
     @State private var byHand: ByHandRequest?
     @State private var startingClub = false
+    @State private var importingBooks = false
+    @State private var showsFolders = false
     /// The box is ready to type in ("Find a book" from elsewhere in the app).
     @State private var typing = false
     /// Searches made on this phone, newest first (JSON list). Never leaves the phone.
@@ -161,6 +163,11 @@ struct SearchView: View {
         .sheet(item: $byHand) { request in
             BookSearchSheet(api: api, purpose: .shelf, initialQuery: request.title, startsByHand: true) { await shelf.refresh() }
         }
+        // Over your results, so closing one comes back to them.
+        .sheet(isPresented: $importingBooks) {
+            ImportBooksView(api: api) { await shelf.refresh() }
+        }
+        .sheet(isPresented: $showsFolders) { FoldersSheet(api: api) }
         .sheet(isPresented: $startingClub) {
             NewClubSheet(api: api) { id in
                 clubs = (try? await api.myClubs()) ?? clubs
@@ -522,15 +529,15 @@ struct SearchView: View {
         remember()
         switch place {
         case .whatsNew, .stats, .readingGoal, .audible: path.append(place)
-        // Under Social, where the page's way back leads to your clubs.
-        case .clubGoal: links.pending = .club(.goals)
+        // Here and not under Social, so its way back leads to what you searched for.
+        case .clubGoal: path.append(ClubRoute.goals)
         case .notifications: path.append(NotificationsRoute())
         case .settings: showsSettings = true
         case .startClub: startingClub = true
         case .discover: links.pending = .discover
-        case .importBooks: links.pending = .importBooks
+        case .importBooks: importingBooks = true
         case .importFile: links.pending = .importFile
-        case .folder: links.pending = .folders
+        case .folder: showsFolders = true
         }
     }
 

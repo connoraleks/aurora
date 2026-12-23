@@ -22,15 +22,12 @@ final class DeepLinks {
         /// In-app only: Social's Friends half, scrolled to Friend activity (Home's cheers line,
         /// a cheer notification).
         case cheers
-        /// In-app only: Social's Friends half with "Find friends" open (Home's getting-started
-        /// step, "Share with friends" while you have none).
-        case findFriends
         /// Library → Discover (Home's "Find your next read" card).
         case discover
         /// Library's Import books sheet.
         case importBooks
-        /// In-app only: Library's file picker for a book, comic or audiobook, and its Read from a folder sheet.
-        case importFile, folders
+        /// In-app only: Library's file picker for a book, comic or audiobook.
+        case importFile
         /// In-app only: the Search tab on Books, ready to type (every "Find a book" button).
         case findBook
         /// In-app only: Library, showing the books that carry one of your tags (a tag tapped

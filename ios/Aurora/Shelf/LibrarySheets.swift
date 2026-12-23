@@ -1,23 +1,18 @@
 import SwiftUI
 
 /// The Library's one options button and the sheet it opens, the same on a profile's bookcase.
-/// Two tabs:
+/// Everything is on one page, no taller than what's in it (Connor, 2026-12-23: as two tabs, the
+/// Filter one was mostly empty):
 ///
-/// - **Filter** is which books show: a status, only books or only comics, one of your tags.
-///   While something is on, the button turns cream and a line under it names what.
-/// - **View** is how they look: covers, spines or a list, Group by, Sort by, Stack series and
-///   the bookcase's look, and Select books last.
+/// - Which books show: a status, only books or only comics, one of your tags. While something
+///   is on, the button turns cream and a line under it names what.
+/// - How they look: covers, spines or a list, Group by, Sort by, Stack series and the
+///   bookcase's look, and Select books last.
 ///
 /// Matches the website's options panel (src/components/library-options.tsx, with
 /// library-filter-panel.tsx and library-view-panel.tsx). Shelves are in the menu under the open
 /// shelf's name (ShelfNameMenu); adding books is the + beside My books and Discover.
 enum LibraryOptions {
-    enum Tab: String, CaseIterable, Identifiable {
-        case filter = "Filter"
-        case view = "View"
-        var id: Self { self }
-    }
-
     /// What's narrowing the bookcase, by name ("Read, Comics"); nil when nothing is.
     static func filterName(status: String? = nil, kind: BookcaseKind? = nil, tag: String? = nil) -> String? {
         let names = [status.flatMap { Bookcase.statusTitles[$0] }, kind?.label, tag].compactMap { $0 }
@@ -43,7 +38,7 @@ enum LibraryOptions {
 struct OptionsButton: View {
     /// What's on (LibraryOptions.filterName); nil when every book shows.
     var filter: String? = nil
-    /// False where there's nothing to filter (a profile with only books): the sheet is View alone.
+    /// False where there's nothing to filter (a profile with only books).
     var filters = true
     /// Said by VoiceOver: "Covers, grouped by status".
     var value = ""
@@ -207,43 +202,76 @@ struct ShelfDropRow<Content: View>: View {
     }
 }
 
-/// The Library's options: Filter and View as two tabs of one sheet, or View alone where there
-/// is nothing to filter.
+/// The Library's options on one page: which books show, then how they look. The sheet is as tall
+/// as its rows. Where there's room (the Duo unfolded, an iPad) each row's name sits beside its
+/// choices instead of over them, so everything fits without scrolling.
 struct LibraryOptionsSheet: View {
-    @Binding var tab: LibraryOptions.Tab
     var filter: LibraryFilterOptions? = nil
     let view: LibraryViewOptions
+    @State private var rows = CGSize.zero
+    /// The navigation bar, over the rows.
+    @State private var top: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var wide: Bool { isWide(rows.width) }
+    /// Enough for the five statuses in a line beside their name.
+    private func isWide(_ width: CGFloat) -> Bool { width >= 560 && !typeSize.isAccessibilitySize }
+
+    /// The sheet's height follows its rows. It only grows while they're laid out the same way: a
+    /// choice that swaps a row of chips for a line of text shouldn't move the sheet under your finger.
+    private func measured(_ size: CGSize) {
+        guard isWide(size.width) == wide else {
+            // About to be laid out the other way; that height comes next.
+            rows = CGSize(width: size.width, height: 0)
+            return
+        }
+        rows = CGSize(width: size.width, height: size.width == rows.width ? max(rows.height, size.height) : size.height)
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                Group {
-                    if let filter, tab == .filter { filter } else { view }
+                VStack(alignment: .leading, spacing: wide ? 16 : 22) {
+                    if let filter {
+                        filter
+                        RowDivider()
+                    }
+                    view
                 }
+                .environment(\.optionRowsAreWide, wide)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
-                .padding(.top, 12)
-                .padding(.bottom, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 16)
+                .onGeometryChange(for: CGSize.self, of: { $0.size }) { measured($0) }
             }
-            .navigationTitle(filter == nil ? "View" : "")
+            .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { top = $0 }
+            .scrollBounceBehavior(.basedOnSize)
+            .navigationTitle(filter == nil ? "View" : "Filter and view")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(placement: .confirmationAction)
             .toolbar {
-                if filter != nil {
-                    ToolbarItem(placement: .principal) {
-                        Picker("Options", selection: $tab) {
-                            ForEach(LibraryOptions.Tab.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 220)
-                    }
+                // In the bar, so it can come and go without moving the rows.
+                if let filter, filter.narrowed {
+                    ToolbarItem(placement: .topBarLeading) { Button("Clear filter", action: filter.clear) }
                 }
             }
         }
         .sheetClose("Done")
-        // One height for both tabs, so switching doesn't move the sheet.
-        .presentationDetents(filter == nil && view.isShort ? [.height(240), .medium] : [.fraction(0.8), .large])
+        .presentationDetents(rows.height > 0 ? [.height((rows.height + top).rounded(.up))] : [.medium])
         .followsAppTheme()
+    }
+}
+
+private struct OptionRowsAreWideKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private extension EnvironmentValues {
+    /// The options have room for each row's name beside its choices (LibraryOptionsSheet).
+    var optionRowsAreWide: Bool {
+        get { self[OptionRowsAreWideKey.self] }
+        set { self[OptionRowsAreWideKey.self] = newValue }
     }
 }
 
@@ -256,11 +284,18 @@ struct LibraryFilterOptions: View {
     /// One of your own tags (nil = any); offered once you have one.
     var tag: Binding<String?>? = nil
     var tags: [BookTags.Count] = []
+    @Environment(\.optionRowsAreWide) private var wide
 
-    private var narrowed: Bool { status?.wrappedValue != nil || kind?.wrappedValue != nil || tag?.wrappedValue != nil }
+    var narrowed: Bool { status?.wrappedValue != nil || kind?.wrappedValue != nil || tag?.wrappedValue != nil }
+
+    func clear() {
+        status?.wrappedValue = nil
+        kind?.wrappedValue = nil
+        tag?.wrappedValue = nil
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: wide ? 16 : 22) {
             if let status {
                 ChipGroup("Status") {
                     ChoiceChip("Any", value: nil, selection: status)
@@ -270,7 +305,7 @@ struct LibraryFilterOptions: View {
                 }
             }
             if let kind {
-                ChipGroup("Books or comics") {
+                ChipGroup("Type") {
                     ChoiceChip("Both", value: nil, selection: kind)
                     ForEach(BookcaseKind.allCases) { ChoiceChip($0.label, value: $0, selection: kind) }
                 }
@@ -281,14 +316,6 @@ struct LibraryFilterOptions: View {
                     // Most used first.
                     ForEach(tags) { ChoiceChip($0.tag, count: $0.books, value: $0.tag, selection: tag) }
                 }
-            }
-            if narrowed {
-                Button("Clear filter") {
-                    status?.wrappedValue = nil
-                    kind?.wrappedValue = nil
-                    tag?.wrappedValue = nil
-                }
-                .buttonStyle(.smallPill)
             }
         }
     }
@@ -311,11 +338,10 @@ struct LibraryViewOptions: View {
     /// Someone's profile: how they arranged it ("Grouped by year").
     var note: String? = nil
     @Environment(\.dismiss) private var dismiss
-
-    var isShort: Bool { arrangement == nil && sort == nil && bookcaseLook == nil && selectBooks == nil }
+    @Environment(\.optionRowsAreWide) private var wide
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: wide ? 16 : 22) {
             ChipGroup("Show as", wraps: false) {
                 Picker("Show as", selection: $layout) {
                     ForEach(BookcaseLayout.allCases) { Text($0.label).tag($0) }
@@ -363,14 +389,18 @@ struct LibraryViewOptions: View {
                 }
                 .padding(.vertical, 10)
                 .frame(minHeight: 44)
+                if bookcaseLook != nil || selectBooks != nil { RowDivider() }
             }
-            if let bookcaseLook {
-                if arrangement != nil { RowDivider() }
-                linkRow("Bookcase look", detail: "Shelf style and keepsakes", action: bookcaseLook)
-            }
-            if let selectBooks {
-                if arrangement != nil || bookcaseLook != nil { RowDivider() }
-                linkRow("Select books", detail: "Move, shelve or stack several at once", action: selectBooks)
+            // Side by side where there's room.
+            let links = wide ? AnyLayout(HStackLayout(spacing: 24)) : AnyLayout(VStackLayout(spacing: 0))
+            links {
+                if let bookcaseLook {
+                    linkRow("Bookcase look", detail: "Shelf style and keepsakes", action: bookcaseLook)
+                }
+                if bookcaseLook != nil, selectBooks != nil, !wide { RowDivider() }
+                if let selectBooks {
+                    linkRow("Select books", detail: "Move, shelve or stack several at once", action: selectBooks)
+                }
             }
         }
     }
@@ -408,11 +438,12 @@ private struct OptionRowText: View {
     }
 }
 
-/// A small heading over chips that wrap (or one wide control).
+/// A small heading over chips that wrap (or one wide control), or beside them where there's room.
 private struct ChipGroup<Content: View>: View {
     let title: String
     let wraps: Bool
     let content: Content
+    @Environment(\.optionRowsAreWide) private var wide
 
     init(_ title: String, wraps: Bool = true, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -421,21 +452,40 @@ private struct ChipGroup<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title.uppercased())
-                .font(.caption.weight(.semibold))
-                .tracking(1)
-                .foregroundStyle(Theme.inkFaint)
-                .accessibilityLabel(title)
-                .accessibilityAddTraits(.isHeader)
-            if wraps {
-                FlowLayout(spacing: 10) { content }
+        Group {
+            if wide {
+                HStack(alignment: .top, spacing: 12) {
+                    Text(title)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Theme.inkMuted)
+                        // As tall as a chip, so the two share a line.
+                        .padding(.vertical, 7)
+                        .frame(width: 80, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                    choices
+                }
             } else {
-                content
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(title.uppercased())
+                        .font(.caption.weight(.semibold))
+                        .tracking(1)
+                        .foregroundStyle(Theme.inkFaint)
+                        .accessibilityLabel(title)
+                        .accessibilityAddTraits(.isHeader)
+                    choices
+                }
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
+    }
+
+    @ViewBuilder private var choices: some View {
+        if wraps {
+            FlowLayout(spacing: 10) { content }
+        } else {
+            content
+        }
     }
 }
 

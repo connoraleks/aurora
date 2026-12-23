@@ -33,7 +33,7 @@ export function tabHref(tab: MainTab, me?: string): string {
  * profile is Social; your own, and everything in its Account menu, is You.
  */
 export function activeTab(pathname: string, me?: string): MainTab | null {
-  const [first, second] = pathname.split("?")[0].split("/").filter(Boolean);
+  const [first, second, third] = pathname.split("?")[0].split("/").filter(Boolean);
   switch (first) {
     case "home":
     case "stats":
@@ -46,8 +46,10 @@ export function activeTab(pathname: string, me?: string): MainTab | null {
       return "social";
     case "people":
       return me && second?.toLowerCase() === me.toLowerCase() ? "you" : "social";
-    case "settings":
     case "profile":
+      // Bookcase look, opened from your books.
+      return third === "bookcase" ? "library" : "you";
+    case "settings":
     case "whats-new":
       return "you";
     default:

@@ -1,14 +1,12 @@
-"use client";
-
-import { useId, useState } from "react";
 import { toolButton, toolButtonOn } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
-import { cn } from "@/lib/cn";
 
 /**
- * The bookcase's one options button: Filter (which books show) and View (how they look) as
- * two tabs of one panel. It turns cream while a filter is on. A profile with nothing to
- * filter has View alone, without tabs. Matches the iPhone Library's options sheet.
+ * The bookcase's one options button and its panel: which books show, then how they look, all
+ * on one page. (As two tabs, the Filter one was mostly empty.) It turns cream while a filter
+ * is on. A profile with nothing to filter has only the second part. From a tablet's width up
+ * each row's name sits beside its choices (ChipGroup), so nothing scrolls. Matches the iPhone
+ * Library's options sheet.
  */
 export function LibraryOptions({
   on,
@@ -20,18 +18,15 @@ export function LibraryOptions({
   filter?: React.ReactNode;
   view: React.ReactNode;
 }) {
-  // The tab you used last is the one it opens on, while you stay on the page.
-  const [tab, setTab] = useState<"filter" | "view">("filter");
-  const id = useId();
-  const tabs = [
-    { key: "filter", label: "Filter" },
-    { key: "view", label: "View" },
-  ] as const;
   const what = filter ? "Filter and view" : "View";
   return (
     <Popover
       closeOnSubmit={false}
-      panelClassName="w-[min(20.5rem,calc(100vw-1rem))]"
+      panelClassName={
+        filter
+          ? "@container/options w-[min(20.5rem,calc(100vw-1rem))] md:w-[38.5rem] md:max-h-[80dvh]!"
+          : "@container/options w-[min(20.5rem,calc(100vw-1rem))]"
+      }
       ariaLabel={on.length ? `${what}, showing ${on.join(", ")}` : what}
       buttonClassName={on.length ? toolButtonOn : toolButton}
       label={
@@ -42,34 +37,9 @@ export function LibraryOptions({
         </svg>
       }
     >
-      {filter ? (
-        <>
-          <div role="tablist" aria-label={what} className="m-1.5 grid shrink-0 grid-cols-2 rounded-full bg-surface-sunken p-0.5">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                role="tab"
-                id={`${id}-${t.key}`}
-                aria-selected={tab === t.key}
-                aria-controls={`${id}-panel`}
-                onClick={() => setTab(t.key)}
-                className={cn(
-                  "min-h-10 rounded-full text-sm font-medium transition-colors focus-visible:-outline-offset-2 sm:min-h-8",
-                  tab === t.key ? "bg-line-strong text-ink" : "text-ink-muted hover:text-ink",
-                )}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-          <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${tab}`} className="flex flex-col gap-0.5">
-            {tab === "filter" ? filter : view}
-          </div>
-        </>
-      ) : (
-        view
-      )}
+      {filter}
+      {filter && <div aria-hidden className="mt-1 mb-0.5 shrink-0 border-t border-line" />}
+      {view}
     </Popover>
   );
 }
