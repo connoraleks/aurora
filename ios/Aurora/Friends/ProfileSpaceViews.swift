@@ -288,7 +288,8 @@ struct GuestbookSection: View {
         async let fresh = api.guestbook(profileId: ownerId)
         async let profile = api.editableProfile()
         async let id = api.currentUserId()
-        notes = (try? await fresh) ?? []
+        // A failed reload keeps the notes already showing, rather than reading as none.
+        notes = (try? await fresh) ?? notes ?? []
         if let p = try? await profile { filterProfanity = p.filterProfanity }
         me = try? await id
     }

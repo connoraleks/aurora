@@ -346,7 +346,8 @@ struct PersonView: View {
         }
         async let quotes = api.readerQuotes(userId: id)
         if mayReadNotes(page) {
-            guestbookNotes = (try? await api.guestbook(profileId: id)) ?? []
+            // A failed reload keeps the notes already showing, rather than reading as none.
+            guestbookNotes = (try? await api.guestbook(profileId: id)) ?? guestbookNotes ?? []
         }
         if let fresh = try? await quotes { quotesData = fresh }
     }
