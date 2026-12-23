@@ -107,7 +107,9 @@ struct NewForYouCard: View {
                         .buttonStyle(.plain)
                         .accessibilityHidden(true)
                     }
-                    .transition(.asymmetric(insertion: .identity, removal: .move(edge: .leading).combined(with: .opacity)))
+                    // Fades where it is: a row swiped off to the right used to slide back left across
+                    // the next row on its way out.
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
                 }
             }
             .glassPanel()

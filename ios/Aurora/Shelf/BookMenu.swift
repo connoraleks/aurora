@@ -687,6 +687,61 @@ private struct BookSwipeHost: ViewModifier {
     }
 }
 
+/// Slides the row and sizes the strips behind it from one animated value. As separate
+/// animations the strip ran a few frames behind the row when a slide was let go or turned
+/// round, and the cover or the chevron crossed a button.
+private struct RowSlide<Leading: View, Trailing: View>: ViewModifier, Animatable {
+    var offset: CGFloat
+    let gap: CGFloat
+    let leadingWidth: CGFloat
+    let trailingWidth: CGFloat
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let trailing: Trailing
+
+    var animatableData: CGFloat {
+        get { offset }
+        set { offset = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        // Each strip is cut to a rounded shape, so the edge beside the row is round all
+        // through the slide, not only once the row has settled.
+        let corner = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        content
+            .offset(x: offset)
+            .background(alignment: .leading) {
+                leading
+                    .frame(width: max(leadingWidth, offset - gap))
+                    .frame(width: max(offset - gap, 0), alignment: .leading)
+                    .clipShape(corner)
+                    // Out of VoiceOver's way while it is the other side that shows.
+                    .accessibilityHidden(offset <= gap)
+            }
+            .background(alignment: .trailing) {
+                trailing
+                    .frame(width: trailingWidth)
+                    .frame(width: max(-offset - gap, 0), alignment: .trailing)
+                    .clipShape(corner)
+                    .accessibilityHidden(-offset <= gap)
+            }
+    }
+}
+
+/// The row's clip: its own width plus a little at each side, and well clear above and below,
+/// so a cover's shadow is never cut to a hard edge.
+private struct RowClip: Shape {
+    var sides: CGFloat
+
+    var animatableData: CGFloat {
+        get { sides }
+        set { sides = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        Path(rect.insetBy(dx: -sides, dy: -40))
+    }
+}
+
 private struct BookSwipeActions: ViewModifier {
     let entry: ShelfEntry
     let actions: BookActions
@@ -723,31 +778,25 @@ private struct BookSwipeActions: ViewModifier {
                     Color.clear.contentShape(Rectangle()).onTapGesture { settle(0) }
                 }
             }
-            .offset(x: offset)
             // The row is see-through, so each button shows only in the strip the row has left
             // behind: at full size from the first point of the slide, the cover drew over
             // "Log" until the row had moved clear of it.
-            .background(alignment: .leading) {
+            .modifier(RowSlide(offset: offset, gap: gap, leadingWidth: leadingWidth, trailingWidth: trailingWidth) {
                 if let leading, open {
                     Button {
-                        settle(0)
-                        leading.run()
+                        settle(0, then: leading.run)
                     } label: {
                         VStack(spacing: 4) {
                             Image(systemName: leading.icon)
                             Text(leading.title).font(.caption.weight(.semibold))
                         }
                         .foregroundStyle(Theme.accentInk)
-                        .frame(width: max(leadingWidth, offset - gap))
-                        .frame(maxHeight: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Theme.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .buttonStyle(.plain)
-                    .frame(width: max(offset - gap, 0), alignment: .leading)
-                    .clipped()
                 }
-            }
-            .background(alignment: .trailing) {
+            } trailing: {
                 if open {
                     HStack(spacing: 6) {
                         Menu {
@@ -763,18 +812,14 @@ private struct BookSwipeActions: ViewModifier {
                             swipeButton("Move", icon: "arrow.right.circle.fill", tint: Theme.surfaceRaised, ink: Theme.ink)
                         }
                         Button {
-                            settle(0)
-                            actions.removing = entry
+                            settle(0, then: { actions.removing = entry })
                         } label: {
                             swipeButton("Remove", icon: "trash.fill", tint: Theme.danger, ink: .white)
                         }
                         .buttonStyle(.plain)
                     }
-                    .frame(width: trailingWidth)
-                    .frame(width: max(-offset - gap, 0), alignment: .trailing)
-                    .clipped()
                 }
-            }
+            })
             // A sideways pan of its own (see `SidewaysSwipe`): once it begins it takes the touch
             // from the row, so letting go no longer also opens the book, and up-and-down drags
             // stay with the page.
@@ -784,9 +829,8 @@ private struct BookSwipeActions: ViewModifier {
                 offset = min(max(base + dx, -trailingWidth - 30), maxRight)
             }, ended: { _, _ in
                 if offset > fullSwipe, let leading {
-                    settle(0)
                     Haptics.success()
-                    leading.run()
+                    settle(0, then: leading.run)
                 } else if offset > leadingWidth * 0.6, leading != nil {
                     settle(leadingWidth + gap)
                 } else if offset < -trailingWidth * 0.4 {
@@ -795,17 +839,20 @@ private struct BookSwipeActions: ViewModifier {
                     settle(0)
                 }
             }))
-            // Clipped to the row's width only while it is slid aside, and never above or below,
-            // so the cover's shadow keeps its soft edge at rest and during the slide.
-            .clipShape(Rectangle().scale(x: open ? 1 : 1.25, y: 3))
+            // Clipped close to the row's width while it is slid aside, so it stays inside its
+            // card, with room for the cover's shadow at the sides and above and below.
+            .clipShape(RowClip(sides: open ? 8 : 40))
     }
 
-    private func settle(_ x: CGFloat) {
+    /// `then` runs once the row is back in place: a sheet opened in the same breath cut the
+    /// slide short, and the row snapped shut.
+    private func settle(_ x: CGFloat, then: (() -> Void)? = nil) {
         withAnimation(.snappy(duration: 0.25)) {
             offset = x
         } completion: {
             // Back at rest (and not already on its way out again): the buttons can go.
-            if offset == 0 { open = false }
+            if x == 0, offset == 0 { open = false }
+            then?()
         }
         base = x
     }
