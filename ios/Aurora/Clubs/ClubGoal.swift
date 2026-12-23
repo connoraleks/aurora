@@ -381,7 +381,7 @@ struct ClubGoalView: View {
                         let name = leader.userId == me ? "You" : (member?.name ?? "Member")
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 10) {
-                                PersonLink(username: member?.profile?.username, reach: 6) {
+                                PersonLink(username: member?.profile?.username, reach: 8) {
                                     HStack(spacing: 10) {
                                         SmallAvatar(url: member?.profile?.avatarUrl, name: member?.name ?? name, size: 28)
                                         Text(name).font(.subheadline).foregroundStyle(Theme.ink).lineLimit(1)

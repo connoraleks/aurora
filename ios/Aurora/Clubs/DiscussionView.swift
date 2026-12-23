@@ -306,7 +306,7 @@ private struct CommentRow: View {
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
-                        PersonLink(username: comment.author?.username, reach: 6) {
+                        PersonLink(username: comment.author?.username, reach: 13) {
                             Text(comment.authorName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                         }
                         TagBadge(text: DiscussionCopy.chip(comment.anchorPercent, label: comment.anchorLabel), accent: comment.anchorPercent > 0)

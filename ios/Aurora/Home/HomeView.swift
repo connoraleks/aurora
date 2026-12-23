@@ -116,7 +116,13 @@ struct HomeView: View {
                     links.pending = nil
                     if let destination = AppNotification.destination(forPath: href) {
                         path = NavigationPath()
-                        go(to: destination)
+                        switch destination {
+                        // From outside the app (a push, a link) these open under Social, where
+                        // MainTabView sends them; pushed here too, Home would show them as well.
+                        case .club(let route): links.pending = .club(route)
+                        case .league: links.pending = .league
+                        default: go(to: destination)
+                        }
                     }
                 } else {
                     openLinkedBook()

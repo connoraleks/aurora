@@ -328,9 +328,9 @@ struct PodiumView: View {
     var body: some View {
         let top = league.podium
         if !top.isEmpty, let weekStart = league.weekStart {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: linksPeople ? 18 : 10) {
                 ForEach(top) { entry in
-                    PersonLink(username: linksPeople ? entry.person.username : nil, reach: 5) {
+                    PersonLink(username: linksPeople ? entry.person.username : nil, reach: 9) {
                         HStack(spacing: 8) {
                             Text(Self.medals[max(0, min(2, entry.row.rank - 1))]).accessibilityHidden(true)
                             AvatarImage(url: entry.person.avatarUrl, name: entry.person.displayName)

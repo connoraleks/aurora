@@ -53,7 +53,8 @@ struct ClubSuperlativesView: View {
                 .foregroundStyle(Theme.ink)
             // "Ana and Ben", each name its own link; one under the other when they don't fit.
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 4) { names(holders) }
+                // Room to tap over the title and the reason, which aren't links.
+                HStack(spacing: 4) { names(holders, reach: 13) }
                 VStack(alignment: .leading, spacing: 1) { names(holders) }
             }
             .font(.subheadline).foregroundStyle(Theme.ink)
@@ -81,9 +82,9 @@ struct ClubSuperlativesView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func names(_ holders: [ClubMember]) -> some View {
+    private func names(_ holders: [ClubMember], reach: CGFloat = 0) -> some View {
         ForEach(Array(holders.enumerated()), id: \.element.id) { i, m in
-            PersonLink(username: m.profile?.username) {
+            PersonLink(username: m.profile?.username, reach: reach) {
                 Text((i > 0 ? "and " : "") + (m.userId == me ? "You" : m.name)).multilineTextAlignment(.leading)
             }
             .accessibilityLabel(m.userId == me ? "You" : m.name)

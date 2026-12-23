@@ -179,20 +179,22 @@ struct BookPageHero: View {
         let genres = Array((model.details?.genres ?? []).prefix(3))
         if kindLabel != nil || !genres.isEmpty {
             FlowLayout(spacing: 6) {
-                if let kindLabel { chip(kindLabel) }
+                if let kindLabel { chip(kindLabel).padding(.vertical, 7) }
                 // Each genre opens Discover on it, as on the website.
                 ForEach(genres, id: \.slug) { genre in
                     NavigationLink(value: GenreRoute(slug: genre.slug)) {
                         chip(genre.label)
-                            .padding(.vertical, 9)
+                            .padding(.vertical, 10)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    // A taller tap area that takes up the room of the chip it is drawn as.
-                    .padding(.vertical, -9)
+                    // A 44 pt tap area. Most of its extra room stays, so lines of chips sit far
+                    // enough apart not to share a tap.
+                    .padding(.vertical, -3)
                     .accessibilityHint("Finds more books in this genre")
                 }
             }
+            .padding(.vertical, -7)
             // Labels, not reading text: they stop growing at the first accessibility size.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(.bottom, 2)

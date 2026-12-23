@@ -8,15 +8,18 @@ struct PersonLink<Label: View>: View {
     /// Extra room to tap above and below that takes up no space on the page, for a line of
     /// text. Half the gap to the next row at most, or the two would overlap.
     var reach: CGFloat = 0
+    /// The same below, where there is more room on one side than the other. `reach` when nil.
+    var reachBelow: CGFloat? = nil
     @ViewBuilder var label: () -> Label
 
     var body: some View {
         if let username {
             NavigationLink(value: PersonRoute(username: username)) {
-                label().padding(.vertical, reach).contentShape(Rectangle())
+                label().padding(.top, reach).padding(.bottom, reachBelow ?? reach).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.vertical, -reach)
+            .padding(.top, -reach)
+            .padding(.bottom, -(reachBelow ?? reach))
             .accessibilityHint("Opens their profile")
         } else {
             label()

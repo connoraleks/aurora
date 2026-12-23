@@ -196,7 +196,7 @@ struct BuddyStandingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(FriendNoteCopy.standings(read)) { member in
                 HStack(spacing: 12) {
-                    PersonLink(username: member.username, reach: 5) {
+                    PersonLink(username: member.username, reach: 6) {
                         HStack(spacing: 12) {
                             AvatarImage(url: member.avatarUrl, name: member.displayName).frame(width: 32, height: 32)
                                 .accessibilityHidden(true)
@@ -373,6 +373,7 @@ struct ShareWithFriendsSheet: View {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
             .ambientBackground()

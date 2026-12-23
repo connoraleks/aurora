@@ -200,6 +200,8 @@ struct ClubBooksView: View {
                                 AuroraProgressBar(fraction: p.progressPercent / 100, height: 6)
                                 label.frame(minWidth: 52, alignment: .trailing)
                             }
+                            // With the reach and the gap between rows, each is a 44 pt tap.
+                            .frame(minHeight: 32)
                         }
                     }
                 }

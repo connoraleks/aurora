@@ -81,6 +81,8 @@ enum ShowcaseDriver {
             return [.wait(2), .tap("Next book vote…"), .wait(2.5)]
         case "club-vote-book":
             return [.wait(2), .tap("Next book vote…"), .wait(2), .tap("Ember Season…"), .wait(2.5)]
+        case "club-discussion":
+            return [.wait(2), .tap("Discussion…"), .wait(2.5)]
         case "club-discussion-book":
             return [.wait(2), .tap("Discussion…"), .wait(2), .tap("The Lantern Keeper"), .wait(2.5)]
         case "club-meeting":
@@ -97,6 +99,9 @@ enum ShowcaseDriver {
         // A genre on the book page, opening Discover on it.
         case "book-genre":
             return [.wait(2.5), .tap("Fantasy"), .wait(3)]
+        // Social's Friends half, down at the activity: a name line over a sentence line.
+        case "friends-activity":
+            return [.wait(2.5), .scroll(760, 0.6), .wait(1)]
         case "discussion-more":
             return [.wait(2), .scroll(650, 0.6)]
         // The book page, further down: the cards under the header, and the bottom of the page.

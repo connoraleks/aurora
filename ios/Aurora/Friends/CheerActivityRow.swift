@@ -106,7 +106,7 @@ struct CheerActivityRow: View {
                 Text(Timestamp.short(c.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
     }
 
     /// Opens the book cheered; for a stamp cheered by one person, their profile.

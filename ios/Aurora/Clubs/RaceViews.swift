@@ -197,6 +197,8 @@ struct LeaderboardView: View {
                                     Text(row.userId == me ? "You" : (club.name(of: row.userId).split(separator: " ").first.map(String.init) ?? "Member"))
                                         .lineLimit(1)
                                 }
+                                // With the reach and the gap between rows, each is a 44 pt tap.
+                                .frame(minHeight: 34)
                             }
                         }
                         // The name column takes the spare width; the numbers keep theirs. (A

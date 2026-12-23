@@ -470,16 +470,20 @@ struct FeedLine: View {
             PersonLink(username: user.username) {
                 Text(user.displayName).fontWeight(.semibold).foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                    // Room to tap that reaches into the gap above the row.
-                    .padding(.top, 14)
+                    // Room to tap that reaches into the gap above the row, 44 pt with the name.
+                    .padding(.top, 24)
+                    .padding(.bottom, 2)
                     .padding(.trailing, 24)
             }
-            .padding(.top, -14)
+            .padding(.top, -24)
             BookPageLink(bookId: bookId) {
                 words
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // Into the gap below the words. The cover beside them is the same link.
+                    .padding(.bottom, 7)
             }
+            .padding(.bottom, -7)
         }
         .font(.subheadline)
     }
@@ -507,7 +511,7 @@ struct QuoteActivityRow: View {
                 Text(Timestamp.short(item.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
     }
 }
 
@@ -543,7 +547,7 @@ struct ActivityRow<Below: View>: View {
                 Text(Timestamp.short(createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
     }
 }
 

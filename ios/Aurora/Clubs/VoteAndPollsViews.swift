@@ -220,10 +220,11 @@ private struct NominationLabel: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                PersonLink(username: nomination.nominator?.username) {
+                PersonLink(username: nomination.nominator?.username, reachBelow: 16) {
                     Text("Nominated by \(nomination.nominator?.displayName ?? "a member")")
                         .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                        .padding(.vertical, 3)
+                        .padding(.top, 8)
+                        .padding(.bottom, 4)
                 }
                 if !compact, let pitch = nomination.pitch, !pitch.isEmpty {
                     Text("“\(pitch)”").font(.caption).italic().foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
@@ -334,7 +335,7 @@ struct PollCard: View {
                     Text(poll.question).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                     HStack(spacing: 0) {
                         if let creator = poll.creator {
-                            PersonLink(username: creator.username, reach: 6) { Text(creator.displayName).lineLimit(1) }
+                            PersonLink(username: creator.username, reach: 21, reachBelow: 10) { Text(creator.displayName).lineLimit(1) }
                             Text(" · ")
                         }
                         Text([poll.allowMultiple ? "Pick any" : "Pick one", poll.isOpen ? nil : "Closed"].compactMap { $0 }.joined(separator: " · "))

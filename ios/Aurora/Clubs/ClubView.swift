@@ -195,6 +195,7 @@ struct ClubView: View {
             .buttonStyle(.plain)
             // The 44 pt tap area takes up the room of the line it is drawn as.
             .padding(.vertical, -14)
+            .accessibilityLabel("Club · \(club.members.count) \(club.members.count == 1 ? "member" : "members")")
             .accessibilityHint("Opens the club's people")
             HStack(alignment: .center, spacing: 14) {
                 ClubEmblemView(look: club.look, clubName: club.name, size: 64)

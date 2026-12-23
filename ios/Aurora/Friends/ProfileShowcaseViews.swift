@@ -189,15 +189,17 @@ struct FavoritesPanelView: View {
                     ForEach(favorites.authors, id: \.self) { name in
                         NavigationLink(value: AuthorRoute(name: name)) {
                             Chip(text: DiscussionCopy.display(name, filter: filterProfanity))
-                                .padding(.vertical, 4)
+                                .padding(.vertical, 8)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        // A taller tap area that takes up the room of the chip it is drawn as.
+                        // A 44 pt tap area. Half its extra room stays, so lines of chips sit far
+                        // enough apart not to share a tap.
                         .padding(.vertical, -4)
                         .accessibilityHint("Opens this author's books")
                     }
                 }
+                .padding(.vertical, -4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
