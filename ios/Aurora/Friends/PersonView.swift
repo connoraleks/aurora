@@ -143,7 +143,13 @@ struct PersonView: View {
             guard layout == .spines, let page else { return }
             await SpineColors.shared.load(api: api, user: page.isMe ? nil : page.person.id)
         }
-        .refreshable { await load() }
+        // In a task of its own, so a redraw while it runs can't call the pull's load off.
+        .refreshable {
+            await Task {
+                await load()
+                if let page { await loadSections(page) }
+            }.value
+        }
         // A book moved, shelved or removed from its menu or by a drag on your own profile:
         // the bookcase here is a copy of your library, so fetch it again.
         .onChange(of: ownLibraryMark) { _, _ in
@@ -319,8 +325,14 @@ struct PersonView: View {
             }
         }
         // Asked for here, not by the two sections: each draws nothing until it has something
-        // to show, and a view that isn't on the page never runs its own load.
-        .task(id: page.person.id) { await loadSections(page) }
+        // to show, and a view that isn't on the page never runs its own load. Again when the
+        // notes open up to you (a friend request accepted on this page).
+        .task(id: "\(page.person.id) \(mayReadNotes(page))") { await loadSections(page) }
+    }
+
+    /// Who the guestbook shows for: you, anyone who may see their shelf, and their friends.
+    private func mayReadNotes(_ page: PersonPage) -> Bool {
+        page.isMe || page.canSeeShelf || page.friendship?.status == "accepted"
     }
 
     /// Their quotes and guestbook notes, for `ProfileQuotesSection` and `GuestbookSection`.
@@ -333,7 +345,7 @@ struct PersonView: View {
             sectionsOwner = id
         }
         async let quotes = api.readerQuotes(userId: id)
-        if page.isMe || page.canSeeShelf || page.friendship?.status == "accepted" {
+        if mayReadNotes(page) {
             guestbookNotes = (try? await api.guestbook(profileId: id)) ?? []
         }
         if let fresh = try? await quotes { quotesData = fresh }
@@ -423,7 +435,7 @@ struct PersonView: View {
                 ProfileQuotesSection(api: api, userId: page.person.id, firstName: firstName, isMe: page.isMe, data: $quotesData)
             }
         case .guestbook:
-            if preview == nil, page.isMe || page.canSeeShelf || page.friendship?.status == "accepted" {
+            if preview == nil, mayReadNotes(page) {
                 GuestbookSection(
                     api: api, ownerId: page.person.id, firstName: firstName, isMe: page.isMe,
                     canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme,
