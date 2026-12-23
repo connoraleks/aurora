@@ -795,9 +795,12 @@ struct HomeView: View {
                         ShelfRow(entry: entry, local: localBook(for: entry), estimate: shelf.stats?.estimate(for: entry.id), today: shelf.stats?.today)
                     }
                     .buttonStyle(.plain)
-                    .bookMenu(entry, image: library.entryCover(for: entry))
                     // The same swipe as a row in the Library: right to log, left to move or remove.
+                    // Before the hold menu, so the menu wraps the row and its buttons as one: the
+                    // other way round, a slow drag started the menu's lift and the row froze
+                    // under the finger while the buttons kept coming.
                     .bookSwipeActions(ifOwn: entry)
+                    .bookMenu(entry, image: library.entryCover(for: entry))
                     // Lines between books only, none under the last.
                     if entry.id != shelf.reading.last?.id { Divider().overlay(Theme.line) }
                 }

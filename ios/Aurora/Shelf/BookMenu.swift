@@ -827,13 +827,16 @@ private struct BookSwipeActions: ViewModifier {
                 if !open { open = true }
                 let maxRight: CGFloat = leading == nil ? 0 : fullSwipe + 30
                 offset = min(max(base + dx, -trailingWidth - 30), maxRight)
-            }, ended: { _, _ in
+            }, ended: { _, predicted in
+                // Where a flick would carry the row, so a short quick one opens or closes it
+                // too. Only if this drag moved the row at all.
+                let projected = offset == base ? offset : base + predicted
                 if offset > fullSwipe, let leading {
                     Haptics.success()
                     settle(0, then: leading.run)
-                } else if offset > leadingWidth * 0.6, leading != nil {
+                } else if projected > leadingWidth * 0.6, leading != nil {
                     settle(leadingWidth + gap)
-                } else if offset < -trailingWidth * 0.4 {
+                } else if projected < -trailingWidth * 0.4 {
                     settle(-trailingWidth - gap)
                 } else {
                     settle(0)
