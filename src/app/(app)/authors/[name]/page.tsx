@@ -11,6 +11,7 @@ import { bookKey, LIBRARY_STATUS_LABELS } from "@/domain/search";
 import { findAuthor } from "@/lib/authors";
 import { getMyShelf } from "@/lib/data";
 import { AuthorBooks } from "./author-books";
+import { BookMenu } from "@/components/book-menu";
 
 const nameFrom = (raw: string) => {
   try {
@@ -48,13 +49,15 @@ export default async function AuthorPage({ params, searchParams }: PageProps<"/a
           <ul className="-my-3 flex flex-col divide-y divide-line">
             {mine.map((e) => (
               <li key={e.id}>
-                <Link href={`/books/${e.book_id}`} className="flex items-center gap-3 py-3 hover:text-accent">
-                  <BookCover title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-10" />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-medium">{e.book.title}</span>
-                    <span className="truncate text-sm text-ink-muted">{LIBRARY_STATUS_LABELS[e.status]}</span>
-                  </span>
-                </Link>
+                <BookMenu bookId={e.book_id} title={e.book.title} compact>
+                  <Link href={`/books/${e.book_id}`} className="flex items-center gap-3 py-3 hover:text-accent">
+                    <BookCover title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-10" />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate font-medium">{e.book.title}</span>
+                      <span className="truncate text-sm text-ink-muted">{LIBRARY_STATUS_LABELS[e.status]}</span>
+                    </span>
+                  </Link>
+                </BookMenu>
               </li>
             ))}
           </ul>

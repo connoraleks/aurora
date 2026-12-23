@@ -156,6 +156,7 @@ struct RecommendationRowView: View {
                     BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 48)
                 }
                 .buttonStyle(.plain)
+                .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverUrl.flatMap(URL.init(string:)))
                 .accessibilityLabel(book.title)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)

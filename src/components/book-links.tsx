@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BookCover } from "@/components/ui/book-cover";
 import { cn } from "@/lib/cn";
+import { BookMenu } from "@/components/book-menu";
 
 /**
  * A book's cover that opens its page, beside a title that links there too. Screen readers and
@@ -14,9 +15,12 @@ export function BookCoverLink({
   className?: string;
 }) {
   return (
-    <Link href={`/books/${book.id}`} className="shrink-0" tabIndex={-1} aria-hidden>
-      <BookCover title={book.title} authors={book.authors} src={book.cover_url} className={className} />
-    </Link>
+    // Right-click or hold it for the book's menu, as on any cover.
+    <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
+      <Link href={`/books/${book.id}`} className="block" tabIndex={-1} aria-hidden>
+        <BookCover title={book.title} authors={book.authors} src={book.cover_url} className={className} />
+      </Link>
+    </BookMenu>
   );
 }
 

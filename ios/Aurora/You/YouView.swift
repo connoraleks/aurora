@@ -58,6 +58,8 @@ struct YouView: View {
                 }
             }
         }
+        // Holding a book's cover anywhere under this tab opens its menu (BookMenu.swift).
+        .bookActions(api: api)
         .popsToRoot(on: .you, path: $path)
         // Same sheet as the gear on Home, Library and Social.
         .settingsSheet(isPresented: $showsSettings, api: api)

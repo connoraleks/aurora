@@ -161,7 +161,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
                     in the year you read it.
                   </p>
                 )}
-                <form action={renameStackAction} className="flex flex-wrap items-end gap-2">
+                <form id="stack-name" action={renameStackAction} className="flex scroll-mt-24 flex-wrap items-end gap-2">
                   <input type="hidden" name="stackId" value={openStack.id} />
                   <label className="flex flex-col gap-1 text-sm">
                     <span className="text-ink-muted">Name</span>

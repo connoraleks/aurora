@@ -54,6 +54,7 @@ import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
+import { BookMenu } from "@/components/book-menu";
 
 // Room for the cover check that runs after the page is sent (see scheduleCoverRefresh).
 export const maxDuration = 60;
@@ -252,7 +253,9 @@ export default async function HomePage() {
             <ul className="flex flex-col divide-y divide-line">
               {alsoReading.map((entry) => (
                 <li key={entry.id}>
-                  <ShelfItem entry={entry} estimate={stats?.estimates[entry.id]} today={stats?.today} />
+                  <BookMenu bookId={entry.book.id} title={entry.book.title} compact>
+                    <ShelfItem entry={entry} estimate={stats?.estimates[entry.id]} today={stats?.today} />
+                  </BookMenu>
                 </li>
               ))}
             </ul>
@@ -318,15 +321,17 @@ export default async function HomePage() {
           <ul className="grid grid-cols-3 gap-4 sm:grid-cols-6">
             {upNext.map((e) => (
               <li key={e.id}>
-                <Link href={`/books/${e.book.id}`} className="group flex flex-col gap-2">
-                  <BookCover
-                    title={e.book.title}
-                    authors={e.book.authors}
-                    src={e.book.cover_url}
-                    className="w-full transition-transform group-hover:-translate-y-1"
-                  />
-                  <span className="line-clamp-2 text-sm text-ink-muted group-hover:text-ink">{e.book.title}</span>
-                </Link>
+                <BookMenu bookId={e.book.id} title={e.book.title}>
+                  <Link href={`/books/${e.book.id}`} className="group flex flex-col gap-2">
+                    <BookCover
+                      title={e.book.title}
+                      authors={e.book.authors}
+                      src={e.book.cover_url}
+                      className="w-full transition-transform group-hover:-translate-y-1"
+                    />
+                    <span className="line-clamp-2 text-sm text-ink-muted group-hover:text-ink">{e.book.title}</span>
+                  </Link>
+                </BookMenu>
               </li>
             ))}
           </ul>

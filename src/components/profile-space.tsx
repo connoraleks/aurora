@@ -6,6 +6,7 @@ import { CoverBackdrop, WashLayers } from "@/components/cover-backdrop";
 import { backdropBooks, statusAge, type PageTheme, type ProfileSpace } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
 import { customBackdropCss, resolveAccent } from "@/domain/app-theme";
+import { BookMenu } from "@/components/book-menu";
 
 /**
  * The classes that carry a theme to everything inside it (see "Profile themes" in globals.css).
@@ -111,9 +112,11 @@ export function TopEight({ books, isMe, firstName }: { books: ProfileSpace["top_
         <ol className="grid grid-cols-4 gap-3 sm:grid-cols-8">
           {books.map((b, i) => (
             <li key={b.id} className="relative">
-              <Link href={`/books/${b.id}`} className="block rounded-[6px]" title={b.title}>
-                <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
-              </Link>
+              <BookMenu bookId={b.id} title={b.title} compact>
+                <Link href={`/books/${b.id}`} className="block rounded-[6px]" title={b.title}>
+                  <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
+                </Link>
+              </BookMenu>
               <span
                 aria-hidden
                 className="bg-page-accent absolute -left-1.5 -top-1.5 flex size-6 items-center justify-center rounded-full text-xs font-bold text-[color:var(--stamp-ink)] shadow-md"
@@ -141,9 +144,11 @@ export function ThemeBook({
 }) {
   return (
     <section aria-labelledby="theme-book-title" className="glass flex items-center gap-5 rounded-[28px] p-5">
-      <Link href={`/books/${book.id}`} className="shrink-0 rounded-[6px]">
-        <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-24 sm:w-28" />
-      </Link>
+      <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
+        <Link href={`/books/${book.id}`} className="block rounded-[6px]">
+          <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-24 sm:w-28" />
+        </Link>
+      </BookMenu>
       <div className="flex min-w-0 flex-col gap-1.5">
         <p id="theme-book-title" className="text-page-accent text-xs font-semibold uppercase tracking-wider">
           Theme book

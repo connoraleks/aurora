@@ -5,6 +5,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { chipCaption, statusLine, statusOf, type FriendStatus } from "@/domain/friend-status";
 import { cn } from "@/lib/cn";
 import type { BookRow, PersonSummary } from "@/lib/data";
+import { BookMenu } from "@/components/book-menu";
 
 export type StatusBook = Pick<BookRow, "id" | "title" | "authors" | "cover_url">;
 export type FriendStatuses = Map<string, FriendStatus<StatusBook>>;
@@ -97,9 +98,11 @@ export function FriendStatusRow({ person, status, children }: { person: PersonSu
         </span>
       </Link>
       {book && (
-        <Link href={`/books/${book.id}`} className="shrink-0" aria-label={book.title}>
-          <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-8" />
-        </Link>
+        <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
+          <Link href={`/books/${book.id}`} className="block" aria-label={book.title}>
+            <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-8" />
+          </Link>
+        </BookMenu>
       )}
       {children && <span className="flex shrink-0 gap-1">{children}</span>}
     </li>

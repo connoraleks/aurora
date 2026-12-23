@@ -4,6 +4,7 @@ import { CHEER_EMOJI, cheerNames, cheerPlace, type CheerGroup } from "@/domain/s
 import type { CheerReceived } from "@/lib/data";
 import { AchievementStamp } from "./achievement-stamp";
 import { BookCover } from "./ui/book-cover";
+import { BookMenu } from "@/components/book-menu";
 
 /**
  * "Gavin and Ana cheered your progress in Dune" in Social's Friend activity, one row per thing
@@ -30,9 +31,11 @@ export function CheerFeedRow({
       className="flex items-start gap-3 rounded-xl py-3 text-sm transition-[background-color,box-shadow] duration-700 data-[lit]:bg-accent-soft data-[lit]:shadow-[0_0_0_8px_var(--accent-soft)]"
     >
       {book ? (
-        <Link href={`/books/${book.id}`} className="shrink-0" tabIndex={-1} aria-hidden>
-          <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-10" />
-        </Link>
+        <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
+          <Link href={`/books/${book.id}`} className="block" tabIndex={-1} aria-hidden>
+            <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-10" />
+          </Link>
+        </BookMenu>
       ) : (
         <span className="grid w-10 shrink-0 place-items-center" aria-hidden>
           <AchievementStamp glyph={achievement?.glyph ?? "✦"} tone="gold" size={32} />

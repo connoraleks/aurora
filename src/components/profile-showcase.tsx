@@ -6,6 +6,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { authorHref } from "@/domain/author-search";
 import { displayText } from "@/domain/moderation";
 import { promptLabel, reviewExcerpt, type Favorites, type FeaturedReview, type FeaturedShelf, type PromptAnswer } from "@/domain/profile-showcase";
+import { BookMenu } from "@/components/book-menu";
 
 const eyebrow = "text-page-accent text-xs font-semibold uppercase tracking-wider";
 const chip = "inline-flex rounded-full border border-line px-3 py-1 text-sm text-ink";
@@ -124,9 +125,11 @@ export function FeaturedReviewPanel({
   return (
     <section aria-labelledby="featured-review-title" className="glass grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 rounded-[28px] p-5">
       {/* On a phone the cover and title lead and the words run the card's full width; wider, the words sit beside the cover. */}
-      <Link href={`/books/${review.id}`} className="shrink-0 self-start rounded-[6px] sm:row-span-2">
-        <BookCover title={review.title} authors={review.authors} src={review.cover_url} className="w-16 sm:w-24" />
-      </Link>
+      <BookMenu bookId={review.id} title={review.title} compact className="shrink-0 self-start sm:row-span-2">
+        <Link href={`/books/${review.id}`} className="block rounded-[6px]">
+          <BookCover title={review.title} authors={review.authors} src={review.cover_url} className="w-16 sm:w-24" />
+        </Link>
+      </BookMenu>
       <div className="flex min-w-0 flex-col gap-1.5 self-center sm:self-start">
         <p id="featured-review-title" className={eyebrow}>
           Featured review
@@ -204,9 +207,11 @@ export function FeaturedShelfPanel({
         <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6">
           {shelf.books.map((b) => (
             <li key={b.id}>
-              <Link href={`/books/${b.id}`} className="block rounded-[6px]" title={b.title}>
-                <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
-              </Link>
+              <BookMenu bookId={b.id} title={b.title} compact>
+                <Link href={`/books/${b.id}`} className="block rounded-[6px]" title={b.title}>
+                  <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
+                </Link>
+              </BookMenu>
             </li>
           ))}
         </ul>

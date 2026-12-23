@@ -36,6 +36,7 @@ import { getQuoteFeed } from "@/lib/quotes";
 import { getViewer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { respondFriendAction } from "./actions";
+import { BookMenu } from "@/components/book-menu";
 
 export const metadata: Metadata = { title: "Friends" };
 
@@ -117,9 +118,11 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
       const q = entry.q;
       return (
         <li key={`q${q.id}`} className="flex items-start gap-3 py-3 text-sm">
-          <Link href={`/books/${q.book.id}#quotes`} className="shrink-0" tabIndex={-1} aria-hidden>
-            <BookCover title={q.book.title} authors={q.book.authors} src={q.book.cover_url} className="w-10" />
-          </Link>
+          <BookMenu bookId={q.book.id} title={q.book.title} compact className="shrink-0">
+            <Link href={`/books/${q.book.id}#quotes`} className="block" tabIndex={-1} aria-hidden>
+              <BookCover title={q.book.title} authors={q.book.authors} src={q.book.cover_url} className="w-10" />
+            </Link>
+          </BookMenu>
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span>
               <Link href={`/people/${q.user.username}`} className="font-semibold text-ink hover:text-accent">
@@ -143,9 +146,11 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
     const done = a.percent >= 100;
     return (
       <li key={a.id} className="flex items-start gap-3 py-3 text-sm">
-        <Link href={`/books/${a.book.id}`} className="shrink-0" tabIndex={-1} aria-hidden>
-          <BookCover title={a.book.title} authors={a.book.authors} src={a.book.cover_url} className="w-10" />
-        </Link>
+        <BookMenu bookId={a.book.id} title={a.book.title} compact className="shrink-0">
+          <Link href={`/books/${a.book.id}`} className="block" tabIndex={-1} aria-hidden>
+            <BookCover title={a.book.title} authors={a.book.authors} src={a.book.cover_url} className="w-10" />
+          </Link>
+        </BookMenu>
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span>
             <Link href={`/people/${a.user.username}`} className="font-semibold text-ink hover:text-accent">

@@ -1136,6 +1136,9 @@ struct ContinueReadingCard: View {
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { cardWidth = $0 }
         .contentShape(.rect(cornerRadius: 24))
         .onTapGesture(perform: onOpen)
+        // Held, the same menu as every other cover (log, finish, move, shelves, remove…).
+        .bookMenu(bookId: entry.bookId, title: entry.book.title, author: entry.book.authors.first,
+                  coverURL: entry.coverUrl.flatMap(URL.init(string:)), image: library.entryCover(for: entry), known: entry)
         .accessibilityAction(named: "Open book page", onOpen)
     }
 
