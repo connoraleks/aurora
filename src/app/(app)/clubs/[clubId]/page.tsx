@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { AuthorLinks } from "@/components/author-links";
-import { BookCover } from "@/components/ui/book-cover";
+import { BookCoverLink, BookTitleLink } from "@/components/book-links";
 import { Card, CardBody } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { ClubEmblem, ClubMotto } from "@/components/club-look";
@@ -156,20 +156,10 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           <CardBody className="flex flex-col gap-5">
             <h2 className="sr-only">This week</h2>
             {current ? (
-              <div className="flex gap-4">
-                <BookCover
-                  title={current.book.title}
-                  authors={current.book.authors}
-                  src={current.book.cover_url}
-                  className="w-16 sm:w-20"
-                />
+              <div className="flex items-start gap-4">
+                <BookCoverLink book={current.book} className="w-16 sm:w-20" />
                 <div className="flex min-w-0 flex-col gap-1">
-                  <Link
-                    href={`/books/${current.book.id}`}
-                    className="font-display text-xl font-semibold hover:text-accent"
-                  >
-                    {current.book.title}
-                  </Link>
+                  <BookTitleLink book={current.book} className="text-xl" />
                   <span className="text-sm text-ink-muted">
                     <AuthorLinks authors={current.book.authors} />
                     {current.finish_by &&

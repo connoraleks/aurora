@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { BookCoverLink } from "@/components/book-links";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { BookCover } from "@/components/ui/book-cover";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -69,7 +69,7 @@ export default async function WishlistsPage({ params }: PageProps<"/clubs/[clubI
                 {overlaps.map((o, i) => (
                   <li key={o.match_key} className="flex items-center gap-3 py-3">
                     <span className="w-5 text-sm text-ink-faint tabular-nums">{i + 1}</span>
-                    <BookCover title={o.title} authors={o.authors} src={o.cover_url} className="w-10" />
+                    <BookCoverLink book={{ id: o.book_id, title: o.title, authors: o.authors, cover_url: o.cover_url }} className="w-10" />
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <Link href={`/books/${o.book_id}`} className="truncate font-medium hover:text-accent">
                         {o.title}

@@ -50,11 +50,20 @@ export function Ballot({
           return (
             <li key={id} className="flex items-center gap-3 rounded-md border border-line bg-surface p-2">
               <span className="w-6 text-center font-display text-lg font-semibold text-accent">{i + 1}</span>
-              <BookCover title={n.book.title} authors={n.book.authors} src={n.book.cover_url} className="w-8" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-medium">{n.book.title}</span>
-                <span className="truncate text-xs text-ink-muted">{n.book.authors.join(", ")}</span>
-              </span>
+              {/* A new tab: leaving this page would drop a ranking that isn't submitted yet. */}
+              <a
+                href={`/books/${n.book.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex min-w-0 flex-1 items-center gap-3 hover:text-accent"
+              >
+                <BookCover title={n.book.title} authors={n.book.authors} src={n.book.cover_url} className="w-8" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-medium">{n.book.title}</span>
+                  <span className="truncate text-xs text-ink-muted">{n.book.authors.join(", ")}</span>
+                </span>
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
               <span className="flex">
                 <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${n.book.title} up`}>
                   ↑

@@ -71,6 +71,22 @@ enum ShowcaseDriver {
             return [.wait(2), .tap("Books…"), .wait(2), .scroll(620, 0.6)]
         case "club-people":
             return [.wait(2), .tap("People…"), .wait(2)]
+        // Ways from a club to a book's page: the club page's title, an up next book, a book in
+        // the vote, the discussion's title and the meeting's "Discussing …" line.
+        case "club-book":
+            return [.wait(2), .tap("The Lantern Keeper"), .wait(2.5)]
+        case "club-upnext-book":
+            return [.wait(2), .tap("Books…"), .wait(2), .tap("A Map of Quiet Rivers…"), .wait(2.5)]
+        case "club-vote":
+            return [.wait(2), .tap("Next book vote…"), .wait(2.5)]
+        case "club-vote-book":
+            return [.wait(2), .tap("Next book vote…"), .wait(2), .tap("Ember Season…"), .wait(2.5)]
+        case "club-discussion-book":
+            return [.wait(2), .tap("Discussion…"), .wait(2), .tap("The Lantern Keeper"), .wait(2.5)]
+        case "club-meeting":
+            return [.wait(2), .tap("Next meeting…"), .wait(2.5)]
+        case "club-meeting-book":
+            return [.wait(2), .tap("Next meeting…"), .wait(2), .tap("Discussing…"), .wait(2.5)]
         case "discussion-more":
             return [.wait(2), .scroll(650, 0.6)]
         // The book page, further down: the cards under the header, and the bottom of the page.

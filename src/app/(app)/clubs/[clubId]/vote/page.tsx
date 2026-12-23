@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BookCoverLink } from "@/components/book-links";
 import { Badge } from "@/components/ui/badge";
-import { BookCover } from "@/components/ui/book-cover";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -32,10 +33,12 @@ function Results({ detail }: { detail: RoundDetail }) {
         return (
           <li key={r.nomination_id} className="flex items-center gap-3">
             <span className="w-5 text-sm text-ink-faint">{i + 1}</span>
-            <BookCover title={n.book.title} authors={n.book.authors} src={n.book.cover_url} className="w-8" />
+            <BookCoverLink book={n.book} className="w-8" />
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="flex items-center gap-2 text-sm font-medium">
-                {n.book.title}
+                <Link href={`/books/${n.book.id}`} className="hover:text-accent">
+                  {n.book.title}
+                </Link>
                 {i === 0 && <Badge tone="success">Winner</Badge>}
               </span>
               <span className="h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
@@ -102,9 +105,11 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
                     <ul className="flex flex-col divide-y divide-line">
                       {openDetail.nominations.map((n) => (
                         <li key={n.id} className="flex items-center gap-3 py-3">
-                          <BookCover title={n.book.title} authors={n.book.authors} src={n.book.cover_url} className="w-10" />
+                          <BookCoverLink book={n.book} className="w-10" />
                           <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate font-medium">{n.book.title}</span>
+                            <Link href={`/books/${n.book.id}`} className="truncate font-medium hover:text-accent">
+                              {n.book.title}
+                            </Link>
                             <span className="truncate text-sm text-ink-muted">
                               {n.book.authors.join(", ")} · nominated by {n.nominator?.display_name ?? "a member"}
                             </span>

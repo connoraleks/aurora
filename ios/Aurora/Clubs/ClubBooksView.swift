@@ -131,9 +131,9 @@ struct ClubBooksView: View {
         let mine = shelf.entry(bookId: current.bookId)
         // At accessibility sizes the cover goes above the title and buttons.
         return AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))) {
-            BookCoverView(title: current.book.title, author: current.book.authors.first, url: current.book.coverURL, width: 84)
+            BookCoverLink(bookId: current.bookId, book: current.book, width: 84)
             VStack(alignment: .leading, spacing: 6) {
-                Text(current.book.title).font(Theme.display(22)).foregroundStyle(Theme.ink).lineLimit(3)
+                BookTitleLink(bookId: current.bookId, title: current.book.title, size: 22)
                 AuthorLinks(authors: current.book.authors)
                 if let finishBy = current.finishBy, let label = DateFormatting.monthDay(finishBy) {
                     Text("Finish by \(label)").font(.footnote).foregroundStyle(Theme.inkFaint)
@@ -204,6 +204,21 @@ struct ClubBooksView: View {
         }
     }
 
+    /// An up next or finished book: its cover, title and authors, all one tap to its page.
+    private func bookLink(_ cb: ClubBook) -> some View {
+        BookPageLink(bookId: cb.bookId) {
+            HStack(spacing: 12) {
+                BookCoverView(title: cb.book.title, author: cb.book.authors.first, url: cb.book.coverURL, width: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(cb.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    Text(cb.book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
     // MARK: Up next
 
     private func upNext(_ club: AuroraAPI.ClubDetail) -> some View {
@@ -216,12 +231,7 @@ struct ClubBooksView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(club.upNext) { cb in
                         HStack(spacing: 12) {
-                            BookCoverView(title: cb.book.title, author: cb.book.authors.first, url: cb.book.coverURL, width: 36)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(cb.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                                Text(cb.book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                            }
-                            Spacer(minLength: 0)
+                            bookLink(cb)
                             Menu {
                                 Button("Share as picture", systemImage: "square.and.arrow.up") {
                                     picture = ShareCard.Request(.clubPick(clubBookId: cb.id, bookId: cb.bookId, clubName: club.name, title: cb.book.title))
@@ -257,12 +267,7 @@ struct ClubBooksView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(shown) { cb in
                     HStack(spacing: 12) {
-                        BookCoverView(title: cb.book.title, author: cb.book.authors.first, url: cb.book.coverURL, width: 36)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(cb.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                            Text(cb.book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
+                        bookLink(cb)
                         NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: cb.id)) { DiscussionLabel(unread: unread[cb.id]) }
                             .buttonStyle(.smallPill(selected: hasNew(cb)))
                             .accessibilityLabel(unread[cb.id].map { "Discussion for \(cb.book.title), \($0) new" } ?? "Discussion for \(cb.book.title)")

@@ -265,7 +265,16 @@ struct MeetingDetailView: View {
                         .foregroundStyle(Theme.accent)
                 }
                 if let book = m.clubBook?.book {
-                    Label("Discussing \(book.title)", systemImage: "book")
+                    BookPageLink(bookId: book.id) {
+                        HStack(spacing: 6) {
+                            Label("Discussing \(book.title)", systemImage: "book").multilineTextAlignment(.leading)
+                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 44, alignment: .leading)
+                    }
+                    // The 44 pt tap area takes up the room of the line it is drawn as.
+                    .padding(.vertical, -10)
                 }
                 if let notes = m.notes, !notes.isEmpty {
                     Text(notes).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)

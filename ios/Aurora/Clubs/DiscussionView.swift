@@ -117,7 +117,7 @@ struct DiscussionView: View {
         return VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 6) {
-                    BookCoverView(title: d.clubBook.book.title, author: d.clubBook.book.authors.first, url: d.clubBook.book.coverURL, width: 72)
+                    BookCoverLink(bookId: d.clubBook.bookId, book: d.clubBook.book, width: 72)
                     if isAdmin {
                         Button("Club cover art") { choosingCover = true }
                             .font(.caption2.weight(.medium))
@@ -125,7 +125,7 @@ struct DiscussionView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(d.clubBook.book.title).font(Theme.display(26)).foregroundStyle(Theme.ink).lineLimit(3)
+                    BookTitleLink(bookId: d.clubBook.bookId, title: d.clubBook.book.title, size: 26)
                     AuthorLinks(authors: d.clubBook.book.authors)
                 }
             }
