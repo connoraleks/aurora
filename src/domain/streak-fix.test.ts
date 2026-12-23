@@ -104,7 +104,7 @@ describe("private books on pictures", () => {
     ];
     const year = yearCardData(rows, 2026)!;
     expect(year.books).toBe(2);
-    expect(year.covers).toEqual(["https://covers.openlibrary.org/b/id/1-L.jpg"]);
+    expect(year.covers).toEqual([{ title: "Open", url: "https://covers.openlibrary.org/b/id/1-L.jpg" }]);
     expect(year.topRated?.title).toBe("Open");
     const month = monthWrapData(rows, new Map(), "2026-11")!;
     expect(month.books).toBe(2);

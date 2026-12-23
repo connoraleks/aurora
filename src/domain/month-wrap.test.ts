@@ -109,7 +109,7 @@ describe("a month's numbers", () => {
     expect(d.topRated).toEqual({ title: "Late", rating: 9 });
     // Newest first, books only, and only the ones with a cover.
     expect(d.covers).toHaveLength(2);
-    expect(d.covers.at(-1)).toContain("early-L");
+    expect(d.covers.at(-1)?.url).toContain("early-L");
   });
 
   it("has a month with only an import, and one with only reading", () => {

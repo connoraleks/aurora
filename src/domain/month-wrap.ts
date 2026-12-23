@@ -9,7 +9,7 @@
  * time zone, so an import never adds to them.
  */
 
-import { shortDay, type YearShelfRow } from "./share-card";
+import { shortDay, type BookCover, type YearShelfRow } from "./share-card";
 import { addDays, formatCount, formatHours, type DayActivity } from "./stats";
 
 /** The numbers a wrap can show, in the order they are offered and drawn. */
@@ -87,7 +87,7 @@ export interface MonthWrapData {
   /** The month's best-rated book (latest wins a tie), when any was rated. */
   topRated: { title: string; rating: number } | null;
   /** Covers of the month's books, most recently finished first. */
-  covers: string[];
+  covers: BookCover[];
 }
 
 /**
@@ -144,7 +144,7 @@ export function monthWrapData(
     streak,
     bestDay: best && { date: best.date, pages: Math.round(best.pages) },
     topRated: top ? { title: top.title, rating: top.rating! } : null,
-    covers: books.flatMap((r) => (r.coverUrl && !r.hidden ? [r.coverUrl] : [])),
+    covers: books.flatMap((r) => (r.coverUrl && !r.hidden ? [{ title: r.title, url: r.coverUrl }] : [])),
   };
 }
 

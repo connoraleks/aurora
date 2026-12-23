@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import sharp from "sharp";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_SIZES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
 import type { ShareCardInput } from "./share-card";
 
@@ -99,12 +101,74 @@ describe("renderShareCard", () => {
   it("never fetches a cover from outside the catalogs", async () => {
     const fetched = vi.spyOn(globalThis, "fetch");
     const res = await renderShareCard(
-      { kind: "year", data: { year: 2026, books: 1, issues: 0, pages: 0, seconds: 0, covers: ["https://example.com/a.jpg"], topRated: null, busiestMonth: null } },
+      { kind: "year", data: { year: 2026, books: 1, issues: 0, pages: 0, seconds: 0, covers: [{ title: "Piranesi", url: "https://example.com/a.jpg" }], topRated: null, busiestMonth: null } },
       "square",
       "night",
     );
     await res.arrayBuffer();
     expect(fetched.mock.calls.filter(([url]) => String(url).includes("example.com"))).toEqual([]);
     fetched.mockRestore();
+  });
+
+  // The gradient paints only inside the text's box, which used to end above a g's tail.
+  it("draws the whole of a g in a gradient title", async () => {
+    const card = (name: string): ShareCardInput => ({
+      kind: "library_card",
+      data: { name, username: "reader", since: 2026, headline: null, books: 0, favorites: [] },
+      named: true,
+    });
+    const pixels = async (name: string) => sharp(Buffer.from(await (await renderShareCard(card(name), "square", "paper")).arrayBuffer())).raw().toBuffer({ resolveWithObject: true });
+    // The same title but for its last letter: the pictures differ from the x's top to the g's tail.
+    const [x, g] = [await pixels("xxxx"), await pixels("xxxg")];
+    const rowBytes = x.info.width * x.info.channels;
+    const differs = Array.from({ length: x.info.height }, (_, y) => y).filter((y) => x.data.compare(g.data, y * rowBytes, (y + 1) * rowBytes, y * rowBytes, (y + 1) * rowBytes) !== 0);
+    // At 96px the g is 78 rows tall; cut off, it was 69.
+    expect(differs.at(-1)! - differs[0]).toBeGreaterThan(74);
+  });
+});
+
+describe("the covers on a year or month picture", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  const book = (id: number, title: string) => ({ title, url: `https://covers.openlibrary.org/b/id/${id}-L.jpg` });
+  const year = (covers: { title: string; url: string }[]): ShareCardInput => ({
+    kind: "year",
+    data: { year: 2026, books: 3, issues: 0, pages: 900, seconds: 0, covers, topRated: null, busiestMonth: null },
+  });
+  const draw = async (card: ShareCardInput) => Buffer.from(await (await renderShareCard(card, "square", "night")).arrayBuffer());
+
+  /** Every cover loads except the ones with these ids. */
+  async function coversExcept(...slow: number[]) {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    const noise = createHash("shake256", { outputLength: 60 * 90 * 3 }).update("cover").digest();
+    const art = await sharp(noise, { raw: { width: 60, height: 90, channels: 3 } }).png().toBuffer();
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
+      const id = /\/b\/id\/(\d+)-L/.exec(String(url))?.[1];
+      if (!id) return real(url, init);
+      if (slow.includes(Number(id))) throw new Error("timed out");
+      return new Response(new Uint8Array(art), { headers: { "content-type": "image/png" } });
+    });
+  }
+
+  it("keeps the place of a cover that wouldn't load", async () => {
+    await coversExcept(2);
+    const withGap = await draw(year([book(1, "Dune"), book(2, "Piranesi"), book(3, "Frankenstein")]));
+    const without = await draw(year([book(1, "Dune"), book(3, "Frankenstein")]));
+    const renamed = await draw(year([book(1, "Dune"), book(2, "Babel"), book(3, "Frankenstein")]));
+    expect(withGap.equals(without)).toBe(false);
+    // The tile carries the book's title.
+    expect(withGap.equals(renamed)).toBe(false);
+  });
+
+  it("fills in from the next books first, and draws no row when nothing loads", async () => {
+    await coversExcept(2);
+    const many = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map((id) => book(id, `Book ${id}`));
+    expect((await draw(year(many))).equals(await draw(year([])))).toBe(false);
+    expect((await draw(year(many))).equals(await draw(year(many.filter((b) => !b.url.includes("/2-L")))))).toBe(true);
+    expect((await draw(year([book(2, "Piranesi")]))).equals(await draw(year([])))).toBe(true);
   });
 });

@@ -174,6 +174,12 @@ export function clubPickFacts(d: ClubPickCardData): string[] {
 // Year in books
 // ---------------------------------------------------------------------------
 
+/** A finished book's cover for a card, with its title for when the picture won't load. */
+export interface BookCover {
+  title: string;
+  url: string;
+}
+
 export interface YearCardData {
   year: number;
   /** Books finished in the year, imported history included. Single comic issues are apart. */
@@ -183,7 +189,7 @@ export interface YearCardData {
   pages: number;
   seconds: number;
   /** Covers of the year's books, most recently finished first (the drawing fetches what it can). */
-  covers: string[];
+  covers: BookCover[];
   /** The year's best-rated book (latest wins a tie), when any was rated. */
   topRated: { title: string; rating: number } | null;
   /** The month with the most books finished, when one stands out. */
@@ -237,7 +243,7 @@ export function yearCardData(rows: readonly YearShelfRow[], year: number): YearC
     issues: done.length - books.length,
     pages,
     seconds,
-    covers: books.flatMap((r) => (r.coverUrl && !r.hidden ? [r.coverUrl] : [])),
+    covers: books.flatMap((r) => (r.coverUrl && !r.hidden ? [{ title: r.title, url: r.coverUrl }] : [])),
     topRated: best ? { title: best.title, rating: best.rating! } : null,
     // Only worth a line when a month had a few and stood above the rest.
     busiestMonth: most >= 2 && byMonth.filter((n) => n === most).length === 1 ? { month, books: most } : null,

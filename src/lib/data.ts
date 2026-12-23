@@ -1296,7 +1296,13 @@ async function cheersReceived(userId: string, days: number, limit: number): Prom
     .gte("created_at", since)
     .order("created_at", { ascending: false })
     .limit(limit);
-  return ((data ?? []) as unknown as CheerReceived[]).filter((c) => c.from && isCheer(c.emoji));
+  const cheers = ((data ?? []) as unknown as CheerReceived[]).filter((c) => c.from && isCheer(c.emoji));
+  // They cheered your reading, so the book shows your own cover art, like the rest of the page.
+  const own = await withPeoplesCovers(
+    supabase,
+    cheers.map((c) => ({ user: { id: userId }, book: c.event?.book ?? null })),
+  );
+  return cheers.map((c, i) => (c.event && own[i].book ? { ...c, event: { ...c.event, book: own[i].book } } : c));
 }
 
 /** Takes the cheers line off Home (on every device) and marks your cheer notifications read. */
