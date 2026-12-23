@@ -196,32 +196,34 @@ struct BuddyStandingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(FriendNoteCopy.standings(read)) { member in
                 HStack(spacing: 12) {
-                    HStack(spacing: 12) {
-                        AvatarImage(url: member.avatarUrl, name: member.displayName).frame(width: 32, height: 32)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(member.id == me ? "You" : member.displayName)
-                                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                                    .lineLimit(1)
-                                if member.joined, let role = FriendNoteCopy.roleLabel(member.role) {
-                                    Text(role).font(.caption).foregroundStyle(Theme.inkFaint)
+                    PersonLink(username: member.username, reach: 5) {
+                        HStack(spacing: 12) {
+                            AvatarImage(url: member.avatarUrl, name: member.displayName).frame(width: 32, height: 32)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(member.id == me ? "You" : member.displayName)
+                                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                        .lineLimit(1)
+                                    if member.joined, let role = FriendNoteCopy.roleLabel(member.role) {
+                                        Text(role).font(.caption).foregroundStyle(Theme.inkFaint)
+                                    }
+                                    Spacer(minLength: 8)
+                                    Text(FriendNoteCopy.standing(member))
+                                        .font(.subheadline.monospacedDigit()).foregroundStyle(Theme.inkMuted)
                                 }
-                                Spacer(minLength: 8)
-                                Text(FriendNoteCopy.standing(member))
-                                    .font(.subheadline.monospacedDigit()).foregroundStyle(Theme.inkMuted)
-                            }
-                            if member.joined, let percent = member.percent {
-                                ProgressView(value: min(100, max(0, percent)), total: 100).tint(PageAccentStyle())
-                                    .accessibilityHidden(true)
-                            }
-                            if member.rated, member.rating == nil {
-                                Text("Their rating shows when you finish.")
-                                    .font(.caption).foregroundStyle(Theme.inkFaint)
+                                if member.joined, let percent = member.percent {
+                                    ProgressView(value: min(100, max(0, percent)), total: 100).tint(PageAccentStyle())
+                                        .accessibilityHidden(true)
+                                }
+                                if member.rated, member.rating == nil {
+                                    Text("Their rating shows when you finish.")
+                                        .font(.caption).foregroundStyle(Theme.inkFaint)
+                                }
                             }
                         }
+                        .accessibilityElement(children: .combine)
                     }
-                    .accessibilityElement(children: .combine)
                     if read.isHost, member.id != me, member.role != "host", let setCohost, let remove {
                         Menu {
                             if member.joined {
@@ -328,8 +330,11 @@ struct ShareWithFriendsSheet: View {
     var buddies: [Person]?
     /// Called after anything was sent, so the page behind can reload.
     var onSent: () async -> Void = {}
+    /// A buddy read was started: the sheet has closed, open it.
+    var onStarted: (UUID) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(DeepLinks.self) private var links
     @State private var mode: Mode = .recommend
     @State private var friends: [Person]?
     @State private var chosen: Set<UUID> = []
@@ -353,9 +358,14 @@ struct ShareWithFriendsSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     if let friends {
                         if friends.isEmpty {
-                            Text("Add a friend first, then you can recommend books, leave each other notes and read together. Find friends in Social.")
+                            Text("Add a friend first, then you can recommend books, leave each other notes and read together.")
                                 .font(.subheadline).foregroundStyle(Theme.inkMuted)
                                 .fixedSize(horizontal: false, vertical: true)
+                            Button("Find friends") {
+                                dismiss()
+                                links.pending = .findFriends
+                            }
+                            .buttonStyle(.pill)
                         } else {
                             form(friends)
                         }
@@ -474,13 +484,14 @@ struct ShareWithFriendsSheet: View {
         Task {
             await perform($error) {
                 if mode == .buddy {
-                    _ = try await api.startBuddyRead(
+                    let id = try await api.startBuddyRead(
                         bookId: bookId, friends: ids,
                         startsOn: withDates ? BuddySchedule.localToday(startsOn) : nil,
                         endsOn: withDates ? BuddySchedule.localToday(endsOn) : nil
                     )
                     await onSent()
                     dismiss()
+                    onStarted(id)
                 } else {
                     let kind: FriendNote.Kind = mode == .spot ? .spot : .recommend
                     let result = try await api.sendFriendNotes(bookId: bookId, to: ids, kind: kind, percent: percent, body: note)
@@ -512,6 +523,8 @@ struct BookFriendsRow: View {
     @State private var notes: BookFriendNotes?
     @State private var me: UUID?
     @State private var sharing = false
+    /// The buddy read just started from here.
+    @State private var started: BuddyReadRoute?
     @State private var reporting: FriendNote?
     @State private var error: String?
 
@@ -546,8 +559,11 @@ struct BookFriendsRow: View {
         .id("friends")
         .task(id: LoadKey(bookId: bookId, version: version)) { await load() }
         .sheet(isPresented: $sharing) {
-            ShareWithFriendsSheet(api: api, bookId: bookId, title: title, startPercent: startPercent) { await load() }
+            ShareWithFriendsSheet(api: api, bookId: bookId, title: title, startPercent: startPercent) {
+                await load()
+            } onStarted: { started = BuddyReadRoute(id: $0) }
         }
+        .navigationDestination(item: $started) { BuddyReadView(api: api, id: $0.id) }
         .sheet(item: $reporting) { note in
             ReportSheet(api: api, subject: .friendNote, subjectId: note.id, title: "Report note")
         }
@@ -689,7 +705,9 @@ struct BuddyReadView: View {
     let api: AuroraAPI
     let id: UUID
     @Environment(\.dismiss) private var dismiss
+    @Environment(ShelfModel.self) private var shelf
     @State private var read: BuddyRead?
+    @State private var logging: ShelfEntry?
     @State private var notes = BookFriendNotes()
     @State private var friends: [Person] = []
     @State private var me: UUID?
@@ -719,11 +737,7 @@ struct BuddyReadView: View {
                             setCohost: { member, on in change { try await api.setBuddyCohost(id: id, userId: member.id, cohost: on) } },
                             remove: { removing = $0 }
                         )
-                        if read.joined, read.members.first(where: { $0.id == me })?.percent == nil {
-                            Text("Add the book to your library and log your reading to show up here.")
-                                .font(.caption).foregroundStyle(Theme.inkFaint)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                        if read.joined { logRow(read) }
                     }
                     if read.joined {
                         notesCard(read)
@@ -763,6 +777,12 @@ struct BuddyReadView: View {
         .sheet(item: $reporting) { note in
             ReportSheet(api: api, subject: .friendNote, subjectId: note.id, title: "Report note")
         }
+        .sheet(item: $logging) { entry in
+            LogProgressSheet(api: api, entry: entry, via: .other) {
+                await shelf.refresh()
+                await load()
+            }
+        }
         .sheet(isPresented: $editingSchedule) {
             if let read {
                 BuddyScheduleSheet(api: api, read: read) { await load() }
@@ -793,16 +813,35 @@ struct BuddyReadView: View {
         .errorAlert($error)
     }
 
+    /// Log from here, or put the book in your library first.
+    @ViewBuilder
+    private func logRow(_ read: BuddyRead) -> some View {
+        if let mine = shelf.entry(bookId: read.book.id) {
+            Button("Log progress") { logging = mine }.buttonStyle(.smallPill)
+        } else {
+            Text("Add the book to your library and log your reading to show up here.")
+                .font(.caption).foregroundStyle(Theme.inkFaint)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Start reading") {
+                change {
+                    _ = try await api.shelve(bookId: read.book.id, via: .other)
+                    await shelf.refresh()
+                }
+            }
+            .buttonStyle(.smallPill)
+        }
+    }
+
     private func header(_ read: BuddyRead) -> some View {
         HStack(spacing: 16) {
-            NavigationLink(value: BookRoute(bookId: read.book.id)) {
+            BookPageLink(bookId: read.book.id) {
                 BookCoverView(title: read.book.title, author: read.book.authors.first, url: read.book.coverUrl.flatMap(URL.init(string:)), width: 76)
             }
-            .buttonStyle(.plain)
+            // The title beside it says the book and opens the same page.
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text("BUDDY READ").font(.caption.weight(.semibold)).kerning(2).foregroundStyle(Theme.inkFaint)
-                Text(read.book.title).font(Theme.display(24)).foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+                BookTitleLink(bookId: read.book.id, title: read.book.title, size: 24)
                 Text(FriendNoteCopy.buddySummary(read, viewerId: me)).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 if let dates = BuddySchedule.datesLine(startsOn: read.startsOn, endsOn: read.endsOn) {
                     Text(dates).font(.subheadline).foregroundStyle(Theme.inkMuted)
@@ -810,7 +849,6 @@ struct BuddyReadView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .accessibilityElement(children: .combine)
     }
 
     private func invitation(_ read: BuddyRead) -> some View {

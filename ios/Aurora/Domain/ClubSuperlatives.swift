@@ -62,11 +62,6 @@ struct ClubSuperlatives: Equatable {
         return "No titles yet. They show up as the club talks, meets and reads."
     }
 
-    /// "Ana", or "Ana and Ben" for a shared title.
-    static func names(_ names: [String]) -> String {
-        names.count > 1 ? "\(names[0]) and \(names[1])" : (names.first ?? "")
-    }
-
     /// The titles in the app's own order, one per key, without anything this app doesn't know.
     static func tidy(_ titles: [Title]) -> [Title] {
         var seen = Set<Key>()

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Chevron } from "@/components/ui/menu-icons";
 import { BookCoverLink, BookTitleLink } from "@/components/book-links";
 import { ClubQuestBars } from "@/components/league";
+import { PersonLink } from "@/components/person-link";
 import { RaceLine, type RacePerson } from "@/components/race-line";
 import { SharePictureButton } from "@/components/share-picture";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
@@ -188,7 +189,9 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                         .sort((a, b) => b.progress_percent - a.progress_percent)
                         .map((p) => (
                           <li key={p.user_id} className="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-sm">
-                            <span className="truncate">{memberName(p.user_id)}</span>
+                            <PersonLink username={people.get(p.user_id)?.username} className="tap-target truncate">
+                              {memberName(p.user_id)}
+                            </PersonLink>
                             <ProgressBar value={p.progress_percent} label={`${memberName(p.user_id)}'s progress`} />
                             <span className="flex flex-col items-end text-right text-xs text-ink-faint">
                               <span>{describeProgress(p.format, p.progress_percent)}</span>

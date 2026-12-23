@@ -1,10 +1,10 @@
+import { Fragment } from "react";
 import Link from "next/link";
-import { Avatar } from "@/components/ui/avatar";
+import { PersonLink, PersonPhotoLink } from "@/components/person-link";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   SUPERLATIVE_DAYS,
   SUPERLATIVE_TITLES,
-  holderNames,
   superlativeReason,
   superlativesNote,
   type ClubSuperlatives,
@@ -12,6 +12,7 @@ import {
 
 export interface SuperlativePerson {
   id: string;
+  username: string;
   display_name: string;
   avatar_url: string | null;
 }
@@ -59,17 +60,25 @@ export function ClubSuperlativesCard({
         ) : (
           <ul className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             {titles.map(({ title, holders }) => {
-              const names = holderNames(holders.map((p) => (p.id === viewerId ? "You" : p.display_name)));
               return (
                 <li key={title.key} className="flex items-center gap-3">
                   <span aria-hidden className="flex shrink-0 -space-x-2">
                     {holders.map((p) => (
-                      <Avatar key={p.id} name={p.display_name} src={p.avatar_url} size="md" className="ring-2 ring-bg" />
+                      <PersonPhotoLink key={p.id} person={p} name={p.display_name} size="md" ring />
                     ))}
                   </span>
                   <span className="flex min-w-0 flex-col">
                     <span className="font-display text-base font-semibold tracking-tight text-ink">{SUPERLATIVE_TITLES[title.key]}</span>
-                    <span className="text-sm text-ink">{names}</span>
+                    <span className="text-sm text-ink">
+                      {holders.map((p, i) => (
+                        <Fragment key={p.id}>
+                          {i > 0 && " and "}
+                          <PersonLink username={p.username} className="tap-target">
+                            {p.id === viewerId ? "You" : p.display_name}
+                          </PersonLink>
+                        </Fragment>
+                      ))}
+                    </span>
                     <span className="text-xs text-ink-muted">{superlativeReason(title)}</span>
                   </span>
                 </li>

@@ -215,7 +215,7 @@ export default async function HomePage() {
           </div>
           {almost?.next && profile && (
             <Link
-              href={`/people/${profile.username}`}
+              href={`/people/${profile.username}#achievements`}
               className="-mx-2 flex items-center gap-3 rounded-xl border-t border-line px-2 pt-5 hover:bg-surface-sunken"
             >
               <AchievementStamp glyph={almost.glyph} tone="locked" size={40} />

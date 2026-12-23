@@ -36,7 +36,7 @@ struct SocialView: View {
                                settings: { showsSettings = true })
             }
             .socialDestinations(api: api)
-            .notificationsDestination(path: $path)
+            .notificationsDestination(path: $path, onSocial: true)
             // A duel notification or a "What's new" button: open the league page, which
             // lives under Friends. A cheer: scroll Friends to the cheers.
             .onChange(of: links.pending, initial: true) { _, route in
@@ -51,6 +51,16 @@ struct SocialView: View {
                     section = .friends
                     path = NavigationPath()
                     friends.showCheers += 1
+                case .findFriends:
+                    // "Add a friend": Friends, with the list where you search for people open.
+                    links.pending = nil
+                    section = .friends
+                    path = NavigationPath()
+                    Task {
+                        // The sheet this came from has to finish sliding away before another can open.
+                        try? await Task.sleep(for: .milliseconds(450))
+                        friends.showsPeople = true
+                    }
                 default:
                     break
                 }

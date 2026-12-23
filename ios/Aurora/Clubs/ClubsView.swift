@@ -117,7 +117,7 @@ struct ClubsView: View {
             case .club(let clubRoute):
                 // A notification or link to a club screen.
                 links.pending = nil
-                path = NavigationPath([clubRoute])
+                path = NavigationPath(clubRoute.withClubBehind)
             default:
                 break
             }

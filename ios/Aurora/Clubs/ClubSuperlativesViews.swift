@@ -34,13 +34,14 @@ struct ClubSuperlativesView: View {
     }
 
     private func titleRow(_ title: ClubSuperlatives.Title, _ holders: [ClubMember]) -> some View {
-        let names = ClubSuperlatives.names(holders.map { $0.userId == me ? "You" : $0.name })
         let photos = HStack(spacing: -10) {
             ForEach(holders) { m in
-                AvatarImage(url: m.profile?.avatarUrl, name: m.name)
-                    .frame(width: 36, height: 36)
-                    // A ring only where two photos overlap, so one doesn't run into the other.
-                    .overlay(Circle().stroke(Theme.bg, lineWidth: holders.count > 1 ? 2 : 0))
+                PersonLink(username: m.profile?.username, reach: 4) {
+                    AvatarImage(url: m.profile?.avatarUrl, name: m.name)
+                        .frame(width: 36, height: 36)
+                        // A ring only where two photos overlap, so one doesn't run into the other.
+                        .overlay(Circle().stroke(Theme.bg, lineWidth: holders.count > 1 ? 2 : 0))
+                }
             }
         }
         .accessibilityHidden(true)
@@ -50,7 +51,12 @@ struct ClubSuperlativesView: View {
             Text(title.key.title)
                 .font(Theme.display(17, design: AppThemeStore.shared.headingDesign, upTo: .accessibilityExtraLarge))
                 .foregroundStyle(Theme.ink)
-            Text(names).font(.subheadline).foregroundStyle(Theme.ink)
+            // "Ana and Ben", each name its own link; one under the other when they don't fit.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) { names(holders) }
+                VStack(alignment: .leading, spacing: 1) { names(holders) }
+            }
+            .font(.subheadline).foregroundStyle(Theme.ink)
             Text(title.reason).font(.caption).foregroundStyle(Theme.inkMuted)
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
@@ -72,7 +78,16 @@ struct ClubSuperlativesView: View {
                 }
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func names(_ holders: [ClubMember]) -> some View {
+        ForEach(Array(holders.enumerated()), id: \.element.id) { i, m in
+            PersonLink(username: m.profile?.username) {
+                Text((i > 0 ? "and " : "") + (m.userId == me ? "You" : m.name)).multilineTextAlignment(.leading)
+            }
+            .accessibilityLabel(m.userId == me ? "You" : m.name)
+        }
     }
 
     /// Two 36 pt photos overlapping by 10.

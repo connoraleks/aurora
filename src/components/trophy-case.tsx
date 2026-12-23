@@ -51,7 +51,8 @@ export function TrophyCase({
   }
 
   return (
-    <section aria-labelledby="achievements-title">
+    // id="achievements": Home's "Almost there" lands here.
+    <section id="achievements" aria-labelledby="achievements-title" className="scroll-mt-24">
       <Card>
         <CardBody className="flex flex-col gap-5">
           <div className="flex items-baseline justify-between gap-3">

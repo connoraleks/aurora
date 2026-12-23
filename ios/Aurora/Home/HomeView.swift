@@ -727,7 +727,7 @@ struct HomeView: View {
         if let stats = shelf.stats {
             ThisWeekCard(stats: stats, showsLink: true, almost: almost, username: shelf.username, fillsHeight: fillsHeight)
         } else if let almost, almost.next != nil, let username = shelf.username {
-            NavigationLink(value: PersonRoute(username: username)) {
+            NavigationLink(value: PersonRoute(username: username, section: .achievements)) {
                 AlmostThereCard(entry: almost).glassPanel(padding: 16)
             }
             .buttonStyle(.plain)
@@ -840,14 +840,15 @@ struct HomeView: View {
 
     private func go(to destination: AppNotification.Destination) {
         switch destination {
-        // Club screens open under the Social tab, so the tab bar shows where you are.
-        case .club(let route): links.pending = .club(route)
+        // On this stack, over the list or Home, so Back returns to where you tapped.
+        case .club(let route): path.append(route)
+        case .buddyRead(let id): path.append(BuddyReadRoute(id: id))
         case .person(let username): path.append(PersonRoute(username: username))
         case .book(let bookId):
             if let entry = shelf.entry(bookId: bookId) { path.append(entry) } else { path.append(BookRoute(bookId: bookId)) }
         case .friends: links.pending = .friends
         case .cheers: links.pending = .cheers
-        case .league: links.pending = .league
+        case .league: path.append(LeagueRoute())
         case .clubs: links.pending = .clubs
         case .list: path.append(HomeRoute.notifications)
         case .web(let webPath): openURL(AppConfig.webURL.appending(path: webPath))
@@ -950,7 +951,7 @@ struct GettingStartedCard: View {
                     .padding(.leading, 36)
                 }
                 step("Join or start a club", detail: "Got an invite code? Use Join with a code.", done: hasClub, action: "Clubs") { links.pending = .clubs }
-                step("Add a friend", detail: "Friends see what you're reading and can cheer you on.", done: hasFriend, action: "Find") { links.pending = .friends }
+                step("Add a friend", detail: "Friends see what you're reading and can cheer you on.", done: hasFriend, action: "Find") { links.pending = .findFriends }
             }
             .glassPanel()
         }
@@ -1328,8 +1329,8 @@ enum HomeLayout {
 }
 
 /// This week's bars plus the yearly goal, like the website's Home card. On Home the card
-/// opens the full stats page, and "Almost there" sits at its foot as a second link (to your
-/// profile), as on the website.
+/// opens the full stats page, and "Almost there" sits at its foot as a second link (to
+/// your achievements), as on the website.
 struct ThisWeekCard: View {
     let stats: ReadingStats
     var showsLink = false
@@ -1349,7 +1350,7 @@ struct ThisWeekCard: View {
             if let almost, almost.next != nil, let username {
                 if fillsHeight { Spacer(minLength: 0) }
                 Divider().overlay(Theme.line)
-                NavigationLink(value: PersonRoute(username: username)) { AlmostThereCard(entry: almost) }
+                NavigationLink(value: PersonRoute(username: username, section: .achievements)) { AlmostThereCard(entry: almost) }
                     .buttonStyle(.plain)
             }
         }

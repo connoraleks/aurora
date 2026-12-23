@@ -174,34 +174,39 @@ struct BookPageHero: View {
         }
     }
 
-    private var chipLabels: [String] {
-        var labels: [String] = []
-        if let kindLabel { labels.append(kindLabel) }
-        if let genres = model.details?.genres {
-            labels.append(contentsOf: genres.prefix(3).map(\.label))
-        }
-        return labels
-    }
-
     @ViewBuilder
     private var chips: some View {
-        let labels = chipLabels
-        if !labels.isEmpty {
+        let genres = Array((model.details?.genres ?? []).prefix(3))
+        if kindLabel != nil || !genres.isEmpty {
             FlowLayout(spacing: 6) {
-                ForEach(labels, id: \.self) { label in
-                    Text(label)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Theme.surface))
-                        .overlay(Capsule().stroke(Theme.line))
+                if let kindLabel { chip(kindLabel) }
+                // Each genre opens Discover on it, as on the website.
+                ForEach(genres, id: \.slug) { genre in
+                    NavigationLink(value: GenreRoute(slug: genre.slug)) {
+                        chip(genre.label)
+                            .padding(.vertical, 9)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    // A taller tap area that takes up the room of the chip it is drawn as.
+                    .padding(.vertical, -9)
+                    .accessibilityHint("Finds more books in this genre")
                 }
             }
             // Labels, not reading text: they stop growing at the first accessibility size.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(.bottom, 2)
         }
+    }
+
+    private func chip(_ label: String) -> some View {
+        Text(label)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(Theme.surface))
+            .overlay(Capsule().stroke(Theme.line))
     }
 
     /// "1895 · 118 pages · 19 chapters · 3h 31m audio"

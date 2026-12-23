@@ -141,7 +141,7 @@ export function ShareWithFriends({
     return (
       <p className="glass rounded-2xl p-5 text-sm text-ink-muted">
         Add a friend first, then you can recommend books, leave each other notes and read together.{" "}
-        <Link href="/friends" className="font-medium text-ink underline-offset-2 hover:underline">
+        <Link href="/friends/people" className="font-medium text-ink underline-offset-2 hover:underline">
           Find friends
         </Link>
       </p>
@@ -473,7 +473,9 @@ export function BuddyStandings({ read, viewerId }: { read: BuddyRead; viewerId: 
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex items-baseline justify-between gap-2 text-sm">
                   <span className="flex min-w-0 items-baseline gap-2">
-                    <span className="truncate font-medium text-ink">{mine ? "You" : m.display_name}</span>
+                    <Link href={`/people/${m.username}`} className="truncate font-medium text-ink hover:text-accent">
+                      {mine ? "You" : m.display_name}
+                    </Link>
                     {roleLabel && m.status === "joined" && <span className="shrink-0 text-xs text-ink-faint">{roleLabel}</span>}
                   </span>
                   <span className="shrink-0 text-ink-muted tabular-nums">{standing(m)}</span>

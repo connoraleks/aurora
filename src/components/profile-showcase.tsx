@@ -3,13 +3,26 @@ import { PageHeading } from "@/components/profile-space";
 import { ReportButton } from "@/components/report-button";
 import { Stars } from "@/components/star-rating";
 import { BookCover } from "@/components/ui/book-cover";
+import { authorHref } from "@/domain/author-search";
 import { displayText } from "@/domain/moderation";
 import { promptLabel, reviewExcerpt, type Favorites, type FeaturedReview, type FeaturedShelf, type PromptAnswer } from "@/domain/profile-showcase";
 
 const eyebrow = "text-page-accent text-xs font-semibold uppercase tracking-wider";
+const chip = "inline-flex rounded-full border border-line px-3 py-1 text-sm text-ink";
 const change = "tap-target text-sm font-medium text-ink underline-offset-2 hover:underline";
 
-function Chips({ label, names, filterProfanity }: { label: string; names: string[]; filterProfanity: boolean }) {
+/** `href` makes each chip a link: an author's name opens that author's page. */
+function Chips({
+  label,
+  names,
+  filterProfanity,
+  href,
+}: {
+  label: string;
+  names: string[];
+  filterProfanity: boolean;
+  href?: (name: string) => string;
+}) {
   if (names.length === 0) return null;
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:gap-4">
@@ -17,8 +30,14 @@ function Chips({ label, names, filterProfanity }: { label: string; names: string
       <dd>
         <ul className="flex flex-wrap gap-2">
           {names.map((name) => (
-            <li key={name} className="rounded-full border border-line px-3 py-1 text-sm text-ink">
-              {displayText(name, filterProfanity)}
+            <li key={name}>
+              {href ? (
+                <Link href={href(name)} className={`${chip} tap-target hover:border-line-strong`}>
+                  {displayText(name, filterProfanity)}
+                </Link>
+              ) : (
+                <span className={chip}>{displayText(name, filterProfanity)}</span>
+              )}
             </li>
           ))}
         </ul>
@@ -55,7 +74,7 @@ export function FavoritesPanel({
       </div>
       {any ? (
         <dl className="flex flex-col gap-3">
-          <Chips label="Authors" names={favorites.authors} filterProfanity={filterProfanity} />
+          <Chips label="Authors" names={favorites.authors} filterProfanity={filterProfanity} href={authorHref} />
           <Chips label="Series" names={favorites.series} filterProfanity={filterProfanity} />
           <Chips label="Genres" names={genres} filterProfanity={filterProfanity} />
         </dl>

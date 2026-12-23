@@ -5,6 +5,8 @@ import SwiftUI
 struct PersonView: View {
     let api: AuroraAPI
     let username: String
+    /// Where to land once the page has loaded (Home's "Almost there" goes to the achievements).
+    var opensAt: PersonRoute.Section? = nil
     /// Debug layout harness only: show this page instead of loading one.
     var preview: PersonPage? = nil
     /// Debug layout harness only: the status, theme and showcase that go with `preview`.
@@ -55,6 +57,9 @@ struct PersonView: View {
     /// Bumped by a featured shelf's "See all": scrolls to the bookcase, which then shows that shelf.
     @State private var scrollToBookcase = 0
     private static let bookcaseAnchor = "profile-bookcase"
+    private static let achievementsAnchor = "profile-achievements"
+    /// `opensAt` has been followed; a reload doesn't jump there again.
+    @State private var landed = false
 
     var body: some View {
         screenBody
@@ -84,6 +89,14 @@ struct PersonView: View {
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                 }
+            }
+            .task(id: opensAt == .achievements && page != nil && !achievements.isEmpty) {
+                guard opensAt == .achievements, page != nil, !achievements.isEmpty, !landed else { return }
+                // Let the page lay out first, or the section isn't there to scroll to yet.
+                try? await Task.sleep(for: .milliseconds(150))
+                guard !Task.isCancelled else { return }
+                landed = true
+                withAnimation { proxy.scrollTo(Self.achievementsAnchor, anchor: .top) }
             }
             .onChange(of: scrollToBookcase) {
                 withAnimation { proxy.scrollTo(Self.bookcaseAnchor, anchor: .top) }
@@ -330,6 +343,7 @@ struct PersonView: View {
                 TrophyCaseView(api: api, entries: achievements, isMe: page.isMe, firstName: firstName) {
                     await loadAchievements(page.person.id)
                 }
+                .id(Self.achievementsAnchor)
             }
         case .review:
             if let review = space.featuredReview {

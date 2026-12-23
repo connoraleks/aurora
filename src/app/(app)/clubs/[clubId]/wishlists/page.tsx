@@ -1,8 +1,10 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { BookCoverLink } from "@/components/book-links";
+import { PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -82,7 +84,15 @@ export default async function WishlistsPage({ params }: PageProps<"/clubs/[clubI
                           ))}
                         </span>
                         <span className="text-xs text-ink-faint">
-                          {o.wanted_count} of {sharers.length} · {o.wanted_by.map(nameOf).join(", ")}
+                          {o.wanted_count} of {sharers.length} ·{" "}
+                          {o.wanted_by.map((id, j) => (
+                            <Fragment key={id}>
+                              {j > 0 && ", "}
+                              <PersonLink username={member(id)?.profile?.username} className="tap-target">
+                                {nameOf(id)}
+                              </PersonLink>
+                            </Fragment>
+                          ))}
                         </span>
                       </span>
                     </span>
@@ -149,8 +159,10 @@ export default async function WishlistsPage({ params }: PageProps<"/clubs/[clubI
                 <ul className="flex flex-col gap-3">
                   {sharers.map((s) => (
                     <li key={s.user_id} className="flex items-center gap-3">
-                      <Avatar name={nameOf(s.user_id)} src={member(s.user_id)?.profile?.avatar_url} size="sm" />
-                      <span className="truncate text-sm font-medium">{nameOf(s.user_id)}</span>
+                      <PersonLink username={member(s.user_id)?.profile?.username} className="flex min-w-0 items-center gap-3">
+                        <Avatar name={nameOf(s.user_id)} src={member(s.user_id)?.profile?.avatar_url} size="sm" />
+                        <span className="truncate text-sm font-medium">{nameOf(s.user_id)}</span>
+                      </PersonLink>
                     </li>
                   ))}
                 </ul>

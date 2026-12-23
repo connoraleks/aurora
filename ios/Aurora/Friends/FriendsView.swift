@@ -457,24 +457,47 @@ enum FeedEntry: Identifiable {
     }
 }
 
-/// "Sam saved 2 quotes from Dune" with the cover and when. Opens the book, where the quotes are.
+/// A line of the timeline in two parts, each its own link: who (their profile), and what they
+/// did with which book (its page). The website puts both links in one sentence; a phone needs
+/// them far enough apart to hit.
+struct FeedLine: View {
+    let user: Person
+    let bookId: UUID
+    let words: Text
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            PersonLink(username: user.username) {
+                Text(user.displayName).fontWeight(.semibold).foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    // Room to tap that reaches into the gap above the row.
+                    .padding(.top, 14)
+                    .padding(.trailing, 24)
+            }
+            .padding(.top, -14)
+            BookPageLink(bookId: bookId) {
+                words
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .font(.subheadline)
+    }
+}
+
+/// "Sam saved 2 quotes from Dune" with the cover and when. The cover and title open the book,
+/// where the quotes are; the name opens their profile.
 struct QuoteActivityRow: View {
     let item: QuoteFeedItem
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            BookCoverView(title: item.book.title, author: item.book.authors.first, url: item.book.coverURL, width: 34)
+            BookCoverLink(bookId: item.book.id, book: item.book, width: 34)
             VStack(alignment: .leading, spacing: 8) {
-                NavigationLink(value: BookRoute(bookId: item.book.id)) {
-                    (Text(item.user.displayName).fontWeight(.semibold).foregroundColor(Theme.ink)
-                        + Text(" \(FriendFeed.quoteVerb(item.count)) ").foregroundColor(Theme.inkMuted)
-                        + Text(item.book.title).fontWeight(.semibold).foregroundColor(Theme.ink))
-                        .font(.subheadline)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.plain)
+                FeedLine(user: item.user, bookId: item.book.id,
+                         words: Text("\(FriendFeed.quoteVerb(item.count)) ").foregroundColor(Theme.inkMuted)
+                             + Text(item.book.title).fontWeight(.semibold).foregroundColor(Theme.ink))
                 // At accessibility sizes the time goes under the words instead of taking a column.
                 if typeSize.isAccessibilitySize {
                     Text(Timestamp.short(item.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
@@ -488,7 +511,8 @@ struct QuoteActivityRow: View {
     }
 }
 
-/// "Sam is 40% through Piranesi" with the cover and when, and cheers underneath.
+/// "Sam is 40% through Piranesi" with the cover and when, and cheers underneath. The cover and
+/// title open the book, the name their profile, as on the website.
 struct ActivityRow<Below: View>: View {
     let user: Person
     let book: BookSummary
@@ -502,19 +526,13 @@ struct ActivityRow<Below: View>: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 34)
+            BookCoverLink(bookId: book.id, book: book, width: 34)
             VStack(alignment: .leading, spacing: 8) {
-                NavigationLink(value: PersonRoute(username: user.username)) {
-                    (Text(user.displayName).fontWeight(.semibold).foregroundColor(Theme.ink)
-                        + Text(percent >= 100 ? " finished " : " is \(Int(percent.rounded(.down)))% through ").foregroundColor(Theme.inkMuted)
-                        + Text(book.title).fontWeight(.semibold).foregroundColor(Theme.ink)
-                        + Text(percent >= 100 ? " 🎉" : "")
-                        + Text(gain.map { "  \($0)" } ?? "").font(.caption.weight(.medium)).foregroundColor(Theme.inkFaint))
-                        .font(.subheadline)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.plain)
+                FeedLine(user: user, bookId: book.id,
+                         words: Text(percent >= 100 ? "finished " : "is \(Int(percent.rounded(.down)))% through ").foregroundColor(Theme.inkMuted)
+                             + Text(book.title).fontWeight(.semibold).foregroundColor(Theme.ink)
+                             + Text(percent >= 100 ? " 🎉" : "")
+                             + Text(gain.map { "  \($0)" } ?? "").font(.caption.weight(.medium)).foregroundColor(Theme.inkFaint))
                 if typeSize.isAccessibilitySize {
                     Text(Timestamp.short(createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
                 }
@@ -539,13 +557,16 @@ extension View {
     /// Lets any navigation stack push profiles and club screens.
     func socialDestinations(api: AuroraAPI) -> some View {
         navigationDestination(for: PersonRoute.self) { route in
-            PersonView(api: api, username: route.username)
+            PersonView(api: api, username: route.username, opensAt: route.section)
         }
         .navigationDestination(for: BookRoute.self) { route in
             BookRouteView(api: api, bookId: route.bookId)
         }
         .navigationDestination(for: AuthorRoute.self) { route in
             AuthorView(api: api, route: route)
+        }
+        .navigationDestination(for: GenreRoute.self) { route in
+            GenreDiscoverView(api: api, genre: route.slug)
         }
         .navigationDestination(for: BuddyReadRoute.self) { route in
             BuddyReadView(api: api, id: route.id)

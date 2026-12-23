@@ -191,9 +191,11 @@ struct WishlistOverlapView: View {
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(sharers, id: \.userId) { s in
-                        HStack(spacing: 10) {
-                            MiniAvatar(url: avatar(of: s.userId), name: name(of: s.userId), size: 28)
-                            Text(name(of: s.userId)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
+                        PersonLink(username: club?.members.first { $0.userId == s.userId }?.profile?.username, reach: 5) {
+                            HStack(spacing: 10) {
+                                MiniAvatar(url: avatar(of: s.userId), name: name(of: s.userId), size: 28)
+                                Text(name(of: s.userId)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
+                            }
                         }
                     }
                 }

@@ -87,6 +87,16 @@ enum ShowcaseDriver {
             return [.wait(2), .tap("Next meeting…"), .wait(2.5)]
         case "club-meeting-book":
             return [.wait(2), .tap("Next meeting…"), .wait(2), .tap("Discussing…"), .wait(2.5)]
+        // Ways out of a meeting: its book's discussion, a guest's profile, and the club's name.
+        case "club-meeting-discussion":
+            return [.wait(2), .tap("Next meeting…"), .wait(2), .tap("Discussion"), .wait(2.5)]
+        case "club-meeting-guest":
+            return [.wait(2), .tap("Next meeting…"), .wait(2), .tap("Leo Martins"), .wait(2.5)]
+        case "club-members":
+            return [.wait(2), .tap("Club ·…"), .wait(2.5)]
+        // A genre on the book page, opening Discover on it.
+        case "book-genre":
+            return [.wait(2.5), .tap("Fantasy"), .wait(3)]
         case "discussion-more":
             return [.wait(2), .scroll(650, 0.6)]
         // The book page, further down: the cards under the header, and the bottom of the page.

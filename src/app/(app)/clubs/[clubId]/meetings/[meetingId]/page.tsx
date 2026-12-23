@@ -1,7 +1,9 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalTime } from "@/components/local-time";
+import { PersonLink } from "@/components/person-link";
 import { ReportButton } from "@/components/report-button";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonClasses, ButtonLink } from "@/components/ui/button";
@@ -70,12 +72,17 @@ export default async function MeetingPage({ params }: PageProps<"/clubs/[clubId]
               </a>
             )}
             {meeting.club_book && (
-              <p className="text-sm text-ink-muted">
-                Discussing{" "}
-                <Link href={`/books/${meeting.club_book.book.id}`} className="font-medium text-ink hover:text-accent">
-                  {meeting.club_book.book.title}
-                </Link>
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <p className="text-sm text-ink-muted">
+                  Discussing{" "}
+                  <Link href={`/books/${meeting.club_book.book.id}`} className="font-medium text-ink hover:text-accent">
+                    {meeting.club_book.book.title}
+                  </Link>
+                </p>
+                <ButtonLink href={`/clubs/${club.id}/books/${meeting.club_book_id}`} variant="secondary" size="sm">
+                  Discussion
+                </ButtonLink>
+              </div>
             )}
             {meeting.notes && <p className="whitespace-pre-line text-ink-muted">{meeting.notes}</p>}
 
@@ -114,9 +121,11 @@ export default async function MeetingPage({ params }: PageProps<"/clubs/[clubId]
                   </h3>
                   <ul className="flex flex-col gap-2">
                     {people.map((r) => (
-                      <li key={r.user_id} className="flex items-center gap-2 text-sm">
-                        <Avatar name={r.profile?.display_name ?? "Member"} src={r.profile?.avatar_url} size="sm" />
-                        {r.profile?.display_name ?? "Member"}
+                      <li key={r.user_id} className="text-sm">
+                        <PersonLink username={r.profile?.username} className="inline-flex max-w-full items-center gap-2">
+                          <Avatar name={r.profile?.display_name ?? "Member"} src={r.profile?.avatar_url} size="sm" />
+                          <span className="truncate">{r.profile?.display_name ?? "Member"}</span>
+                        </PersonLink>
                       </li>
                     ))}
                   </ul>
@@ -125,7 +134,15 @@ export default async function MeetingPage({ params }: PageProps<"/clubs/[clubId]
             })}
             {unanswered.length > 0 && (
               <p className="text-sm text-ink-faint">
-                No answer yet: {unanswered.map((m) => m.profile?.display_name ?? "Member").join(", ")}
+                No answer yet:{" "}
+                {unanswered.map((m, i) => (
+                  <Fragment key={m.user_id}>
+                    {i > 0 && ", "}
+                    <PersonLink username={m.profile?.username} className="tap-target">
+                      {m.profile?.display_name ?? "Member"}
+                    </PersonLink>
+                  </Fragment>
+                ))}
               </p>
             )}
           </CardBody>

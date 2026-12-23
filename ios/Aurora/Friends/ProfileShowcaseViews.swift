@@ -166,7 +166,7 @@ struct FavoritesPanelView: View {
                     }
                 }
                 if hasAny {
-                    group("Authors", favorites.authors)
+                    authors
                     group("Series", favorites.series)
                     group("Genres", genres)
                 } else {
@@ -176,6 +176,30 @@ struct FavoritesPanelView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassPanel()
+        }
+    }
+
+    /// Each opens the author's page, as on the website.
+    @ViewBuilder
+    private var authors: some View {
+        if !favorites.authors.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Eyebrow(text: "Authors", theme: theme)
+                ChipRows {
+                    ForEach(favorites.authors, id: \.self) { name in
+                        NavigationLink(value: AuthorRoute(name: name)) {
+                            Chip(text: DiscussionCopy.display(name, filter: filterProfanity))
+                                .padding(.vertical, 4)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        // A taller tap area that takes up the room of the chip it is drawn as.
+                        .padding(.vertical, -4)
+                        .accessibilityHint("Opens this author's books")
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

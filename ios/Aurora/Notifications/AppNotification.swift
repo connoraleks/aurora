@@ -6,6 +6,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
     let id: UUID
     let kind: String
     let clubId: UUID?
+    /// What it's about: for a buddy read's kinds, the buddy read.
+    var subjectId: UUID?
     let data: Payload
     let createdAt: String
     let updatedAt: String
@@ -84,6 +86,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey {
         case id, kind, data
         case clubId = "club_id"
+        case subjectId = "subject_id"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
         case readAt = "read_at"
@@ -252,9 +255,11 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return d.username.map { .person($0) } ?? .friends
         case "guestbook":
             return d.profileUsername.map { .person($0) } ?? .list
-        case "recommendation", "buddy_invite", "buddy_joined", "buddy_week":
-            // The book to add and the buddy read to join or open are on Social's Friends half.
+        case "recommendation":
+            // The book to add is in "For you" on Social's Friends half.
             return .friends
+        case "buddy_invite", "buddy_joined", "buddy_week":
+            return subjectId.map { .buddyRead($0) } ?? .friends
         case "recommendation_added", "spot_note", "spot_note_reached":
             // The note is in the book's Friends row, under More.
             return d.bookId.map { .book($0) } ?? .friends
@@ -306,6 +311,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case club(ClubRoute)
         case person(String)
         case book(UUID)
+        /// One buddy read: join it, or see where everyone is.
+        case buddyRead(UUID)
         case friends
         /// Social's Friends half, scrolled to Friend activity (the website's /friends#activity).
         case cheers
@@ -330,7 +337,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "friends":
             if parts.count > 1 && parts[1].hasPrefix("league") { return .league }
             return fragment == "activity" ? .cheers : .friends
-        case "buddy-reads": return .friends
+        case "buddy-reads": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.buddyRead) ?? .friends : .friends
         case "notifications": return .list
         case "audible": return .audibleSetup
         case "goal": return .club(.goals)

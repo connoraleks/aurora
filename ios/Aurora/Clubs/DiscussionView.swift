@@ -115,6 +115,7 @@ struct DiscussionView: View {
         let locked = DiscussionCopy.locked(count: Int(d.summary.lockedCount), next: d.summary.nextLockedPercent)
         let unlocked = DiscussionCopy.unlocked(d.comments, news: d.news, me: me)
         return VStack(alignment: .leading, spacing: 20) {
+            if !clubName.isEmpty { ClubNameLink(clubId: clubId, name: clubName) }
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 6) {
                     BookCoverLink(bookId: d.clubBook.bookId, book: d.clubBook.book, width: 72)
@@ -297,16 +298,15 @@ private struct CommentRow: View {
             Text("Comment deleted.").font(.footnote).italic().foregroundStyle(Theme.inkFaint)
         } else {
             HStack(alignment: .top, spacing: 12) {
-                AvatarImage(url: comment.author?.avatarUrl, name: comment.authorName)
-                    .frame(width: 32, height: 32)
+                PersonLink(username: comment.author?.username, reach: 6) {
+                    AvatarImage(url: comment.author?.avatarUrl, name: comment.authorName)
+                        .frame(width: 32, height: 32)
+                }
+                // The name beside it says who, and opens the same profile.
+                .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
-                        if let username = comment.author?.username {
-                            NavigationLink(value: PersonRoute(username: username)) {
-                                Text(comment.authorName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                            }
-                            .buttonStyle(.plain)
-                        } else {
+                        PersonLink(username: comment.author?.username, reach: 6) {
                             Text(comment.authorName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                         }
                         TagBadge(text: DiscussionCopy.chip(comment.anchorPercent, label: comment.anchorLabel), accent: comment.anchorPercent > 0)
