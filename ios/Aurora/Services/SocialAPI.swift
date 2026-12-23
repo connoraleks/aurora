@@ -193,7 +193,7 @@ struct CheerReceived: Decodable, Identifiable {
     let emoji: String
     let createdAt: String
     let from: Person?
-    let event: Event?
+    var event: Event?
     /// Set instead of event when the cheer is on one of your achievements.
     let achievement: Achievement?
 
@@ -206,7 +206,7 @@ struct CheerReceived: Decodable, Identifiable {
     struct Event: Decodable {
         let id: Int
         let percent: Double
-        let book: BookSummary?
+        var book: BookSummary?
     }
 
     enum CodingKeys: String, CodingKey {
@@ -1357,7 +1357,7 @@ extension AuroraAPI {
 
     private func cheersReceived(by me: UUID, days: Int, limit: Int) async throws -> [CheerReceived] {
         let since = Timestamp.string(Date().addingTimeInterval(-Double(days) * 86_400))
-        let rows: [CheerReceived] = try await client
+        var rows: [CheerReceived] = try await client
             .from("cheers")
             .select("id, emoji, created_at, from:profiles!cheers_from_user_fkey(\(Self.person)), event:progress_events(id, percent, book:books(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)")
             .eq("to_user", value: me.uuidString)
@@ -1366,7 +1366,14 @@ extension AuroraAPI {
             .limit(limit)
             .execute()
             .value
-        return rows.filter { $0.from != nil && $0.cheer != nil }
+        rows = rows.filter { $0.from != nil && $0.cheer != nil }
+        // They cheered your reading, so the book shows your own cover art.
+        let covers = await ownCovers(users: [me], books: rows.compactMap { $0.event?.book?.id })
+        for i in rows.indices {
+            guard let book = rows[i].event?.book else { continue }
+            rows[i].event?.book = book.withCover(covers["\(me):\(book.id)"])
+        }
+        return rows
     }
 
     /// Takes the cheers line off Home (here and on the website) and marks cheer notifications read.
