@@ -16,6 +16,7 @@ import { shelveBookAction } from "@/app/(app)/books/actions";
 import { ReportForm } from "@/components/report-button";
 import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
 import { Alert } from "@/components/ui/alert";
+import { AskFirst } from "@/components/ui/ask-first";
 import { Avatar } from "@/components/ui/avatar";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
@@ -286,6 +287,7 @@ export function FriendNoteItem({ note, viewerId, filterProfanity, showBook = fal
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   if (gone) return null;
   const mine = note.author?.id === viewerId;
   const other = mine ? note.recipient : note.author;
@@ -339,18 +341,33 @@ export function FriendNoteItem({ note, viewerId, filterProfanity, showBook = fal
           </div>
         )}
         {reporting && <ReportForm subjectType="friend_note" subjectId={note.id} onCancel={() => setReporting(false)} />}
+        {removing && (
+          <AskFirst
+            question={mine ? "Take this back?" : "Remove this?"}
+            detail={mine ? `It's deleted, and ${other ? first(other.display_name) : "they"} won't see it anymore.` : "It's deleted for both of you."}
+            confirmLabel={mine ? "Take back" : "Remove"}
+            danger
+            action={() => run(() => deleteFriendNoteAction(note.id))}
+            fields={{}}
+            onCancel={() => setRemoving(false)}
+          />
+        )}
       </div>
-      {/* Taking a note back, removing or reporting it: behind three dots at the row's end. */}
-      <MoreMenu label="More for this note" className="-mt-1 -mr-1.5">
-        <MoreMenuItem danger disabled={pending} onSelect={() => run(() => deleteFriendNoteAction(note.id))}>
+      {/* One thing to do is said in a word; removing or reporting is behind three dots. */}
+      {mine || !note.body ? (
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => setRemoving(true)} className="-mt-1 -mr-1.5 shrink-0">
           {mine ? "Take back" : "Remove"}
-        </MoreMenuItem>
-        {!mine && note.body && (
+        </Button>
+      ) : (
+        <MoreMenu label="More for this note" className="-mt-1 -mr-1.5">
+          <MoreMenuItem danger disabled={pending} onSelect={() => setRemoving(true)}>
+            Remove
+          </MoreMenuItem>
           <MoreMenuItem danger onSelect={() => setReporting(true)}>
             Report
           </MoreMenuItem>
-        )}
-      </MoreMenu>
+        </MoreMenu>
+      )}
     </li>
   );
 }
@@ -396,11 +413,9 @@ export function RecommendationCard({ note, filterProfanity }: { note: FriendNote
             Not for me
           </Button>
           {note.body && (
-            <MoreMenu label="More for this recommendation" align="left">
-              <MoreMenuItem danger onSelect={() => setReporting(true)}>
-                Report
-              </MoreMenuItem>
-            </MoreMenu>
+            <Button size="sm" variant="ghost" onClick={() => setReporting(true)}>
+              Report
+            </Button>
           )}
         </div>
         {reporting && <ReportForm subjectType="friend_note" subjectId={note.id} onCancel={() => setReporting(false)} />}

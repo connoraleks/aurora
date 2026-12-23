@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { discardTimerAction, pauseTimerAction, resumeTimerAction } from "@/app/(app)/books/timer-actions";
+import { AskFirst } from "@/components/ui/ask-first";
 import { Button } from "@/components/ui/button";
-import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
 import { TIMER_WORDS, timerClock, timerElapsedSeconds, type ReadingTimer } from "@/domain/reading-timer";
 
 function subscribeSeconds(callback: () => void) {
@@ -37,6 +37,7 @@ export function ReadingTimerBar({ timer }: { timer: ReadingTimer & { bookId: str
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [discarding, setDiscarding] = useState(false);
   const paused = !!timer.pausedAt;
 
   function run(action: () => Promise<{ error?: string }>, then?: () => void) {
@@ -92,12 +93,21 @@ export function ReadingTimerBar({ timer }: { timer: ReadingTimer & { bookId: str
         >
           {TIMER_WORDS.stop}
         </Button>
-        <MoreMenu label="More for the reading timer">
-          <MoreMenuItem danger onSelect={() => run(discardTimerAction, () => router.refresh())}>
-            {TIMER_WORDS.discard} timer
-          </MoreMenuItem>
-        </MoreMenu>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => setDiscarding(true)}>
+          {TIMER_WORDS.discard}
+        </Button>
       </div>
+      {discarding && (
+        <AskFirst
+          question="Discard this timer?"
+          detail="The time you read isn't saved."
+          confirmLabel={TIMER_WORDS.discard}
+          danger
+          action={() => run(discardTimerAction, () => router.refresh())}
+          fields={{}}
+          onCancel={() => setDiscarding(false)}
+        />
+      )}
       {error && (
         <p role="alert" className="w-full text-sm text-danger">
           {error}

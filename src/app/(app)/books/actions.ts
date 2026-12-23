@@ -9,12 +9,13 @@ import { parseMinutes } from "@/domain/reading-timer";
 import { MAX_MOODS, MOODS, PACES } from "@/domain/reviews";
 import { COMIC_KINDS, SERIES_ADD_STATUSES, seriesAddedMessage } from "@/domain/comics";
 import { genre } from "@/domain/genres";
-import { parseSeriesFix } from "@/domain/series-shelf";
+import { seriesEdit, type SeriesSource } from "@/domain/series-shelf";
 import { getBookChapters } from "@/lib/data";
 import { addComicIssue, addSeries, catchUpSeries } from "@/lib/comics";
 import { MetronError } from "@/lib/metron";
 import { RATE_LIMITED_MESSAGE, withinRateLimit } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import { safeNextPath } from "@/lib/safe-next";
+import { createClient, getViewer } from "@/lib/supabase/server";
 import { BOOK_VIA, PROGRESS_FORMATS, fromList } from "@/domain/usage-stats";
 import { trackUsage } from "@/lib/usage-stats";
 
@@ -509,38 +510,51 @@ export async function updateShelfAction(formData: FormData) {
   revalidatePath("/home");
 }
 
-/** The reader's series fix for their copy: a series and number, "not in a series", or back to the book's. */
-export async function setSeriesAction(formData: FormData) {
-  const shelfId = z.uuid().parse(formData.get("shelfId"));
+/**
+ * The Edit details page: your copy's series and genre, and what kind of comic the book is.
+ * Only what changed is written; then it's back to where the page was opened.
+ */
+export async function saveBookDetailsAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const bookId = z.uuid().parse(formData.get("bookId"));
-  const fix = parseSeriesFix({
-    mode: String(formData.get("mode") ?? "set"),
-    name: formData.get("seriesName")?.toString() ?? null,
-    position: formData.get("seriesPosition")?.toString() ?? null,
-  });
-  if ("error" in fix) return;
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in again to save this." };
   const supabase = await createClient();
-  await supabase
+  const { data: copy } = await supabase
     .from("user_books")
-    .update({ own_series_name: fix.series_name, own_series_position: fix.series_position })
-    .eq("id", shelfId);
-  revalidatePath(`/books/${bookId}`);
-  revalidatePath("/shelf");
-}
+    .select(
+      "id, status, updated_at, own_genre, series_name:own_series_name, series_position:own_series_position, book:books!inner(title, subtitle, series_name, series_position, series_count, comic_kind)",
+    )
+    .eq("user_id", viewer.id)
+    .eq("book_id", bookId)
+    .maybeSingle<SeriesSource & { id: string; own_genre: string | null; book: { comic_kind: string | null } }>();
+  if (!copy) return { error: "This book isn't in your library anymore." };
 
-/** The reader's genre for their copy (the shelf it sits on in "Group by Genre"), or back to the book's. */
-export async function setGenreAction(formData: FormData) {
-  const shelfId = z.uuid().parse(formData.get("shelfId"));
-  const bookId = z.uuid().parse(formData.get("bookId"));
+  const update: { own_genre?: string | null; own_series_name?: string | null; own_series_position?: number | null } = {};
+  const series = seriesEdit(copy, {
+    name: String(formData.get("seriesName") ?? ""),
+    position: String(formData.get("seriesPosition") ?? ""),
+  });
+  if (series && "error" in series) return { error: series.error };
+  if (series) {
+    update.own_series_name = series.series_name;
+    update.own_series_position = series.series_position;
+  }
   const picked = String(formData.get("genre") ?? "");
-  if (picked !== "" && !genre(picked)) return;
-  const supabase = await createClient();
-  await supabase
-    .from("user_books")
-    .update({ own_genre: picked === "" ? null : picked })
-    .eq("id", shelfId);
+  if (picked !== "" && !genre(picked)) return { error: "Pick a genre from the list." };
+  if (picked !== (copy.own_genre ?? "")) update.own_genre = picked || null;
+
+  const kind = z.enum(COMIC_KINDS).safeParse(formData.get("kind"));
+  if (kind.success && kind.data !== copy.book.comic_kind) {
+    const { error } = await supabase.rpc("set_book_comic_kind", { p_book: bookId, p_kind: kind.data });
+    if (error) return { error: "Someone already set what kind of comic this is." };
+  }
+  if (Object.keys(update).length > 0) {
+    const { error } = await supabase.from("user_books").update(update).eq("id", copy.id);
+    if (error) return { error: "That didn't save. Try again." };
+  }
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
+  redirect(safeNextPath(formData.get("back")?.toString(), `/books/${bookId}`));
 }
 
 export async function removeFromShelfAction(formData: FormData) {
@@ -717,14 +731,4 @@ export async function addComicSeriesAction(_prev: FormState, formData: FormData)
   } catch (error) {
     return { error: error instanceof MetronError ? error.message : "Couldn't add that series. Try again." };
   }
-}
-
-/** Say what kind of comic a book is: a graphic novel, a manga volume, a collected edition. */
-export async function setComicKindAction(formData: FormData) {
-  const bookId = z.uuid().parse(formData.get("bookId"));
-  const kind = z.enum(COMIC_KINDS).parse(formData.get("kind"));
-  const supabase = await createClient();
-  await supabase.rpc("set_book_comic_kind", { p_book: bookId, p_kind: kind });
-  revalidatePath(`/books/${bookId}`);
-  revalidatePath("/shelf");
 }

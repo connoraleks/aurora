@@ -63,7 +63,7 @@ struct BookDetailView: View {
     }
 
     private enum Sheet: String, Identifiable {
-        case review, log, finishDate, cover, series, genre, newShelf, comicKind, sharePicture
+        case review, log, finishDate, cover, details, newShelf, sharePicture
         var id: String { rawValue }
     }
 
@@ -379,16 +379,10 @@ struct BookDetailView: View {
                 if !showsReview(entry) {
                     Button("Rate or review", systemImage: "star") { sheet = .review }
                 }
-                Button("Choose cover art", systemImage: "photo") { sheet = .cover }
-                Button("Series…", systemImage: "books.vertical") { sheet = .series }
-                Button("Genre…", systemImage: "tag") { sheet = .genre }
-                if canSetComicKind {
-                    Button(comic == nil ? "Mark as a comic…" : "Kind of comic…", systemImage: "text.book.closed") { sheet = .comicKind }
-                }
+                Button("Edit details", systemImage: "pencil") { sheet = .details }
             }
             Section {
                 shareItems
-                Link(destination: webURL) { Label("Open on the web", systemImage: "safari") }
                 Button("Remove from library", systemImage: "trash", role: .destructive) { confirmRemove = true }
             }
         } label: {
@@ -794,11 +788,11 @@ struct BookDetailView: View {
     }
 
     /// Catching up on a run, for an issue of a series Metron knows. What kind of comic a
-    /// book is lives in the ••• menu.
+    /// book is lives in Edit details, in the ••• menu.
     @ViewBuilder
     private func comicCard(_ book: PageBook) -> some View {
         if let entry = book.entry, let comic, comic.metronSeriesId != nil, comic.kind == .issue {
-            ComicPanel(api: api, bookId: entry.bookId, comic: comic, parts: .catchUp) {
+            ComicPanel(api: api, bookId: entry.bookId, comic: comic) {
                 await reloadComic(entry)
             }
         }
@@ -1004,41 +998,33 @@ struct BookDetailView: View {
             FinishDateSheet(api: api, entry: entry) { await shelf.refresh() }
         case .sharePicture:
             ShareCardSheet(api: api, request: ShareCard.Request(.finished(bookId: entry.bookId, title: entry.book.title)))
-        case .series:
-            SeriesFixSheet(api: api, entry: entry) { await shelf.refresh() }
-        case .genre:
-            GenreFixSheet(api: api, entry: entry) { await shelf.refresh() }
-        case .cover:
-            CoverPickerSheet(api: api, bookId: entry.bookId, title: entry.book.title,
-                             onPicked: { shelf.setOwnCover(bookId: entry.bookId, url: $0) },
-                             epubCover: local.flatMap(library.coverImage)) {
-                await shelf.refresh()
-                if let url = shelf.entry(id: entry.id)?.coverUrl.flatMap(URL.init) {
-                    backdrop = await CoverLoader.image(for: url)
-                }
+        case .details:
+            BookDetailsSheet(
+                api: api, entry: entry, comic: comic, canSetComicKind: canSetComicKind,
+                deviceCover: deviceCover
+            ) {
+                coverPicker(entry)
+            } onSaved: { kindChanged in
+                if kindChanged { await reloadComic(entry) } else { await shelf.refresh() }
             }
+        case .cover:
+            coverPicker(entry)
         case .newShelf:
             ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
                 try await api.createCollection(name: name, entryId: entry.id)
                 await shelf.reloadCollections()
             }
-        case .comicKind:
-            NavigationStack {
-                ScrollView {
-                    ComicPanel(api: api, bookId: entry.bookId, comic: comic, parts: .kind) {
-                        await reloadComic(entry)
-                        sheet = nil
-                    }
-                    .padding(20)
-                }
-                .ambientBackground()
-                .scrollContentBackground(.hidden)
-                .navigationTitle(entry.book.title)
-                .navigationBarTitleDisplayMode(.inline)
-                .sheetCloseToolbarItem()
+        }
+    }
+
+    private func coverPicker(_ entry: ShelfEntry) -> some View {
+        CoverPickerSheet(api: api, bookId: entry.bookId, title: entry.book.title,
+                         onPicked: { shelf.setOwnCover(bookId: entry.bookId, url: $0) },
+                         epubCover: local.flatMap(library.coverImage)) {
+            await shelf.refresh()
+            if let url = shelf.entry(id: entry.id)?.coverUrl.flatMap(URL.init) {
+                backdrop = await CoverLoader.image(for: url)
             }
-            .sheetClose { sheet = nil }
-            .presentationDetents([.medium, .large])
         }
     }
 

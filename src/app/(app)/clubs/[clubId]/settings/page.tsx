@@ -3,14 +3,15 @@ import { notFound } from "next/navigation";
 import { PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { canChangeRole, canEditClub, canLeave, canRemove, isOwner } from "@/domain/club-roles";
-import { getClub } from "@/lib/data";
+import { countOpenReports, getClub } from "@/lib/data";
 import { getClubSuperlatives } from "@/lib/club-superlatives";
 import { getViewer } from "@/lib/supabase/server";
 import { removeMemberAction, setMemberRoleAction } from "./actions";
+import { ReportClub } from "./report-club";
 import { ClubDetailsForm, ClubLookForm, ClubSuperlativesSwitch, DeleteClub, LeaveClub, TransferOwnership } from "./forms";
 
 export const metadata: Metadata = { title: "Club settings" };
@@ -21,6 +22,7 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
   const [club, viewer, superlatives] = await Promise.all([getClub(clubId), getViewer(), getClubSuperlatives(clubId)]);
   if (!club || !viewer) notFound();
   const me = club.myRole;
+  const openReports = canEditClub(me) ? await countOpenReports(club.id) : 0;
   const others = club.members.filter((m) => m.user_id !== viewer.id);
 
   return (
@@ -125,6 +127,25 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
           </CardBody>
         </Card>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{canEditClub(me) ? "Reports" : "Something wrong?"}</CardTitle>
+          {openReports > 0 && <span className="text-sm text-ink-faint">{openReports} open</span>}
+        </CardHeader>
+        <CardBody>
+          {canEditClub(me) ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-ink-muted">What members reported in this club&apos;s discussions and meetings.</p>
+              <ButtonLink href={`/clubs/${club.id}/reports`} size="sm" variant="secondary">
+                See reports
+              </ButtonLink>
+            </div>
+          ) : (
+            <ReportClub clubId={club.id} />
+          )}
+        </CardBody>
+      </Card>
 
       <Card>
         <CardHeader>

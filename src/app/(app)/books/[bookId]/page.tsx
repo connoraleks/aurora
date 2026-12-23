@@ -27,12 +27,10 @@ import { readingSpan } from "@/domain/book-page";
 import { chapterCount } from "@/domain/chapters";
 import { tagsLine } from "@/domain/book-tags";
 import { coverIdFromUrl } from "@/domain/covers";
-import { COMIC_KIND_LABEL, COMIC_KINDS, collectsReadLine, comicLabel, type CollectsProgress } from "@/domain/comics";
+import { COMIC_KIND_LABEL, collectsReadLine, comicLabel, type CollectsProgress } from "@/domain/comics";
 import { gcdIssueUrl } from "@/domain/gcd";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
 import { describeProgress, formatDuration } from "@/domain/progress";
-import { genre, GENRES } from "@/domain/genres";
-import { seriesOf } from "@/domain/series-shelf";
 import { shelveNotice } from "@/domain/shelve";
 import { dayKey, describeFinish, estimateFinish, projectedPercent } from "@/domain/stats";
 import { getBookPeople } from "@/lib/book-details";
@@ -59,7 +57,7 @@ import { loadMyFinishMoment } from "@/lib/finish-moment";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { toggleShelfBookAction } from "../../shelf/actions";
-import { removeFromShelfAction, setComicKindAction, setGenreAction, setSeriesAction, updateShelfAction } from "../actions";
+import { removeFromShelfAction, updateShelfAction } from "../actions";
 import { AddToLibrary } from "./add-to-library";
 import { ChaptersPanel } from "./chapters-panel";
 import { CatchUpForm } from "./comic-panel";
@@ -167,7 +165,6 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
         events.map((e) => dayKey(e.created_at, timeZone)),
       )
     : null;
-  const canSetKind = !!shelf && (!comic || (!comic.metron_series_id && comic.added_by_me));
   const viewer: RacePerson | null = me ? { id: me.id, username: me.username, display_name: me.display_name, avatar_url: me.avatar_url } : null;
 
   // Where to get the book: a short card right under what it's about until the reader has
@@ -189,7 +186,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
       )}
       <div className="mb-3 flex items-center justify-end gap-2">
         <ShareBookMenu bookId={book.id} title={book.title} />
-        {shelf && <MoreMenu shelf={shelf} book={book} comic={comic} canSetKind={canSetKind} />}
+        {shelf && <MoreMenu shelf={shelf} book={book} />}
       </div>
 
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
@@ -769,7 +766,7 @@ function StatusMenu({ shelf, bookId, issue }: { shelf: ShelfEntry; bookId: strin
 }
 
 /** The ••• menu: the things you do to a book once in a while. */
-function MoreMenu({ shelf, book, comic, canSetKind }: { shelf: ShelfEntry; book: BookRow; comic: BookComic | null; canSetKind: boolean }) {
+function MoreMenu({ shelf, book }: { shelf: ShelfEntry; book: BookRow }) {
   const done = shelf.status === "finished" || shelf.status === "did_not_finish";
   return (
     <Popover
@@ -784,8 +781,8 @@ function MoreMenu({ shelf, book, comic, canSetKind }: { shelf: ShelfEntry; book:
         </svg>
       }
     >
-      <Link href={`/books/${book.id}/cover`} className={menuItem}>
-        Choose cover art
+      <Link href={`/books/${book.id}/details`} className={menuItem}>
+        Edit details
       </Link>
       {done && (
         <a href="#log" className={menuItem}>
@@ -797,9 +794,6 @@ function MoreMenu({ shelf, book, comic, canSetKind }: { shelf: ShelfEntry; book:
           Rate or review
         </Link>
       )}
-      <SeriesFixForm shelf={shelf} book={book} />
-      <GenreFixForm shelf={shelf} book={book} />
-      {canSetKind && <ComicKindForm bookId={book.id} comic={comic} />}
       <details className="group rounded-lg">
         <summary className={cn(menuItem, "cursor-pointer list-none text-danger")}>Remove from library…</summary>
         <form action={removeFromShelfAction} className="flex flex-col gap-2 px-3 pt-1 pb-2">
@@ -811,33 +805,6 @@ function MoreMenu({ shelf, book, comic, canSetKind }: { shelf: ShelfEntry; book:
         </form>
       </details>
     </Popover>
-  );
-}
-
-/** Say that a book is a comic, and which kind (any book: a graphic novel found by ISBN, say). */
-function ComicKindForm({ bookId, comic }: { bookId: string; comic: BookComic | null }) {
-  return (
-    <details className="group rounded-lg">
-      <summary className={cn(menuItem, "cursor-pointer list-none")}>{comic ? "Kind of comic…" : "Mark as a comic…"}</summary>
-      <form action={setComicKindAction} className="flex flex-wrap items-center gap-2 px-3 pt-1 pb-2">
-        <input type="hidden" name="bookId" value={bookId} />
-        <select
-          name="kind"
-          defaultValue={comic?.kind ?? "graphic_novel"}
-          aria-label="Kind of comic"
-          className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink"
-        >
-          {COMIC_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {COMIC_KIND_LABEL[k]}
-            </option>
-          ))}
-        </select>
-        <Button type="submit" size="sm" variant="secondary">
-          Save
-        </Button>
-      </form>
-    </details>
   );
 }
 
@@ -937,104 +904,6 @@ function FinishedEarlierForm({
         <Button type="submit" size="sm" variant="secondary">
           Save
         </Button>
-      </form>
-    </details>
-  );
-}
-
-/**
- * Which series your copy belongs to, for sorting the Library by series. Fixes a wrong or
- * missing series for your copy only; the book stays the same for everyone else.
- */
-function SeriesFixForm({ shelf, book }: { shelf: ShelfEntry; book: BookRow }) {
-  const placement = seriesOf({ ...shelf, book });
-  const custom = shelf.series_name != null;
-  const current = placement
-    ? `${placement.position != null ? `Book ${placement.position} in ` : ""}${placement.name}${placement.confirmed ? "" : " (guessed from the title)"}`
-    : "Not in a series";
-  const hidden = (
-    <>
-      <input type="hidden" name="shelfId" value={shelf.id} />
-      <input type="hidden" name="bookId" value={book.id} />
-    </>
-  );
-  return (
-    <details className="group rounded-xl">
-      <summary className={cn(menuItem, "cursor-pointer list-none")}>Series…</summary>
-      <div className="mt-2 flex flex-col gap-3 px-3 pb-2">
-        <p className="text-sm text-ink-muted">{current}</p>
-        <form action={setSeriesAction} className="flex flex-col gap-2">
-          {hidden}
-          <input type="hidden" name="mode" value="set" />
-          <label className="flex flex-col gap-1 text-sm text-ink-muted">
-            Series
-            <Input name="seriesName" defaultValue={placement?.name ?? ""} maxLength={120} placeholder="The Stormlight Archive" className="h-10" required />
-          </label>
-          <label className="flex flex-col gap-1 text-sm text-ink-muted">
-            Number in the series
-            <Input name="seriesPosition" inputMode="decimal" defaultValue={placement?.position ?? ""} placeholder="3" className="h-10" />
-          </label>
-          <Button type="submit" size="sm" variant="secondary">
-            Save
-          </Button>
-        </form>
-        <div className="flex flex-wrap gap-1">
-          {placement && (
-            <form action={setSeriesAction}>
-              {hidden}
-              <input type="hidden" name="mode" value="none" />
-              <Button type="submit" size="sm" variant="ghost">
-                Not in a series
-              </Button>
-            </form>
-          )}
-          {custom && (
-            <form action={setSeriesAction}>
-              {hidden}
-              <input type="hidden" name="mode" value="reset" />
-              <Button type="submit" size="sm" variant="ghost">
-                Use the book&apos;s details
-              </Button>
-            </form>
-          )}
-        </div>
-        <p className="text-xs text-ink-faint">Only changes your copy, for sorting your Library by series.</p>
-      </div>
-    </details>
-  );
-}
-
-/**
- * Which genre shelf your copy sits on when your Library is arranged by genre. Sets it for
- * your copy only, when the catalog has no genre for the book or one you disagree with.
- */
-function GenreFixForm({ shelf, book }: { shelf: ShelfEntry; book: BookRow }) {
-  const own = shelf.genre ? genre(shelf.genre) : undefined;
-  return (
-    <details className="group rounded-xl">
-      <summary className={cn(menuItem, "cursor-pointer list-none")}>Genre…</summary>
-      <form action={setGenreAction} className="mt-2 flex flex-col gap-2 px-3 pb-2">
-        <input type="hidden" name="shelfId" value={shelf.id} />
-        <input type="hidden" name="bookId" value={book.id} />
-        <label className="flex flex-col gap-1 text-sm text-ink-muted">
-          Shelve this book under
-          <select
-            name="genre"
-            defaultValue={own?.slug ?? ""}
-            className="h-10 rounded-xl border border-line bg-surface px-3 text-base text-ink"
-          >
-            <option value="">The book&apos;s own genre</option>
-            {GENRES.map((g) => (
-              <option key={g.slug} value={g.slug}>
-                {g.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button type="submit" size="sm" variant="secondary">
-          Save
-        </Button>
-        <p className="text-xs text-ink-faint">Only changes your copy, for arranging your Library by genre.</p>
       </form>
     </details>
   );

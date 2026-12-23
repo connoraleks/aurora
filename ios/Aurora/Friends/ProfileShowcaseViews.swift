@@ -451,7 +451,8 @@ struct FavoriteNamesEditor: View {
     }
 }
 
-/// The page's panels in order: move one up or down, or switch it off. Rows of a Form.
+/// The page's panels in order: drag one by its handle, or switch it off. Rows of a Form in
+/// edit mode, which is what shows the handles.
 struct ArrangePanelsEditor: View {
     @Binding var panels: PagePanels
 
@@ -459,24 +460,17 @@ struct ArrangePanelsEditor: View {
         ForEach(Array(panels.order.enumerated()), id: \.element) { index, panel in
             let hidden = panels.isHidden(panel)
             HStack(spacing: 10) {
-                Text("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.inkMuted).frame(width: 22)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(panel.label).foregroundStyle(Theme.ink)
-                    Text(hidden ? "Hidden from your page" : panel.hint).font(.caption).foregroundStyle(Theme.inkMuted)
+                HStack(spacing: 10) {
+                    Text("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.inkMuted).frame(width: 22)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(panel.label).foregroundStyle(Theme.ink)
+                        Text(hidden ? "Hidden from your page" : panel.hint).font(.caption).foregroundStyle(Theme.inkMuted)
+                    }
+                    .opacity(hidden ? 0.6 : 1)
                 }
-                .opacity(hidden ? 0.6 : 1)
+                .accessibilityElement(children: .combine)
+                .moveActions(at: index, of: panels.order.count) { panels.order = panels.order.moving(from: index, to: $0) }
                 Spacer(minLength: 4)
-                Menu {
-                    Button("Move up", systemImage: "arrow.up") { panels.order = panels.order.moving(from: index, to: index - 1) }
-                        .disabled(index == 0)
-                    Button("Move down", systemImage: "arrow.down") { panels.order = panels.order.moving(from: index, to: index + 1) }
-                        .disabled(index == panels.order.count - 1)
-                    Button("Move to top", systemImage: "arrow.up.to.line") { panels.order = panels.order.moving(from: index, to: 0) }
-                        .disabled(index == 0)
-                } label: {
-                    Image(systemName: "arrow.up.arrow.down").frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Move \(panel.label)")
                 Toggle("Show \(panel.label)", isOn: Binding(
                     get: { !panels.isHidden(panel) },
                     set: { show in

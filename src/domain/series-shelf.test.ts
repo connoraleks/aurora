@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bookcaseSections, sortEntries, type BookcaseEntry } from "./bookcase";
-import { parseSeriesFix, seriesOf, seriesShelves, titleSeries, withTitleSeries } from "./series-shelf";
+import { parseSeriesFix, seriesEdit, seriesOf, seriesShelves, titleSeries, withTitleSeries } from "./series-shelf";
 
 let n = 0;
 function entry(
@@ -191,5 +191,31 @@ describe("titleSeries", () => {
     const one = by(entry("Dune: The Graphic Novel (Dune, #1)", { id: "p" }), "Frank Herbert");
     const dune = by(entry("Dune", { id: "d" }), "Frank Herbert");
     expect(titleSeries([one, dune]).get("d")).toEqual({ name: "Dune", position: null });
+  });
+});
+
+describe("seriesEdit", () => {
+  const typed = (name: string, position = "") => ({ name, position });
+  const catalog = { name: "Dune", position: 2, count: 6 };
+
+  it("writes nothing when the series wasn't touched, guessed or not", () => {
+    expect(seriesEdit(entry("Mistborn #2"), typed("Mistborn", "2"))).toBeNull();
+    expect(seriesEdit(entry("Dune Messiah", { catalog }), typed(" Dune ", "#2"))).toBeNull();
+    expect(seriesEdit(entry("A Standalone"), typed(""))).toBeNull();
+    expect(seriesEdit(entry("Dune Messiah", { catalog, series_name: "" }), typed(""))).toBeNull();
+  });
+
+  it("goes back to following the book when its own series is typed in", () => {
+    const fixed = entry("Dune Messiah", { catalog, series_name: "Cosmere", series_position: 4 });
+    expect(seriesEdit(fixed, typed("Dune", "2"))).toEqual({ series_name: null, series_position: null });
+    // A book with no series of its own: clearing the fix is the same as following the book.
+    expect(seriesEdit(entry("A Standalone", { series_name: "Cosmere" }), typed(""))).toEqual({ series_name: null, series_position: null });
+  });
+
+  it("clears a wrong series and sets a new one", () => {
+    expect(seriesEdit(entry("Dune Messiah", { catalog }), typed(""))).toEqual({ series_name: "", series_position: null });
+    expect(seriesEdit(entry("Dune Messiah", { catalog }), typed("Dune  Chronicles", "2.5"))).toEqual({ series_name: "Dune Chronicles", series_position: 2.5 });
+    expect(seriesEdit(entry("Dune Messiah", { catalog }), typed("", "3"))).toHaveProperty("error");
+    expect(seriesEdit(entry("Dune Messiah", { catalog }), typed("Dune", "two"))).toHaveProperty("error");
   });
 });

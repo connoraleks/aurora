@@ -43,6 +43,23 @@ final class SeriesShelfTests: XCTestCase {
         XCTAssertEqual(SeriesShelf.placement(Book(bookcaseTitle: "Words of Radiance (The Stormlight Archive, #2)").bookcaseSeries)?.key, "stormlightarchive")
     }
 
+    func testEditWritesOnlyAChangedSeries() {
+        func edit(_ book: Book, _ name: String, _ number: String = "") -> SeriesShelf.Edit {
+            SeriesShelf.edit(book.bookcaseSeries, name: name, number: number)
+        }
+        let dune = Book(bookcaseTitle: "Dune Messiah", catalogName: "Dune", catalogPosition: 2, catalogCount: 6)
+        XCTAssertEqual(edit(Book(bookcaseTitle: "Mistborn #2"), "Mistborn", "2"), .unchanged)
+        XCTAssertEqual(edit(dune, " Dune ", "#2"), .unchanged)
+        XCTAssertEqual(edit(Book(bookcaseTitle: "A Standalone"), ""), .unchanged)
+        let fixed = Book(bookcaseTitle: "Dune Messiah", ownName: "Cosmere", ownPosition: 4, catalogName: "Dune", catalogPosition: 2)
+        XCTAssertEqual(edit(fixed, "Dune", "2"), .save(name: nil, position: nil))
+        XCTAssertEqual(edit(Book(bookcaseTitle: "A Standalone", ownName: "Cosmere"), ""), .save(name: nil, position: nil))
+        XCTAssertEqual(edit(dune, ""), .save(name: "", position: nil))
+        XCTAssertEqual(edit(dune, "Dune  Chronicles", "2,5"), .save(name: "Dune Chronicles", position: 2.5))
+        XCTAssertEqual(edit(dune, "", "3"), .problem("Give the series a name, or clear its number too."))
+        XCTAssertEqual(edit(dune, "Dune", "two"), .problem("The number should be like 1, 2 or 2.5."))
+    }
+
     /// "The Three-Body Problem" next to its sequels: named after the series, so it's book 1.
     func testABookNamedAfterItsSeriesJoinsIt() {
         func liu(_ title: String, own: String? = nil, ownPosition: Double? = nil, catalog: String? = nil, catalogPosition: Double? = nil, author: String = "Cixin Liu") -> Book {

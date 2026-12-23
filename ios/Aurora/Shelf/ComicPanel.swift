@@ -1,57 +1,35 @@
 import SwiftUI
 
-/// Comic details on a book's page: catching up on a run (mark every earlier issue read at
-/// once), and saying what kind of comic a book is. Matches the website's "Comic" card.
+/// Catching up on a run from an issue's page: mark every earlier issue read at once. What kind
+/// of comic a book is lives in Edit details (BookDetailsSheet).
 struct ComicPanel: View {
     let api: AuroraAPI
     let bookId: UUID
-    let comic: BookComic?
-    /// The book page shows catching up in the page and the kind picker in a sheet.
-    var parts: Parts = .all
+    let comic: BookComic
     var onChange: () async -> Void
 
-    enum Parts { case all, catchUp, kind }
     @State private var through = ""
     @State private var withDate = false
     @State private var day = Date()
-    @State private var kind: ComicKind = .graphicNovel
     @State private var working = false
     @State private var message: String?
     @State private var error: String?
 
-    private var canCatchUp: Bool { parts != .kind && comic?.metronSeriesId != nil && comic?.kind == .issue }
-    private var canSetKind: Bool {
-        guard parts != .catchUp else { return false }
-        guard let comic else { return true }
-        return comic.metronSeriesId == nil && comic.addedByMe
-    }
-
     var body: some View {
-        Group {
-            if canCatchUp || canSetKind { panel }
-        }
-        // Outside the panel: who made the comic decides whether the panel shows at all.
-        .task {
-            if let position = comic?.seriesPosition, position > 1, through.isEmpty {
-                through = String(Int(position.rounded(.up)) - 1)
-            }
-            if let current = comic?.comicKind { kind = current }
-        }
-    }
-
-    private var panel: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(parts == .catchUp ? "Catch up on the run" : comic == nil ? "Is it a comic?" : "Comic").font(Theme.display(20)).foregroundStyle(Theme.ink)
-            if canCatchUp { catchUp }
-            if canSetKind { kindPicker }
+            Text("Catch up on the run").font(Theme.display(20)).foregroundStyle(Theme.ink)
+            catchUp
             if let message { Text(message).font(.footnote).foregroundStyle(Theme.inkMuted) }
             if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
-            if comic?.metronSeriesId != nil {
-                Text("Comic details from Metron.").font(.caption2).foregroundStyle(Theme.inkFaint)
-            }
+            Text("Comic details from Metron.").font(.caption2).foregroundStyle(Theme.inkFaint)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
+        .task {
+            if let position = comic.seriesPosition, position > 1, through.isEmpty {
+                through = String(Int(position.rounded(.up)) - 1)
+            }
+        }
     }
 
     private var catchUp: some View {
@@ -75,18 +53,6 @@ struct ComicPanel: View {
         }
     }
 
-    private var kindPicker: some View {
-        HStack(spacing: 10) {
-            Picker("Kind", selection: $kind) {
-                ForEach(ComicKind.allCases) { Text($0.label).tag($0) }
-            }
-            .tint(Theme.ink)
-            Button(comic == nil ? "Mark as comic" : "Change") { setKind() }
-                .buttonStyle(.pillSecondary)
-                .disabled(working)
-        }
-    }
-
     private func markRead() {
         guard let n = Double(through.replacingOccurrences(of: ",", with: ".")) else { return }
         working = true
@@ -100,20 +66,6 @@ struct ComicPanel: View {
                 await onChange()
             } catch {
                 self.error = (error as? SocialError)?.errorDescription ?? "Couldn't mark those issues read. Try again."
-            }
-            working = false
-        }
-    }
-
-    private func setKind() {
-        working = true
-        error = nil
-        Task {
-            do {
-                try await api.setComicKind(bookId: bookId, kind: kind)
-                await onChange()
-            } catch {
-                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't save that."
             }
             working = false
         }

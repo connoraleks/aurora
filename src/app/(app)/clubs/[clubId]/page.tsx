@@ -6,6 +6,7 @@ import { BookCoverLink, BookTitleLink } from "@/components/book-links";
 import { Card, CardBody } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { ClubEmblem, ClubMotto } from "@/components/club-look";
+import { GearIcon } from "@/components/settings-link";
 import { ButtonLink } from "@/components/ui/button";
 import { formatMeetingTime } from "@/domain/meetings";
 import { isPollOpen } from "@/components/poll-card";
@@ -18,6 +19,7 @@ import {
   meetingsStatus,
   peopleStatus,
   pollsStatus,
+  reportsStatus,
   voteStatus,
   wishlistStatus,
 } from "@/domain/club-hub";
@@ -37,7 +39,6 @@ import { getViewerTimeZone } from "@/lib/time-zone";
 import { getClubDiscussionUnread, markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
 import { RsvpButtons, rsvpCounts } from "./meetings/rsvp-buttons";
-import { ClubMenu } from "./club-menu";
 import { NewCount } from "./new-count";
 
 export const metadata: Metadata = { title: "Club" };
@@ -45,8 +46,10 @@ export const metadata: Metadata = { title: "Club" };
 /**
  * A club's page as a hub (Connor's pick, 2026-12-19, replacing four numbered sections): the
  * first card answers "this week" (the book with Discussion and Log, the next meeting with
- * RSVP), and one list under it opens everything else, each row with a short status. Every
- * club action lives in the ••• menu by the name. The iPhone app's ClubView matches.
+ * RSVP), and one list under it opens everything else, each row with a short status. The things
+ * you do for the club are on those pages (Invite on People, Choose a book on Books, Schedule on
+ * Meetings, Start a poll on Polls); the gear by the name is Club settings. The iPhone app's
+ * ClubView matches.
  */
 export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">) {
   const { clubId } = await params;
@@ -116,10 +119,15 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
     });
   }
 
+  // Reports wait for an admin, so they come first; settled ones stay in Club settings.
+  if (openReports > 0) {
+    rows.unshift({ href: `/clubs/${club.id}/reports`, title: "Reports", status: reportsStatus(openReports), badge: String(openReports) });
+  }
+
   await seen;
   return (
     <>
-      {/* The ••• menu sits by the name's top-right corner at every width (PageHeader would put
+      {/* The gear sits by the name's top-right corner at every width (PageHeader would put
           its actions under the words on a phone, a screen away from where you look first). */}
       <div className="relative max-sm:[&_h1]:pr-11">
         <PageHeader
@@ -144,12 +152,14 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
             )
           }
         />
-        <ClubMenu
-          clubId={club.id}
-          isAdmin={isAdmin}
-          currentTitle={current?.book.title ?? null}
-          openReports={openReports}
-        />
+        <Link
+          href={`/clubs/${club.id}/settings`}
+          aria-label="Club settings"
+          title="Club settings"
+          className="tap-target absolute top-0 right-0 grid size-9 place-items-center rounded-full border border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink"
+        >
+          <GearIcon size={18} />
+        </Link>
       </div>
       {quests.some((q) => q.completed_at) && (
         <div className="pb-8">

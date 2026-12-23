@@ -111,6 +111,42 @@ enum SeriesShelf {
         return stated(s)
     }
 
+    /// The series a copy would show without the reader's own fix.
+    static func bookPlacement(_ s: SeriesSource) -> SeriesPlacement? {
+        var own = s
+        own.ownName = nil
+        own.ownPosition = nil
+        return placement(own)
+    }
+
+    /// What saving Edit details does to the copy's series.
+    enum Edit: Equatable {
+        case unchanged
+        /// As setSeries takes it: nil follows the book, "" is not in a series.
+        case save(name: String?, position: Double?)
+        case problem(String)
+    }
+
+    /// Only a series that was changed is written, so saving a genre never turns a guess from
+    /// the title into the reader's own pick; typing the book's own series back in goes back to
+    /// following it. Mirrors seriesEdit in src/domain/series-shelf.ts.
+    static func edit(_ source: SeriesSource, name: String, number: String) -> Edit {
+        let name = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let number = number.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "#", with: "").replacingOccurrences(of: ",", with: ".")
+        func matches(_ p: SeriesPlacement?) -> Bool {
+            name == (p?.name ?? "") && number == (p?.position.map(seriesNumber) ?? "")
+        }
+        if matches(placement(source)) { return .unchanged }
+        if matches(bookPlacement(source)) { return .save(name: nil, position: nil) }
+        if name.isEmpty {
+            return number.isEmpty ? .save(name: "", position: nil) : .problem("Give the series a name, or clear its number too.")
+        }
+        guard name.count <= 120 else { return .problem("Keep the series name under 120 characters.") }
+        guard !number.isEmpty else { return .save(name: name, position: nil) }
+        guard let n = Double(number), n > 0, n < 10000 else { return .problem("The number should be like 1, 2 or 2.5.") }
+        return .save(name: name, position: (n * 100).rounded() / 100)
+    }
+
     /// The series a book says it's in by itself: the reader's fix, the catalog, then its title's hint.
     private static func stated(_ s: SeriesSource) -> SeriesPlacement? {
         let catalog = s.catalogName?.trimmingCharacters(in: .whitespaces).nilIfEmpty
@@ -370,89 +406,5 @@ struct MissingSeriesTile: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(book.title)\(book.position.map { ", book \(seriesNumber($0))" } ?? ""), not in your library. Add it.")
         .accessibilityAddTraits(.isButton)
-    }
-}
-
-/// Fix which series your copy belongs to, for sorting the Library by series.
-struct SeriesFixSheet: View {
-    let api: AuroraAPI
-    let entry: ShelfEntry
-    let onSaved: () async -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var number = ""
-    @State private var error: String?
-    @State private var saving = false
-
-    private var placement: SeriesPlacement? { SeriesShelf.placement(entry.bookcaseSeries) }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("The Stormlight Archive", text: $name)
-                        .textInputAutocapitalization(.words)
-                    TextField("Number in the series", text: $number)
-                        .keyboardType(.decimalPad)
-                } header: {
-                    Text(current)
-                } footer: {
-                    Text("Only changes your copy, for sorting your Library by series.")
-                }
-                Section {
-                    if placement != nil {
-                        Button("Not in a series") { save(name: "", position: nil) }
-                    }
-                    if entry.seriesName != nil {
-                        Button("Use the book's details") { save(name: nil, position: nil) }
-                    }
-                }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
-            }
-            .navigationTitle("Series")
-            .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem()
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: submit).disabled(saving) }
-            }
-            .onAppear {
-                name = placement?.name ?? ""
-                number = placement?.position.map(seriesNumber) ?? ""
-            }
-        }
-        .sheetClose("Cancel")
-        .presentationDetents([.medium, .large])
-    }
-
-    private var current: String {
-        guard let p = placement else { return "Not in a series" }
-        return "\(p.position.map { "Book \(seriesNumber($0)) in " } ?? "")\(p.name)\(p.confirmed ? "" : " (guessed from the title)")"
-    }
-
-    private func submit() {
-        let clean = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !clean.isEmpty else { error = "Give the series a name, or choose “Not in a series”."; return }
-        guard clean.count <= 120 else { error = "Keep the series name under 120 characters."; return }
-        let raw = number.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "#", with: "").replacingOccurrences(of: ",", with: ".")
-        var position: Double?
-        if !raw.isEmpty {
-            guard let n = Double(raw), n > 0, n < 10000 else { error = "The number should be like 1, 2 or 2.5."; return }
-            position = (n * 100).rounded() / 100
-        }
-        save(name: clean, position: position)
-    }
-
-    private func save(name: String?, position: Double?) {
-        saving = true
-        Task {
-            do {
-                try await api.setSeries(shelfEntryId: entry.id, name: name, position: position)
-                dismiss()
-                await onSaved()
-            } catch {
-                self.error = "Couldn't save that. \(error.localizedDescription)"
-            }
-            saving = false
-        }
     }
 }
