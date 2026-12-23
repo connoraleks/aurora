@@ -11,14 +11,20 @@ private struct StackMenu: ViewModifier {
 
     func body(content: Content) -> some View {
         if let actions {
-            content.contextMenu {
-                Button("Rename…", systemImage: "pencil") {
-                    actions.stackName = stack.name
-                    actions.renamingStack = stack
-                    actions.showsStackRename = true
+            // The lifted copy is a little bigger than the tile, so the edges of its name and
+            // count aren't cut off; the tile itself stays the size it was.
+            content
+                .padding(8)
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contextMenu {
+                    Button("Rename…", systemImage: "pencil") {
+                        actions.stackName = stack.name
+                        actions.renamingStack = stack
+                        actions.showsStackRename = true
+                    }
+                    Button("Unstack all", systemImage: "square.stack.3d.up.slash", role: .destructive) { actions.unstacking = stack }
                 }
-                Button("Unstack all", systemImage: "square.stack.3d.up.slash", role: .destructive) { actions.unstacking = stack }
-            }
+                .padding(-8)
         } else {
             content
         }

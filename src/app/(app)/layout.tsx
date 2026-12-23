@@ -92,7 +92,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
 
-      <div className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 flex items-center gap-2 sm:hidden">
+      <div data-tab-bar className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 flex items-center gap-2 sm:hidden">
         <nav aria-label="Main" className="min-w-0 flex-1">
           <NavLinks mobile me={profile.username} photo={profile.avatar_url} />
         </nav>
