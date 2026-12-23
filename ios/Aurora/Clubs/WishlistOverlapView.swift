@@ -170,6 +170,7 @@ struct WishlistOverlapView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .bookMenu(bookId: o.bookId, title: o.title, author: o.authors.first, coverURL: o.coverURL)
             if o.inClub {
                 TagBadge(text: "Club book")
             } else if o.nominated {

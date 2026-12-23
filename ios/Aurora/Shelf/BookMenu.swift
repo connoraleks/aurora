@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// What happens when you hold a book on your own shelf: a lifted preview and a menu to log,
-/// finish, move, shelve, re-cover, share or remove it, without opening the book page.
-/// Attach `.bookActions(_:)` once to a screen, then `.bookMenu(entry)` to each cover or row.
+/// What happens when you hold a book, anywhere it shows: a lifted preview and a menu. One of
+/// your own: log, finish, move, shelve, re-cover, recommend, share or remove it, without
+/// opening the book page. Any other book: add it (Want to read, Start reading), recommend or
+/// share it. Every tab has `.bookActions(_:)` on its NavigationStack; a cover or row takes
+/// `.bookMenu(bookId:title:…)`, or `.bookMenu(entry)` where the screen has the shelf entry.
 /// Mirrors the website's book menu (src/components/book-menu.tsx).
 @MainActor
 @Observable
@@ -11,8 +13,11 @@ final class BookActions {
         case log(ShelfEntry), finishDate(ShelfEntry), cover(ShelfEntry), newShelf(ShelfEntry)
         /// The finish-date sheet starting on a day (YYYY-MM-DD): a book dropped on a year.
         case finishOn(ShelfEntry, String)
+        /// Recommend a book (by id and title) to friends; it needn't be in your library.
+        case recommend(UUID, String)
         var id: String {
             switch self {
+            case .recommend(let bookId, _): return "recommend-\(bookId)"
             case .log(let e): return "log-\(e.id)"
             case .finishDate(let e): return "finish-\(e.id)"
             case .finishOn(let e, let day): return "finish-\(e.id)-\(day)"
@@ -29,8 +34,20 @@ final class BookActions {
         static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
     }
 
+    /// One of your stacks, for its long-press menu (StackMenu.swift).
+    struct StackTarget: Equatable {
+        let id: UUID
+        let name: String
+        let count: Int
+    }
+
     var sheet: Sheet?
     var removing: ShelfEntry?
+    /// The stack being renamed (with the name being typed), and the one about to come apart.
+    var renamingStack: StackTarget?
+    var showsStackRename = false
+    var stackName = ""
+    var unstacking: StackTarget?
     var toast: Toast?
     var error: String?
     /// The book being dragged around the Library, while the status tray is up (BookDrag.swift).
@@ -120,6 +137,17 @@ final class BookActions {
         }
     }
 
+    /// Puts a book that isn't in your library on it, from the short menu.
+    func add(bookId: UUID, status: String) {
+        Task {
+            await perform(binding(\.error)) { try await self.api.shelve(bookId: bookId, status: status, via: .other) }
+            await shelf?.refresh()
+            guard error == nil else { return }
+            Haptics.success()
+            show("Added to \(Self.statusLabel(status))")
+        }
+    }
+
     func show(_ text: String, undo: (@MainActor () async -> Void)? = nil) {
         let toast = Toast(text: text, undo: undo)
         withAnimation(.snappy) { self.toast = toast }
@@ -188,11 +216,89 @@ struct BookMenuItems: View {
         }
         Divider()
         Button("Choose cover art", systemImage: "photo") { actions.sheet = .cover(entry) }
+        Button("Recommend to a friend", systemImage: "paperplane") { actions.sheet = .recommend(entry.bookId, entry.book.title) }
         ShareLink(item: AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())")) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
         Divider()
         Button("Remove from library", systemImage: "trash", role: .destructive) { actions.removing = entry }
+    }
+}
+
+/// The long-press menu for a book that isn't in the reader's library: add it, recommend it,
+/// share it. The same four as the website's short menu.
+struct AddBookMenuItems: View {
+    let bookId: UUID
+    let title: String
+    @Environment(BookActions.self) private var actions
+
+    var body: some View {
+        Button(BookActions.statusLabel("want_to_read"), systemImage: "bookmark") { actions.add(bookId: bookId, status: "want_to_read") }
+        Button("Start reading", systemImage: "book") { actions.add(bookId: bookId, status: "reading") }
+        Divider()
+        Button("Recommend to a friend", systemImage: "paperplane") { actions.sheet = .recommend(bookId, title) }
+        ShareLink(item: AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")) {
+            Label("Share", systemImage: "square.and.arrow.up")
+        }
+    }
+}
+
+/// The lifted card for a book that isn't in the reader's library: the cover, title and author.
+struct AddBookMenuPreview: View {
+    let title: String
+    var author: String?
+    var coverURL: URL?
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 14) {
+            BookCoverView(title: title, author: author, url: coverURL, width: 96)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(Theme.display(20)).foregroundStyle(Theme.ink).lineLimit(3)
+                if let author {
+                    Text(author).font(.footnote).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                }
+                Text("Not in your library").font(.caption).foregroundStyle(Theme.inkMuted)
+            }
+            .frame(width: 170, alignment: .leading)
+        }
+        .padding(14)
+        .background(Theme.surfaceRaised)
+    }
+}
+
+/// The book menu on any cover or row, given only the book: the full menu when it's in the
+/// reader's library, the short one when it isn't.
+private struct AnyBookMenu: ViewModifier {
+    let bookId: UUID
+    let title: String
+    let author: String?
+    let coverURL: URL?
+    let image: UIImage?
+    /// The reader's entry where the screen already has it (their Library), to save looking it up.
+    var known: ShelfEntry?
+    // Optional: a screen with no host (a sheet of its own, a preview) just has no menu.
+    @Environment(ShelfModel.self) private var shelf: ShelfModel?
+    @Environment(BookActions.self) private var actions: BookActions?
+
+    func body(content: Content) -> some View {
+        if let shelf, actions != nil {
+            let entry = known ?? shelf.entry(bookId: bookId)
+            content.contextMenu {
+                if let entry {
+                    BookMenuItems(entry: entry)
+                } else {
+                    AddBookMenuItems(bookId: bookId, title: title)
+                }
+            } preview: {
+                if let entry {
+                    BookMenuPreview(entry: entry, image: image)
+                } else {
+                    AddBookMenuPreview(title: title, author: author, coverURL: coverURL)
+                }
+            }
+        } else {
+            content
+        }
     }
 }
 
@@ -234,10 +340,10 @@ extension View {
         }
     }
 
-    /// The book menu when this item is on the reader's own shelf; nothing otherwise.
-    @ViewBuilder
-    func bookMenu(ifOwn entry: ShelfEntry?, image: UIImage? = nil) -> some View {
-        if let entry { bookMenu(entry, image: image) } else { self }
+    /// Long-press for the book menu on any cover or row that stands for a book, yours or not.
+    func bookMenu(bookId: UUID, title: String, author: String? = nil, coverURL: URL? = nil, image: UIImage? = nil,
+                  known entry: ShelfEntry? = nil) -> some View {
+        modifier(AnyBookMenu(bookId: bookId, title: title, author: author, coverURL: coverURL, image: image, known: entry))
     }
 
     /// Hosts the sheets, the remove confirmation and the Undo toast for book menus on this
@@ -245,6 +351,20 @@ extension View {
     func bookActions(_ actions: BookActions) -> some View {
         modifier(BookActionsHost(actions: actions))
     }
+
+    /// The same host for a tab that needs nothing else from it (Social, You, Search): it
+    /// keeps its own `BookActions`.
+    func bookActions(api: AuroraAPI) -> some View {
+        modifier(OwnBookActions(api: api))
+    }
+}
+
+private struct OwnBookActions: ViewModifier {
+    @State private var actions: BookActions
+
+    init(api: AuroraAPI) { _actions = State(initialValue: BookActions(api: api)) }
+
+    func body(content: Content) -> some View { content.bookActions(actions) }
 }
 
 private struct BookActionsHost: ViewModifier {
@@ -278,7 +398,29 @@ private struct BookActionsHost: ViewModifier {
                         try await actions.api.createCollection(name: name, entryId: entry.id)
                         await shelf.reloadCollections()
                     }
+                case .recommend(let bookId, let title):
+                    ShareWithFriendsSheet(api: actions.api, bookId: bookId, title: title,
+                                          startPercent: shelf.entry(bookId: bookId)?.progressPercent)
                 }
+            }
+            .alert("Rename stack", isPresented: $actions.showsStackRename) {
+                TextField("Name", text: $actions.stackName)
+                Button("Save") {
+                    if let stack = actions.renamingStack { actions.rename(stack, to: actions.stackName) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Leave it empty to name the stack after its series or author.")
+            }
+            .screenConfirmation(
+                "Unstack “\(actions.unstacking?.name ?? "")”?",
+                isPresented: Binding(get: { actions.unstacking != nil }, set: { if !$0 { actions.unstacking = nil } })
+            ) {
+                Button("Unstack all", role: .destructive) {
+                    if let stack = actions.unstacking { actions.unstackAll(stack) }
+                }
+            } message: {
+                Text("Every book stays in your library.")
             }
             .screenConfirmation(
                 "Remove “\(actions.removing?.book.title ?? "")” from your library?",
@@ -489,6 +631,27 @@ extension BookActions {
             show(target == nil ? "Stacked \(Bookcase.countLabel(entries.count))" : "Added to the stack")
         }
         await shelf?.refresh()
+    }
+
+    /// A stack's new name; empty names it after its series or author again.
+    func rename(_ stack: StackTarget, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        Task {
+            await perform(binding(\.error)) { try await self.api.renameStack(stack.id, name: String(trimmed.prefix(60))) }
+            await shelf?.refresh()
+        }
+    }
+
+    /// Takes a whole stack apart (after asking); every book stays in the library.
+    func unstackAll(_ stack: StackTarget) {
+        Task {
+            await perform(binding(\.error)) { try await self.api.deleteStack(stack.id) }
+            if error == nil {
+                Haptics.success()
+                show("Unstacked \(Bookcase.countLabel(stack.count))")
+            }
+            await shelf?.refresh()
+        }
     }
 
     func unstack(_ entries: [ShelfEntry]) {

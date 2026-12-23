@@ -16,8 +16,9 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// estimates, and when the real covers are taller the whole page is drawn shifted up
     /// (on the iPhone Duo the profile's photo and name slid under the back button).
     var eager = false
-    /// The reader's own shelf entry behind an item, for the long-press book menu (nil on
-    /// someone else's bookcase: no menu).
+    /// The reader's own shelf entry behind an item (their Library and their own profile): it
+    /// can be dragged and swiped. Every book has the long-press menu either way: the full one
+    /// when it's in the reader's library, the short one (add, recommend, share) when it isn't.
     var ownEntry: (Item) -> ShelfEntry? = { _ in nil }
     /// A book dropped on another (your Library): on the middle of the cover it stacks with it
     /// (where stacking applies); near an edge it goes before or after it (My order). From
@@ -148,7 +149,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                                 bookLink(item, in: section) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item), caption: caption(item)) }
                                     .bookSwipeActions(ifOwn: selection == nil ? ownEntry(item) : nil)
                             case .stack(let ref, let name, let entries):
-                                stackLink(ref) { StackRow(name: name, entries: entries, image: localCover) }
+                                stackLink(ref, name: name, count: entries.count) { StackRow(name: name, entries: entries, image: localCover) }
                             }
                             if tile.id != tiles.last?.id || !section.missing.isEmpty { RowDivider() }
                         }
@@ -164,6 +165,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .missingBookMenu(book, enabled: selection == nil)
                             if book.id != section.missing.last?.id { RowDivider() }
                         }
                     }
@@ -233,8 +235,9 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
         }
     }
 
-    /// A book that opens its page; on your own Library it also has the long-press menu, can
-    /// be dragged, and (My order) takes drops. While selecting, a tap picks it instead.
+    /// A book that opens its page, with the long-press book menu. In your own Library and on
+    /// your own profile it can also be dragged, and (My order) takes drops. While selecting, a
+    /// tap picks it instead.
     @ViewBuilder
     private func bookLink<Content: View>(_ item: Item, in section: Bookcase.Section<Item>, keepsakes: KeepsakeTarget? = nil, @ViewBuilder label: () -> Content) -> some View {
         if let selection {
@@ -252,7 +255,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
         } else {
             NavigationLink(value: route(item)) { label() }
                 .buttonStyle(.plain)
-                .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
+                .bookMenu(bookId: item.bookcaseBookId, title: item.bookcaseTitle, author: item.bookcaseAuthors.first,
+                          coverURL: item.bookcaseCoverURL, image: localCover(item), known: ownEntry(item))
                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
                 .modifier(BookDropTarget(enabled: dropOnBook != nil && takesBookDrops(section), canStack: canStack(section),
                                          vertical: layout == .list, tile: Self.tile(.book(item)), keepsakes: keepsakes) { urls, intent in
@@ -381,11 +385,13 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// A stack tile: opens the stack. One of your own stacks takes a book with the same
     /// status dropped on it; a series stack fills itself.
     @ViewBuilder
-    private func stackLink<Content: View>(_ ref: Bookcase.StackRef, tile: ShelfLook.Tile? = nil, keepsakes: KeepsakeTarget? = nil, @ViewBuilder label: () -> Content) -> some View {
+    private func stackLink<Content: View>(_ ref: Bookcase.StackRef, name: String, count: Int, tile: ShelfLook.Tile? = nil, keepsakes: KeepsakeTarget? = nil, @ViewBuilder label: () -> Content) -> some View {
         if selection != nil {
             label().opacity(0.4)
         } else if case .own(let id) = ref {
             stackNavigation(ref, label: label)
+                // Your own stack in your Library (not one on someone's profile): hold it to rename or unstack.
+                .stackMenu(stackDestination == nil ? BookActions.StackTarget(id: id, name: name, count: count) : nil)
                 .modifier(StackDropTarget(enabled: dropOnStack != nil, tile: tile, keepsakes: keepsakes) { urls in dropOnStack?(id, urls) ?? false })
         } else {
             stackNavigation(ref, label: label)
@@ -439,7 +445,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 let layouts = shown.map(layoutOf)
                 let width = layouts.reduce(0) { $0 + shelf * $1.width } + CGFloat(max(0, shown.count - 1))
                 return SpinePiece(id: "stack-\(piece.id)", width: width, content: AnyView(
-                    stackLink(ref, tile: piece.tile, keepsakes: target) {
+                    stackLink(ref, name: name, count: entries.count, tile: piece.tile, keepsakes: target) {
                         HStack(alignment: .bottom, spacing: 1) {
                             ForEach(shown.indices, id: \.self) { i in
                                 SpineView(layout: layouts[i], palette: spineColors.palette(for: shown[i]), shelf: shelf)
@@ -461,6 +467,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                             .accessibilityHint("Opens the book to add it")
                     }
                     .buttonStyle(.plain)
+                    .missingBookMenu(book, enabled: selection == nil)
                     .keepsakeFrame(piece.tile, on: target)
                 ))
             case .keepsake(let keepsake, let last):
@@ -499,11 +506,12 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 }
                 .shelfTile()
             case .item(.stack(let ref, let name, let entries)):
-                stackLink(ref, tile: tile.tile, keepsakes: target) { StackTile(name: name, entries: entries, image: localCover) }
+                stackLink(ref, name: name, count: entries.count, tile: tile.tile, keepsakes: target) { StackTile(name: name, entries: entries, image: localCover) }
                     .shelfTile()
             case .missing(let book):
                 NavigationLink(value: BookRoute(bookId: book.id)) { MissingSeriesTile(book: book) }
                     .buttonStyle(.plain)
+                    .missingBookMenu(book, enabled: selection == nil)
                     .shelfTile()
                     .keepsakeFrame(tile.tile, on: target)
             case .keepsake(let keepsake, _):

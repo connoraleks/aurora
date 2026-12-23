@@ -145,6 +145,7 @@ struct FriendStatusRowView: View {
                     BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 30)
                 }
                 .buttonStyle(.plain)
+                .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverURL)
                 .accessibilityLabel(book.title)
             }
         }

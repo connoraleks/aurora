@@ -15,6 +15,8 @@ struct PersonView: View {
     var showsEditButton = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Your own library, so the books on your own profile move and drag as they do there.
+    @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @State private var page: PersonPage?
     @State private var loaded = false
     @State private var error: String?
@@ -138,6 +140,12 @@ struct PersonView: View {
             await SpineColors.shared.load(api: api, user: page.isMe ? nil : page.person.id)
         }
         .refreshable { await load() }
+        // A book moved, shelved or removed from its menu or by a drag on your own profile:
+        // the bookcase here is a copy of your library, so fetch it again.
+        .onChange(of: ownLibraryMark) { _, _ in
+            guard page?.isMe == true, preview == nil else { return }
+            Task { await load() }
+        }
         // Settings saved a change to your profile: show it now, not when Settings closes.
         .onReceive(NotificationCenter.default.publisher(for: .auroraProfileChanged)) { _ in
             guard page?.isMe == true, preview == nil else { return }
@@ -538,13 +546,17 @@ struct PersonView: View {
                     Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 }
                 let shelves = sections(page, shelf: chosen)
+                let own = page.isMe && preview == nil
                 BookcaseSectionsView(sections: shelves, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true,
+                                     // Your own books: held, they can be dragged to another section, as in your Library.
+                                     ownEntry: { own ? shelf?.entry(bookId: $0.book.id) : nil },
                                      stackLayout: chosen == nil ? stackLayout(page, shelves) : nil,
                                      stackDestination: { ref in
                                          let stack = Bookcase.profileStack(ref, entries: shown, names: page.stacks)
                                          return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption,
                                                                          shelfLook: page.bookcase.look))
                                      },
+                                     sectionDrops: own,
                                      folded: foldedSections(page, shelf: chosen),
                                      shelfLook: page.bookcase.look,
                                      // Keepsakes stand in the whole bookcase, not in one shelf or one kind.
@@ -639,6 +651,21 @@ struct PersonView: View {
             Button("Add friend") { act { try await api.addFriend(page.person.id) } }
                 .buttonStyle(.pill)
         }
+    }
+
+    /// Changes when a book of yours changes status, finish date, shelf or stack (nil on anyone
+    /// else's profile, which your library doesn't touch).
+    private var ownLibraryMark: Int? {
+        guard page?.isMe == true, preview == nil, let shelf else { return nil }
+        var hasher = Hasher()
+        for entry in shelf.entries {
+            hasher.combine(entry.id)
+            hasher.combine(entry.status)
+            hasher.combine(entry.finishedOn)
+        }
+        for collection in shelf.collections { hasher.combine(collection.entryIds) }
+        hasher.combine(shelf.stackOf)
+        return hasher.finalize()
     }
 
     private func load() async {

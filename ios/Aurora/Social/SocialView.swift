@@ -56,6 +56,8 @@ struct SocialView: View {
                 }
             }
         }
+        // Holding a book's cover anywhere under this tab opens its menu (BookMenu.swift).
+        .bookActions(api: api)
         .popsToRoot(on: .social, path: $path)
         .settingsSheet(isPresented: $showsSettings, api: api)
     }

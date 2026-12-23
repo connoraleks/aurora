@@ -270,6 +270,8 @@ struct FeaturedReviewView: View {
                                   url: review.book.coverUrl.flatMap(URL.init(string:)), width: 64)
                 }
                 .buttonStyle(.plain)
+                .bookMenu(bookId: review.book.id, title: review.book.title, author: review.book.authors.first,
+                          coverURL: review.book.coverUrl.flatMap(URL.init(string:)))
                 .accessibilityLabel(review.book.title)
                 VStack(alignment: .leading, spacing: 5) {
                     Eyebrow(text: "Featured review", theme: theme)
@@ -361,6 +363,7 @@ struct FeaturedShelfView: View {
                             BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)))
                         }
                         .buttonStyle(.plain)
+                        .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverUrl.flatMap(URL.init(string:)))
                         .accessibilityLabel(book.title)
                     }
                 }

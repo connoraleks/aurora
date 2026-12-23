@@ -15,8 +15,9 @@ struct BookPageLink<Label: View>: View {
     }
 }
 
-/// A book's cover beside its `BookTitleLink`: the same tap. VoiceOver skips it, because the
-/// title next to it already says the book and opens the page.
+/// A book's cover beside its `BookTitleLink`: the same tap, and held, the book menu (as on
+/// every cover in the app). VoiceOver skips it, because the title next to it already says the
+/// book and opens the page.
 struct BookCoverLink: View {
     let bookId: UUID
     let book: BookSummary
@@ -26,6 +27,7 @@ struct BookCoverLink: View {
         BookPageLink(bookId: bookId) {
             BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: width)
         }
+        .bookMenu(bookId: bookId, title: book.title, author: book.authors.first, coverURL: book.coverURL)
         .accessibilityHidden(true)
     }
 }

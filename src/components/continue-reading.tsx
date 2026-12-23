@@ -6,6 +6,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { describeProgress } from "@/domain/progress";
 import { describeFinish, type FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfEntry } from "@/lib/data";
+import { BookMenu } from "@/components/book-menu";
 
 /** Home's hero: the book you're most recently into, big, with a way back in. */
 export function ContinueReading({
@@ -25,6 +26,8 @@ export function ContinueReading({
     // beside "This week", where the cover stays small and the progress runs full width below.
     // The whole card opens the book page (a link stretched under the content); the buttons sit
     // above it and keep their own one-tap actions.
+    // Right-click or hold the card for the book's menu, as on any cover.
+    <BookMenu bookId={entry.book.id} title={entry.book.title} compact>
     <section
       aria-label="Continue reading"
       className="glass group @container relative overflow-hidden rounded-2xl p-6 transition-colors hover:border-line-strong @md:p-7"
@@ -74,5 +77,6 @@ export function ContinueReading({
         </div>
       </div>
     </section>
+    </BookMenu>
   );
 }

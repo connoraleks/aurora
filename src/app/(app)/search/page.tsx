@@ -31,6 +31,7 @@ import { CatalogBooks } from "./catalog-books";
 import { ComicsInAll } from "./comics-in-all";
 import { RecentSearches, SearchBox } from "./search-box";
 import { SearchTally } from "./tally";
+import { BookMenu } from "@/components/book-menu";
 
 export const metadata: Metadata = { title: "Search" };
 
@@ -129,11 +130,13 @@ async function BeforeTyping() {
           <ul className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
             {friendBooks.map(({ book, who }) => (
               <li key={book.id} className="w-24 shrink-0">
-                <Link href={`/books/${book.id}`} className="flex flex-col gap-1.5 hover:text-accent">
-                  <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-24" />
-                  <span className="line-clamp-2 text-xs font-medium">{book.title}</span>
-                  <span className="truncate text-xs text-ink-faint">{who}</span>
-                </Link>
+                <BookMenu bookId={book.id} title={book.title} compact>
+                  <Link href={`/books/${book.id}`} className="flex flex-col gap-1.5 hover:text-accent">
+                    <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-24" />
+                    <span className="line-clamp-2 text-xs font-medium">{book.title}</span>
+                    <span className="truncate text-xs text-ink-faint">{who}</span>
+                  </Link>
+                </BookMenu>
               </li>
             ))}
           </ul>
@@ -175,15 +178,17 @@ async function Results({ q, scope, series }: { q: string; scope: SearchScope; se
           <ul className="-my-3 flex flex-col divide-y divide-line">
             {library.map((e) => (
               <li key={e.id}>
-                <Link href={`/books/${e.book_id}`} className="flex items-center gap-3 py-3 hover:text-accent">
-                  <BookCover title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-10" />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-medium">{e.book.title}</span>
-                    <span className="truncate text-sm text-ink-muted">
-                      {[e.book.authors.join(", "), LIBRARY_STATUS_LABELS[e.status]].filter(Boolean).join(" · ")}
+                <BookMenu bookId={e.book_id} title={e.book.title} compact>
+                  <Link href={`/books/${e.book_id}`} className="flex items-center gap-3 py-3 hover:text-accent">
+                    <BookCover title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-10" />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate font-medium">{e.book.title}</span>
+                      <span className="truncate text-sm text-ink-muted">
+                        {[e.book.authors.join(", "), LIBRARY_STATUS_LABELS[e.status]].filter(Boolean).join(" · ")}
+                      </span>
                     </span>
-                  </span>
-                </Link>
+                  </Link>
+                </BookMenu>
               </li>
             ))}
           </ul>

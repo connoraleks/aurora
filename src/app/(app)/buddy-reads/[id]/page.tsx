@@ -14,6 +14,7 @@ import { getFriendsOverview, getMyProfile } from "@/lib/data";
 import { getBookFriendNotes, getBuddyRead, getBuddyScheduleSource } from "@/lib/friend-notes";
 import { getViewer } from "@/lib/supabase/server";
 import { BackLink } from "@/components/ui/back-link";
+import { BookMenu } from "@/components/book-menu";
 
 export const metadata: Metadata = { title: "Buddy read" };
 
@@ -51,9 +52,11 @@ export default async function BuddyReadPage({ params }: PageProps<"/buddy-reads/
       <CoverBackdrop book={read.book} />
       <BackLink href="/friends" label="Friends" />
       <header className="flex items-center gap-4">
-        <Link href={`/books/${read.book.id}`} className="shrink-0">
-          <BookCover title={read.book.title} authors={read.book.authors} src={read.book.cover_url} className="w-20" />
-        </Link>
+        <BookMenu bookId={read.book.id} title={read.book.title} compact className="shrink-0">
+          <Link href={`/books/${read.book.id}`} className="block">
+            <BookCover title={read.book.title} authors={read.book.authors} src={read.book.cover_url} className="w-20" />
+          </Link>
+        </BookMenu>
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-xs font-semibold tracking-[0.2em] text-ink-faint uppercase">Buddy read</p>
           <h1 className="font-display text-2xl leading-tight font-semibold tracking-tight text-ink">

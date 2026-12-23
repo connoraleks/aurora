@@ -155,6 +155,8 @@ struct SearchView: View {
                 }
             }
         }
+        // Holding a book's cover anywhere under this tab opens its menu (BookMenu.swift).
+        .bookActions(api: api)
         .popsToRoot(on: .search, path: $path)
         .settingsSheet(isPresented: $showsSettings, api: api)
         .sheet(item: $comicSearch) { request in
@@ -247,6 +249,8 @@ struct SearchView: View {
                                     .frame(width: 84, alignment: .leading)
                                 }
                                 .buttonStyle(.plain)
+                                .bookMenu(bookId: item.book.id, title: item.book.title, author: item.book.authors.first,
+                                          coverURL: item.book.coverUrl.flatMap(URL.init(string:)))
                                 .accessibilityElement(children: .combine)
                             }
                         }

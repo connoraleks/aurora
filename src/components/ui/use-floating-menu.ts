@@ -16,12 +16,23 @@ export function useFloatingMenu(width: number) {
   useMenuKeys(menu, open);
   const close = useCallback(() => setAt(null), []);
 
-  // Measured once it's drawn, then moved so all of it is on screen.
+  // Measured once it's drawn, then moved so all of it is on screen. Again whenever it grows:
+  // a book's menu fills in after it opens, and "Remove" or "Unstack all" ask first in place.
   useLayoutEffect(() => {
     const el = menu.current;
     if (!at || !el) return;
-    el.style.left = `${Math.max(8, Math.min(at.x, window.innerWidth - width - 8))}px`;
-    el.style.top = `${Math.max(8, Math.min(at.y, window.innerHeight - el.offsetHeight - 8))}px`;
+    const place = () => {
+      // On a phone the tab bar floats over the bottom of the page: the menu stays above it.
+      const bar = document.querySelector("[data-tab-bar]")?.getBoundingClientRect();
+      const floor = bar?.height ? bar.top : window.innerHeight;
+      el.style.maxHeight = `${floor - 16}px`;
+      el.style.left = `${Math.max(8, Math.min(at.x, window.innerWidth - width - 8))}px`;
+      el.style.top = `${Math.max(8, Math.min(at.y, floor - el.offsetHeight - 8))}px`;
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(el);
+    return () => watch.disconnect();
   }, [at, width]);
 
   useEffect(() => {

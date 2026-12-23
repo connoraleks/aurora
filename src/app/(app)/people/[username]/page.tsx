@@ -181,6 +181,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             arrangement={profileArrangement(bookcase)}
             pinned={bookcase.pinned}
             profileSettings={isMe ? bookcase : undefined}
+            ownDates={isMe ? Object.fromEntries(page.shelf.map((e) => [e.id, e.finished_on])) : undefined}
             shelfLook={page.shelfLook}
             palettes={palettes}
             stacks={page.stacks}

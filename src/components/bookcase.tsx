@@ -5,6 +5,7 @@ import { LibraryOptions } from "@/components/library-options";
 import { LibraryViewPanel } from "@/components/library-view-panel";
 import { ShelfMenu } from "@/components/shelf-menu";
 import { BookMenu } from "@/components/book-menu";
+import { StackMenu } from "@/components/stack-menu";
 import {
   LibraryBook,
   LibraryProvider,
@@ -98,6 +99,7 @@ export function Bookcase({
   seriesKey = null,
   shelfLook,
   palettes,
+  ownDates,
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -152,6 +154,11 @@ export function Bookcase({
   shelfLook?: ShelfLook;
   /** Spines view: each cover's spine colors by cover address (src/lib/spine-colors.ts). */
   palettes?: Record<string, SpinePalette>;
+  /**
+   * Your own profile: the day you finished each book (by entry id), which `entries` may not
+   * say (a profile can hide reading dates). A book dragged to another section goes by it.
+   */
+  ownDates?: Record<string, string | null>;
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
@@ -204,27 +211,58 @@ export function Bookcase({
     `${base}?series=${encodeURIComponent(key)}${kind ? `&type=${kind}` : ""}${view !== "covers" ? `&view=${view}` : ""}`;
   const tileHref = (stack: { id: string; series?: string }) => (stack.series ? seriesHref(stack.series) : stackHref(stack.id));
 
+  // Your own bookcase: your Library, or your profile (where you set how others see it).
+  const ownBookcase = menus || !!profileSettings;
+  // Every book has the menu. Your own (Library and profile) opens at once with what the page
+  // knows and can be dragged; someone else's asks whether the book is in your library.
   const withMenu = (entry: Entry, child: React.ReactNode, arrange: Arrange | null, compact = false) =>
-    menus ? (
+    ownBookcase ? (
       <LibraryBook
-        book={{ entryId: entry.id, bookId: entry.book.id, status: entry.status, finishedOn: entry.finished_on, stackId: entry.stack_id }}
+        book={{
+          entryId: entry.id,
+          bookId: entry.book.id,
+          status: entry.status,
+          // A profile can hide when you read each book: the drag goes by the real date.
+          finishedOn: ownDates ? (ownDates[entry.id] ?? null) : entry.finished_on,
+          stackId: entry.stack_id,
+        }}
         arrange={arrange}
         vertical={view === "list"}
       >
         <BookMenu
-          entryId={entry.id}
           bookId={entry.book.id}
           title={entry.book.title}
-          status={entry.status}
-          inStack={!!entry.stack_id && !!stacks?.[entry.stack_id]}
-          shelves={collections.map((c) => ({ id: c.id, name: c.name, on: c.entryIds.includes(entry.id) }))}
+          known={{
+            entry: { id: entry.id, status: entry.status, inStack: !!entry.stack_id && !!stacks?.[entry.stack_id] },
+            shelves: collections.map((c) => ({ id: c.id, name: c.name, on: c.entryIds.includes(entry.id) })),
+          }}
           compact={compact}
         >
           {child}
         </BookMenu>
       </LibraryBook>
     ) : (
+      <BookMenu bookId={entry.book.id} title={entry.book.title} compact={compact}>
+        {child}
+      </BookMenu>
+    );
+  /** A book of a series that isn't in the owner's library: the menu adds it to yours. */
+  const missingMenu = (book: MissingBook, child: React.ReactNode, compact = false) => (
+    // Your own series: it's known not to be in your library, so the menu opens at once.
+    <BookMenu bookId={book.id} title={book.title} known={ownBookcase ? { entry: null, shelves: [] } : undefined} compact={compact}>
+      {child}
+    </BookMenu>
+  );
+  /** A stack tile: one you made has a menu to rename it or take its books out, like the stack's own page. */
+  const stackTile = (item: Extract<SectionItem<Entry>, { kind: "stack" }>, child: React.ReactNode, compact = false) =>
+    item.series || !menus ? (
       child
+    ) : (
+      <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
+        <StackMenu id={item.id} name={item.name} count={item.entries.length} href={tileHref(item)} compact={compact}>
+          {child}
+        </StackMenu>
+      </StackDropTarget>
     );
 
   const sections: BookcaseSection<Entry>[] = openStack
@@ -280,8 +318,6 @@ export function Bookcase({
   );
   // The shelves a keepsake can be moved to: the sections it could stand in.
   const keepsakeShelves = standing.map((s) => ({ key: s.key, title: s.title }));
-  // Your own bookcase: your Library, or your profile (where you set how others see it).
-  const ownBookcase = menus || !!profileSettings;
   /** Everything standing in a section, in order: its books, stacks and empty series slots, with the keepsakes among them. */
   const standingIn = (section: BookcaseSection<Entry>): Standing[] => {
     const tiles: { ids: string[]; tile: Standing }[] = [
@@ -452,7 +488,7 @@ export function Bookcase({
           </p>
       ) : (
         sections.map((section) => (
-          <SectionBox key={section.key} drops={!!menus} keepsakes={dragging} sectionKey={section.key} title={section.title} aria-labelledby={`shelf-${section.key}`} className="flex flex-col gap-4">
+          <SectionBox key={section.key} drops={ownBookcase} keepsakes={dragging} sectionKey={section.key} title={section.title} aria-labelledby={`shelf-${section.key}`} className="flex flex-col gap-4">
             <SectionFold
               sectionKey={section.key}
               title={section.title}
@@ -476,20 +512,18 @@ export function Bookcase({
                       const m = tile.book;
                       return (
                         <li key={m.id} data-tile={tile.id}>
-                          <MissingSpine href={`/books/${m.id}`} title={m.title} position={m.position ?? null} layout={spineLayout({ title: m.title, pages: spinePages(null, null) })} />
+                          {missingMenu(
+                            m,
+                            <MissingSpine href={`/books/${m.id}`} title={m.title} position={m.position ?? null} layout={spineLayout({ title: m.title, pages: spinePages(null, null) })} />,
+                            true,
+                          )}
                         </li>
                       );
                     }
                     const { item } = tile;
                     return item.kind === "stack" ? (
                       <li key={item.id} data-tile={tile.id}>
-                        {item.series ? (
-                          <SpineStack href={tileHref(item)} name={item.name} entries={item.entries} palettes={palettes} />
-                        ) : (
-                          <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
-                            <SpineStack href={tileHref(item)} name={item.name} entries={item.entries} palettes={palettes} />
-                          </StackDropTarget>
-                        )}
+                        {stackTile(item, <SpineStack href={tileHref(item)} name={item.name} entries={item.entries} palettes={palettes} />, true)}
                       </li>
                     ) : (
                       <li key={item.entry.id} data-tile={tile.id}>
@@ -514,13 +548,7 @@ export function Bookcase({
                   {itemsOf(section).map((item) =>
                     item.kind === "stack" ? (
                       <li key={item.id}>
-                        {item.series ? (
-                          <StackRow href={tileHref(item)} name={item.name} entries={item.entries} />
-                        ) : (
-                          <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
-                            <StackRow href={tileHref(item)} name={item.name} entries={item.entries} />
-                          </StackDropTarget>
-                        )}
+                        {stackTile(item, <StackRow href={tileHref(item)} name={item.name} entries={item.entries} />, true)}
                       </li>
                     ) : (
                       <li key={item.entry.id}>
@@ -534,13 +562,17 @@ export function Bookcase({
                   )}
                   {section.series?.missing.map((m) => (
                     <li key={m.id}>
-                      <Link href={`/books/${m.id}`} className="flex items-center justify-between gap-3 py-3 text-sm text-ink-muted hover:text-ink">
-                        <span>
-                          {m.position != null && <span className="text-ink-faint">#{m.position} </span>}
-                          {m.title}
-                        </span>
-                        <span className="shrink-0 font-medium text-ink">+ Add</span>
-                      </Link>
+                      {missingMenu(
+                        m,
+                        <Link href={`/books/${m.id}`} className="flex items-center justify-between gap-3 py-3 text-sm text-ink-muted hover:text-ink">
+                          <span>
+                            {m.position != null && <span className="text-ink-faint">#{m.position} </span>}
+                            {m.title}
+                          </span>
+                          <span className="shrink-0 font-medium text-ink">+ Add</span>
+                        </Link>,
+                        true,
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -570,20 +602,14 @@ export function Bookcase({
                       return (
                         <li key={tile.id} data-tile={tile.id}>
                           {plank}
-                          <MissingTile book={tile.book} />
+                          {missingMenu(tile.book, <MissingTile book={tile.book} />)}
                         </li>
                       );
                     const { item } = tile;
                     return item.kind === "stack" ? (
                       <li key={item.id} data-tile={tile.id}>
                         {plank}
-                        {item.series ? (
-                          <StackTile href={tileHref(item)} name={item.name} entries={item.entries} />
-                        ) : (
-                          <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
-                            <StackTile href={tileHref(item)} name={item.name} entries={item.entries} />
-                          </StackDropTarget>
-                        )}
+                        {stackTile(item, <StackTile href={tileHref(item)} name={item.name} entries={item.entries} />)}
                       </li>
                     ) : (
                       <li key={item.entry.id} data-tile={tile.id}>
@@ -626,10 +652,11 @@ export function Bookcase({
     ) : (
       body
     );
-  return menus ? (
+  return ownBookcase ? (
     <LibraryProvider
-      // Stacks hold books of one status (Read books of any year), whatever the sort.
-      stackGroupOf={stacking || openStack ? Object.fromEntries(entries.map((e) => [e.id, stackGroupKey(e)] as const)) : undefined}
+      // Stacks hold books of one status (Read books of any year), whatever the sort. Your
+      // profile shows them as others see them: nothing stacks there.
+      stackGroupOf={menus && (stacking || openStack) ? Object.fromEntries(entries.map((e) => [e.id, stackGroupKey(e)] as const)) : undefined}
       shelves={collections.map((c) => ({ id: c.id, name: c.name }))}
     >
       {bookcase}
