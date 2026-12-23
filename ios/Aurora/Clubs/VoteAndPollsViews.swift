@@ -203,22 +203,25 @@ struct VoteView: View {
     }
 }
 
+/// A suggested book: tap it to read about it before you vote.
 private struct NominationLabel: View {
     let nomination: Nomination
     var compact = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            BookCoverView(title: nomination.book.title, author: nomination.book.authors.first, url: nomination.book.coverURL, width: compact ? 32 : 40)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(nomination.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                Text("\(nomination.book.authors.joined(separator: ", ")) · nominated by \(nomination.nominator?.displayName ?? "a member")")
-                    .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
-                if !compact, let pitch = nomination.pitch, !pitch.isEmpty {
-                    Text("“\(pitch)”").font(.caption).italic().foregroundStyle(Theme.inkMuted)
+        BookPageLink(bookId: nomination.bookId) {
+            HStack(spacing: 12) {
+                BookCoverView(title: nomination.book.title, author: nomination.book.authors.first, url: nomination.book.coverURL, width: compact ? 32 : 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(nomination.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text("\(nomination.book.authors.joined(separator: ", ")) · nominated by \(nomination.nominator?.displayName ?? "a member")")
+                        .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2).multilineTextAlignment(.leading)
+                    if !compact, let pitch = nomination.pitch, !pitch.isEmpty {
+                        Text("“\(pitch)”").font(.caption).italic().foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
+                    }
                 }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
         }
     }
 }
@@ -235,13 +238,17 @@ private struct RoundResults: View {
                 if let n = byId[r.nominationId] {
                     HStack(spacing: 10) {
                         Text("\(i + 1)").font(.footnote.monospacedDigit()).foregroundStyle(Theme.inkFaint).frame(width: 18)
-                        BookCoverView(title: n.book.title, author: n.book.authors.first, url: n.book.coverURL, width: 30)
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 6) {
-                                Text(n.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                                if i == 0 { TagBadge(text: "Winner", accent: true) }
+                        BookPageLink(bookId: n.bookId) {
+                            HStack(spacing: 10) {
+                                BookCoverView(title: n.book.title, author: n.book.authors.first, url: n.book.coverURL, width: 30)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 6) {
+                                        Text(n.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                                        if i == 0 { TagBadge(text: "Winner", accent: true) }
+                                    }
+                                    AuroraProgressBar(fraction: r.points / top, height: 5)
+                                }
                             }
-                            AuroraProgressBar(fraction: r.points / top, height: 5)
                         }
                         Text("\(Int(r.points)) pts · \(r.firstPlace) first").font(.caption2.monospacedDigit()).foregroundStyle(Theme.inkMuted)
                     }

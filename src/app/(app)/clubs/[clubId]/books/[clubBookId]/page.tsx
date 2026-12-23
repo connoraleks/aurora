@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuthorLinks } from "@/components/author-links";
-import { BookCover } from "@/components/ui/book-cover";
+import { BookCoverLink, BookTitleLink } from "@/components/book-links";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -57,7 +57,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <header className="flex gap-5">
         <div className="flex w-20 shrink-0 flex-col items-center gap-1.5">
-          <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-20" />
+          <BookCoverLink book={book} className="w-20" />
           {club.myRole !== "member" && (
             <Link href={`/books/${book.id}/cover?clubBook=${clubBook.id}`} className="tap-target text-center text-[11px] leading-tight font-medium text-ink-muted hover:text-ink">
               Club cover art
@@ -66,7 +66,9 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
           <BackLink href={`/clubs/${club.id}`} label={club.name} />
-          <h1 className="font-display text-3xl font-semibold tracking-tight">{book.title}</h1>
+          <h1 className="text-3xl tracking-tight">
+            <BookTitleLink book={book} />
+          </h1>
           <p className="text-sm text-ink-muted">
             Discussion{book.authors.length > 0 && " · "}
             <AuthorLinks authors={book.authors} />

@@ -4,7 +4,8 @@ import SwiftUI
 /// matching the website's /clubs/[id]: the first card answers "this week" (the book with
 /// Discussion and Log, the next meeting with RSVP), and one list under it opens everything
 /// else, each row with a short status (ClubHub). Every club action lives in the ••• menu.
-/// The book's details are on ClubBooksView, the members on ClubPeopleView.
+/// The cover and title open the book's page; where everyone is in it is on ClubBooksView, the
+/// members on ClubPeopleView.
 struct ClubView: View {
     let api: AuroraAPI
     let clubId: UUID
@@ -231,9 +232,9 @@ struct ClubView: View {
         let finishBy = current.finishBy.flatMap(DateFormatting.monthDay).map { "Finish by \($0)" }
         // At accessibility sizes the cover goes above the title and buttons.
         return AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))) {
-            BookCoverView(title: current.book.title, author: current.book.authors.first, url: current.book.coverURL, width: 64)
+            BookCoverLink(bookId: current.bookId, book: current.book, width: 64)
             VStack(alignment: .leading, spacing: 4) {
-                Text(current.book.title).font(Theme.display(20)).foregroundStyle(Theme.ink).lineLimit(3)
+                BookTitleLink(bookId: current.bookId, title: current.book.title, size: 20)
                 AuthorLinks(authors: current.book.authors, font: .footnote, trailing: finishBy)
                 // A full 44 pt row with a chevron, so it reads as something to tap.
                 NavigationLink(value: ClubRoute.books(club.id)) {

@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Chevron } from "@/components/ui/menu-icons";
+import { BookCoverLink, BookTitleLink } from "@/components/book-links";
 import { ClubQuestBars } from "@/components/league";
 import { RaceLine, type RacePerson } from "@/components/race-line";
 import { SharePictureButton } from "@/components/share-picture";
-import { BookCover } from "@/components/ui/book-cover";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -127,20 +127,10 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
               </EmptyState>
             ) : (
               <div className="flex flex-col gap-5">
-                <div className="flex gap-4">
-                  <BookCover
-                    title={current.book.title}
-                    authors={current.book.authors}
-                    src={current.book.cover_url}
-                    className="w-20"
-                  />
+                <div className="flex items-start gap-4">
+                  <BookCoverLink book={current.book} className="w-20" />
                   <div className="flex min-w-0 flex-col gap-1">
-                    <Link
-                      href={`/books/${current.book.id}`}
-                      className="font-display text-xl font-semibold hover:text-accent"
-                    >
-                      {current.book.title}
-                    </Link>
+                    <BookTitleLink book={current.book} className="text-xl" />
                     <span className="text-sm text-ink-muted">{current.book.authors.join(", ")}</span>
                     {current.finish_by && (
                       <span className="text-sm text-ink-faint">
@@ -238,12 +228,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                 <ul className="flex flex-col gap-3">
                   {upNext.map((cb) => (
                     <li key={cb.id} className="flex items-center gap-3">
-                      <BookCover
-                        title={cb.book.title}
-                        authors={cb.book.authors}
-                        src={cb.book.cover_url}
-                        className="w-10"
-                      />
+                      <BookCoverLink book={cb.book} className="w-10" />
                       <Link href={`/books/${cb.book.id}`} className="flex min-w-0 flex-1 flex-col hover:text-accent">
                         <span className="truncate font-medium">{cb.book.title}</span>
                         <span className="truncate text-sm text-ink-muted">{cb.book.authors.join(", ")}</span>
@@ -299,12 +284,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
               <ul className="flex flex-col gap-3">
                 {pastBooks.map((cb) => (
                   <li key={cb.id} className="flex items-center gap-3">
-                    <BookCover
-                      title={cb.book.title}
-                      authors={cb.book.authors}
-                      src={cb.book.cover_url}
-                      className="w-10"
-                    />
+                    <BookCoverLink book={cb.book} className="w-10" />
                     <Link href={`/books/${cb.book.id}`} className="flex min-w-0 flex-1 flex-col hover:text-accent">
                       <span className="truncate font-medium">{cb.book.title}</span>
                       <span className="truncate text-sm text-ink-muted">{cb.book.authors.join(", ")}</span>
