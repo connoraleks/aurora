@@ -42,9 +42,10 @@ struct LibraryResultRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Before the hold menu, as on Home: see `alsoReading`.
+        .bookSwipeActions(ifOwn: entry)
         .bookMenu(bookId: entry.bookId, title: entry.book.title, author: entry.book.authors.first,
                   coverURL: entry.coverUrl.flatMap(URL.init(string:)), known: entry)
-        .bookSwipeActions(ifOwn: entry)
     }
 }
 

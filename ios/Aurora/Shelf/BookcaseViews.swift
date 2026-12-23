@@ -146,8 +146,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                         ForEach(tiles) { tile in
                             switch tile {
                             case .book(let item):
-                                bookLink(item, in: section) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item), caption: caption(item)) }
-                                    .bookSwipeActions(ifOwn: selection == nil ? ownEntry(item) : nil)
+                                bookLink(item, in: section, swipe: ownEntry(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item), caption: caption(item)) }
                             case .stack(let ref, let name, let entries):
                                 stackLink(ref, name: name, count: entries.count) { StackRow(name: name, entries: entries, image: localCover) }
                             }
@@ -238,8 +237,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// A book that opens its page, with the long-press book menu. In your own Library and on
     /// your own profile it can also be dragged, and (My order) takes drops. While selecting, a
     /// tap picks it instead.
+    /// `swipe`: the reader's own entry on a list row, for the sideways swipe. It goes on before
+    /// the hold menu, so the menu wraps the row and its buttons as one (see Home's `alsoReading`).
     @ViewBuilder
-    private func bookLink<Content: View>(_ item: Item, in section: Bookcase.Section<Item>, keepsakes: KeepsakeTarget? = nil, @ViewBuilder label: () -> Content) -> some View {
+    private func bookLink<Content: View>(_ item: Item, in section: Bookcase.Section<Item>, keepsakes: KeepsakeTarget? = nil, swipe: ShelfEntry? = nil, @ViewBuilder label: () -> Content) -> some View {
         if let selection {
             let on = selection.wrappedValue.contains(item.id)
             Button {
@@ -255,6 +256,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
         } else {
             NavigationLink(value: route(item)) { label() }
                 .buttonStyle(.plain)
+                .bookSwipeActions(ifOwn: swipe)
                 .bookMenu(bookId: item.bookcaseBookId, title: item.bookcaseTitle, author: item.bookcaseAuthors.first,
                           coverURL: item.bookcaseCoverURL, image: localCover(item), known: ownEntry(item))
                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))

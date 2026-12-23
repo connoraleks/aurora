@@ -107,7 +107,9 @@ struct NewForYouCard: View {
                         .buttonStyle(.plain)
                         .accessibilityHidden(true)
                     }
-                    .transition(.asymmetric(insertion: .identity, removal: .move(edge: .leading).combined(with: .opacity)))
+                    // Fades where it is: a row swiped off to the right used to slide back left across
+                    // the next row on its way out.
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
                 }
             }
             .glassPanel()
@@ -212,6 +214,9 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
         let dx = pan.translation(in: pan.view).x
         switch pan.state {
+        // The pan only begins once the finger has moved a little. Counting from there, not
+        // from where the finger first touched, keeps the row from jumping that distance.
+        case .began: pan.setTranslation(.zero, in: pan.view)
         case .changed: changed(dx)
         case .ended, .cancelled, .failed:
             // About where a flick would carry the row (UIScrollView's deceleration, roughly).
