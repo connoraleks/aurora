@@ -375,6 +375,8 @@ struct LibraryViewOptions: View {
         ChipGroup("Sort by", wraps: !now.by.orders.isEmpty) {
             if now.by.orders.isEmpty {
                 Text("Each series is in reading order.").font(.subheadline).foregroundStyle(Theme.inkMuted)
+                    // On the line of its name, where that's beside it.
+                    .padding(.vertical, wide ? 6 : 0)
             } else {
                 ForEach(now.by.orders) { ChoiceChip($0.label, value: $0, selection: arrangement.order) }
             }
