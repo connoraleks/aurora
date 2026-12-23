@@ -45,7 +45,11 @@ struct ClubView: View {
     @State private var showsSettings = false
     /// Set when you leave or delete the club from settings: the page closes once the sheet has.
     @State private var leftClub = false
-    /// A page the ••• menu opens (Start a poll, Reports): menus can't hold NavigationLinks.
+    /// The new poll form, straight from the ••• menu. Once a poll is made its page opens.
+    @State private var startingPoll = false
+    @State private var madePoll = false
+    /// A page the ••• menu opens (Reports), or the polls after a new one: menus can't hold
+    /// NavigationLinks.
     @State private var opened: MenuPage?
     @State private var backdrop: UIImage?
     /// The current book's log sheet, opened straight from this page.
@@ -110,6 +114,13 @@ struct ClubView: View {
         .sheet(isPresented: $showsInvites) {
             if let club { InvitesSheet(api: api, clubId: club.id, invites: club.invites, canGrantAdmin: club.myRole == .owner) { await load() } }
         }
+        .sheet(isPresented: $startingPoll, onDismiss: {
+            guard madePoll else { return }
+            madePoll = false
+            opened = .polls
+        }) {
+            NewPollSheet(api: api, clubId: clubId) { madePoll = true }
+        }
         .sheet(isPresented: $scheduling) {
             if let club { MeetingFormSheet(api: api, clubId: club.id, books: club.books, meeting: nil) { _ in await load() } }
         }
@@ -146,8 +157,11 @@ struct ClubView: View {
                         Button("Choose a book", systemImage: "book") { choose("current") }
                     }
                     Button("Schedule a meeting", systemImage: "calendar.badge.plus") { scheduling = true }
-                    Button("Start a poll", systemImage: "chart.bar") { opened = .polls }
+                    startPollButton
                 }
+            } else {
+                // Any member can ask the club something.
+                Section { startPollButton }
             }
             Section {
                 Button("Club settings", systemImage: "gearshape") { showsSettings = true }
@@ -165,6 +179,10 @@ struct ClubView: View {
             Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
         }
         .accessibilityLabel("Club options")
+    }
+
+    private var startPollButton: some View {
+        Button("Start a poll", systemImage: "chart.bar") { startingPoll = true }
     }
 
     /// One column when flat. Half open like a book: the club and this week on the left, the

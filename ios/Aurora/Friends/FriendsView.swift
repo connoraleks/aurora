@@ -479,6 +479,9 @@ struct FeedLine: View {
             BookPageLink(bookId: bookId) {
                 words
                     .multilineTextAlignment(.leading)
+                    // Always as tall as its words: beside another card (an unfolded Duo held
+                    // upright) it was squeezed to one line, "is 71% through The La…".
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Into the gap below the words. The cover beside them is the same link.
                     .padding(.bottom, 7)

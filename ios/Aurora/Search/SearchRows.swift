@@ -46,7 +46,8 @@ struct LibraryResultRow: View {
 }
 
 /// Books from the catalogs: each opens its page (so you can look before you add) or goes
-/// straight on Want to read.
+/// straight on Want to read. "Reading it now?" then takes that button's place, for a book
+/// you've already started.
 struct CatalogRows: View {
     let api: AuroraAPI
     let books: [BookCandidate]
@@ -57,6 +58,10 @@ struct CatalogRows: View {
     var showsAuthors = true
     let onOpen: (UUID) -> Void
     var onWant: () -> Void = {}
+    /// The catalog id each added book got.
+    @State private var bookIds: [String: UUID] = [:]
+    /// Moved on from Want to read to Reading now, with "Reading it now?".
+    @State private var reading: Set<String> = []
     @State private var busy: String?
     @Environment(ShelfModel.self) private var shelf
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -72,27 +77,36 @@ struct CatalogRows: View {
 
     private func row(_ book: BookCandidate) -> some View {
         let added = wanted.contains(book.id)
-        // The button keeps its place on the right and a long title wraps beside it, so every
-        // row has the same shape (the folded Duo is narrow). Only very large text stacks them.
-        let layout = dynamicTypeSize.isAccessibilitySize
+        let largeText = dynamicTypeSize.isAccessibilitySize
+        // "Reading it now?" is long: on a narrow row it sits under the title, in line with it.
+        let asksBelow = asksIfReading(book, added: added) && rowWidth < roomyRow && !largeText
+        // The button otherwise keeps its place on the right and a long title wraps beside it, so
+        // rows have the same shape (the folded Duo is narrow). Very large text stacks them too.
+        let layout = largeText || asksBelow
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(spacing: 12))
         return layout {
             openButton(book, added: added)
             wantButton(book, added: added)
+                .padding(.leading, asksBelow ? Self.coverWidth + Self.coverGap : 0)
         }
         .padding(.vertical, 8)
     }
 
+    private static let coverWidth: CGFloat = 40
+    private static let coverGap: CGFloat = 12
+
+    private func asksIfReading(_ book: BookCandidate, added: Bool) -> Bool { added && !reading.contains(book.id) }
+
     private func openButton(_ book: BookCandidate, added: Bool) -> some View {
         Button { open(book) } label: {
-            HStack(spacing: 12) {
-                BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 40)
+            HStack(spacing: Self.coverGap) {
+                BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: Self.coverWidth)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
                     let facts = [showsAuthors ? book.authors.joined(separator: ", ") : nil, book.publishedYear.map(String.init)].compactMap { $0 }.filter { !$0.isEmpty }
                     if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2) }
-                    if let label = added ? "Added to Want to read" : book.knownLabel {
+                    if let label = reading.contains(book.id) ? "Reading now" : added ? "Added to Want to read" : book.knownLabel {
                         Text(label).font(.caption.weight(.medium)).foregroundStyle(Theme.ink)
                     }
                 }
@@ -118,6 +132,12 @@ struct CatalogRows: View {
             .fixedSize()
             .disabled(busy != nil)
             .accessibilityLabel("Want to read \(book.title)")
+        } else if asksIfReading(book, added: added) {
+            Button("Reading it now?") { readNow(book) }
+                .buttonStyle(.smallPill)
+                .fixedSize()
+                .disabled(busy != nil)
+                .accessibilityHint("Moves \(book.title) to Reading now")
         }
     }
 
@@ -129,11 +149,27 @@ struct CatalogRows: View {
         }
     }
 
+    private func readNow(_ book: BookCandidate) {
+        busy = book.id
+        Task {
+            await perform($error) {
+                if let bookId = bookIds[book.id] {
+                    _ = try await api.place(bookId: bookId, status: "reading", pages: book.pageCount, via: .search)
+                } else {
+                    _ = try await api.shelve(candidate: book, status: "reading", via: .search)
+                }
+                reading.insert(book.id)
+            }
+            busy = nil
+            await shelf.refresh()
+        }
+    }
+
     private func want(_ book: BookCandidate) {
         busy = book.id
         Task {
             await perform($error) {
-                _ = try await api.shelve(candidate: book, status: "want_to_read", via: .search)
+                bookIds[book.id] = try await api.shelve(candidate: book, status: "want_to_read", via: .search).bookId
                 wanted.insert(book.id)
                 onWant()
             }

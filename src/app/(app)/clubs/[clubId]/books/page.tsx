@@ -30,6 +30,7 @@ import { getClubDiscussionUnread } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
 import { setClubBookStatusAction } from "../../actions";
 import { NewCount } from "../new-count";
+import { MarkFinished } from "./mark-finished";
 
 export const metadata: Metadata = { title: "Club books" };
 
@@ -152,14 +153,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                         {myProgress ? "Log progress" : "Start reading"}
                       </ButtonLink>
                       {isAdmin && (
-                        <form action={setClubBookStatusAction}>
-                          <input type="hidden" name="clubId" value={club.id} />
-                          <input type="hidden" name="clubBookId" value={current.id} />
-                          <input type="hidden" name="status" value="finished" />
-                          <Button type="submit" size="sm" variant="secondary">
-                            Mark finished
-                          </Button>
-                        </form>
+                        <MarkFinished clubId={club.id} clubBookId={current.id} title={current.book.title} />
                       )}
                     </div>
                   </div>
