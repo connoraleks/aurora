@@ -40,6 +40,21 @@ struct ReadingTimer: Codable, Equatable {
         return minutes >= 1 ? min(maxMinutes, minutes) : nil
     }
 
+    /// Longer than this in one sitting and the timer was probably left running (overnight, say),
+    /// so the log form asks for the time read instead of filling it in.
+    static let longMinutes = 240
+
+    /// What the log form fills in for a timed sitting, and what it says about it. A timer that
+    /// ran past `longMinutes` leaves the field empty, so a forgotten one never adds hours
+    /// nobody read.
+    static func logFill(timedMinutes: Int?) -> (minutes: Int?, note: String) {
+        guard let timed = timedMinutes, timed > longMinutes else {
+            return (timedMinutes, "Saving ends the timer. Change the time if you stepped away.")
+        }
+        let ran = timed >= maxMinutes ? "a day or more" : minutesText(timed)
+        return (nil, "Your timer ran for \(ran), so it may have been left on. Enter the minutes you read, or leave it empty. Saving ends the timer.")
+    }
+
     /// "4:07", "12:30", "1:02:03".
     static func clock(_ seconds: Int) -> String {
         let s = max(0, seconds)

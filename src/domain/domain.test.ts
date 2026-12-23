@@ -170,6 +170,9 @@ describe("book search", () => {
       googleBooksId: null,
     });
     expect(parseOpenLibrary({ nope: true })).toEqual([]);
+    // Discs of an audiobook, volumes of a set: not pages.
+    const pagesOf = (n: number) => parseOpenLibrary({ docs: [{ key: "/works/OL1W", title: "The 7 ½ Deaths", number_of_pages_median: n }] })[0].pageCount;
+    expect([1, 7, 8, 480].map(pagesOf)).toEqual([null, null, 8, 480]);
   });
 
   it("normalises Google Books results and upgrades covers to https", () => {

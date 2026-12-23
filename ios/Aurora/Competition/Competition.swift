@@ -98,8 +98,9 @@ struct DuelRow: Decodable, Identifiable, Hashable {
     let startsAt: String?
     let endsAt: String?
     let finishedAt: String?
-    let challengerScore: Double
-    let opponentScore: Double
+    /// Nil before it starts, and for the other side of a race on a book they keep private.
+    let challengerScore: Double?
+    let opponentScore: Double?
     let winnerId: UUID?
 
     enum CodingKeys: String, CodingKey {
@@ -120,7 +121,7 @@ struct DuelRow: Decodable, Identifiable, Hashable {
     init(
         id: UUID, challengerId: UUID, opponentId: UUID, metric: DuelMetric, bookId: UUID? = nil, lengthDays: Int? = 7,
         status: String, createdAt: String = "", startsAt: String? = nil, endsAt: String? = nil, finishedAt: String? = nil,
-        challengerScore: Double = 0, opponentScore: Double = 0, winnerId: UUID? = nil
+        challengerScore: Double? = 0, opponentScore: Double? = 0, winnerId: UUID? = nil
     ) {
         self.id = id
         self.challengerId = challengerId
@@ -151,8 +152,8 @@ struct DuelRow: Decodable, Identifiable, Hashable {
         startsAt = try? c.decodeIfPresent(String.self, forKey: .startsAt)
         endsAt = try? c.decodeIfPresent(String.self, forKey: .endsAt)
         finishedAt = try? c.decodeIfPresent(String.self, forKey: .finishedAt)
-        challengerScore = Competition.number(c, .challengerScore)
-        opponentScore = Competition.number(c, .opponentScore)
+        challengerScore = Competition.numberIfPresent(c, .challengerScore)
+        opponentScore = Competition.numberIfPresent(c, .opponentScore)
         winnerId = try? c.decodeIfPresent(UUID.self, forKey: .winnerId)
     }
 
@@ -167,7 +168,8 @@ struct DuelRow: Decodable, Identifiable, Hashable {
         let otherId: UUID
         let iChallenged: Bool
         let mine: Double
-        let theirs: Double
+        /// Nil when they keep the book private: how far they are is theirs to know.
+        let theirs: Double?
         /// Where it stands, or how it ended.
         let line: String
         let outcome: Outcome?
@@ -176,8 +178,9 @@ struct DuelRow: Decodable, Identifiable, Hashable {
     /// `otherName` is the other person's first name.
     func side(viewer: UUID, otherName: String, now: Date = Date()) -> Side {
         let iChallenged = challengerId == viewer
-        let mine = iChallenged ? challengerScore : opponentScore
-        let theirs = iChallenged ? opponentScore : challengerScore
+        let mine = (iChallenged ? challengerScore : opponentScore) ?? 0
+        let theirScore = iChallenged ? opponentScore : challengerScore
+        let theirs = theirScore == nil && metric == .finish && status != "pending" ? nil : theirScore ?? 0
         let otherId = iChallenged ? opponentId : challengerId
         func make(_ line: String, _ outcome: Side.Outcome? = nil) -> Side {
             Side(otherId: otherId, iChallenged: iChallenged, mine: mine, theirs: theirs, line: line, outcome: outcome)
@@ -189,6 +192,7 @@ struct DuelRow: Decodable, Identifiable, Hashable {
             guard let winnerId else { return make("A draw", .draw) }
             return winnerId == viewer ? make("You won", .won) : make("\(otherName) won", .lost)
         }
+        guard let theirs else { return make("\(otherName) keeps this book private") }
         let standing = mine == theirs ? "Level" : mine > theirs ? "You're ahead" : "\(otherName) is ahead"
         if metric != .finish, let endsAt, let end = Timestamp.date(endsAt) {
             return make("\(standing) · \(Competition.timeLeft(until: end, now: now))")
@@ -328,6 +332,12 @@ enum Competition {
         "\(n(count)) \(count == 1 ? one : (many ?? one + "s"))"
     }
 
+    /// As `number`, but nil when it's missing or null.
+    static func numberIfPresent<K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K) -> Double? {
+        guard c.contains(key), (try? c.decodeNil(forKey: key)) != true else { return nil }
+        return number(c, key)
+    }
+
     /// numeric arrives as a number or, from some clients, a string; missing counts as 0.
     static func number<K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K) -> Double {
         if let d = try? c.decodeIfPresent(Double.self, forKey: key) { return d }
@@ -402,7 +412,8 @@ enum Competition {
     }
 
     /// "120 pages", "4 days", "62%".
-    static func duelScore(_ metric: DuelMetric, _ score: Double) -> String {
+    static func duelScore(_ metric: DuelMetric, _ score: Double?) -> String {
+        guard let score else { return "Private" }
         if metric == .finish { return score >= 100 ? "Finished" : "\(Int(score.rounded(.down)))%" }
         return plural(Int(score.rounded()), metric == .pages ? "page" : "day")
     }

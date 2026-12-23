@@ -3,7 +3,7 @@
 
 import { cleanAuthors, nameKey } from "./authors";
 import type { BookCandidate } from "./book-search";
-import { toIsbn13 } from "./book-search";
+import { MIN_BOOK_PAGES, toIsbn13 } from "./book-search";
 import { titleKey } from "./covers";
 import { csvRecords, CsvTooLargeError } from "./csv";
 
@@ -207,7 +207,7 @@ export function goodreadsRows(records: Record<string, string>[]): { rows: Import
     const stars = toInt(r["My Rating"], 1, 5);
     const author = (r["Author"] ?? "").replace(/\s+/g, " ").trim();
     const format = formatFromBinding(r["Binding"]);
-    const pages = sample ? null : toInt(r["Number of Pages"], 1, 50_000);
+    const pages = sample ? null : toInt(r["Number of Pages"], MIN_BOOK_PAGES, 50_000);
     const readCount = toInt(r["Read Count"], 0, 1000);
     const review = cleanReview(r["My Review"]);
     const sourceId = /^\d{1,15}$/.test((r["Book Id"] ?? "").trim()) ? r["Book Id"].trim() : null;
@@ -348,7 +348,7 @@ export function hardcoverRows(records: Record<string, string>[]): { rows: Import
       title: unlabeled.slice(0, 500),
       authors: splitAuthors(cell("Author")),
       isbn13: sample ? null : (toIsbn13(unwrap(cell("ISBN 13"))) ?? toIsbn13(unwrap(cell("ISBN 10")))),
-      pageCount: sample ? null : toInt(cell("Pages"), 1, 50_000),
+      pageCount: sample ? null : toInt(cell("Pages"), MIN_BOOK_PAGES, 50_000),
       publishedYear: toInt(cell("Publish Date").slice(0, 4), 1, 3000),
       ...hardcoverSeries(cell("Series")),
       status,

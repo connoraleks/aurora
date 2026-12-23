@@ -32,6 +32,7 @@ export interface DuelRow {
   starts_at: string | null;
   ends_at: string | null;
   finished_at: string | null;
+  /** Null before it starts, and for the other side of a race on a book they keep private. */
   challenger_score: number | null;
   opponent_score: number | null;
   winner_id: string | null;
@@ -141,9 +142,10 @@ export function duelTitle(duel: Pick<DuelRow, "metric" | "length_days">, bookTit
   return `${duel.metric === "pages" ? "Most pages" : "Most days read"} in ${length}`;
 }
 
-/** "120 pages", "4 days", "62%". */
+/** "120 pages", "4 days", "62%"; "Private" for a score the other side keeps to themselves. */
 export function duelScore(metric: DuelMetric, score: number | null): string {
-  const value = Number(score ?? 0);
+  if (score === null) return "Private";
+  const value = Number(score);
   if (metric === "finish") return value >= 100 ? "Finished" : `${Math.floor(value)}%`;
   return plural(value, metric === "pages" ? "page" : "day");
 }
@@ -162,7 +164,8 @@ export interface DuelView {
   otherId: string;
   iChallenged: boolean;
   mine: number;
-  theirs: number;
+  /** Null when they keep the book private: how far they are is theirs to know. */
+  theirs: number | null;
   /** What to show under the title: where it stands, or how it ended. */
   line: string;
   outcome: "won" | "lost" | "draw" | null;
@@ -172,7 +175,8 @@ export interface DuelView {
 export function describeDuel(duel: DuelRow, viewerId: string, otherName: string, now: number = Date.now()): DuelView {
   const iChallenged = duel.challenger_id === viewerId;
   const mine = Number((iChallenged ? duel.challenger_score : duel.opponent_score) ?? 0);
-  const theirs = Number((iChallenged ? duel.opponent_score : duel.challenger_score) ?? 0);
+  const theirScore = iChallenged ? duel.opponent_score : duel.challenger_score;
+  const theirs = theirScore === null && duel.metric === "finish" && duel.status !== "pending" ? null : Number(theirScore ?? 0);
   const base = { otherId: iChallenged ? duel.opponent_id : duel.challenger_id, iChallenged, mine, theirs };
   if (duel.status === "pending") {
     return { ...base, outcome: null, line: iChallenged ? `Waiting for ${otherName} to answer` : `${otherName} challenged you` };
@@ -182,6 +186,7 @@ export function describeDuel(duel: DuelRow, viewerId: string, otherName: string,
     const line = outcome === "draw" ? "A draw" : outcome === "won" ? "You won" : `${otherName} won`;
     return { ...base, outcome, line };
   }
+  if (theirs === null) return { ...base, outcome: null, line: `${otherName} keeps this book private` };
   const standing = mine === theirs ? "Level" : mine > theirs ? "You're ahead" : `${otherName} is ahead`;
   const left = duel.metric === "finish" || !duel.ends_at ? null : timeLeft(duel.ends_at, now);
   return { ...base, outcome: null, line: left ? `${standing} · ${left}` : standing };

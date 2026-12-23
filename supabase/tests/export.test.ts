@@ -41,15 +41,8 @@ afterAll(async () => {
 });
 
 describe("download my data", () => {
-  const DUEL_COLUMNS =
-    "d.metric, d.length_days, d.status, d.created_at, d.starts_at, d.ends_at, d.finished_at, d.challenger_id, d.opponent_id, d.challenger_score, d.opponent_score, d.winner_id, b.title as book_title";
-  const duelsOf = (user: string) =>
-    db.as(user, (q) =>
-      q<{ status: string; metric: string; challenger_id: string; challenger_score: string | null; winner_id: string | null; book_title: string | null }>(
-        `select ${DUEL_COLUMNS} from public.duels d left join public.books b on b.id = d.book_id where $1 in (d.challenger_id, d.opponent_id) order by d.created_at`,
-        [user],
-      ),
-    );
+  type HistoryRow = { status: string; metric: string; challenger_id: string; challenger_score: number | null; opponent_score: number | null; winner_id: string | null; book: { title: string } | null };
+  const duelsOf = async (user: string) => (await db.as(user, (q) => q<{ r: HistoryRow[] }>("select public.my_duel_history() as r")))[0].r;
 
   it("holds every duel the reader was in, however old", async () => {
     const rows = await duelsOf(reader);
@@ -60,7 +53,7 @@ describe("download my data", () => {
     ]);
     expect(Number(rows[0].challenger_score)).toBe(120);
     expect(rows[0].winner_id).toBe(reader);
-    expect(rows[1].book_title).toBe("A Long Race");
+    expect(rows[1].book?.title).toBe("A Long Race");
     // The app's own list has let go of the old ones.
     const recent = await db.as(reader, (q) => q<{ status: string }>("select * from public.my_duels()"));
     expect(recent.map((r) => r.status)).toEqual(["pending"]);
@@ -70,7 +63,8 @@ describe("download my data", () => {
     expect((await duelsOf(stranger)).map((r) => r.challenger_id)).toEqual([rival]);
     const all = await db.as(stranger, (q) => q<{ id: string }>("select id from public.duels"));
     expect(all).toHaveLength(1);
-    // Each side's time zone stays in the database, so the export has to name its columns.
+    // Each side's time zone and score stay in the database.
+    await expect(db.as(reader, (q) => q("select opponent_score from public.duels"))).rejects.toThrow(/permission denied/);
     await expect(db.as(reader, (q) => q("select * from public.duels"))).rejects.toThrow(/permission denied/);
   });
 

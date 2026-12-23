@@ -65,6 +65,8 @@ struct LogProgressSheet: View {
     @State private var noteText = ""
     /// Time read in this sitting, in minutes (the timer's, or typed). Optional.
     @State private var minutesText: String
+    /// What the timer's time says under the field (`ReadingTimer.logFill`).
+    private let timerNote: String
 
     @State private var lists = Chapters.Lists()
     @State private var photo: PhotosPickerItem?
@@ -81,7 +83,9 @@ struct LogProgressSheet: View {
         self.via = via
         self.timing = timing
         self.onSaved = onSaved
-        _minutesText = State(initialValue: timedMinutes.map(String.init) ?? "")
+        let timed = ReadingTimer.logFill(timedMinutes: timedMinutes)
+        _minutesText = State(initialValue: timed.minutes.map(String.init) ?? "")
+        timerNote = timed.note
         let format = Format(rawValue: entry.format ?? "") ?? .physical
         _format = State(initialValue: format)
         _mode = State(initialValue: Self.defaultMode(format))
@@ -147,7 +151,7 @@ struct LogProgressSheet: View {
                         Text("min").foregroundStyle(Theme.inkMuted)
                     }
                 } footer: {
-                    Text(timing ? "From your timer. Saving ends it; change the time if you stepped away." : "Counts toward a minutes goal and your hours.")
+                    Text(timing ? timerNote : "Counts toward a minutes goal and your hours.")
                 }
 
                 // No header: the other sections have none, and the placeholder says it's optional.

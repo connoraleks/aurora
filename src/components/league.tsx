@@ -152,7 +152,7 @@ function DuelButton({ duelId, accept, label, variant }: { duelId: string; accept
 export function DuelCard({ duel, viewerId }: { duel: Duel; viewerId: string }) {
   const other = duel.challenger_id === viewerId ? duel.opponent : duel.challenger;
   const view = describeDuel(duel, viewerId, first(other.display_name));
-  const total = duel.metric === "finish" ? 100 : Math.max(view.mine, view.theirs, 1);
+  const total = duel.metric === "finish" ? 100 : Math.max(view.mine, view.theirs ?? 0, 1);
   return (
     <li className="flex flex-col gap-3 py-4">
       <div className="flex items-start gap-3">
@@ -180,7 +180,7 @@ export function DuelCard({ duel, viewerId }: { duel: Duel; viewerId: string }) {
           </dd>
           <dt className="truncate">{first(other.display_name)}</dt>
           <dd className="contents">
-            <ProgressBar value={(view.theirs / total) * 100} label={`${first(other.display_name)}'s score`} />
+            {view.theirs === null ? <span /> : <ProgressBar value={(view.theirs / total) * 100} label={`${first(other.display_name)}'s score`} />}
             <span className="text-right text-xs text-ink-muted tabular-nums">{duelScore(duel.metric, view.theirs)}</span>
           </dd>
         </dl>

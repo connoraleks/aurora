@@ -229,6 +229,7 @@ struct GuestbookSection: View {
             }
         }
         .glassPanel()
+        .staysAboveKeyboard(while: writing)
     }
 
     private func row(_ note: GuestbookNote) -> some View {

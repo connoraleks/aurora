@@ -45,6 +45,27 @@ export function timerMinutes(elapsedSeconds: number): number | null {
   return minutes >= 1 ? Math.min(TIMER_MAX_MINUTES, minutes) : null;
 }
 
+/**
+ * Longer than this in one sitting and the timer was probably left running (overnight, say), so
+ * the log form asks for the time read instead of filling it in.
+ */
+export const TIMER_LONG_MINUTES = 240;
+
+/**
+ * What the log form fills in for a timed sitting, and what it says about it. A timer that ran
+ * past TIMER_LONG_MINUTES leaves the field empty, so a forgotten one never adds hours nobody read.
+ */
+export function timerLogFill(timedMinutes: number | null): { minutes: number | null; note: string } {
+  if (timedMinutes == null || timedMinutes <= TIMER_LONG_MINUTES) {
+    return { minutes: timedMinutes, note: "Saving ends the timer. Change the time if you stepped away." };
+  }
+  const ran = timedMinutes >= TIMER_MAX_MINUTES ? "a day or more" : minutesText(timedMinutes);
+  return {
+    minutes: null,
+    note: `Your timer ran for ${ran}, so it may have been left on. Enter the minutes you read, or leave it empty. Saving ends the timer.`,
+  };
+}
+
 /** The running clock: "4:07", "12:30", "1:02:03". */
 export function timerClock(elapsedSeconds: number): string {
   const s = Math.max(0, Math.floor(elapsedSeconds));

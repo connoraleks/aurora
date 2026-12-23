@@ -7,7 +7,7 @@ import { Input, Textarea } from "@/components/ui/field";
 import type { Chapter } from "@/domain/chapters";
 import { readPlayerText } from "@/domain/player-screenshot";
 import { formatDuration, toClock, type ProgressMode, type ReadingFormat } from "@/domain/progress";
-import { TIMER_WORDS } from "@/domain/reading-timer";
+import { TIMER_WORDS, timerLogFill } from "@/domain/reading-timer";
 import { preferredProgressMode, type UserSettings } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { ShelfEntry } from "@/lib/data";
@@ -131,6 +131,7 @@ export function ProgressLogger({
     setPrefill(null);
   }
 
+  const timed = timerLogFill(timedMinutes);
   const totalPages = shelf.total_pages ?? bookPageCount;
   // Where page logging counts on from: the last logged page, else worked out from the percent.
   const fromPage = lastPage ?? (totalPages && shelf.progress_percent > 0 ? Math.round((shelf.progress_percent / 100) * totalPages) : null);
@@ -418,10 +419,12 @@ export function ProgressLogger({
           <input type="hidden" name="stopTimer" value="1" />
           <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
             <label htmlFor="minutes">{TIMER_WORDS.timeRead}</label>
-            <Input id="minutes" name="minutes" inputMode="numeric" className="w-24!" defaultValue={timedMinutes ?? ""} placeholder="25" />
-            <span>minutes, from your timer</span>
+            <Input id="minutes" name="minutes" inputMode="numeric" className="w-24!" defaultValue={timed.minutes ?? ""} placeholder="25" aria-describedby="minutes-note" />
+            <span>{timed.minutes == null ? "minutes" : "minutes, from your timer"}</span>
           </div>
-          <p className="text-xs text-ink-faint">Saving ends the timer. Change the time if you stepped away.</p>
+          <p id="minutes-note" className={cn("text-xs", timed.minutes == null && timedMinutes != null ? "text-warning" : "text-ink-faint")}>
+            {timed.note}
+          </p>
         </div>
       ) : (
         <details>
