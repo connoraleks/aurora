@@ -47,7 +47,8 @@ struct PersonView: View {
     /// the screen keeps your app's own backdrop and colors rather than the default theme.
     @State private var spaceKnown = false
     @State private var filterProfanity = true
-    @State private var customizing = false
+    /// Customize your page, open on its list or on the step a panel's Change is about.
+    @State private var customizing: CustomizePageSheet.Opening?
     /// What a keepsake's menu just did ("Cat moved to Reading now").
     @State private var keepsakeNote: BookActions.Toast?
     /// The reader portrait as a picture to share.
@@ -178,10 +179,10 @@ struct PersonView: View {
                 )
             }
         }
-        .sheet(isPresented: $customizing) {
+        .sheet(item: $customizing) { opening in
             // Your page takes its new theme the moment you save (your app already has), then
             // reloads for the rest (the save's auroraProfileChanged does that).
-            CustomizePageSheet(api: api) { saved in space.theme = saved.theme }
+            CustomizePageSheet(api: api, onSaved: { saved in space.theme = saved.theme }, startStep: opening.step, startsAtThemeBook: opening == .themeBook)
         }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .sheet(isPresented: $showsLibraryCard) {
@@ -311,7 +312,7 @@ struct PersonView: View {
     /// Customize and the library card share the first row on a phone; the longer one wraps.
     @ViewBuilder private func ownerButtons(_ page: PersonPage) -> some View {
         if preview == nil {
-            Button { customizing = true } label: {
+            Button { customizing = .list } label: {
                 shareLabel("Customize", "paintbrush")
             }
             .buttonStyle(.pillSecondary)
@@ -346,15 +347,15 @@ struct PersonView: View {
         switch panel {
         case .themeBook:
             if let themeBook = space.themeBook {
-                ThemeBookView(themeBook: themeBook, isMe: page.isMe, theme: space.theme, filterProfanity: filterProfanity) { customizing = true }
+                ThemeBookView(themeBook: themeBook, isMe: page.isMe, theme: space.theme, filterProfanity: filterProfanity) { customizing = .themeBook }
             }
         case .topBooks:
             if space.showsBooks || page.isMe {
-                TopEightView(books: space.topBooks, isMe: editable, firstName: firstName, theme: space.theme) { customizing = true }
+                TopEightView(books: space.topBooks, isMe: editable, firstName: firstName, theme: space.theme) { customizing = .step(.topEight) }
             }
         case .favorites:
             FavoritesPanelView(favorites: space.favorites, genres: page.person.favoriteGenres, isMe: editable,
-                               theme: space.theme, filterProfanity: filterProfanity) { customizing = true }
+                               theme: space.theme, filterProfanity: filterProfanity) { customizing = .step(.favorites) }
         case .prompts:
             PromptsPanelView(prompts: space.prompts, theme: space.theme, filterProfanity: filterProfanity)
         case .reading:
@@ -373,7 +374,7 @@ struct PersonView: View {
         case .review:
             if let review = space.featuredReview {
                 FeaturedReviewView(review: review, isMe: editable, theme: space.theme, filterProfanity: filterProfanity,
-                                   showsReport: !page.isMe, onEdit: { customizing = true }, onReport: { reporting = true })
+                                   showsReport: !page.isMe, onEdit: { customizing = .step(.featured) }, onReport: { reporting = true })
             }
         case .shelf:
             if let shelf = space.featuredShelf {
@@ -381,7 +382,7 @@ struct PersonView: View {
                 let opens = page.canSeeShelf && space.panels.visible.contains(.bookcase) && page.collections.contains { $0.id == shelf.id }
                 FeaturedShelfView(shelf: shelf, isMe: editable, theme: space.theme, filterProfanity: filterProfanity,
                                   onSeeAll: opens ? { selectedShelf = shelf.id; scrollToBookcase += 1 } : nil,
-                                  onEdit: { customizing = true })
+                                  onEdit: { customizing = .step(.featured) })
             }
         case .bookcase:
             bookcase(page).id(Self.bookcaseAnchor)

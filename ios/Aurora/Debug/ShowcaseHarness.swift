@@ -41,10 +41,10 @@ enum Showcase {
         (request.url?.host == "showcase.invalid" ? latency.database : latency.website) / 1000
     }
 
-    /// `-showcaseHome nostats,noclubs,noalmost,onebook,longtitle,invite`: Home's edge cases, for layout
+    /// `-showcaseHome nostats,noclubs,noalmost,onebook,longtitle,invite,suggestions`: Home's edge cases, for layout
     /// checks. Each drops that part of the fixtures (onebook keeps one of the books you're
     /// reading); longtitle gives the current book a long title and a chapter line; invite shows
-    /// the invite card.
+    /// the invite card; suggestions fills Library > Discover.
     static let homeState = Set((argument("-showcaseHome") ?? "").split(separator: ",").map(String.init))
 
     /// `-showcaseAvatar`: Sam has a profile photo (a made-up picture), for the You tab's photo.
@@ -310,6 +310,12 @@ enum ShowcaseRouter {
                 let id = lock.withLock { ShowcaseFixtures.upsertBook(title, authors: params["p_authors"] as? [String] ?? [], store: &store) }
                 log("RPC \(name) -> \(id)")
                 return (200, json(id), [:])
+            }
+            // The reading timer: started, paused and resumed for real, so its bar stays up.
+            if name.hasSuffix("_reading_timer") {
+                lock.withLock { ShowcaseFixtures.timer(name, params: params, store: &store) }
+                log("RPC \(name) ok")
+                return (200, Data("null".utf8), [:])
             }
             if let value = ShowcaseFixtures.rpc(name, params: params) {
                 log("RPC \(name) ok")

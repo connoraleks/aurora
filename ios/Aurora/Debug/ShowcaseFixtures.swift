@@ -749,8 +749,11 @@ enum ShowcaseFixtures {
         case "/api/v1/spine-colors": return ["palettes": Showcase.spines ? spinePalettes() : [:], "pending": 0] as [String: Any]
         case "/api/v1/month-wrap": return monthWraps()
         case "/api/v1/books/search": return ["results": bookSearch(items.first { $0.name == "q" }?.value ?? "")]
-        // Library > Discover with nothing to suggest, filtered or not. (Home's quick rows aren't answered.)
-        case "/api/v1/discover": return items.contains { $0.name == "quick" } ? nil : ["rows": [Any]()]
+        // Library > Discover with nothing to suggest, filtered or not, or `-showcaseHome
+        // suggestions` for a few. (Home's quick rows aren't answered.)
+        case "/api/v1/discover":
+            if items.contains(where: { $0.name == "quick" }) { return nil }
+            return ["rows": Showcase.homeState.contains("suggestions") ? suggestionRows() : [Any]()]
         case "/api/v1/authors/search":
             let q = items.first { $0.name == "q" }?.value ?? ""
             return ["results": SearchMatch.best(authors, limit: 8) { SearchMatch.score(q, title: $0.name) }.map(authorJSON)]
@@ -807,6 +810,20 @@ enum ShowcaseFixtures {
         ("Small Cartographies", "Ines Calder", 2014, nil, 0), ("The Ferryman's Atlas", "Ines Calder", 2019, nil, 1),
         ("River Grammar", "Ines Calder", 2009, nil, 0), ("Letters to a Dry Country", "Ines Calder", 2011, nil, 0),
     ]
+
+    /// Discover's rows: the big cards, then a row of small ones. Books Sam doesn't have.
+    private static func suggestionRows() -> [[String: Any]] {
+        let new = catalog.filter { $0.shelf == nil }.map { b -> [String: Any] in
+            [
+                "key": "tx:\(b.title)", "candidate": candidate(b), "reason": "Because you loved The Lantern Keeper",
+                "pages": 412, "moods": ["dark", "tense"], "genres": ["mystery"], "social": "Priya wants to read it",
+            ]
+        }
+        return [
+            ["id": "picked", "title": "Picked for you", "items": Array(new.prefix(3))],
+            ["id": "loved", "title": "Because you loved The Lantern Keeper", "items": Array(new.dropFirst(3))],
+        ]
+    }
 
     private static func candidate(_ b: CatalogBook) -> [String: Any] {
         [
@@ -978,6 +995,28 @@ enum ShowcaseFixtures {
         return new
     }
 
+    /// start_, pause_ and resume_reading_timer, on the one row of `reading_timers`.
+    static func timer(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) {
+        if name == "start_reading_timer" {
+            guard let entry = (params["p_user_book"] as? String)?.lowercased(),
+                  let shelf = store["user_books"]?.first(where: { ($0["id"] as? String)?.lowercased() == entry }) else { return }
+            store["reading_timers"] = [[
+                "user_id": s(me), "user_book_id": entry, "started_at": ago(minutes: 0), "paused_at": NSNull(), "paused_seconds": 0,
+                "user_book": ["book_id": shelf["book_id"] ?? NSNull(), "book": shelf["book"] ?? NSNull()],
+            ]]
+            return
+        }
+        guard var row = store["reading_timers"]?.first else { return }
+        let paused = (row["paused_at"] as? String).flatMap(AuroraAPI.timestamp)
+        if name == "pause_reading_timer", paused == nil {
+            row["paused_at"] = ago(minutes: 0)
+        } else if name == "resume_reading_timer", let paused {
+            row["paused_seconds"] = (row["paused_seconds"] as? Int ?? 0) + Int(Date().timeIntervalSince(paused))
+            row["paused_at"] = NSNull()
+        }
+        store["reading_timers"] = [row]
+    }
+
     static func apply(method: String, table: String, filters: [URLQueryItem], body: Any?, store: inout [String: [[String: Any]]]) -> [[String: Any]] {
         if table == "progress_events", method == "POST", let row = (body as? [String: Any]) ?? (body as? [[String: Any]])?.first,
            let entryId = row["user_book_id"] as? String, let percent = row["percent"] as? Double {
@@ -990,6 +1029,10 @@ enum ShowcaseFixtures {
             saved["id"] = Int.random(in: 1000 ... 9999)
             saved["created_at"] = ago(minutes: 0)
             return [saved]
+        }
+        if table == "reading_timers", method == "DELETE" {
+            store["reading_timers"] = []
+            return []
         }
         if table == "book_tags" {
             // A tag added or taken off on the book's page shows when the tags reload.

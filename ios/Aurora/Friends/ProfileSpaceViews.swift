@@ -321,10 +321,12 @@ struct CustomizePageSheet: View {
     /// Debug layout harness only: show these settings and choices instead of loading yours.
     var preview: Preview? = nil
     /// Show this one step and nothing else: Bookcase look, from the Library's options, "How
-    /// others see your bookcase" or a keepsake. The sheet is then that step's page, so closing
-    /// it goes back to where it was opened, never to the list of steps (which you didn't come
-    /// from). The website's page for it is /profile/customize/bookcase.
+    /// others see your bookcase" or a keepsake, or the step a panel's Change on your page is
+    /// about. The sheet is then that step's page, so closing it goes back to where it was
+    /// opened, never to the list of steps (which you didn't come from).
     var startStep: Step? = nil
+    /// With the Theme step: start at the theme book, at the bottom of it.
+    var startsAtThemeBook = false
     @Environment(\.dismiss) private var dismiss
     @State private var settings = MyPageSettings()
     @State private var original = MyPageSettings()
@@ -370,6 +372,22 @@ struct CustomizePageSheet: View {
             }
         }
     }
+
+    /// What to open the sheet on: the list of steps, one step, or the theme book in Theme.
+    enum Opening: Hashable, Identifiable {
+        case list, step(Step), themeBook
+        var id: Self { self }
+
+        var step: Step? {
+            switch self {
+            case .list: nil
+            case .step(let step): step
+            case .themeBook: .theme
+            }
+        }
+    }
+
+    private static let themeBookAnchor = "theme-book"
 
     struct Preview {
         var settings: MyPageSettings
@@ -453,12 +471,20 @@ struct CustomizePageSheet: View {
 
     /// One step's choices: pushed from the list, or the whole sheet when it was opened for that step.
     private func stepPage(_ step: Step) -> some View {
-        Form {
-            if loaded { stepSections(step) } else { ProgressView().frame(maxWidth: .infinity) }
+        ScrollViewReader { proxy in
+            Form {
+                if loaded { stepSections(step) } else { ProgressView().frame(maxWidth: .infinity) }
+            }
+            .task(id: loaded) {
+                guard loaded, startsAtThemeBook else { return }
+                // Once the form has laid out, or the jump lands short.
+                try? await Task.sleep(for: .milliseconds(350))
+                withAnimation { proxy.scrollTo(Self.themeBookAnchor, anchor: .center) }
+            }
         }
         .scrollContentBackground(.hidden)
         .background(Theme.bg)
-        // Edit mode is what puts the drag handles (and, on the Top 8, Remove) on the rows.
+        // Edit mode is what puts the drag handles on the rows.
         .environment(\.editMode, .constant(step == .topEight || step == .arrange ? .active : .inactive))
         .navigationTitle(step.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -576,7 +602,7 @@ struct CustomizePageSheet: View {
 
             presetGrid
 
-            choiceGrid(PageBackdrop.presets + [.custom], selected: settings.theme.backdrop, label: \.label) { b in
+            choiceGrid("Backdrop", PageBackdrop.presets + [.custom], selected: settings.theme.backdrop, label: \.label) { b in
                 RoundedRectangle(cornerRadius: 8)
                     .fill(b == .custom ? AppThemeStore.gradient(AppTheme.customStops(customBackdrop)) : b.gradient)
                     .frame(height: 32)
@@ -589,7 +615,7 @@ struct CustomizePageSheet: View {
                      ?? "Pick a theme book or a Top 8 book and your page glows with its cover.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
-            choiceGrid(PageAccent.presets + [.custom], selected: settings.theme.accent, label: \.label) { a in
+            choiceGrid("Accent", PageAccent.presets + [.custom], selected: settings.theme.accent, label: \.label) { a in
                 Circle().fill(a == .custom ? Color(UIColor(hex: customAccent)) : a.color).frame(width: 24, height: 24)
             } pick: { pickAccent($0) }
             if settings.theme.accent == .custom {
@@ -598,7 +624,7 @@ struct CustomizePageSheet: View {
                     Text(note).font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
             }
-            choiceGrid(PageFont.allCases, selected: settings.theme.font, label: \.label) { f in
+            choiceGrid("Heading font", PageFont.allCases, selected: settings.theme.font, label: \.label) { f in
                 Text("Aa").font(f.font(20)).foregroundStyle(Theme.ink)
             } pick: { settings.theme.font = $0 }
 
@@ -617,22 +643,31 @@ struct CustomizePageSheet: View {
     /// One tap sets backdrop, accent and heading font together; "Your own" switches both colors to Custom.
     private var presetGrid: some View {
         let current = AppTheme.preset(for: settings.theme)?.id
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
-            ForEach(AppTheme.presets) { preset in
-                presetButton(label: preset.label, selected: current == preset.id,
-                             backdrop: preset.backdrop.gradient, accent: preset.accent.color) {
-                    settings.theme = PageTheme(backdrop: preset.backdrop, accent: preset.accent, font: preset.font)
+        return VStack(alignment: .leading, spacing: 10) {
+            gridTitle("Ready-made themes")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+                ForEach(AppTheme.presets) { preset in
+                    presetButton(label: preset.label, selected: current == preset.id,
+                                 backdrop: preset.backdrop.gradient, accent: preset.accent.color) {
+                        settings.theme = PageTheme(backdrop: preset.backdrop, accent: preset.accent, font: preset.font)
+                    }
                 }
-            }
-            presetButton(label: "Your own", selected: current == nil,
-                         backdrop: AppThemeStore.gradient(AppTheme.customStops(customBackdrop)), accent: Color(UIColor(hex: customAccent))) {
-                pickBackdrop(.custom)
-                pickAccent(.custom)
+                presetButton(label: "Your own", selected: current == nil,
+                             backdrop: AppThemeStore.gradient(AppTheme.customStops(customBackdrop)), accent: Color(UIColor(hex: customAccent))) {
+                    pickBackdrop(.custom)
+                    pickAccent(.custom)
+                }
             }
         }
         .padding(.vertical, 4)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Ready-made themes")
+    }
+
+    /// What a grid of choices is for, as on the website.
+    private func gridTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Theme.ink)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func presetButton(label: String, selected: Bool, backdrop: LinearGradient, accent: Color, action: @escaping () -> Void) -> some View {
@@ -690,24 +725,27 @@ struct CustomizePageSheet: View {
     }
 
     private func choiceGrid<T: Identifiable & Equatable, Swatch: View>(
-        _ items: [T], selected: T, label: KeyPath<T, String>,
+        _ title: String, _ items: [T], selected: T, label: KeyPath<T, String>,
         @ViewBuilder swatch: @escaping (T) -> Swatch, pick: @escaping (T) -> Void
     ) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
-            ForEach(items) { item in
-                Button { pick(item) } label: {
-                    VStack(spacing: 6) {
-                        swatch(item)
-                        Text(item[keyPath: label]).font(.caption).foregroundStyle(item == selected ? Theme.ink : Theme.inkMuted)
+        VStack(alignment: .leading, spacing: 10) {
+            gridTitle(title)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
+                ForEach(items) { item in
+                    Button { pick(item) } label: {
+                        VStack(spacing: 6) {
+                            swatch(item)
+                            Text(item[keyPath: label]).font(.caption).foregroundStyle(item == selected ? Theme.ink : Theme.inkMuted)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .padding(8)
+                        .background(RoundedRectangle(cornerRadius: 12).stroke(item == selected ? Theme.ink : Theme.line, lineWidth: item == selected ? 2 : 1))
+                        .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .padding(8)
-                    .background(RoundedRectangle(cornerRadius: 12).stroke(item == selected ? Theme.ink : Theme.line, lineWidth: item == selected ? 2 : 1))
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(item[keyPath: label])
+                    .accessibilityAddTraits(item == selected ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(item[keyPath: label])
-                .accessibilityAddTraits(item == selected ? .isSelected : [])
             }
         }
         .padding(.vertical, 4)
@@ -723,6 +761,7 @@ struct CustomizePageSheet: View {
                     Button("Remove", role: .destructive) { settings.themeBook = nil }
                         .buttonStyle(.borderless)
                 }
+                .id(Self.themeBookAnchor)
                 TextField("I reread it every winter", text: $settings.themeNote, axis: .vertical)
                     .lineLimit(1 ... 3)
                     .onChange(of: settings.themeNote) { _, new in
@@ -741,18 +780,34 @@ struct CustomizePageSheet: View {
     private var topEightSection: some View {
         Section {
             ForEach(Array(settings.topBooks.enumerated()), id: \.element.id) { index, book in
-                HStack(spacing: 12) {
-                    Text("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.inkMuted).frame(width: 20)
-                    BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 32)
-                        .accessibilityHidden(true)
-                    Text(book.title).foregroundStyle(Theme.ink).lineLimit(2)
-                    Spacer(minLength: 0)
+                HStack(spacing: 8) {
+                    // The list's own minus asks "Delete", which sounds like the book itself.
+                    // This only takes it off the Top 8, and nothing is saved until Save.
+                    Button {
+                        withAnimation { settings.topBooks.removeAll { $0.id == book.id } }
+                    } label: {
+                        Image(systemName: "minus.circle.fill")
+                            .font(.title3)
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, .red)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Remove \(book.title)")
+                    HStack(spacing: 12) {
+                        Text("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.inkMuted).frame(width: 20)
+                        BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 32)
+                            .accessibilityHidden(true)
+                        Text(book.title).foregroundStyle(Theme.ink).lineLimit(2)
+                        Spacer(minLength: 0)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .moveActions(at: index, of: settings.topBooks.count) { settings.topBooks = settings.topBooks.moving(from: index, to: $0) }
                 }
-                .accessibilityElement(children: .combine)
-                .moveActions(at: index, of: settings.topBooks.count) { settings.topBooks = settings.topBooks.moving(from: index, to: $0) }
+                .listRowInsets(EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 16))
             }
             .onMove { settings.topBooks.move(fromOffsets: $0, toOffset: $1) }
-            .onDelete { settings.topBooks.remove(atOffsets: $0) }
             if settings.topBooks.count < ProfileSpaceRules.topBooksMax {
                 Button("Add a book from your library") { picking = .topBook }
             }

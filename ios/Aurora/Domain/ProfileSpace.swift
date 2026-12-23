@@ -83,7 +83,7 @@ enum PageBackdrop: String, CaseIterable, Identifiable, Codable {
 
     var label: String {
         switch self {
-        case .glow: "Aurora"
+        case .glow: "Book Worms"
         case .cover: "Book cover"
         case .library: "Old library"
         case .rain: "Rainy window"
