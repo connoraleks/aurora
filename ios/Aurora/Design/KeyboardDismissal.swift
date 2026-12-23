@@ -123,3 +123,80 @@ private extension UIResponder {
         UIResponder.captured = self
     }
 }
+
+extension View {
+    /// While `active` (a text field inside has the keyboard), the page scrolls until the whole of
+    /// this view, its buttons included, is above the keyboard, and again as the text grows. Left
+    /// alone, iOS lifts only the text field, which put the keyboard over a guestbook's "Post note".
+    ///
+    /// The scroll view is moved directly: `ScrollViewReader.scrollTo` holds its place through the
+    /// keyboard closing, which slid the page down as it went.
+    func staysAboveKeyboard(while active: Bool) -> some View {
+        background { KeyboardClearance(active: active).accessibilityHidden(true) }
+    }
+}
+
+private struct KeyboardClearance: UIViewRepresentable {
+    let active: Bool
+
+    func makeUIView(context: Context) -> KeyboardClearanceView { KeyboardClearanceView() }
+
+    func updateUIView(_ view: KeyboardClearanceView, context: Context) { view.active = active }
+}
+
+private final class KeyboardClearanceView: UIView {
+    private static let gap: CGFloat = 12
+    var active = false { didSet { if active, !oldValue { clear() } } }
+    /// Where the keyboard is, in screen coordinates, while it's up.
+    private var keyboard: CGRect?
+
+    init() {
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(shown), name: UIResponder.keyboardDidShowNotification, object: nil)
+        center.addObserver(self, selector: #selector(hiding), name: UIResponder.keyboardWillHideNotification, object: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    @objc private func shown(_ note: Notification) {
+        keyboard = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+        clear()
+    }
+
+    @objc private func hiding() { keyboard = nil }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        clear()
+    }
+
+    /// Waits a turn, so the page has its new height when the text just grew a line.
+    private func clear() {
+        guard active, keyboard != nil else { return }
+        DispatchQueue.main.async { [weak self] in self?.scrollClear() }
+    }
+
+    private func scrollClear() {
+        guard active, let keyboard, let window, let scrollView = enclosingScrollView else { return }
+        let top = window.convert(keyboard, from: window.screen.coordinateSpace).minY
+        let hidden = convert(bounds, to: window).maxY + Self.gap - top
+        guard hidden > 0.5 else { return }
+        // No further than the page's end, counting the room the keyboard takes at the bottom.
+        let covered = scrollView.convert(scrollView.bounds, to: window).maxY - top
+        let end = scrollView.contentSize.height + max(scrollView.adjustedContentInset.bottom, covered) - scrollView.bounds.height
+        let y = min(scrollView.contentOffset.y + hidden, max(end, scrollView.contentOffset.y))
+        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: y), animated: true)
+    }
+
+    private var enclosingScrollView: UIScrollView? {
+        var view = superview
+        while let current = view {
+            if let scrollView = current as? UIScrollView { return scrollView }
+            view = current.superview
+        }
+        return nil
+    }
+}

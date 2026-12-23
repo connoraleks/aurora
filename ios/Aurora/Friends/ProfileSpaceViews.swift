@@ -172,11 +172,6 @@ struct GuestbookSection: View {
     /// Kept by the page, which asks for the notes first: with none to show this section draws
     /// nothing at all, and a view that isn't there can't run its own load.
     @Binding var notes: [GuestbookNote]?
-    /// The keyboard came up for a note (or the note grew a line under it): the page scrolls
-    /// `signBoxAnchor` clear of it. Left alone, iOS lifts only the text field, which put the
-    /// keyboard over "Post note" (2026-12-23).
-    var onWriting: () -> Void = {}
-    static let signBoxAnchor = "guestbook-sign"
     @State private var me: UUID?
     @State private var filterProfanity = true
     @State private var draft = ""
@@ -234,16 +229,7 @@ struct GuestbookSection: View {
             }
         }
         .glassPanel()
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { _ in
-            if writing { onWriting() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-            if writing { onWriting() }
-        }
-        // Room between the box and the keyboard, taken back so the page's spacing stays.
-        .padding(.bottom, 12)
-        .id(Self.signBoxAnchor)
-        .padding(.bottom, -12)
+        .staysAboveKeyboard(while: writing)
     }
 
     private func row(_ note: GuestbookNote) -> some View {
