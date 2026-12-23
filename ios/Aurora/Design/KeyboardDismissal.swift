@@ -188,7 +188,7 @@ private final class KeyboardClearanceView: UIView {
         let covered = scrollView.convert(scrollView.bounds, to: window).maxY - top
         let end = scrollView.contentSize.height + max(scrollView.adjustedContentInset.bottom, covered) - scrollView.bounds.height
         let y = min(scrollView.contentOffset.y + hidden, max(end, scrollView.contentOffset.y))
-        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: y), animated: true)
+        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: y), animated: !UIAccessibility.isReduceMotionEnabled)
     }
 
     private var enclosingScrollView: UIScrollView? {
