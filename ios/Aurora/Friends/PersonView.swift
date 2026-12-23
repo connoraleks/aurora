@@ -20,6 +20,7 @@ struct PersonView: View {
     @State private var error: String?
     @State private var reporting = false
     @State private var confirmBlock = false
+    @State private var confirmUnfriend = false
     @State private var editingProfile = false
     /// Settings opened from "Change who can see it": start at Privacy.
     @State private var settingsAtPrivacy = false
@@ -177,6 +178,13 @@ struct PersonView: View {
         .sheet(isPresented: $reporting) {
             if let page { ReportSheet(api: api, subject: .user, subjectId: page.person.id, title: "Report \(page.person.displayName)") }
         }
+        .confirmationDialog("Unfriend \(page?.person.displayName ?? "")?", isPresented: $confirmUnfriend, titleVisibility: .visible) {
+            Button("Unfriend", role: .destructive) {
+                if let f = page?.friendship { act { try await api.removeFriendship(f.id) } }
+            }
+        } message: {
+            Text("They aren't told, and you can add them again later.")
+        }
         .confirmationDialog("Block \(page?.person.displayName ?? "")?", isPresented: $confirmBlock, titleVisibility: .visible) {
             Button("Block", role: .destructive) { block() }
         } message: {
@@ -185,8 +193,8 @@ struct PersonView: View {
         .errorAlert($error)
     }
 
-    /// Edit (your own page, opened from somewhere other than You) or report/block (someone
-    /// else's). Customize, sharing and the bookcase's view options sit on the page with
+    /// Edit (your own page, opened from somewhere other than You) or unfriend/report/block
+    /// (someone else's). Customize, sharing and the bookcase's view options sit on the page with
     /// their names, as on the website, not here as icons.
     @ViewBuilder
     private func actions(_ page: PersonPage) -> some View {
@@ -200,6 +208,11 @@ struct PersonView: View {
             }
         } else {
             Menu {
+                if page.friendship?.status == "accepted" {
+                    Section {
+                        Button("Unfriend", systemImage: "person.badge.minus") { confirmUnfriend = true }
+                    }
+                }
                 Button("Report", systemImage: "flag") { reporting = true }
                 Button("Block", systemImage: "hand.raised", role: .destructive) { confirmBlock = true }
             } label: {
@@ -600,10 +613,13 @@ struct PersonView: View {
                 Button("Challenge to a duel") { challenging = true }
                     .buttonStyle(.pill)
             }
-            Button(f.status == "accepted" ? "Unfriend" : f.incoming ? "Decline" : "Cancel request") {
-                act { try await api.removeFriendship(f.id) }
+            // Unfriend is in the ••• menu, as on the website, and asks first.
+            if f.status != "accepted" {
+                Button(f.incoming ? "Decline" : "Cancel request") {
+                    act { try await api.removeFriendship(f.id) }
+                }
+                .buttonStyle(.pillSecondary)
             }
-            .buttonStyle(.pillSecondary)
         } else if page.acceptsFriendRequests {
             Button("Add friend") { act { try await api.addFriend(page.person.id) } }
                 .buttonStyle(.pill)

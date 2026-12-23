@@ -21,6 +21,8 @@ struct ClubBooksView: View {
     @State private var choosingBook = false
     @State private var chooseAs = "current"
     @State private var confirmingReplace = false
+    /// The current book, while "Mark finished" asks first: it ends the book for the whole club.
+    @State private var finishing: ClubBook?
     @State private var logging: ShelfEntry?
     @State private var picture: ShareCard.Request?
 
@@ -63,6 +65,16 @@ struct ClubBooksView: View {
             Button("Add to Up next instead") { choose("upcoming") }
         } message: {
             Text("The book you pick becomes the club's current read, and \(club?.current?.book.title ?? "this one") moves to finished books.")
+        }
+        .confirmationDialog(
+            "Mark \(finishing?.book.title ?? "this book") finished?",
+            isPresented: Binding(get: { finishing != nil }, set: { if !$0 { finishing = nil } }),
+            titleVisibility: .visible,
+            presenting: finishing
+        ) { book in
+            Button("Mark finished") { act { try await api.setClubBookStatus(clubId: clubId, clubBookId: book.id, status: "finished") } }
+        } message: { _ in
+            Text("It moves to the club's finished books for everyone.")
         }
         .sheet(item: $logging) { entry in
             LogProgressSheet(api: api, entry: entry, via: .club) {
@@ -160,7 +172,7 @@ struct ClubBooksView: View {
                 .buttonStyle(.smallPill)
         }
         if club.myRole.isAdmin {
-            Button("Mark finished") { act { try await api.setClubBookStatus(clubId: club.id, clubBookId: current.id, status: "finished") } }
+            Button("Mark finished") { finishing = current }
                 .buttonStyle(.smallPill)
         }
     }

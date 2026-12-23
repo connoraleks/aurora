@@ -454,7 +454,8 @@ struct PollsView: View {
     }
 }
 
-private struct NewPollSheet: View {
+/// The new poll form: from the Polls page, or straight from the club's ••• menu.
+struct NewPollSheet: View {
     let api: AuroraAPI
     let clubId: UUID
     var onCreated: () async -> Void

@@ -10,7 +10,7 @@ import { CoverBackdrop } from "@/components/cover-backdrop";
 import { FinishWatcher } from "@/components/finish-moment";
 import type { RacePerson } from "@/components/race-line";
 import { MoreLikeBook } from "@/components/more-like-book";
-import { ShareLinkButton } from "@/components/share-link-button";
+import { ShareBookMenu } from "@/components/share-book-menu";
 import { SharePictureButton } from "@/components/share-picture";
 import { shareCardFileName } from "@/domain/share-card";
 import { NewShelfForm } from "@/components/shelf-forms";
@@ -188,7 +188,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
         <FinishWatcher status={shelf.status} finishedOn={shelf.finished_on} today={today} issue={comic?.kind === "issue"} style={finishMoment} title={book.title} />
       )}
       <div className="mb-3 flex items-center justify-end gap-2">
-        <ShareLinkButton path={`/books/${book.id}`} title={book.title} />
+        <ShareBookMenu bookId={book.id} title={book.title} />
         {shelf && <MoreMenu shelf={shelf} book={book} comic={comic} canSetKind={canSetKind} />}
       </div>
 

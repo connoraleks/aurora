@@ -521,9 +521,10 @@ struct BookFriendsRow: View {
     var filterProfanity = true
     /// Changes when the notes may have (progress was logged): loads them again.
     var version = 0
+    /// The share sheet: opened here, or by "Recommend to a friend" at the top of the page.
+    @Binding var sharing: Bool
     @State private var notes: BookFriendNotes?
     @State private var me: UUID?
-    @State private var sharing = false
     /// The buddy read just started from here.
     @State private var started: BuddyReadRoute?
     @State private var reporting: FriendNote?

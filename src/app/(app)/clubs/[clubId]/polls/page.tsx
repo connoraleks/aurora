@@ -35,7 +35,7 @@ export default async function PollsPage({ params }: PageProps<"/clubs/[clubId]/p
             ))
           )}
         </div>
-        <Card className="self-start">
+        <Card id="new" className="scroll-mt-24 self-start">
           <CardHeader>
             <CardTitle>New poll</CardTitle>
           </CardHeader>
