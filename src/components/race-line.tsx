@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { passedYou, raceMarkers, type BoardRow, type RaceRow } from "@/domain/race";
 import { cn } from "@/lib/cn";
@@ -123,8 +124,10 @@ export function Leaderboard({ rows, people, viewerId }: { rows: BoardRow[]; peop
               <td className="py-2">
                 <span className="flex items-center gap-2">
                   <span className="w-4 text-xs text-ink-faint tabular-nums">{i + 1}</span>
-                  <Avatar name={person?.display_name ?? "Member"} src={person?.avatar_url} size="sm" />
-                  <span className="truncate">{r.user_id === viewerId ? "You" : firstName(person)}</span>
+                  <PersonLink username={person?.username} className="flex min-w-0 items-center gap-2">
+                    <Avatar name={person?.display_name ?? "Member"} src={person?.avatar_url} size="sm" />
+                    <span className="truncate">{r.user_id === viewerId ? "You" : firstName(person)}</span>
+                  </PersonLink>
                 </span>
               </td>
               <td className="py-2 text-right tabular-nums">{r.days_this_week}/7</td>

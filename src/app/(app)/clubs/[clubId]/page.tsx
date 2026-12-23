@@ -123,7 +123,14 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           its actions under the words on a phone, a screen away from where you look first). */}
       <div className="relative max-sm:[&_h1]:pr-11">
         <PageHeader
-          eyebrow={`Club · ${club.members.length} ${club.members.length === 1 ? "member" : "members"}`}
+          eyebrow={
+            <>
+              Club ·{" "}
+              <Link href={`/clubs/${club.id}/people`} className="tap-target underline decoration-line-strong underline-offset-4 hover:text-ink">
+                {club.members.length} {club.members.length === 1 ? "member" : "members"}
+              </Link>
+            </>
+          }
           lead={club.look.emblem ? <ClubEmblem look={club.look} clubName={club.name} size={72} /> : undefined}
           title={club.name}
           description={

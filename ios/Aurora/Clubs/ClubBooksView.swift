@@ -175,28 +175,33 @@ struct ClubBooksView: View {
                 Text("Nobody has logged progress yet.").font(.footnote).foregroundStyle(Theme.inkMuted)
             } else {
                 ForEach(progress.sorted { $0.progressPercent > $1.progressPercent }) { p in
-                    let name = Text(p.userId == me ? "You" : club.name(of: p.userId))
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.ink)
-                    let label = Text(p.label).font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint)
-                    if typeSize.isAccessibilitySize {
-                        // Name and percent on one line, the bar under them: a 96pt name column
-                        // can't hold a name at these sizes.
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(alignment: .firstTextBaseline) {
-                                name.lineLimit(2)
-                                Spacer(minLength: 8)
-                                label
+                    // The whole line opens their profile: a short name alone is a small thing to hit.
+                    PersonLink(username: club.members.first { $0.userId == p.userId }?.profile?.username, reach: 6) {
+                        let name = Text(p.userId == me ? "You" : club.name(of: p.userId))
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink)
+                        let label = Text(p.label).font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint)
+                        if typeSize.isAccessibilitySize {
+                            // Name and percent on one line, the bar under them: a 96pt name column
+                            // can't hold a name at these sizes.
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(alignment: .firstTextBaseline) {
+                                    name.lineLimit(2)
+                                    Spacer(minLength: 8)
+                                    label
+                                }
+                                AuroraProgressBar(fraction: p.progressPercent / 100, height: 6)
                             }
-                            AuroraProgressBar(fraction: p.progressPercent / 100, height: 6)
-                        }
-                    } else {
-                        HStack(spacing: 12) {
-                            name
-                                .lineLimit(1)
-                                .frame(width: 96, alignment: .leading)
-                            AuroraProgressBar(fraction: p.progressPercent / 100, height: 6)
-                            label.frame(minWidth: 52, alignment: .trailing)
+                        } else {
+                            HStack(spacing: 12) {
+                                name
+                                    .lineLimit(1)
+                                    .frame(width: 96, alignment: .leading)
+                                AuroraProgressBar(fraction: p.progressPercent / 100, height: 6)
+                                label.frame(minWidth: 52, alignment: .trailing)
+                            }
+                            // With the reach and the gap between rows, each is a 44 pt tap.
+                            .frame(minHeight: 32)
                         }
                     }
                 }

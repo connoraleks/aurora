@@ -189,11 +189,17 @@ struct LeaderboardView: View {
                         HStack(spacing: 8) {
                             Text("\(index + 1)").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint).frame(width: 16, alignment: .leading)
                             let member = club.members.first { $0.userId == row.userId }
-                            AvatarImage(url: member?.profile?.avatarUrl, name: member?.name ?? "?")
-                                .frame(width: 24, height: 24)
-                                .font(.system(size: 10))
-                            Text(row.userId == me ? "You" : (club.name(of: row.userId).split(separator: " ").first.map(String.init) ?? "Member"))
-                                .lineLimit(1)
+                            PersonLink(username: member?.profile?.username, reach: 5) {
+                                HStack(spacing: 8) {
+                                    AvatarImage(url: member?.profile?.avatarUrl, name: member?.name ?? "?")
+                                        .frame(width: 24, height: 24)
+                                        .font(.system(size: 10))
+                                    Text(row.userId == me ? "You" : (club.name(of: row.userId).split(separator: " ").first.map(String.init) ?? "Member"))
+                                        .lineLimit(1)
+                                }
+                                // With the reach and the gap between rows, each is a 44 pt tap.
+                                .frame(minHeight: 34)
+                            }
                         }
                         // The name column takes the spare width; the numbers keep theirs. (A
                         // maxWidth: .infinity frame here made the Grid wider than the screen.)

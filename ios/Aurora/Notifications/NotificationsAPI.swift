@@ -14,7 +14,7 @@ extension AuroraAPI {
     func notifications(limit: Int = 60) async throws -> [AppNotification] {
         try await client
             .from("notifications")
-            .select("id, kind, club_id, data, created_at, updated_at, read_at")
+            .select("id, kind, club_id, subject_id, data, created_at, updated_at, read_at")
             .order("updated_at", ascending: false)
             .limit(limit)
             .execute()

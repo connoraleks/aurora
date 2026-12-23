@@ -13,7 +13,7 @@ export function PageHeader({
   actions,
   lead,
 }: {
-  eyebrow?: string;
+  eyebrow?: ReactNode;
   back?: { href: string; label: string };
   title: ReactNode;
   description?: ReactNode;

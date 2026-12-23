@@ -7,7 +7,6 @@ import {
   SUPERLATIVE_KEYS,
   SUPERLATIVE_MEMBERS,
   SUPERLATIVE_TITLES,
-  holderNames,
   parseClubSuperlatives,
   superlativeReason,
   superlativesNote,
@@ -65,12 +64,6 @@ describe("club superlatives", () => {
     expect(reason("page_turner", 1240)).toBe("Read 1,240 pages");
     expect(reason("tastemaker", 1)).toBe("1 pick the club voted in");
     expect(reason("tastemaker", 2, ["a", "b"])).toBe("2 picks the club voted in each");
-  });
-
-  it("names one holder or two", () => {
-    expect(holderNames(["Ana"])).toBe("Ana");
-    expect(holderNames(["Ana", "Ben"])).toBe("Ana and Ben");
-    expect(holderNames([])).toBe("");
   });
 
   it("says something kind when there are no titles", () => {

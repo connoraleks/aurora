@@ -311,7 +311,8 @@ enum ShowcaseFixtures {
             "starts_at": iso(thursday), "ends_at": iso(thursday.addingTimeInterval(7200)), "timezone": TimeZone.current.identifier,
             "location": "Priya's place", "video_url": NSNull(), "notes": "Up to chapter 14. Bring a snack!", "updated_at": ago(minutes: 600),
             "rsvps": [(me, "going"), (priya, "going"), (leo, "going"), (ana, "maybe")].map { u, r in
-                ["user_id": s(u), "response": r, "profile": ["display_name": people.first { $0.0 == u }!.2]] as [String: Any]
+                let person = people.first { $0.0 == u }!
+                return ["user_id": s(u), "response": r, "profile": ["username": person.1, "display_name": person.2]] as [String: Any]
             },
             "club_book": ["book": ["id": s(lantern), "title": "The Lantern Keeper"]],
         ]]
@@ -325,14 +326,14 @@ enum ShowcaseFixtures {
             [
                 "id": s(id(561 + i)), "round_id": s(round), "book_id": s(n.0), "nominated_by": s(n.1), "pitch": n.2,
                 "created_at": ago(minutes: Double(5000 - i * 100)), "book": book(n.0),
-                "nominator": ["display_name": people.first { $0.0 == n.1 }!.2],
+                "nominator": ["username": people.first { $0.0 == n.1 }!.1, "display_name": people.first { $0.0 == n.1 }!.2],
             ]
         }
         t["round_ballots"] = []
         t["polls"] = [[
             "id": s(id(571)), "club_id": s(club), "question": "Snack theme for Thursday?", "allow_multiple": false,
             "closes_at": ahead(days: 3), "closed_at": NSNull(), "created_by": s(priya), "created_at": ago(minutes: 60 * 20),
-            "creator": ["display_name": "Priya Shah"],
+            "creator": ["username": people.first { $0.0 == priya }!.1, "display_name": "Priya Shah"],
             "options": [["id": s(id(581)), "label": "Lighthouse cookies", "position": 0],
                         ["id": s(id(582)), "label": "Harbor chowder", "position": 1],
                         ["id": s(id(583)), "label": "Whatever Leo bakes", "position": 2]],

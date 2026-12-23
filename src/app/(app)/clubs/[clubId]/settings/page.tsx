@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -74,14 +75,16 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
               const isMe = m.user_id === viewer.id;
               return (
                 <li key={m.user_id} className="flex flex-wrap items-center gap-3 py-3">
-                  <Avatar name={name} src={m.profile?.avatar_url} size="sm" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm font-medium">
-                      {name}
-                      {isMe && <span className="text-ink-faint"> (you)</span>}
+                  <PersonLink username={m.profile?.username} className="flex min-w-0 flex-1 items-center gap-3">
+                    <Avatar name={name} src={m.profile?.avatar_url} size="sm" />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-sm font-medium">
+                        {name}
+                        {isMe && <span className="text-ink-faint"> (you)</span>}
+                      </span>
+                      {m.profile && <span className="truncate text-xs text-ink-faint">@{m.profile.username}</span>}
                     </span>
-                    {m.profile && <span className="truncate text-xs text-ink-faint">@{m.profile.username}</span>}
-                  </span>
+                  </PersonLink>
                   {m.role !== "member" && <Badge tone={m.role === "owner" ? "accent" : "neutral"} className="capitalize">{m.role}</Badge>}
                   {!isMe && canChangeRole(me, m.role) && (
                     <form action={setMemberRoleAction}>

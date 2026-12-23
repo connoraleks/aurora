@@ -542,8 +542,14 @@ struct Meeting: Decodable, Identifiable, Hashable {
         let profile: Profile?
 
         struct Profile: Decodable, Hashable {
+            var username: String?
             let displayName: String
-            enum CodingKeys: String, CodingKey { case displayName = "display_name" }
+            var avatarUrl: String?
+            enum CodingKeys: String, CodingKey {
+                case username
+                case displayName = "display_name"
+                case avatarUrl = "avatar_url"
+            }
         }
 
         enum CodingKeys: String, CodingKey {
@@ -632,8 +638,9 @@ struct Nomination: Decodable, Identifiable, Hashable {
     let nominator: Nominator?
 
     struct Nominator: Decodable, Hashable {
+        var username: String?
         let displayName: String
-        enum CodingKeys: String, CodingKey { case displayName = "display_name" }
+        enum CodingKeys: String, CodingKey { case username, displayName = "display_name" }
     }
 
     enum CodingKeys: String, CodingKey {
@@ -679,8 +686,9 @@ struct Poll: Decodable, Identifiable {
     let votes: [Vote]
 
     struct Creator: Decodable {
+        var username: String?
         let displayName: String
-        enum CodingKeys: String, CodingKey { case displayName = "display_name" }
+        enum CodingKeys: String, CodingKey { case username, displayName = "display_name" }
     }
 
     struct Option: Decodable, Identifiable {
@@ -734,6 +742,8 @@ struct DiscussionComment: Decodable, Identifiable, Hashable {
     let author: Author?
     /// Reactions from readers you can see. Nil where the query doesn't ask for them.
     var reactions: [Reaction]? = nil
+    /// The discussion it's in. Nil where the query doesn't ask for it (a club's reports do).
+    var clubBookId: UUID? = nil
 
     struct Reaction: Decodable, Hashable {
         let kind: String
@@ -757,6 +767,7 @@ struct DiscussionComment: Decodable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, body, author, reactions
+        case clubBookId = "club_book_id"
         case parentId = "parent_id"
         case authorId = "author_id"
         case anchorPercent = "anchor_percent"
@@ -1628,7 +1639,7 @@ extension AuroraAPI {
     }
 
     private static let meetingColumns =
-        "id, club_id, club_book_id, title, starts_at, ends_at, timezone, location, video_url, notes, updated_at, rsvps:meeting_rsvps(user_id, response, profile:profiles(display_name)), club_book:club_books(book:books(id, title))"
+        "id, club_id, club_book_id, title, starts_at, ends_at, timezone, location, video_url, notes, updated_at, rsvps:meeting_rsvps(user_id, response, profile:profiles(username, display_name, avatar_url)), club_book:club_books(book:books(id, title))"
 
     func club(_ clubId: UUID) async throws -> ClubDetail? {
         let me = try await currentUserId()
@@ -2162,7 +2173,7 @@ extension AuroraAPI {
         struct Params: Encodable { let p_round: UUID }
         async let noms: [Nomination] = client
             .from("round_nominations")
-            .select("id, book_id, nominated_by, pitch, book:books!inner(id, title, authors, cover_url), nominator:profiles!round_nominations_nominated_by_fkey(display_name)")
+            .select("id, book_id, nominated_by, pitch, book:books!inner(id, title, authors, cover_url), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)")
             .eq("round_id", value: id.uuidString)
             .order("created_at")
             .execute()
@@ -2250,7 +2261,7 @@ extension AuroraAPI {
     func polls(clubId: UUID, limit: Int = 10) async throws -> [Poll] {
         try await client
             .from("polls")
-            .select("id, question, allow_multiple, closes_at, closed_at, created_by, created_at, creator:profiles!polls_created_by_fkey(display_name), options:poll_options(id, label, position), votes:poll_votes(option_id, user_id)")
+            .select("id, question, allow_multiple, closes_at, closed_at, created_by, created_at, creator:profiles!polls_created_by_fkey(username, display_name), options:poll_options(id, label, position), votes:poll_votes(option_id, user_id)")
             .eq("club_id", value: clubId.uuidString)
             .order("created_at", ascending: false)
             .limit(limit)
@@ -2312,7 +2323,7 @@ extension AuroraAPI {
         if !ids.isEmpty {
             let rows: [DiscussionComment] = (try? await client
                 .from("comments")
-                .select("id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)")
+                .select("id, club_book_id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)")
                 .in("id", values: ids)
                 .execute()
                 .value) ?? []

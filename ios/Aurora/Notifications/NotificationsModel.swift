@@ -76,7 +76,7 @@ final class NotificationsModel {
         let now = ISO8601DateFormatter().string(from: Date())
         items = items.map { n in
             guard n.unread, matches(n) else { return n }
-            return AppNotification(id: n.id, kind: n.kind, clubId: n.clubId, data: n.data, createdAt: n.createdAt, updatedAt: n.updatedAt, readAt: now)
+            return AppNotification(id: n.id, kind: n.kind, clubId: n.clubId, subjectId: n.subjectId, data: n.data, createdAt: n.createdAt, updatedAt: n.updatedAt, readAt: now)
         }
     }
 

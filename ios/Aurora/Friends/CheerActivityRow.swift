@@ -85,8 +85,7 @@ struct CheerActivityRow: View {
         let c = group.latest
         HStack(alignment: .top, spacing: 12) {
             if let book = c.event?.book {
-                BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 34)
-                    .accessibilityHidden(true)
+                BookCoverLink(bookId: book.id, book: book, width: 34)
             } else if let achievement = c.achievement {
                 AchievementStamp(symbol: Achievements.copy(for: achievement.key).symbol, tone: .gold, size: 34)
                     .accessibilityHidden(true)
@@ -107,7 +106,7 @@ struct CheerActivityRow: View {
                 Text(Timestamp.short(c.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
     }
 
     /// Opens the book cheered; for a stamp cheered by one person, their profile.

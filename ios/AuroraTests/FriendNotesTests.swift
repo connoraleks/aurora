@@ -154,8 +154,8 @@ final class FriendNotesTests: XCTestCase {
     }
 
     func testNotificationsReadLikeTheWebsite() throws {
-        func note(_ kind: String, _ data: String) throws -> AppNotification {
-            try JSONDecoder().decode(AppNotification.self, from: Data(#"{"id":"00000000-0000-4000-8000-0000000000d1","kind":"\#(kind)","club_id":null,"data":\#(data),"created_at":"2026-12-15T10:00:00+00:00","updated_at":"2026-12-15T10:00:00+00:00","read_at":null}"#.utf8))
+        func note(_ kind: String, _ data: String, about: String? = nil) throws -> AppNotification {
+            try JSONDecoder().decode(AppNotification.self, from: Data(#"{"id":"00000000-0000-4000-8000-0000000000d1","kind":"\#(kind)","club_id":null,"subject_id":\#(about.map { "\"\($0)\"" } ?? "null"),"data":\#(data),"created_at":"2026-12-15T10:00:00+00:00","updated_at":"2026-12-15T10:00:00+00:00","read_at":null}"#.utf8))
         }
         let bookId = "00000000-0000-4000-8000-00000000000b"
         let waiting = try note("spot_note", #"{"actor_name":"Sam","book_title":"Piranesi","book_id":"\#(bookId)","percent":45}"#)
@@ -170,5 +170,18 @@ final class FriendNotesTests: XCTestCase {
         XCTAssertEqual(invite.text().title, "Sam invited you to buddy read Piranesi")
         XCTAssertEqual(invite.destination, .friends)
         XCTAssertEqual(AppNotification.destination(forPath: "/buddy-reads/abc"), .friends)
+        // With the buddy read's id, its own page (the website's /buddy-reads/<id>).
+        let read = UUID(uuidString: "00000000-0000-4000-8000-0000000000e1")!
+        XCTAssertEqual(try note("buddy_week", #"{"book_title":"Piranesi"}"#, about: read.uuidString).destination, .buddyRead(read))
+        XCTAssertEqual(AppNotification.destination(forPath: "/buddy-reads/\(read.uuidString.lowercased())"), .buddyRead(read))
+    }
+
+    /// Back from a club screen a push or link opened goes to that club, not the list of clubs.
+    func testClubLinksKeepTheClubBehindThem() {
+        let club = UUID(), item = UUID()
+        XCTAssertEqual(ClubRoute.meeting(clubId: club, meetingId: item).withClubBehind, [.club(club), .meeting(clubId: club, meetingId: item)])
+        XCTAssertEqual(ClubRoute.discussion(clubId: club, clubBookId: item).withClubBehind, [.club(club), .discussion(clubId: club, clubBookId: item)])
+        XCTAssertEqual(ClubRoute.club(club).withClubBehind, [.club(club)])
+        XCTAssertEqual(ClubRoute.goals.withClubBehind, [.goals])
     }
 }

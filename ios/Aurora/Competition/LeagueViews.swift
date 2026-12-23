@@ -111,7 +111,7 @@ struct LeagueView: View {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
             } else {
                 VStack(alignment: .leading, spacing: 16) {
-                    if showsLastWeek { PodiumView(league: league, me: me) }
+                    if showsLastWeek { PodiumView(league: league, me: me, linksPeople: true) }
                     LeagueBoardView(league: league, me: me)
                     if league.rows.count <= 1 {
                         Text("Just you so far. Friends join from this page or from Settings, and show up here as soon as they do.")
@@ -319,28 +319,33 @@ struct LeagueBoardView: View {
 struct PodiumView: View {
     let league: League
     let me: UUID?
+    /// Each row opens that person's profile. Off where the whole podium is one link (Home's
+    /// "Last week's league").
+    var linksPeople = false
 
     private static let medals = ["🥇", "🥈", "🥉"]
 
     var body: some View {
         let top = league.podium
         if !top.isEmpty, let weekStart = league.weekStart {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: linksPeople ? 18 : 10) {
                 ForEach(top) { entry in
-                    HStack(spacing: 8) {
-                        Text(Self.medals[max(0, min(2, entry.row.rank - 1))]).accessibilityHidden(true)
-                        AvatarImage(url: entry.person.avatarUrl, name: entry.person.displayName)
-                            .frame(width: 26, height: 26)
-                            .font(.system(size: 10))
-                        Text(entry.row.userId == me ? "You" : firstName(entry.person))
-                            .font(.subheadline.weight(entry.row.userId == me ? .semibold : .regular))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text(Competition.n(entry.row.points)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.inkFaint)
+                    PersonLink(username: linksPeople ? entry.person.username : nil, reach: 9) {
+                        HStack(spacing: 8) {
+                            Text(Self.medals[max(0, min(2, entry.row.rank - 1))]).accessibilityHidden(true)
+                            AvatarImage(url: entry.person.avatarUrl, name: entry.person.displayName)
+                                .frame(width: 26, height: 26)
+                                .font(.system(size: 10))
+                            Text(entry.row.userId == me ? "You" : firstName(entry.person))
+                                .font(.subheadline.weight(entry.row.userId == me ? .semibold : .regular))
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(1)
+                            Spacer(minLength: 8)
+                            Text(Competition.n(entry.row.points)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.inkFaint)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("\(Competition.ordinal(entry.row.rank)): \(entry.row.userId == me ? "You" : firstName(entry.person)), \(Competition.n(entry.row.points)) points")
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(Competition.ordinal(entry.row.rank)): \(entry.row.userId == me ? "You" : firstName(entry.person)), \(Competition.n(entry.row.points)) points")
                 }
                 if let mine = league.rows.first(where: { $0.row.userId == me }), mine.row.rank > 3 {
                     Text("You came \(Competition.ordinal(mine.row.rank)) with \(Competition.n(mine.row.points)) points.")

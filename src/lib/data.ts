@@ -803,12 +803,12 @@ export interface MeetingRow {
   video_url: string | null;
   notes: string | null;
   updated_at: string;
-  rsvps: { user_id: string; response: RsvpResponse; profile: Pick<Profile, "display_name" | "avatar_url"> | null }[];
+  rsvps: { user_id: string; response: RsvpResponse; profile: Pick<Profile, "username" | "display_name" | "avatar_url"> | null }[];
   club_book: { book: { id: string; title: string } } | null;
 }
 
 const MEETING_COLUMNS =
-  "id, club_id, club_book_id, title, starts_at, ends_at, timezone, location, video_url, notes, updated_at, rsvps:meeting_rsvps(user_id, response, profile:profiles(display_name, avatar_url)), club_book:club_books(book:books(id, title))";
+  "id, club_id, club_book_id, title, starts_at, ends_at, timezone, location, video_url, notes, updated_at, rsvps:meeting_rsvps(user_id, response, profile:profiles(username, display_name, avatar_url)), club_book:club_books(book:books(id, title))";
 
 /** Upcoming (including ones that started in the last 6 hours) and recent past meetings. */
 export async function getClubMeetings(clubId: string): Promise<{ upcoming: MeetingRow[]; past: MeetingRow[] }> {
@@ -952,7 +952,7 @@ export interface NominationRow {
   nominated_by: string | null;
   pitch: string | null;
   book: BookRow;
-  nominator: Pick<Profile, "display_name"> | null;
+  nominator: Pick<Profile, "username" | "display_name"> | null;
 }
 
 export interface RoundResult {
@@ -993,7 +993,7 @@ export async function getRound(roundId: string): Promise<RoundDetail | null> {
   const [noms, ballot, results] = await Promise.all([
     supabase
       .from("round_nominations")
-      .select(`id, book_id, nominated_by, pitch, book:books!inner(${BOOK_COLUMNS}), nominator:profiles!round_nominations_nominated_by_fkey(display_name)`)
+      .select(`id, book_id, nominated_by, pitch, book:books!inner(${BOOK_COLUMNS}), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)`)
       .eq("round_id", roundId)
       .order("created_at"),
     supabase.from("round_ballots").select("ranking").eq("round_id", roundId).eq("user_id", viewer.id).maybeSingle(),
@@ -1020,7 +1020,7 @@ export interface PollRow {
   closed_at: string | null;
   created_by: string | null;
   created_at: string;
-  creator: Pick<Profile, "display_name"> | null;
+  creator: Pick<Profile, "username" | "display_name"> | null;
   options: { id: string; label: string; position: number }[];
   votes: { option_id: string; user_id: string }[];
 }
@@ -1030,7 +1030,7 @@ export async function getPolls(clubId: string, limit = 10): Promise<PollRow[]> {
   const { data, error } = await supabase
     .from("polls")
     .select(
-      "id, question, allow_multiple, closes_at, closed_at, created_by, created_at, creator:profiles!polls_created_by_fkey(display_name), options:poll_options(id, label, position), votes:poll_votes(option_id, user_id)",
+      "id, question, allow_multiple, closes_at, closed_at, created_by, created_at, creator:profiles!polls_created_by_fkey(username, display_name), options:poll_options(id, label, position), votes:poll_votes(option_id, user_id)",
     )
     .eq("club_id", clubId)
     .order("created_at", { ascending: false })

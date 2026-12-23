@@ -49,12 +49,6 @@ final class ClubSuperlativesTests: XCTestCase {
         XCTAssertEqual(title(.tastemaker, 2, [a, b]).reason, "2 picks the club voted in each")
     }
 
-    func testNamesOneHolderOrTwo() {
-        XCTAssertEqual(ClubSuperlatives.names(["Ana"]), "Ana")
-        XCTAssertEqual(ClubSuperlatives.names(["Ana", "Ben"]), "Ana and Ben")
-        XCTAssertEqual(ClubSuperlatives.names([]), "")
-    }
-
     func testSaysSomethingKindWhenThereAreNoTitles() {
         XCTAssertEqual(ClubSuperlatives(enabled: true, canEdit: false, members: 2, titles: []).note, "Titles start once the club has 3 members.")
         XCTAssertEqual(ClubSuperlatives(enabled: true, canEdit: false, members: 5, titles: []).note, "No titles yet. They show up as the club talks, meets and reads.")

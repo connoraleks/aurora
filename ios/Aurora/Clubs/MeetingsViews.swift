@@ -238,7 +238,7 @@ struct MeetingDetailView: View {
     private func content(_ m: Meeting) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 8) {
-                if let club { Overline(club.name) }
+                if let club { ClubNameLink(clubId: clubId, name: club.name) }
                 Text(m.title).font(Theme.display(32)).foregroundStyle(Theme.ink)
                 Text(MeetingTime.text(m.start)).foregroundStyle(Theme.inkMuted)
                 if TimeZone(identifier: m.timezone).map({ $0.secondsFromGMT(for: m.start) != TimeZone.current.secondsFromGMT(for: m.start) }) == true,
@@ -275,6 +275,10 @@ struct MeetingDetailView: View {
                     }
                     // The 44 pt tap area takes up the room of the line it is drawn as.
                     .padding(.vertical, -10)
+                    if let clubBookId = m.clubBookId {
+                        NavigationLink(value: ClubRoute.discussion(clubId: clubId, clubBookId: clubBookId)) { Text("Discussion") }
+                            .buttonStyle(.smallPill)
+                    }
                 }
                 if let notes = m.notes, !notes.isEmpty {
                     Text(notes).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
@@ -287,11 +291,21 @@ struct MeetingDetailView: View {
             SectionCard(title: "Who's coming", subtitle: m.rsvpSummary) {
                 let groups: [(String, String)] = [("going", "Going"), ("maybe", "Maybe"), ("not_going", "Can't make it")]
                 ForEach(groups, id: \.0) { value, label in
-                    let names = m.rsvps.filter { $0.response == value }.map { $0.profile?.displayName ?? "Member" }
-                    if !names.isEmpty {
-                        VStack(alignment: .leading, spacing: 2) {
+                    let people = m.rsvps.filter { $0.response == value }
+                    if !people.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
                             Text(label).font(.caption.weight(.semibold)).foregroundStyle(Theme.inkMuted)
-                            Text(names.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.ink)
+                            FlowLayout(spacing: 14) {
+                                ForEach(people, id: \.userId) { r in
+                                    let name = r.profile?.displayName ?? "Member"
+                                    PersonLink(username: r.profile?.username, reach: 7) {
+                                        HStack(spacing: 8) {
+                                            SmallAvatar(url: r.profile?.avatarUrl, name: name, size: 30)
+                                            Text(name).font(.subheadline).foregroundStyle(Theme.ink).lineLimit(1)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

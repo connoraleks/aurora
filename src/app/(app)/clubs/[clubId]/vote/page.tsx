@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PersonLink } from "@/components/person-link";
 import { BookCoverLink } from "@/components/book-links";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -111,7 +112,10 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
                               {n.book.title}
                             </Link>
                             <span className="truncate text-sm text-ink-muted">
-                              {n.book.authors.join(", ")} · nominated by {n.nominator?.display_name ?? "a member"}
+                              {n.book.authors.join(", ")} · nominated by{" "}
+                              <PersonLink username={n.nominator?.username} className="tap-target">
+                                {n.nominator?.display_name ?? "a member"}
+                              </PersonLink>
                             </span>
                             {n.pitch && <span className="text-sm text-ink-muted italic">“{n.pitch}”</span>}
                           </span>

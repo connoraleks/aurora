@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { ReportForm } from "@/components/report-button";
 import { MoreMenu, MoreMenuDivider, MoreMenuItem, MoreMenuSubmit } from "@/components/ui/more-menu";
 import { Alert } from "@/components/ui/alert";
-import { Avatar } from "@/components/ui/avatar";
+import { PersonLink, PersonPhotoLink } from "@/components/person-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
@@ -120,10 +120,12 @@ export function CommentItem({
 
   return (
     <article id={`comment-${comment.id}`} className="flex scroll-mt-28 gap-3">
-      <Avatar name={name} src={comment.author?.avatar_url} size="sm" />
+      <PersonPhotoLink person={comment.author} name={name} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <span className="font-medium">{name}</span>
+          <PersonLink username={comment.author?.username} className="font-medium">
+            {name}
+          </PersonLink>
           <Badge tone={comment.anchor_percent > 0 ? "accent" : "neutral"} title="Spoiler level">
             {anchorChip(comment.anchor_percent, comment.anchor_label)}
           </Badge>

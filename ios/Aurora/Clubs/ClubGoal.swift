@@ -321,7 +321,7 @@ struct ClubGoalView: View {
         VStack(alignment: .leading, spacing: 20) {
             if let row {
                 VStack(alignment: .leading, spacing: 6) {
-                    if let club { Overline(club.name) }
+                    if let club { ClubNameLink(clubId: clubId, name: club.name) }
                     Text("\(String(row.year)) club goal").font(Theme.display(30)).foregroundStyle(Theme.ink)
                     if row.goal == nil {
                         Text(ClubGoal.prompt(year: row.year, canEdit: row.canEdit)).foregroundStyle(Theme.inkMuted)
@@ -381,8 +381,12 @@ struct ClubGoalView: View {
                         let name = leader.userId == me ? "You" : (member?.name ?? "Member")
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 10) {
-                                SmallAvatar(url: member?.profile?.avatarUrl, name: member?.name ?? name, size: 28)
-                                Text(name).font(.subheadline).foregroundStyle(Theme.ink).lineLimit(1)
+                                PersonLink(username: member?.profile?.username, reach: 8) {
+                                    HStack(spacing: 10) {
+                                        SmallAvatar(url: member?.profile?.avatarUrl, name: member?.name ?? name, size: 28)
+                                        Text(name).font(.subheadline).foregroundStyle(Theme.ink).lineLimit(1)
+                                    }
+                                }
                                 Spacer(minLength: 8)
                                 Text("\(Competition.n(leader.amount)) \(ClubGoal.unit(goal.kind, leader.amount))")
                                     .font(.caption.monospacedDigit())

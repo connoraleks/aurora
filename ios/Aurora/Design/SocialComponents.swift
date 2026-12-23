@@ -178,7 +178,17 @@ extension PersonRowView where Actions == EmptyView {
 
 /// Navigation value for a profile, so any screen can push one.
 struct PersonRoute: Hashable {
+    /// Where on the profile to land.
+    enum Section: Hashable { case achievements }
+
     let username: String
+    var section: Section? = nil
+}
+
+/// Navigation value for Discover narrowed to one genre (a genre chip on a book's page).
+struct GenreRoute: Hashable {
+    /// src/domain/genres.ts.
+    let slug: String
 }
 
 /// Navigation values for club screens.
@@ -201,6 +211,16 @@ enum ClubRoute: Hashable {
     case goal(UUID)
     /// bookworms.live/goal: your club's goal, or a list of your clubs' goals.
     case goals
+
+    /// The screens to open for a link from outside the app: the club, then the screen, so Back
+    /// goes to that club rather than to the list of clubs.
+    var withClubBehind: [ClubRoute] {
+        switch self {
+        case .club, .invite, .goals: [self]
+        case .discussion(let id, _), .meetings(let id), .meeting(let id, _), .vote(let id), .polls(let id),
+             .wishlists(let id), .reports(let id), .books(let id), .people(let id), .goal(let id): [.club(id), self]
+        }
+    }
 }
 
 /// A soft line of explanatory text for empty sections.

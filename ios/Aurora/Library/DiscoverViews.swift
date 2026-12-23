@@ -9,6 +9,8 @@ struct DiscoverSection: View {
     let api: AuroraAPI
     var like: MoreLikeRef?
     var embedded = false
+    /// The genre it opens on (a genre chip on a book's page).
+    var startsOn: String? = nil
     @Environment(ShelfModel.self) private var shelf
     @Environment(DeepLinks.self) private var links
     @State private var rows: [SuggestionRow]?
@@ -114,7 +116,15 @@ struct DiscoverSection: View {
             }
         }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
-        .task { if rows == nil { await load() } }
+        .task {
+            guard rows == nil else { return }
+            if let startsOn, genre == nil {
+                // Setting it reloads.
+                genre = startsOn
+            } else {
+                await load()
+            }
+        }
         .onChange(of: genre) { Task { await reload() } }
         .onChange(of: length) { Task { await reload() } }
         .navigationDestination(item: $opened) { route in
@@ -466,6 +476,28 @@ struct MoreLikeView: View {
         .scrollContentBackground(.hidden)
         .ambientBackground()
         .navigationTitle("More like \(item.candidate.title)")
+        .usageScreen("Discover")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Discover narrowed to a genre: its own page, so Back returns to the book whose genre you
+/// tapped. The website's is /shelf/discover?genre=…
+struct GenreDiscoverView: View {
+    let api: AuroraAPI
+    let genre: String
+
+    var body: some View {
+        ScrollView {
+            DiscoverSection(api: api, startsOn: genre)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 900)
+                .frame(maxWidth: .infinity)
+        }
+        .scrollContentBackground(.hidden)
+        .ambientBackground()
+        .navigationTitle("Discover")
         .usageScreen("Discover")
         .navigationBarTitleDisplayMode(.inline)
     }

@@ -86,11 +86,6 @@ export function superlativeReason(title: Superlative): string {
   return title.holders.length > 1 ? `${line} each` : line;
 }
 
-/** "Ana", or "Ana and Ben" for a shared title. */
-export function holderNames(names: string[]): string {
-  return names.length > 1 ? `${names[0]} and ${names[1]}` : (names[0] ?? "");
-}
-
 /** What the card says when there are no titles to show, or null when there are. */
 export function superlativesNote(state: ClubSuperlatives): string | null {
   if (state.titles.length > 0) return null;

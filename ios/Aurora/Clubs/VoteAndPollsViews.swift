@@ -209,19 +209,28 @@ private struct NominationLabel: View {
     var compact = false
 
     var body: some View {
-        BookPageLink(bookId: nomination.bookId) {
-            HStack(spacing: 12) {
-                BookCoverView(title: nomination.book.title, author: nomination.book.authors.first, url: nomination.book.coverURL, width: compact ? 32 : 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(nomination.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
-                    Text("\(nomination.book.authors.joined(separator: ", ")) · nominated by \(nomination.nominator?.displayName ?? "a member")")
-                        .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2).multilineTextAlignment(.leading)
-                    if !compact, let pitch = nomination.pitch, !pitch.isEmpty {
-                        Text("“\(pitch)”").font(.caption).italic().foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
+        HStack(spacing: 12) {
+            BookCoverLink(bookId: nomination.bookId, book: nomination.book, width: compact ? 32 : 40)
+            VStack(alignment: .leading, spacing: 2) {
+                BookPageLink(bookId: nomination.bookId) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(nomination.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                        Text(nomination.book.authors.joined(separator: ", "))
+                            .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1).multilineTextAlignment(.leading)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Spacer(minLength: 0)
+                PersonLink(username: nomination.nominator?.username, reachBelow: 16) {
+                    Text("Nominated by \(nomination.nominator?.displayName ?? "a member")")
+                        .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                        .padding(.top, 8)
+                        .padding(.bottom, 4)
+                }
+                if !compact, let pitch = nomination.pitch, !pitch.isEmpty {
+                    Text("“\(pitch)”").font(.caption).italic().foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
+                }
             }
+            Spacer(minLength: 0)
         }
     }
 }
@@ -324,8 +333,14 @@ struct PollCard: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(poll.question).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                    Text([poll.creator?.displayName, poll.allowMultiple ? "Pick any" : "Pick one", poll.isOpen ? nil : "Closed"].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption2).foregroundStyle(Theme.inkFaint)
+                    HStack(spacing: 0) {
+                        if let creator = poll.creator {
+                            PersonLink(username: creator.username, reach: 21, reachBelow: 10) { Text(creator.displayName).lineLimit(1) }
+                            Text(" · ")
+                        }
+                        Text([poll.allowMultiple ? "Pick any" : "Pick one", poll.isOpen ? nil : "Closed"].compactMap { $0 }.joined(separator: " · "))
+                    }
+                    .font(.caption2).foregroundStyle(Theme.inkFaint)
                 }
                 Spacer()
                 if canManage {
@@ -537,6 +552,14 @@ struct ClubReportsView: View {
                             } else {
                                 Text("The comment is past where you've read, or was deleted.").font(.caption).foregroundStyle(Theme.inkFaint)
                             }
+                        }
+                        // What was reported, where it was said (as on the website).
+                        if r.subjectType == "comment", let clubBookId = comments[r.subjectId]?.clubBookId {
+                            NavigationLink(value: ClubRoute.discussion(clubId: clubId, clubBookId: clubBookId)) { Text("Open discussion") }
+                                .buttonStyle(.smallPill)
+                        } else if r.subjectType == "meeting" {
+                            NavigationLink(value: ClubRoute.meeting(clubId: clubId, meetingId: r.subjectId)) { Text("Open meeting") }
+                                .buttonStyle(.smallPill)
                         }
                         if r.status == "open" {
                             HStack(spacing: 8) {

@@ -470,7 +470,7 @@ struct AchievementActivityRow<Below: View>: View {
                 Text(Timestamp.short(item.earnedAt)).font(.caption).foregroundStyle(Theme.inkFaint)
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
     }
 }
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cancelDuelAction, respondDuelAction, setLeagueJoinedAction } from "@/app/(app)/friends/league/actions";
 import { AchievementStamp } from "@/components/achievement-stamp";
+import { PersonLink, PersonPhotoLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress";
@@ -62,7 +63,7 @@ function Ranking({
           return (
             <li key={r.user_id} className={cn("flex items-center gap-3 py-2.5 text-sm", me && "font-semibold text-ink")}>
               <span className="w-5 shrink-0 text-xs text-ink-faint tabular-nums">{rank(r)}</span>
-              <Avatar name={r.person.display_name} src={r.person.avatar_url} size="sm" />
+              <PersonPhotoLink person={r.person} name={r.person.display_name} className="self-center" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <Link href={`/people/${r.person.username}`} className="truncate hover:text-accent">
                   {me ? "You" : first(r.person.display_name)}
@@ -115,10 +116,12 @@ export function Podium({ league, viewerId }: { league: League; viewerId: string 
         {top.map((r) => (
           <li key={r.user_id} className="flex items-center gap-2 text-sm">
             <span aria-hidden>{MEDALS[r.rank - 1]}</span>
-            <Avatar name={r.person.display_name} src={r.person.avatar_url} size="sm" />
-            <span className={cn(r.user_id === viewerId && "font-semibold")}>
-              {r.user_id === viewerId ? "You" : first(r.person.display_name)}
-            </span>
+            <PersonLink username={r.person.username} className="flex items-center gap-2">
+              <Avatar name={r.person.display_name} src={r.person.avatar_url} size="sm" />
+              <span className={cn(r.user_id === viewerId && "font-semibold")}>
+                {r.user_id === viewerId ? "You" : first(r.person.display_name)}
+              </span>
+            </PersonLink>
             <span className="text-ink-faint tabular-nums">{r.points.toLocaleString("en-US")}</span>
           </li>
         ))}
