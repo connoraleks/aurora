@@ -180,7 +180,9 @@ struct GuestbookSection: View {
     @FocusState private var writing: Bool
 
     var body: some View {
-        Group {
+        // A stack, not a Group: a Group with nothing in it yet has no view to run `.task` on,
+        // so the notes were never asked for and the section never showed.
+        VStack(spacing: 0) {
             if let notes, isMe || canSign || !notes.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     PageSectionTitle(text: ProfileSpaceRules.guestbookTitle(firstName: firstName, isMe: isMe), theme: theme)

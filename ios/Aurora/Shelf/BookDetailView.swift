@@ -135,8 +135,10 @@ struct BookDetailView: View {
         .ambientBackground(cover: backdrop)
         .scrollContentBackground(.hidden)
         // Pull down for the latest, as on every other screen: your place and log, and what
-        // friends, clubs and the catalogs say about the book.
-        .refreshable { await reload() }
+        // friends, clubs and the catalogs say about the book. In a task of its own: the shelf
+        // refresh redraws this page, which cancels the pull's own task, and a canceled load
+        // came back empty ("None of your friends or clubs have this one yet").
+        .refreshable { await Task { await reload() }.value }
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
         .toolbar {

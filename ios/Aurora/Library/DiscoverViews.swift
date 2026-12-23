@@ -717,9 +717,14 @@ struct FeaturedSuggestionCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .glassPanel(padding: 16)
-        // Holding the big card opens the same menu as its ⋯, as on the small cards.
-        .heldMenu {
+        // Holding the big card opens the same menu as its ⋯, as on the small cards. The lifted
+        // copy is the cover and title only: with the whole card lifted the menu ran off the
+        // bottom of a folded screen.
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .contextMenu {
             SuggestionMenuItems(item: item, rounds: rounds, onRead: onRead, onMoreLike: onMoreLike, onSuggest: onSuggest, onDismiss: onDismiss)
+        } preview: {
+            AddBookMenuPreview(title: c.title, author: c.authors.first, coverURL: c.coverUrl.flatMap(URL.init))
         }
     }
 }

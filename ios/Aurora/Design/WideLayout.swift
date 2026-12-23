@@ -89,8 +89,13 @@ extension View {
     @ViewBuilder
     func heldMenu<Items: View>(when shown: Bool = true, @ViewBuilder _ items: @escaping () -> Items) -> some View {
         if shown {
-            contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14, style: .continuous))
+            // The blank space answers a hold too, not only the words. The lifted copy gets a
+            // little room on every side so its rounded corners don't cut into the content.
+            contentShape(Rectangle())
+                .padding(8)
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .contextMenu(menuItems: items)
+                .padding(-8)
         } else {
             self
         }

@@ -44,6 +44,7 @@ struct SeriesStackView: View {
             .frame(maxWidth: 900)
             .frame(maxWidth: .infinity)
         }
+        .ambientBackground()
         .scrollContentBackground(.hidden)
         // The gaps ("+ Add" slots) reload with the shelf: they follow `shelf.version` below.
         .refreshable { await shelf.refresh() }

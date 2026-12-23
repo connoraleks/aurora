@@ -80,23 +80,28 @@ struct NewForYouCard: View {
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
                 ForEach(unread.prefix(5)) { n in
-                    HStack(alignment: .top, spacing: 0) {
-                        SwipeToClearRow {
-                            open(n)
-                        } clear: {
-                            withAnimation(.snappy) { model.markRead(n) }
-                        } content: {
-                            NotificationRow(notification: n, filterProfanity: model.filterProfanity)
-                        }
-                        // A ✕ you can see, as on the website: the sideways swipe still works, but
-                        // nothing on the row says so. VoiceOver has the row's "Mark read" action.
+                    SwipeToClearRow {
+                        open(n)
+                    } clear: {
+                        withAnimation(.snappy) { model.markRead(n) }
+                    } content: {
+                        NotificationRow(notification: n, filterProfanity: model.filterProfanity)
+                    }
+                    .padding(.trailing, 28)
+                    // A ✕ you can see, as on the website: the sideways swipe still works, but
+                    // nothing on the row says so. VoiceOver has the row's "Mark read" action.
+                    // Laid over the row's corner so it adds no height (short rows kept their
+                    // spacing), with the mark at the edge, under "Clear all".
+                    .overlay(alignment: .topTrailing) {
                         Button {
                             withAnimation(.snappy) { model.markRead(n) }
                         } label: {
                             Image(systemName: "xmark")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(Theme.inkFaint)
-                                .frame(width: 44, height: 44)
+                                // Level with the row's first line.
+                                .padding(.top, 3)
+                                .frame(width: 44, height: 44, alignment: .topTrailing)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -169,8 +174,9 @@ private struct SwipeToClearRow<Content: View>: View {
 /// A sideways drag that leaves up-and-down drags to the scroll view. A SwiftUI DragGesture on
 /// a row (even a simultaneous one) kept the page from scrolling when the drag started on a
 /// row, which at accessibility text sizes is nearly the whole screen. From iOS 18 a UIKit pan
-/// that refuses to begin unless the finger is moving sideways does it properly.
-private struct SidewaysSwipe: ViewModifier {
+/// that refuses to begin unless the finger is moving sideways does it properly. Book rows use
+/// it too (`bookSwipeActions`): once the pan begins, the row's own tap is called off.
+struct SidewaysSwipe: ViewModifier {
     var changed: (CGFloat) -> Void
     var ended: (CGFloat, _ predicted: CGFloat) -> Void
 
