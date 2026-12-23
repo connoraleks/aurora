@@ -34,6 +34,8 @@ struct HomeView: View {
     @State private var invitePrompt: (hasLogged: Bool, done: Bool)?
     @State private var startingClub = false
     @State private var importingBooks = false
+    /// Find friends, from Getting started. Closing it comes back to Home.
+    @State private var findingFriends = false
     /// Another app is playing audio (Audible?), for the "Listening to …?" card.
     @State private var otherAudioPlaying = false
     @AppStorage("home.listeningNudge.hiddenUntil") private var nudgeHiddenUntil: Double = 0
@@ -147,6 +149,9 @@ struct HomeView: View {
             }
             .sheet(isPresented: $importingBooks) {
                 ImportBooksView(api: api) { await shelf.refresh() }
+            }
+            .sheet(isPresented: $findingFriends, onDismiss: { Task { await loadSocial() } }) {
+                FindFriendsSheet(api: api)
             }
             .sheet(item: $logging) { entry in
                 LogProgressSheet(api: api, entry: entry, via: .home) { await shelf.refresh() }
@@ -515,7 +520,8 @@ struct HomeView: View {
                     Task { try? await api.dismissInvitePrompt() }
                 }
             } else {
-                GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
+                GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0,
+                                   onImport: { importingBooks = true }, onFindFriends: { findingFriends = true })
             }
         }
     }
@@ -933,6 +939,8 @@ struct GettingStartedCard: View {
     let hasFriend: Bool
     /// Opens the Goodreads/StoryGraph/Hardcover import.
     var onImport: (() -> Void)?
+    /// Opens the list where you search for people, over Home.
+    let onFindFriends: () -> Void
     @Environment(DeepLinks.self) private var links
     @AppStorage("home.gettingStarted.dismissed") private var dismissed = false
 
@@ -957,7 +965,7 @@ struct GettingStartedCard: View {
                     .padding(.leading, 36)
                 }
                 step("Join or start a club", detail: "Got an invite code? Use Join with a code.", done: hasClub, action: "Clubs") { links.pending = .clubs }
-                step("Add a friend", detail: "Friends see what you're reading and can cheer you on.", done: hasFriend, action: "Find") { links.pending = .findFriends }
+                step("Add a friend", detail: "Friends see what you're reading and can cheer you on.", done: hasFriend, action: "Find", go: onFindFriends)
             }
             .glassPanel()
         }

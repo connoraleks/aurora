@@ -22,6 +22,7 @@ struct PersonView: View {
     @State private var error: String?
     @State private var reporting = false
     @State private var confirmBlock = false
+    @State private var confirmUnfriend = false
     @State private var editingProfile = false
     /// Settings opened from "Change who can see it": start at Privacy.
     @State private var settingsAtPrivacy = false
@@ -34,7 +35,6 @@ struct PersonView: View {
     @State private var kind: BookcaseKind?
     /// The bookcase's options, as in the Library.
     @State private var showsOptions = false
-    @State private var optionsTab: LibraryOptions.Tab = .filter
     /// Profile sections folded shut on this phone, for every profile (keys carry the owner's
     /// short id; see Bookcase.profileFoldPrefix). Kept apart from the Library's "library.collapsed".
     @AppStorage("profile.collapsed") private var profileCollapsed = "[]"
@@ -167,7 +167,6 @@ struct PersonView: View {
         .sheet(isPresented: $showsOptions) {
             let offersKinds = page.map { Bookcase.offersKindFilter($0.shelf, kind: kind) } ?? false
             LibraryOptionsSheet(
-                tab: $optionsTab,
                 filter: offersKinds ? LibraryFilterOptions(kind: $kind) : nil,
                 // One shelf on its own can be sorted; the whole bookcase is grouped by its owner.
                 view: LibraryViewOptions(layout: $layout, sort: selectedShelf == nil ? nil : $sort,
@@ -199,7 +198,14 @@ struct PersonView: View {
         .sheet(isPresented: $reporting) {
             if let page { ReportSheet(api: api, subject: .user, subjectId: page.person.id, title: "Report \(page.person.displayName)") }
         }
-        .confirmationDialog("Block \(page?.person.displayName ?? "")?", isPresented: $confirmBlock, titleVisibility: .visible) {
+        .screenConfirmation("Unfriend \(page?.person.displayName ?? "")?", isPresented: $confirmUnfriend) {
+            Button("Unfriend", role: .destructive) {
+                if let f = page?.friendship { act { try await api.removeFriendship(f.id) } }
+            }
+        } message: {
+            Text("They aren't told, and you can add them again later.")
+        }
+        .screenConfirmation("Block \(page?.person.displayName ?? "")?", isPresented: $confirmBlock) {
             Button("Block", role: .destructive) { block() }
         } message: {
             Text("You won't see each other anywhere in Book Worms, and any friendship ends. They aren't told.")
@@ -207,8 +213,8 @@ struct PersonView: View {
         .errorAlert($error)
     }
 
-    /// Edit (your own page, opened from somewhere other than You) or report/block (someone
-    /// else's). Customize, sharing and the bookcase's view options sit on the page with
+    /// Edit (your own page, opened from somewhere other than You) or unfriend/report/block
+    /// (someone else's). Customize, sharing and the bookcase's view options sit on the page with
     /// their names, as on the website, not here as icons.
     @ViewBuilder
     private func actions(_ page: PersonPage) -> some View {
@@ -222,6 +228,11 @@ struct PersonView: View {
             }
         } else {
             Menu {
+                if page.friendship?.status == "accepted" {
+                    Section {
+                        Button("Unfriend", systemImage: "person.badge.minus") { confirmUnfriend = true }
+                    }
+                }
                 Button("Report", systemImage: "flag") { reporting = true }
                 Button("Block", systemImage: "hand.raised", role: .destructive) { confirmBlock = true }
             } label: {
@@ -628,10 +639,13 @@ struct PersonView: View {
                 Button("Challenge to a duel") { challenging = true }
                     .buttonStyle(.pill)
             }
-            Button(f.status == "accepted" ? "Unfriend" : f.incoming ? "Decline" : "Cancel request") {
-                act { try await api.removeFriendship(f.id) }
+            // Unfriend is in the ••• menu, as on the website, and asks first.
+            if f.status != "accepted" {
+                Button(f.incoming ? "Decline" : "Cancel request") {
+                    act { try await api.removeFriendship(f.id) }
+                }
+                .buttonStyle(.pillSecondary)
             }
-            .buttonStyle(.pillSecondary)
         } else if page.acceptsFriendRequests {
             Button("Add friend") { act { try await api.addFriend(page.person.id) } }
                 .buttonStyle(.pill)

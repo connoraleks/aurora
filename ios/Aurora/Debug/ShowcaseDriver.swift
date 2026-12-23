@@ -102,6 +102,28 @@ enum ShowcaseDriver {
         // Social's Friends half, down at the activity: a name line over a sentence line.
         case "friends-activity":
             return [.wait(2.5), .scroll(760, 0.6), .wait(1)]
+        // Search (`-showcaseSearch th`), Books only: a book put on Want to read, which then asks
+        // "Reading it now?", and one moved on to Reading now.
+        case "search-want":
+            return [.wait(3), .tap("Books"), .wait(1), .scroll(360, 0.5), .wait(0.8), .tap("Want to read The Mapmaker's Daughter"), .wait(1.5),
+                    .tap("Want to read The Tidewater Almanac"), .wait(1.5), .tap("Reading it now?"), .wait(1.5)]
+        // The same on an author's page (`showcase-author`).
+        case "author-want":
+            return [.wait(3), .tap("Want to read…"), .wait(1.5)]
+        // The club's Books page as an admin (`showcase-club-books -showcaseHome clubadmin`):
+        // Mark finished asks first; then Cancel, or go ahead.
+        case "club-finish":
+            return [.wait(3), .tap("Mark finished"), .wait(1.5)]
+        case "club-finish-confirm":
+            return [.wait(3), .tap("Mark finished"), .wait(1.5), .tap("Mark finished"), .wait(1.5)]
+        case "club-finish-cancel":
+            return [.wait(3), .tap("Mark finished"), .wait(1.5), .tap("Cancel"), .wait(1.5)]
+        // Further down a club or league page (with `-showcaseHome sociable`): the leaderboard on
+        // `showcase-club-people`, and last week's podium on `showcase-league`.
+        case "people-more":
+            return [.wait(3), .scroll(900, 0.6), .wait(1)]
+        case "league-last":
+            return [.wait(3), .tap("Last week"), .wait(1.5)]
         case "discussion-more":
             return [.wait(2), .scroll(650, 0.6)]
         // The book page, further down: the cards under the header, and the bottom of the page.

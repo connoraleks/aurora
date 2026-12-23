@@ -21,6 +21,8 @@ struct ClubBooksView: View {
     @State private var choosingBook = false
     @State private var chooseAs = "current"
     @State private var confirmingReplace = false
+    /// The current book, while "Mark finished" asks first: it ends the book for the whole club.
+    @State private var finishing: ClubBook?
     @State private var logging: ShelfEntry?
     @State private var picture: ShareCard.Request?
 
@@ -63,6 +65,16 @@ struct ClubBooksView: View {
             Button("Add to Up next instead") { choose("upcoming") }
         } message: {
             Text("The book you pick becomes the club's current read, and \(club?.current?.book.title ?? "this one") moves to finished books.")
+        }
+        .screenConfirmation(
+            "Mark \(finishing?.book.title ?? "this book") finished?",
+            isPresented: Binding(get: { finishing != nil }, set: { if !$0 { finishing = nil } })
+        ) {
+            if let book = finishing {
+                Button("Mark finished") { act { try await api.setClubBookStatus(clubId: clubId, clubBookId: book.id, status: "finished") } }
+            }
+        } message: {
+            Text("It moves to the club's finished books for everyone.")
         }
         .sheet(item: $logging) { entry in
             LogProgressSheet(api: api, entry: entry, via: .club) {
@@ -160,7 +172,7 @@ struct ClubBooksView: View {
                 .buttonStyle(.smallPill)
         }
         if club.myRole.isAdmin {
-            Button("Mark finished") { act { try await api.setClubBookStatus(clubId: club.id, clubBookId: current.id, status: "finished") } }
+            Button("Mark finished") { finishing = current }
                 .buttonStyle(.smallPill)
         }
     }
@@ -271,15 +283,26 @@ struct ClubBooksView: View {
         return SectionCard(title: "Finished", subtitle: "\(pastBooks.count) \(pastBooks.count == 1 ? "book" : "books")") {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(shown) { cb in
-                    HStack(spacing: 12) {
-                        bookLink(cb)
-                        NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: cb.id)) { DiscussionLabel(unread: unread[cb.id]) }
-                            .buttonStyle(.smallPill(selected: hasNew(cb)))
-                            .accessibilityLabel(unread[cb.id].map { "Discussion for \(cb.book.title), \($0) new" } ?? "Discussion for \(cb.book.title)")
+                    // The button goes under a title it would squeeze, lined up with it.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            bookLink(cb)
+                            discussionLink(cb, club: club)
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            bookLink(cb)
+                            discussionLink(cb, club: club).padding(.leading, 48)
+                        }
                     }
                 }
             }
         }
+    }
+
+    private func discussionLink(_ cb: ClubBook, club: AuroraAPI.ClubDetail) -> some View {
+        NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: cb.id)) { DiscussionLabel(unread: unread[cb.id]) }
+            .buttonStyle(.smallPill(selected: (unread[cb.id] ?? 0) > 0))
+            .accessibilityLabel(unread[cb.id].map { "Discussion for \(cb.book.title), \($0) new" } ?? "Discussion for \(cb.book.title)")
     }
 
     // MARK: Loading

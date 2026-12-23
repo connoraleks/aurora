@@ -315,8 +315,10 @@ struct CustomizePageSheet: View {
     var onSaved: (MyPageSettings) -> Void = { _ in }
     /// Debug layout harness only: show these settings and choices instead of loading yours.
     var preview: Preview? = nil
-    /// The step to open once loaded: Bookcase look, from the Library's menu, "How others see
-    /// your bookcase" or a keepsake's sheet.
+    /// Show this one step and nothing else: Bookcase look, from the Library's options, "How
+    /// others see your bookcase" or a keepsake. The sheet is then that step's page, so closing
+    /// it goes back to where it was opened, never to the list of steps (which you didn't come
+    /// from). The website's page for it is /profile/customize/bookcase.
     var startStep: Step? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var settings = MyPageSettings()
@@ -382,37 +384,15 @@ struct CustomizePageSheet: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            Form {
-                if loaded {
-                    Section {
-                        ForEach(steps, id: \.self) { step in
-                            NavigationLink(value: step) {
-                                LabeledContent(step.title) {
-                                    Text(summary(step)).lineLimit(1)
-                                }
-                            }
-                        }
-                    } footer: {
-                        Text("Everything is saved together when you tap Save.")
-                    }
+            Group {
+                // Should the account not have the step after all, the list says what it does have.
+                if let startStep, !loaded || steps.contains(startStep) {
+                    stepPage(startStep)
                 } else {
-                    ProgressView().frame(maxWidth: .infinity)
+                    stepList
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.bg)
-            .navigationTitle("Customize your page")
-            .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
-            .toolbar { saveToolbarItem }
-            .navigationDestination(for: Step.self) { step in
-                Form { stepSections(step) }
-                    .scrollContentBackground(.hidden)
-                    .background(Theme.bg)
-                    .navigationTitle(step.title)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { saveToolbarItem }
-            }
         }
         // On the stack, not the list: the list comes back into view each time a step is
         // closed, and loading again there threw away the changes made in that step.
@@ -444,6 +424,44 @@ struct CustomizePageSheet: View {
             Button(saving ? "Saving\u{2026}" : "Save") { save() }
                 .disabled(!loaded || saving || settings == original)
         }
+    }
+
+    private var stepList: some View {
+        Form {
+            if loaded {
+                Section {
+                    ForEach(steps, id: \.self) { step in
+                        NavigationLink(value: step) {
+                            LabeledContent(step.title) {
+                                Text(summary(step)).lineLimit(1)
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("Everything is saved together when you tap Save.")
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.bg)
+        .navigationTitle("Customize your page")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { saveToolbarItem }
+        .navigationDestination(for: Step.self) { stepPage($0) }
+    }
+
+    /// One step's choices: pushed from the list, or the whole sheet when it was opened for that step.
+    private func stepPage(_ step: Step) -> some View {
+        Form {
+            if loaded { stepSections(step) } else { ProgressView().frame(maxWidth: .infinity) }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.bg)
+        .navigationTitle(step.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { saveToolbarItem }
     }
 
     /// The steps this account has (some wait on a migration being live).
@@ -921,7 +939,6 @@ struct CustomizePageSheet: View {
             original.featuredReviewId = nil
         }
         loaded = true
-        if let startStep, steps.contains(startStep) { path = [startStep] }
     }
 
     private func save() {

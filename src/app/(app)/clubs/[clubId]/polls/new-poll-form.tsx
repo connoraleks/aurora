@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
@@ -9,8 +9,13 @@ import { createPollAction, type PollFormState } from "./actions";
 export function NewPollForm({ clubId }: { clubId: string }) {
   const [state, action, pending] = useActionState<PollFormState, FormData>(createPollAction, {});
   const [count, setCount] = useState(3);
+  const form = useRef<HTMLFormElement>(null);
+  // "Start a poll" in the club's menu lands here (#new), under the polls on a phone: ready to type.
+  useEffect(() => {
+    if (window.location.hash === "#new") form.current?.querySelector<HTMLInputElement>('[name="question"]')?.focus({ preventScroll: true });
+  }, []);
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form ref={form} action={action} className="flex flex-col gap-4">
       <input type="hidden" name="clubId" value={clubId} />
       {state.error && <Alert tone="danger">{state.error}</Alert>}
       <Field label="Question">{(p) => <Input {...p} name="question" required maxLength={300} placeholder="Which night works best?" />}</Field>

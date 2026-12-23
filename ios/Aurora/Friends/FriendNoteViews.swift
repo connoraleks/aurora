@@ -335,9 +335,9 @@ struct ShareWithFriendsSheet: View {
     var onStarted: (UUID) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(DeepLinks.self) private var links
     @State private var mode: Mode = .recommend
     @State private var friends: [Person]?
+    @State private var findingFriends = false
     @State private var chosen: Set<UUID> = []
     @State private var note = ""
     @State private var percent = 0.0
@@ -362,11 +362,9 @@ struct ShareWithFriendsSheet: View {
                             Text("Add a friend first, then you can recommend books, leave each other notes and read together.")
                                 .font(.subheadline).foregroundStyle(Theme.inkMuted)
                                 .fixedSize(horizontal: false, vertical: true)
-                            Button("Find friends") {
-                                dismiss()
-                                links.pending = .findFriends
-                            }
-                            .buttonStyle(.pill)
+                            // Over this sheet: closing it comes back here, with whoever you added.
+                            Button("Find friends") { findingFriends = true }
+                                .buttonStyle(.pill)
                         } else {
                             form(friends)
                         }
@@ -387,6 +385,7 @@ struct ShareWithFriendsSheet: View {
             .errorAlert($error)
         }
         .sheetClose()
+        .sheet(isPresented: $findingFriends, onDismiss: { Task { await loadFriends() } }) { FindFriendsSheet(api: api) }
         .presentationDetents([.large])
     }
 
@@ -472,6 +471,10 @@ struct ShareWithFriendsSheet: View {
     private func load() async {
         mode = onlySpot ? .spot : initialMode
         percent = min(100, max(0, (startPercent ?? 0).rounded()))
+        await loadFriends()
+    }
+
+    private func loadFriends() async {
         if let buddies {
             friends = buddies
         } else {
@@ -522,9 +525,10 @@ struct BookFriendsRow: View {
     var filterProfanity = true
     /// Changes when the notes may have (progress was logged): loads them again.
     var version = 0
+    /// The share sheet: opened here, or by "Recommend to a friend" at the top of the page.
+    @Binding var sharing: Bool
     @State private var notes: BookFriendNotes?
     @State private var me: UUID?
-    @State private var sharing = false
     /// The buddy read just started from here.
     @State private var started: BuddyReadRoute?
     @State private var reporting: FriendNote?

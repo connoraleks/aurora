@@ -9,7 +9,7 @@ import { menuHeading, menuItem } from "@/components/ui/menu";
 /**
  * The club's ••• menu beside its name: every club action in one place, as on the iPhone app's
  * club page. Admins get the club's jobs (invite, choose a book, schedule, reports); everyone
- * gets Club settings, and members who aren't admins get Report club, as on iPhone (an admin
+ * can start a poll and gets Club settings, and members who aren't admins get Report club, as on iPhone (an admin
  * can fix the club from settings instead). The rows on the page only open things; this menu is
  * where you do things.
  *
@@ -55,12 +55,13 @@ export function ClubMenu({
               <Link role="menuitem" href={`${base}/meetings/new`} className={menuItem}>
                 Schedule a meeting
               </Link>
-              <Link role="menuitem" href={`${base}/polls`} className={menuItem}>
-                Start a poll
-              </Link>
-              <MoreMenuDivider />
             </>
           )}
+          {/* Any member can ask the club something. */}
+          <Link role="menuitem" href={`${base}/polls#new`} className={menuItem}>
+            Start a poll
+          </Link>
+          <MoreMenuDivider />
           <Link role="menuitem" href={`${base}/settings`} className={menuItem}>
             Club settings
           </Link>

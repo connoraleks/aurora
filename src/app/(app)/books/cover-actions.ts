@@ -6,6 +6,7 @@ import { z } from "zod";
 import { OPEN_LIBRARY_COVER } from "@/domain/covers";
 import { isUploadedCover, staleUploads, uploadedCoverPrefix } from "@/domain/uploaded-covers";
 import { publicEnv } from "@/lib/env";
+import { safeNextPath } from "@/lib/safe-next";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -57,7 +58,7 @@ export async function chooseCoverAction(formData: FormData) {
   const viewer = await getViewer();
   if (viewer) await removeUnusedUploads(supabase, viewer.id).catch(() => undefined);
   revalidatePath("/", "layout");
-  redirect(`/books/${bookId}`);
+  redirect(safeNextPath(formData.get("back")?.toString(), `/books/${bookId}`));
 }
 
 const clubSchema = z.object({
@@ -80,5 +81,5 @@ export async function chooseClubCoverAction(formData: FormData) {
   if (error) redirect(`/books/${bookId}/cover?clubBook=${clubBookId}&error=1`);
   const { data } = await supabase.from("club_books").select("club_id").eq("id", clubBookId).maybeSingle();
   revalidatePath("/", "layout");
-  redirect(data ? `/clubs/${data.club_id}/books/${clubBookId}` : `/books/${bookId}`);
+  redirect(safeNextPath(formData.get("back")?.toString(), data ? `/clubs/${data.club_id}/books/${clubBookId}` : `/books/${bookId}`));
 }

@@ -41,6 +41,8 @@ struct BookDetailView: View {
     @State private var sheet: Sheet?
     @State private var openBook: LocalBook?
     @State private var confirmRemove = false
+    /// "Recommend to a friend" in the share menu: opens the sheet on the Friends row.
+    @State private var sharingWithFriends = false
     @State private var error: String?
     /// The catalog's record of a book that isn't in your library.
     @State private var catalogBook: BookSummary?
@@ -139,7 +141,9 @@ struct BookDetailView: View {
                 if let entry {
                     moreMenu(entry)
                 } else if bookId != nil {
-                    ShareLink(item: webURL) {
+                    Menu {
+                        shareItems
+                    } label: {
                         Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
                     }
                     .accessibilityLabel("Share")
@@ -335,6 +339,13 @@ struct BookDetailView: View {
         AppConfig.webURL.appending(path: "books/\(bookId?.uuidString.lowercased() ?? "")")
     }
 
+    /// The two ways to share the book, as in the website's Share menu: to a friend here in
+    /// Book Worms, or its link anywhere else.
+    @ViewBuilder private var shareItems: some View {
+        Button("Recommend to a friend", systemImage: "paperplane") { sharingWithFriends = true }
+        ShareLink(item: webURL) { Label("Share link", systemImage: "square.and.arrow.up") }
+    }
+
     private var canSetComicKind: Bool {
         guard let comic else { return true }
         return comic.metronSeriesId == nil && comic.addedByMe
@@ -376,7 +387,7 @@ struct BookDetailView: View {
                 }
             }
             Section {
-                ShareLink(item: webURL) { Label("Share", systemImage: "square.and.arrow.up") }
+                shareItems
                 Link(destination: webURL) { Label("Open on the web", systemImage: "safari") }
                 Button("Remove from library", systemImage: "trash", role: .destructive) { confirmRemove = true }
             }
@@ -873,7 +884,7 @@ struct BookDetailView: View {
                 )
                 .id("quotes")
                 BookHighlightsRow(api: api, bookId: book.id, title: book.title, authors: book.authors)
-                BookFriendsRow(api: api, bookId: book.id, title: book.title, filterProfanity: model.filterProfanity)
+                BookFriendsRow(api: api, bookId: book.id, title: book.title, filterProfanity: model.filterProfanity, sharing: $sharingWithFriends)
             }
         }
     }
@@ -888,7 +899,8 @@ struct BookDetailView: View {
                 startPercent: entry.status == "finished" ? 100 : (entry.status == "reading" || entry.progressPercent > 0 ? entry.progressPercent : nil),
                 filterProfanity: model.filterProfanity,
                 // A note may open when progress is logged (the shelf reloads then).
-                version: shelf.version
+                version: shelf.version,
+                sharing: $sharingWithFriends
             )
             shelvesRow(entry)
             BookTagsRow(tags: shelf.tags.tags(on: entry.id), mine: shelf.tags.all, add: { addTag($0, entry) }, remove: { removeTag($0, entry) }, open: openTag)

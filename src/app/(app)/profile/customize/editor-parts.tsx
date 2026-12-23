@@ -9,6 +9,13 @@ import type { SpaceBook } from "@/domain/profile-space";
 /** Which step of Customize is open (one at a time), shared by the steps wherever they're defined. */
 const OpenStep = createContext<{ open: string | null; toggle: (id: string) => void }>({ open: null, toggle: () => {} });
 
+/** One step as the whole page, already open and without its row: the page's own title names it. */
+const OnlyStep = createContext(false);
+
+export function SingleStep({ children }: { children: React.ReactNode }) {
+  return <OnlyStep.Provider value={true}>{children}</OnlyStep.Provider>;
+}
+
 /**
  * The list of steps. Customize used to lay every picker out down one page, ten screens long
  * on a phone; now each step is a row that says what's chosen and opens its picker under it.
@@ -48,6 +55,14 @@ export function StepList({ children }: { children: React.ReactNode }) {
 export function Section({ id, title, hint, value, children }: { id: string; title: string; hint: string; value?: React.ReactNode; children: React.ReactNode }) {
   const { open, toggle } = useContext(OpenStep);
   const isOpen = open === id;
+  if (useContext(OnlyStep)) {
+    return (
+      <section id={id} aria-label={title} className="glass flex flex-col gap-4 rounded-3xl p-5 sm:p-6">
+        <p className="text-sm text-ink-muted">{hint}</p>
+        {children}
+      </section>
+    );
+  }
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="glass scroll-mt-24 rounded-3xl">
       <h2 id={`${id}-title`}>

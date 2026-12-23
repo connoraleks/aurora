@@ -58,10 +58,15 @@ async function bookIdFor(formData: FormData): Promise<string | null> {
 
 /** "Want to read": puts the suggestion on the reader's shelf. */
 export async function wantToReadAction(formData: FormData) {
+  await addToWantToReadAction(formData);
+}
+
+/** The same from Search, which needs the book's id for what the row offers next. */
+export async function addToWantToReadAction(formData: FormData): Promise<string | null> {
   const viewer = await getViewer();
-  if (!viewer) return;
+  if (!viewer) return null;
   const bookId = await bookIdFor(formData);
-  if (!bookId) return;
+  if (!bookId) return null;
   const supabase = await createClient();
   const { data: book } = await supabase.from("books").select("page_count").eq("id", bookId).maybeSingle();
   const { data: added } = await supabase
@@ -75,6 +80,7 @@ export async function wantToReadAction(formData: FormData) {
   revalidatePath("/shelf");
   revalidatePath("/home");
   if (added?.length) await trackUsage("Book.added", { "Book.status": "want_to_read", "Book.via": "discover", "Book.kind": "book" });
+  return bookId;
 }
 
 const dismissSchema = z.object({
@@ -181,6 +187,28 @@ export async function startReadingAction(formData: FormData) {
   revalidatePath("/shelf");
   revalidatePath("/home");
   redirect(`/books/${bookId.data}`);
+}
+
+/**
+ * "Reading it now?" beside a book just added from Search: moves it from Want to read to Reading
+ * now and stays where you are. True once it's there.
+ */
+export async function readingItNowAction(id: string): Promise<boolean> {
+  const viewer = await getViewer();
+  const bookId = z.uuid().safeParse(id);
+  if (!viewer || !bookId.success) return false;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("user_books")
+    .update({ status: "reading" })
+    .eq("user_id", viewer.id)
+    .eq("book_id", bookId.data)
+    .eq("status", "want_to_read")
+    .select("id");
+  revalidatePath("/shelf/discover");
+  revalidatePath("/shelf");
+  revalidatePath("/home");
+  return !!data?.length;
 }
 
 export interface SuggestState {

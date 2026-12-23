@@ -400,3 +400,30 @@ struct FriendsListSheet: View {
         }
     }
 }
+
+/// The friends list on its own, for places outside Social that send you to find someone (Home's
+/// "Add a friend", "Share with friends" while you have none). It opens over where you are, so
+/// closing it goes back there instead of leaving you on the Social tab.
+struct FindFriendsSheet: View {
+    let api: AuroraAPI
+    @State private var data = FriendsData()
+
+    var body: some View {
+        FriendsListSheet(api: api, data: data) { await load() }
+            .task { await load() }
+    }
+
+    private func load() async {
+        async let suggestions = api.friendSuggestions()
+        if let overview = try? await api.friendsOverview() {
+            data.overview = overview
+            let ids = overview.friends.map(\.person.id)
+            async let reading = api.readingNow(userIds: ids)
+            async let seen = api.lastActive(userIds: ids)
+            data.readingNow = (try? await reading) ?? []
+            data.lastActive = (try? await seen) ?? [:]
+        }
+        data.suggestions = await suggestions
+        data.loaded = true
+    }
+}

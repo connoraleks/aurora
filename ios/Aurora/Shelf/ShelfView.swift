@@ -26,12 +26,10 @@ struct ShelfView: View {
     /// The Library's pushed screens, so a second tap on its rail tab can go back to the top.
     @State private var path = NavigationPath()
     @State private var arrangingShelves = false
-    /// The options sheet, and the tab it opens on: the one used last.
     @State private var showsOptions = false
-    @State private var optionsTab: LibraryOptions.Tab = .filter
     /// What the options were closed for: it opens once the sheet is away.
     @State private var afterOptions: AfterOptions?
-    /// Customize your page, open at Bookcase look (from the options).
+    /// Bookcase look, from the options. Closing it comes back here.
     @State private var showsBookcaseLook = false
     /// Select mode: books picked to move, shelve or remove together.
     @State private var selecting: Set<UUID>?
@@ -275,18 +273,14 @@ struct ShelfView: View {
                 case .discover:
                     mode = .discover
                     links.pending = nil
-                case .importBooks, .importFile, .folders:
+                case .importBooks, .importFile:
                     let route = links.pending
                     links.pending = nil
                     Task {
                         // A sheet that was just closed (What's new, Account) has to finish
                         // sliding away before another can open.
                         try? await Task.sleep(for: .milliseconds(450))
-                        switch route {
-                        case .importFile: showsImporter = true
-                        case .folders: showsFolders = true
-                        default: importingBooks = true
-                        }
+                        if route == .importFile { showsImporter = true } else { importingBooks = true }
                     }
                 case .libraryTag(let tag):
                     // Your whole Library, narrowed to the tag: back from any pushed book or one shelf.
@@ -331,7 +325,6 @@ struct ShelfView: View {
         }
         .sheet(isPresented: $showsOptions, onDismiss: finishOptions) {
             LibraryOptionsSheet(
-                tab: $optionsTab,
                 filter: LibraryFilterOptions(status: $statusFilter, kind: kindBinding, tag: tagBinding, tags: shelf.tags.all),
                 view: LibraryViewOptions(layout: $layout,
                                          arrangement: selectedShelf == nil ? $arrangement : nil,

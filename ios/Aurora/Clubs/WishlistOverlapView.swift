@@ -162,8 +162,7 @@ struct WishlistOverlapView: View {
                                     MiniAvatar(url: avatar(of: id), name: name(of: id), size: 20)
                                 }
                             }
-                            Text("\(o.wantedCount) of \(sharers.count) · \(o.wantedBy.map(name(of:)).joined(separator: ", "))")
-                                .font(.caption2).foregroundStyle(Theme.inkFaint).lineLimit(1)
+                            whoWants(o)
                         }
                     }
                     Spacer(minLength: 0)
@@ -181,6 +180,23 @@ struct WishlistOverlapView: View {
                     .buttonStyle(.smallPill)
             }
         }
+    }
+
+    /// "3 of 3 · Sam Lee, Priya Shah": first names where that's too long, and only the count where
+    /// even those would be cut off (the faces beside it say who).
+    private func whoWants(_ o: WishlistOverlap) -> some View {
+        let count = "\(o.wantedCount) of \(sharers.count)"
+        let names = o.wantedBy.map(name(of:))
+        let full = "\(count) · \(names.joined(separator: ", "))"
+        let short = names.map { $0.split(separator: " ").first.map(String.init) ?? $0 }.joined(separator: ", ")
+        return ViewThatFits(in: .horizontal) {
+            Text(full)
+            Text("\(count) · \(short)")
+            Text(count)
+        }
+        .font(.caption2).foregroundStyle(Theme.inkFaint).lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(full)
     }
 
     // MARK: Who's in
