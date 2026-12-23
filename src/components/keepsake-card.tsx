@@ -1,15 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { moveKeepsakeAction, setKeepsakeAction } from "@/app/(app)/keepsake-actions";
-import { KEEPSAKE_INFO, keepsakeGoal, keepsakeStampName, type Keepsake, type ShelfStyle } from "@/domain/shelf-look";
+import { useEffect, useId, useRef, useState } from "react";
+import { KEEPSAKE_INFO, KEEPSAKE_WIDTH, keepsakeGoal, keepsakeHeight, keepsakeStampName, type Keepsake, type ShelfStyle } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
-import { useKeepsakeDrag } from "./keepsake-dnd";
+import { MoreDots, menuHeadingClass, menuItemClass } from "./book-menu";
+import { useKeepsakeChanges, useKeepsakeDrag } from "./keepsake-dnd";
 import { KeepsakeMark, ShelfSample } from "./shelf-look";
-import { Button } from "./ui/button";
 import { useDialogFocus } from "./ui/use-dialog-focus";
+import { useFloatingMenu } from "./ui/use-floating-menu";
 
 /** A shelf (bookcase section) a keepsake can stand on. */
 export interface KeepsakeShelf {
@@ -20,8 +19,9 @@ export interface KeepsakeShelf {
 /**
  * A keepsake standing among the books of a cover grid, the size of a small book, or on a
  * shelf of spines. Tap it to see it up close: its name and the stamp it came with. On your
- * own bookcase it can be dragged to another place (keepsake-dnd.tsx), and the same card moves
- * it to another shelf or puts it away. Matches the iPhone app's KeepsakeSheet.
+ * own bookcase it can be dragged to another place (keepsake-dnd.tsx), and it has a menu like a
+ * book's (right-click, or its ⋯ button): move it to a shelf, put it away. Matches the iPhone
+ * app's KeepsakeSheet and KeepsakeMenu.
  */
 export function KeepsakeButton({
   keepsake,
@@ -29,7 +29,6 @@ export function KeepsakeButton({
   standsOn,
   chosen,
   shelves,
-  owner,
   spines = false,
 }: {
   keepsake: Keepsake;
@@ -41,19 +40,22 @@ export function KeepsakeButton({
   chosen: string | null;
   /** The sections of this bookcase it could stand on, in order. */
   shelves: KeepsakeShelf[];
-  /** Your own bookcase (your Library or your profile): it can be moved and put away. */
-  owner: boolean;
   /** Standing among spines: it fills the width it is given and answers taps the row's whole height. */
   spines?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [looking, setLooking] = useState(false);
   const opener = useRef<HTMLDivElement>(null);
   const drag = useKeepsakeDrag(keepsake, standsOn);
-  const label = `${KEEPSAKE_INFO[keepsake].name}, a keepsake from the ${keepsakeStampName(keepsake)} stamp`;
-  const close = () => {
-    setOpen(false);
-    opener.current?.focus();
-  };
+  const changes = useKeepsakeChanges();
+  const { open, menu, button, close, openAt, openUnderButton } = useFloatingMenu(MENU_WIDTH);
+  const menuId = useId();
+  const { name } = KEEPSAKE_INFO[keepsake];
+
+  const choices: { shelf: KeepsakeShelf | null; title: string; detail?: string }[] = [
+    { shelf: null, title: "Automatic", detail: chosen == null ? `Now on ${shelves.find((s) => s.key === standsOn)?.title ?? "a shelf"}` : "Finds a shelf by itself" },
+    ...shelves.map((s) => ({ shelf: s, title: s.title })),
+  ];
+
   return (
     <>
       {/* Not a <button>: Firefox doesn't start a drag from one. */}
@@ -63,15 +65,23 @@ export function KeepsakeButton({
         role="button"
         tabIndex={0}
         aria-haspopup="dialog"
-        aria-label={owner ? `${label}. Move or put away` : label}
-        onClick={() => setOpen(true)}
+        aria-label={`${name}, a keepsake from the ${keepsakeStampName(keepsake)} stamp`}
+        onClick={() => setLooking(true)}
         onKeyDown={(e) => {
           if (e.key !== "Enter" && e.key !== " ") return;
           e.preventDefault();
-          setOpen(true);
+          setLooking(true);
         }}
+        onContextMenu={
+          changes
+            ? (e) => {
+                e.preventDefault();
+                openAt(e.clientX, e.clientY);
+              }
+            : undefined
+        }
         className={cn(
-          "relative block w-full cursor-pointer overflow-visible rounded-lg transition-[filter,opacity] select-none hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+          "peer relative block w-full cursor-pointer overflow-visible rounded-lg transition-[filter,opacity] select-none hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
           spines ? "h-full" : "shelf-stand aspect-[2/3]",
           drag.faded && "opacity-40",
         )}
@@ -79,33 +89,108 @@ export function KeepsakeButton({
         <KeepsakeMark keepsake={keepsake} className={cn("absolute bottom-0", spines ? "inset-x-0 w-full" : "inset-x-[9%] w-[82%]")} />
         {!spines && <span aria-hidden className="shelf-shadow absolute inset-x-[16%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />}
       </div>
-      {open && <KeepsakeCard keepsake={keepsake} shelf={shelf} standsOn={standsOn} chosen={chosen} shelves={shelves} owner={owner} onClose={close} />}
+      {changes && (
+        <button
+          ref={button}
+          type="button"
+          onClick={openUnderButton}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
+          title={`More for ${name}`}
+          // Just above the drawing, however tall it is (percentages here are of the tile's width). Among
+          // covers it's measured up from the end of the space above, wherever that is: it has no `top`.
+          style={
+            spines
+              ? { marginBottom: `calc(${keepsakeHeight(keepsake) * 100}% + 0.25rem)` }
+              : { marginTop: `calc(${keepsakeHeight(keepsake) * KEEPSAKE_WIDTH * -100}% - 2.25rem)` }
+          }
+          className={cn(
+            // `absolute!`: on touch screens globals.css makes every button relative.
+            "absolute! z-10 grid size-8 place-items-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur transition-opacity peer-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+            // Between spines its touch area grows to the right, like the keepsake's own.
+            spines ? "bottom-0 left-[max(0px,calc(50%-1rem))] after:-right-3 after:left-0" : "left-[calc(50%-1rem)] [.shelved_&]:-translate-y-3.5",
+            open && "opacity-100",
+          )}
+        >
+          <MoreDots />
+          <span className="sr-only">More for {name}</span>
+        </button>
+      )}
+      {changes && open && (
+        <div
+          ref={menu}
+          id={menuId}
+          role="menu"
+          aria-label={name}
+          style={{ width: MENU_WIDTH }}
+          className="glass fixed z-50 flex bg-surface-raised max-h-[calc(100dvh-16px)] flex-col overflow-y-auto rounded-2xl p-1.5 shadow-xl"
+        >
+          <p className="truncate px-3 pt-1.5 pb-1 font-display text-base font-semibold text-ink">{name}</p>
+          <p id={`${menuId}-move`} className={menuHeadingClass}>
+            Move to
+          </p>
+          {/* A bookcase by series or author has many shelves: they scroll, so what's under them stays in reach. */}
+          <div role="group" aria-labelledby={`${menuId}-move`} className="max-h-[min(20rem,45dvh)] flex-none overflow-y-auto">
+            {choices.map((c) => {
+              const on = (c.shelf?.key ?? null) === chosen;
+              return (
+                <button
+                  key={c.shelf?.key ?? "auto"}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={on}
+                  onClick={() => {
+                    close();
+                    if (!on) changes.move(keepsake, c.shelf);
+                  }}
+                  className={menuItemClass}
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate">{c.title}</span>
+                    {c.detail && <span className="truncate text-xs text-ink-faint">{c.detail}</span>}
+                  </span>
+                  {on && <span aria-hidden>✓</span>}
+                </button>
+              );
+            })}
+          </div>
+          <div className="my-1 border-t border-line" />
+          <button
+            role="menuitem"
+            type="button"
+            onClick={() => {
+              close();
+              changes.putAway(keepsake);
+            }}
+            className={menuItemClass}
+          >
+            Put away
+          </button>
+          <Link role="menuitem" href="/profile/customize#shelf-look" className={menuItemClass}>
+            Bookcase look
+          </Link>
+        </div>
+      )}
+      {looking && (
+        <KeepsakeCard
+          keepsake={keepsake}
+          shelf={shelf}
+          onClose={() => {
+            setLooking(false);
+            opener.current?.focus();
+          }}
+        />
+      )}
     </>
   );
 }
 
-function KeepsakeCard({
-  keepsake,
-  shelf,
-  standsOn,
-  chosen,
-  shelves,
-  owner,
-  onClose,
-}: {
-  keepsake: Keepsake;
-  shelf: ShelfStyle;
-  standsOn: string;
-  chosen: string | null;
-  shelves: KeepsakeShelf[];
-  owner: boolean;
-  onClose: () => void;
-}) {
-  const router = useRouter();
+const MENU_WIDTH = 260;
+
+/** A keepsake up close: what it is and how it was earned. */
+function KeepsakeCard({ keepsake, shelf, onClose }: { keepsake: Keepsake; shelf: ShelfStyle; onClose: () => void }) {
   const dialog = useRef<HTMLDivElement>(null);
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [picked, setPicked] = useOptimistic(chosen);
   useDialogFocus(dialog, true);
 
   useEffect(() => {
@@ -113,34 +198,6 @@ function KeepsakeCard({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
-
-  const { name } = KEEPSAKE_INFO[keepsake];
-  const titleOf = (key: string) => shelves.find((s) => s.key === key)?.title ?? null;
-
-  function move(section: string | null) {
-    setError(null);
-    start(async () => {
-      setPicked(section);
-      const result = await moveKeepsakeAction(keepsake, section ? { section } : null);
-      if (result.error) return setError(result.error);
-      router.refresh();
-    });
-  }
-
-  function putAway() {
-    setError(null);
-    start(async () => {
-      const result = await setKeepsakeAction(keepsake, false);
-      if (result.error) return setError(result.error);
-      onClose();
-      router.refresh();
-    });
-  }
-
-  const choices: { key: string | null; title: string; detail?: string }[] = [
-    { key: null, title: "Automatic", detail: picked == null ? `Now on ${titleOf(standsOn) ?? "a shelf"}` : "Finds a shelf by itself" },
-    ...shelves.map((s) => ({ key: s.key, title: s.title })),
-  ];
 
   return (
     <div
@@ -175,65 +232,11 @@ function KeepsakeCard({
             <KeepsakeMark keepsake={keepsake} className="w-24" />
           </ShelfSample>
           <h2 id="keepsake-title" className="mt-3 font-display text-2xl font-semibold text-ink">
-            {name}
+            {KEEPSAKE_INFO[keepsake].name}
           </h2>
           <p className="text-sm text-ink">A keepsake from the {keepsakeStampName(keepsake)} stamp</p>
           <p className="text-sm text-ink-muted">Earned by: {keepsakeGoal(keepsake).toLowerCase()}</p>
         </div>
-
-        {owner && (
-          <div className="-mx-1 mt-5 flex min-h-0 flex-col gap-2 overflow-y-auto px-1">
-            <div role="radiogroup" aria-labelledby="keepsake-shelf" aria-busy={pending}>
-              <p id="keepsake-shelf" className="pb-1 text-xs font-medium tracking-[0.08em] text-ink-muted uppercase">
-                Stands on
-              </p>
-              <ul className="flex flex-col divide-y divide-line rounded-2xl border border-line">
-                {choices.map((c) => {
-                  const on = (picked ?? null) === c.key;
-                  return (
-                    <li key={c.key ?? "auto"}>
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        onClick={() => !on && move(c.key)}
-                        className={cn("flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm transition-colors hover:bg-surface-sunken", on ? "text-ink" : "text-ink-muted")}
-                      >
-                        <span className="flex min-w-0 flex-col">
-                          <span className={cn("truncate", on && "font-medium")}>{c.title}</span>
-                          {c.detail && <span className="text-xs text-ink-faint">{c.detail}</span>}
-                        </span>
-                        {on && (
-                          <svg aria-hidden viewBox="0 0 20 20" className="size-4 flex-none" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="m4.5 10.5 3.5 3.5 7.5-8" />
-                          </svg>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-            <p className="text-xs text-ink-faint">It stands on the same shelf in your Library and on your profile, wherever that shelf shows.</p>
-          </div>
-        )}
-
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-danger">
-            {error}
-          </p>
-        )}
-
-        {owner && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-            <Button variant="secondary" size="sm" onClick={putAway} aria-busy={pending}>
-              Put away
-            </Button>
-            <Link href="/profile/customize#shelf-look" className="tap-target text-sm font-medium text-ink underline-offset-2 hover:underline">
-              Shelf style and keepsakes
-            </Link>
-          </div>
-        )}
       </div>
     </div>
   );

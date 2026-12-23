@@ -48,6 +48,8 @@ struct PersonView: View {
     @State private var spaceKnown = false
     @State private var filterProfanity = true
     @State private var customizing = false
+    /// What a keepsake's menu just did ("Cat moved to Reading now").
+    @State private var keepsakeNote: BookActions.Toast?
     /// The reader portrait as a picture to share.
     @State private var picture: ShareCard.Request?
     /// Your library card (your own profile).
@@ -100,6 +102,18 @@ struct PersonView: View {
             }
             .onChange(of: scrollToBookcase) {
                 withAnimation { proxy.scrollTo(Self.bookcaseAnchor, anchor: .top) }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let note = keepsakeNote {
+                UndoToast(toast: note) { keepsakeNote = nil }
+                    .padding(.bottom, 12)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: note.id) {
+                        try? await Task.sleep(for: .seconds(2.5))
+                        guard !Task.isCancelled else { return }
+                        withAnimation(.snappy) { keepsakeNote = nil }
+                    }
             }
         }
         .pageThemed(space, shown: spaceKnown && !appShowsMyTheme)
@@ -523,9 +537,11 @@ struct PersonView: View {
                                      shelfLook: page.bookcase.look,
                                      // Keepsakes stand in the whole bookcase, not in one shelf or one kind.
                                      keepsakes: chosen == nil && kind == nil,
-                                     // Your own: a keepsake's sheet moves it or puts it away.
+                                     // Your own: a keepsake can be dragged, and its menu moves it or puts it away.
                                      keepsakeActions: page.isMe && preview == nil ? KeepsakeActions(api: api) { update in
                                          if let look = self.page?.bookcase.look { self.page?.bookcase.look = update(look) }
+                                     } said: { note in
+                                         withAnimation(.snappy) { keepsakeNote = BookActions.Toast(text: note) }
                                      } : nil)
             }
         }

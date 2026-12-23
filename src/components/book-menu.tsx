@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { removeFromShelfAction, updateShelfAction } from "@/app/(app)/books/actions";
 import { toggleShelfBookAction, unstackBooksAction } from "@/app/(app)/shelf/actions";
 import { PendingButton } from "@/components/ui/pending-button";
-import { useMenuKeys } from "@/components/ui/use-menu-keys";
+import { useFloatingMenu } from "@/components/ui/use-floating-menu";
 import { cn } from "@/lib/cn";
 
 const STATUSES = [
@@ -15,9 +15,9 @@ const STATUSES = [
   ["did_not_finish", "Didn't finish"],
 ] as const;
 
-const itemClass =
+export const menuItemClass =
   "flex w-full items-center justify-between gap-3 rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:-outline-offset-2 disabled:opacity-50";
-const headingClass = "px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-ink-faint";
+export const menuHeadingClass = "px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-ink-faint";
 
 export interface BookMenuShelf {
   id: string;
@@ -54,51 +54,15 @@ export function BookMenu({
   children: React.ReactNode;
   className?: string;
 }) {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [copied, setCopied] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const { open, menu, button, close, ...floating } = useFloatingMenu(260);
   const menuId = useId();
-  const open = at !== null;
-  useMenuKeys(menu, open);
 
-  function openAt(x: number, y: number) {
-    // Keep the menu on screen (it's about 260 x 420).
-    const w = 260;
-    const h = Math.min(440, window.innerHeight - 16);
-    setAt({ x: Math.max(8, Math.min(x, window.innerWidth - w - 8)), y: Math.max(8, Math.min(y, window.innerHeight - h - 8)) });
+  function fresh() {
     setConfirmRemove(false);
     setCopied(false);
   }
-
-  function close() {
-    setAt(null);
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointer(event: PointerEvent) {
-      if (!menu.current?.contains(event.target as Node)) close();
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        close();
-        button.current?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", close, { passive: true });
-    window.addEventListener("resize", close);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", close);
-      window.removeEventListener("resize", close);
-    };
-  }, [open]);
 
   async function share() {
     const url = `${window.location.origin}/books/${bookId}`;
@@ -120,20 +84,20 @@ export function BookMenu({
 
   return (
     <div
-      ref={root}
       className={cn("group/menu relative", className)}
       onContextMenu={(event) => {
         event.preventDefault();
-        openAt(event.clientX, event.clientY);
+        fresh();
+        floating.openAt(event.clientX, event.clientY);
       }}
     >
       {children}
       <button
         ref={button}
         type="button"
-        onClick={(event) => {
-          const r = event.currentTarget.getBoundingClientRect();
-          openAt(r.right - 260, r.bottom + 6);
+        onClick={() => {
+          fresh();
+          floating.openUnderButton();
         }}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -147,11 +111,7 @@ export function BookMenu({
           open && "opacity-100",
         )}
       >
-        <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="currentColor">
-          <circle cx="4" cy="10" r="1.7" />
-          <circle cx="10" cy="10" r="1.7" />
-          <circle cx="16" cy="10" r="1.7" />
-        </svg>
+        <MoreDots />
         <span className="sr-only">More for {title}</span>
       </button>
 
@@ -161,50 +121,49 @@ export function BookMenu({
           id={menuId}
           role="menu"
           aria-label={title}
-          style={{ left: at.x, top: at.y }}
-          className="glass fixed z-50 max-h-[calc(100dvh-16px)] w-[260px] overflow-y-auto rounded-2xl p-1.5 shadow-xl"
+          className="glass fixed z-50 bg-surface-raised max-h-[calc(100dvh-16px)] w-[260px] overflow-y-auto rounded-2xl p-1.5 shadow-xl"
         >
           <p className="truncate px-3 pt-1.5 pb-1 font-display text-base font-semibold text-ink">{title}</p>
           {status !== "finished" ? (
             <>
-              <Link role="menuitem" href={`/books/${bookId}#log`} className={itemClass}>
+              <Link role="menuitem" href={`/books/${bookId}#log`} className={menuItemClass}>
                 Log progress
               </Link>
               <form action={updateShelfAction} onSubmit={() => setTimeout(close, 400)}>
                 {hidden}
                 <input type="hidden" name="status" value="finished" />
-                <PendingButton role="menuitem" type="submit" className={itemClass}>
+                <PendingButton role="menuitem" type="submit" className={menuItemClass}>
                   Finished it today
                 </PendingButton>
               </form>
             </>
           ) : (
-            <Link role="menuitem" href={`/books/${bookId}#log`} className={itemClass}>
+            <Link role="menuitem" href={`/books/${bookId}#log`} className={menuItemClass}>
               Change finish date…
             </Link>
           )}
 
-          <p className={headingClass}>Move to</p>
+          <p className={menuHeadingClass}>Move to</p>
           <form action={updateShelfAction} onSubmit={() => setTimeout(close, 400)}>
             {hidden}
             {STATUSES.map(([value, label]) =>
               value === status ? (
-                <span key={value} className={cn(itemClass, "pointer-events-none text-ink-muted")}>
+                <span key={value} className={cn(menuItemClass, "pointer-events-none text-ink-muted")}>
                   {label} <span aria-hidden>✓</span>
                 </span>
               ) : value === "finished" ? (
-                <Link key={value} role="menuitem" href={`/books/${bookId}#log`} className={itemClass}>
+                <Link key={value} role="menuitem" href={`/books/${bookId}#log`} className={menuItemClass}>
                   Read…
                 </Link>
               ) : (
-                <PendingButton key={value} role="menuitem" type="submit" name="status" value={value} className={itemClass}>
+                <PendingButton key={value} role="menuitem" type="submit" name="status" value={value} className={menuItemClass}>
                   {label}
                 </PendingButton>
               ),
             )}
           </form>
 
-          <p className={headingClass}>Shelves</p>
+          <p className={menuHeadingClass}>Shelves</p>
           {shelves.length === 0 && <p className="px-3 py-1 text-sm text-ink-muted">No shelves yet. Make one with “New shelf”.</p>}
           {shelves.map((s) => (
             <form key={s.id} action={toggleShelfBookAction}>
@@ -212,7 +171,7 @@ export function BookMenu({
               <input type="hidden" name="entryId" value={entryId} />
               <input type="hidden" name="bookId" value={bookId} />
               <input type="hidden" name="on" value={String(!s.on)} />
-              <PendingButton role="menuitemcheckbox" aria-checked={s.on} type="submit" className={itemClass}>
+              <PendingButton role="menuitemcheckbox" aria-checked={s.on} type="submit" className={menuItemClass}>
                 <span className="truncate">{s.name}</span>
                 {s.on && <span aria-hidden>✓</span>}
               </PendingButton>
@@ -228,15 +187,15 @@ export function BookMenu({
               }}
             >
               <input type="hidden" name="entryIds" value={JSON.stringify([entryId])} />
-              <PendingButton role="menuitem" type="submit" className={itemClass}>
+              <PendingButton role="menuitem" type="submit" className={menuItemClass}>
                 Take out of stack
               </PendingButton>
             </form>
           )}
-          <Link role="menuitem" href={`/books/${bookId}/cover`} className={itemClass}>
+          <Link role="menuitem" href={`/books/${bookId}/cover`} className={menuItemClass}>
             Choose cover art
           </Link>
-          <button role="menuitem" type="button" onClick={share} className={itemClass}>
+          <button role="menuitem" type="button" onClick={share} className={menuItemClass}>
             {copied ? "Link copied" : "Share"}
           </button>
           {confirmRemove ? (
@@ -248,12 +207,22 @@ export function BookMenu({
               </PendingButton>
             </form>
           ) : (
-            <button role="menuitem" type="button" onClick={() => setConfirmRemove(true)} className={cn(itemClass, "text-danger")}>
+            <button role="menuitem" type="button" onClick={() => setConfirmRemove(true)} className={cn(menuItemClass, "text-danger")}>
               Remove from library
             </button>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+export function MoreDots() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="currentColor">
+      <circle cx="4" cy="10" r="1.7" />
+      <circle cx="10" cy="10" r="1.7" />
+      <circle cx="16" cy="10" r="1.7" />
+    </svg>
   );
 }

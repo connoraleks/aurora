@@ -6,7 +6,7 @@ import { KEEPSAKES, MAX_BEFORE_LENGTH, MAX_SPOT_LENGTH, MAX_SPOT_ORDER, cleanSpo
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 /**
- * Keepsakes from the bookcase itself: drag one anywhere, tap it to pick a shelf or put it away,
+ * Keepsakes from the bookcase itself: drag one anywhere, pick a shelf or put it away from its menu,
  * and set one out from its stamp in your trophy case. Customize your page still has the
  * whole Bookcase look (style and every keepsake). The iPhone app does the same through
  * ProfileSpaceAPI (moveKeepsake, setKeepsake).
