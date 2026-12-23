@@ -9,7 +9,9 @@ struct KeepsakeSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView { header.padding(.horizontal, 20) }
+            ScrollView { header.padding(.horizontal, 20).padding(.vertical, 12) }
+                // In the middle of the sheet: a folded Duo has no bar above it to hold it off the edge.
+                .defaultScrollAnchor(.center, for: .alignment)
                 .scrollBounceBehavior(.basedOnSize)
                 .background(Theme.bg.ignoresSafeArea())
                 .navigationBarTitleDisplayMode(.inline)
