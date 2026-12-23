@@ -678,7 +678,7 @@ private struct BookDropDelegate: DropDelegate {
     private func hover(_ info: DropInfo) {
         if let keepsakes = keepsake(info) { return keepsakes.hover(info, over: tile, width: width) }
         show(intentAt(info.location))
-        actions?.keepDragging()
+        actions?.keepDragging(info)
     }
 
     func performDrop(info: DropInfo) -> Bool {

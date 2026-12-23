@@ -73,7 +73,6 @@ struct StackView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollContentBackground(.hidden)
-        .watchesBookDrags(actions)
         .navigationTitle(name)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

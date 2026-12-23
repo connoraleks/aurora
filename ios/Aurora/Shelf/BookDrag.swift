@@ -6,8 +6,9 @@ import UniformTypeIdentifiers
 /// long-press menu's Move to (Connor dropped a status tray: two menus at once). The thing
 /// dragged is the book's web link, so dropping it in Messages or Notes shares it.
 ///
-/// SwiftUI says when a book is picked up but not when it's let go, so everything that takes drops
-/// says when the drag is over it and when it leaves. The shelves show only in between.
+/// SwiftUI doesn't say when a book is let go, and says it was picked up only the first time (iOS
+/// keeps what it was given for the next drags of that cover). So everything that takes drops says
+/// when a drag is over it, which book that is, and when it leaves. The shelves show only in between.
 extension BookActions {
     static func dragURL(_ entry: ShelfEntry) -> URL {
         AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())")
@@ -25,24 +26,24 @@ extension BookActions {
         return nil
     }
 
-    /// A long-press lifted the cover. Nobody knows yet whether this is a drag or the menu, so
-    /// only remember the book here; the shelves come up once the finger actually moves it over
-    /// the screen (keepDragging).
-    func beginDrag(_ entry: ShelfEntry) {
-        pendingDrag = entry
+    /// The book of a drag that's still in the air: its link can't be read until it's dropped, but
+    /// its name can, and that's the title (BookDragSource). The drop itself goes by the link.
+    private func entry(over info: DropInfo) -> ShelfEntry? {
+        guard let title = info.itemProviders(for: [.url]).first?.suggestedName else { return nil }
+        return shelf?.entries.first { $0.book.title == title }
     }
 
     /// The drag is moving over something that takes drops: bring up the shelves if they aren't,
     /// and keep them up. Every drop area calls this, because each hides the ones behind it.
-    func keepDragging() {
+    func keepDragging(_ info: DropInfo) {
         endTask?.cancel()
-        guard dragging == nil, let entry = pendingDrag else { return }
+        guard dragging == nil, let entry = entry(over: info) else { return }
         Haptics.pickUp()
         withAnimation(.snappy) { dragging = entry }
     }
 
     /// The finger left a drop area, or the drag ended without a drop. The next area it enters
-    /// calls this off. The book stays remembered: it may only be passing over the title.
+    /// calls this off.
     func endDragSoon() {
         endTask?.cancel()
         endTask = Task { [weak self] in
@@ -54,7 +55,6 @@ extension BookActions {
 
     func endDrag() {
         endTask?.cancel()
-        pendingDrag = nil
         withAnimation(.snappy) { dragging = nil }
     }
 
@@ -74,7 +74,7 @@ extension BookActions {
 extension BookActions {
     /// Whether a drop on this section would change anything for the book being dragged.
     func sectionWants(_ id: String) -> Bool {
-        guard let entry = pendingDrag ?? dragging else { return true }
+        guard let entry = dragging else { return true }
         return sectionDrop(id, entry: entry) != nil
     }
 
@@ -136,14 +136,13 @@ extension View {
 private struct BookDragSource: ViewModifier {
     let entry: ShelfEntry
     let image: UIImage?
-    @Environment(BookActions.self) private var actions
 
     func body(content: Content) -> some View {
-        // Not .draggable: it only says a drag started by drawing the preview, which iOS keeps and
-        // doesn't draw again the next time the same book is picked up.
+        // Not .draggable: it can't name the link, and the name is how a drop area knows the book.
         content.onDrag {
-            actions.beginDrag(entry)
-            return NSItemProvider(object: BookActions.dragURL(entry) as NSURL)
+            let link = NSItemProvider(object: BookActions.dragURL(entry) as NSURL)
+            link.suggestedName = entry.book.title
+            return link
         } preview: {
             BookCoverView(title: entry.book.title, author: entry.book.authors.first, image: image,
                           url: entry.coverUrl.flatMap(URL.init(string:)), width: 92)
@@ -157,9 +156,9 @@ private struct BookDragWatcher: DropDelegate {
     let actions: BookActions
 
     func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.url]) }
-    func dropEntered(info: DropInfo) { actions.keepDragging() }
+    func dropEntered(info: DropInfo) { actions.keepDragging(info) }
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        actions.keepDragging()
+        actions.keepDragging(info)
         // Not .cancel: iOS then never says the book was let go, and the pills stay lit.
         return DropProposal(operation: .move)
     }
@@ -192,7 +191,7 @@ struct ShelfDropTarget: ViewModifier {
             } isTargeted: { on in
                 targeted = on
                 if on {
-                    actions.keepDragging()
+                    actions.endTask?.cancel()
                     UISelectionFeedbackGenerator().selectionChanged()
                 } else {
                     actions.endDragSoon()
@@ -281,13 +280,13 @@ private struct SectionDropDelegate: DropDelegate {
     private func hover(_ info: DropInfo) {
         if let keepsakes = keepsake(info) { return keepsakes.hover(info, over: nil) }
         guard let books else {
-            actions?.keepDragging()
+            actions?.keepDragging(info)
             return
         }
+        books.keepDragging(info)
         let wants = books.sectionWants(id)
         if wants && !targeted { UISelectionFeedbackGenerator().selectionChanged() }
         if wants != targeted { targeted = wants }
-        books.keepDragging()
     }
 
     func dropExited(info: DropInfo) {
