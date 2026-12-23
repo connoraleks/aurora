@@ -341,7 +341,7 @@ enum ShowcaseFixtures {
                       ["option_id": s(id(583)), "user_id": s(leo)]],
         ]]
         t["club_invites"] = []
-        t["club_wishlists"] = []
+        t["club_wishlists"] = sociable ? [me, priya, leo].map { ["club_id": s(club), "user_id": s($0), "collection_id": NSNull()] } : []
         t["reports"] = []
         func comment(_ n: Int, _ author: UUID, _ at: Double, _ label: String, _ body: String, parent: Int? = nil,
                      minutes: Double, reactions: [(String, UUID)] = []) -> [String: Any] {
@@ -366,7 +366,7 @@ enum ShowcaseFixtures {
         ]
         t["comment_reactions"] = []
         t["reading_goals"] = [["user_id": s(me), "year": Calendar.current.component(.year, from: Date()), "books": 30]]
-        t["user_settings"] = []
+        t["user_settings"] = sociable ? [["user_id": s(me), "league_joined_at": ago(minutes: 60 * 24 * 30)]] : []
         t["notifications"] = []
         t["achievements"] = []
         t["blocks"] = []
@@ -405,6 +405,21 @@ enum ShowcaseFixtures {
     // MARK: RPCs
 
     static var clubAdmin: Bool { Showcase.homeState.contains("clubadmin") }
+    /// `-showcaseHome sociable`: a league under way, a club goal, wishlists brought to the club,
+    /// and Leo's favorite authors, for layout checks of the screens that list them.
+    static var sociable: Bool { Showcase.homeState.contains("sociable") }
+
+    /// The buddy read Sam gets by starting one from a book's page.
+    static let buddyRead: [String: Any] = [
+        "id": s(id(951)), "created_at": ago(minutes: 5), "ended": false, "my_status": "joined", "my_role": "host",
+        "book": ["id": s(lantern), "title": "The Lantern Keeper", "authors": ["Mara Ellison"], "cover_url": NSNull()] as [String: Any],
+        "weeks": [Any](),
+        "members": [(me, "joined", "host", 42.0), (leo, "joined", "reader", 38.0), (priya, "invited", "reader", nil)].map { u, status, role, percent -> [String: Any] in
+            person(u).merging([
+                "status": status, "role": role, "percent": percent.map { $0 as Any } ?? NSNull(), "rated": false, "rating": NSNull(),
+            ]) { _, new in new }
+        },
+    ]
 
     /// What club_superlatives answers: four titles (one shared, one Sam's) while they're on.
     static func superlatives(on: Bool) -> [String: Any] {
@@ -471,7 +486,36 @@ enum ShowcaseFixtures {
             // Social tab's badge and the counts on its switch.
             guard ProcessInfo.processInfo.arguments.contains("-showcaseBadges") else { return [String: Any]() }
             return ["unread": 5, "friends": 2, "clubs": [s(club): 3]] as [String: Any]
-        case "sync_achievements", "achievement_feed", "club_wishlist_overlap", "mark_notifications_read_for", "mark_notifications_read": return [Any]()
+        case "sync_achievements", "achievement_feed", "mark_notifications_read_for", "mark_notifications_read": return [Any]()
+        case "create_poll": return s(id(572))
+        case "start_buddy_read": return s(id(951))
+        case "buddy_read": return buddyRead
+        case "my_buddy_reads": return [Any]()
+        case "friend_league":
+            guard sociable else { return [Any]() }
+            let weekStart = day(-6 - 7 * (params["p_weeks_ago"] as? Int ?? 0))
+            return [(ana, 412, 1, 6, 462), (me, 298, 0, 6, 298), (priya, 240, 0, 5, 240), (leo, 96, 0, 3, 96)].enumerated().map { i, r in
+                [
+                    "week_start": weekStart, "user_id": s(r.0), "pages": r.1, "finishes": r.2, "days": r.3, "points": r.4,
+                    "rank": i + 1, "days_rank": i + 1,
+                ] as [String: Any]
+            }
+        case "club_goal":
+            guard sociable else { return nil }
+            return [[
+                "year": Calendar.current.component(.year, from: Date()), "kind": "books", "target": 100, "progress": 94, "members": 4,
+                "contributors": 4, "my_amount": 27, "completed_at": NSNull(), "can_edit": clubAdmin,
+                "leaders": [(priya, 31), (me, 27), (ana, 22), (leo, 14)].map { ["user_id": s($0.0), "amount": $0.1] as [String: Any] },
+            ] as [String: Any]]
+        case "club_wishlist_overlap":
+            guard sociable else { return [Any]() }
+            return [(rivers, [me, priya, leo], true), (ember, [me, leo], false), (orchard, [priya, leo], false)].map { b, wanted, inClub in
+                let row = book(b)
+                return [
+                    "match_key": s(b), "book_id": s(b), "title": row["title"] ?? "", "authors": row["authors"] ?? [String](), "cover_url": NSNull(),
+                    "wanted_by": wanted.map(s), "wanted_count": wanted.count, "in_club": inClub, "nominated": !inClub,
+                ] as [String: Any]
+            }
         case "annotations_since":
             // Nothing on the account that this device doesn't have.
             return [Any]()
@@ -505,6 +549,12 @@ enum ShowcaseFixtures {
         case "profile_space":
             // Sam's own page, arranged for the App Store shot: a full Top 8, the reader portrait
             // right under it, then the bookcase; panels with nothing to show are hidden.
+            if sociable, (params["p_user"] as? String)?.lowercased() == s(leo).lowercased() {
+                return [
+                    "shows_books": true,
+                    "favorites": ["authors": ["Mara Ellison", "Ines Calder", "Theo Vance", "Marguerite Vale", "R. J. Okafor"], "series": ["Marrowgate"]],
+                ] as [String: Any]
+            }
             guard (params["p_user"] as? String)?.lowercased() == s(me).lowercased() else { return nil }
             return [
                 "shows_books": true,
@@ -910,6 +960,10 @@ enum ShowcaseFixtures {
         case "club": return .notification("clubs/\(s(club))")
         case "discussion": return .notification("clubs/\(s(club))/books/\(s(cbLantern))")
         case "profile": return .notification("people/samlee")
+        case "friend": return .notification("people/leomartins")
+        case "league": return .notification("friends/league")
+        case "club-books", "club-people", "club-polls", "club-goal", "club-wishlists":
+            return .notification("clubs/\(s(club))/\(screen.dropFirst("club-".count))")
         default: return nil
         }
     }

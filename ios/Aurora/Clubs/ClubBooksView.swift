@@ -66,14 +66,14 @@ struct ClubBooksView: View {
         } message: {
             Text("The book you pick becomes the club's current read, and \(club?.current?.book.title ?? "this one") moves to finished books.")
         }
-        .confirmationDialog(
+        .screenConfirmation(
             "Mark \(finishing?.book.title ?? "this book") finished?",
-            isPresented: Binding(get: { finishing != nil }, set: { if !$0 { finishing = nil } }),
-            titleVisibility: .visible,
-            presenting: finishing
-        ) { book in
-            Button("Mark finished") { act { try await api.setClubBookStatus(clubId: clubId, clubBookId: book.id, status: "finished") } }
-        } message: { _ in
+            isPresented: Binding(get: { finishing != nil }, set: { if !$0 { finishing = nil } })
+        ) {
+            if let book = finishing {
+                Button("Mark finished") { act { try await api.setClubBookStatus(clubId: clubId, clubBookId: book.id, status: "finished") } }
+            }
+        } message: {
             Text("It moves to the club's finished books for everyone.")
         }
         .sheet(item: $logging) { entry in
@@ -283,15 +283,26 @@ struct ClubBooksView: View {
         return SectionCard(title: "Finished", subtitle: "\(pastBooks.count) \(pastBooks.count == 1 ? "book" : "books")") {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(shown) { cb in
-                    HStack(spacing: 12) {
-                        bookLink(cb)
-                        NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: cb.id)) { DiscussionLabel(unread: unread[cb.id]) }
-                            .buttonStyle(.smallPill(selected: hasNew(cb)))
-                            .accessibilityLabel(unread[cb.id].map { "Discussion for \(cb.book.title), \($0) new" } ?? "Discussion for \(cb.book.title)")
+                    // The button goes under a title it would squeeze, lined up with it.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            bookLink(cb)
+                            discussionLink(cb, club: club)
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            bookLink(cb)
+                            discussionLink(cb, club: club).padding(.leading, 48)
+                        }
                     }
                 }
             }
         }
+    }
+
+    private func discussionLink(_ cb: ClubBook, club: AuroraAPI.ClubDetail) -> some View {
+        NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: cb.id)) { DiscussionLabel(unread: unread[cb.id]) }
+            .buttonStyle(.smallPill(selected: (unread[cb.id] ?? 0) > 0))
+            .accessibilityLabel(unread[cb.id].map { "Discussion for \(cb.book.title), \($0) new" } ?? "Discussion for \(cb.book.title)")
     }
 
     // MARK: Loading

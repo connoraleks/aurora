@@ -77,22 +77,31 @@ struct CatalogRows: View {
 
     private func row(_ book: BookCandidate) -> some View {
         let added = wanted.contains(book.id)
-        // The button keeps its place on the right and a long title wraps beside it, so every
-        // row has the same shape (the folded Duo is narrow). Only very large text stacks them.
-        let layout = dynamicTypeSize.isAccessibilitySize
+        let largeText = dynamicTypeSize.isAccessibilitySize
+        // "Reading it now?" is long: on a narrow row it sits under the title, in line with it.
+        let asksBelow = asksIfReading(book, added: added) && rowWidth < roomyRow && !largeText
+        // The button otherwise keeps its place on the right and a long title wraps beside it, so
+        // rows have the same shape (the folded Duo is narrow). Very large text stacks them too.
+        let layout = largeText || asksBelow
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(spacing: 12))
         return layout {
             openButton(book, added: added)
             wantButton(book, added: added)
+                .padding(.leading, asksBelow ? Self.coverWidth + Self.coverGap : 0)
         }
         .padding(.vertical, 8)
     }
 
+    private static let coverWidth: CGFloat = 40
+    private static let coverGap: CGFloat = 12
+
+    private func asksIfReading(_ book: BookCandidate, added: Bool) -> Bool { added && !reading.contains(book.id) }
+
     private func openButton(_ book: BookCandidate, added: Bool) -> some View {
         Button { open(book) } label: {
-            HStack(spacing: 12) {
-                BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 40)
+            HStack(spacing: Self.coverGap) {
+                BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: Self.coverWidth)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
                     let facts = [showsAuthors ? book.authors.joined(separator: ", ") : nil, book.publishedYear.map(String.init)].compactMap { $0 }.filter { !$0.isEmpty }
@@ -123,7 +132,7 @@ struct CatalogRows: View {
             .fixedSize()
             .disabled(busy != nil)
             .accessibilityLabel("Want to read \(book.title)")
-        } else if added && !reading.contains(book.id) {
+        } else if asksIfReading(book, added: added) {
             Button("Reading it now?") { readNow(book) }
                 .buttonStyle(.smallPill)
                 .fixedSize()

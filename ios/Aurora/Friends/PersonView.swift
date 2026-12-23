@@ -178,14 +178,14 @@ struct PersonView: View {
         .sheet(isPresented: $reporting) {
             if let page { ReportSheet(api: api, subject: .user, subjectId: page.person.id, title: "Report \(page.person.displayName)") }
         }
-        .confirmationDialog("Unfriend \(page?.person.displayName ?? "")?", isPresented: $confirmUnfriend, titleVisibility: .visible) {
+        .screenConfirmation("Unfriend \(page?.person.displayName ?? "")?", isPresented: $confirmUnfriend) {
             Button("Unfriend", role: .destructive) {
                 if let f = page?.friendship { act { try await api.removeFriendship(f.id) } }
             }
         } message: {
             Text("They aren't told, and you can add them again later.")
         }
-        .confirmationDialog("Block \(page?.person.displayName ?? "")?", isPresented: $confirmBlock, titleVisibility: .visible) {
+        .screenConfirmation("Block \(page?.person.displayName ?? "")?", isPresented: $confirmBlock) {
             Button("Block", role: .destructive) { block() }
         } message: {
             Text("You won't see each other anywhere in Book Worms, and any friendship ends. They aren't told.")
