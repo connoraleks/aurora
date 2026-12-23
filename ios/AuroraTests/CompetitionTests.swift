@@ -113,6 +113,23 @@ final class CompetitionTests: XCTestCase {
         XCTAssertEqual(duel(status: "pending").side(viewer: me, otherName: "Ana", now: now).line, "Waiting for Ana to answer")
     }
 
+    func testDuelKeepsAPrivateBooksPlaceHidden() throws {
+        let json = """
+        [{"id":"\(UUID().uuidString)","challenger_id":"\(me.uuidString)","opponent_id":"\(them.uuidString)","metric":"finish",
+          "book_id":null,"length_days":null,"status":"active","created_at":"2026-12-01T00:00:00+00:00","starts_at":null,
+          "ends_at":null,"finished_at":null,"challenger_score":40,"opponent_score":null,"winner_id":null}]
+        """
+        let row = try XCTUnwrap(JSONDecoder().decode([DuelRow].self, from: Data(json.utf8)).first)
+        let side = row.side(viewer: me, otherName: "Ana", now: now)
+        XCTAssertEqual(side.mine, 40)
+        XCTAssertNil(side.theirs)
+        XCTAssertEqual(side.line, "Ana keeps this book private")
+        XCTAssertEqual(Competition.duelScore(.finish, side.theirs), "Private")
+        // Not answered yet: no scores, and nothing to hide.
+        let asked = DuelRow(id: UUID(), challengerId: me, opponentId: them, metric: .finish, status: "pending", challengerScore: nil, opponentScore: nil)
+        XCTAssertEqual(asked.side(viewer: me, otherName: "Ana", now: now).theirs, 0)
+    }
+
     func testDuelEndsGently() {
         let won = duel(status: "finished", winner: me).side(viewer: me, otherName: "Ana", now: now)
         XCTAssertEqual(won.outcome, .won)

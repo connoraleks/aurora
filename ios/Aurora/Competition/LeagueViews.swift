@@ -441,7 +441,7 @@ struct DuelCardView: View {
         let other = duel.other(for: me)
         let name = firstName(other)
         let side = duel.row.side(viewer: me ?? duel.row.challengerId, otherName: name)
-        let total = duel.row.metric == .finish ? 100 : max(side.mine, side.theirs, 1)
+        let total = duel.row.metric == .finish ? 100 : max(side.mine, side.theirs ?? 0, 1)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 NavigationLink(value: PersonRoute(username: other.username)) {
@@ -494,14 +494,14 @@ struct DuelCardView: View {
         .padding(.vertical, 12)
     }
 
-    private func scoreRow(_ label: String, _ score: Double, _ total: Double, bold: Bool) -> some View {
+    private func scoreRow(_ label: String, _ score: Double?, _ total: Double, bold: Bool) -> some View {
         HStack(spacing: 10) {
             Text(label)
                 .font(.subheadline.weight(bold ? .semibold : .regular))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .frame(width: 72, alignment: .leading)
-            AuroraProgressBar(fraction: score / total, height: 6)
+            if let score { AuroraProgressBar(fraction: score / total, height: 6) } else { Spacer(minLength: 0) }
             Text(Competition.duelScore(duel.row.metric, score))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(Theme.inkMuted)

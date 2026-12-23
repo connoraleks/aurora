@@ -32,6 +32,19 @@ const clean = (value: unknown, max: number): string | null => {
 const positiveInt = (value: unknown): number | null =>
   typeof value === "number" && Number.isInteger(value) && value > 0 && value < 100_000 ? value : null;
 
+/**
+ * The shortest a book can be: one folded sheet. Catalogs count an audiobook's discs or a set's
+ * volumes as "pages", so anything under this is no page count. The database holds its catalog
+ * to the same (books_clean_catalog_fields); comics aside, which don't come through here.
+ */
+export const MIN_BOOK_PAGES = 8;
+
+/** A catalog's page count, or null when it can't be a book's pages. */
+export function bookPages(value: unknown): number | null {
+  const pages = positiveInt(value);
+  return pages != null && pages >= MIN_BOOK_PAGES ? pages : null;
+}
+
 /** ISBN-10 or ISBN-13 (with or without hyphens) to a valid ISBN-13, or null. */
 export function toIsbn13(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -96,7 +109,7 @@ export function parseOpenLibrary(json: unknown, lang = "eng"): BookCandidate[] {
         authors,
         coverUrl: edition.coverId ? `https://covers.openlibrary.org/b/id/${edition.coverId}-L.jpg` : null,
         publishedYear: positiveInt(d.first_publish_year),
-        pageCount: positiveInt(d.number_of_pages_median),
+        pageCount: bookPages(d.number_of_pages_median),
         isbn13: edition.isbn13 ?? firstIsbn13(d.isbn),
         openLibraryId: key,
         googleBooksId: null,
@@ -130,7 +143,7 @@ export function parseGoogleBooks(json: unknown, lang = "eng"): BookCandidate[] {
           : [],
         coverUrl: httpsUrl(images.thumbnail ?? images.smallThumbnail),
         publishedYear: positiveInt(year),
-        pageCount: positiveInt(v.pageCount),
+        pageCount: bookPages(v.pageCount),
         isbn13: isbn,
         openLibraryId: null,
         googleBooksId: it.id,
@@ -476,7 +489,7 @@ export function parseTitleIndexRows(rows: unknown): BookCandidate[] {
         authors,
         coverUrl: typeof r.cover_url === "string" && r.cover_url.startsWith("https://") ? r.cover_url : null,
         publishedYear: positiveInt(r.published_year),
-        pageCount: positiveInt(r.page_count),
+        pageCount: bookPages(r.page_count),
         isbn13: toIsbn13(r.isbn13),
         openLibraryId: clean(r.open_library_id, 40),
         googleBooksId: clean(r.google_books_id, 40),

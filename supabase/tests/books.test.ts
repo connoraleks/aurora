@@ -62,6 +62,17 @@ describe("upsert_book", () => {
     }
   });
 
+  it("keeps no page count that's really an audiobook's discs or a set's volumes, and lets a real one in later", async () => {
+    const pages = async (id: string) => (await db.admin<{ page_count: number | null }>("select page_count from public.books where id = $1", [id]))[0].page_count;
+    const id = await upsert(reader, ["The 7½ Deaths", ["Stuart Turton"], null, null, 2021, 1, null, "OL77W", null]);
+    expect(await pages(id)).toBeNull();
+    await upsert(other, ["The 7½ Deaths", ["Stuart Turton"], null, null, 2021, 480, null, "OL77W", null]);
+    expect(await pages(id)).toBe(480);
+    // A comic can be that short.
+    await db.admin("update public.books set comic_kind = 'issue', page_count = 6 where id = $1", [id]);
+    expect(await pages(id)).toBe(6);
+  });
+
   it("only lets readers add books through upsert_book, never straight into the table", async () => {
     await expect(
       db.as(reader, (q) =>

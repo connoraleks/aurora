@@ -273,4 +273,49 @@ describe("private books, second pass", () => {
     expect(mine.genres.map((g) => g.slug).sort()).toEqual(["fantasy", "true-crime"]);
     expect(mine.series.started).toBe(2);
   });
+
+  // 20270310000100_small_fixes.sql
+  it("keep the reader's place out of a race to finish the book", async () => {
+    const race = (
+      await db.admin<{ id: string }>("insert into public.books (title, authors, page_count) values ('A Raced Book', '{An Author}', 300) returning id")
+    )[0].id;
+    const copies: Record<string, string> = {};
+    for (const user of [reader, friend]) {
+      copies[user] = await db.as(user, async (q) =>
+        (await q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, 'reading') returning id", [race]))[0].id,
+      );
+    }
+    const logAt = (user: string, percent: number) =>
+      db.as(user, (q) => q("insert into public.progress_events (user_book_id, format, percent) values ($1, 'physical', $2)", [copies[user], percent]));
+    const share = (on: boolean) => db.as(reader, (q) => q("update public.user_books set private = $2 where id = $1", [copies[reader], !on]));
+    const duel = await db.as(friend, async (q) =>
+      (await q<{ id: string }>("select public.create_duel($1, 'finish', null, $2) as id", [reader, race]))[0].id,
+    );
+    await db.as(reader, (q) => q("select public.respond_duel($1, true)", [duel]));
+    await logAt(reader, 60);
+    await logAt(friend, 25);
+    type Scores = { status: string; challenger_score: string | null; opponent_score: string | null };
+    const num = (v: string | number | null) => (v === null ? null : Number(v));
+    const seenBy = async (user: string) => {
+      const [now] = await db.as(user, (q) => q<Scores>("select status, challenger_score, opponent_score from public.my_duels() where id = $1", [duel]));
+      const [{ r }] = await db.as(user, (q) => q<{ r: (Scores & { book: { title: string } })[] }>("select public.my_duel_history() as r"));
+      const old = r.find((d) => d.book?.title === "A Raced Book")!;
+      const scores = [num(now.challenger_score), num(now.opponent_score)];
+      expect([num(old.challenger_score), num(old.opponent_score)]).toEqual(scores);
+      return scores;
+    };
+    expect(await seenBy(friend)).toEqual([25, 60]);
+    await share(false);
+    expect(await seenBy(friend)).toEqual([25, null]);
+    expect(await seenBy(reader)).toEqual([25, 60]);
+
+    // The friend wins: how far the reader got stays hidden, and there's no other way to read it.
+    await logAt(friend, 100);
+    expect(await seenBy(friend)).toEqual([100, null]);
+    expect(await seenBy(reader)).toEqual([100, 60]);
+    await expect(db.as(friend, (q) => q("select opponent_score from public.duels"))).rejects.toThrow(/permission denied/);
+    // Shared again, it shows again.
+    await share(true);
+    expect(await seenBy(friend)).toEqual([100, 60]);
+  });
 });

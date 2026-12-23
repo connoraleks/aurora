@@ -65,6 +65,8 @@ struct PersonView: View {
     @ScaledMetric(relativeTo: .body) private var shareIconBox: CGFloat = 24
     /// Bumped by a featured shelf's "See all": scrolls to the bookcase, which then shows that shelf.
     @State private var scrollToBookcase = 0
+    /// Bumped while a guestbook note is written: keeps its box, "Post note" included, above the keyboard.
+    @State private var scrollToSignBox = 0
     private static let bookcaseAnchor = "profile-bookcase"
     private static let achievementsAnchor = "profile-achievements"
     /// `opensAt` has been followed; a reload doesn't jump there again.
@@ -109,6 +111,9 @@ struct PersonView: View {
             }
             .onChange(of: scrollToBookcase) {
                 withAnimation { proxy.scrollTo(Self.bookcaseAnchor, anchor: .top) }
+            }
+            .onChange(of: scrollToSignBox) {
+                withAnimation { proxy.scrollTo(GuestbookSection.signBoxAnchor, anchor: .bottom) }
             }
         }
         .overlay(alignment: .bottom) {
@@ -440,7 +445,7 @@ struct PersonView: View {
                 GuestbookSection(
                     api: api, ownerId: page.person.id, firstName: firstName, isMe: page.isMe,
                     canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme,
-                    notes: $guestbookNotes
+                    notes: $guestbookNotes, onWriting: { scrollToSignBox += 1 }
                 )
             }
         }

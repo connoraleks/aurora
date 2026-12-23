@@ -117,6 +117,17 @@ describe("duels", () => {
     expect(describeDuel(duel({ status: "pending" }), "me", "Ana", now).line).toBe("Waiting for Ana to answer");
   });
 
+  it("keeps the other reader's place to themselves in a race on a book they keep private", () => {
+    const race = (over: Partial<DuelRow> = {}) =>
+      duel({ metric: "finish", length_days: null, book_id: "b", challenger_score: 40, opponent_score: null, ...over });
+    const view = describeDuel(race(), "me", "Ana", now);
+    expect(view).toMatchObject({ mine: 40, theirs: null, line: "Ana keeps this book private" });
+    expect(duelScore("finish", view.theirs)).toBe("Private");
+    expect(describeDuel(race({ status: "finished", winner_id: "me" }), "me", "Ana", now)).toMatchObject({ theirs: null, line: "You won" });
+    // Not answered yet: no scores, and nothing to hide.
+    expect(describeDuel(race({ status: "pending", challenger_score: null }), "me", "Ana", now)).toMatchObject({ theirs: 0, line: "Waiting for Ana to answer" });
+  });
+
   it("ends gently", () => {
     expect(describeDuel(duel({ status: "finished", winner_id: "me" }), "me", "Ana", now)).toMatchObject({ outcome: "won", line: "You won" });
     expect(describeDuel(duel({ status: "finished", winner_id: "me" }), "them", "Sam", now)).toMatchObject({ outcome: "lost", line: "Sam won" });

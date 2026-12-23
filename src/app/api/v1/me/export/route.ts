@@ -81,15 +81,8 @@ export async function GET(request: Request) {
       .from("buddy_read_members")
       .select("status, role, created_at, responded_at, buddy_read:buddy_reads(created_at, starts_on, ends_on, ended_at, book:books(title, authors, isbn13))")
       .eq("user_id", userId),
-    // Every duel you were in, however old. Columns are named: the table doesn't hand over all of them.
-    supabase
-      .from("duels")
-      .select(
-        "metric, length_days, status, created_at, starts_at, ends_at, finished_at, challenger_id, opponent_id, challenger_score, opponent_score, winner_id, book:books(title, authors, isbn13)",
-      )
-      .or(`challenger_id.eq.${userId},opponent_id.eq.${userId}`)
-      .order("created_at")
-      .limit(1000),
+    // Every duel you were in, however old, less how far a friend got in a book they keep private.
+    supabase.rpc("my_duel_history"),
     supabase.from("book_tags").select("tag, user_book_id, created_at").eq("user_id", userId).limit(10_000),
     supabase.from("reading_timers").select("user_book_id, started_at, paused_at, paused_seconds").eq("user_id", userId).maybeSingle(),
   ]);

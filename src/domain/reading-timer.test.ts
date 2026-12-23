@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { TIMER_WORDS, minutesText, parseMinutes, timerClock, timerElapsedSeconds, timerMinutes } from "./reading-timer";
+import { TIMER_WORDS, minutesText, parseMinutes, timerClock, timerElapsedSeconds, timerLogFill, timerMinutes, TIMER_LONG_MINUTES } from "./reading-timer";
 
 describe("reading timer", () => {
   const started = "2026-12-19T20:00:00Z";
@@ -20,6 +20,16 @@ describe("reading timer", () => {
     expect(timerMinutes(25 * 60 + 29)).toBe(25);
     expect(timerMinutes(25 * 60 + 30)).toBe(26);
     expect(timerMinutes(3 * 86_400)).toBe(1440);
+  });
+
+  it("fills in a sitting's time, but asks when the timer was probably left on", () => {
+    expect(timerLogFill(null).minutes).toBeNull();
+    expect(timerLogFill(45)).toEqual({ minutes: 45, note: "Saving ends the timer. Change the time if you stepped away." });
+    expect(timerLogFill(TIMER_LONG_MINUTES).minutes).toBe(240);
+    const overnight = timerLogFill(555);
+    expect(overnight.minutes).toBeNull();
+    expect(overnight.note).toContain("Your timer ran for 9 hr 15 min,");
+    expect(timerLogFill(1440).note).toContain("ran for a day or more,");
   });
 
   it("shows the clock and the time read", () => {
@@ -47,5 +57,8 @@ describe("reading timer", () => {
     const swift = readFileSync("ios/Aurora/Domain/ReadingTimer.swift", "utf8");
     for (const word of Object.values(TIMER_WORDS)) expect(swift, word).toContain(`"${word}"`);
     expect(swift).toContain("maxMinutes = 1440");
+    expect(swift).toContain(`longMinutes = ${TIMER_LONG_MINUTES}`);
+    expect(swift).toContain(timerLogFill(45).note);
+    for (const part of timerLogFill(555).note.split("9 hr 15 min")) expect(swift).toContain(part);
   });
 });
