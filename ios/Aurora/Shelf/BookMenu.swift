@@ -829,8 +829,14 @@ private struct BookSwipeActions: ViewModifier {
                 offset = min(max(base + dx, -trailingWidth - 30), maxRight)
             }, ended: { _, predicted in
                 // Where a flick would carry the row, so a short quick one opens or closes it
-                // too. Only if this drag moved the row at all.
-                let projected = offset == base ? offset : base + predicted
+                // too. Only if this drag moved the row at all. Speed alone can close an open
+                // row but not swing it past closed to the other side: the finger has to drag
+                // it there.
+                let carried = base + predicted
+                let projected = offset == base ? offset
+                    : base > 0 ? max(carried, min(offset, 0))
+                    : base < 0 ? min(carried, max(offset, 0))
+                    : carried
                 if offset > fullSwipe, let leading {
                     Haptics.success()
                     settle(0, then: leading.run)
