@@ -588,8 +588,10 @@ struct ProfileQuotesSection: View {
     let userId: UUID
     let firstName: String
     let isMe: Bool
+    /// Kept by the page, which asks for the quotes first: with none to show this section draws
+    /// nothing at all, and a view that isn't there can't run its own load.
+    @Binding var data: ReaderQuotes?
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
-    @State private var data: ReaderQuotes?
     @State private var filterProfanity = true
     @State private var draft: QuoteDraft?
     @State private var card: QuoteCard.Request?
@@ -603,8 +605,7 @@ struct ProfileQuotesSection: View {
     var body: some View {
         let quotes = data?.quotes ?? []
         let locked = QuoteCopy.lockedProfileMessage(count: data?.lockedCount ?? 0)
-        // A stack, not a Group: an empty Group has no view to run `.task` on, so nothing loaded.
-        VStack(spacing: 0) {
+        Group {
             // Someone else's profile with nothing to show has no section at all.
             if let data, isMe || !quotes.isEmpty || locked != nil {
                 VStack(alignment: .leading, spacing: 14) {

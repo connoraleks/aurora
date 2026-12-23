@@ -169,7 +169,9 @@ struct GuestbookSection: View {
     let isMe: Bool
     let canSign: Bool
     let theme: PageTheme
-    @State private var notes: [GuestbookNote]?
+    /// Kept by the page, which asks for the notes first: with none to show this section draws
+    /// nothing at all, and a view that isn't there can't run its own load.
+    @Binding var notes: [GuestbookNote]?
     @State private var me: UUID?
     @State private var filterProfanity = true
     @State private var draft = ""
@@ -180,9 +182,7 @@ struct GuestbookSection: View {
     @FocusState private var writing: Bool
 
     var body: some View {
-        // A stack, not a Group: a Group with nothing in it yet has no view to run `.task` on,
-        // so the notes were never asked for and the section never showed.
-        VStack(spacing: 0) {
+        Group {
             if let notes, isMe || canSign || !notes.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     PageSectionTitle(text: ProfileSpaceRules.guestbookTitle(firstName: firstName, isMe: isMe), theme: theme)

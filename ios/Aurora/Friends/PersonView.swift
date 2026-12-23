@@ -18,6 +18,10 @@ struct PersonView: View {
     /// Your own library, so the books on your own profile move and drag as they do there.
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @State private var page: PersonPage?
+    /// What the quotes and guestbook sections show; loaded here (see `loadSections`).
+    @State private var quotesData: ReaderQuotes?
+    @State private var guestbookNotes: [GuestbookNote]?
+    @State private var sectionsOwner: UUID?
     @State private var loaded = false
     @State private var error: String?
     @State private var reporting = false
@@ -314,6 +318,25 @@ struct PersonView: View {
                 ForEach(columns.trailing) { panelView($0, page, firstName: firstName) }
             }
         }
+        // Asked for here, not by the two sections: each draws nothing until it has something
+        // to show, and a view that isn't on the page never runs its own load.
+        .task(id: page.person.id) { await loadSections(page) }
+    }
+
+    /// Their quotes and guestbook notes, for `ProfileQuotesSection` and `GuestbookSection`.
+    private func loadSections(_ page: PersonPage) async {
+        guard preview == nil else { return }
+        let id = page.person.id
+        if sectionsOwner != id {
+            quotesData = nil
+            guestbookNotes = nil
+            sectionsOwner = id
+        }
+        async let quotes = api.readerQuotes(userId: id)
+        if page.isMe || page.canSeeShelf || page.friendship?.status == "accepted" {
+            guestbookNotes = (try? await api.guestbook(profileId: id)) ?? []
+        }
+        if let fresh = try? await quotes { quotesData = fresh }
     }
 
     /// Your own page's buttons, each with its name: make it yours, its library card, its link.
@@ -397,13 +420,14 @@ struct PersonView: View {
         case .quotes:
             // Their saved quotes; the database only sends the ones this viewer may see.
             if preview == nil {
-                ProfileQuotesSection(api: api, userId: page.person.id, firstName: firstName, isMe: page.isMe)
+                ProfileQuotesSection(api: api, userId: page.person.id, firstName: firstName, isMe: page.isMe, data: $quotesData)
             }
         case .guestbook:
             if preview == nil, page.isMe || page.canSeeShelf || page.friendship?.status == "accepted" {
                 GuestbookSection(
                     api: api, ownerId: page.person.id, firstName: firstName, isMe: page.isMe,
-                    canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme
+                    canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme,
+                    notes: $guestbookNotes
                 )
             }
         }

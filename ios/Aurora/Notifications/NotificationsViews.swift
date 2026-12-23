@@ -100,7 +100,7 @@ struct NewForYouCard: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(Theme.inkFaint)
                                 // Level with the row's first line.
-                                .padding(.top, 3)
+                                .padding(.top, 5)
                                 .frame(width: 44, height: 44, alignment: .topTrailing)
                                 .contentShape(Rectangle())
                         }
