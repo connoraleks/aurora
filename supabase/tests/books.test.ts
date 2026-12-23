@@ -157,7 +157,7 @@ describe("book covers", () => {
     await expect(
       db.as(reader, (q) => q("select public.refresh_book_cover($1, $2)", [bookId, ol(2)])),
     ).rejects.toThrow(/permission denied/);
-    await expect(refresh("https://evil.test/x.jpg")).rejects.toThrow(/Open Library/);
+    await expect(refresh("https://evil.test/x.jpg")).rejects.toThrow(/catalog/);
 
     expect(await refresh(ol(2), "OL99W")).toBe(true);
     expect(await refresh(ol(2))).toBe(false);
@@ -168,6 +168,37 @@ describe("book covers", () => {
     expect(await refresh(null)).toBe(false);
     // Readers can't edit book rows directly.
     await expect(db.as(reader, (q) => q("update public.books set cover_url = $2 where id = $1", [bookId, ol(6)]))).rejects.toThrow();
+  });
+
+  it("saves a cover from Hardcover or Google Books when Open Library has none", async () => {
+    for (const [i, url] of ["https://assets.hardcover.app/edition/1/a.jpg", GOOGLE_COVER].entries()) {
+      const bookId = await upsert(reader, [`No Open Library Cover ${i}`, [], null, null, null, null, null, null, null]);
+      await db.asServer((q) => q("select public.refresh_book_cover($1, $2)", [bookId, url]));
+      expect(await db.admin("select cover_url from public.books where id = $1", [bookId])).toEqual([{ cover_url: url }]);
+    }
+  });
+
+  it("hands books without a cover back to be looked up again", async () => {
+    await db.admin(
+      `insert into public.books (title, cover_url, cover_checked_at, created_at, comic_kind) values
+         ('CU never checked', null, null, now(), null),
+         ('CU new, checked yesterday', null, now() - interval '1 day', now() - interval '3 days', null),
+         ('CU new, checked just now', null, now() - interval '1 hour', now() - interval '3 days', null),
+         ('CU old, checked yesterday', null, now() - interval '1 day', now() - interval '90 days', null),
+         ('CU old, checked last week', null, now() - interval '8 days', now() - interval '90 days', null),
+         ('CU has a cover', '${ol(30)}', null, now(), null),
+         ('CU single issue', null, null, now(), 'issue')`,
+    );
+    await db.admin(
+      `insert into public.books (title, merged_into) select 'CU joined to another', id from public.books where title = 'CU has a cover'`,
+    );
+    const batch = await db.asServer((q) => q<{ title: string }>("select title from public.cover_catch_up_batch(100)"));
+    expect(batch.map((b) => b.title).filter((t) => t.startsWith("CU ")).sort()).toEqual([
+      "CU never checked",
+      "CU new, checked yesterday",
+      "CU old, checked last week",
+    ]);
+    await expect(db.as(reader, (q) => q("select * from public.cover_catch_up_batch(10)"))).rejects.toThrow(/permission denied/);
   });
 
   it("lets readers choose cover art for their own copy only", async () => {
