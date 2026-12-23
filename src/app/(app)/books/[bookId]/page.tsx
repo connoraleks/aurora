@@ -3,7 +3,7 @@ import { Chevron } from "@/components/ui/menu-icons";
 import { BookFriendsRow } from "@/components/friend-notes-sections";
 import { buddiesHidingReviews, getBookFriendNotes } from "@/lib/friend-notes";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
 import { Suspense } from "react";
 import { CoverBackdrop } from "@/components/cover-backdrop";
@@ -125,6 +125,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     privateCopy(bookId),
   ]);
   if (!page) notFound();
+  // An old link to an entry that was joined into another one.
+  if (page.mergedInto) redirect(`/books/${page.mergedInto}`);
   const { book, shelf, events, clubReads, nextMeeting, reviews, series, comic, collects } = page;
   const filterProfanity = me?.filter_profanity ?? true;
   // Added from search when it was already in the library: say where it moved.

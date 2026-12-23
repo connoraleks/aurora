@@ -73,8 +73,11 @@ describe("upsert_book", () => {
   it("creates a new book when nothing matches, and refuses signed-out callers", async () => {
     const id = await upsert(reader, ["A Manual Entry", ["Me"], null, null, null, 120, null, null, null]);
     const again = await upsert(reader, ["A Manual Entry", ["Me"], null, null, null, 120, null, null, null]);
-    // Without identifiers there is nothing safe to match on, so each manual add is its own row.
-    expect(again).not.toBe(id);
+    // Same title, author and length: the same book, even without an identifier.
+    expect(again).toBe(id);
+    // No author to go by, so nothing safe to match on.
+    const bare = ["No Author Given", [], null, null, null, 120, null, null, null];
+    expect(await upsert(reader, bare)).not.toBe(await upsert(reader, bare));
     await expect(upsert(null, ["Nope", [], null, null, null, null, null, null, null])).rejects.toThrow();
   });
 });

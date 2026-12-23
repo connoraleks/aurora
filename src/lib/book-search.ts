@@ -6,6 +6,7 @@ import { workForReader } from "@/lib/covers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   addHardcoverReaders,
+  candidateKeys,
   cleanSearchResults,
   correctedQuery,
   indexQueryKey,
@@ -378,20 +379,29 @@ async function writeSavedSearch(key: string, results: BookCandidate[]) {
  */
 export async function knownBooks(supabase: SupabaseClient, userId: string, candidates: readonly BookCandidate[]): Promise<Map<string, KnownBook>> {
   const out = new Map<string, KnownBook>();
-  const olIds = [...new Set(candidates.flatMap((c) => (c.openLibraryId && /^OL\d+W$/.test(c.openLibraryId) ? [c.openLibraryId] : [])))];
-  const isbns = [...new Set(candidates.flatMap((c) => (c.isbn13 && /^\d{13}$/.test(c.isbn13) ? [c.isbn13] : [])))];
-  if (!olIds.length && !isbns.length) return out;
+  const asked = candidates.filter((c) => candidateKeys(c).length).slice(0, 50);
+  if (!asked.length) return out;
+  // By id, then by title and author, so a result that is another edition of a book on your
+  // shelf says so. The same rules decide where it lands when you add it (upsert_book).
+  const { data: matches } = await supabase.rpc("match_books", {
+    p_books: asked.map((c) => ({
+      title: c.title,
+      subtitle: c.subtitle,
+      authors: c.authors,
+      pages: c.pageCount,
+      open_library_id: c.openLibraryId,
+      isbn13: c.isbn13,
+      google_books_id: c.googleBooksId,
+    })),
+  });
+  const found = (matches ?? []) as { idx: number; book_id: string }[];
+  if (!found.length) return out;
 
-  type Row = { id: string; open_library_id: string | null; isbn13: string | null };
-  const lookups = [
-    olIds.length ? supabase.from("books").select("id, open_library_id, isbn13").in("open_library_id", olIds) : null,
-    isbns.length ? supabase.from("books").select("id, open_library_id, isbn13").in("isbn13", isbns) : null,
-  ].filter((x) => x !== null);
-  const books = new Map<string, Row>();
-  for (const { data } of await Promise.all(lookups)) for (const b of (data ?? []) as Row[]) books.set(b.id, b);
-  if (!books.size) return out;
-
-  const { data: shelves } = await supabase.from("user_books").select("book_id, user_id, status").in("book_id", [...books.keys()]).limit(1000);
+  const { data: shelves } = await supabase
+    .from("user_books")
+    .select("book_id, user_id, status")
+    .in("book_id", [...new Set(found.map((m) => m.book_id))])
+    .limit(1000);
   const byBook = new Map<string, KnownBook>();
   for (const row of (shelves ?? []) as { book_id: string; user_id: string; status: string }[]) {
     const k = byBook.get(row.book_id) ?? { shelf: null, readers: 0 };
@@ -400,10 +410,9 @@ export async function knownBooks(supabase: SupabaseClient, userId: string, candi
     byBook.set(row.book_id, k);
   }
   // Only books someone the reader can see has: a record nobody visible shelved earns no tag.
-  for (const [id, k] of byBook) {
-    const b = books.get(id)!;
-    if (b.open_library_id) out.set(`ol:${b.open_library_id}`, k);
-    if (b.isbn13) out.set(`isbn:${b.isbn13}`, k);
+  for (const m of found) {
+    const k = byBook.get(m.book_id);
+    if (k) for (const key of candidateKeys(asked[m.idx])) out.set(key, k);
   }
   return out;
 }

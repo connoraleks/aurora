@@ -168,6 +168,7 @@ describe("covers", () => {
     expect(titleKey("Пикник на обочине")).toBe("пикник на обочине");
     expect(titleKey("Пикник на обочине")).not.toBe(titleKey("Солярис"));
     expect(titleKey("Café, Société!")).toBe("cafe societe");
+    expect(titleKey("The 7½ Deaths")).toBe(titleKey("The 7 1/2 deaths"));
     // One English-labelled listing that kept the Russian title doesn't block the rename.
     const picnic = [
       ed("Пикник на обочине", 1, "rus", "Molodaya Gvardiya", "1972"),

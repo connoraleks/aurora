@@ -183,7 +183,7 @@ describe("reading history imports", () => {
     const [record] = await db.as(ana, (q) => q<{ source: string; origin: string }>("select source, origin from public.imports where id = $1", [imp]));
     expect(record).toMatchObject({ source: "goodreads", origin: "audible" });
     const r = await save(ana, imp, {
-      title: "Project Hail Mary",
+      title: "Artemis",
       authors: ["Andy Weir"],
       audible_asin: "B08G9PRS1K",
       audio_seconds: 58200,
@@ -200,6 +200,9 @@ describe("reading history imports", () => {
     expect(Number(entry.progress_percent)).toBe(50);
     const [book] = await db.admin<{ audible_asin: string; audio_seconds: number }>("select audible_asin, audio_seconds from public.books where id = $1", [r.book_id]);
     expect(book).toMatchObject({ audible_asin: "B08G9PRS1K", audio_seconds: 58200 });
+    // A listen of a book already on the shelf from another export (no ASIN there) is the same book.
+    const listened = await save(ana, imp, { title: "Project Hail Mary (Unabridged)", authors: ["Andy Weir"], audible_asin: "B08G9PRS1M", status: "finished", format: "audiobook" });
+    expect(listened.result).toBe("merged");
     // Another reader's Audible file finds the same book by its ASIN, under any title.
     const ben2 = await db.as(ben, async (q) => (await q<{ id: string }>("select public.start_import('goodreads', 'File_000', 1, 'audible') as id"))[0].id);
     const theirs = await save(ben, ben2, { title: "B08G9PRS1K", audible_asin: "B08G9PRS1K", status: "finished", progress_percent: 40 });
