@@ -3,7 +3,9 @@ import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_SIZES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
 import { bookmarkCardData, stackCardData, topShelfCardData, type FinishedCopy } from "@/domain/reading-pictures";
+import { SPINE_CLOTHS } from "@/domain/spines";
 import type { DayActivity } from "@/domain/stats";
+import { yearColorData } from "@/domain/year-color";
 import type { ShareCardInput } from "./share-card";
 
 vi.mock("server-only", () => ({}));
@@ -43,6 +45,23 @@ const readingPictures: ShareCardInput[] = [
   { kind: "top_shelf", data: topShelfCardData(shelf.slice(0, 5), 9)! },
 ];
 
+/** A year of books one after another, and one with a single day in it. */
+const yearsInColor: ShareCardInput[] = [
+  Array.from({ length: 24 }, (_, i) => {
+    const at = `2026-${String(1 + Math.floor(i / 2)).padStart(2, "0")}`;
+    return { startedOn: `${at}-${i % 2 ? "17" : "02"}`, finishedOn: `${at}-${i % 2 ? "28" : "15"}` };
+  }),
+  [{ startedOn: null, finishedOn: "2026-02-14" }],
+].map((spans) => ({
+  kind: "year_color" as const,
+  data: yearColorData({
+    year: 2026,
+    today: "2026-12-24",
+    books: spans.length,
+    copies: spans.map((span, i) => ({ title: `The Left Hand of Darkness, Volume ${i}`, palette: SPINE_CLOTHS[i % SPINE_CLOTHS.length], hidden: i === 5, days: new Map(), ...span })),
+  })!,
+}));
+
 const choice = (title: string, votes: number | null, ahead = false) => ({ title, coverUrl: null, votes, ahead });
 /** A vote on what to read next: two to four books, open and over. */
 const pickVotes: ShareCardInput[] = [
@@ -51,6 +70,7 @@ const pickVotes: ShareCardInput[] = [
 ];
 
 const cards: ShareCardInput[] = [
+  ...yearsInColor,
   ...pickVotes,
   {
     kind: "finished",

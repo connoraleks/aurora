@@ -18,6 +18,7 @@ import {
   loadStreakCard,
   loadTopShelfCard,
   loadYearCard,
+  loadYearColorCard,
 } from "@/lib/share-cards";
 import { renderShareCard, type ShareCardInput } from "@/lib/share-card";
 import { authenticateRequest } from "@/lib/supabase/request";
@@ -44,6 +45,7 @@ const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("bookmark"), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("stack"), ...Look }),
   z.object({ kind: z.literal("top_shelf"), tz: z.string().max(64).default("UTC"), ...Look }),
+  z.object({ kind: z.literal("year_color"), year: z.number().int().min(1900).max(2200), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("pick_vote"), ...Look }),
 ]);
 
@@ -65,6 +67,7 @@ const Body = z.discriminatedUnion("kind", [
  *                                     shape, whatever `shape` says)
  *   { kind: "stack" }                 your latest finishes as a stack of spines, measured in inches
  *   { kind: "top_shelf", tz }         your best-rated books on a bookcase
+ *   { kind: "year_color", year, tz }  a square for every day of a year, in the color of the book read
  *   { kind: "pick_vote" }             your latest "help me pick" vote: the books and its address, or the
  *                                     count once it's over
  * plus shape ("square" | "tall") and theme ("night" | "paper").
@@ -129,6 +132,10 @@ export async function POST(request: Request) {
       const data = await loadTopShelfCard(auth.supabase, auth.userId, input.tz);
       card = data && { kind: "top_shelf", data };
       fileName = shareCardFileName("top_shelf");
+    } else if (input.kind === "year_color") {
+      const data = await loadYearColorCard(auth.supabase, auth.userId, input.year, input.tz);
+      card = data && { kind: "year_color", data };
+      fileName = shareCardFileName("year_color", input.year);
     } else if (input.kind === "pick_vote") {
       const data = await loadPickVoteCard(auth.supabase);
       card = data && { kind: "pick_vote", data };

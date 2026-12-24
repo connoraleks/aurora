@@ -75,6 +75,25 @@ final class ShareCardTests: XCTestCase {
         XCTAssertFalse(ShareCard.Request(.portrait).isCutOut)
     }
 
+    func testAYearInColor() {
+        let asked = ShareCard.Request(.yearColor(2026))
+        XCTAssertEqual(asked.payload["kind"], "year_color")
+        XCTAssertEqual(asked.payload["tz"], TimeZone.current.identifier)
+        XCTAssertEqual(asked.fileName, "2026-in-color.png")
+        XCTAssertEqual(asked.link, AppConfig.webURL)
+        XCTAssertFalse(asked.isCutOut)
+        XCTAssertEqual(YearColor.title(2026), "My 2026 in color")
+    }
+
+    /// Same cases as "is offered once a year has enough in it" in year-color.test.ts.
+    func testAYearInColorIsOfferedOnceItHasEnoughInIt() {
+        XCTAssertEqual(YearColor.years(today: "2026-12-24", year: (16, 2), allTime: (16, 2)), [])
+        XCTAssertEqual(YearColor.years(today: "2026-12-24", year: (30, 0), allTime: (30, 0)), [2026])
+        XCTAssertEqual(YearColor.years(today: "2026-12-24", year: (0, 5), allTime: (0, 5)), [2026])
+        XCTAssertEqual(YearColor.years(today: "2027-01-03", year: (3, 0), allTime: (80, 0)), [2026])
+        XCTAssertEqual(YearColor.years(today: "2027-02-03", year: (31, 0), allTime: (80, 0)), [2027])
+    }
+
     /// Same cases as "offers each once there's something on it" in reading-pictures.test.ts.
     func testEachPictureIsOfferedOnceThereIsSomethingOnIt() {
         func day(pages: Int = 0, seconds: Int = 0, percent: Double = 0, minutes: Int? = nil) -> ReadingStats.DayActivity {

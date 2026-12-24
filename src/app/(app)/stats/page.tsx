@@ -13,6 +13,7 @@ import { showsStreakFix } from "@/domain/streak-fix";
 import { READING_PICTURES, readingPicturesFor } from "@/domain/reading-pictures";
 import { shareCardFileName } from "@/domain/share-card";
 import { formatCount, formatHours } from "@/domain/stats";
+import { YEAR_COLOR, yearColorTitle, yearColorYears } from "@/domain/year-color";
 import { loadMonthWraps } from "@/lib/share-cards";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -62,6 +63,7 @@ export default async function StatsPage() {
     ...(year.booksFinished > 0 ? [year.year] : []),
   ];
 
+  const colorYears = yearColorYears(stats);
   const pictures = readingPicturesFor({ today: stats.lastSevenDays.at(-1), finished: stats.allTime.booksFinished });
 
   const formats = Object.entries(year.finishedByFormat).filter(([, n]) => n > 0) as [
@@ -123,7 +125,7 @@ export default async function StatsPage() {
           </Card>
         )}
 
-        {shareYears.length + wraps.length + pictures.length + (streaks.current > 0 ? 1 : 0) > 0 && (
+        {shareYears.length + colorYears.length + wraps.length + pictures.length + (streaks.current > 0 ? 1 : 0) > 0 && (
           <Card>
             <CardHeader>
               <CardTitle>Share as a picture</CardTitle>
@@ -167,6 +169,20 @@ export default async function StatsPage() {
                     linkPath: "/",
                     fileName: shareCardFileName("year", y),
                     alt: `The books you finished in ${y} on a picture to share`,
+                  }}
+                />
+              ))}
+              {colorYears.map((y) => (
+                <SharePictureButton
+                  key={`color-${y}`}
+                  label={yearColorTitle(y)}
+                  note={YEAR_COLOR.note}
+                  request={{
+                    endpoint: "/api/v1/share-card",
+                    payload: { kind: "year_color", year: y, tz: timeZone },
+                    linkPath: "/",
+                    fileName: shareCardFileName("year_color", y),
+                    alt: YEAR_COLOR.alt,
                   }}
                 />
               ))}

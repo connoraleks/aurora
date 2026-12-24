@@ -19,7 +19,7 @@ import type { ClubLook } from "./club-look";
 import { hasPortrait, portraitFacts, portraitHeadline, type ReaderPortrait } from "./reader-portrait";
 import { addDays, daysBetween, formatCount, formatHours, type DayActivity, type Streaks } from "./stats";
 
-export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "year", "month", "portrait", "library_card", "bookmark", "stack", "top_shelf", "pick_vote"] as const;
+export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "year", "month", "portrait", "library_card", "bookmark", "stack", "top_shelf", "year_color", "pick_vote"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
 
 /** Days of the streak picture's strip: four weeks. */
@@ -400,6 +400,8 @@ export function shareCardFileName(kind: ShareCardKind, name: string | number = "
       return "book-stack.png";
     case "top_shelf":
       return "top-shelf.png";
+    case "year_color":
+      return `${name || "year"}-in-color.png`;
     case "pick_vote":
       return "help-me-pick.png";
   }
@@ -420,5 +422,6 @@ export const SHARE_CARD_EMPTY: Record<ShareCardKind, string> = {
   bookmark: "Log some reading today to get your bookmark.",
   stack: "Finish a book to start your stack.",
   top_shelf: "Rate three finished books to fill your top shelf.",
+  year_color: "Nothing was logged or finished that year.",
   pick_vote: "Start a vote first, then share it as a picture.",
 };

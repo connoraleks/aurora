@@ -30,13 +30,15 @@ import {
   type StackCardData,
   type TopShelfCardData,
 } from "@/domain/reading-pictures";
-import { dailyActivity, dayKey, streaks } from "@/domain/stats";
+import { yearColorData, type ColorCopy, type YearColorData } from "@/domain/year-color";
+import { dailyActivity, dayKey, streaks, type StatEvent } from "@/domain/stats";
 import { loadClubLook } from "@/lib/club-look";
 import { pickVoteCard, type PickVoteCardData } from "@/domain/pick-vote";
 import { loadMyPickVote } from "@/lib/pick-vote";
 import { loadPrivateBookIds } from "@/lib/private-books";
+import { fallbackPalette, type SpinePalette } from "@/domain/spines";
 import { fillPalettes, lookUpPalettes, paletteUrls } from "@/lib/spine-colors";
-import { loadDayMap, loadFixedDays, streakDays, toStatEvents, type EventRow } from "@/lib/stats";
+import { loadDayMap, loadEvents, loadFixedDays, streakDays, toStatEvents, type EventRow } from "@/lib/stats";
 
 /**
  * What each reading-moment picture shows, read as the signed-in reader (RLS decides what they
@@ -253,9 +255,14 @@ const SPARE = 60;
 export async function loadStackCard(supabase: SupabaseClient, userId: string): Promise<StackCardData | null> {
   const rows = stackRows(await loadFinishedRows(supabase, userId, { latest: STACK_BOOKS + SPARE }));
   if (!rows.length) return null;
-  const { palettes, missing } = await lookUpPalettes(supabase, paletteUrls(rows.map((r) => r.coverUrl)));
-  const read = missing.length ? await fillPalettes(missing).catch(() => ({})) : {};
-  return stackCardData(rows, { ...palettes, ...read });
+  return stackCardData(rows, await loadPicturePalettes(supabase, rows.map((r) => r.coverUrl)));
+}
+
+/** The colors kept for these covers, reading up to `limit` that aren't known yet. */
+async function loadPicturePalettes(supabase: SupabaseClient, covers: (string | null)[], limit?: number): Promise<Record<string, SpinePalette>> {
+  const { palettes, missing } = await lookUpPalettes(supabase, paletteUrls(covers));
+  const read = missing.length ? await fillPalettes(missing, limit).catch(() => ({})) : {};
+  return { ...palettes, ...read };
 }
 
 /** The reader's best-rated books, out of all they've finished. */
@@ -297,16 +304,14 @@ export async function loadBookmarkCard(supabase: SupabaseClient, userId: string,
 
 /** One copy's day, from its own log. Null when it moved nowhere today. */
 async function loadCopyDay(supabase: SupabaseClient, id: string, today: string, timeZone: string, hidden: ReadonlySet<string>): Promise<CopyDay | null> {
-  const [copy, log] = await Promise.all([
-    supabase.from("user_books").select("book_id, total_pages, total_seconds, cover_url, book:books!inner(title, authors, cover_url, page_count, comic_kind)").eq("id", id).maybeSingle(),
+  const [[row], log] = await Promise.all([
+    loadCopies(supabase, [id]),
     supabase.from("progress_events").select("user_book_id, format, percent, source, created_at").eq("user_book_id", id).order("created_at", { ascending: false }).limit(1000),
   ]);
-  if (copy.error) throw copy.error;
   if (log.error) throw log.error;
-  const row = copy.data as unknown as { book_id: string; total_pages: number | null; total_seconds: number | null; cover_url: string | null; book: BookRef } | null;
   if (!row) return null;
   const events = toStatEvents((log.data ?? []) as EventRow[]);
-  const day = dailyActivity(events, new Map([[id, { pages: row.total_pages ?? row.book.page_count, seconds: row.total_seconds }]]), timeZone).get(today);
+  const day = copyDays(row, events, timeZone).get(today);
   if (!day || day.percent <= 0) return null;
   return {
     title: row.book.title,
@@ -315,6 +320,76 @@ async function loadCopyDay(supabase: SupabaseClient, id: string, today: string, 
     day,
     to: Math.max(...events.filter((e) => dayKey(e.createdAt, timeZone) === today).map((e) => e.percent)),
   };
+}
+
+/** One of the reader's copies, as the pictures made from its log need it. */
+interface CopyRow {
+  id: string;
+  book_id: string;
+  status: string;
+  total_pages: number | null;
+  total_seconds: number | null;
+  started_on: string | null;
+  finished_on: string | null;
+  cover_url: string | null;
+  book: BookRef;
+}
+const COPY_COLUMNS = "id, book_id, status, total_pages, total_seconds, started_on, finished_on, cover_url, book:books!inner(title, authors, cover_url, page_count, comic_kind)";
+/** Ids asked for at once, so the address stays a sensible length. */
+const COPIES_AT_ONCE = 100;
+
+async function loadCopies(supabase: SupabaseClient, ids: readonly string[]): Promise<CopyRow[]> {
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += COPIES_AT_ONCE) chunks.push(ids.slice(i, i + COPIES_AT_ONCE));
+  const results = await Promise.all(chunks.map((chunk) => supabase.from("user_books").select(COPY_COLUMNS).in("id", chunk)));
+  return results.flatMap(({ data, error }) => {
+    if (error) throw error;
+    return (data ?? []) as unknown as CopyRow[];
+  });
+}
+
+/** What was read of one copy each day, from its own log. */
+const copyDays = (row: CopyRow, events: readonly StatEvent[], timeZone: string) =>
+  dailyActivity(events, new Map([[row.id, { pages: row.total_pages ?? row.book.page_count, seconds: row.total_seconds }]]), timeZone);
+
+/** Covers read for a year in color when their colors aren't known yet; the rest wear a cloth color this once. */
+const YEAR_COLOR_COVERS = 60;
+
+/** A year as a square for every day, in the color of the book read (src/domain/year-color.ts says which). */
+export async function loadYearColorCard(supabase: SupabaseClient, userId: string, year: number, timeZone: string, now = new Date()): Promise<YearColorData | null> {
+  const [events, over, hidden] = await Promise.all([
+    loadEvents(supabase, userId),
+    // Books that ended in the year or later (one begun in December ends in the next year).
+    supabase.from("user_books").select(COPY_COLUMNS).eq("user_id", userId).in("status", ["finished", "did_not_finish"]).gte("finished_on", `${year}-01-01`).order("finished_on").limit(1000),
+    loadPrivateBookIds(supabase, userId),
+  ]);
+  if (over.error) throw over.error;
+  const ended = (over.data ?? []) as unknown as CopyRow[];
+
+  // The whole log of every book with an entry that year: how far a day moved it depends on where it was before.
+  const logs = Map.groupBy(toStatEvents(events), (e) => e.userBookId);
+  const known = new Set(ended.map((row) => row.id));
+  const inYear = [...logs].filter(([id, log]) => !known.has(id) && log.some((e) => dayKey(e.createdAt, timeZone).startsWith(`${year}-`))).map(([id]) => id);
+  const rows = [...ended, ...(await loadCopies(supabase, inYear))];
+
+  const cover = (row: CopyRow) => row.cover_url ?? row.book.cover_url;
+  const shown = rows.filter((row) => !hidden.has(row.book_id));
+  const palettes = await loadPicturePalettes(supabase, shown.map(cover), YEAR_COLOR_COVERS);
+  return yearColorData({
+    year,
+    today: dayKey(now, timeZone),
+    copies: rows.map(
+      (row): ColorCopy => ({
+        title: row.book.title,
+        palette: palettes[cover(row) ?? ""] ?? fallbackPalette(row.book.title),
+        hidden: hidden.has(row.book_id),
+        days: copyDays(row, logs.get(row.id) ?? [], timeZone),
+        startedOn: row.started_on,
+        finishedOn: row.status === "finished" || row.status === "did_not_finish" ? row.finished_on : null,
+      }),
+    ),
+    books: ended.filter((row) => row.status === "finished" && row.finished_on!.startsWith(`${year}-`) && row.book.comic_kind !== "issue").length,
+  });
 }
 
 /** The reader's own portrait: the same numbers and words as the panel on their profile. */

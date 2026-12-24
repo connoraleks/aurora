@@ -22,11 +22,13 @@ import {
   type TopShelfCardData,
 } from "@/domain/reading-pictures";
 import { SPINE_TYPE, titleHash, type SpineStyle } from "@/domain/spines";
-import { CARD_LOOKS, CardBrand, CoverTile, cardFonts, clip, loadCover, toArrayBuffer, type CardLook } from "@/lib/card-art";
+import { addDays, daysBetween } from "@/domain/stats";
+import { YEAR_COLOR_LINE, squareColor, yearColorBooks, yearColorDays, yearColorTitle, type YearColorData } from "@/domain/year-color";
+import { CARD_LOOKS, CardBookplate, CardBrand, CoverTile, cardFonts, clip, loadCover, toArrayBuffer, type CardLook } from "@/lib/card-art";
 
 /**
  * Draws the bookmark, the stack and the top shelf (src/domain/reading-pictures.ts holds their
- * wording and arithmetic). Each is a thing with a wall behind it (or, for the bookmark, with
+ * wording and arithmetic) and the year in color (src/domain/year-color.ts). Each is a thing with a wall behind it (or, for the bookmark, with
  * nothing behind it at all), so each lays itself out instead of using the panel the other
  * pictures share (src/lib/share-card.tsx). A picture, not a page: its colors are fixed here.
  */
@@ -34,9 +36,11 @@ import { CARD_LOOKS, CardBrand, CoverTile, cardFonts, clip, loadCover, toArrayBu
 export type ReadingPictureInput =
   | { kind: "bookmark"; data: BookmarkCardData }
   | { kind: "stack"; data: StackCardData }
-  | { kind: "top_shelf"; data: TopShelfCardData };
+  | { kind: "top_shelf"; data: TopShelfCardData }
+  | { kind: "year_color"; data: YearColorData };
 
-export const isReadingPicture = (input: { kind: string }): input is ReadingPictureInput => input.kind === "bookmark" || input.kind === "stack" || input.kind === "top_shelf";
+const KINDS: readonly string[] = ["bookmark", "stack", "top_shelf", "year_color"] satisfies ReadingPictureInput["kind"][];
+export const isReadingPicture = (input: { kind: string }): input is ReadingPictureInput => KINDS.includes(input.kind);
 
 /** Stories lay their own controls over the top and bottom of a tall picture; nothing that matters goes there. */
 const STORY_TOP = 250;
@@ -411,6 +415,111 @@ function topShelf(data: TopShelfCardData, shape: QuoteCardShape, theme: QuoteCar
 }
 
 // ---------------------------------------------------------------------------
+// Year in color
+// ---------------------------------------------------------------------------
+
+const YEAR_LOOKS: Record<QuoteCardTheme, { ground: string; blank: string; ahead: string; plain: string; look: CardLook }> = {
+  paper: { ground: "#f5f0e8", blank: "#e6dfd2", ahead: "#cfc5b3", plain: "#a99d88", look: { ...CARD_LOOKS.paper, soft: "#5d5548" } },
+  night: { ground: "#14110f", blank: "#2a2522", ahead: "#4a423c", plain: "#7d746a", look: { ...CARD_LOOKS.night, soft: "#cbbfae" } },
+};
+const MONTH_LETTERS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+
+/** Tall: a column for each month. Square: a row for each month. */
+function yearColor(data: YearColorData, shape: QuoteCardShape, theme: QuoteCardTheme, plate: Bookplate | null): Drawing {
+  const { width, height } = QUOTE_CARD_SIZES[shape];
+  const tall = shape === "tall";
+  const { ground, blank, ahead, plain, look } = YEAR_LOOKS[theme];
+  const side = tall ? 84 : 64;
+  const words = tall ? STORY_TOP : 50;
+  const end = height - (tall ? STORY_BOTTOM : 44);
+  // On the square the numbers need the foot's whole width, so the bookplate goes beside the title.
+  const brand = tall && plate ? 102 : 48;
+  const { most } = data;
+  const facts = [yearColorDays(data), yearColorBooks(data)].filter((f) => f != null);
+
+  const factsTop = tall ? end - brand - 30 - (most ? 62 : 0) - 78 : end - Math.max(brand, 78 + (most ? 56 : 0));
+  const grid = {
+    x: tall ? side : side + 52,
+    y: words + (tall ? 236 : 156),
+    right: width - side,
+    bottom: factsTop - (tall ? 34 : 30),
+  };
+  const [columns, rows] = tall ? [12, 31] : [31, 12];
+  const stepX = (grid.right - grid.x) / columns;
+  const stepY = (grid.bottom - grid.y) / rows;
+  const [gapX, gapY] = tall ? [9, 6] : [5, 9];
+  const square = { width: stepX - gapX, height: stepY - gapY };
+
+  const first = `${data.year}-01-01`;
+  const squares = Array.from({ length: daysBetween(first, `${data.year}-12-31`) + 1 }, (_, i) => {
+    const day = addDays(first, i);
+    const [month, date] = [Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)) - 1];
+    const [column, row] = tall ? [month, date] : [date, month];
+    const palette = data.days.get(day);
+    return { day, x: grid.x + column * stepX, y: grid.y + row * stepY, fill: palette ? squareColor(palette, ground) : palette === null ? plain : day > data.until ? null : blank };
+  });
+
+  return {
+    width,
+    height,
+    background: `linear-gradient(${ground}, ${ground})`,
+    body: (
+      <div style={{ display: "flex", width, height, position: "relative" }}>
+        <At x={side} y={words} width={width - side * 2} style={{ flexDirection: "column" }}>
+          <div style={{ display: "flex", fontSize: tall ? 104 : 76, fontWeight: 600, lineHeight: 1.08, letterSpacing: "-0.02em", color: look.ink }}>{yearColorTitle(data.year)}</div>
+          <div style={{ display: "flex", marginTop: tall ? 12 : 2, fontSize: tall ? 31 : 29, lineHeight: 1.35, color: look.soft }}>{YEAR_COLOR_LINE}</div>
+        </At>
+        {plate && !tall && (
+          <At x={width - side - 100} y={words - 2} width={100}>
+            <CardBookplate plate={plate} size={100} />
+          </At>
+        )}
+        {MONTH_LETTERS.map((letter, m) => (
+          <At
+            key={m}
+            x={tall ? grid.x + m * stepX : side}
+            y={tall ? grid.y - 46 : grid.y + m * stepY}
+            width={tall ? square.width : 34}
+            height={tall ? 40 : square.height}
+            style={{ alignItems: "center", justifyContent: "center", fontSize: tall ? 30 : 26, fontWeight: 600, color: look.soft }}
+          >
+            {letter}
+          </At>
+        ))}
+        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", left: 0, top: 0 }}>
+          {squares.map(({ day, x, y, fill }) =>
+            fill ? (
+              <rect key={day} x={x} y={y} width={square.width} height={square.height} rx={5} fill={fill} />
+            ) : (
+              <rect key={day} x={x + 1} y={y + 1} width={square.width - 2} height={square.height - 2} rx={4} fill="none" stroke={ahead} strokeWidth={2} />
+            ),
+          )}
+        </svg>
+        <At x={side} y={factsTop} width={width - side * 2} style={{ flexDirection: "column" }}>
+          <div style={{ display: "flex", height: 78, alignItems: "baseline" }}>
+            {facts.map((fact) => (
+              <div key={fact.label} style={{ display: "flex", alignItems: "baseline", marginRight: tall ? 52 : 32 }}>
+                <div style={{ display: "flex", fontSize: tall ? 66 : 56, fontWeight: 600, color: look.ink }}>{fact.amount}</div>
+                <div style={{ display: "flex", marginLeft: 14, fontSize: tall ? 34 : 29, color: look.soft }}>{fact.label}</div>
+              </div>
+            ))}
+          </div>
+          {most && (
+            <div style={{ display: "flex", height: tall ? 62 : 56, alignItems: "center", fontSize: tall ? 34 : 29, color: look.soft }}>
+              <div style={{ width: 30, height: 30, borderRadius: 6, marginRight: 16, backgroundColor: squareColor(most.palette, ground) }} />
+              {`${most.days} of them with ${clip(most.title.trim(), tall ? 32 : 28)}`}
+            </div>
+          )}
+        </At>
+        <At x={side} y={end - brand} width={width - side * 2} height={brand} style={{ alignItems: "flex-end", justifyContent: tall ? "flex-start" : "flex-end" }}>
+          <CardBrand look={look} size={tall ? 34 : 28} plate={tall ? plate : null} />
+        </At>
+      </div>
+    ),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Fonts
 // ---------------------------------------------------------------------------
 
@@ -446,6 +555,7 @@ export async function renderReadingPicture(input: ReadingPictureInput, shape: Qu
   let drawing: Drawing;
   if (input.kind === "bookmark") drawing = bookmark(input.data, theme, await loadCover(input.data.book?.coverUrl ?? null), plate);
   else if (input.kind === "stack") drawing = stack(input.data, shape, theme, plate);
+  else if (input.kind === "year_color") drawing = yearColor(input.data, shape, theme, plate);
   else drawing = topShelf(input.data, shape, theme, await Promise.all(input.data.books.map((b) => loadCover(b.coverUrl))), plate);
 
   const [fonts, extra] = await Promise.all([cardFonts(), spineFonts(drawing.spineFonts ?? [])]);

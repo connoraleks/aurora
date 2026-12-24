@@ -6,7 +6,11 @@ extension AuroraAPI {
     /// message when there's nothing to draw (no streak yet, an empty year).
     func shareCard(_ request: ShareCard.Request, shape: QuoteCard.Shape, look: QuoteCard.Look) async throws -> Data {
         var body: [String: Any] = request.payload
-        if case .year(let year) = request.moment { body["year"] = year }
+        // The website wants the year as a number.
+        switch request.moment {
+        case .year(let year), .yearColor(let year): body["year"] = year
+        default: break
+        }
         if case .month(_, _, let show, let covers) = request.moment {
             body["show"] = show.map(\.rawValue)
             body["covers"] = covers
