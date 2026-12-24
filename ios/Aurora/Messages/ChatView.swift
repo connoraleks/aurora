@@ -62,7 +62,7 @@ struct ChatView: View {
                     ContentUnavailableView {
                         Label("Couldn't load your messages", systemImage: "wifi.slash")
                     } description: {
-                        Text("Check your connection.").foregroundStyle(Theme.secondaryText)
+                        Text(model.openProblem).foregroundStyle(Theme.secondaryText)
                     } actions: {
                         Button("Try again") { Task { await model.open() } }.buttonStyle(.pill)
                     }
@@ -205,13 +205,14 @@ private struct MessageList: View {
                 LazyVStack(spacing: 0) {
                     start
                     ForEach(model.items) { item in
+                        let holdsPlace = model.loadingOlder && item.id == place
                         ChatItemView(item: item, model: model, perform: perform) { id in
                             guard let row = model.row(of: id) else { return }
                             // In the middle: at the foot, "Latest messages" would cover it.
                             Motion.run { list.scrollTo(row, anchor: .center) }
                         }
                         .onGeometryChange(for: CGRect?.self) { row in
-                            model.loadingOlder && item.id == place ? row.frame(in: .scrollView) : nil
+                            holdsPlace ? row.frame(in: .scrollView) : nil
                         } action: { frame in
                             if let frame { held = frame }
                         }
@@ -338,7 +339,7 @@ private struct EditMessageSheet: View {
                 try await model.edit(message, body: words)
                 dismiss()
             } catch {
-                self.error = FormError("Couldn't save that edit. Try again.")
+                self.error = FormError("Couldn't save that edit. " + ErrorText.reason(error, unknown: "Try again."))
             }
             saving = false
         }

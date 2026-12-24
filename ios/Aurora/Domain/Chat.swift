@@ -277,13 +277,13 @@ enum Chat {
         }
     }
 
-    /// Why a message wasn't sent, from the database's error code.
-    static func sendProblem(_ code: String?) -> String {
+    /// Why a message wasn't sent, from the database's error code when it has a reason of its own.
+    static func sendProblem(_ error: Error, code: String?) -> String {
         switch code {
         case "54000": "That's a lot of messages at once. Wait a moment, then try again."
         case "42501": "You can't write here right now."
         case "P0002": "The message you replied to is gone."
-        default: "Not sent. Check your connection and try again."
+        default: "Not sent. " + ErrorText.reason(error, unknown: "Try again.")
         }
     }
 

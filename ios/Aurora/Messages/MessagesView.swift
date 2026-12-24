@@ -7,7 +7,8 @@ import SwiftUI
     /// There are more than the ones on screen.
     var hasMore = false
     var loaded = false
-    var failed = false
+    /// Why the last try failed.
+    var problem: String?
     var me: UUID?
     var filter = true
     var query = ""
@@ -34,11 +35,11 @@ import SwiftUI
             conversations = more ? conversations + page.filter { !known.contains($0.id) } : page
             hasMore = page.count >= limit
             searched = search
-            failed = false
+            problem = nil
             loaded = true
         } catch {
             guard mine == asked, !Task.isCancelled else { return }
-            failed = true
+            problem = "Couldn't load your messages. " + ErrorText.reason(error, unknown: "Try again in a moment.")
         }
     }
 }
@@ -55,6 +56,8 @@ struct MessagesView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var picking = false
     @State private var loadingMore = false
+
+    private var inFront: Bool { scenePhase == .active && path.isEmpty }
 
     var body: some View {
         ScrollView {
@@ -76,9 +79,12 @@ struct MessagesView: View {
         .usageScreen("Messages")
         .refreshable { await data.load(api) }
         // Loads each time it comes into view, and again whenever something is said while it shows.
-        .task(id: scenePhase == .active) {
-            guard scenePhase == .active else { return }
+        // `inFront` because a chat opened from a notification covers this before it has shown,
+        // and then Back doesn't count as coming into view.
+        .task(id: inFront) {
+            guard inFront || !data.loaded else { return }
             await data.load(api)
+            guard inFront else { return }
             for await _ in ChatInbox.shared.news(api) {
                 await data.load(api)
                 await notifications?.refreshBadges()
@@ -117,14 +123,14 @@ struct MessagesView: View {
                         .font(.subheadline).foregroundStyle(Theme.inkMuted)
                     Button("Message a friend") { picking = true }.buttonStyle(.pill)
                 }
-            } else if data.failed {
-                failure
+            } else if let problem = data.problem {
+                failure(problem)
             } else {
                 LoadingPanels(heights: [240])
             }
         } else {
             ChatSearchField(prompt: "Search friends and clubs", text: Bindable(data).query)
-            if data.failed { failure }
+            if let problem = data.problem { failure(problem) }
             if data.conversations.isEmpty {
                 BookPageCard(title: "Nobody by that name") {
                     Text("You haven't written with them yet.").font(.subheadline).foregroundStyle(Theme.inkMuted)
@@ -161,8 +167,8 @@ struct MessagesView: View {
         .glassPanel(padding: 0)
     }
 
-    private var failure: some View {
-        Text("Couldn't load your messages. Check your connection.").font(.footnote).foregroundStyle(Theme.danger)
+    private func failure(_ problem: String) -> some View {
+        Text(problem).font(.footnote).foregroundStyle(Theme.danger)
     }
 }
 
@@ -298,7 +304,7 @@ struct NewMessageSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(DeepLinks.self) private var links
     @State private var friends: [FriendLink]?
-    @State private var failed = false
+    @State private var problem: String?
     @State private var query = ""
 
     private var shown: [FriendLink] {
@@ -350,8 +356,8 @@ struct NewMessageSheet: View {
                     .glassPanel(padding: 0)
                 }
             }
-        } else if failed {
-            Text("Couldn't load your friends. Check your connection.").font(.footnote).foregroundStyle(Theme.danger)
+        } else if let problem {
+            Text(problem).font(.footnote).foregroundStyle(Theme.danger)
             Button("Try again") { Task { await load() } }.buttonStyle(.pillSecondary)
         } else {
             LoadingPanels(heights: [240])
@@ -382,12 +388,12 @@ struct NewMessageSheet: View {
     }
 
     private func load() async {
-        failed = false
+        problem = nil
         do {
             friends = try await api.friendsOverview().friends
                 .sorted { $0.person.displayName.localizedCaseInsensitiveCompare($1.person.displayName) == .orderedAscending }
         } catch {
-            failed = true
+            problem = "Couldn't load your friends. " + ErrorText.reason(error, unknown: "Try again in a moment.")
         }
     }
 }

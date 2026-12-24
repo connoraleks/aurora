@@ -222,10 +222,11 @@ final class ChatTests: XCTestCase {
         XCTAssertEqual(Chat.writingNote(.offMe, name: "Ana"), "You turned messages off in Settings.")
         XCTAssertEqual(Chat.writingNote(.offThem, name: "Ana"), "Ana isn't taking messages right now.")
         XCTAssertEqual(Chat.writingNote(.no, name: "Ana"), "You can't write here anymore.")
-        XCTAssertEqual(Chat.sendProblem("54000"), "That's a lot of messages at once. Wait a moment, then try again.")
-        XCTAssertEqual(Chat.sendProblem("42501"), "You can't write here right now.")
-        XCTAssertEqual(Chat.sendProblem("P0002"), "The message you replied to is gone.")
-        XCTAssertEqual(Chat.sendProblem(nil), "Not sent. Check your connection and try again.")
+        XCTAssertEqual(Chat.sendProblem(CancellationError(), code: "54000"), "That's a lot of messages at once. Wait a moment, then try again.")
+        XCTAssertEqual(Chat.sendProblem(CancellationError(), code: "42501"), "You can't write here right now.")
+        XCTAssertEqual(Chat.sendProblem(CancellationError(), code: "P0002"), "The message you replied to is gone.")
+        XCTAssertEqual(Chat.sendProblem(CancellationError(), code: nil), "Not sent. Try again.")
+        XCTAssertEqual(Chat.sendProblem(URLError(.notConnectedToInternet), code: nil), "Not sent. You're offline. Check your connection and try again.")
     }
 
     // MARK: What the database hands out

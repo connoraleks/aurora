@@ -37,6 +37,8 @@ import Supabase
     enum Part { case messages, all }
 
     private(set) var phase = Phase.loading
+    /// Why the chat couldn't be opened.
+    private(set) var openProblem = ""
     private(set) var conversation: Conversation?
     private(set) var items: [Item] = []
     /// There are earlier messages than the ones on screen.
@@ -96,6 +98,7 @@ import Supabase
                 }
             }
         } catch {
+            openProblem = ErrorText.reason(error, unknown: "Try again in a moment.")
             phase = .failed
             return
         }
@@ -135,6 +138,10 @@ import Supabase
         let opened = await header
         if case .success(nil) = opened { return close() }
         if case .failure(let error) = page, code(of: error) == "42501" { return close() }
+        if phase != .open {
+            if case .failure(let error) = page { openProblem = ErrorText.reason(error, unknown: "Try again in a moment.") }
+            if case .failure(let error) = opened { openProblem = ErrorText.reason(error, unknown: "Try again in a moment.") }
+        }
         if case .success(let found?) = opened { conversation = found }
         if case .success(let latest) = page {
             chat.merge(latest: latest)
@@ -165,7 +172,7 @@ import Supabase
                 olderFailed = false
             } catch {
                 olderFailed = true
-                problem = "Couldn't load earlier messages. Try again."
+                problem = "Couldn't load earlier messages. " + ErrorText.reason(error, unknown: "Try again.")
             }
             loadingOlder = false
             arrange()
@@ -221,7 +228,7 @@ import Supabase
                 await refresh(.messages)
             } catch {
                 let code = code(of: error)
-                set(Chat.sendProblem(code), on: message.id)
+                set(Chat.sendProblem(error, code: code), on: message.id)
                 // Not allowed anymore: show why in the writing box's place.
                 if code == "42501" { await refresh(.all) }
             }
@@ -241,27 +248,27 @@ import Supabase
             chat.messages[i].reactions = Chat.toggled(chat.messages[i].reactions, kind: kind, on: on)
             Motion.run { arrange() }
         }
-        await change("Couldn't save your reaction. Try again.") { try await self.api.reactToMessage(message.id, kind: kind, on: on) }
+        await change("Couldn't save your reaction.") { try await self.api.reactToMessage(message.id, kind: kind, on: on) }
     }
 
     func cover(_ message: ChatMessage, book: UUID) async {
-        await change("Couldn't cover that message. Try again.") { try await self.api.coverMessage(message.id, book: book) }
+        await change("Couldn't cover that message.") { try await self.api.coverMessage(message.id, book: book) }
     }
 
     func uncover(_ message: ChatMessage) async {
-        await change("Couldn't uncover that message. Try again.") { try await self.api.uncoverMessage(message.id) }
+        await change("Couldn't uncover that message.") { try await self.api.uncoverMessage(message.id) }
     }
 
     func reveal(_ message: ChatMessage) async {
-        await change("Couldn't show that message. Try again.") { try await self.api.revealMessage(message.id) }
+        await change("Couldn't show that message.") { try await self.api.revealMessage(message.id) }
     }
 
     func hide(_ message: ChatMessage, hidden: Bool) async {
-        await change("Couldn't change that. Try again.") { try await self.api.hideMessage(message.id, hidden: hidden) }
+        await change("Couldn't change that.") { try await self.api.hideMessage(message.id, hidden: hidden) }
     }
 
     func delete(_ message: ChatMessage) async {
-        await change("Couldn't delete that message. Try again.") { try await self.api.deleteMessage(message.id) }
+        await change("Couldn't delete that message.") { try await self.api.deleteMessage(message.id) }
     }
 
     /// Throws when it couldn't be saved, for the form to say so.
@@ -276,7 +283,7 @@ import Supabase
             try await api.muteConversation(id, muted: muted)
             conversation?.muted = muted
         } catch {
-            problem = "Couldn't change that. Try again."
+            problem = "Couldn't change that. " + ErrorText.reason(error, unknown: "Try again.")
         }
     }
 
@@ -287,14 +294,14 @@ import Supabase
             try await api.block(friend.id)
             return true
         } catch {
-            problem = "Couldn't change that. Try again."
+            problem = "Couldn't change that. " + ErrorText.reason(error, unknown: "Try again.")
             return false
         }
     }
 
     /// Changes a message, then shows it as the database has it.
     private func change(_ otherwise: String, _ work: @escaping () async throws -> Void) async {
-        if case .failure = await result(work) { problem = otherwise }
+        if case .failure(let error) = await result(work) { problem = "\(otherwise) " + ErrorText.reason(error, unknown: "Try again.") }
         await refresh(.messages)
     }
 
