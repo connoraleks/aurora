@@ -219,7 +219,7 @@ struct HomeView: View {
         HStack(alignment: .top, spacing: 4) {
             cheerLines.frame(maxWidth: .infinity, alignment: .leading)
             // Puts the cheers away for good, on the website too; new ones show up again.
-            Button {
+            CardCloseButton(label: "Clear cheers") {
                 let cleared = cheers
                 withAnimation(.snappy) { cheers = [] }
                 Task {
@@ -230,16 +230,7 @@ struct HomeView: View {
                         withAnimation(.snappy) { cheers = cleared }
                     }
                 }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.inkFaint)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .padding(.top, -12)
-            .accessibilityLabel("Clear cheers")
         }
     }
 
@@ -991,13 +982,10 @@ struct GettingStartedCard: View {
     var body: some View {
         if !dismissed, !(hasBook && hasClub && hasFriend) {
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
+                HStack(alignment: .firstTextBaseline) {
                     Text("Getting started").font(Theme.display(22)).foregroundStyle(Theme.ink)
                     Spacer()
-                    Button { dismissed = true } label: {
-                        Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
-                    }
-                    .accessibilityLabel("Hide getting started")
+                    CardCloseButton(label: "Hide getting started") { dismissed = true }
                 }
                 step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .findBook }
                 if !hasBook, let onImport {
@@ -1061,15 +1049,7 @@ struct InvitePromptCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Reading's better together").font(Theme.display(22)).foregroundStyle(Theme.ink)
                 Spacer()
-                Button(action: onClose) {
-                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.vertical, -12)
-                .padding(.trailing, -12)
-                .accessibilityLabel("Hide invite card")
+                CardCloseButton(label: "Hide invite card", action: onClose)
             }
             Text("Bring a friend or your whole club along. They can log however they read: paper, e-reader or audiobook.")
                 .font(.subheadline).foregroundStyle(Theme.inkMuted)

@@ -119,7 +119,8 @@ struct RaceLineView: View {
                     Capsule().fill(Theme.surfaceSunken)
                         .frame(height: 5)
                         .padding(.horizontal, photo / 2)
-                        .padding(.bottom, 10)
+                        // Photos sit 4 up, so their middle is 4 + photo / 2: the line runs through it.
+                        .padding(.bottom, 4 + photo / 2 - 2.5)
                     ForEach(markers) { m in
                         avatar(for: m.row.userId)
                             .offset(x: CGFloat(m.row.position / 100) * usable, y: -(4 + CGFloat(m.stack) * step))
@@ -129,7 +130,7 @@ struct RaceLineView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
             .frame(height: 44 + tallest * step)
-            .overlay(alignment: .bottomTrailing) { Text("🏁").font(.footnote).offset(x: 14, y: 2) }
+            .overlay(alignment: .bottomTrailing) { Text("🏁").font(.footnote).offset(x: 14, y: -(4 + photo / 2 - 9)) }
             .padding(.trailing, 14)
             .accessibilityElement()
             .accessibilityLabel(markers.map { "\(name($0.row.userId)) \($0.row.finished ? "finished" : "\(Int($0.row.position))%")" }.joined(separator: ", "))

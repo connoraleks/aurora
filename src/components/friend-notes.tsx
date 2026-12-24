@@ -414,14 +414,17 @@ export function RecommendationCard({ note, filterProfanity }: { note: FriendNote
           >
             Not for me
           </Button>
-          {note.body && (
-            <Button size="sm" variant="ghost" onClick={() => setReporting(true)}>
-              Report
-            </Button>
-          )}
         </div>
         {reporting && <ReportForm subjectType="friend_note" subjectId={note.id} onCancel={() => setReporting(false)} />}
       </div>
+      {/* Reporting sits behind three dots, as on a note, so it never wraps under the buttons. */}
+      {note.body && (
+        <MoreMenu label="More for this recommendation" className="-mt-1 -mr-1.5">
+          <MoreMenuItem danger onSelect={() => setReporting(true)}>
+            Report
+          </MoreMenuItem>
+        </MoreMenu>
+      )}
     </li>
   );
 }
