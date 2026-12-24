@@ -4,7 +4,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { ActivityHeatmap, MonthBars, StatTile, WeekBars, describeAmount, streakText } from "@/components/stats";
+import { ActivityHeatmap, MonthBars, StatTile, WeekBars, streakText } from "@/components/stats";
 import { DailyRings } from "@/components/daily-rings";
 import { SharePictureButton } from "@/components/share-picture";
 import { MonthWrapPicker } from "@/components/month-wrap-picker";
@@ -12,7 +12,7 @@ import { StreakFixer } from "@/components/streak-fixer";
 import { showsStreakFix } from "@/domain/streak-fix";
 import { READING_PICTURES, readingPicturesFor } from "@/domain/reading-pictures";
 import { shareCardFileName } from "@/domain/share-card";
-import { formatCount, formatHours } from "@/domain/stats";
+import { describeAmount, formatCount, formatHours } from "@/domain/stats";
 import { YEAR_COLOR, yearColorTitle, yearColorYears } from "@/domain/year-color";
 import { loadMonthWraps } from "@/lib/share-cards";
 import { loadReadingStats } from "@/lib/stats";
@@ -198,7 +198,7 @@ export default async function StatsPage() {
               <span className="text-sm text-ink-muted">{describeAmount(stats.thisWeek)}</span>
             </CardHeader>
             <CardBody>
-              <WeekBars days={stats.lastSevenDays} today={stats.today} />
+              <WeekBars days={stats.lastSevenDays} today={stats.today} dayHref={(date) => `/stats/history?day=${date}`} />
             </CardBody>
           </Card>
 
@@ -220,7 +220,9 @@ export default async function StatsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Reading days</CardTitle>
-            <span className="text-sm text-ink-muted">Past year</span>
+            <Link href="/stats/history" className="tap-target text-sm text-ink-muted hover:text-ink">
+              History →
+            </Link>
           </CardHeader>
           <CardBody>
             <ActivityHeatmap weeks={stats.heatmap} />

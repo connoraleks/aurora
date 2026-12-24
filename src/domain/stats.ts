@@ -224,6 +224,11 @@ export function effortLevel(effort: number): 0 | 1 | 2 | 3 | 4 {
   return 4;
 }
 
+/** How dark a day's square is: 0 for a day with nothing, and at least 1 for a timed sitting that didn't move the place. */
+export function dayLevel(day: DayActivity | null | undefined): 0 | 1 | 2 | 3 | 4 {
+  return day && readOnDay(day) ? (Math.max(1, effortLevel(dayEffort(day))) as 1 | 2 | 3 | 4) : 0;
+}
+
 export interface HeatmapCell {
   date: string;
   level: 0 | 1 | 2 | 3 | 4;
@@ -241,9 +246,7 @@ export function heatmap(days: ReadonlyMap<string, DayActivity>, today: string, w
     for (let d = 0; d < 7; d++) {
       const date = addDays(start, w * 7 + d);
       const day = days.get(date) ?? null;
-      // A timed sitting that didn't move the place still shows as a light day.
-      const level = day && readOnDay(day) ? (Math.max(1, effortLevel(dayEffort(day))) as HeatmapCell["level"]) : 0;
-      col.push({ date, day, level, future: date > today });
+      col.push({ date, day, level: dayLevel(day), future: date > today });
     }
     grid.push(col);
   }
@@ -330,6 +333,14 @@ export function yearSummary(
     else summary.finishedPages += s.pages ?? 0;
   }
   return summary;
+}
+
+/** "40 pages · 1h 5m" — what a day or period amounted to. */
+export function describeAmount({ pages, seconds }: { pages: number; seconds: number }): string {
+  const parts: string[] = [];
+  if (pages > 0) parts.push(`${formatCount(pages)} ${pages === 1 ? "page" : "pages"}`);
+  if (seconds > 0) parts.push(`${formatHours(seconds)} listened`);
+  return parts.join(" · ") || "Nothing logged";
 }
 
 /** "1,234" */

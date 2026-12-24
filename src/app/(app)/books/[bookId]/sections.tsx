@@ -5,13 +5,11 @@ import { ShareLinkButton } from "@/components/share-link-button";
 import { Stars } from "@/components/star-rating";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { buttonClasses } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
 import {
   DESCRIPTION_SOURCE_LABEL,
   compactCount,
   headlineRating,
-  pagesDelta,
   peopleFoldLine,
   peopleSummary,
   personLine,
@@ -20,7 +18,6 @@ import {
   type PersonStatus,
 } from "@/domain/book-page";
 import { displayText } from "@/domain/moderation";
-import { formatDuration, percentText } from "@/domain/progress";
 import type { RaceRow } from "@/domain/race";
 import { cn } from "@/lib/cn";
 import { getBookDetails, getBookPeople, getBookRatings } from "@/lib/book-details";
@@ -32,11 +29,9 @@ import { MarkItem } from "@/components/marks";
 import { marksSummary } from "@/domain/marks";
 import { getBookMarks } from "@/lib/marks";
 import { preload } from "@/lib/preload";
-import { deleteProgressEventAction } from "../actions";
-import { AskFirstButton } from "@/components/ui/ask-first";
+import { ReadingLogEntry, ReadingLogList, describeEvent } from "@/components/reading-log-row";
 import { ReadersFold } from "@/components/what-readers-say";
 import { Suspense } from "react";
-import { minutesText } from "@/domain/reading-timer";
 import { Description } from "./description";
 import { FoldArrow, MORE_ICON, MoreRow } from "./more-list";
 
@@ -386,59 +381,12 @@ export async function AboutCard({ bookId, series }: { bookId: string; series?: R
 // Reading log
 // ---------------------------------------------------------------------------
 
-const dateFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
-
-function describeEvent(e: ProgressEventRow) {
-  if (e.page != null) return `Page ${e.page}`;
-  if (e.position_seconds != null) return `${formatDuration(e.position_seconds)} in`;
-  return percentText(e.percent);
-}
-
-function LogRow({ event, previous, bookId }: { event: ProgressEventRow; previous: ProgressEventRow | undefined; bookId: string }) {
-  const detail = [
-    pagesDelta(event.page, previous?.page ?? null),
-    event.page != null || event.position_seconds != null ? percentText(event.percent) : null,
-    event.chapter_label,
-    event.minutes ? minutesText(event.minutes) : null,
-  ].filter(Boolean);
-  return (
-    <li className="flex flex-wrap items-start justify-between gap-3 py-2.5">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-sm">
-          {/* "Page 161" never splits; the details after it wrap between items, not inside one. */}
-          <span className="font-semibold whitespace-nowrap text-ink">{describeEvent(event)}</span>
-          {detail.map((d) => (
-            <span key={d} className="text-xs text-ink-faint">
-              {" "}
-              <span className="whitespace-nowrap">· {d}</span>
-            </span>
-          ))}
-        </span>
-        {event.note && <p className="text-sm text-ink-muted">{event.note}</p>}
-      </div>
-      {/* Delete asks first (the entry's pages, time and note go for good); the question takes the line below. */}
-      <span className="flex shrink-0 flex-wrap items-center gap-1 text-xs text-ink-faint has-[[role=alertdialog]]:basis-full">
-        <time dateTime={event.created_at}>{dateFmt.format(new Date(event.created_at))}</time>
-        <AskFirstButton
-          label="Delete"
-          edge="end"
-          ariaLabel="Delete this entry"
-          question="Delete this entry?"
-          detail="It comes off your reading log, with its note."
-          confirmLabel="Delete"
-          danger
-          action={deleteProgressEventAction}
-          fields={{ eventId: String(event.id), bookId }}
-        />
-      </span>
-    </li>
-  );
-}
-
-/** Your log entries, newest first, behind one row that says where you last were. */
-export function ReadingLogRow({ events, bookId, summary }: { events: ProgressEventRow[]; bookId: string; summary: string | null }) {
-  const SHOWN = 3;
-  const row = (e: ProgressEventRow, i: number) => <LogRow key={e.id} event={e} previous={events[i + 1]} bookId={bookId} />;
+/**
+ * Your log entries, newest first, behind one row that says where you last were. Each is dated
+ * by the reader's own day (`timeZone`), the day the reading history files it under.
+ */
+export function ReadingLogRow({ events, bookId, summary, timeZone }: { events: ProgressEventRow[]; bookId: string; summary: string | null; timeZone: string }) {
+  const dateFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone });
   const latest = events[0];
   return (
     <MoreRow
@@ -451,17 +399,11 @@ export function ReadingLogRow({ events, bookId, summary }: { events: ProgressEve
       {events.length === 0 ? (
         <p className="text-sm text-ink-muted">Your log entries will show up here.</p>
       ) : (
-        <>
-          <ol className="-my-1 flex flex-col divide-y divide-line">{events.slice(0, SHOWN).map(row)}</ol>
-          {events.length > SHOWN && (
-            <details className="group">
-              <summary className={cn(buttonClasses({ variant: "ghost", size: "sm" }), "-ml-3.5 cursor-pointer list-none text-accent group-open:hidden")}>
-                Show all {events.length}
-              </summary>
-              <ol className="flex flex-col divide-y divide-line border-t border-line">{events.slice(SHOWN).map((e, i) => row(e, i + SHOWN))}</ol>
-            </details>
-          )}
-        </>
+        <ReadingLogList
+          rows={events.map((e, i) => (
+            <ReadingLogEntry key={e.id} event={e} previousPage={events[i + 1]?.page ?? null} bookId={bookId} when={dateFmt.format(new Date(e.created_at))} />
+          ))}
+        />
       )}
     </MoreRow>
   );

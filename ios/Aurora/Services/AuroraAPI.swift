@@ -267,6 +267,14 @@ struct AuroraAPI {
         return try JSONDecoder().decode(ReadingStats.self, from: data)
     }
 
+    /// A month of your reading log, day by day, from the website's API. `asked` is a month
+    /// (YYYY-MM) or a day in it (YYYY-MM-DD); nil is this month.
+    func history(_ asked: String? = nil) async throws -> ReadingHistory {
+        var query = [URLQueryItem(name: "tz", value: TimeZone.current.identifier)]
+        if let asked { query.append(URLQueryItem(name: "month", value: asked)) }
+        return try JSONDecoder().decode(ReadingHistory.self, from: try await webRequest("api/v1/history", query: query))
+    }
+
     /// Other readers' reviews of a book that RLS lets this reader see (friends and clubmates).
     func friendsReviews(bookId: UUID) async throws -> [FriendReview] {
         let userId = try await currentUserId()

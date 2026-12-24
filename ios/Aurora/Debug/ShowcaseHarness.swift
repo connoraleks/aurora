@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Debug-only: runs the real app, signed in as a fictional reader, against fixture data
 /// served in-process, for the website's showcase screenshots and clips. Launch with
-/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, goals, profile, library, social, friends, you, search, author, reader, book, book-finished, book-new,
+/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, history, goals, profile, library, social, friends, you, search, author, reader, book, book-finished, book-new,
 /// friend, league, club-books, club-people, club-polls, club-goal, club-wishlists)
 /// and `-showcaseScript <name>` to play a scripted interaction (ShowcaseDriver).
 /// and optionally `-showcaseTheme paper` (Night is the default) and `-showcaseReader sepia`
@@ -46,6 +46,9 @@ enum Showcase {
     /// reading); longtitle gives the current book a long title and a chapter line; invite shows
     /// the invite card; suggestions fills Library > Discover.
     static let homeState = Set((argument("-showcaseHome") ?? "").split(separator: ",").map(String.init))
+
+    /// `-showcaseDay <days from today>` (`-3`, `-40`): the day `showcase-history` opens on. Today without it.
+    static let historyDay = argument("-showcaseDay").flatMap { Int($0) }
 
     /// `-showcaseAvatar`: Sam has a profile photo (a made-up picture), for the You tab's photo.
     static let avatar = ProcessInfo.processInfo.arguments.contains("-showcaseAvatar")

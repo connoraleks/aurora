@@ -34,6 +34,8 @@ enum StatsCopy {
 struct WeekBars: View {
     let days: [ReadingStats.DayActivity]
     let today: String
+    /// On Stats each day opens in the reading history. Home's card is one link to Stats already.
+    var opensDays = false
 
     private let barWidth: CGFloat = 28
     private let labelSpace: CGFloat = 18
@@ -43,59 +45,74 @@ struct WeekBars: View {
         let max = Swift.max(1, days.map(\.effort).max() ?? 1)
         HStack(alignment: .bottom, spacing: 6) {
             ForEach(days) { day in
-                let isToday = day.date == today
-                VStack(spacing: 8) {
-                    GeometryReader { geo in
-                        let usable = Swift.max(0, geo.size.height - labelSpace)
-                        let fraction = day.effort / max
-                        let height = Swift.max(minBar, usable * fraction)
-                        VStack(spacing: 4) {
-                            Spacer(minLength: 0)
-                            // The amount and the bar are there on an empty day too, unseen, so
-                            // the day's first log grows the bar from the line with its amount
-                            // riding on top. The digits roll in place, and the group keeps them
-                            // on the moving bar: without the two, the old amount rides up while
-                            // the new one fades in above it.
-                            Text(StatsCopy.shortAmount(day))
-                                .font(.system(size: 11, weight: isToday ? .semibold : .regular).monospacedDigit())
-                                .foregroundStyle(isToday ? Theme.ink : Theme.inkMuted)
-                                .lineLimit(1)
-                                .fixedSize()
-                                .contentTransition(.numericText())
-                                .geometryGroup()
-                                .opacity(day.effort > 0 ? 1 : 0)
-                            LinearGradient(colors: Theme.auroraColors.reversed(), startPoint: .bottom, endPoint: .top)
-                                .frame(width: barWidth, height: usable)
-                                .frame(height: day.effort > 0 ? height : 0, alignment: .bottom)
-                                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 3, bottomTrailingRadius: 3, topTrailingRadius: 6))
-                                .background(alignment: .bottom) {
-                                    Capsule().fill(Theme.surfaceSunken).frame(width: barWidth, height: 4)
-                                        .opacity(day.effort > 0 ? 0 : 1)
-                                }
-                        }
-                        // Every bar stands on the same line. A column taller than the space
-                        // (the week's biggest day: its full-height bar plus the amount above
-                        // it) used to hang a few points below the others (1.3 audit, Tuesday on
-                        // the unfolded Duo); now any extra goes up into the card's top padding.
-                        .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
-                    }
-                    Text(DateFormatting.weekdayLetter(day.date))
-                        .font(.caption2.weight(isToday ? .bold : .regular))
-                        .foregroundStyle(isToday ? Theme.accent : Theme.inkFaint)
+                // Read aloud as one thing: "Thursday: 40 pages".
+                let spoken = "\(DateFormatting.weekdayName(day.date)): \(DateFormatting.amount(pages: day.pages, seconds: day.seconds))"
+                if opensDays {
+                    NavigationLink(value: HistoryRoute(day: day.date)) { column(day, max: max) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(spoken)
+                        .accessibilityHint("Opens this day in your reading history")
+                } else {
+                    column(day, max: max)
+                        .accessibilityElement()
+                        .accessibilityLabel(spoken)
                 }
-                .padding(.top, 4)
-                .padding(.bottom, 6)
-                .frame(maxWidth: .infinity)
-                .background {
-                    if isToday { RoundedRectangle(cornerRadius: 12).fill(Theme.surfaceSunken.opacity(0.6)).frame(maxWidth: 52) }
-                }
-                .accessibilityElement()
-                .accessibilityLabel("\(DateFormatting.weekdayName(day.date)): \(DateFormatting.amount(pages: day.pages, seconds: day.seconds))")
             }
         }
         .frame(height: 140)
         // A day's bar grows to its new height after a log instead of jumping there.
         .fills(days.map(\.effort))
+    }
+
+    private func column(_ day: ReadingStats.DayActivity, max: Double) -> some View {
+        let isToday = day.date == today
+        return VStack(spacing: 8) {
+            GeometryReader { geo in
+                let usable = Swift.max(0, geo.size.height - labelSpace)
+                let fraction = day.effort / max
+                let height = Swift.max(minBar, usable * fraction)
+                VStack(spacing: 4) {
+                    Spacer(minLength: 0)
+                    // The amount and the bar are there on an empty day too, unseen, so
+                    // the day's first log grows the bar from the line with its amount
+                    // riding on top. The digits roll in place, and the group keeps them
+                    // on the moving bar: without the two, the old amount rides up while
+                    // the new one fades in above it.
+                    Text(StatsCopy.shortAmount(day))
+                        .font(.system(size: 11, weight: isToday ? .semibold : .regular).monospacedDigit())
+                        .foregroundStyle(isToday ? Theme.ink : Theme.inkMuted)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .contentTransition(.numericText())
+                        .geometryGroup()
+                        .opacity(day.effort > 0 ? 1 : 0)
+                    LinearGradient(colors: Theme.auroraColors.reversed(), startPoint: .bottom, endPoint: .top)
+                        .frame(width: barWidth, height: usable)
+                        .frame(height: day.effort > 0 ? height : 0, alignment: .bottom)
+                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 3, bottomTrailingRadius: 3, topTrailingRadius: 6))
+                        .background(alignment: .bottom) {
+                            Capsule().fill(Theme.surfaceSunken).frame(width: barWidth, height: 4)
+                                .opacity(day.effort > 0 ? 0 : 1)
+                        }
+                }
+                // Every bar stands on the same line. A column taller than the space
+                // (the week's biggest day: its full-height bar plus the amount above
+                // it) used to hang a few points below the others (1.3 audit, Tuesday on
+                // the unfolded Duo); now any extra goes up into the card's top padding.
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
+            }
+            Text(DateFormatting.weekdayLetter(day.date))
+                .font(.caption2.weight(isToday ? .bold : .regular))
+                .foregroundStyle(isToday ? Theme.accent : Theme.inkFaint)
+        }
+        .padding(.top, 4)
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity)
+        .background {
+            if isToday { RoundedRectangle(cornerRadius: 12).fill(Theme.surfaceSunken.opacity(0.6)).frame(maxWidth: 52) }
+        }
+        // Half the gap on either side opens the day too: 44 points for a finger on a folded Duo.
+        .contentShape(Rectangle().inset(by: -3))
     }
 }
 
@@ -187,7 +204,9 @@ struct ActivityHeatmap: View {
         return days == 1 ? "1 day with reading" : "\(days) days with reading"
     }
 
-    private func fill(_ level: Int) -> Color {
+    /// How dark a day is, from 0 (nothing) to 4: the year of squares here and the month in the
+    /// reading history shade a day the same way.
+    static func fill(_ level: Int) -> Color {
         switch level {
         case 0: return Theme.surfaceSunken
         case 1: return Theme.accent.opacity(0.25)
@@ -206,7 +225,7 @@ struct ActivityHeatmap: View {
                             VStack(spacing: 3) {
                                 ForEach(week) { cell in
                                     RoundedRectangle(cornerRadius: 3)
-                                        .fill(cell.future ? Color.clear : fill(cell.level))
+                                        .fill(cell.future ? Color.clear : Self.fill(cell.level))
                                         .frame(width: 12, height: 12)
                                 }
                             }
@@ -216,19 +235,27 @@ struct ActivityHeatmap: View {
                 }
                 .onAppear { proxy.scrollTo(weeks.count - 1, anchor: .trailing) }
             }
-            HStack(spacing: 4) {
-                Text("Less")
-                ForEach(0 ..< 5, id: \.self) { level in
-                    RoundedRectangle(cornerRadius: 3).fill(fill(level)).frame(width: 12, height: 12)
-                }
-                Text("More")
-            }
-            .font(.caption2)
-            .foregroundStyle(Theme.inkFaint)
+            HeatmapLegend()
         }
         .accessibilityElement()
         .accessibilityLabel("Reading activity over the last year")
         .accessibilityValue(Self.summary(of: weeks))
+    }
+}
+
+/// "Less ▢▢▢▢▢ More": what the shades of a day mean, under the year of squares and the month of the reading history.
+struct HeatmapLegend: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("Less")
+            ForEach(0 ..< 5, id: \.self) { level in
+                RoundedRectangle(cornerRadius: 3).fill(ActivityHeatmap.fill(level)).frame(width: 12, height: 12)
+            }
+            Text("More")
+        }
+        .font(.caption2)
+        .foregroundStyle(Theme.inkFaint)
+        .accessibilityHidden(true)
     }
 }
 

@@ -137,3 +137,94 @@ describe("reading_days", () => {
     await expect(db.as(null, (q) => q("select * from public.reading_days('UTC')"))).rejects.toThrow();
   });
 });
+
+// The history screen lists a day's entries under the day's total, so what the entries counted
+// must add up to that total, and every entry the reader made must be there.
+describe("reading_log", () => {
+  const span = "'2025-01-01', '2028-01-01'";
+
+  it("lists each entry with what it counted, adding up to reading_days", async () => {
+    for (const tz of ["UTC", "America/New_York", "Pacific/Auckland"]) {
+      const { days, log, entries } = await db.as(reader, async (q) => ({
+        days: await q<{ day: string; pages: number; seconds: number; listened_pages: number; percent: number; minutes: number }>(
+          "select to_char(day, 'YYYY-MM-DD') as day, pages, seconds, listened_pages, percent, minutes from public.reading_days($1)",
+          [tz],
+        ),
+        log: await q<{ id: string; day: string; pages: number; seconds: number; listened: number; percent: number; minutes: number }>(
+          `select id, to_char(day, 'YYYY-MM-DD') as day, counted_pages as pages, counted_seconds as seconds,
+             counted_listened_pages as listened, counted_percent as percent, counted_minutes as minutes
+           from public.reading_log($1, ${span})`,
+          [tz],
+        ),
+        entries: await q<{ id: string }>(
+          "select id from public.progress_events where user_id = auth.uid() and source not in ('goodreads', 'storygraph', 'hardcover')",
+        ),
+      }));
+      // Every entry the reader made, once, and none an import brought in.
+      expect(log.map((r) => r.id).sort(), tz).toEqual(entries.map((r) => r.id).sort());
+      const sums = new Map<string, { pages: number; seconds: number; listened: number; percent: number; minutes: number }>();
+      for (const row of log) {
+        const sum = sums.get(row.day) ?? { pages: 0, seconds: 0, listened: 0, percent: 0, minutes: 0 };
+        sum.pages += row.pages;
+        sum.seconds += row.seconds;
+        sum.listened += row.listened;
+        sum.percent += row.percent;
+        sum.minutes += row.minutes;
+        sums.set(row.day, sum);
+      }
+      expect(days.length).toBeGreaterThan(20);
+      for (const day of days) {
+        const sum = sums.get(day.day);
+        expect(sum, `${tz} ${day.day}`).toBeDefined();
+        expect(Math.abs(Math.round(sum!.pages) - day.pages), `${tz} ${day.day} pages`).toBeLessThanOrEqual(1);
+        expect(Math.abs(Math.round(sum!.seconds) - day.seconds), `${tz} ${day.day} seconds`).toBeLessThanOrEqual(1);
+        expect(Math.abs(Math.round(sum!.listened) - day.listened_pages), `${tz} ${day.day} listened pages`).toBeLessThanOrEqual(1);
+        expect(Math.abs(sum!.percent - Number(day.percent)), `${tz} ${day.day} percent`).toBeLessThanOrEqual(0.011);
+        expect(Math.abs(Math.round(sum!.minutes) - day.minutes), `${tz} ${day.day} minutes`).toBeLessThanOrEqual(1);
+      }
+      // A day with nothing counted has no row in reading_days, and its entries count nothing.
+      const counted = new Set(days.map((d) => d.day));
+      for (const [day, sum] of sums) {
+        if (!counted.has(day)) expect(sum.pages + sum.seconds + sum.listened + sum.percent + sum.minutes, `${tz} ${day}`).toBe(0);
+      }
+    }
+  });
+
+  it("keeps to the days asked for, newest first, with the page of the entry before", async () => {
+    const rows = await db.as(reader, (q) =>
+      q<{ id: string; day: string; user_book_id: string; page: number | null; previous_page: number | null; title: string }>(
+        "select id, to_char(day, 'YYYY-MM-DD') as day, user_book_id, page, previous_page, title from public.reading_log('UTC', '2026-01-05', '2026-01-20')",
+      ),
+    );
+    expect(rows.length).toBeGreaterThan(5);
+    expect(rows.every((r) => r.day >= "2026-01-05" && r.day <= "2026-01-20")).toBe(true);
+    expect(rows.map((r) => Number(r.id))).toEqual([...rows.map((r) => Number(r.id))].sort((a, b) => b - a));
+    expect(rows.every((r) => r.title.startsWith("Stats book 7-"))).toBe(true);
+  });
+
+  it("says the page an entry started from, and wears the reader's own cover", async () => {
+    const third = await db.createUser("stats-third@example.com");
+    const rows = await db.as(third, async (q) => {
+      const [{ id: bookId }] = await q<{ id: string }>("select public.upsert_book('History book', p_page_count => 200) as id");
+      const [{ id: entryId }] = await q<{ id: string }>(
+        "insert into public.user_books (book_id, format, cover_url) values ($1, 'physical', 'https://covers.openlibrary.org/b/id/1-L.jpg') returning id",
+        [bookId],
+      );
+      for (const [percent, page, at] of [[10, 20, "2026-03-01T10:00:00Z"], [25, 50, "2026-03-01T20:00:00Z"], [40, 80, "2026-03-02T09:00:00Z"]] as const) {
+        await q("insert into public.progress_events (user_book_id, format, percent, page, created_at) values ($1, 'physical', $2, $3, $4)", [entryId, percent, page, at]);
+      }
+      return q<{ page: number; previous_page: number | null; counted_pages: number; cover_url: string | null }>(
+        "select page, previous_page, counted_pages, cover_url from public.reading_log('UTC', '2026-03-01', '2026-03-02')",
+      );
+    });
+    expect(rows.map((r) => [r.page, r.previous_page, Math.round(r.counted_pages)])).toEqual([[80, 50, 30], [50, 20, 30], [20, null, 20]]);
+    expect(rows.every((r) => r.cover_url === "https://covers.openlibrary.org/b/id/1-L.jpg")).toBe(true);
+  });
+
+  it("only ever lists the signed-in reader's own entries, and not signed out", async () => {
+    const theirs = await db.as(other, (q) => q<{ title: string }>(`select title from public.reading_log('UTC', ${span})`));
+    expect(theirs.length).toBeGreaterThan(0);
+    expect(theirs.every((r) => r.title.startsWith("Stats book 11-"))).toBe(true);
+    await expect(db.as(null, (q) => q(`select * from public.reading_log('UTC', ${span})`))).rejects.toThrow();
+  });
+});

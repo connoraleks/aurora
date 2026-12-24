@@ -354,6 +354,8 @@ describe("no read-only function shows a hidden book", () => {
     p_club: [club],
     p_club_book: [clubBook],
     p_tz: ["UTC"],
+    p_from: ["2000-01-01"],
+    p_to: ["2100-01-01"],
     p_limit: [200],
     p_days: [60],
     p_year: [new Date().getUTCFullYear()],

@@ -189,7 +189,7 @@ struct MainTabView: View {
         }
         .onChange(of: links.pending, initial: true) { _, route in
             switch route {
-            case .stats, .goals:
+            case .stats, .goals, .history:
                 // HomeView pushes the page and clears the link.
                 selection = .home
             case .home:

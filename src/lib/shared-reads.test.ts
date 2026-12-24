@@ -127,6 +127,7 @@ const KNOWN_FUNCTIONS: Known[] = [
       "match_books",
       "people_signals",
       "reading_days",
+      "reading_log",
       "set_my_book_cover",
       "set_trade_collects",
       "start_import",

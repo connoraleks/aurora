@@ -62,6 +62,7 @@ final class LastPlaceTests: XCTestCase {
             PhoneBooksRoute(),
             NotificationsRoute(),
             ReadingRoute.stats, ReadingRoute.goals,
+            HistoryRoute(), HistoryRoute(day: "2026-12-21"),
             HomeRoute.notifications, HomeRoute.audibleSetup,
             SearchPlace.whatsNew, SearchPlace.audible,
             ClubRoute.club(clubId), ClubRoute.invite(clubId),

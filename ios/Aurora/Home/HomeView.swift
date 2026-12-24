@@ -114,6 +114,12 @@ struct HomeView: View {
                     // A widget tap (aurora://stats, aurora://goals): both are pages on Home.
                     path = NavigationPath([links.pending == .goals ? ReadingRoute.goals : .stats])
                     links.pending = nil
+                } else if case .history(let day) = links.pending {
+                    // Behind Stats, where its link is, so Back leads there.
+                    var pages = NavigationPath([ReadingRoute.stats])
+                    pages.append(HistoryRoute(day: day))
+                    path = pages
+                    links.pending = nil
                 } else if case .notification(let href) = links.pending {
                     links.pending = nil
                     if let destination = AppNotification.destination(forPath: href) {

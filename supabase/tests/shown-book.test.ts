@@ -201,6 +201,7 @@ describe("every function that touches a cover is accounted for", () => {
     "public.shown_book(quotes)": SHARED,
     "public.shown_book(top_books)": SHARED,
 
+    "public.reading_log(p_tz text, p_from date, p_to date)": ASKS,
     "public.sent_friend_notes(p_book uuid)": ASKS,
     "public.waiting_notes(p_book uuid)": ASKS,
 

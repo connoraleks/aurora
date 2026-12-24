@@ -574,6 +574,8 @@ export async function deleteProgressEventAction(formData: FormData) {
   await supabase.from("progress_events").delete().eq("id", eventId);
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
+  // The reading history lists the entry too, and is where it may have been deleted from.
+  revalidatePath("/stats/history");
 }
 
 const reviewSchema = z.object({

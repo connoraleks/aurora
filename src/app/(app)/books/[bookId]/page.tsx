@@ -503,7 +503,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               </Suspense>
             )}
 
-            {shelf && <ReadingLogRow events={events} bookId={book.id} summary={shelf.started_on ? `Started ${day(shelf.started_on, today)}` : null} />}
+            {shelf && <ReadingLogRow events={events} bookId={book.id} timeZone={timeZone} summary={shelf.started_on ? `Started ${day(shelf.started_on, today)}` : null} />}
           </MoreList>
         </div>
       </div>

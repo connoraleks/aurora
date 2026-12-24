@@ -12,6 +12,8 @@ final class DeepLinks {
         case stats
         /// Your goals (aurora://goals, the Reading goal widget): a page on Home, like stats.
         case goals
+        /// In-app only: your reading history, the page behind Stats, on a day (YYYY-MM-DD) or today.
+        case history(String?)
         /// An Aurora book id: Home opens it (the reader if the file is on this device).
         case book(UUID)
         /// Switch to Library (Home's getting-started steps, and the Year bookshelf widget's
