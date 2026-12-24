@@ -25,8 +25,8 @@ final class StackUseTests: XCTestCase {
         }
     }
 
-    /// Home is built at launch and stays behind every other screen. It used 700 to 736 KB before
-    /// its cards were boxed.
+    /// Home is built at launch and stays behind every other screen. It used 448 to 701 KB
+    /// before its cards were boxed, and 246 to 291 KB after.
     func testHomeFitsAPhonesStack() throws {
         let reader = try sampleReader()
         let layouts: [(name: String, size: CGSize, posture: FoldPosture)] = [
