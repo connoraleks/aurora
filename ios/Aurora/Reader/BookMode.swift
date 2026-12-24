@@ -284,12 +284,12 @@ struct BookCoverScreen: View {
                     // The side column has close and open; one of each, not two.
                     Label("Unfold to read", systemImage: "book")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.quietInk)
                         .accessibilityHidden(true)
                 } else if sittingText == nil {
                     Label("Unfold to read", systemImage: "book")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.quietInk)
                         .accessibilityHidden(true)
                     Spacer(minLength: 0)
                     Button("Read here", action: onReadHere)
@@ -304,6 +304,7 @@ struct BookCoverScreen: View {
                 }
             }
         }
+        .themedInk()
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, 18)
         .padding(.top, 14)

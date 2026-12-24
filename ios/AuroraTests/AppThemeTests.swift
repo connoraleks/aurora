@@ -75,20 +75,7 @@ final class AppThemeTests: XCTestCase {
         let before = (theme: store.savedTheme ?? PageTheme(), shown: store.theme != nil)
         defer { store.update(theme: before.theme, appWide: before.shown) }
 
-        let colors = [("#4f787c", "#e8b86b"), ("#f5e6c8", "#f7d9e3"), ("#14213d", "#3d0c11")]
-        var themes: [PageTheme] = []
-        for (backdrop, accent) in colors {
-            for cards in PageCards.allCases {
-                let cardColors = cards == .custom ? ["#6b4a7a", backdrop, accent] : [nil]
-                for cardColor in cardColors {
-                    themes.append(PageTheme(backdrop: .custom, accent: .custom, accentColor: accent, backdropColor: backdrop, cards: cards, cardColor: cardColor))
-                    // The same cards on the app's own page.
-                    if cards != .match { themes.append(PageTheme(accent: .custom, accentColor: accent, cards: cards, cardColor: cardColor)) }
-                }
-            }
-        }
-
-        for theme in themes {
+        for theme in Self.colorfulThemes {
             store.update(theme: theme, appWide: true)
             for (mode, scheme) in [(AppTheme.Mode.night, ColorScheme.dark), (.paper, .light)] {
                 let pages = AppTheme.pageStops(theme).map { AppTheme.washColors($0, mode) } ?? [AppTheme.ownPlain(mode).bg]
@@ -110,6 +97,64 @@ final class AppThemeTests: XCTestCase {
                 }
             }
         }
+    }
+
+    /// A middling, a pale and a dark color with every kind of card, on a page of that color
+    /// and on the app's own.
+    private static var colorfulThemes: [PageTheme] {
+        let colors = [("#4f787c", "#e8b86b"), ("#f5e6c8", "#f7d9e3"), ("#14213d", "#3d0c11")]
+        var themes: [PageTheme] = []
+        for (backdrop, accent) in colors {
+            for cards in PageCards.allCases {
+                let cardColors = cards == .custom ? ["#6b4a7a", backdrop, accent] : [nil]
+                for cardColor in cardColors {
+                    themes.append(PageTheme(backdrop: .custom, accent: .custom, accentColor: accent, backdropColor: backdrop, cards: cards, cardColor: cardColor))
+                    // The same cards on the app's own page.
+                    if cards != .match { themes.append(PageTheme(accent: .custom, accentColor: accent, cards: cards, cardColor: cardColor)) }
+                }
+            }
+        }
+        return themes
+    }
+
+    /// The readers' controls over each paper: words and small icons at 4.5:1 or better, and the
+    /// accent (the scrubber, an icon that's on) at 3:1. On the glass tinted with your color,
+    /// which lets a tenth of the page through, on that color solid (before iOS 26), and straight
+    /// on the page, where the Duo's column puts its title and page numbers.
+    @MainActor
+    func testReaderControlsReadOnEveryPaper() throws {
+        let store = AppThemeStore.shared
+        let before = (theme: store.savedTheme ?? PageTheme(), shown: store.theme != nil)
+        defer { store.update(theme: before.theme, appWide: before.shown) }
+
+        let papers: [(name: String, paper: String, scheme: ColorScheme)] = [("Paper", "#ffffff", .light), ("Sepia", "#faf4e8", .light), ("Night", "#000000", .dark)]
+        var tinted = 0
+        for theme in Self.colorfulThemes {
+            store.update(theme: theme, appWide: true)
+            // Plain cards on the app's own page have no color to tint with.
+            XCTAssertEqual(store.barTint == nil, !store.washesApp)
+            for (name, paper, scheme) in papers {
+                var surfaces = [("page", paper)]
+                if let tint = store.barTint {
+                    let solid = Self.over(paper, tint, scheme)
+                    surfaces += [("solid", solid), ("glass", AppTheme.mix(paper, solid, 0.9))]
+                    tinted += 1
+                }
+                for (place, surface) in surfaces {
+                    let what = "on the \(place) \(surface), \(name), \(theme.cards) cards, \(theme.backdropColor ?? "own page")"
+                    for (tone, color) in [("ink", Theme.ink), ("second line", Theme.secondaryText), ("faint", Theme.inkFaint)] {
+                        XCTAssertGreaterThanOrEqual(AppTheme.contrast(Self.over(surface, color, scheme), surface), 4.5, "\(tone) \(what)")
+                    }
+                    let accent = try XCTUnwrap(store.accent)
+                    XCTAssertGreaterThanOrEqual(AppTheme.contrast(Self.over(surface, accent, scheme), surface), 3, "accent \(what)")
+                }
+            }
+        }
+        XCTAssertGreaterThan(tinted, 0)
+
+        // Without a theme the glass stays clear.
+        store.update(theme: PageTheme(), appWide: true)
+        XCTAssertNil(store.barTint)
     }
 
     /// `color` as drawn over `under` in Night or Paper.

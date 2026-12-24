@@ -21,6 +21,7 @@ struct ComicContentsSheet: View {
                 case .bookmarks: bookmarks
                 }
             }
+            .themedForm()
             .navigationTitle(model.title)
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .top) {
@@ -30,7 +31,7 @@ struct ComicContentsSheet: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
-                .background(.bar)
+                .themedBar()
             }
             .sheetCloseToolbarItem(placement: .confirmationAction)
         }
@@ -89,6 +90,7 @@ struct ComicContentsSheet: View {
                 systemImage: "bookmark",
                 description: Text("Tap the bookmark button while reading to mark a page.")
             )
+            .themedInk()
         } else {
             List {
                 ForEach(model.bookmarks, id: \.self) { page in
@@ -104,12 +106,14 @@ struct ComicContentsSheet: View {
                             if model.isShowing(page) {
                                 Text("You're here")
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.quietInk)
                             }
                         }
+                        .themedInk()
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .themedRows()
                     .swipeActions {
                         Button("Remove", role: .destructive) { model.removeBookmark(page) }
                     }

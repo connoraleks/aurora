@@ -261,6 +261,7 @@ struct LibraryOptionsSheet: View {
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { top = $0 }
             .scrollBounceBehavior(.basedOnSize)
+            .themedSheet()
             .navigationTitle(filter == nil ? "View" : "Filter and view")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(placement: .confirmationAction)

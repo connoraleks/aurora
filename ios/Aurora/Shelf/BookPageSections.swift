@@ -162,7 +162,7 @@ struct BookPageHero: View {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Theme.ink)
                         .frame(width: 28, height: 28)
-                        .background(Circle().fill(.ultraThinMaterial))
+                        .background(Circle().fill(Theme.frost))
                         .overlay(Circle().stroke(Theme.lineStrong))
                         .padding(6)
                 }

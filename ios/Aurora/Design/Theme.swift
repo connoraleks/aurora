@@ -40,6 +40,17 @@ enum Theme {
         guard store.fillsForms else { return .secondary }
         return store.washesApp ? Washed.inkMuted : baseInkMuted
     }
+    /// The same where the system's gray has to stay exactly as it is without a theme, as on the
+    /// reader's glass. Name it on every Text: `themedInk()` can't reach a Text's `.secondary`,
+    /// which SwiftUI draws as the first tone at half strength.
+    static var quietInk: AnyShapeStyle {
+        AppThemeStore.shared.fillsForms ? AnyShapeStyle(secondaryText) : AnyShapeStyle(.secondary)
+    }
+    /// Behind a small button on a cover, or a bar the page scrolls under: frosted glass, or your
+    /// theme's color, which the gray frosting would hide.
+    static var frost: AnyShapeStyle {
+        AppThemeStore.shared.barTint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.ultraThinMaterial)
+    }
     /// A text field's hint on your theme's color or a friend's; nil keeps the system's own.
     static var hintText: Color? {
         let store = AppThemeStore.shared
@@ -101,7 +112,7 @@ enum Theme {
     /// Paper starts in a deeper gold (3:1 on the page, so the first sliver of a progress bar
     /// shows); `--aurora` on the website.
     static let brandAuroraColors = [dynamic(light: .hex(0xB9781F), dark: .hex(0xE8A44A)), Color(UIColor.hex(0xD9645A)), Color(UIColor.hex(0x7B5EA7))]
-    /// The brand gradient, for the "Book Worms" mark and the reader; never themed.
+    /// The brand gradient, for the "Book Worms" mark; never themed.
     static let brandAurora = LinearGradient(colors: brandAuroraColors, startPoint: .leading, endPoint: .trailing)
 
     /// Progress and rings: the brand gradient, or one accent when your theme reaches the app
@@ -118,8 +129,8 @@ enum Theme {
     /// Follows the reader's text size like the body text around it. It grows up to
     /// `displayMaxScale` times; past that (accessibility sizes) it tracks the body text,
     /// staying `displayOverBody` times bigger, so a title is never smaller than the line under it.
-    /// With your theme across the app, headings use its heading font (the wordmark, cover
-    /// art and the reader keep the serif).
+    /// With your theme across the app, headings use its heading font (the wordmark and
+    /// cover art keep the serif).
     static func display(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
         display(size, weight: weight, design: AppThemeStore.shared.headingDesign)
     }
@@ -389,7 +400,7 @@ extension View {
                 bar()
                     .readableColumn()
                     .padding(.top, 10)
-                    .background(.ultraThinMaterial)
+                    .background(Theme.frost)
             }
         }
     }

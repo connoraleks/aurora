@@ -63,6 +63,7 @@ struct ComicSettingsSheet: View {
                     }
                 }
             }
+            .themedForm()
             .navigationTitle("Comic settings")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(placement: .confirmationAction)

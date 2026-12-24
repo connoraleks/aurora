@@ -82,6 +82,7 @@ struct ReaderSettingsSheet: View {
                     }
                 }
             }
+            .themedForm()
             .navigationTitle("Reading")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(placement: .confirmationAction)
@@ -126,7 +127,8 @@ private struct AppearanceSwatches: View {
                         .overlay(Circle().strokeBorder(Theme.accent, lineWidth: selected ? 2.5 : 0).padding(-4))
                         Text(option.label)
                             .font(.caption.weight(selected ? .semibold : .regular))
-                            .foregroundStyle(selected ? .primary : .secondary)
+                            .foregroundStyle(selected ? AnyShapeStyle(.primary) : Theme.quietInk)
+                            .themedInk()
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
@@ -159,9 +161,10 @@ private struct LabeledSlider: View {
             HStack {
                 Label(label, systemImage: icon)
                 Spacer()
-                Text(format(value)).monospacedDigit().foregroundStyle(.secondary)
+                Text(format(value)).monospacedDigit().foregroundStyle(Theme.quietInk)
             }
             .font(.subheadline)
+            .themedInk()
             Slider(value: $value, in: range, step: step) { Text(label) }
         }
         .accessibilityElement(children: .combine)

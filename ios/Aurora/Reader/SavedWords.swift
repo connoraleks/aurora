@@ -81,6 +81,7 @@ struct WordSheet: View {
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .themedForm()
             .sheetCloseToolbarItem(placement: .confirmationAction)
             .sheet(isPresented: $showsDictionary) {
                 DictionaryView(term: picked.word).ignoresSafeArea()
@@ -95,10 +96,9 @@ struct WordSheet: View {
 struct SavedWordRow: View {
     let word: Annotation
     var showsBook = false
-    @Environment(\.readerLook) private var readerLook
 
-    /// From Stats it sits on your theme's color; in the reader the grays stay.
-    private var themed: Bool { !readerLook && AppThemeStore.shared.fillsForms }
+    /// It sits on your theme's color, from Stats and in the reader.
+    private var themed: Bool { AppThemeStore.shared.fillsForms }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -106,12 +106,12 @@ struct SavedWordRow: View {
                 Text(word.excerpt).font(.headline).foregroundStyle(.primary)
                 Spacer()
                 Text(word.createdAt, format: .dateTime.month(.abbreviated).day())
-                    .font(.caption).foregroundStyle(themed ? AnyShapeStyle(Theme.secondaryText) : AnyShapeStyle(.secondary))
+                    .font(.caption).foregroundStyle(Theme.quietInk)
             }
             if let context = word.context, !context.isEmpty {
                 sentenceText(context, word: word.excerpt)
                     .font(.callout)
-                    .foregroundStyle(themed ? AnyShapeStyle(Theme.secondaryText) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(Theme.quietInk)
                     .lineLimit(3)
             }
             let source = [showsBook ? word.bookTitle : nil, word.chapterTitle].compactMap { $0 }.joined(separator: " · ")
