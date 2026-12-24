@@ -192,22 +192,24 @@ struct MainTabView: View {
                 // HomeView pushes the stats page and clears the link.
                 selection = .home
             case .home:
-                selection = .home
+                showFirstScreen(.home)
                 links.pending = nil
             case .shelf:
-                selection = .shelf
+                showFirstScreen(.shelf)
                 links.pending = nil
             case .discover, .importBooks, .importFile, .libraryTag:
                 // ShelfView switches to Discover, opens the sheet or narrows to the tag, and clears the link.
                 selection = .shelf
             case .clubs:
                 showSocial(.clubs)
+                showFirstScreen(.social)
                 links.pending = nil
             case .friends:
                 showSocial(.friends)
+                showFirstScreen(.social)
                 links.pending = nil
             case .you:
-                selection = .you
+                showFirstScreen(.you)
                 links.pending = nil
             case .search, .findBook, .author:
                 // SearchView puts the words in its box, gets ready to find a book or opens the
@@ -227,6 +229,7 @@ struct MainTabView: View {
                 let destination = AppNotification.destination(forPath: path)
                 if destination == .friends {
                     showSocial(.friends)
+                    showFirstScreen(.social)
                     links.pending = nil
                 } else if destination == .league {
                     links.pending = .league
@@ -234,6 +237,7 @@ struct MainTabView: View {
                     links.pending = .cheers
                 } else if destination == .clubs {
                     showSocial(.clubs)
+                    showFirstScreen(.social)
                     links.pending = nil
                 } else if case .some(.club(let route)) = destination {
                     // Club screens open under the Social tab.
@@ -444,6 +448,13 @@ struct MainTabView: View {
     /// comes forward, or, already showing, goes back and to its top as from the tab bar.
     private func open(_ tab: Tab) {
         if selection == tab { reselect.reselect(tab) } else { selection = tab }
+    }
+
+    /// A link to a tab itself (a widget's "Library", one of Home's steps): the tab comes forward
+    /// on its first screen, whatever page was left open on it, as a tap on the tab would.
+    private func showFirstScreen(_ tab: Tab) {
+        selection = tab
+        reselect.reselect(tab)
     }
 
     /// Opens the Social tab on one of its halves.
