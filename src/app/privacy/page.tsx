@@ -144,9 +144,9 @@ export default function PrivacyPage() {
         website, the browser and its version). Never your name, email, username, books, clubs or anything you type,
         and no code that stands in for your account: we can&rsquo;t tell whose report it is. Even the error&rsquo;s own
         message is left out unless it is one we know, because it could quote a title. We ask Sentry not to keep the
-        IP address a report comes from, or to work out a place from it. The website saves nothing in your browser for this; the iPhone app keeps a
-        report on your phone until it is sent. Sentry deletes reports after 90 days at most. The switch for usage
-        stats turns these off too, and until you sign in they are on. When something breaks on our server
+        IP address a report comes from, or to work out a place from it. The website saves nothing in your
+        browser for this; the iPhone app keeps a report on your phone until it is sent. Sentry deletes reports after
+        90 days at most. The switch for usage stats turns these off too, and until you sign in they are on. When something breaks on our server
         while it answers the app, that is reported in the same way: which part broke, not who asked.
       </Section>
 
