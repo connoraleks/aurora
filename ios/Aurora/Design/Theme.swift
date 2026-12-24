@@ -45,6 +45,11 @@ enum Theme {
         let store = AppThemeStore.shared
         return store.fillsForms || store.onWash ? inkFaint : nil
     }
+    /// The same for the system's search box, which UIKit draws (searchHint, in ThemedForm.swift).
+    static var searchHint: UIColor? {
+        let store = AppThemeStore.shared
+        return store.fillsForms || store.onWash ? Washed.searchHint : nil
+    }
     /// Primary actions: cream pills with dark text at night, ink pills on paper.
     /// With your theme across the app (AppThemeStore) the pills, the accent and its soft tint
     /// take your theme's color instead; the `base` values are the app's own look.
@@ -61,6 +66,13 @@ enum Theme {
     static var success: Color { AppThemeStore.shared.onWash ? Washed.success : baseSuccess }
     static var successSoft: Color { AppThemeStore.shared.onWash ? Washed.successSoft : baseSuccess.opacity(0.14) }
     static var danger: Color { AppThemeStore.shared.onWash ? Washed.danger : baseDanger }
+    /// Red buttons on your theme's color or a friend's (DestructiveButton); nil keeps the system's red.
+    static var dangerText: Color? {
+        let store = AppThemeStore.shared
+        return store.fillsForms || store.onWash ? danger : nil
+    }
+    /// Words on a fill of `danger`, which is pale at night on a theme's color.
+    static var dangerInk: Color { AppThemeStore.shared.onWash ? Washed.dangerInk : .white }
     static let baseSuccess = Color(UI.success)
     static let baseDanger = dynamic(light: .hex(0xB42318), dark: .hex(0xF28B7D))
 
@@ -71,9 +83,12 @@ enum Theme {
         static let fieldEdge = dynamic(light: .hex(0x211D18, 0.70), dark: .hex(0xFFFFFF, 0.56))
         static let inkMuted = dynamic(light: .hex(0x453D35), dark: .hex(0xF4EFE4, 0.84))
         static let inkFaint = dynamic(light: .hex(0x514940), dark: .hex(0xF4EFE4, 0.76))
+        /// `inkFaint` for UIKit: a SwiftUI Color made into a UIColor loses its Night and Paper.
+        static let searchHint = dynamicColor(light: .hex(0x514940), dark: .hex(0xF4EFE4, 0.76))
         static let success = dynamic(light: .hex(0x205336), dark: .hex(0x99DAB3))
         static let successSoft = dynamic(light: .hex(0x205336, 0.10), dark: .hex(0x263E30, 0.5))
         static let danger = dynamic(light: .hex(0x901C13), dark: .hex(0xF8C1B9))
+        static let dangerInk = dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
     }
 
     /// Ambient glow colours behind every screen.

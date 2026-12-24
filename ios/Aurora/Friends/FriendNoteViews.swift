@@ -1076,7 +1076,7 @@ struct BuddyScheduleSheet: View {
                     }
                     if read.startsOn != nil || read.endsOn != nil || !read.weeks.isEmpty {
                         Section {
-                            Button("Clear the schedule", role: .destructive) { confirmClear = true }
+                            DestructiveButton("Clear the schedule") { confirmClear = true }
                         }
                     }
                 }

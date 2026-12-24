@@ -147,13 +147,9 @@ enum PageFont: String, CaseIterable, Identifiable, Codable {
         }
     }
 
+    /// A heading in this font. Like the app's own headings, it grows with the text size.
     func font(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        switch self {
-        case .serif: Theme.display(size, weight: weight, design: .serif)
-        case .sans: .system(size: size, weight: weight, design: .default)
-        case .rounded: .system(size: size, weight: weight, design: .rounded)
-        case .mono: .system(size: size, weight: weight, design: .monospaced)
-        }
+        Theme.display(size, weight: weight, design: design)
     }
 }
 

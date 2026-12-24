@@ -50,6 +50,12 @@ enum ShowcaseDriver {
         // Settings, from the You tab (`showcase-you`).
         case "settings":
             return [.wait(2), .tap("Settings"), .wait(2)]
+        // The bottom of Settings: Sign out and Delete account.
+        case "settings-end":
+            return [.wait(2), .tap("Settings"), .wait(2), .scroll(9000, 0.8), .wait(1), .scroll(3000, 0.4), .wait(1)]
+        // Customize your page > Theme, from the You tab.
+        case "you-theme":
+            return [.wait(3), .tap("Customize your page"), .wait(2.5), .tap("Theme…"), .wait(2)]
         case "log":
             return [.wait(2.2), .tap("Log"), .wait(1.3), .tap("Page"), .wait(0.8),
                     .tap("Add 10 pages"), .wait(0.7), .tap("Add 10 pages"), .wait(1), .tap("Save"), .wait(3)]

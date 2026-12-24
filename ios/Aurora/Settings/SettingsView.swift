@@ -169,7 +169,7 @@ struct SettingsView: View {
                     }
                     .disabled(isUploadingPhoto)
                     if profile?.avatarUrl != nil {
-                        Button("Remove photo", role: .destructive) { removePhoto() }
+                        DestructiveButton("Remove photo") { removePhoto() }
                             .disabled(isUploadingPhoto)
                     }
                 }
@@ -390,7 +390,7 @@ struct SettingsView: View {
                     .confirmationDialog("Sign out of Book Worms?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                         Button("Sign out", role: .destructive) { Task { await auth.signOut() } }
                     }
-                Button("Delete account…", role: .destructive) { showsDelete = true }
+                DestructiveButton("Delete account…") { showsDelete = true }
             }
         }
     }
@@ -899,7 +899,7 @@ struct DeleteAccountSheet: View {
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
                 Section {
-                    Button(isDeleting ? "Deleting…" : "Delete my account", role: .destructive) { delete() }
+                    DestructiveButton(isDeleting ? "Deleting…" : "Delete my account") { delete() }
                         .disabled(!confirmed || isDeleting)
                 }
             }

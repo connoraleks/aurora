@@ -1318,7 +1318,7 @@ struct ReviewSheet: View {
                 }
                 if hasSaved {
                     Section {
-                        Button("Remove rating and review", role: .destructive) { confirmClear = true }
+                        DestructiveButton("Remove rating and review") { confirmClear = true }
                             .disabled(isSaving)
                     }
                 }

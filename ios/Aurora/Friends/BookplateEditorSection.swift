@@ -148,7 +148,7 @@ struct BookplateEditorSection: View {
                 .font(.footnote).foregroundStyle(Theme.inkMuted)
         }
 
-        Button(remove, role: .destructive) { plate = nil }
+        DestructiveButton(remove) { plate = nil }
     }
 
     private var initials: Binding<String> {

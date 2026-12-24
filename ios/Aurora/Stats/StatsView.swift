@@ -345,7 +345,7 @@ struct GoalEditor: View {
                 }
                 if current != nil {
                     Section {
-                        Button("Remove goal", role: .destructive) { save(nil) }
+                        DestructiveButton("Remove goal") { save(nil) }
                     }
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }

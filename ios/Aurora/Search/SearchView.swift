@@ -103,6 +103,7 @@ struct SearchView: View {
             // Duo, where the tab bar is hidden) and only a magnifier on iPad.
             .searchable(text: $query, isPresented: $typing, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: "Books, authors, comics, people")
+            .searchHint("Books, authors, comics, people", typed: query)
             .autocorrectionDisabled()
             .onSubmit(of: .search) { remember() }
             .task { await loadOnce() }

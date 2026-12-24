@@ -119,9 +119,9 @@ struct ClubSettingsView: View {
 
                     Section {
                         if ClubPermissions.canLeave(myRole) {
-                            Button("Leave \(club.name)…", role: .destructive) { confirmLeave = true }
+                            DestructiveButton("Leave \(club.name)…") { confirmLeave = true }
                         } else {
-                            Button("Delete \(club.name)…", role: .destructive) { showsDelete = true }
+                            DestructiveButton("Delete \(club.name)…") { showsDelete = true }
                         }
                     } footer: {
                         Text(ClubPermissions.canLeave(myRole)

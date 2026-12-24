@@ -38,6 +38,12 @@ enum LayoutHarness {
         return args[i + 1]
     }
 
+    /// `-customizeScroll 1200`: the step scrolled down that many points.
+    static let customizeScroll: Double? = {
+        let args = ProcessInfo.processInfo.arguments
+        return args.firstIndex(of: "-customizeScroll").flatMap { $0 + 1 < args.count ? Double(args[$0 + 1]) : nil }
+    }()
+
     /// `-customizeThemeBook`: the Theme step scrolled down to its theme book.
     static let atThemeBook = ProcessInfo.processInfo.arguments.contains("-customizeThemeBook")
 
@@ -161,6 +167,11 @@ struct LayoutHarnessView: View {
                     Showcase.applyAppTheme()
                     try? await Task.sleep(for: .milliseconds(600))
                     showsAccount = true
+                    if let points = LayoutHarness.customizeScroll {
+                        // In steps: a form only knows its full height once its rows have been on screen.
+                        let steps = Int((points / 500).rounded(.up))
+                        await ShowcaseDriver.run([.wait(2.5)] + (0 ..< steps).flatMap { _ in [ShowcaseDriver.Step.scroll(points / Double(steps), 0.15), .wait(0.25)] })
+                    }
                 }
                 .sheet(isPresented: $showsAccount) {
                     if LayoutHarness.atThemeBook {

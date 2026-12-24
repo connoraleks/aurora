@@ -93,7 +93,8 @@ final class AppThemeTests: XCTestCase {
             for (mode, scheme) in [(AppTheme.Mode.night, ColorScheme.dark), (.paper, .light)] {
                 let pages = AppTheme.pageStops(theme).map { AppTheme.washColors($0, mode) } ?? [AppTheme.ownPlain(mode).bg]
                 let cards = AppTheme.cardFill(theme, mode).map { [$0] } ?? pages.map { Self.over($0, Theme.baseSurface, scheme) }
-                let tones = [("muted", Theme.inkMuted), ("faint", Theme.inkFaint), ("form", Theme.secondaryText), ("hint", Theme.hintText ?? .clear)]
+                let tones = [("muted", Theme.inkMuted), ("faint", Theme.inkFaint), ("form", Theme.secondaryText), ("hint", Theme.hintText ?? .clear),
+                             ("red", Theme.danger), ("red button", Theme.dangerText ?? .clear)]
                 for (name, tone) in tones {
                     for (place, surfaces) in [("page", pages), ("card", cards)] {
                         for surface in surfaces {
@@ -101,6 +102,11 @@ final class AppThemeTests: XCTestCase {
                             XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(name) text on the \(place) \(surface), \(theme.cards) cards, \(theme.backdropColor ?? "own page"), \(mode)")
                         }
                     }
+                }
+                // "Remove" on its red fill, behind a book you swipe in the Library.
+                let fill = Self.over("#000000", Theme.danger, scheme)
+                if store.onWash {
+                    XCTAssertGreaterThanOrEqual(AppTheme.contrast(Self.over(fill, Theme.dangerInk, scheme), fill), 4.5, "words on red, \(mode)")
                 }
             }
         }
