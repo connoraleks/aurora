@@ -7,6 +7,7 @@ struct MainTabView: View {
     @State private var shelf: ShelfModel
     @State private var notifications: NotificationsModel
     private var push = PushRegistration.shared
+    private var quickActions = QuickActions.shared
     @State private var selection: Tab = .home
     /// Which half of Social shows. It opens on Friends; links and notifications can pick Clubs.
     @State private var socialSection: SocialSection = .friends
@@ -123,6 +124,12 @@ struct MainTabView: View {
             push.openedPath = nil
             links.pending = .notification(path)
         }
+        // A shortcut from the app's icon (hold it on the Home Screen).
+        .onChange(of: quickActions.pending, initial: true) { _, action in
+            guard let action else { return }
+            quickActions.pending = nil
+            links.pending = action.route
+        }
         .environment(\.auroraAPI, api)
         // New achievements are stamped on screen when the app opens or comes back.
         .achievementUnlocks(api: api, trigger: shelf.version)
@@ -191,8 +198,8 @@ struct MainTabView: View {
             case .join, .club:
                 // ClubsView opens the join sheet or pushes the club screen, and clears the link.
                 showSocial(.clubs)
-            case .book:
-                // HomeView opens the book and clears the link.
+            case .book, .logProgress, .continueReading, .startTimer:
+                // HomeView opens the book (or its log form, or starts its timer) and clears the link.
                 selection = .home
             case .notification(let path):
                 let destination = AppNotification.destination(forPath: path)
