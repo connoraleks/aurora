@@ -491,7 +491,7 @@ struct ClubGoalEditor: View {
 }
 
 /// bookworms.live/goal (the App Store event's link): your club's goal when you're in one club,
-/// a list when you're in several, and a way to start or join one when you're in none.
+/// a list when you're in several, and when you're in none, your own goal beside starting or joining a club.
 struct ClubGoalsView: View {
     let api: AuroraAPI
     /// Back to the Clubs list, where you start or join a club.
@@ -508,26 +508,22 @@ struct ClubGoalsView: View {
                     ClubGoalView(api: api, clubId: only.id, embedded: true)
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
-                        Overline("Club goal")
-                        Text("Read \(String(year)) together").font(Theme.display(30)).foregroundStyle(Theme.ink)
-                        Text(clubs.isEmpty
-                            ? "A club picks a number of books or pages for \(String(year)), and everyone's reading adds to it, whatever the format."
-                            : "Pick a club to see its goal.")
-                            .foregroundStyle(Theme.inkMuted)
+                        Overline(clubs.isEmpty ? "Reading goal" : "Club goal")
+                        Text(clubs.isEmpty ? "How much will you read in \(String(year))?" : "Read \(String(year)) together")
+                            .font(Theme.display(30)).foregroundStyle(Theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
+                        if !clubs.isEmpty {
+                            Text("Pick a club to see its goal.").foregroundStyle(Theme.inkMuted)
+                        }
                     }
                     .padding(.top, 4)
                     if clubs.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Start a club with your reading friends, or join one with an invite link. Then set the goal from the club page.")
-                                .font(.subheadline)
-                                .foregroundStyle(Theme.inkMuted)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Button("Start or join a club") { dismiss() }
-                                .buttonStyle(.pill)
+                        choice("Your goal", "Pick a number of books, pages or hours. Every format counts.") {
+                            NavigationLink("Set my goal", value: ReadingRoute.goals).buttonStyle(.pill)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .glassPanel()
+                        choice("A club goal", "What members read adds up to one number. Start a club or join one, then set it from the club page.") {
+                            Button("Start or join a club") { dismiss() }.buttonStyle(.pillSecondary)
+                        }
                     } else {
                         ForEach(clubs) { club in
                             NavigationLink(value: ClubRoute.goal(club.id)) { ClubGoalSummary(club: club).glassPanel() }
@@ -543,12 +539,26 @@ struct ClubGoalsView: View {
         }
         .ambientBackground()
         .scrollContentBackground(.hidden)
-        .navigationTitle("Club goal")
+        .navigationTitle(loaded && clubs.isEmpty ? "Reading goal" : "Club goal")
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
         .usageScreen("Club goal")
         .task { await load() }
         .refreshable { await load() }
+    }
+
+    /// One way to set a goal, for a reader who is in no club yet.
+    private func choice(_ title: String, _ detail: String, @ViewBuilder action: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(Theme.display(20)).foregroundStyle(Theme.ink)
+            Text(detail)
+                .font(.subheadline)
+                .foregroundStyle(Theme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            action()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
     }
 
     private var year: Int {
