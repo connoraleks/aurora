@@ -49,6 +49,10 @@ Previews: [settings](widgets/bookshelf-settings-large-phone.jpg), [shelves](widg
 - The Cover widget's panel on My theme is the same main color, painted by the same `ShelfWall.painted`, so the
   two match side by side ([previews](widgets/cover-my-theme.jpg)). Its words are always cream, so a light
   main color is deepened there until they read, and only then do the two differ.
+- iOS lays a soft light over a widget's background on the Home Screen and not over what's drawn in front of it
+  (about 12% white at the top of the tile, 5% at the foot; measured on an iPhone Duo). So the Cover's wall is drawn in
+  `CoverWidgetBackground`, not behind the words, and wall contrast is checked with that light on
+  (`ShelfWall.sheen`). The preview script doesn't draw it: compare colors on a real Home Screen.
 - The heading's ink follows the background. A new plain color goes in `ShelfWall.all`, whose contrast is tested.
 - The app writes every shelf into the snapshot (`shelves`, up to 72 books each, over one shared list,
   `shelfBooks`), so picking another one in Edit Widget works without opening the app.

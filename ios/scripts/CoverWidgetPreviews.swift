@@ -28,7 +28,7 @@ struct CoverTile: View {
 
     var body: some View {
         ZStack {
-            CoverArtBackground(book: entry.book)
+            CoverWidgetBackground(entry: entry, size: family)
             CoverWidgetView(entry: entry, size: family)
                 .environment(\.widgetPalette, entry.palette)
         }

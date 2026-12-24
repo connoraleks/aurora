@@ -10,9 +10,7 @@ import WidgetKit
 struct CoverWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "Cover", intent: CoverIntent.self, provider: CoverProvider()) { entry in
-            CoverWidgetView(entry: entry)
-                .environment(\.widgetPalette, entry.palette)
-                .containerBackground(for: .widget) { CoverArtBackground(book: entry.book) }
+            CoverWidgetTile(entry: entry)
         }
         .configurationDisplayName("Cover")
         .description("Your book's cover art, the chapter you're in, and a + to log without opening the app.")
@@ -27,6 +25,35 @@ struct CoverWidget: Widget {
         if #available(iOS 27.0, *) { families.append(.systemExtraLargePortrait) }
         #endif
         return families
+    }
+}
+
+/// The words over their background, on the Home Screen.
+private struct CoverWidgetTile: View {
+    let entry: SnapshotEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        CoverWidgetView(entry: entry)
+            .environment(\.widgetPalette, entry.palette)
+            .containerBackground(for: .widget) { CoverWidgetBackground(entry: entry, size: family) }
+    }
+}
+
+/// The art and, on My theme, the painted wall under the words. The wall belongs here and not
+/// behind the words themselves: iOS lights a widget's background (`ShelfWall.sheen`) and not what's
+/// in front of it, so a wall drawn with the words comes out darker than the Bookshelf's.
+struct CoverWidgetBackground: View {
+    let entry: SnapshotEntry
+    let size: WidgetFamily
+
+    var body: some View {
+        ZStack {
+            CoverArtBackground(book: entry.book)
+            CoverWidgetView(entry: entry, size: size, drawsWall: true)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
     }
 }
 
@@ -77,28 +104,38 @@ struct CoverWidgetView: View {
     let entry: SnapshotEntry
     /// Set to draw a size outside a widget (the preview renderer); nil follows the widget.
     var size: WidgetFamily?
+    /// Draws only the painted wall, and the words not at all: they're laid out to find where it goes.
+    var drawsWall = false
     @Environment(\.widgetFamily) private var widgetFamily
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
     @Environment(\.widgetPalette) private var palette
 
     private var family: WidgetFamily { size ?? widgetFamily }
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if drawsWall {
+            tile
+        } else {
+            tile
+                .foregroundStyle(ink)
+                // Only Continue opens the book; a tap anywhere else opens the app at Home (Connor, 2026-12-14).
+                .widgetURL(AuroraLink.home)
+        }
+    }
+
+    private var tile: some View {
         GeometryReader { geo in
             Group {
                 if let book = entry.book {
                     content(book, in: geo.size)
-                } else {
+                } else if !drawsWall {
                     SetupNote(text: entry.isSetUp ? "Nothing on the go. Start a book in Book Worms." : "Open Book Worms to see your book here.")
                         .padding(16)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
         }
-        .foregroundStyle(ink)
         .multilineTextAlignment(.leading)
-        // Only Continue opens the book; a tap anywhere else opens the app at Home (Connor, 2026-12-14).
-        .widgetURL(AuroraLink.home)
     }
 
     @ViewBuilder private func content(_ book: WidgetSnapshot.Book, in size: CGSize) -> some View {
@@ -122,27 +159,20 @@ struct CoverWidgetView: View {
     /// art, blurred ahead of time (a SwiftUI blur in a widget comes out blocky), lined up exactly
     /// with the art behind.
     ///
-    /// On My theme the panel is your theme's main color, painted exactly as the Bookshelf widget
-    /// paints its wall with it, so the two match side by side. None of the art shows through once
-    /// the words start: it all fades out in the space above them (`fade`).
-    private func panel(_ book: WidgetSnapshot.Book, tile: CGSize, fade: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
-        content()
+    /// On My theme the panel is your theme's main color, painted as the Bookshelf widget paints its
+    /// wall with it, so the two match side by side. That wall is in the widget's background
+    /// (`CoverWidgetBackground`), and the words here have nothing of their own behind them.
+    @ViewBuilder private func panel(_ book: WidgetSnapshot.Book, tile: CGSize, fade: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
+        let words = content()
             .environment(\.widgetPalette, panelPalette)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                if let wall {
-                    ZStack {
-                        // Blurred art under the start of the fade, so the picture melts into the
-                        // color. In shades of the color itself: a neon cover's own would glow
-                        // through, and plain grey leaves a pale haze.
-                        Color.clear
-                            .overlay(alignment: .bottom) { frosted(book, tile: tile).saturation(0).colorMultiply(Color(hex: wall.top) ?? .white) }
-                            .clipped()
-                            .mask(fadeIn(over: fade * 0.6))
-                        LinearGradient(colors: [Color(hex: wall.top) ?? .clear, Color(hex: wall.bottom) ?? .clear], startPoint: .top, endPoint: .bottom)
-                            .mask(fadeIn(over: fade))
-                    }
-                } else {
+        if drawsWall {
+            words.hidden().background {
+                if let wall { painted(wall, book: book, tile: tile, fade: fade) }
+            }
+        } else {
+            words.background {
+                if wall == nil {
                     ZStack {
                         if showsBackground {
                             Color.clear
@@ -152,17 +182,41 @@ struct CoverWidgetView: View {
                         }
                         LinearGradient(colors: [.clear, .black.opacity(showsBackground ? 0.32 : 0.2)], startPoint: .top, endPoint: .bottom)
                     }
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.85), location: 0.3), .init(color: .black, location: 0.5)],
-                                         startPoint: .top, endPoint: .bottom))
+                    .mask(Self.melt)
                 }
             }
+        }
+    }
+
+    /// How a panel comes in over the art: soft from its top edge, solid halfway down.
+    private static let melt = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.85), location: 0.3), .init(color: .black, location: 0.5)],
+                                             startPoint: .top, endPoint: .bottom)
+
+    /// The wall on My theme. It comes in over the art as the cover's own color does, so a little of
+    /// the art still shows behind the first words. By then that art is blurred, nearly colorless and
+    /// multiplied by the wall, which can only darken it: the words read on any cover, and a neon one
+    /// doesn't glow through.
+    private func painted(_ wall: ShelfWall, book: WidgetSnapshot.Book, tile: CGSize, fade: CGFloat) -> some View {
+        GeometryReader { geo in
+            // The wall's own shading runs from the first words down, as it does on the Bookshelf.
+            let words = geo.size.height - fade
+            let top = Color(hex: wall.top(startingAt: 1 - words / max(1, tile.height))) ?? .clear
+            ZStack {
+                Color.clear
+                    .overlay(alignment: .bottom) { frosted(book, tile: tile).background(.black).saturation(0.3).colorMultiply(top) }
+                    .clipped()
+                    .mask(fadeIn(over: fade))
+                LinearGradient(stops: [.init(color: top, location: fade / max(1, geo.size.height)), .init(color: Color(hex: wall.bottom) ?? .clear, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .mask(Self.melt)
+            }
+        }
     }
 
     /// Clear at the top, solid from `height` down.
     private func fadeIn(over height: CGFloat) -> some View {
         VStack(spacing: 0) {
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.35), location: 0.35),
-                                   .init(color: .black.opacity(0.85), location: 0.75), .init(color: .black, location: 1)],
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.35), location: 0.5), .init(color: .black, location: 1)],
                            startPoint: .top, endPoint: .bottom)
                 .frame(height: height)
             Color.black
@@ -173,7 +227,7 @@ struct CoverWidgetView: View {
     /// no main color, and where iOS drops the background. The words are always cream here, so a
     /// light main color is deepened until they read.
     private var wall: ShelfWall? {
-        guard showsBackground, entry.backdrop == .theme, let theme = entry.theme else { return nil }
+        guard drawsWall || showsBackground, entry.backdrop == .theme, let theme = entry.theme else { return nil }
         // A theme file from an older build has only the wash, until the app next opens.
         return ShelfWall.painted(theme.mainColor ?? theme.wash.first, alwaysCream: true)
     }

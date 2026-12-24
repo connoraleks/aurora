@@ -367,8 +367,9 @@ final class WidgetShelvesTests: XCTestCase {
         XCTAssertNil(ShelfWall.painted(nil))
         XCTAssertNil(ShelfBoardColors.painted("blue"))
         for colors in try ShelfWall.all + picked.map({ try XCTUnwrap(ShelfWall.painted($0)) }) {
-            for wall in [colors.top, colors.bottom] {
-                let wall = try XCTUnwrap(SpineColour.RGB(hex: wall))
+            // As painted, and as iOS lights it.
+            XCTAssertEqual(colors.seen.count, 4)
+            for wall in colors.seen {
                 for ink in [colors.ink, colors.inkMuted] {
                     XCTAssertGreaterThanOrEqual(try XCTUnwrap(SpineColour.RGB(hex: ink)).contrast(with: wall), 4.5, "\(ink) on \(wall.hex)")
                 }
@@ -390,11 +391,25 @@ final class WidgetShelvesTests: XCTestCase {
             let panel = try XCTUnwrap(ShelfWall.painted(color, alwaysCream: true))
             XCTAssertFalse(panel.isLight)
             let ink = try XCTUnwrap(SpineColour.RGB(hex: panel.ink))
-            for wall in try [panel.top, panel.bottom].map({ try XCTUnwrap(SpineColour.RGB(hex: $0)) }) {
+            for wall in panel.seen {
                 XCTAssertGreaterThanOrEqual(wall.mixed(with: ink, panel.mutedOpacity).contrast(with: wall), 4.5, "small text on \(color)")
                 let button = wall.mixed(with: panel.pill.isBlack ? SpineColour.RGB(0, 0, 0) : SpineColour.RGB(1, 1, 1), panel.pill.opacity)
                 XCTAssertGreaterThanOrEqual(ink.contrast(with: button), 4.5, "a button on \(color)")
             }
+        }
+    }
+
+    /// iOS lights the top of a tile more than its middle, where the Cover's panel starts.
+    func testAWallPartwayDownLooksLikeOneFromTheTop() throws {
+        let wall = try XCTUnwrap(ShelfWall.painted("#6f4e31")), white = SpineColour.RGB(1, 1, 1)
+        XCTAssertEqual(wall.top(startingAt: 0).lowercased(), wall.top.lowercased())
+        let full = try XCTUnwrap(SpineColour.RGB(hex: wall.top)).mixed(with: white, ShelfWall.sheen.top)
+        for place in [0.4, 0.6, 1] {
+            let light = ShelfWall.sheen.top + (ShelfWall.sheen.bottom - ShelfWall.sheen.top) * place
+            let lit = try XCTUnwrap(SpineColour.RGB(hex: wall.top(startingAt: place))).mixed(with: white, light)
+            XCTAssertEqual(lit.r, full.r, accuracy: 0.006)
+            XCTAssertEqual(lit.g, full.g, accuracy: 0.006)
+            XCTAssertEqual(lit.b, full.b, accuracy: 0.006)
         }
     }
 
