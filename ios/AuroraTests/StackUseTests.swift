@@ -7,8 +7,9 @@ import XCTest
 /// book page did, on 2026-12-24. The fix for a page that fails is `boxed()` on its cards.
 @MainActor
 final class StackUseTests: XCTestCase {
-    /// About half of the 1008 KB a phone gives, leaving the rest for what a page is opened from.
-    private let limit = 512 * 1024
+    /// Out of the 1008 KB a phone gives. The book page used 1,034 to 1,112 KB when it crashed and
+    /// 190 to 224 KB once its cards were boxed, so this catches it growing back early.
+    private let limit = 384 * 1024
 
     func testTheBookPageFitsAPhonesStack() throws {
         for (state, entryId) in [("reading", ShowcaseFixtures.eLantern), ("finished", ShowcaseFixtures.ePines), ("want to read", ShowcaseFixtures.eEmber)] {
