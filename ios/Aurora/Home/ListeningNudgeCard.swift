@@ -6,12 +6,24 @@ import SwiftUI
 /// and you have an audiobook going, Home offers to update your place.
 enum ListeningNudge {
     /// Whether another app (Audible, a podcast, music) is playing right now.
-    static var otherAudioPlaying: Bool { AVAudioSession.sharedInstance().isOtherAudioPlaying }
+    static var otherAudioPlaying: Bool {
+        #if DEBUG
+        if Showcase.listening { return true }
+        #endif
+        return AVAudioSession.sharedInstance().isOtherAudioPlaying
+    }
+
+    /// On unless "Don't show again" (or the switch in Settings → Reading) turned it off. Kept on
+    /// this device, like the audio it notices.
+    static let enabledKey = "home.listeningNudge.enabled"
 
     /// The audiobook to ask about: the one you were in most recently, unless you logged it in
     /// the last 15 minutes (a Shortcuts automation may already have) or hid the card.
-    static func entry(reading: [ShelfEntry], otherAudioPlaying: Bool, hiddenUntil: Date, now: Date = Date()) -> ShelfEntry? {
-        guard otherAudioPlaying, now >= hiddenUntil else { return nil }
+    /// Never when the card is switched off (`enabled`).
+    static func entry(
+        reading: [ShelfEntry], otherAudioPlaying: Bool, enabled: Bool, hiddenUntil: Date, now: Date = Date()
+    ) -> ShelfEntry? {
+        guard enabled, otherAudioPlaying, now >= hiddenUntil else { return nil }
         guard let book = reading.first(where: { $0.format == "audiobook" }) else { return nil }
         if let last = book.lastActiveAt.flatMap(ISO8601.parse), now.timeIntervalSince(last) < 15 * 60 { return nil }
         return book
@@ -26,6 +38,8 @@ struct ListeningNudgeCard: View {
     var onUpdate: () -> Void
     var onAutomate: () -> Void
     var onHide: () -> Void
+    /// "Don't show again": off until it's switched back on in Settings.
+    var onTurnOff: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -54,12 +68,19 @@ struct ListeningNudgeCard: View {
                 .padding(.trailing, -12)
                 .accessibilityLabel("Not now")
             }
-            HStack(spacing: 10) {
+            // Wraps to a second line on a narrow phone or with large text.
+            FlowLayout(spacing: 10) {
                 Button("Update my place", action: onUpdate).buttonStyle(.smallPill)
                 Button("Log it automatically", action: onAutomate)
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Theme.accent)
                     .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                Button("Don't show again", action: onTurnOff)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Theme.inkMuted)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
         }
         .glassPanel(padding: 16)
