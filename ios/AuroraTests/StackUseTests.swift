@@ -25,6 +25,33 @@ final class StackUseTests: XCTestCase {
         }
     }
 
+    /// The reader has the page, its controls and Read along's pill and panel, all behind sheets of
+    /// their own, and is opened from deep inside the app.
+    func testTheReaderAndReadAlongFitAPhonesStack() throws {
+        let library = LibraryStore(), sessions = SessionLog()
+        ShowcaseBook.install(in: library, entryId: ShowcaseFixtures.eLantern, bookId: ShowcaseFixtures.lantern, percent: 42)
+        defer { ShowcaseBook.unlink(in: library, keeping: false) }
+        let book = try XCTUnwrap(library.books.first { $0.title == ShowcaseFixtures.lanternTitle })
+        defer { UserDefaults.standard.removeObject(forKey: "readerChrome") }
+
+        for size in [CGSize(width: 466, height: 678), CGSize(width: 669, height: 951), CGSize(width: 951, height: 669)] {
+            for controls in [false, true] {
+                UserDefaults.standard.set(controls ? "1" : "0", forKey: "readerChrome")
+                let reader = ReaderView(book: book, library: library, sessions: sessions, api: nil)
+                try check("reader, controls \(controls ? "up" : "away")", reader, size: size)
+            }
+            let model = ReaderModel(book: book, library: library, sessions: sessions, api: nil)
+            try check("Read along panel", ReadAlongSheet(model: model, onStart: {}), size: size)
+        }
+    }
+
+    private func check(_ name: String, _ page: some View, size: CGSize) throws {
+        let used = try stackUsed(showing: page, size: size, for: 0.6)
+        print("[stack] \(name), \(Int(size.width)) wide: \(used / 1024) KB")
+        XCTAssertGreaterThan(used, 16 * 1024, "\(name) at \(Int(size.width))")
+        XCTAssertLessThan(used, limit, "\(name) at \(Int(size.width)): \(used / 1024) KB of a phone's 1008 KB")
+    }
+
     /// Home is built at launch and stays behind every other screen. It used 448 to 701 KB
     /// before its cards were boxed, and 246 to 291 KB after.
     func testHomeFitsAPhonesStack() throws {
