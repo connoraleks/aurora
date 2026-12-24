@@ -41,6 +41,25 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-24b",
+    // The Bookshelf widget's settings: when their pull request (402) merged.
+    liveAt: "2026-12-24T06:50:00Z",
+    items: [
+      {
+        title: "Make the Bookshelf widget yours",
+        how: "Hold the widget on your Home Screen and tap Edit Widget. Choose which books stand on it, their order, spines or covers, the shelf, the background and a title of your own.",
+        icon: "book",
+        platforms: ["ios"],
+      },
+      {
+        title: "Widgets in your theme's colors",
+        how: "In Edit Widget, set Shelf or Background to your theme's main color or accent. The Cover widget now uses the same main color, so the two match side by side.",
+        icon: "sparkles",
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
     id: "2026-12-24",
     // Theme choices moved from Settings to your profile; stronger backdrop colors and a Cards choice.
     liveAt: "2026-12-24T06:35:00Z",

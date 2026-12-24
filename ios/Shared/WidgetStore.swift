@@ -45,7 +45,8 @@ enum WidgetStore {
     static func write(_ snapshot: WidgetSnapshot, force: Bool = false) -> Bool {
         guard let url = snapshotURL else { return false }
         if !force, let current = read(), current.reading == snapshot.reading, current.lastLog == snapshot.lastLog, current.goal == snapshot.goal, current.streak == snapshot.streak,
-           current.rings == snapshot.rings, current.finished == snapshot.finished, current.days == snapshot.days {
+           current.rings == snapshot.rings, current.finished == snapshot.finished, current.days == snapshot.days,
+           current.shelves == snapshot.shelves, current.shelfBooks == snapshot.shelfBooks {
             return false
         }
         guard let data = try? encoder.encode(snapshot) else { return false }

@@ -148,7 +148,7 @@ struct WidgetSnapshot: Codable, Equatable {
         }
     }
 
-    /// A book finished this year, for the bookshelf.
+    /// A book on the bookshelf widget.
     struct Spine: Codable, Equatable {
         let title: String
         /// The cover's main colour, "#RRGGBB" (see `SpineColour.dominant`).
@@ -159,6 +159,16 @@ struct WidgetSnapshot: Codable, Equatable {
         var pages: Int? = nil
         var genre: String? = nil
         var palette: Spines.Palette? = nil
+        /// The Aurora shelf entry id, so one book on several shelves is kept once.
+        var id: UUID? = nil
+        /// Its small cover in the App Group's covers folder, for a shelf of covers. The file
+        /// follows a moment after the snapshot, or not at all when the cover can't be loaded.
+        var coverFile: String? = nil
+        /// YYYY-MM-DD.
+        var finishedOn: String? = nil
+        /// Its series (the Library's key for it) and its number there, for shelving by series.
+        var series: String? = nil
+        var seriesPlace: Double? = nil
 
         /// The title as printed down the spine: the main title, without a subtitle or a series
         /// note ("Mistborn: The Final Empire" is "Mistborn"; "Carl (Dungeon Crawler Carl, #1)" is "Carl").
@@ -249,6 +259,10 @@ struct WidgetSnapshot: Codable, Equatable {
     var rings: [Ring]? = nil
     /// Books finished this year, oldest first.
     var finished: [Spine]? = nil
+    /// The other shelves the bookshelf widget can show, and the books standing on them, each once
+    /// (nil in snapshots from older builds). See WidgetShelves.
+    var shelves: [Shelf]? = nil
+    var shelfBooks: [Spine]? = nil
     var lastLog: LastLog? = nil
     /// The last seven days as of `streak.day`, oldest first (nil in snapshots from older builds).
     var days: [Day]? = nil
@@ -355,6 +369,6 @@ enum AuroraLink {
     static func book(_ bookId: UUID) -> URL { URL(string: "aurora://book/\(bookId.uuidString.lowercased())")! }
     static let stats = URL(string: "aurora://stats")!
     static let home = URL(string: "aurora://home")!
-    /// The Library tab (the Year bookshelf widget).
+    /// The Library tab (the Bookshelf widget).
     static let library = URL(string: "aurora://library")!
 }
