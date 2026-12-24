@@ -101,6 +101,55 @@ struct UpcomingGoal: Codable, Equatable {
     }
 }
 
+/// A year whose goal can be set, with the goal it has: this year, and in December next year too.
+struct GoalYear: Identifiable, Equatable {
+    let year: Int
+    var goal: YearGoalChoice?
+    /// Next year, set ahead: nothing counts toward it until January 1.
+    var startsLater = false
+
+    var id: Int { year }
+}
+
+extension [GoalYear] {
+    /// The one to show first: this year's goal, or next year's when it can be set and this year
+    /// has none. Mirrors `goalYearFirst` in src/domain/stats.ts.
+    var firstShown: GoalYear? { first { $0.goal != nil } ?? last }
+
+    /// "30 books", or "30 books in 2026" while two years can be set. "Not set" with no goal.
+    var summary: String {
+        guard let shown = firstShown, let goal = shown.goal else { return "Not set" }
+        return count > 1 ? "\(goal.text) in \(String(shown.year))" : goal.text
+    }
+}
+
+/// What the goal editor holds for one year before it is saved.
+struct GoalDraft: Equatable {
+    private(set) var unit: GoalUnit
+    var target: Int
+    private let saved: YearGoalChoice?
+
+    init(_ saved: YearGoalChoice?) {
+        self.saved = saved
+        unit = saved?.unit ?? .books
+        target = saved?.target ?? GoalUnit.books.suggest
+    }
+
+    /// A number that suits books makes no sense for pages: each unit starts from its own
+    /// suggestion, or from the goal already set in it.
+    mutating func count(in unit: GoalUnit) {
+        guard unit != self.unit else { return }
+        self.unit = unit
+        target = saved?.unit == unit ? (saved?.target ?? unit.suggest) : unit.suggest
+    }
+
+    /// What was typed, kept inside what the unit allows.
+    var choice: YearGoalChoice { YearGoalChoice(unit: unit, target: Swift.min(unit.max, Swift.max(1, target))) }
+
+    /// Whether it differs from what the year started with.
+    var isChanged: Bool { self != GoalDraft(saved) }
+}
+
 /// Someone's goal for a year and how far along it is, as `reader_goal` reports it.
 struct YearGoalProgress: Equatable {
     var year: Int

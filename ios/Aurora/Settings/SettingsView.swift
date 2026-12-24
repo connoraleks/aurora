@@ -39,8 +39,8 @@ struct SettingsView: View {
     @State private var profile: EditableProfile?
     @State private var savedProfile: EditableProfile?
     @State private var settings = AccountSettings.defaults
-    @State private var goal: YearGoalChoice?
-    @State private var nextGoal: YearGoalChoice?
+    /// This year's goal, and in December next year's too: it can be set ahead.
+    @State private var goals = Self.goalYears
     /// The weekly friend league is opt in; nil until it has loaded.
     @State private var leagueJoined: Bool?
     @State private var loadError: String?
@@ -49,8 +49,7 @@ struct SettingsView: View {
     @State private var isSavingProfile = false
     @State private var photoItem: PhotosPickerItem?
     @State private var isUploadingPhoto = false
-    /// The year whose goal is being set, while the editor is open.
-    @State private var goalEditorYear: GoalEditor.Year?
+    @State private var editingGoals = false
     @State private var exportURL: URL?
     @State private var isExporting = false
     @State private var goodreadsURL: URL?
@@ -68,10 +67,6 @@ struct SettingsView: View {
     @State private var profanityFilterFailed = false
     @State private var genreSaveTask: Task<Void, Never>?
     @State private var profileSaveTask: Task<Void, Never>?
-
-    private let year = Calendar.current.component(.year, from: Date())
-    /// Next year, in December: its goal can be set ahead.
-    private let nextYear = UpcomingGoal.year(on: FinishDateSheet.localDay.string(from: Date()))
 
     var body: some View {
         NavigationStack {
@@ -120,14 +115,9 @@ struct SettingsView: View {
             .onChange(of: links.pending) { _, route in if route != nil { dismiss() } }
             .onChange(of: photoItem) { _, item in if let item { upload(item) } }
             .onChange(of: profile) { _, _ in scheduleProfileSave() }
-            .sheet(item: $goalEditorYear) { editing in
-                let ahead = editing.year == nextYear
-                GoalEditor(api: api, year: editing.year, current: ahead ? nextGoal : goal, startsLater: ahead) {
-                    if ahead {
-                        nextGoal = try? await api.yearlyGoal(year: editing.year)
-                    } else {
-                        goal = try? await api.yearlyGoal(year: year)
-                    }
+            .sheet(isPresented: $editingGoals) {
+                GoalEditor(api: api, years: goals) {
+                    if let saved = try? await loadGoals() { goals = saved }
                 }
             }
             .sheet(isPresented: $showsPassword) { SetPasswordView() }
@@ -257,19 +247,11 @@ struct SettingsView: View {
                 ))
             }
             Button {
-                goalEditorYear = GoalEditor.Year(year: year)
+                editingGoals = true
             } label: {
-                LabeledContent("\(String(year)) reading goal", value: goal?.text ?? "Not set")
+                LabeledContent("Reading goal", value: goals.summary)
             }
             .foregroundStyle(Theme.ink)
-            if let nextYear {
-                Button {
-                    goalEditorYear = GoalEditor.Year(year: nextYear)
-                } label: {
-                    LabeledContent("\(String(nextYear)) reading goal", value: nextGoal?.text ?? "Not set")
-                }
-                .foregroundStyle(Theme.ink)
-            }
             Toggle("Sync highlights and bookmarks", isOn: $syncMarks)
                 .onChange(of: syncMarks) { _, on in
                     // Back on: catch up at once with what changed while it was off.
@@ -582,20 +564,34 @@ struct SettingsView: View {
 
     // MARK: Actions
 
-    /// Next year's goal in December (nothing to ask for the rest of the year).
-    private func nextGoalIfOffered() async -> YearGoalChoice? {
-        guard let nextYear else { return nil }
-        return try? await api.yearlyGoal(year: nextYear)
+    /// The years whose goal can be set today, before their goals have loaded.
+    private static var goalYears: [GoalYear] {
+        let today = Date()
+        let ahead = UpcomingGoal.year(on: FinishDateSheet.localDay.string(from: today))
+        return [GoalYear(year: Calendar.current.component(.year, from: today))] + (ahead.map { [GoalYear(year: $0, startsLater: true)] } ?? [])
+    }
+
+    private func loadGoals() async throws -> [GoalYear] {
+        let years = Self.goalYears
+        let api = api
+        return try await withThrowingTaskGroup(of: GoalYear.self) { group in
+            for year in years {
+                group.addTask {
+                    var loaded = year
+                    loaded.goal = try await api.yearlyGoal(year: year.year)
+                    return loaded
+                }
+            }
+            return try await group.reduce(into: []) { $0.append($1) }.sorted { $0.year < $1.year }
+        }
     }
 
     private func load() async {
         do {
             async let p = api.editableProfile()
             async let s = api.accountSettings()
-            async let g = api.yearlyGoal(year: year)
-            async let n = nextGoalIfOffered()
-            let (loadedProfile, loadedSettings, loadedGoal) = try await (p, s, g)
-            nextGoal = await n
+            async let g = loadGoals()
+            let (loadedProfile, loadedSettings, loadedGoals) = try await (p, s, g)
             profile = loadedProfile
             savedProfile = loadedProfile
             if let loadedSettings {
@@ -606,7 +602,7 @@ struct SettingsView: View {
                 settings.look = AppearancePrefs.deviceLook
                 settings.iconSize = UserDefaults.standard.string(forKey: IconSize.storageKey) ?? IconSize.standard.rawValue
             }
-            goal = loadedGoal
+            goals = loadedGoals
             leagueJoined = try? await api.leagueJoined()
         } catch {
             loadError = "Couldn't load your settings. Close this and try again."

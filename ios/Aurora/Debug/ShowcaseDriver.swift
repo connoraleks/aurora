@@ -50,6 +50,11 @@ enum ShowcaseDriver {
         // Settings, from the You tab (`showcase-you`).
         case "settings":
             return [.wait(2), .tap("Settings"), .wait(2)]
+        // Settings > Reading, and its goal editor (both years in December).
+        case "settings-reading":
+            return [.wait(2), .tap("Settings"), .wait(2), .scroll(900, 0.8), .wait(2)]
+        case "settings-goal":
+            return [.wait(2), .tap("Settings"), .wait(2), .scroll(900, 0.8), .wait(1), .tap("Reading goal…"), .wait(2)]
         // The bottom of Settings: Sign out and Delete account.
         case "settings-end":
             return [.wait(2), .tap("Settings"), .wait(2), .scroll(9000, 0.8), .wait(1), .scroll(3000, 0.4), .wait(1)]

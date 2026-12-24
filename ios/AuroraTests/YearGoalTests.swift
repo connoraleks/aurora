@@ -45,6 +45,40 @@ final class YearGoalTests: XCTestCase {
         XCTAssertNil(unset.choice)
     }
 
+    /// The same cases as "which year's goal comes first" in src/domain/stats.test.ts.
+    func testSettingsShowsOneGoalForBothYears() {
+        let books = YearGoalChoice(unit: .books, target: 30)
+        let pages = YearGoalChoice(unit: .pages, target: 5000)
+        func december(_ now: YearGoalChoice?, _ next: YearGoalChoice?) -> [GoalYear] {
+            [GoalYear(year: 2026, goal: now), GoalYear(year: 2027, goal: next, startsLater: true)]
+        }
+        XCTAssertEqual(december(books, pages).firstShown?.year, 2026)
+        XCTAssertEqual(december(books, nil).firstShown?.year, 2026)
+        XCTAssertEqual(december(nil, pages).firstShown?.year, 2027)
+        XCTAssertEqual(december(nil, nil).firstShown?.year, 2027)
+
+        XCTAssertEqual(december(books, pages).summary, "30 books in 2026")
+        XCTAssertEqual(december(nil, pages).summary, "5,000 pages in 2027")
+        XCTAssertEqual(december(nil, nil).summary, "Not set")
+        XCTAssertEqual([GoalYear(year: 2027, goal: books)].summary, "30 books")
+        XCTAssertEqual([GoalYear(year: 2027)].summary, "Not set")
+    }
+
+    func testAGoalDraftKnowsWhatChanged() {
+        var draft = GoalDraft(YearGoalChoice(unit: .books, target: 30))
+        XCTAssertFalse(draft.isChanged)
+        draft.count(in: .pages)
+        XCTAssertEqual(draft.target, GoalUnit.pages.suggest)
+        XCTAssertTrue(draft.isChanged)
+        draft.count(in: .books)
+        XCTAssertEqual(draft.target, 30)
+        XCTAssertFalse(draft.isChanged)
+        draft.target = 5000
+        XCTAssertEqual(draft.choice, YearGoalChoice(unit: .books, target: GoalUnit.books.max))
+        XCTAssertFalse(GoalDraft(nil).isChanged)
+        XCTAssertEqual(GoalDraft(nil).choice, YearGoalChoice(unit: .books, target: GoalUnit.books.suggest))
+    }
+
     func testAGoalWithoutAUnitCountsBooks() throws {
         // What servers from before goals had units send.
         let behind = try pace(#"{"target":24,"finished":9,"percent":37,"delta":-2,"status":"behind","perMonthNeeded":2.5,"daysLeft":183}"#)

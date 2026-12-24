@@ -98,20 +98,13 @@ export default async function SettingsPage() {
         <CardBody className="flex flex-col gap-6">
           <ReadingSettings initial={settings} filterProfanity={profile.filter_profanity} />
           <div className="flex flex-col gap-2 border-t border-line pt-5">
-            <h3 className="text-sm font-medium text-ink">{year} reading goal</h3>
-            <GoalForm year={year} current={goal ? { unit: goal.unit, target: goal.target } : null} />
+            <h3 className="text-sm font-medium text-ink">Reading goal</h3>
+            <GoalForm
+              year={year}
+              current={goal ? { unit: goal.unit, target: goal.target } : null}
+              upcoming={nextYear ? { year: nextYear, goal: nextGoal && { unit: nextGoal.unit, target: nextGoal.target } } : null}
+            />
           </div>
-          {nextYear && (
-            <div className="flex flex-col gap-2 border-t border-line pt-5">
-              <h3 className="text-sm font-medium text-ink">{nextYear} reading goal</h3>
-              <p className="text-sm text-ink-muted">Starts January 1.</p>
-              <GoalForm
-                key={nextYear}
-                year={nextYear}
-                current={nextGoal ? { unit: nextGoal.unit, target: nextGoal.target } : null}
-              />
-            </div>
-          )}
           <div className="flex flex-col gap-1 border-t border-line pt-5">
             <h3 className="text-sm font-medium text-ink">Log Audible from a screenshot</h3>
             <p className="text-sm text-ink-muted">
