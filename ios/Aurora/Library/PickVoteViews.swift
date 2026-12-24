@@ -42,6 +42,8 @@ struct PickVoteSheet: View {
                         }
                     }
                 }
+                // The loading cards fade into the page; they don't cut to it.
+                .settles(on: phase)
                 .padding(20)
                 .readableColumn(560)
             }

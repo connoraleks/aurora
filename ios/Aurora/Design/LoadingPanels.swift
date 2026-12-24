@@ -19,7 +19,7 @@ struct LoadingPanels: View {
                     bar.frame(height: 18)
                     bar.frame(height: 18).padding(.trailing, 60)
                 }
-                .opacity(dimmed ? 0.4 : 1)
+                .opacity(dimmed ? 0.55 : 1)
                 // The card's own padding is 20 on each side.
                 .frame(maxWidth: .infinity, minHeight: max(height - 40, 0), alignment: .topLeading)
                 .glassPanel()
