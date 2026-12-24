@@ -115,7 +115,8 @@ enum Theme {
     /// Paper starts in a deeper gold (3:1 on the page, so the first sliver of a progress bar
     /// shows); `--aurora` on the website.
     static let brandAuroraColors = [dynamic(light: .hex(0xB9781F), dark: .hex(0xE8A44A)), Color(UIColor.hex(0xD9645A)), Color(UIColor.hex(0x7B5EA7))]
-    /// The brand gradient, for the "Book Worms" mark; never themed.
+    /// The brand gradient, never themed: the "Book Worms" mark before you sign in. Inside the
+    /// app the mark is `aurora`, which takes your theme's accent (`--mark-*` on the website).
     static let brandAurora = LinearGradient(colors: brandAuroraColors, startPoint: .leading, endPoint: .trailing)
 
     /// Progress and rings: the brand gradient, or one accent when your theme reaches the app

@@ -891,6 +891,13 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --aurora-mid: var(--page-accent);
   --aurora-end: var(--page-accent-hover);
 }
+/* The logo in the header (BrandMark): your accent, with the book in the ink that reads on it. */
+.app-themed:not(.page-accent-cream) {
+  --mark-start: var(--page-accent);
+  --mark-mid: var(--page-accent);
+  --mark-end: var(--page-accent-hover);
+  --mark-ink: var(--page-accent-ink);
+}
 /*
  * A backdrop color you picked yourself (`.true-color`, 2026-12-24): the page is exactly that
  * color in Night and in Paper, so its text (--on-*, worked out in app-theme.ts, inline from

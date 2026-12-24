@@ -47,7 +47,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     items: [
       {
         title: "Your background, exactly the color you picked",
-        how: "A color of your own now fills the page just as you chose it, in Night and in Paper. Night gives you dark cards on it and Paper light ones. Pick yours in Settings under Theme and colors.",
+        how: "A color of your own now fills the page just as you chose it, in Night and in Paper. Night gives you dark cards on it and Paper light ones, and the Book Worms logo takes your accent color. Pick yours in Settings under Theme and colors.",
         icon: "sparkles",
         action: { label: "Open Settings", to: "settings" },
       },
