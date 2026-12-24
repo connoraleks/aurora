@@ -41,6 +41,34 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-24p",
+    // My pace: about when its pull request merges.
+    liveAt: "2026-12-24T23:00:00Z",
+    items: [
+      {
+        title: "Read at a pace you set",
+        how: "In a book, tap the page, then the headphones, and choose My pace. The highlight moves at the words a minute you pick and turns the pages for you. It can speed up slowly as you read.",
+        icon: "bolt",
+        action: { label: "Open your library", to: "library" },
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
+    id: "2026-12-24o",
+    // Read along (#411): about when its pull request merges.
+    liveAt: "2026-12-24T22:00:00Z",
+    items: [
+      {
+        title: "Read along with your audiobook",
+        how: "Play an audiobook in its own app, open the same book here, tap the page and then the headphones. Tap the line you hear and the pages turn by themselves. On iOS 27 it can listen instead, and light up each word as it's read.",
+        icon: "book",
+        action: { label: "Open your library", to: "library" },
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
     id: "2026-12-24n",
     // Seasonal Shelf icons: about when their pull request merges.
     liveAt: "2026-12-24T21:00:00Z",

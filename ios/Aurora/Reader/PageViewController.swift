@@ -29,6 +29,9 @@ final class PageViewController: UIViewController {
     var titleInset: CGFloat? {
         didSet { if titleInset != oldValue, isViewLoaded { view.setNeedsLayout() } }
     }
+    var hidesFooter = false {
+        didSet { footerLabel.isHidden = hidesFooter }
+    }
     private(set) var pageView: PageTextView?
     private let footerLabel = UILabel()
     private let headerLabel = UILabel()
@@ -234,6 +237,14 @@ final class PageViewController: UIViewController {
         )
     }
 
+    /// The place in the book of the text under a point in this page's view, when the point is
+    /// on a line of text (between words, or past the end of a short line, still counts).
+    func textPosition(at pointInView: CGPoint) -> Position? {
+        guard !isBlank, let pageView,
+              let rendered = pageView.characterOnLine(at: view.convert(pointInView, to: pageView)) else { return nil }
+        return Position(index: ref.chapter, offset: layout.text.offsetMap.canonical(fromRendered: rendered))
+    }
+
     /// The box of the line holding a canonical offset, in this page's view, when that line
     /// is on this page.
     func lineRect(atCanonical offset: Int) -> CGRect? {
@@ -241,6 +252,19 @@ final class PageViewController: UIViewController {
         let rendered = layout.text.offsetMap.rendered(fromCanonical: offset)
         guard let line = pageView.lineRect(forCharacter: rendered) else { return nil }
         return pageView.convert(line, to: view)
+    }
+
+    /// The box around the words of that line, hugging the letters.
+    func lineTextRect(atCanonical offset: Int) -> CGRect? {
+        guard let line = pageView?.line(forCharacter: layout.text.offsetMap.rendered(fromCanonical: offset)) else { return nil }
+        return textRects(forRendered: line.characters).first
+    }
+
+    /// Boxes around the word at (or the next one after) a canonical offset, in this page's
+    /// view: two when it's hyphenated across lines, none when it isn't on this page.
+    func wordRects(atCanonical offset: Int) -> [CGRect] {
+        guard let word = pageView?.spokenWord(at: layout.text.offsetMap.rendered(fromCanonical: offset)) else { return [] }
+        return textRects(forRendered: word)
     }
 
 }
@@ -466,10 +490,30 @@ final class PageTextView: UIView {
         }
     }
 
+    /// The rendered offset of the character nearest a point, when the point is level with a
+    /// line of text on this page.
+    func characterOnLine(at point: CGPoint) -> Int? {
+        guard bounds.contains(point), let storage = manager.textStorage, storage.length > 0 else { return nil }
+        let range = glyphRange
+        guard range.length > 0 else { return nil }
+        let glyph = manager.glyphIndex(for: point, in: container, fractionOfDistanceThroughGlyph: nil)
+        guard NSLocationInRange(glyph, range) else { return nil }
+        // The whole line fragment, so taps between two lines land on one of them; the space
+        // after a paragraph and beside a picture doesn't count.
+        let used = manager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
+        guard used.width > 4, point.y >= used.minY - 3, point.y <= used.maxY + 3 else { return nil }
+        let index = manager.characterIndexForGlyph(at: glyph)
+        guard index < storage.length, storage.attribute(.attachment, at: index, effectiveRange: nil) == nil else { return nil }
+        return storageStart + index
+    }
+
     /// The used box of the line holding a character (a rendered offset), if it's on this page.
     /// Skips ahead past blank lines (a paragraph break at the top of a page) to the first
     /// line with text.
-    func lineRect(forCharacter index: Int) -> CGRect? {
+    func lineRect(forCharacter index: Int) -> CGRect? { line(forCharacter: index)?.rect }
+
+    /// That line's box, and its characters (rendered offsets).
+    func line(forCharacter index: Int) -> (rect: CGRect, characters: NSRange)? {
         guard let storage = manager.textStorage, storage.length > 0 else { return nil }
         let range = glyphRange
         guard range.length > 0 else { return nil }
@@ -479,10 +523,22 @@ final class PageTextView: UIView {
         while NSLocationInRange(glyph, range) {
             var lineRange = NSRange()
             let used = manager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: &lineRange)
-            if used.width > 4 { return used.intersection(bounds).isNull ? nil : used }
+            if used.width > 4 {
+                guard !used.intersection(bounds).isNull else { return nil }
+                let characters = manager.characterRange(forGlyphRange: lineRange, actualGlyphRange: nil)
+                return (used, NSRange(location: characters.location + storageStart, length: characters.length))
+            }
             glyph = NSMaxRange(lineRange)
         }
         return nil
+    }
+
+    /// The word at (or the next one after) a character, as narration has them: both rendered
+    /// offsets. It can be on another page of the same chapter.
+    func spokenWord(at index: Int) -> NSRange? {
+        guard let storage = manager.textStorage,
+              let word = SpokenText.wordRange(in: storage.string as NSString, at: index - storageStart) else { return nil }
+        return NSRange(location: word.location + storageStart, length: word.length)
     }
 
     /// The link under a point in this view, if any.
