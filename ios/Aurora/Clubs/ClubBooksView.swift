@@ -329,22 +329,29 @@ struct ClubBooksView: View {
                 loaded = true
                 return
             }
-            club = detail
             async let questsTask: [QuestRow] = api.clubQuests(clubId: clubId)
             async let readingTask: [ReadingNow] = api.readingNow(userIds: detail.members.map(\.userId))
             async let pastTask: [ClubBook] = api.finishedClubBooks(clubId: clubId, limit: 200)
             async let unreadTask: [UUID: Int] = api.clubDiscussionUnread(clubId: clubId)
+            var newProgress: [MemberProgress] = []
+            var newRace: [RaceRow] = []
             if let current = detail.current {
-                progress = (try? await api.membersProgress(bookId: current.bookId, userIds: detail.members.map(\.userId))) ?? []
-                race = (try? await api.clubRace(clubBookId: current.id)) ?? []
-            } else {
-                progress = []
-                race = []
+                newProgress = (try? await api.membersProgress(bookId: current.bookId, userIds: detail.members.map(\.userId))) ?? []
+                newRace = (try? await api.clubRace(clubBookId: current.id)) ?? []
             }
-            quests = (try? await questsTask) ?? []
-            readingIds = Set(((try? await readingTask) ?? []).map(\.user.id))
-            pastBooks = (try? await pastTask) ?? []
-            unread = (try? await unreadTask) ?? [:]
+            let newQuests = (try? await questsTask) ?? []
+            let newReading = Set(((try? await readingTask) ?? []).map(\.user.id))
+            let newPast = (try? await pastTask) ?? []
+            let newUnread = (try? await unreadTask) ?? [:]
+            // Everything lands together. The club used to show first, alone, so the page said
+            // "Nobody has logged progress yet." for a moment before the progress arrived.
+            club = detail
+            progress = newProgress
+            race = newRace
+            quests = newQuests
+            readingIds = newReading
+            pastBooks = newPast
+            unread = newUnread
         } catch {
             if !loaded { self.error = "Couldn't load this club's books. Pull to try again." }
         }

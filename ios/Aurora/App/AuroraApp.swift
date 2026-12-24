@@ -84,27 +84,57 @@ struct AppServices {
     }
 }
 
+/// What shows while the app finds out who is signed in: the launch screen's own color
+/// (`LaunchBackground`, named by `UILaunchScreen` in Info.plist; iOS draws that before any of
+/// our code runs, so it can't follow Night or Paper). Holding the same color here makes
+/// opening the app one fade into the first real screen, whatever its theme. The spinner only
+/// joins after most of a second, for the rare slow start; on a normal one it never shows.
+struct LaunchHold: View {
+    @State private var slow = false
+
+    var body: some View {
+        ZStack {
+            Color("LaunchBackground").ignoresSafeArea()
+            // The color is dark in both appearances, so the spinner is always the light one.
+            ProgressView().environment(\.colorScheme, .dark).opacity(slow ? 1 : 0)
+        }
+        .task {
+            try? await Task.sleep(for: .milliseconds(700))
+            withAnimation(.easeIn(duration: 0.2)) { slow = true }
+        }
+    }
+}
+
 struct RootView: View {
     @Environment(AuthModel.self) private var auth
     @Environment(DeepLinks.self) private var links
     let api: AuroraAPI
     @State private var incomingFile: URL?
 
+    /// Which of the three screens is up, for the fade between them.
+    private var phase: Int {
+        switch auth.state {
+        case .loading: 0
+        case .signedOut: 1
+        case .signedIn: 2
+        }
+    }
+
     var body: some View {
         Group {
             switch auth.state {
             case .loading:
-                ZStack {
-                    Theme.bg.ignoresSafeArea()
-                    ProgressView()
-                }
+                LaunchHold().transition(.opacity)
             case .signedOut:
-                SignInView(api: api)
+                SignInView(api: api).transition(.opacity)
             case .signedIn(let userId, _):
                 SignedInRoot(api: api, userId: userId, incomingFile: $incomingFile)
                     .id(userId)
+                    .transition(.opacity)
             }
         }
+        // The app fades in over its own background instead of cutting from a spinner.
+        .animation(.easeOut(duration: 0.25), value: phase)
         .task { await auth.observe() }
         .sheet(isPresented: Binding(get: { auth.offersPasswordSetup }, set: { auth.offersPasswordSetup = $0 })) {
             SetPasswordView(isOffer: true)
@@ -142,19 +172,18 @@ private struct SignedInRoot: View {
         Group {
             switch needsWelcome {
             case false?:
-                MainTabView(api: api, incomingFile: $incomingFile)
+                MainTabView(api: api, incomingFile: $incomingFile).transition(.opacity)
             case true?:
                 WelcomeView(api: api) {
                     UserDefaults.standard.set(true, forKey: doneKey)
                     needsWelcome = false
                 }
+                .transition(.opacity)
             case nil:
-                ZStack {
-                    Theme.bg.ignoresSafeArea()
-                    ProgressView()
-                }
+                LaunchHold().transition(.opacity)
             }
         }
+        .animation(.easeOut(duration: 0.25), value: needsWelcome)
         // Highlights, notes, bookmarks and saved words follow this reader's account: in step on
         // sign-in, whenever the app comes forward, and before it goes away.
         .task(id: userId) {
