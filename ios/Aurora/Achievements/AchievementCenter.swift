@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// Finds achievements you just earned and hands them to `AchievementUnlockOverlay`, moments
-/// after what earned them. One place for the whole app: `perform` (every action button), the
+/// after what earned them. One place for the whole app: `perform` and `performed` (every action button), the
 /// cheers and a reloaded shelf (progress, finishes, reviews) all say `somethingSaved()`, and
 /// nothing else has to know which of them can earn a stamp. Other people earn you achievements
 /// too (a cheer, a reply), so a new notification checks as well. The website does the same in
