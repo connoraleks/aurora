@@ -9,10 +9,12 @@ import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { themeClasses, themeStyle } from "@/components/profile-space";
 import {
+  BACKDROP_STOPS,
   DEFAULT_CUSTOM_ACCENT,
   DEFAULT_CUSTOM_BACKDROP,
   DEFAULT_CUSTOM_CARD,
   PRESETS,
+  PRESET_ACCENTS,
   customBackdropCss,
   normalizeHex,
   presetFor,
@@ -20,9 +22,7 @@ import {
   washStops,
 } from "@/domain/app-theme";
 import {
-  ACCENTS,
   ACCENT_LABELS,
-  BACKDROPS,
   BACKDROP_LABELS,
   CARD_HINTS,
   CARD_LABELS,
@@ -264,19 +264,17 @@ export function PageEditor({
       </fieldset>
       <fieldset className="flex flex-col gap-2">
         <legend className="pb-2 text-sm font-medium text-ink">Backdrop</legend>
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-          {BACKDROPS.map((b) => (
-            <Choice key={b} selected={theme.backdrop === b} onClick={() => setTheme({ ...theme, backdrop: b })}>
-              <span aria-hidden className={cn("bg-page-backdrop h-8 w-full rounded-lg", `page-backdrop-${b}`)} />
-              {BACKDROP_LABELS[b]}
-            </Choice>
-          ))}
-          <Choice selected={theme.backdrop === "custom"} onClick={() => setTheme({ ...theme, backdrop: "custom" })}>
-            <span aria-hidden className="h-8 w-full rounded-lg" style={{ backgroundImage: customBackdropCss(backdropColor) }} />
-            Custom
-          </Choice>
-        </div>
-        {theme.backdrop === "custom" && <ColorField label="Backdrop color" value={backdropColor} onChange={setBackdropColor} />}
+        <ColorField
+          label="Backdrop color"
+          value={theme.backdrop === "custom" ? backdropColor : (BACKDROP_STOPS[theme.backdrop]?.[0] ?? backdropColor)}
+          onChange={(hex) => {
+            setBackdropColor(hex);
+            setTheme({ ...theme, backdrop: "custom" });
+          }}
+        />
+        <p className="text-sm text-ink-muted">
+          {theme.backdrop === "custom" ? "Your own color fills the page." : `Now: ${BACKDROP_LABELS[theme.backdrop]}, from the ready-made themes. Pick a color to use your own.`}
+        </p>
       </fieldset>
       {page.cardsReady && (
         <fieldset className="flex flex-col gap-2">
@@ -298,28 +296,21 @@ export function PageEditor({
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="pb-2 text-sm font-medium text-ink">Accent</legend>
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-          {ACCENTS.map((a) => (
-            <Choice key={a} selected={theme.accent === a} onClick={() => setTheme({ ...theme, accent: a })}>
-              <span aria-hidden className={cn("bg-page-accent size-6 rounded-full", `page-accent-${a}`)} />
-              {ACCENT_LABELS[a]}
-            </Choice>
-          ))}
-          <Choice selected={theme.accent === "custom"} onClick={() => setTheme({ ...theme, accent: "custom" })}>
-            <span aria-hidden className="size-6 rounded-full" style={{ backgroundColor: accentColor }} />
-            Custom
-          </Choice>
-        </div>
-        {theme.accent === "custom" && (
-          <>
-            <ColorField label="Accent color" value={accentColor} onChange={setAccentColor} />
-            {nudged.length > 0 && (
-              <p className="text-sm text-ink-muted" aria-live="polite">
-                We made your color a little {nudged.join(" and ")} so buttons and links stay easy to read. The hue stays yours.
-              </p>
-            )}
-          </>
-        )}
+        <ColorField
+          label="Accent color"
+          value={theme.accent === "custom" ? accentColor : PRESET_ACCENTS[theme.accent].night}
+          onChange={(hex) => {
+            setAccentColor(hex);
+            setTheme({ ...theme, accent: "custom" });
+          }}
+        />
+        <p className="text-sm text-ink-muted" aria-live="polite">
+          {theme.accent !== "custom"
+            ? `Now: ${ACCENT_LABELS[theme.accent]}, from the ready-made themes. Pick a color to use your own.`
+            : nudged.length > 0
+              ? `We made your color a little ${nudged.join(" and ")} so buttons and links stay easy to read. The hue stays yours.`
+              : "The color of buttons, links and little touches."}
+        </p>
       </fieldset>
       <fieldset className="flex flex-col gap-2">
         <legend className="pb-2 text-sm font-medium text-ink">Heading font</legend>
