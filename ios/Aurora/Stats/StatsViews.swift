@@ -87,6 +87,8 @@ struct WeekBars: View {
             }
         }
         .frame(height: 140)
+        // A day's bar grows to its new height after a log instead of jumping there.
+        .fills(days.map(\.effort))
     }
 }
 

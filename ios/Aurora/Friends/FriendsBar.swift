@@ -169,7 +169,7 @@ struct FriendsListSheet: View {
     @State private var myUsername: String?
     @FocusState private var searchFocused: Bool
 
-    private var overview: FriendsOverview { data.overview }
+    private var overview: FriendsOverview { data.shownOverview }
     private var statuses: [UUID: FriendStatus] { FriendStatus.statuses(reading: data.readingNow, activity: data.activity, lastActive: data.lastActive) }
     private var typed: String { query.trimmingCharacters(in: .whitespaces) }
     private var isSearching: Bool { typed.count >= 2 }
@@ -264,12 +264,12 @@ struct FriendsListSheet: View {
     /// What a found person's row offers: accept their request, nothing while yours waits, or Add.
     @ViewBuilder private func searchAction(_ person: Person) -> some View {
         if let request = overview.incoming.first(where: { $0.person.id == person.id }) {
-            Button("Accept") { act { try await api.acceptFriend(friendshipId: request.friendshipId) } }
+            Button("Accept") { act(showing: .accept(request.friendshipId)) { try await api.acceptFriend(friendshipId: request.friendshipId) } }
                 .buttonStyle(.smallPill(selected: true))
-        } else if overview.outgoing.contains(where: { $0.person.id == person.id }) {
+        } else if overview.outgoing.contains(where: { $0.person.id == person.id }) || data.taps.isRequesting(person.id) {
             Text("Requested").font(.caption).foregroundStyle(Theme.inkFaint)
         } else {
-            Button("Add") { act { try await api.addFriend(person.id) } }
+            Button("Add") { act(showing: .request(person.id)) { try await api.addFriend(person.id) } }
                 .buttonStyle(.smallPill)
         }
     }
@@ -330,7 +330,7 @@ struct FriendsListSheet: View {
         } content: {
             rows(overview.outgoing) { link in
                 PersonRowView(person: link.person) {
-                    Button("Cancel") { act { try await api.removeFriendship(link.friendshipId) } }
+                    Button("Cancel") { act(showing: .remove(link.friendshipId)) { try await api.removeFriendship(link.friendshipId) } }
                         .buttonStyle(.smallPill)
                 }
             }
@@ -393,10 +393,15 @@ struct FriendsListSheet: View {
         searching = false
     }
 
-    private func act(_ work: @escaping () async throws -> Void) {
+    /// Runs a friend action. With `tap`, the lists show it at once: a failure takes it straight
+    /// back, and a success keeps it until the fresh lists are in.
+    private func act(showing tap: FriendTaps.Tap? = nil, _ work: @escaping () async throws -> Void) {
+        let key = tap.map { FriendTaps.show($0, in: &data.taps) }
         Task {
-            await perform($error, work)
+            let ok = await performed($error, work)
+            if !ok, let key { FriendTaps.settle(key, in: &data.taps) }
             await reload()
+            if ok, let key { FriendTaps.settle(key, in: &data.taps) }
         }
     }
 }

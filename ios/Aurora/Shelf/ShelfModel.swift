@@ -331,6 +331,13 @@ final class ShelfModel {
         saveSnapshot()
     }
 
+    /// Shows a status the reader just picked (the caller saves it) without reloading the shelf.
+    func setStatus(entryId: UUID, status: String) {
+        guard let i = entries.firstIndex(where: { $0.id == entryId }) else { return }
+        entries[i].status = status
+        saveSnapshot()
+    }
+
     func reloadCollections() async {
         if let fresh = try? await api.myCollections() {
             collections = fresh
