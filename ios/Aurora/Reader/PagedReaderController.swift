@@ -43,6 +43,12 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     var onTapLine: ((Position) -> Bool)?
     /// The reader turned or jumped somewhere themselves (not the narration, not a re-layout).
     var onReaderMoved: (() -> Void)?
+    var hidesPageNumbers = false {
+        didSet {
+            guard hidesPageNumbers != oldValue else { return }
+            for page in pages.values { page.hidesFooter = hidesPageNumbers }
+        }
+    }
     /// Where the reader is: the start of the first page shown, or the exact place they jumped to.
     private(set) var currentPosition: Position?
 
@@ -937,6 +943,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             cached.insets = pageInsets
             cached.titleInset = titleInset
             cached.accessibilityHost = self
+            cached.hidesFooter = hidesPageNumbers
             return cached
         }
         let footer = page < layout.pageCount && layout.pageCount > 1 ? "\(page + 1) of \(layout.pageCount)" : ""
@@ -951,6 +958,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         )
         controller.setHighlights(highlightsProvider?(chapter) ?? [])
         controller.accessibilityHost = self
+        controller.hidesFooter = hidesPageNumbers
         pages[key] = controller
         return controller
     }

@@ -29,6 +29,9 @@ final class PageViewController: UIViewController {
     var titleInset: CGFloat? {
         didSet { if titleInset != oldValue, isViewLoaded { view.setNeedsLayout() } }
     }
+    var hidesFooter = false {
+        didSet { footerLabel.isHidden = hidesFooter }
+    }
     private(set) var pageView: PageTextView?
     private let footerLabel = UILabel()
     private let headerLabel = UILabel()

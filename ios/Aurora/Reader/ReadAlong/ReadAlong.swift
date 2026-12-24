@@ -153,6 +153,14 @@ final class ReadAlong {
         }
     }
 
+    var saysWhatToDo: Bool {
+        switch phase {
+        case .off: false
+        case .running, .paused: isLookingAway
+        case .needsLine, .starting, .finding, .stopped: true
+        }
+    }
+
     /// Taps on the text pick the line being heard.
     var takesLineTaps: Bool { version == .follow && isActive }
 

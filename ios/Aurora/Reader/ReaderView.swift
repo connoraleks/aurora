@@ -95,7 +95,8 @@ struct ReaderView: View {
                     // Half open like a book, the crease is the gutter: always two pages.
                     allowsSpreads: model.preferences.spreads || foldPosture.isBook,
                     // With the controls over the page, a tap puts them away first.
-                    picksLines: !showsChrome || laptopCrease != nil
+                    picksLines: !showsChrome || laptopCrease != nil,
+                    hidesPageNumbers: !showsChrome && model.readAlong.saysWhatToDo
                 ) {
                     withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
                 }
@@ -789,6 +790,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
     let allowsSpreads: Bool
     /// Taps on the text may pick the line being heard (reading along).
     let picksLines: Bool
+    let hidesPageNumbers: Bool
     let onTapCenter: () -> Void
 
     private var tapLine: ((Position) -> Bool)? {
@@ -815,6 +817,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
             model?.runningTitle(at: start, before: before) ?? ""
         }
         controller.onTapLine = tapLine
+        controller.hidesPageNumbers = hidesPageNumbers
         controller.onReaderMoved = { [weak model] in model?.readAlong.readerMoved() }
         controller.canShareCard = { [weak model] in model?.quoteAPI != nil }
         model.controller = controller
@@ -825,6 +828,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: PagedReaderController, context: Context) {
         controller.onTapCenter = onTapCenter
         controller.onTapLine = tapLine
+        controller.hidesPageNumbers = hidesPageNumbers
         controller.apply(style: style, theme: theme)
         controller.apply(pageTurn: pageTurn, allowsSpreads: allowsSpreads)
     }
