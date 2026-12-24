@@ -110,6 +110,7 @@ enum LayoutHarness {
         let args = ProcessInfo.processInfo.arguments
         var settings = MyPageSettings()
         settings.showcaseReady = true
+        settings.cardsReady = true
         settings.look = AppearancePrefs.deviceLook
         settings.theme = Showcase.appTheme ?? PageTheme(backdrop: .night, accent: .lilac, font: .serif)
         settings.panels = showcaseSpace.panels

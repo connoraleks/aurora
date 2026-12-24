@@ -356,6 +356,7 @@ struct CustomizePageSheet: View {
     /// Custom colors are remembered while you try presets, and saved only when picked.
     @State private var customAccent = AppTheme.defaultCustomAccent
     @State private var customBackdrop = AppTheme.defaultCustomBackdrop
+    @State private var customCard = AppTheme.defaultCustomCard
 
     private enum Picking: String, Identifiable {
         case themeBook, topBook, review
@@ -593,23 +594,29 @@ struct CustomizePageSheet: View {
 
     private var themeSection: some View {
         Section {
-            // A small sample of the page: backdrop, heading font, accent, a button and a link.
-            VStack(alignment: .leading, spacing: 6) {
+            // A small sample of the page: backdrop, heading font, and a card with a button and a link.
+            VStack(alignment: .leading, spacing: 12) {
                 Text("How your page looks").font(settings.theme.font.font(22)).foregroundStyle(Theme.ink)
-                HStack(spacing: 8) {
-                    Circle().fill(settings.theme.tint).frame(width: 9, height: 9)
-                    Text(settings.statusText.isEmpty ? "Your status line" : settings.statusText).italic().foregroundStyle(Theme.ink)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Circle().fill(settings.theme.tint).frame(width: 9, height: 9)
+                        Text(settings.statusText.isEmpty ? "Your status line" : settings.statusText).italic().foregroundStyle(Theme.ink)
+                    }
+                    .font(.subheadline)
+                    Text("Small text on a card").font(.footnote).foregroundStyle(settings.theme.inkMuted)
+                    HStack(spacing: 12) {
+                        Text("A button")
+                            .font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 14).padding(.vertical, 7)
+                            .foregroundStyle(settings.theme.primaryInk)
+                            .background(Capsule().fill(settings.theme.primaryFill))
+                        Text("A link").font(.footnote.weight(.semibold)).underline().foregroundStyle(settings.theme.tint)
+                    }
+                    .padding(.top, 2)
                 }
-                .font(.subheadline)
-                HStack(spacing: 12) {
-                    Text("A button")
-                        .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .foregroundStyle(settings.theme.primaryInk)
-                        .background(Capsule().fill(settings.theme.primaryFill))
-                    Text("A link").font(.footnote.weight(.semibold)).underline().foregroundStyle(settings.theme.tint)
-                }
-                .padding(.top, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassPanel(cornerRadius: 16, padding: 14)
+                .environment(\.pageTheme, settings.theme)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
@@ -621,29 +628,21 @@ struct CustomizePageSheet: View {
 
             presetGrid
 
-            choiceGrid("Backdrop", PageBackdrop.presets + [.custom], selected: settings.theme.backdrop, label: \.label) { b in
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(b == .custom ? AppThemeStore.gradient(AppTheme.customStops(customBackdrop)) : b.gradient)
-                    .frame(height: 32)
-            } pick: { pickBackdrop($0) }
-            if settings.theme.backdrop == .custom {
-                ColorPicker("Backdrop color", selection: hexBinding($customBackdrop) { settings.theme.backdropColor = $0 }, supportsOpacity: false)
+            colorChoice("Backdrop", hex: shownBackdrop, hint: backdropHint) {
+                customBackdrop = $0
+                pickBackdrop(.custom)
             }
             if settings.theme.backdrop == .cover {
                 Text(coverBook.map { "Your page glows with the colors of \($0.title)." }
                      ?? "Pick a theme book or a Top 8 book and your page glows with its cover.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
+            if settings.cardsReady { cardsGrid }
             if let look = settings.look { glowGrid(look) }
 
-            choiceGrid("Accent", PageAccent.presets + [.custom], selected: settings.theme.accent, label: \.label) { a in
-                Circle().fill(a == .custom ? Color(UIColor(hex: customAccent)) : a.color).frame(width: 24, height: 24)
-            } pick: { pickAccent($0) }
-            if settings.theme.accent == .custom {
-                ColorPicker("Accent color", selection: hexBinding($customAccent) { settings.theme.accentColor = $0 }, supportsOpacity: false)
-                if let note = nudgeNote {
-                    Text(note).font(.footnote).foregroundStyle(Theme.inkMuted)
-                }
+            colorChoice("Accent", hex: AppTheme.accentTone(settings.theme, .night), hint: accentHint) {
+                customAccent = $0
+                pickAccent(.custom)
             }
             choiceGrid("Heading font", PageFont.allCases, selected: settings.theme.font, label: \.label) { f in
                 Text("Aa").font(f.font(20)).foregroundStyle(Theme.ink)
@@ -652,12 +651,12 @@ struct CustomizePageSheet: View {
             Toggle(isOn: $settings.appWide) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Use these colors across the app")
-                    Text("Your Home, Library, Social and You take your backdrop, accent and font too. Only you see them there; friends see them on your page. Books you read keep their own Paper or Night.")
+                    Text("Your Home, Library, Social and You take your backdrop, cards, accent and font too. Only you see them there; friends see them on your page. Books you read keep their own Paper or Night.")
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
             }
         } footer: {
-            Text("How Book Worms looks, all in one place. Friends see the backdrop, accent and font on your page. Night or Paper and the cover glow are only for you.")
+            Text("How Book Worms looks, all in one place. Friends see the backdrop, cards, accent and font on your page. Night or Paper and the cover glow are only for you.")
         }
     }
 
@@ -675,6 +674,31 @@ struct CustomizePageSheet: View {
             } pick: { settings.look?.theme = $0.id }
             Text(AppLook.modeHint).font(.footnote).foregroundStyle(Theme.inkMuted)
         }
+    }
+
+    /// What your cards are made of, each choice drawn as a card on your backdrop.
+    private var cardsGrid: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // Four choices: two and two on a phone, not three and one.
+            choiceGrid("Cards", PageCards.allCases, selected: settings.theme.cards, label: \.label, minWidth: 125) { cards in
+                CardSwatch(theme: with(cards: cards))
+            } pick: { settings.theme = with(cards: $0) }
+            Text(settings.theme.cards.hint).font(.footnote).foregroundStyle(Theme.inkMuted)
+            if settings.theme.cards == .custom {
+                ColorPicker("Card color", selection: hexBinding(customCard) {
+                    customCard = $0
+                    settings.theme.cardColor = $0
+                }, supportsOpacity: false)
+            }
+        }
+    }
+
+    /// Your theme with these cards.
+    private func with(cards: PageCards) -> PageTheme {
+        var theme = settings.theme
+        theme.cards = cards
+        theme.cardColor = cards == .custom ? customCard : nil
+        return theme
     }
 
     /// How much of your books' covers glows behind your app, and how strongly.
@@ -702,7 +726,8 @@ struct CustomizePageSheet: View {
         }
     }
 
-    /// One tap sets backdrop, accent and heading font together; "Your own" switches both colors to Custom.
+    /// One tap sets backdrop, accent and heading font together, and leaves your cards alone;
+    /// "Your own" switches both colors to Custom.
     private var presetGrid: some View {
         let current = AppTheme.preset(for: settings.theme)?.id
         return VStack(alignment: .leading, spacing: 10) {
@@ -711,7 +736,9 @@ struct CustomizePageSheet: View {
                 ForEach(AppTheme.presets) { preset in
                     presetButton(label: preset.label, selected: current == preset.id,
                                  backdrop: preset.backdrop.gradient, accent: preset.accent.color) {
-                        settings.theme = PageTheme(backdrop: preset.backdrop, accent: preset.accent, font: preset.font)
+                        pickBackdrop(preset.backdrop)
+                        pickAccent(preset.accent)
+                        settings.theme.font = preset.font
                     }
                 }
                 presetButton(label: "Your own", selected: current == nil,
@@ -765,6 +792,34 @@ struct CustomizePageSheet: View {
         settings.theme.accentColor = a == .custom ? customAccent : nil
     }
 
+    /// The color the backdrop's picker starts on: yours, or the first of the ready-made one's.
+    private var shownBackdrop: String {
+        settings.theme.backdropColor ?? AppTheme.backdropStops[settings.theme.backdrop]?.first ?? customBackdrop
+    }
+
+    private var backdropHint: String {
+        settings.theme.backdrop == .custom
+            ? "Your own color fills the page."
+            : "Now: \(settings.theme.backdrop.label), from the ready-made themes. Pick a color to use your own."
+    }
+
+    private var accentHint: String {
+        settings.theme.accent == .custom
+            ? nudgeNote ?? "The color of buttons, links and little touches."
+            : "Now: \(settings.theme.accent.label), from the ready-made themes. Pick a color to use your own."
+    }
+
+    /// One color picker and a line about the color; picking one makes it your own.
+    private func colorChoice(_ title: String, hex: String, hint: String, pick: @escaping (String) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ColorPicker(title, selection: hexBinding(hex, pick: pick), supportsOpacity: false)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.ink)
+            Text(hint).font(.footnote).foregroundStyle(Theme.inkMuted)
+        }
+        .padding(.vertical, 4)
+    }
+
     /// "We made your color a little lighter on Night..." when the picked color had to move.
     private var nudgeNote: String? {
         guard let r = settings.theme.resolvedAccent, let picked = r.picked else { return nil }
@@ -773,27 +828,25 @@ struct CustomizePageSheet: View {
         return "We made your color a little \(moved.joined(separator: " and ")) so buttons and links stay easy to read. The hue stays yours."
     }
 
-    /// A ColorPicker's color as "#rrggbb", written back to `hex` and passed to `then`.
-    private func hexBinding(_ hex: Binding<String>, then: @escaping (String) -> Void) -> Binding<Color> {
+    /// A ColorPicker showing `hex`; what's picked comes back to `pick` as "#rrggbb".
+    private func hexBinding(_ hex: String, pick: @escaping (String) -> Void) -> Binding<Color> {
         Binding {
-            Color(UIColor(hex: hex.wrappedValue))
+            Color(UIColor(hex: hex))
         } set: { color in
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
             UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
-            let next = AppTheme.toHex([r, g, b].map { Double(max(0, min(1, $0))) * 255 })
-            hex.wrappedValue = next
-            then(next)
+            pick(AppTheme.toHex([r, g, b].map { Double(max(0, min(1, $0))) * 255 }))
         }
     }
 
     private func choiceGrid<T: Identifiable & Equatable, Swatch: View>(
-        _ title: String, _ items: [T], selected: T, label: KeyPath<T, String>,
+        _ title: String, _ items: [T], selected: T, label: KeyPath<T, String>, minWidth: CGFloat = 100,
         @ViewBuilder swatch: @escaping (T) -> Swatch, pick: @escaping (T) -> Void
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             gridTitle(title)
             // The same columns as the ready-made themes, so names like "Match device" stay on one line.
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: minWidth), spacing: 8)], spacing: 8) {
                 ForEach(items) { item in
                     Button { pick(item) } label: {
                         VStack(spacing: 6) {
@@ -1007,6 +1060,7 @@ struct CustomizePageSheet: View {
         if let preview {
             settings = preview.settings
             original = preview.settings
+            rememberCustomColors()
             reviews = preview.reviews
             shelves = preview.shelves
             authorNames = preview.authorNames
@@ -1022,8 +1076,7 @@ struct CustomizePageSheet: View {
             let fresh = try await page
             settings = fresh
             original = fresh
-            if let c = fresh.theme.accentColor { customAccent = c }
-            if let c = fresh.theme.backdropColor { customBackdrop = c }
+            rememberCustomColors()
             AppThemeStore.shared.update(theme: fresh.theme, appWide: fresh.appWide)
             if let look = fresh.look { AppearancePrefs.store(look) }
         } catch {
@@ -1058,6 +1111,12 @@ struct CustomizePageSheet: View {
             original.featuredReviewId = nil
         }
         loaded = true
+    }
+
+    private func rememberCustomColors() {
+        if let c = settings.theme.accentColor { customAccent = c }
+        if let c = settings.theme.backdropColor { customBackdrop = c }
+        if let c = settings.theme.cardColor { customCard = c }
     }
 
     private func save() {
@@ -1097,6 +1156,38 @@ private struct ModeSwatch: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(Theme.baseBg)
         .environment(\.colorScheme, scheme)
+    }
+}
+
+/// A scrap of your page with one card on it, as each choice would look.
+private struct CardSwatch: View {
+    let theme: PageTheme
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let card = RoundedRectangle(cornerRadius: 6)
+        ZStack {
+            Theme.baseBg
+            if let wash = theme.wash {
+                wash.gradient
+            } else {
+                theme.backdropGradient.opacity(AppTheme.glowOpacity(scheme == .dark ? .night : .paper))
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Capsule().fill(Theme.ink).frame(maxWidth: 36).frame(height: 4)
+                Capsule().fill(theme.isWashed ? Theme.Washed.inkFaint : Theme.baseInkFaint).frame(height: 4)
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 28)
+            .background(card.fill(theme.card ?? Theme.baseSurface))
+            .overlay(card.stroke(Theme.lineStrong, lineWidth: 1))
+            .padding(.horizontal, 10)
+        }
+        .frame(height: 48)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line, lineWidth: 1))
+        .accessibilityHidden(true)
     }
 }
 

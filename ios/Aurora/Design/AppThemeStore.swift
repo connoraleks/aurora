@@ -21,20 +21,27 @@ final class AppThemeStore {
     private(set) var accentHover: Color?
     /// Your color behind every screen, or nil for the app's own glow (Aurora, Book cover).
     private(set) var wash: PageWash?
+    /// What your cards are filled with, or nil when they're see-through (Theme > Cards).
+    private(set) var card: Color?
     private(set) var headingDesign: Font.Design = .serif
     /// Your page's theme as last saved on this device, shown across the app or not: your
     /// profile opens in it before the network answers (PersonView).
     private(set) var savedTheme: PageTheme?
 
-    /// The profiles on screen and whether each is filled with a color (nil: it shows your app's look).
-    private var pages: [(id: UUID, washes: Bool?)] = []
+    /// The profiles on screen and what each draws with (nil: it shows your app's look).
+    private var pages: [(id: UUID, tones: PageTones?)] = []
+    /// Your app's own.
+    private var tones = PageTones(washed: false, card: nil)
+    private var shownTones: PageTones { pages.last?.tones ?? tones }
 
-    /// True while what's on screen is filled with a theme's color, yours or a friend's: text,
-    /// fields and chips then use the tones that read on it (Theme.Washed).
-    var onWash: Bool { pages.last?.washes ?? (wash != nil) }
+    /// True while what's on screen, or its cards, is filled with a theme's color, yours or a
+    /// friend's: text, fields and chips then use the tones that read on it (Theme.Washed).
+    var onWash: Bool { shownTones.washed }
+    /// What cards on screen are filled with, yours or a friend's; nil when they're see-through.
+    var shownCard: Color? { shownTones.card }
 
-    func showPage(_ id: UUID, washes: Bool?) {
-        if let i = pages.firstIndex(where: { $0.id == id }) { pages[i].washes = washes } else { pages.append((id, washes)) }
+    func showPage(_ id: UUID, tones: PageTones?) {
+        if let i = pages.firstIndex(where: { $0.id == id }) { pages[i].tones = tones } else { pages.append((id, tones)) }
     }
 
     func hidePage(_ id: UUID) {
@@ -88,7 +95,9 @@ final class AppThemeStore {
         theme = shown
         let resolved = shown?.resolvedAccent
         wash = shown?.wash
-        let washed = wash != nil
+        card = shown?.card
+        tones = shown?.tones ?? PageTones(washed: false, card: nil)
+        let washed = tones.washed
         accent = resolved.map(\.color)
         accentInk = resolved == nil ? nil : Theme.dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
         accentSoft = resolved.map {

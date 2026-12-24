@@ -157,6 +157,32 @@ enum PageFont: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+/// What cards are made of: see-through (your backdrop shows), the app's own solid card, your
+/// accent, or any color (PageTheme.cardColor). CARD_STYLES on the website.
+enum PageCards: String, CaseIterable, Identifiable, Codable {
+    case match, plain, accent, custom
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .match: "See-through"
+        case .plain: "Solid"
+        case .accent: "Accent"
+        case .custom: "Custom"
+        }
+    }
+
+    /// Same words as the website's CARD_HINTS.
+    var hint: String {
+        switch self {
+        case .match: "Your backdrop shows through your cards."
+        case .plain: "Dark cards on Night, light ones on Paper, whatever your backdrop is."
+        case .accent: "Your cards take your accent color, deep on Night and pale on Paper so text stays easy to read."
+        case .custom: "Any color you like, deep on Night and pale on Paper so text stays easy to read."
+        }
+    }
+}
+
 struct PageTheme: Equatable, Codable {
     var backdrop: PageBackdrop = .glow
     var accent: PageAccent = .cream
@@ -165,19 +191,30 @@ struct PageTheme: Equatable, Codable {
     var accentColor: String?
     /// "#rrggbb" when backdrop is .custom, else nil.
     var backdropColor: String?
+    var cards: PageCards = .match
+    /// "#rrggbb" when cards is .custom, else nil.
+    var cardColor: String?
 
-    init(backdrop: PageBackdrop = .glow, accent: PageAccent = .cream, font: PageFont = .serif, accentColor: String? = nil, backdropColor: String? = nil) {
+    init(
+        backdrop: PageBackdrop = .glow, accent: PageAccent = .cream, font: PageFont = .serif,
+        accentColor: String? = nil, backdropColor: String? = nil,
+        cards: PageCards = .match, cardColor: String? = nil
+    ) {
         self.backdrop = backdrop
         self.accent = accent
         self.font = font
         self.accentColor = accentColor
         self.backdropColor = backdropColor
+        self.cards = cards
+        self.cardColor = cardColor
     }
 
     enum CodingKeys: String, CodingKey {
         case backdrop, accent, font
         case accentColor = "accent_color"
         case backdropColor = "backdrop_color"
+        case cards = "card_style"
+        case cardColor = "card_color"
     }
 
     /// Unknown values fall back to the defaults, as on the web; Custom needs a valid color.
@@ -189,24 +226,34 @@ struct PageTheme: Equatable, Codable {
             rawAccent: string(.accent),
             rawFont: string(.font),
             accentColor: string(.accentColor),
-            backdropColor: string(.backdropColor)
+            backdropColor: string(.backdropColor),
+            rawCards: string(.cards),
+            cardColor: string(.cardColor)
         )
     }
 
     /// From a profile_pages row or profile_space() theme, with the same fallbacks as the web's parseTheme.
-    init(rawBackdrop: String?, rawAccent: String?, rawFont: String?, accentColor: String?, backdropColor: String?) {
+    init(
+        rawBackdrop: String?, rawAccent: String?, rawFont: String?, accentColor: String?, backdropColor: String?,
+        rawCards: String? = nil, cardColor: String? = nil
+    ) {
         let accentHex = AppTheme.normalizeHex(accentColor)
         let backdropHex = AppTheme.normalizeHex(backdropColor)
+        let cardHex = AppTheme.normalizeHex(cardColor)
         var b = rawBackdrop.flatMap(PageBackdrop.init(rawValue:)) ?? .glow
         var a = rawAccent.flatMap(PageAccent.init(rawValue:)) ?? .cream
         if b == .custom, backdropHex == nil { b = .glow }
         if a == .custom, accentHex == nil { a = .cream }
+        var c = rawCards.flatMap(PageCards.init(rawValue:)) ?? .match
+        if c == .custom, cardHex == nil { c = .match }
         self.init(
             backdrop: b,
             accent: a,
             font: rawFont.flatMap(PageFont.init(rawValue:)) ?? .serif,
             accentColor: a == .custom ? accentHex : nil,
-            backdropColor: b == .custom ? backdropHex : nil
+            backdropColor: b == .custom ? backdropHex : nil,
+            cards: c,
+            cardColor: c == .custom ? cardHex : nil
         )
     }
 }
@@ -420,6 +467,8 @@ struct MyPageSettings: Equatable {
     var theme = PageTheme()
     /// "Use these colors across the app": your theme also colors your own Home, Library, Social and You.
     var appWide = true
+    /// False until the cards migration is live: the editor leaves that choice out.
+    var cardsReady = false
     /// Night or Paper and the cover glow: your account's settings, picked here with the rest of
     /// your theme. Nil when they couldn't be loaded: the editor leaves them out.
     var look: AppLook?

@@ -28,6 +28,18 @@ extension PageTheme {
     /// The page's color under this theme, or nil when its backdrop is the app's own glow or a cover.
     var wash: PageWash? { look.wash }
 
+    /// What cards are filled with, or nil when they're see-through.
+    var card: Color? { look.card }
+
+    /// True when the page or its cards are filled with a color, so text needs the firmer tones.
+    var isWashed: Bool { AppTheme.isWashed(self) }
+
+    /// Small text on this page, wherever it's drawn (the preview in Customize).
+    var inkMuted: Color { isWashed ? Theme.Washed.inkMuted : Theme.baseInkMuted }
+
+    /// What text and cards on this page draw with, for AppThemeStore.
+    var tones: PageTones { PageTones(washed: isWashed, card: card) }
+
     private var look: PageLook { PageLook.of(self) }
 
     /// False keeps the app's own colors, so an unthemed profile looks like the rest of the app.
@@ -47,6 +59,13 @@ extension PageTheme {
     }
 }
 
+/// What a page asks of the pieces on it: the firmer text tones (its page or its cards are filled
+/// with a color), and what its cards are filled with (nil: see-through).
+struct PageTones {
+    let washed: Bool
+    let card: Color?
+}
+
 /// A theme's color as the page itself: every stop as strong as text allows on Night and Paper
 /// (AppTheme.washColors). The website's --page-wash, --bg and --surface-raised inside `.washed`.
 struct PageWash {
@@ -64,7 +83,7 @@ struct PageWash {
         raised = Self.color(plainNight.raised, plainPaper.raised)
     }
 
-    private static func color(_ night: String, _ paper: String) -> Color {
+    fileprivate static func color(_ night: String, _ paper: String) -> Color {
         Theme.dynamic(light: UIColor(hex: paper), dark: UIColor(hex: night))
     }
 }
@@ -74,14 +93,23 @@ struct PageWash {
 private struct PageLook {
     let accent: AppTheme.ResolvedAccent?
     let wash: PageWash?
+    let card: Color?
 
     @MainActor private static var kept: [String: PageLook] = [:]
 
     static func of(_ theme: PageTheme) -> PageLook {
-        let make = { PageLook(accent: AppTheme.resolveAccent(theme), wash: AppTheme.pageStops(theme).map(PageWash.init)) }
+        let make = {
+            let night = AppTheme.cardFill(theme, .night)
+            let paper = AppTheme.cardFill(theme, .paper)
+            return PageLook(
+                accent: AppTheme.resolveAccent(theme),
+                wash: AppTheme.pageStops(theme).map(PageWash.init),
+                card: night.flatMap { n in paper.map { PageWash.color(n, $0) } }
+            )
+        }
         guard Thread.isMainThread else { return make() }
         return MainActor.assumeIsolated {
-            let key = "\(theme.backdrop) \(theme.accent) \(theme.accentColor ?? "") \(theme.backdropColor ?? "")"
+            let key = "\(theme.backdrop) \(theme.accent) \(theme.accentColor ?? "") \(theme.backdropColor ?? "") \(theme.cards) \(theme.cardColor ?? "")"
             if let look = kept[key] { return look }
             if kept.count > 60 { kept.removeAll() } // dragging a color picker
             let look = make()
@@ -232,9 +260,9 @@ private struct PageThemed: ViewModifier {
                 themedBody(content)
             }
         }
-        // Text, fields and chips follow the page on screen, not only your app's theme.
-        .onAppear { AppThemeStore.shared.showPage(id, washes: shown ? space.theme.wash != nil : nil) }
-        .onChange(of: shown ? space.theme : nil) { _, theme in AppThemeStore.shared.showPage(id, washes: theme.map { $0.wash != nil }) }
+        // Text, cards, fields and chips follow the page on screen, not only your app's theme.
+        .onAppear { AppThemeStore.shared.showPage(id, tones: shown ? space.theme.tones : nil) }
+        .onChange(of: shown ? space.theme : nil) { _, theme in AppThemeStore.shared.showPage(id, tones: theme?.tones) }
         .onDisappear { AppThemeStore.shared.hidePage(id) }
     }
 

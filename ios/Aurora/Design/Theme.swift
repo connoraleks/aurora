@@ -10,8 +10,10 @@ enum Theme {
     /// the app's own.
     static var bg: Color { AppThemeStore.shared.wash?.bg ?? baseBg }
     static let baseBg = Color(UI.bg)
-    /// Glass panel fill (translucent, sits over the glow).
-    static let surface = dynamic(light: .hex(0xFFFDF9, 0.72), dark: .hex(0xFFFFFF, 0.05))
+    /// Glass panel fill (translucent, sits over the glow), or what the cards of the page on screen
+    /// are filled with (Customize your page > Theme > Cards).
+    static var surface: Color { AppThemeStore.shared.shownCard ?? baseSurface }
+    static let baseSurface = dynamic(light: .hex(0xFFFDF9, 0.72), dark: .hex(0xFFFFFF, 0.05))
     static var surfaceRaised: Color { AppThemeStore.shared.wash?.raised ?? baseSurfaceRaised }
     static let baseSurfaceRaised = dynamic(light: .hex(0xFFFDF9), dark: .hex(0x1B1816))
     static var surfaceSunken: Color { AppThemeStore.shared.onWash ? Washed.surfaceSunken : baseSurfaceSunken }
@@ -166,25 +168,31 @@ extension UIColor {
 // MARK: - Surfaces
 
 /// What a glass card is filled with: frosted glass, or on a page filled with a theme's color a
-/// clear pane that lets the color through (the frosting is gray, which hid it).
+/// clear pane that lets the color through (the frosting is gray, which hid it). Cards with a
+/// look of their own are that solid color, with no frosting.
 struct GlassFill<S: Shape>: View {
     let shape: S
     @Environment(\.pageTheme) private var pageTheme
 
     var body: some View {
-        if pageTheme.map({ $0.wash != nil }) ?? (AppThemeStore.shared.wash != nil) {
-            shape.fill(Theme.surface)
+        let store = AppThemeStore.shared
+        if let card = pageTheme.map(\.card) ?? store.card {
+            shape.fill(card)
+        } else if pageTheme.map({ $0.wash != nil }) ?? (store.wash != nil) {
+            shape.fill(Theme.baseSurface)
         } else {
-            shape.fill(.ultraThinMaterial).overlay(shape.fill(Theme.surface))
+            shape.fill(.ultraThinMaterial).overlay(shape.fill(Theme.baseSurface))
         }
     }
 }
 
 extension View {
-    /// Rows of a Form that sits on the app's backdrop: tinted by your theme's color like the
-    /// cards, or the system's own gray without one. Put it on the sections.
+    /// Rows of a Form that sits on the app's backdrop: filled like your cards, tinted by your
+    /// theme's color when those are see-through, or the system's own gray without either. Put it
+    /// on the sections.
     func themedRows() -> some View {
-        listRowBackground(AppThemeStore.shared.wash == nil ? nil : Theme.surface)
+        let store = AppThemeStore.shared
+        return listRowBackground(store.wash == nil && store.card == nil ? nil : Theme.surface)
     }
 }
 
