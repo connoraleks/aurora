@@ -45,6 +45,12 @@ final class ShareCardTests: XCTestCase {
         XCTAssertNotEqual(named.accessibilityLabel, nameless.accessibilityLabel)
     }
 
+    /// The plain link under the library card always points at your page, whatever the name switch says.
+    func testYourPagesLinkIsSharedFromTheLibraryCard() {
+        XCTAssertEqual(ShareCard.profileLink(username: "sam_reader").absoluteString, "https://bookworms.live/people/sam_reader")
+        XCTAssertEqual(ShareCard.profileLinkLabel, "Share my profile")
+    }
+
     func testALinkToSomeonesPageOpensIt() {
         XCTAssertEqual(DeepLinks.route(for: URL(string: "https://bookworms.live/people/sam_reader")!), .notification("/people/sam_reader"))
         XCTAssertEqual(AppNotification.destination(forPath: "/people/sam_reader"), .person("sam_reader"))

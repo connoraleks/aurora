@@ -1,29 +1,43 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { ShareLinkButton } from "@/components/share-link-button";
 import { SharePicturePanel } from "@/components/share-picture";
-import { Button } from "@/components/ui/button";
-import { libraryCardLinkPath, libraryCardNote, shareCardFileName } from "@/domain/share-card";
+import { PROFILE_LINK_LABEL, PROFILE_LINK_PROMPT, libraryCardLinkPath, libraryCardNote, shareCardFileName } from "@/domain/share-card";
 
 const PANEL = "library-card-panel";
 
 /**
  * "Library card" on your own page: one picture of it to share, with your bookplate, your
  * Top 8, your reader portrait's headline and the address of your page. It is the one share
- * picture that names its reader, so the switch to leave the name off sits right on it.
+ * picture that names its reader, so the switch to leave the name off sits right on it. The
+ * page's plain link is shared from here too, under the picture.
  *
  * The button sits with the page's other buttons; the picture opens in `LibraryCardSlot`,
  * under the header, where it has the page's width instead of squeezing the name beside it.
  */
-export function LibraryCardShare({ username, timeZone }: { username: string; timeZone: string }) {
+export function LibraryCardShare({
+  username,
+  displayName,
+  timeZone,
+  className,
+  children,
+}: {
+  username: string;
+  displayName: string;
+  timeZone: string;
+  className: string;
+  /** The button's icon and words. */
+  children: ReactNode;
+}) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [named, setNamed] = useState(true);
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => setSlot(slot ? null : document.getElementById(PANEL))} aria-expanded={slot != null} aria-controls={PANEL}>
-        Library card
-      </Button>
+      <button type="button" className={className} onClick={() => setSlot(slot ? null : document.getElementById(PANEL))} aria-expanded={slot != null} aria-controls={PANEL}>
+        {children}
+      </button>
       {slot &&
         createPortal(
           <SharePicturePanel
@@ -41,6 +55,12 @@ export function LibraryCardShare({ username, timeZone }: { username: string; tim
               </label>
             }
             note={libraryCardNote(named)}
+            footer={
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-3">
+                <p className="text-sm text-ink-muted">{PROFILE_LINK_PROMPT}</p>
+                <ShareLinkButton path={`/people/${username}`} title={`${displayName}'s books`} label={PROFILE_LINK_LABEL} />
+              </div>
+            }
             onDone={() => setSlot(null)}
           />,
           slot,
@@ -49,7 +69,10 @@ export function LibraryCardShare({ username, timeZone }: { username: string; tim
   );
 }
 
-/** Where the library card opens: under the page's header. Empty until then. */
+/**
+ * Where the library card opens: under the page's header. Empty until then. On a phone the
+ * buttons' row hangs over the card's padding, so the panel starts that much further down.
+ */
 export function LibraryCardSlot() {
-  return <div id={PANEL} className="mt-4 empty:hidden" />;
+  return <div id={PANEL} className="mt-[calc(var(--spacing-card)*2)] empty:hidden sm:mt-4" />;
 }

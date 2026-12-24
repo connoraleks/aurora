@@ -63,8 +63,6 @@ struct PersonView: View {
     @State private var picture: ShareCard.Request?
     /// Your library card (your own profile).
     @State private var showsLibraryCard = false
-    /// The box each share pill's icon sits in; taller than either symbol, and grows with the text.
-    @ScaledMetric(relativeTo: .body) private var shareIconBox: CGFloat = 24
     /// Bumped by a featured shelf's "See all": scrolls to the bookcase, which then shows that shelf.
     @State private var scrollToBookcase = 0
     private static let bookcaseAnchor = "profile-bookcase"
@@ -235,8 +233,8 @@ struct PersonView: View {
     }
 
     /// Edit (your own page, opened from somewhere other than You) or unfriend/report/block
-    /// (someone else's). Customize, sharing and the bookcase's view options sit on the page with
-    /// their names, as on the website, not here as icons.
+    /// (someone else's). Customize and the library card sit in the header card (ProfileHeaderActions)
+    /// and the bookcase's view options on the bookcase, with their names, not here as icons.
     @ViewBuilder
     private func actions(_ page: PersonPage) -> some View {
         if page.isMe {
@@ -275,39 +273,47 @@ struct PersonView: View {
         let columns = ProfileShowcaseRules.columns(space.panels.visible)
         return PageColumns(flat: .stacked(spacing: 20)) {
             VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 12) {
-                    // At accessibility sizes the photo sits above the name, so the name and
-                    // username get the full width instead of breaking mid-word.
-                    let header = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                        : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
-                    header {
-                        // A bookplate stands in for a missing photo, and sits beside one.
-                        HStack(spacing: 10) {
-                            if page.person.avatarUrl != nil || page.bookplate == nil {
-                                AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
-                                    .frame(width: 76, height: 76)
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        // At accessibility sizes the photo sits above the name, so the name and
+                        // username get the full width instead of breaking mid-word.
+                        let header = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                            : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
+                        header {
+                            // A bookplate stands in for a missing photo, and sits beside one.
+                            HStack(spacing: 10) {
+                                if page.person.avatarUrl != nil || page.bookplate == nil {
+                                    AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
+                                        .frame(width: 76, height: 76)
+                                }
+                                if let plate = page.bookplate {
+                                    let side: CGFloat = page.person.avatarUrl == nil ? 76 : 56
+                                    BookplateView(plate: plate, owner: page.person.displayName)
+                                        .frame(width: side, height: side)
+                                }
                             }
-                            if let plate = page.bookplate {
-                                let side: CGFloat = page.person.avatarUrl == nil ? 76 : 56
-                                BookplateView(plate: plate, owner: page.person.displayName)
-                                    .frame(width: side, height: side)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(page.person.displayName).font(space.theme.font.font(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
+                                Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
                             }
                         }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(page.person.displayName).font(space.theme.font.font(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
-                            Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
+                        if let status = space.status {
+                            StatusLineView(status: status, theme: space.theme, filterProfanity: filterProfanity)
+                        }
+                        if let bio = page.person.bio, !bio.isEmpty {
+                            Text(bio).foregroundStyle(Theme.inkMuted)
                         }
                     }
-                    if let status = space.status {
-                        StatusLineView(status: status, theme: space.theme, filterProfanity: filterProfanity)
-                    }
-                    if let bio = page.person.bio, !bio.isEmpty {
-                        Text(bio).foregroundStyle(Theme.inkMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    if page.isMe {
+                        ProfileHeaderActions(
+                            onCustomize: { customizing = .list },
+                            onLibraryCard: { showsLibraryCard = true }
+                        )
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(18)
                 .background(ThemedHeaderBackground(theme: space.theme))
                 if !page.sharedClubs.isEmpty {
                     PageRow {
@@ -320,15 +326,6 @@ struct PersonView: View {
                     }
                 }
                 if !page.isMe { friendActions(page) }
-                if page.isMe {
-                    // As many to a row as fit; one under the other at the largest text sizes,
-                    // where a pill can be as wide as the page.
-                    let rows = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
-                        : AnyLayout(FlowLayout(spacing: 10))
-                    rows { ownerButtons(page) }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
 
                 ForEach(columns.leading) { panelView($0, page, firstName: firstName) }
             }
@@ -363,37 +360,6 @@ struct PersonView: View {
             guestbookNotes = (try? await api.guestbook(profileId: id)) ?? guestbookNotes ?? []
         }
         if let fresh = try? await quotes { quotesData = fresh }
-    }
-
-    /// Your own page's buttons, each with its name: make it yours, its library card, its link.
-    /// Customize and the library card share the first row on a phone; the longer one wraps.
-    @ViewBuilder private func ownerButtons(_ page: PersonPage) -> some View {
-        if preview == nil {
-            Button { customizing = .list } label: {
-                shareLabel("Customize", "paintbrush")
-            }
-            .buttonStyle(.pillSecondary)
-            .accessibilityLabel("Customize your page")
-            Button { showsLibraryCard = true } label: {
-                shareLabel("Library card", "person.text.rectangle")
-            }
-            .buttonStyle(.pillSecondary)
-        }
-        ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
-            shareLabel("Share my profile", "square.and.arrow.up")
-        }
-        .buttonStyle(.pillSecondary)
-    }
-
-    /// A share pill's label with its icon in a box of one size, so two pills with different
-    /// symbols come out the same height and their edges line up side by side.
-    private func shareLabel(_ title: String, _ symbol: String) -> some View {
-        // Not a Label: that lines the words up with each symbol's own baseline, which sits at a
-        // different height for each symbol, so the words ended up at two heights.
-        HStack(alignment: .center, spacing: 6) {
-            Image(systemName: symbol).frame(width: shareIconBox, height: shareIconBox).accessibilityHidden(true)
-            Text(title)
-        }
     }
 
     /// One panel of the page. The owner's order and hidden list (space.panels) decide which

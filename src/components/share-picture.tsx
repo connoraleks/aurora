@@ -38,8 +38,11 @@ export interface SharePictureRequest {
   linkPath?: string;
 }
 
-/** `options`: choices of the picture's own (a switch for what it shows), under the shape and look. */
-export function SharePicturePanel({ request, note, options, onDone }: { request: SharePictureRequest; note?: ReactNode; options?: ReactNode; onDone: () => void }) {
+/**
+ * `options`: choices of the picture's own (a switch for what it shows), under the shape and look.
+ * `footer`: something else to do from here (send a link instead), under the picture's buttons.
+ */
+export function SharePicturePanel({ request, note, options, footer, onDone }: { request: SharePictureRequest; note?: ReactNode; options?: ReactNode; footer?: ReactNode; onDone: () => void }) {
   const [shape, setShape] = useState<QuoteCardShape>("square");
   const [theme, setTheme] = useState<QuoteCardTheme>("night");
   const [card, setCard] = useState<{ key: string; url: string; file: File } | null>(null);
@@ -149,6 +152,7 @@ export function SharePicturePanel({ request, note, options, onDone }: { request:
           Done
         </Button>
       </div>
+      {footer}
     </div>
   );
 }

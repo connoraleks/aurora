@@ -22,6 +22,14 @@ enum ShareCard {
         case libraryCard(username: String, named: Bool)
     }
 
+    /// Sharing your page's plain link, under the library card: the line and its button.
+    static let profileLinkPrompt = "Or send only the link to your page."
+    static let profileLinkLabel = "Share my profile"
+
+    static func profileLink(username: String) -> URL {
+        AppConfig.webURL.appending(path: "people/\(username)")
+    }
+
     /// One picture to ask for. Identifiable so a sheet can be shown for it.
     struct Request: Identifiable, Equatable {
         let id = UUID()
@@ -66,7 +74,7 @@ enum ShareCard {
             case .finished(let bookId, _), .clubPick(_, let bookId, _, _):
                 AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")
             case .libraryCard(let username, true):
-                AppConfig.webURL.appending(path: "people/\(username)")
+                ShareCard.profileLink(username: username)
             case .streak, .year, .month, .portrait, .libraryCard:
                 AppConfig.webURL
             }
