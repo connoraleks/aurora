@@ -139,6 +139,14 @@ The iPhone app shows groups marked `purchase` only on the US App Store (guidelin
 free copies, and links marked `allowedEverywhere` (Apple's own store), show everywhere. Aurora stores ids and names only: a free ebook is downloaded by
 the reader's own phone straight from the publisher's site into their own library.
 
+"Give to Priya", in the menu on a friend's bookcase, is for a book on their want-to-read list
+(never a comic). `loadGift()` in `src/lib/give-a-book.ts` checks that they are your friend and
+that you can see the book there, then `giftChoices()` in `src/domain/give-a-book.ts` lists three
+stores with a gift option: a print book, an audiobook and an ebook. The website shows them at
+`/books/:id/give/:username`; the iPhone app asks `GET /api/v1/books/:id/gift?to=username` and
+shows a sheet, on the US App Store only. Referral codes follow the same rules as "Get a copy".
+Nothing is saved and the friend isn't told. It is the only other place with store links that earn.
+
 Imports read the CSV export Goodreads, StoryGraph or Hardcover gives a reader (parsed in
 `src/domain/imports.ts`, saved through `import_book()`); nobody is asked for a password or an
 API key. They write `user_books` with `source` set accordingly, and no `progress_events`.

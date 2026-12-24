@@ -672,6 +672,21 @@ enum ShowcaseFixtures {
         }
     }
 
+    /// The ways to give a friend any book. The menu offers it only with `-copyStorefront USA`.
+    static func bookGift() -> [String: Any] {
+        func choice(_ id: String, _ kind: String, _ store: String, _ monogram: String, _ detail: String) -> [String: Any] {
+            ["id": id, "kind": kind, "store": store, "monogram": monogram, "detail": detail, "url": "https://example.com/\(id)", "referral": false]
+        }
+        return [
+            "choices": [
+                choice("bookshop", "Print book", "Bookshop.org", "B", "Your message is printed on the packing slip"),
+                choice("libro_fm", "Audiobook", "Libro.fm", "L", "Choose “Send as gift” and pick the day it's emailed"),
+                choice("kindle", "Ebook", "Kindle", "Ki", "Choose “Buy for others” and enter Priya's email"),
+            ],
+            "footnote": "Priya isn't told you looked. You buy from the store. Book Worms may earn a small commission if you buy or sign up through these links. The price is the same for you.",
+        ]
+    }
+
     /// "Get a copy" for every book, off unless asked for with `-copyFixture free|drmfree|check`
     /// (the website's screenshots don't show stores). Add `-copyStorefront USA` to see the
     /// shops; without it the harness behaves like a phone outside the US App Store.
@@ -806,11 +821,12 @@ enum ShowcaseFixtures {
             if path.hasPrefix("/api/v1/comics/series/"), let series = comics.first(where: { path.hasSuffix("/\($0.id)") }) {
                 return ["issues": (1 ... min(series.count, 20)).map { comicIssue(series, $0) }, "hasMore": series.count > 20, "inTrades": [String: String]()] as [String: Any]
             }
-            // /api/v1/books/<id>/details, /ratings and /copies, for the book page.
+            // /api/v1/books/<id>/details, /ratings, /copies and /gift, for the book page and "Give to …".
             let parts = path.split(separator: "/").map(String.init)
             guard parts.count == 5, parts[2] == "books" else { return nil }
             if parts[4] == "details" { return bookDetails(parts[3]) }
             if parts[4] == "ratings" { return bookRatings(parts[3]) }
+            if parts[4] == "gift" { return ["gift": bookGift()] }
             if parts[4] == "copies" { return ["card": (getACopy() as Any?) ?? NSNull()] }
             return nil
         }

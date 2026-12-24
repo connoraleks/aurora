@@ -166,6 +166,8 @@ struct ProfileStackView: View {
     var caption: (FriendShelfEntry) -> String? = { _ in nil }
     /// The owner's shelf style: the stack stands on the same boards as their bookcase.
     var shelfLook = ShelfLook()
+    /// A friend's stack: the books in it they want to read can be given to them.
+    var giveTo: GiftFriend?
     /// Pull to refresh: loads the profile this stack belongs to again.
     var refresh: () async -> Void = {}
 
@@ -175,7 +177,7 @@ struct ProfileStackView: View {
                 if sections.isEmpty {
                     EmptyNote("This stack is empty.", detail: "Its books may have moved.")
                 }
-                BookcaseSectionsView(sections: sections, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true, caption: caption,
+                BookcaseSectionsView(sections: sections, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true, giveTo: giveTo, caption: caption,
                                      shelfLook: shelfLook)
             }
             .padding(.horizontal, 20)

@@ -24,6 +24,12 @@ export interface BookMenuShelf {
   on: boolean;
 }
 
+/** A friend a book can be given to (src/domain/give-a-book.ts). */
+export interface GiftFriend {
+  username: string;
+  firstName: string;
+}
+
 /** What the menu shows for a book: your copy (null when it isn't in your library) and your shelves. */
 export interface BookMenuState {
   entry: { id: string; status: string; inStack: boolean } | null;
@@ -35,7 +41,7 @@ export interface BookMenuState {
  * screen, or use its ⋯ button (shown on hover, keyboard focus and, on big covers, touch
  * screens). A book in your library can be logged, finished, moved, shelved, re-covered,
  * recommended, shared or removed without opening it; any other book can be added, recommended
- * or shared. Mirrors the iPhone app's long-press menu (ios/Aurora/Shelf/BookMenu.swift).
+ * or shared. On a friend's bookcase, a book they want to read can also be given to them. Mirrors the iPhone app's long-press menu (ios/Aurora/Shelf/BookMenu.swift).
  *
  * Your Library passes what it already knows (`known`); everywhere else the menu asks when it
  * opens (bookMenuStateAction), so pages don't carry your copy and shelves for every cover.
@@ -44,6 +50,7 @@ export function BookMenu({
   bookId,
   title,
   known,
+  giveTo,
   compact = false,
   row = false,
   children,
@@ -53,6 +60,8 @@ export function BookMenu({
   title: string;
   /** Your copy and shelves, when the page has them (your Library, an empty series slot). */
   known?: BookMenuState;
+  /** The friend who wants to read this book, on their bookcase: adds "Give to Priya". */
+  giveTo?: GiftFriend;
   /**
    * A cover too small for the ⋯ button (a spine, a row's thumbnail, a line of text): the button
    * shows only for the keyboard. Right-click and a long press still open the menu.
@@ -227,6 +236,11 @@ export function BookMenu({
               <Link role="menuitem" href={`/books/${bookId}#friends`} className={menuItemClass}>
                 Recommend to a friend
               </Link>
+              {giveTo && (
+                <Link role="menuitem" href={`/books/${bookId}/give/${giveTo.username}`} className={menuItemClass}>
+                  Give to {giveTo.firstName}
+                </Link>
+              )}
               <button role="menuitem" type="button" onClick={() => share(close)} className={menuItemClass}>
                 {copied ? "Link copied" : "Share"}
               </button>

@@ -220,32 +220,9 @@ struct GetACopyCard: View {
                 openURL(url)
             }
         } label: {
-            let ax = typeSize.isAccessibilitySize
-            HStack(alignment: ax ? .top : .center, spacing: 12) {
-                Text(link.monogram)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Theme.ink)
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .frame(width: 36, height: 36)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surfaceSunken))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.line))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(link.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                    Text(link.detail)
-                        .font(.caption)
-                        .foregroundStyle(Theme.inkMuted)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    // At accessibility sizes the tag goes under the words, which get the width.
-                    if ax { CopyTagView(label: link.tagLabel, tone: link.look).padding(.top, 4) }
-                }
-                Spacer(minLength: 4)
-                if !ax { CopyTagView(label: link.tagLabel, tone: link.look) }
-                Image(systemName: "arrow.up.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+            StoreRowLabel(monogram: link.monogram, name: Text(link.name), detail: link.detail) {
+                CopyTagView(label: link.tagLabel, tone: link.look)
             }
-            .padding(.vertical, 8)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(link.destination == nil)

@@ -4,7 +4,7 @@ import { filterNames, LibraryFilterPanel, type LibraryFilter } from "@/component
 import { LibraryOptions } from "@/components/library-options";
 import { LibraryViewPanel } from "@/components/library-view-panel";
 import { ShelfMenu } from "@/components/shelf-menu";
-import { BookMenu } from "@/components/book-menu";
+import { BookMenu, type GiftFriend } from "@/components/book-menu";
 import { StackMenu } from "@/components/stack-menu";
 import {
   LibraryBook,
@@ -59,6 +59,7 @@ import { KeepsakeButton } from "./keepsake-card";
 import { KeepsakeDragProvider, KeepsakeSection } from "./keepsake-dnd";
 import { ShelfPlank, shelfProps } from "./shelf-look";
 import { MissingSpine, SpineFace, SpineLink, SpineShelf } from "./spine-shelf";
+import { canGive } from "@/domain/give-a-book";
 import { spineLayout, spinePages, type SpinePalette } from "@/domain/spines";
 
 type Entry = ShelfEntry & { book: BookRow };
@@ -101,6 +102,7 @@ export function Bookcase({
   shelfLook,
   palettes,
   ownDates,
+  giveTo,
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -160,6 +162,8 @@ export function Bookcase({
    * say (a profile can hide reading dates). A book dragged to another section goes by it.
    */
   ownDates?: Record<string, string | null>;
+  /** A friend's profile: the books they want to read can be given to them, from the book menu. */
+  giveTo?: GiftFriend;
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
@@ -244,7 +248,13 @@ export function Bookcase({
         </BookMenu>
       </LibraryBook>
     ) : (
-      <BookMenu bookId={entry.book.id} title={entry.book.title} compact={compact} row={view === "list"}>
+      <BookMenu
+        bookId={entry.book.id}
+        title={entry.book.title}
+        giveTo={giveTo && canGive(entry) ? giveTo : undefined}
+        compact={compact}
+        row={view === "list"}
+      >
         {child}
       </BookMenu>
     );
