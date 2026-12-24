@@ -91,7 +91,7 @@ struct SearchView: View {
                 // Centered when flat; one pane, not across the crease, when the Duo is half open.
                 .readableColumn(720)
                 // Already at the top, one more tap on Search is ready to type.
-                .toTopOnTabTap { typing = true }
+                .toTopOnTabTap(search: $typing)
             }
             .ambientBackground()
             .scrollDismissesKeyboard(.interactively)

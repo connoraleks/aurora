@@ -224,7 +224,7 @@ struct MainTabView: View {
     /// top tab bar when the window is narrow or the reader hides it; iPhone keeps its tab bar.
     @ViewBuilder private var tabs: some View {
         if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
-            TabView(selection: $selection) {
+            TabView(selection: tabSelection) {
                 SwiftUI.Tab("Home", systemImage: "house", value: Tab.home) {
                     HomeView(api: api)
                         .miniPlayer(api: api)
@@ -262,7 +262,7 @@ struct MainTabView: View {
             // Where the status bar is a column down the right edge, iOS shrinks this bar to
             // an icon-only pill in that column; it's hidden there and `rail` draws the tabs.
             let barVisibility: Visibility = usesRail ? .hidden : .automatic
-            TabView(selection: $selection) {
+            TabView(selection: tabSelection) {
                 SwiftUI.Tab("Home", systemImage: "house", value: Tab.home) {
                     HomeView(api: api)
                         .miniPlayer(api: api)
@@ -300,7 +300,7 @@ struct MainTabView: View {
             }
         } else {
             let barVisibility: Visibility = usesRail ? .hidden : .automatic
-            TabView(selection: $selection) {
+            TabView(selection: tabSelection) {
                 HomeView(api: api)
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .home)
@@ -395,6 +395,17 @@ struct MainTabView: View {
     private struct AvatarSource: Equatable {
         let url: String?
         let loaded: Bool
+    }
+
+    /// What the system tab bar and sidebar pick. A tap on the tab that's showing sets the same
+    /// tab again: iOS goes back and scrolls to the top by itself, and the tab hears of it for
+    /// what iOS leaves out (TabReselect).
+    private var tabSelection: Binding<Tab> {
+        Binding {
+            selection
+        } set: { tab in
+            if tab == selection { reselect.systemTap(tab) } else { selection = tab }
+        }
     }
 
     /// A tab picked on our own controls (the Duo's Search button, a keyboard shortcut): it

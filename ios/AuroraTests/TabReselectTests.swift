@@ -15,6 +15,13 @@ import XCTest
         XCTAssertEqual(taps.count(.home), 0)
     }
 
+    func testSystemTabBarTapsAreCountedApart() {
+        let taps = TabReselect()
+        taps.systemTap(.search)
+        XCTAssertEqual(taps.systemCount(.search), 1)
+        XCTAssertEqual(taps.count(.search), 0)
+    }
+
     func testTopCountsTheBarsAboveThePage() {
         XCTAssertTrue(TabTop.isAtTop(offset: -116, topInset: 116))
         XCTAssertTrue(TabTop.isAtTop(offset: -115.5, topInset: 116))
@@ -34,6 +41,27 @@ import XCTest
             arrived.fulfill()
         }
         wait(for: [arrived], timeout: 4)
+    }
+
+    func testTheGlideFollowsATopThatMoves() {
+        // The title bar coming back on the way up: 58 more points above the page.
+        let (page, content) = scrolledPage(to: 900)
+        TabTop.go(from: content, atTop: nil)
+        let arrived = expectation(description: "at the new top")
+        Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            page.contentInset.top = 58
+            for _ in 0..<60 where page.contentOffset.y > -57.5 { try? await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(page.contentOffset.y, -58, accuracy: 0.5)
+            arrived.fulfill()
+        }
+        wait(for: [arrived], timeout: 5)
+    }
+
+    func testAPageAtItsTopStaysPut() {
+        let (page, content) = scrolledPage(to: 0)
+        TabTop.go(from: content, atTop: nil)
+        XCTAssertEqual(page.contentOffset.y, 0)
     }
 
     func testAPageAtItsTopRunsWhatComesNext() {
