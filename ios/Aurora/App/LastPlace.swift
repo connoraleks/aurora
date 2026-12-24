@@ -29,8 +29,9 @@ enum LastPlace {
         return try? JSONEncoder().encode(Saved(owner: owner, path: pages))
     }
 
-    /// The stack that was kept, if it was this account's and its pages still exist in this
-    /// version of the app.
+    /// The stack that was kept, if it was this account's. A page this version of the app no
+    /// longer has (after an update) can't be told apart here: the tab's stack drops it when
+    /// it shows, and the tab opens on its first screen.
     static func path(from data: Data?, owner: String?) -> NavigationPath? {
         guard let data, let owner, let saved = try? JSONDecoder().decode(Saved.self, from: data),
               saved.owner == owner else { return nil }

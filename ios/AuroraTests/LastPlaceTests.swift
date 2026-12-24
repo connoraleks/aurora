@@ -11,10 +11,26 @@ final class LastPlaceTests: XCTestCase {
     private let clubId = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
     private let otherId = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
 
+    /// What a stack holds, as it is written down: each page's kind and contents. A stack that
+    /// was read back keeps its pages as text until a screen shows them, so it never equals the
+    /// original directly, and a page's fields are written in a different order each time.
+    private func written(_ path: NavigationPath?) -> [NSObject]? {
+        guard let pages = path?.codable, let data = try? JSONEncoder().encode(pages),
+              let texts = try? JSONDecoder().decode([String].self, from: data) else { return nil }
+        return texts.map { text in
+            (try? JSONSerialization.jsonObject(with: Data(text.utf8), options: .fragmentsAllowed)) as? NSObject ?? text as NSString
+        }
+    }
+
+    /// The page itself survives being written and read, which `written` alone doesn't show.
+    private func readsBack<Page: Hashable & Codable>(_ page: Page) -> Bool {
+        (try? JSONDecoder().decode(Page.self, from: JSONEncoder().encode(page))) == page
+    }
+
     func testOpenPagesComeBack() throws {
         let path = NavigationPath([ClubRoute.club(clubId), ClubRoute.discussion(clubId: clubId, clubBookId: otherId)])
         let data = try XCTUnwrap(LastPlace.data(for: path, owner: me))
-        XCTAssertEqual(LastPlace.path(from: data, owner: me), path)
+        XCTAssertEqual(written(LastPlace.path(from: data, owner: me)), written(path))
     }
 
     func testPagesOfDifferentKindsComeBackInOrder() throws {
@@ -25,7 +41,7 @@ final class LastPlaceTests: XCTestCase {
         let data = try XCTUnwrap(LastPlace.data(for: path, owner: me))
         let back = try XCTUnwrap(LastPlace.path(from: data, owner: me))
         XCTAssertEqual(back.count, 3)
-        XCTAssertEqual(back, path)
+        XCTAssertEqual(written(back), written(path))
     }
 
     /// Every kind of page a tab's stack can hold. One that stops being Codable would quietly
@@ -60,7 +76,8 @@ final class LastPlaceTests: XCTestCase {
                 XCTFail("\(page) can't be kept")
                 continue
             }
-            XCTAssertEqual(LastPlace.path(from: data, owner: me), path, "\(page) came back different")
+            XCTAssertEqual(written(LastPlace.path(from: data, owner: me)), written(path), "\(page) came back different")
+            XCTAssertTrue(readsBack(page), "\(page) can't be read back")
         }
     }
 
@@ -99,9 +116,32 @@ final class LastPlaceTests: XCTestCase {
     func testWhatCantBeReadIsIgnored() {
         XCTAssertNil(LastPlace.path(from: nil, owner: me))
         XCTAssertNil(LastPlace.path(from: Data("not a place".utf8), owner: me))
-        // A page kind this version of the app doesn't have (renamed or removed in an update).
+    }
+
+    /// A page kind this version of the app doesn't have (renamed or removed in an update).
+    /// `LastPlace` can't tell; the tab's stack drops it when it shows, and stays on its first screen.
+    func testAPageThisVersionDoesntHaveIsDropped() throws {
+        final class Stack: ObservableObject { @Published var path = NavigationPath() }
+        struct Screen: View {
+            @ObservedObject var stack: Stack
+            var body: some View {
+                NavigationStack(path: $stack.path) {
+                    Text("First screen").navigationDestination(for: PersonRoute.self) { Text($0.username) }
+                }
+            }
+        }
         let unknown = #"{"owner":"\#(me)","path":["Aurora.PageThatIsGone","{}"]}"#
-        XCTAssertNil(LastPlace.path(from: Data(unknown.utf8), owner: me))
+        let stack = Stack()
+        stack.path = try XCTUnwrap(LastPlace.path(from: Data(unknown.utf8), owner: me))
+        XCTAssertEqual(stack.path.count, 1)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Screen(stack: stack))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let deadline = Date().addingTimeInterval(5)
+        while !stack.path.isEmpty, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        XCTAssertTrue(stack.path.isEmpty)
     }
 
     /// The names the tab and its pages are kept under. Changing one forgets everyone's place
