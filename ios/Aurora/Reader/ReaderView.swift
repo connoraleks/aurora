@@ -17,6 +17,8 @@ struct ReaderView: View {
     /// The screen's safe-area insets. Read from the reader itself: a view that ignores the
     /// safe area (like the controls' overlay) is told the insets are zero.
     @State private var safeInsets = EdgeInsets()
+    /// Where the status items end in the Duo's side column; close sits under them.
+    @State private var statusItems: StatusItemsEnd?
     /// Book mode on a foldable: the closed book shown over the pages, if any.
     @State private var bookCover: BookCoverState?
     @State private var fold: FoldState = .unknown
@@ -118,6 +120,7 @@ struct ReaderView: View {
             }
         }
         .onGeometryChange(for: EdgeInsets.self, of: { $0.safeAreaInsets }) { safeInsets = $0 }
+        .tracksStatusItems($statusItems)
         // Until the book is open (or if it can't be), keep the close button reachable.
         .overlay {
             // Full screen; the safe area's real insets choose the layout.
@@ -550,9 +553,8 @@ struct ReaderView: View {
     /// switch at the foot of the right column; the scrubber and page bottom centre (on the
     /// gutter of a two-page spread). The text runs under them with a soft fade.
     private func sideRail(_ insets: EdgeInsets, size: CGSize) -> some View {
-        let rail = ReaderRailMetrics(insets: insets, size: size)
+        let rail = ReaderRailMetrics(insets: insets, size: size, statusItemsEnd: statusItems?.bottom(in: size))
         let column = rail.column
-        let closeTop = rail.closeTop
         let top = rail.top
         let button = rail.button
         let columnTrailing = rail.columnTrailing
@@ -590,11 +592,10 @@ struct ReaderView: View {
             // The right column: close under the status items (and the closed-book button
             // when folded in book mode); the tools and the light/dark switch at the foot.
             let coverButton = isReady && fold == .folded && model.preferences.bookMode
-            let compact = Self.railNeedsCompactTools(height: size.height, closeTop: closeTop, button: button,
-                                                     coverButton: coverButton, tools: tools.count)
-            VStack(spacing: compact ? 6 : 11) {
-                // Spaced as on the closed book's own controls, so the two line up.
-                VStack(spacing: 11) {
+            let fit = ReaderRailFit.fit(height: size.height, closeTop: rail.closeTop, button: button,
+                                        coverButton: coverButton, switchButton: isReady, tools: isReady ? tools.count : 0)
+            VStack(spacing: fit.gap) {
+                VStack(spacing: ReaderRailFit.pairGap) {
                     closeButton(size: button)
                     if coverButton {
                         ReaderBarButton(systemImage: "book.closed", label: "Close to the cover", size: button) { closeToCover() }
@@ -602,13 +603,15 @@ struct ReaderView: View {
                 }
                 Spacer(minLength: 0)
                 if isReady {
-                    ReaderToolCapsule(tools: tools, vertical: true, compact: compact)
-                        .padding(.bottom, 5)
+                    ReaderToolCapsule(tools: tools, vertical: true, compact: fit.compact, rows: fit.toolRows)
+                        .padding(.bottom, fit.underTools)
                     darkPagesButton(size: button)
                 }
             }
-            .padding(.top, closeTop)
-            .padding(.bottom, 24)
+            .padding(.top, fit.closeTop)
+            .padding(.bottom, fit.foot)
+            // A Live Activity starting or ending while the controls show moves them.
+            .animation(reduceMotion ? nil : .snappy, value: fit)
             .padding(.trailing, columnTrailing)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -652,15 +655,6 @@ struct ReaderView: View {
                     .minimumScaleFactor(0.8)
             }
         }
-    }
-
-    /// Whether the side column's tools must close up to fit under close (and the closed-book
-    /// button): folded in book mode, five tools run about 30pt past the foot of the screen
-    /// at full size, which pushed the light/dark switch off it.
-    static func railNeedsCompactTools(height: CGFloat, closeTop: CGFloat, button: CGFloat, coverButton: Bool, tools: Int) -> Bool {
-        let top = closeTop + button + (coverButton ? 11 + button : 0)
-        let foot = 11 + ReaderToolCapsule.verticalHeight(tools: tools, compact: false) + 5 + 11 + button + 24
-        return top + foot > height
     }
 
     // MARK: - Reading tools

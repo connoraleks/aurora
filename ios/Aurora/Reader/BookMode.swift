@@ -130,6 +130,8 @@ struct BookCoverScreen: View {
     private var pinch: CGFloat = 1
     /// The screen's safe areas: folded, the Duo's status column is the trailing one.
     @State private var insets = EdgeInsets()
+    /// Where the status items end in that column.
+    @State private var statusItems: StatusItemsEnd?
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -154,6 +156,7 @@ struct BookCoverScreen: View {
             insets = EdgeInsets(top: v[0], leading: v[1], bottom: v[2], trailing: v[3])
             if SheetCloseLayout.showsColumnButton(insets: insets) { sawColumn = true }
         }
+        .tracksStatusItems($statusItems)
         .contentShape(Rectangle())
         .onTapGesture { setDetails(!showsDetails) }
         .simultaneousGesture(
@@ -211,11 +214,12 @@ struct BookCoverScreen: View {
             // headed, so a tap lands the moment they start to appear (with a transition
             // they began off screen and the first half second of taps missed).
             if hasColumn {
-                VStack(spacing: 11) {
+                VStack(spacing: ReaderRailFit.pairGap) {
                     ReaderBarButton(systemImage: "xmark", label: "Close book", size: 48, action: onClose)
                     ReaderBarButton(systemImage: "book.pages", label: "Open to your page", size: 48, action: onReadHere)
                 }
-                .padding(.top, 246)
+                // Under the status items, lower when a Live Activity pushes them down.
+                .padding(.top, max(ReaderRailMetrics.foldedCloseTop, statusItems?.bottom ?? 0))
                 .padding(.trailing, 24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .ignoresSafeArea()

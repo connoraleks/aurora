@@ -11,6 +11,8 @@ struct ComicReaderView: View {
     @State private var showsSettings = false
     @State private var showsContents = false
     @State private var safeInsets = EdgeInsets()
+    /// Where the status items end in the Duo's side column; close sits under them.
+    @State private var statusItems: StatusItemsEnd?
     /// The page the scrubber is being dragged to, for its label and preview.
     @State private var scrubPage: Int?
     @State private var viewHeight: CGFloat = 800
@@ -97,6 +99,7 @@ struct ComicReaderView: View {
         }
         .onChange(of: foldPosture) { _, _ in pageAreaChanged(nil) }
         .onGeometryChange(for: EdgeInsets.self, of: { $0.safeAreaInsets }) { safeInsets = $0 }
+        .tracksStatusItems($statusItems)
         .overlay {
             // Full screen; the safe area's real insets choose the layout, as in the book reader.
             GeometryReader { geo in
@@ -482,7 +485,7 @@ struct ComicReaderView: View {
     /// scrubber and page bottom centre. Black bands behind them, as the book reader uses its
     /// page colour.
     private func sideRail(_ insets: EdgeInsets, size: CGSize) -> some View {
-        let rail = ReaderRailMetrics(insets: insets, size: size)
+        let rail = ReaderRailMetrics(insets: insets, size: size, statusItemsEnd: statusItems?.bottom(in: size))
         let button = rail.button
         let bottomInset = max(insets.bottom, 14) + 2
         return ZStack {
@@ -507,16 +510,25 @@ struct ComicReaderView: View {
             .transition(.move(edge: .top).combined(with: .opacity))
 
             // The right column: close under the status items, the tools at the foot.
-            VStack(spacing: 11) {
-                closeButton(size: button)
-                if isReady, fold == .folded, model.preferences.bookMode {
-                    ReaderBarButton(systemImage: "book.closed", label: "Close to the cover", size: button) { closeToCover() }
+            let coverButton = isReady && fold == .folded && model.preferences.bookMode
+            let fit = ReaderRailFit.fit(height: size.height, closeTop: rail.closeTop, button: button,
+                                        coverButton: coverButton, switchButton: false, tools: isReady ? tools.count : 0)
+            VStack(spacing: fit.gap) {
+                VStack(spacing: ReaderRailFit.pairGap) {
+                    closeButton(size: button)
+                    if coverButton {
+                        ReaderBarButton(systemImage: "book.closed", label: "Close to the cover", size: button) { closeToCover() }
+                    }
                 }
                 Spacer(minLength: 0)
-                if isReady { toolCapsule(vertical: true) }
+                if isReady {
+                    ReaderToolCapsule(tools: tools, vertical: true, compact: fit.compact, rows: fit.toolRows)
+                }
             }
-            .padding(.top, rail.closeTop)
-            .padding(.bottom, 24)
+            .padding(.top, fit.closeTop)
+            .padding(.bottom, fit.foot)
+            // A Live Activity starting or ending while the controls show moves them.
+            .animation(reduceMotion ? nil : .snappy, value: fit)
             .padding(.trailing, rail.columnTrailing)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .transition(.move(edge: .trailing).combined(with: .opacity))
