@@ -299,10 +299,10 @@ const SPARE = 60;
  * whose colors aren't known yet is read now: a picture is saved and posted, so it can't wait for
  * the next visit as a bookcase does.
  */
-export async function loadStackCard(supabase: SupabaseClient, userId: string): Promise<StackCardData | null> {
-  const rows = stackRows(await loadFinishedRows(supabase, userId, { latest: STACK_BOOKS + SPARE }));
+export async function loadStackCard(supabase: SupabaseClient, userId: string, most = STACK_BOOKS): Promise<StackCardData | null> {
+  const rows = stackRows(await loadFinishedRows(supabase, userId, { latest: most + SPARE }), most);
   if (!rows.length) return null;
-  return stackCardData(rows, await loadPicturePalettes(supabase, rows.map((r) => r.coverUrl)));
+  return stackCardData(rows, await loadPicturePalettes(supabase, rows.map((r) => r.coverUrl)), most);
 }
 
 /** The back of the reader's library card: their latest finishes, and who holds the card. */

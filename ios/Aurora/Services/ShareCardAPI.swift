@@ -50,3 +50,15 @@ extension AuroraAPI {
         return try JSONDecoder().decode(Reply.self, from: data).months
     }
 }
+
+extension AuroraAPI {
+    /// Whether the website can make library cards for Apple Wallet: it needs Apple's certificate.
+    func walletCardOffered() async -> Bool {
+        (try? await webRequest("api/v1/wallet-card", method: "HEAD")) != nil
+    }
+
+    /// The reader's own library card, made and signed now for Apple Wallet (a .pkpass).
+    func walletCard() async throws -> Data {
+        try await webRequest("api/v1/wallet-card", query: [URLQueryItem(name: "tz", value: TimeZone.current.identifier)])
+    }
+}

@@ -1,3 +1,4 @@
+import PassKit
 import Photos
 import SwiftUI
 import UniformTypeIdentifiers
@@ -260,6 +261,8 @@ struct LibraryCardSheet: View {
     @State private var named = true
     /// Whether anyone can open the page the card points to; nil until it's read.
     @State private var publicPage: PublicPageChoice?
+    /// Whether this device can hold the card in Apple Wallet, and the website can make one.
+    @State private var walletOffered = false
 
     var body: some View {
         let request = ShareCard.Request(side == .back ? .checkoutCard(username: username, named: named) : .libraryCard(username: username, named: named))
@@ -279,17 +282,22 @@ struct LibraryCardSheet: View {
             optionsKey: "\(side.rawValue) \(named ? "named" : "nameless")",
             // The card with your name has your page's address on it: without this, it leads to a
             // sign-in. It stays when the name is off, so the switch above doesn't move the sheet.
-            extra: publicPage.map { choice in
-                AnyView(PublicPageToggle(
-                    api: api,
-                    isOn: Binding(get: { publicPage?.isOn ?? false }, set: { publicPage?.isOn = $0 }),
-                    shelfVisibility: choice.shelfVisibility
-                ))
-            }
+            extra: publicPage != nil || walletOffered ? AnyView(VStack(spacing: 14) {
+                if let choice = publicPage {
+                    PublicPageToggle(
+                        api: api,
+                        isOn: Binding(get: { publicPage?.isOn ?? false }, set: { publicPage?.isOn = $0 }),
+                        shelfVisibility: choice.shelfVisibility
+                    )
+                }
+                // The card in Wallet always carries your name and your page, as its note says.
+                if walletOffered { WalletCardButton(api: api) }
+            }) : nil
         ) { shape, look in
             try await api.shareCard(request, shape: shape, look: look)
         }
         .task { publicPage = try? await api.publicPageChoice() }
+        .task { walletOffered = PKAddPassesViewController.canAddPasses() ? await api.walletCardOffered() : false }
     }
 }
 
