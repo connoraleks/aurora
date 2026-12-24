@@ -47,6 +47,10 @@ enum ShowcaseSheets {
         case "audible": AudibleSearchSheet(api: api, bookId: entry.bookId, initialQuery: title) {}
         case "chapters": ChapterListEditor(api: api, bookId: entry.bookId, lists: Chapters.Lists(), totalPages: 320) {}
         case "wrap": MonthWrapSheet(api: api)
+        case "bookmark": ShareCardSheet(api: api, request: ShareCard.Request(.reading(.bookmark)))
+        case "stack": ShareCardSheet(api: api, request: ShareCard.Request(.reading(.stack)))
+        case "topshelf": ShareCardSheet(api: api, request: ShareCard.Request(.reading(.topShelf)))
+        case "librarycard": LibraryCardSheet(api: api, username: "wren")
         case "goal": GoalEditor(api: api, year: 2026, current: nil) {}
         case "delete": DeleteAccountSheet(api: api, username: "wren")
         case "picker": LibraryBookPicker(books: LayoutHarness.shelfBooks, exclude: [], title: "Pick a book") { _ in }

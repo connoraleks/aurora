@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { MorphCover } from "@/components/cover-morph";
 import { displayText } from "@/domain/moderation";
 import { CoverBackdrop, GlowLayers } from "@/components/cover-backdrop";
-import { backdropBooks, statusAge, type PageTheme, type ProfileSpace } from "@/domain/profile-space";
+import { backdropBooks, statusAge, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
 import { OWN_PLAIN, cardFill, customBackdropCss, isWashed, pageStops, resolveAccent, washCss, washPlain, washStops } from "@/domain/app-theme";
 import { BookMenu } from "@/components/book-menu";
@@ -101,6 +101,26 @@ export function StatusLine({ status, filterProfanity }: { status: NonNullable<Pr
   );
 }
 
+/** A Top 8 with its numbers; `children` draws each cover (a link into the app, or just the picture). */
+export function TopBooks({ books, children }: { books: SpaceBook[]; children: (book: SpaceBook) => ReactNode }) {
+  return (
+    <ol className="grid grid-cols-4 gap-3 sm:grid-cols-8">
+      {books.map((b, i) => (
+        <li key={b.id} className="relative">
+          {children(b)}
+          <span
+            aria-hidden
+            className="bg-page-accent absolute -left-1.5 -top-1.5 flex size-6 items-center justify-center rounded-full text-xs font-bold text-[color:var(--stamp-ink)] shadow-md"
+          >
+            {i + 1}
+          </span>
+          <span className="sr-only">Number {i + 1}: {b.title}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** Up to eight favorite books, in the owner's order. */
 export function TopEight({ books, isMe, firstName }: { books: ProfileSpace["top_books"]; isMe: boolean; firstName: string }) {
   if (books.length === 0 && !isMe) return null;
@@ -120,24 +140,15 @@ export function TopEight({ books, isMe, firstName }: { books: ProfileSpace["top_
           Your eight all-time favorite books, in your order, right at the top of your page.
         </p>
       ) : (
-        <ol className="grid grid-cols-4 gap-3 sm:grid-cols-8">
-          {books.map((b, i) => (
-            <li key={b.id} className="relative">
-              <BookMenu bookId={b.id} title={b.title} compact>
-                <Link href={`/books/${b.id}`} className="block rounded-[6px]" title={b.title}>
-                  <MorphCover bookId={b.id} title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
-                </Link>
-              </BookMenu>
-              <span
-                aria-hidden
-                className="bg-page-accent absolute -left-1.5 -top-1.5 flex size-6 items-center justify-center rounded-full text-xs font-bold text-[color:var(--stamp-ink)] shadow-md"
-              >
-                {i + 1}
-              </span>
-              <span className="sr-only">Number {i + 1}: {b.title}</span>
-            </li>
-          ))}
-        </ol>
+        <TopBooks books={books}>
+          {(b) => (
+            <BookMenu bookId={b.id} title={b.title} compact>
+              <Link href={`/books/${b.id}`} className="block rounded-[6px]" title={b.title}>
+                <MorphCover bookId={b.id} title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
+              </Link>
+            </BookMenu>
+          )}
+        </TopBooks>
       )}
     </section>
   );

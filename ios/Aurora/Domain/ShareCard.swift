@@ -1,7 +1,8 @@
 import Foundation
 
 /// Reading moments as pictures to share: a finished book, a reading streak, a club's pick, a
-/// year in books, a month in books (MonthWrap), a reader portrait and a library card. The website draws them (POST /api/v1/share-card) from the reader's own data,
+/// year in books, a month in books (MonthWrap), a reader portrait, a library card, and the bookmark,
+/// stack and top shelf (ReadingPicture). The website draws them (POST /api/v1/share-card) from the reader's own data,
 /// square or tall, Night or Paper, the same shapes and looks as the quote card (QuoteCard), so
 /// a picture looks the same from the app and the site. Mirrors src/domain/share-card.ts.
 /// Each picture carries bookworms.live and never the reader's name. The one exception is the
@@ -20,6 +21,8 @@ enum ShareCard {
         /// Your library card: bookplate, Top 8, your portrait's headline and, when `named`, your
         /// name, handle and page address.
         case libraryCard(username: String, named: Bool)
+        /// Today's bookmark, the stack or the top shelf.
+        case reading(ReadingPicture)
     }
 
     /// One picture to ask for. Identifiable so a sheet can be shown for it.
@@ -41,6 +44,7 @@ enum ShareCard {
             case .month(let month, _, _, _): ["kind": "month", "month": month, "tz": TimeZone.current.identifier]
             case .portrait: ["kind": "portrait", "tz": TimeZone.current.identifier]
             case .libraryCard: ["kind": "library_card", "tz": TimeZone.current.identifier]
+            case .reading(let picture): ["kind": picture.rawValue, "tz": TimeZone.current.identifier]
             }
         }
 
@@ -55,6 +59,7 @@ enum ShareCard {
             case .month(_, let title, _, _): "\(ShareCard.slug(title, or: "month"))-in-books.png"
             case .portrait: "reader-portrait.png"
             case .libraryCard: "library-card.png"
+            case .reading(let picture): picture.fileName
             }
         }
 
@@ -67,7 +72,7 @@ enum ShareCard {
                 AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")
             case .libraryCard(let username, true):
                 AppConfig.webURL.appending(path: "people/\(username)")
-            case .streak, .year, .month, .portrait, .libraryCard:
+            case .streak, .year, .month, .portrait, .libraryCard, .reading:
                 AppConfig.webURL
             }
         }
@@ -82,6 +87,7 @@ enum ShareCard {
             case .month(_, let title, _, _): "Your reading in \(title) on a picture"
             case .portrait: "Your reader portrait on a picture"
             case .libraryCard(_, let named): named ? "Your library card, with your name, on a picture" : "Your library card, without your name, on a picture"
+            case .reading(let picture): picture.alt
             }
         }
 
@@ -96,8 +102,12 @@ enum ShareCard {
             case .portrait: "The picture shows your portrait as it reads on your page. It doesn't name you."
             case .libraryCard(_, true): "The card shows your name, your @handle, your bookplate, your Top 8 and your reader portrait's headline. Switch off your name to share it without."
             case .libraryCard: "The card shows your bookplate, your Top 8 and your reader portrait's headline. It doesn't name you."
+            case .reading(let picture): picture.note
             }
         }
+
+        /// A sticker: one shape cut out of its background, to go over the reader's own photo.
+        var isCutOut: Bool { moment == .reading(.bookmark) }
     }
 
     /// The year so far, and in January last year too: that's when a year in books gets shared.

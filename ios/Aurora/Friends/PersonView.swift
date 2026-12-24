@@ -61,6 +61,9 @@ struct PersonView: View {
     @State private var picture: ShareCard.Request?
     /// Your library card (your own profile).
     @State private var showsLibraryCard = false
+    /// What anyone may see of someone whose library isn't shared with you; nil when they keep
+    /// their page closed.
+    @State private var publicPage: PublicPage?
     /// The box each share pill's icon sits in; taller than either symbol, and grows with the text.
     @ScaledMetric(relativeTo: .body) private var shareIconBox: CGFloat = 24
     /// Bumped by a featured shelf's "See all": scrolls to the bookcase, which then shows that shelf.
@@ -333,7 +336,7 @@ struct PersonView: View {
         // Asked for here, not by the two sections: each draws nothing until it has something
         // to show, and a view that isn't on the page never runs its own load. Again when the
         // notes open up to you (a friend request accepted on this page).
-        .task(id: "\(page.person.id) \(mayReadNotes(page))") { await loadSections(page) }
+        .task(id: "\(page.person.id) \(mayReadNotes(page)) \(page.canSeeShelf)") { await loadSections(page) }
     }
 
     /// Who the guestbook shows for: you, anyone who may see their shelf, and their friends.
@@ -348,9 +351,13 @@ struct PersonView: View {
         if sectionsOwner != id {
             quotesData = nil
             guestbookNotes = nil
+            publicPage = nil
             sectionsOwner = id
         }
         async let quotes = api.readerQuotes(userId: id)
+        if !page.canSeeShelf {
+            publicPage = try? await api.publicPage(username: page.person.username)
+        }
         if mayReadNotes(page) {
             // A failed reload keeps the notes already showing, rather than reading as none.
             guestbookNotes = (try? await api.guestbook(profileId: id)) ?? guestbookNotes ?? []
@@ -435,7 +442,11 @@ struct PersonView: View {
                                   onEdit: { customizing = .step(.featured) })
             }
         case .bookcase:
-            bookcase(page).id(Self.bookcaseAnchor)
+            if !page.canSeeShelf, let publicPage {
+                PublicPageBooks(page: publicPage, firstName: firstName, theme: space.theme).id(Self.bookcaseAnchor)
+            } else {
+                bookcase(page).id(Self.bookcaseAnchor)
+            }
         case .quotes:
             // Their saved quotes; the database only sends the ones this viewer may see.
             if preview == nil {

@@ -43,6 +43,8 @@ struct SettingsView: View {
     @State private var nextGoal: YearGoalChoice?
     /// The weekly friend league is opt in; nil until it has loaded.
     @State private var leagueJoined: Bool?
+    /// "Let anyone open my page"; nil until it's read, and then its switch is left out.
+    @State private var publicPage: Bool?
     @State private var loadError: String?
     @State private var profileError: String?
     @State private var settingsStatus: String?
@@ -301,6 +303,9 @@ struct SettingsView: View {
                 ("friends", "Friends only"),
                 ("only_me", "Only me"),
             ])
+            if publicPage != nil {
+                PublicPageToggle(api: api, isOn: Binding(get: { publicPage ?? false }, set: { publicPage = $0 }), shelfVisibility: settings.shelfVisibility)
+            }
             StackedPicker(title: "Friend requests and club invites from", selection: setting(\.friendRequestsFrom), options: [
                 ("everyone", "Anyone"),
                 ("clubmates", "People in my clubs"),
@@ -607,7 +612,9 @@ struct SettingsView: View {
                 settings.iconSize = UserDefaults.standard.string(forKey: IconSize.storageKey) ?? IconSize.standard.rawValue
             }
             goal = loadedGoal
+            async let choice = try? api.publicPageChoice()
             leagueJoined = try? await api.leagueJoined()
+            publicPage = await choice?.isOn
         } catch {
             loadError = "Couldn't load your settings. Close this and try again."
         }

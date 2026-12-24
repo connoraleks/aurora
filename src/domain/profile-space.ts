@@ -155,7 +155,7 @@ export function parseTheme(raw: unknown): PageTheme {
   };
 }
 
-function parseBook(raw: unknown): SpaceBook | null {
+export function parseBook(raw: unknown): SpaceBook | null {
   if (!raw || typeof raw !== "object") return null;
   const b = raw as Record<string, unknown>;
   if (typeof b.id !== "string" || typeof b.title !== "string") return null;

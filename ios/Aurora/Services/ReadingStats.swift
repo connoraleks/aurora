@@ -24,6 +24,8 @@ struct ReadingStats: Codable {
         /// (nil from an older website).
         var listenedPages: Int? = nil
         let percent: Double
+        /// Time read and listened, in minutes (nil from an older website).
+        var minutes: Int? = nil
         var id: String { date }
 
         /// Pages read plus pages listened, else percent points (mirrors `dayEffort`).

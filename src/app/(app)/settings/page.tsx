@@ -13,6 +13,7 @@ import { countOperatorOpenReports, getMyProfile, getMySettings, isOperator } fro
 import { getLeagueJoined } from "@/lib/competition";
 import { loadFinishMoment } from "@/lib/finish-moment";
 import { getNotifySettings } from "@/lib/notifications";
+import { loadPublicPageChoice } from "@/lib/public-page";
 import { loadYearGoal } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getMyAppTheme } from "@/lib/profile-space";
@@ -56,12 +57,13 @@ export default async function SettingsPage() {
   const supabase = await createClient();
   // In December next year's goal can be set ahead.
   const nextYear = upcomingGoalYear(new Date().toISOString().slice(0, 10));
-  const [{ data: goal }, nextGoal, { data: auth }, finishMoment] = await Promise.all([
+  const [{ data: goal }, nextGoal, { data: auth }, finishMoment, publicPage] = await Promise.all([
     loadYearGoal(supabase, viewer.id, year, "UTC", () => 0).then((data) => ({ data })),
     nextYear ? loadYearGoal(supabase, viewer.id, nextYear, "UTC", () => 0) : null,
     // Fresh from the auth server: the token's copy of the metadata lags a password change.
     supabase.auth.getUser(),
     loadFinishMoment(supabase, viewer.id),
+    loadPublicPageChoice(supabase, viewer.id),
   ]);
 
   return (
@@ -144,7 +146,7 @@ export default async function SettingsPage() {
           </Link>
         </CardHeader>
         <CardBody>
-          <PrivacySettings initial={settings} />
+          <PrivacySettings initial={settings} publicPage={publicPage} />
           <div className="mt-6 border-t border-line pt-6">
             <LeagueSetting initial={leagueJoined} />
           </div>

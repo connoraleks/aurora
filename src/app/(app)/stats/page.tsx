@@ -11,6 +11,7 @@ import { SharePictureButton } from "@/components/share-picture";
 import { MonthWrapPicker } from "@/components/month-wrap-picker";
 import { StreakFixer } from "@/components/streak-fixer";
 import { showsStreakFix } from "@/domain/streak-fix";
+import { READING_PICTURES, readingPicturesFor } from "@/domain/reading-pictures";
 import { shareCardFileName } from "@/domain/share-card";
 import { formatCount, formatHours } from "@/domain/stats";
 import { loadMonthWraps } from "@/lib/share-cards";
@@ -66,6 +67,8 @@ export default async function StatsPage() {
     ...(stats.today.slice(5, 7) === "01" ? [year.year - 1] : []),
     ...(year.booksFinished > 0 ? [year.year] : []),
   ];
+
+  const pictures = readingPicturesFor({ today: stats.lastSevenDays.at(-1), finished: stats.allTime.booksFinished });
 
   const formats = Object.entries(year.finishedByFormat).filter(([, n]) => n > 0) as [
     keyof typeof FORMAT_LABELS,
@@ -124,13 +127,28 @@ export default async function StatsPage() {
           </Card>
         )}
 
-        {shareYears.length + wraps.length + (streaks.current > 0 ? 1 : 0) > 0 && (
+        {shareYears.length + wraps.length + pictures.length + (streaks.current > 0 ? 1 : 0) > 0 && (
           <Card>
             <CardHeader>
               <CardTitle>Share as a picture</CardTitle>
               <span className="text-sm text-ink-muted">For your story or a group chat. It doesn&apos;t name you.</span>
             </CardHeader>
-            <CardBody className="flex flex-col gap-3">
+            <CardBody className="flex flex-wrap gap-3">
+              {pictures.map((kind) => (
+                <SharePictureButton
+                  key={kind}
+                  label={READING_PICTURES[kind].label}
+                  note={READING_PICTURES[kind].note}
+                  request={{
+                    endpoint: "/api/v1/share-card",
+                    payload: { kind, tz: timeZone },
+                    linkPath: "/",
+                    fileName: shareCardFileName(kind),
+                    alt: READING_PICTURES[kind].alt,
+                    cutOut: kind === "bookmark",
+                  }}
+                />
+              ))}
               {streaks.current > 0 && (
                 <SharePictureButton
                   label={`My ${streaks.current}-day streak`}
