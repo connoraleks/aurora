@@ -580,7 +580,7 @@ struct CustomizePageSheet: View {
                 guard loaded, startsAtThemeBook else { return }
                 // Once the form has laid out, or the jump lands short.
                 try? await Task.sleep(for: .milliseconds(350))
-                withAnimation { proxy.scrollTo(Self.themeBookAnchor, anchor: .center) }
+                Motion.run { proxy.scrollTo(Self.themeBookAnchor, anchor: .center) }
             }
         }
         .scrollContentBackground(.hidden)
@@ -993,7 +993,7 @@ struct CustomizePageSheet: View {
                     // The list's own minus asks "Delete", which sounds like the book itself.
                     // This only takes it off the Top 8, and nothing is saved until Save.
                     Button {
-                        withAnimation { settings.topBooks.removeAll { $0.id == book.id } }
+                        Motion.run { settings.topBooks.removeAll { $0.id == book.id } }
                     } label: {
                         Image(systemName: "minus.circle.fill")
                             .font(.title3)

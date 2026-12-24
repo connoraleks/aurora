@@ -107,7 +107,7 @@ struct SettingsView: View {
                 // After loading: the profile section appears then and would push Privacy down.
                 if startsAtPrivacy {
                     try? await Task.sleep(for: .milliseconds(150))
-                    withAnimation { proxy.scrollTo(Self.privacyAnchor, anchor: .top) }
+                    Motion.run { proxy.scrollTo(Self.privacyAnchor, anchor: .top) }
                 }
             }
             // A "What's new" button was tapped: close Settings so the app can go there.

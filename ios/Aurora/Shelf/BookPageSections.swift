@@ -285,7 +285,6 @@ struct BookPeopleCard: View {
     var meetingNote: String?
     @State private var reporting: ReportTarget?
     @State private var showsEveryone = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct ReportTarget: Identifiable {
         let id: UUID
@@ -396,7 +395,7 @@ struct BookPeopleCard: View {
     private func everyoneElse(_ rows: [Row]) -> some View {
         let line = BookPageCopy.peopleFoldLine(rows.map { (name: $0.name, status: $0.status) }) ?? ""
         return Button {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showsEveryone.toggle() }
+            Motion.run { showsEveryone.toggle() }
         } label: {
             HStack(spacing: 10) {
                 HStack(spacing: -6) {
@@ -650,7 +649,6 @@ struct BookAboutCard: View {
     /// Whether the ratings line is open. The page owns it, so a tap on the header's rating opens it.
     @Binding var readersOpen: Bool
     @State private var expanded = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         BookPageCard(title: "About this book") {
@@ -691,7 +689,7 @@ struct BookAboutCard: View {
 
     private var readMore: some View {
         Button(expanded ? "Show less" : "Read more") {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { expanded.toggle() }
+            Motion.run { expanded.toggle() }
         }
         .font(.footnote.weight(.semibold))
         .foregroundStyle(Theme.accent)
@@ -747,7 +745,6 @@ struct BookReadersFold: View {
     let ratings: BookRatings
     @Binding var open: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let pace = ["slow": "slow-paced", "medium": "medium-paced", "fast": "fast-paced"]
 
@@ -756,7 +753,7 @@ struct BookReadersFold: View {
         VStack(alignment: .leading, spacing: 10) {
             RowDivider()
             Button {
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+                Motion.run { open.toggle() }
             } label: {
                 HStack(spacing: 8) {
                     if chips.isEmpty {
@@ -970,7 +967,6 @@ struct BookMoreRow<Content: View>: View {
     var divider: Bool
     let content: Content
     @State private var open = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(icon: String, label: String, value: String? = nil, divider: Bool = true, @ViewBuilder content: () -> Content) {
         self.icon = icon
@@ -984,7 +980,7 @@ struct BookMoreRow<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             if divider { RowDivider() }
             Button {
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+                Motion.run { open.toggle() }
             } label: {
                 BookMoreRowLabel(icon: icon, label: label, value: value) {
                     Image(systemName: "chevron.right")
@@ -1104,7 +1100,6 @@ struct BookReadingLogRow: View {
     @State private var showsAll = false
     /// The entry "Undo" was tapped on: it asks before the entry is deleted.
     @State private var undoing: ProgressEvent?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let shown = 3
 
@@ -1132,7 +1127,7 @@ struct BookReadingLogRow: View {
                 }
                 if events.count > shown {
                     Button(showsAll ? "Show fewer" : "Show all \(events.count)") {
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showsAll.toggle() }
+                        Motion.run { showsAll.toggle() }
                     }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.accent)

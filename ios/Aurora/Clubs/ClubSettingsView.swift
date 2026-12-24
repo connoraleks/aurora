@@ -133,7 +133,7 @@ struct ClubSettingsView: View {
                     guard startsAtSuperlatives else { return }
                     // Once the form has laid out, or the jump lands short.
                     try? await Task.sleep(for: .milliseconds(350))
-                    withAnimation { proxy.scrollTo(Self.superlativesAnchor, anchor: .center) }
+                    Motion.run { proxy.scrollTo(Self.superlativesAnchor, anchor: .center) }
                 }
             }
             .themedForm()

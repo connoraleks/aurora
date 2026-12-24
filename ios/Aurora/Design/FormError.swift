@@ -54,7 +54,7 @@ private struct ShowsFormError: ViewModifier {
                 Task {
                     // Once the reason has its row, or there is nothing to scroll to.
                     try? await Task.sleep(for: .milliseconds(100))
-                    withAnimation { proxy.scrollTo(FormErrorSection.anchor, anchor: .center) }
+                    Motion.run { proxy.scrollTo(FormErrorSection.anchor, anchor: .center) }
                 }
             }
         }

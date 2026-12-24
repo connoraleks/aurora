@@ -167,7 +167,7 @@ struct VoteView: View {
     private func move(_ index: Int, by delta: Int) {
         let target = index + delta
         guard ranking.indices.contains(target) else { return }
-        withAnimation(.snappy) { ranking.swapAt(index, target) }
+        Motion.run { ranking.swapAt(index, target) }
         ballotMessage = nil
     }
 

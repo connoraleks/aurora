@@ -39,7 +39,7 @@ extension BookActions {
         endTask?.cancel()
         guard dragging == nil, let entry = entry(over: info) else { return }
         Haptics.pickUp()
-        withAnimation(.snappy) { dragging = entry }
+        Motion.run { dragging = entry }
     }
 
     /// The finger left a drop area, or the drag ended without a drop. The next area it enters
@@ -49,13 +49,13 @@ extension BookActions {
         endTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled else { return }
-            withAnimation(.snappy) { self?.dragging = nil }
+            Motion.run { self?.dragging = nil }
         }
     }
 
     func endDrag() {
         endTask?.cancel()
-        withAnimation(.snappy) { dragging = nil }
+        Motion.run { dragging = nil }
     }
 
     /// A book dropped on a custom shelf's name: put it on that shelf.

@@ -217,7 +217,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
         if let folded {
             Button {
                 UISelectionFeedbackGenerator().selectionChanged()
-                withAnimation(.snappy(duration: 0.25)) {
+                Motion.run {
                     folded.wrappedValue = Bookcase.toggleCollapsed(folded.wrappedValue, section.id, collapsed: !isFolded)
                 }
             } label: {
@@ -332,14 +332,14 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     /// there at once, and goes back if that can't be saved.
     private func move(_ keepsake: Keepsake, to spot: ShelfLook.Spot?, with actions: KeepsakeActions, said note: String? = nil) {
         let before = shelfLook.spots[keepsake]
-        withAnimation(.snappy) { actions.changed { $0.moving(keepsake, to: spot) } }
+        Motion.run { actions.changed { $0.moving(keepsake, to: spot) } }
         Haptics.success()
         Task {
             do {
                 try await actions.api.moveKeepsake(keepsake, to: spot)
                 if let note { actions.said(note) }
             } catch {
-                withAnimation(.snappy) { actions.changed { $0.moving(keepsake, to: before) } }
+                Motion.run { actions.changed { $0.moving(keepsake, to: before) } }
                 keepsakeError = "Couldn't move the \(keepsake.name.lowercased()). Try again."
             }
         }
@@ -348,7 +348,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     /// Off the shelf at once, and back in its place if that can't be saved.
     private func putAway(_ keepsake: Keepsake, with actions: KeepsakeActions) {
         let place = shelfLook.keepsakes.firstIndex(of: keepsake) ?? 0
-        withAnimation(.snappy) {
+        Motion.run {
             actions.changed { look in
                 var next = look
                 next.keepsakes.removeAll { $0 == keepsake }
@@ -361,7 +361,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 try await actions.api.setKeepsake(keepsake, on: false)
                 actions.said("\(keepsake.name) put away")
             } catch {
-                withAnimation(.snappy) {
+                Motion.run {
                     actions.changed { look in
                         guard !look.keepsakes.contains(keepsake) else { return look }
                         var next = look

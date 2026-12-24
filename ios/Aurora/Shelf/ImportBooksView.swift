@@ -415,7 +415,7 @@ struct ImportBooksView: View {
         Task {
             await perform($error) {
                 try await api.resolveImportCheck(check.id, useOriginal: useOriginal)
-                withAnimation { overview.checks.removeAll { $0.id == check.id } }
+                Motion.run { overview.checks.removeAll { $0.id == check.id } }
                 if useOriginal { await onChange() }
             }
             busyCheck = nil
