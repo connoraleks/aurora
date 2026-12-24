@@ -48,6 +48,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       // Your theme across the app (Customize your page > "Use these colors across the app"): accent,
       // heading font and backdrop for everything below. A friend's page sets theirs on top.
       className={cn("flex min-h-dvh flex-col", appTheme && themeClasses(appTheme, "app"))}
+      // Pop-ups drawn over the whole page go here, not on <body>, so they keep these colors (ui/theme-root.ts).
+      data-theme-root
       data-backdrop={settings.backdrop_style}
       data-icon-size={settings.icon_size}
       style={{
