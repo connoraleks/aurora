@@ -78,6 +78,7 @@ struct ClubView: View {
                         Image(systemName: "gearshape").foregroundStyle(Theme.ink)
                     }
                     .accessibilityLabel("Club settings")
+                    .columnToolbarMeasured("club-settings")
                 }
             }
         }

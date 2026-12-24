@@ -88,6 +88,7 @@ struct StackView: View {
                     Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
                 }
                 .accessibilityLabel("Stack options")
+                .columnToolbarMeasured("stack-more")
             }
         }
         .alert("Rename stack", isPresented: $renaming) {

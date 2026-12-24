@@ -13,6 +13,8 @@ struct ComicReaderView: View {
     @State private var safeInsets = EdgeInsets()
     /// Where the status items end in the Duo's side column; close sits under them.
     @State private var statusItems: StatusItemsEnd?
+    /// What the front camera takes of that column's foot, folded and turned to the right.
+    @State private var cameraFoot: CGFloat = 0
     /// The page the scrubber is being dragged to, for its label and preview.
     @State private var scrubPage: Int?
     @State private var viewHeight: CGFloat = 800
@@ -100,6 +102,7 @@ struct ComicReaderView: View {
         .onChange(of: foldPosture) { _, _ in pageAreaChanged(nil) }
         .onGeometryChange(for: EdgeInsets.self, of: { $0.safeAreaInsets }) { safeInsets = $0 }
         .tracksStatusItems($statusItems)
+        .tracksCameraFoot($cameraFoot)
         .overlay {
             // Full screen; the safe area's real insets choose the layout, as in the book reader.
             GeometryReader { geo in
@@ -485,7 +488,8 @@ struct ComicReaderView: View {
     /// scrubber and page bottom centre. Black bands behind them, as the book reader uses its
     /// page colour.
     private func sideRail(_ insets: EdgeInsets, size: CGSize) -> some View {
-        let rail = ReaderRailMetrics(insets: insets, size: size, statusItemsEnd: statusItems?.bottom(in: size))
+        let rail = ReaderRailMetrics(insets: insets, size: size, statusItemsEnd: statusItems?.bottom(in: size),
+                                     cameraFoot: cameraFoot)
         let button = rail.button
         let bottomInset = max(insets.bottom, 14) + 2
         return ZStack {
@@ -511,7 +515,7 @@ struct ComicReaderView: View {
 
             // The right column: close under the status items, the tools at the foot.
             let coverButton = isReady && fold == .folded && model.preferences.bookMode
-            let fit = ReaderRailFit.fit(height: size.height, closeTop: rail.closeTop, button: button,
+            let fit = ReaderRailFit.fit(height: size.height, closeTop: rail.closeTop, cameraFoot: cameraFoot, button: button,
                                         coverButton: coverButton, switchButton: false, tools: isReady ? tools.count : 0)
             VStack(spacing: fit.gap) {
                 VStack(spacing: ReaderRailFit.pairGap) {

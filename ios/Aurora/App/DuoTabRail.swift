@@ -177,6 +177,9 @@ struct DuoTabRail: View {
             .background {
                 if selected {
                     Capsule().fill(Theme.accent.opacity(0.18))
+                        // With no padding left in the rail, the first and last tab's
+                        // highlight would stick out past its round ends.
+                        .padding(slim && fit.padding == 0 ? 5 : 0)
                 }
             }
             .contentShape(Capsule())

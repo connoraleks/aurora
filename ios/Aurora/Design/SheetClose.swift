@@ -72,9 +72,10 @@ enum SheetCloseLayout {
             && insets.leading < 20
     }
 
-    /// The capsule's distance from the sheet's bottom edge: level with the tab rail's foot.
-    static func bottomPadding(insets: EdgeInsets) -> CGFloat {
-        max(insets.bottom, 8)
+    /// The capsule's distance from the sheet's bottom edge: level with the tab rail's foot,
+    /// and above the front camera when it's in that corner (see CameraFoot).
+    static func bottomPadding(insets: EdgeInsets, cameraFoot: CGFloat = 0) -> CGFloat {
+        max(insets.bottom, 8, cameraFoot)
     }
 
     /// Below this a sheet is too short to hold the button clear of the status items at
@@ -123,6 +124,7 @@ private struct SheetCloseColumn: ViewModifier {
     @Environment(\.iconMetrics) private var metrics
     @State private var insets = EdgeInsets()
     @State private var height: CGFloat = 0
+    @State private var cameraFoot: CGFloat = 0
     /// The sheet's trailing edge in window points (see `SheetCloseLayout.centerFromTrailing`).
     @State private var sheetMaxX: CGFloat?
 
@@ -148,6 +150,7 @@ private struct SheetCloseColumn: ViewModifier {
                 height = values[4]
                 sheetMaxX = values[5]
             }
+            .tracksCameraFoot($cameraFoot)
             // Over the whole sheet, safe areas included: the column is the trailing one.
             .overlay {
                 ZStack(alignment: .bottomTrailing) {
@@ -161,7 +164,7 @@ private struct SheetCloseColumn: ViewModifier {
                             // clock, the column's buttons and the rail share, at the rail's foot.
                             .frame(width: width + 12)
                             .padding(.trailing, max(0, center - (width + 12) / 2))
-                            .padding(.bottom, SheetCloseLayout.bottomPadding(insets: insets))
+                            .padding(.bottom, SheetCloseLayout.bottomPadding(insets: insets, cameraFoot: cameraFoot))
                     }
                 }
                 .ignoresSafeArea()

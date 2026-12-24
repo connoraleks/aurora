@@ -125,6 +125,7 @@ struct MeetingsView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { scheduling = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Schedule a meeting")
+                        .columnToolbarMeasured("meetings-add")
                 }
             }
         }
@@ -208,6 +209,7 @@ struct MeetingDetailView: View {
                         Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
                     }
                     .accessibilityLabel("Meeting options")
+                    .columnToolbarMeasured("meeting-more")
                 }
             }
         }

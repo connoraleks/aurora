@@ -132,6 +132,8 @@ struct BookCoverScreen: View {
     @State private var insets = EdgeInsets()
     /// Where the status items end in that column.
     @State private var statusItems: StatusItemsEnd?
+    /// How much of that column the front camera takes at its foot (see CameraFoot).
+    @State private var cameraFoot: CGFloat = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -157,6 +159,7 @@ struct BookCoverScreen: View {
             if SheetCloseLayout.showsColumnButton(insets: insets) { sawColumn = true }
         }
         .tracksStatusItems($statusItems)
+        .tracksCameraFoot($cameraFoot)
         .contentShape(Rectangle())
         .onTapGesture { setDetails(!showsDetails) }
         .simultaneousGesture(
@@ -218,8 +221,10 @@ struct BookCoverScreen: View {
                     ReaderBarButton(systemImage: "xmark", label: "Close book", size: 48, action: onClose)
                     ReaderBarButton(systemImage: "book.pages", label: "Open to your page", size: 48, action: onReadHere)
                 }
-                // Under the status items, lower when a Live Activity pushes them down.
-                .padding(.top, max(ReaderRailMetrics.foldedCloseTop, statusItems?.bottom ?? 0))
+                // Under the status items, lower when a Live Activity pushes them down; at the
+                // top turned right, where the reader's own close goes too.
+                .padding(.top, cameraFoot > 0 ? ReaderRailMetrics.cameraFootCloseTop
+                    : max(ReaderRailMetrics.foldedCloseTop, statusItems?.bottom ?? 0))
                 .padding(.trailing, 24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .ignoresSafeArea()

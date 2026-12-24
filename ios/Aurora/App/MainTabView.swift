@@ -17,6 +17,8 @@ struct MainTabView: View {
     @State private var reselect = TabReselect()
     /// Where each tab's toolbar buttons end in the Duo's side column, so the rail keeps clear.
     @State private var columnToolbar = ColumnToolbarMetrics()
+    /// What the front camera takes of the side column's foot (see CameraFoot).
+    @State private var cameraFoot: CGFloat = 0
     @Environment(LibraryStore.self) private var library
     @Environment(DeepLinks.self) private var links
     @Environment(\.scenePhase) private var scenePhase
@@ -69,6 +71,7 @@ struct MainTabView: View {
                 // 2026-12-19), and the shorter size read as the unfolded Duo's status column.
                 .ignoresSafeArea(.keyboard)
             }
+            .tracksCameraFoot($cameraFoot)
             .environment(reselect)
             .environment(columnToolbar)
             .environment(\.usesSideColumn, usesRail)
@@ -346,7 +349,8 @@ struct MainTabView: View {
         if usesRail, UIDevice.current.userInterfaceIdiom == .phone {
             let fullHeight = windowSize.height + insets.top + insets.bottom
             let free = fullHeight - DuoTabRailLayout.statusBottom(size: windowSize) - insets.bottom - 12
-            let bottomPadding = max(insets.bottom, 8)
+            // Above the front camera when the folded phone is turned to the right.
+            let bottomPadding = max(insets.bottom, 8, cameraFoot)
             // Search is a round button of its own under the four, as iOS draws it at the end
             // of its tab bar; the rail fits in what's left above it.
             let searchSide = DuoTabRailLayout.searchButtonSide(metrics: iconMetrics)

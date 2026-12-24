@@ -98,4 +98,62 @@ final class StatusItemsTests: XCTestCase {
         // Lower still, the tools that don't fit go in the menu.
         XCTAssertLessThan(fit(678, 300, cover: true).toolRows, 5)
     }
+
+    // MARK: The front camera at the column's foot (folded, turned right)
+
+    private let turnedRight = CGSize(width: 678, height: 466)
+
+    func testFindsTheCameraAtTheFoot() {
+        // As iOS 27.2 reports them turned right: the camera, and the area it's kept clear in.
+        let regions = [CGRect(x: 611, y: 399, width: 37, height: 37), CGRect(x: 594, y: 384, width: 84, height: 82)]
+        XCTAssertEqual(CameraFoot.find(in: regions, size: turnedRight), 82)
+        // In a full-height sheet, 8pt in from the window's edges.
+        let sheet = [CGRect(x: 603, y: 391, width: 37, height: 37), CGRect(x: 586, y: 376, width: 84, height: 82)]
+        XCTAssertEqual(CameraFoot.find(in: sheet, size: CGSize(width: 662, height: 458)), 82)
+    }
+
+    func testNoFootWhereTheCameraIsElsewhere() {
+        let camera = CGRect(x: 399, y: 29, width: 37, height: 37)
+        XCTAssertEqual(CameraFoot.find(in: [], size: turnedRight), 0)
+        // Folded upright: camera, clock and battery at the top.
+        XCTAssertEqual(CameraFoot.find(in: [camera, region(folded, to: 174)], size: folded), 0)
+        // Turned left: the top leading corner.
+        XCTAssertEqual(CameraFoot.find(in: [CGRect(x: 29, y: 29, width: 37, height: 37), CGRect(x: 0, y: 0, width: 84, height: 82)],
+                                       size: turnedRight), 0)
+        // Unfolded, both ways up.
+        XCTAssertEqual(CameraFoot.find(in: [region(sideways, to: 124)], size: sideways), 0)
+        XCTAssertEqual(CameraFoot.find(in: [CGRect(x: 525, y: 0, width: 144, height: 82)], size: CGSize(width: 669, height: 951)), 0)
+    }
+
+    /// Turned right the clock is gone from the top, so close goes there and the tools end
+    /// above the camera, all of them on the screen.
+    func testReaderColumnKeepsOffTheCamera() {
+        let rail = ReaderRailMetrics(insets: column, size: turnedRight, cameraFoot: 82)
+        XCTAssertEqual(rail.closeTop, 24)
+        for cover in [false, true] {
+            let found = ReaderRailFit.fit(height: 466, closeTop: rail.closeTop, cameraFoot: 82,
+                                          coverButton: cover, switchButton: true, tools: 5)
+            XCTAssertGreaterThanOrEqual(found.foot, 82)
+            XCTAssertEqual(found.closeTop, 24)
+            // Book mode adds a button: the last tools share a menu.
+            XCTAssertEqual(found.toolRows, cover ? 4 : 5)
+            XCTAssertLessThanOrEqual(found.height(button: 48, coverButton: cover, switchButton: true), 466)
+        }
+    }
+
+    func testSheetCloseKeepsOffTheCamera() {
+        XCTAssertEqual(SheetCloseLayout.bottomPadding(insets: column, cameraFoot: 82), 82)
+        XCTAssertEqual(SheetCloseLayout.bottomPadding(insets: column, cameraFoot: 0), 34)
+    }
+
+    /// The rail raised above the camera (its foot at 316 of 466, over Search): labels on a
+    /// tab's first screen, icons only under a page's Back and one button.
+    func testTabRailRaisedAboveTheCamera() {
+        let railBottom = 466 - 82 - DuoTabRailLayout.searchButtonSide(metrics: .standard) - DuoTabRailLayout.searchButtonGap
+        let root = DuoTabRailLayout.fit(toolbarBottom: 124, railBottom: railBottom, tabs: 4)
+        XCTAssertTrue(root.showsLabels)
+        let page = DuoTabRailLayout.fit(toolbarBottom: 132, railBottom: railBottom, tabs: 4)
+        XCTAssertFalse(page.showsLabels)
+        XCTAssertGreaterThanOrEqual(railBottom - page.height(tabs: 4), 132)
+    }
 }
