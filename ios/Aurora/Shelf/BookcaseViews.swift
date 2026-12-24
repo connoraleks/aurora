@@ -874,18 +874,19 @@ struct CoverGridLayout: Layout {
     let rowSpacing: CGFloat
     /// Half open like a book: the columns either side of the crease (see `CoverGrid`).
     var crease: CreaseGridColumns? = nil
-    /// A row's length when it isn't simply as many as fit.
-    var perRow: (@Sendable (CGFloat) -> Int)? = nil
+    /// Four or eight to a row (see `eight`), instead of as many as fit. Not a closure: as the
+    /// last property, one would swallow the `{ tiles }` after `CoverGridLayout(…)`.
+    var fourOrEight = false
 
     /// Up to eight covers on someone's page: four to a row, or all eight on a wide screen, as on
     /// the website, so a row is never left with one or two.
     static var eight: CoverGridLayout {
-        CoverGridLayout(minimum: 0, maximum: .infinity, spacing: 12, rowSpacing: 14, perRow: { $0 >= 600 ? 8 : 4 })
+        CoverGridLayout(minimum: 0, maximum: .infinity, spacing: 12, rowSpacing: 14, fourOrEight: true)
     }
 
     private func columns(for width: CGFloat) -> (count: Int, width: CGFloat) {
         if let crease { return (crease.xs.count, crease.columnWidth) }
-        let count = perRow?(width) ?? max(1, Int((width + spacing) / (minimum + spacing)))
+        let count = fourOrEight ? (width >= 600 ? 8 : 4) : max(1, Int((width + spacing) / (minimum + spacing)))
         let w = min(maximum, (width - spacing * CGFloat(count - 1)) / CGFloat(count))
         return (count, w)
     }
