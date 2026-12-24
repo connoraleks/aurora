@@ -267,7 +267,7 @@ describe("sending", () => {
 
   it("keeps messages between 1 and 2,000 characters", async () => {
     await expect(send(ana, clubChat, "   ")).rejects.toThrow(/write something/);
-    await expect(send(ana, clubChat, "x".repeat(2001))).rejects.toThrow(/messages_body/);
+    await expect(send(ana, clubChat, "x".repeat(2001))).rejects.toThrow(/under 2,000/);
   });
 
   it("slows someone down after 30 in a minute", async () => {
@@ -454,6 +454,23 @@ describe("telling people", () => {
     expect(JSON.stringify([await rows(ben), await rows(cy)])).not.toContain("twist");
   });
 
+  it("keeps a message's words only until its push is read or too old to send", async () => {
+    await clear();
+    const chat = await open(ana, ben);
+    const kept = async () => (await db.admin("select data ? 'snippet' as words from public.notifications where user_id = $1 and group_key = $2", [ben, `chat:${chat}`])).map((r) => r.words);
+    await send(ana, chat, "read soon");
+    expect(await kept()).toEqual([true]);
+    await call(ben, "read_conversation($1)", [chat]);
+    expect(await kept()).toEqual([false]);
+    await clear();
+    await send(ana, chat, "never opened");
+    await db.admin("select app.clear_message_copies()");
+    expect(await kept()).toEqual([true]);
+    await db.admin("update public.notifications set created_at = now() - interval '3 days' where user_id = $1", [ben]);
+    await db.admin("select app.clear_message_copies()");
+    expect(await kept()).toEqual([false]);
+  });
+
   it("forgets what was waiting when you can't open the conversation any more", async () => {
     await clear();
     await calm();
@@ -535,9 +552,9 @@ describe("reporting a message", () => {
     const kept = async () => (await db.admin<{ n: number }>("select count(*)::int as n from app.report_messages where message_id = $1 and report_id in (select id from public.reports where subject_id = $1)", [id]))[0].n;
     const settle = async (days: number) => {
       await db.admin("update public.reports set status = 'actioned', resolved_at = now() - make_interval(days => $2) where subject_id = $1", [id, days]);
-      await db.admin("select app.clear_report_messages()");
+      await db.admin("select app.clear_message_copies()");
     };
-    await db.admin("select app.clear_report_messages()");
+    await db.admin("select app.clear_message_copies()");
     expect(await kept()).toBe(1);
     await settle(89);
     expect(await kept()).toBe(1);

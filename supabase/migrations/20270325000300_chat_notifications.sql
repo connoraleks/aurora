@@ -340,7 +340,8 @@ begin
   insert into public.conversation_state (conversation_id, user_id, last_read_at)
   values (p_conversation, auth.uid(), clock_timestamp())
   on conflict (conversation_id, user_id) do update set last_read_at = excluded.last_read_at;
-  update public.notifications set read_at = now()
+  -- Its words were only there for the push.
+  update public.notifications set read_at = now(), data = data - 'snippet'
   where user_id = auth.uid() and group_key = 'chat:' || p_conversation and read_at is null;
 end;
 $$;
@@ -510,8 +511,11 @@ begin
 end;
 $$;
 
-/** The kept words go 90 days after a report is settled: once a day, from pg_cron. */
-create function app.clear_report_messages()
+/**
+ * Copies of a message's words, cleared once a day by pg_cron: a report's, 90 days after it is
+ * settled, and a notification's, once it is too old to be sent (two days).
+ */
+create function app.clear_message_copies()
 returns void
 language sql
 security definer
@@ -519,12 +523,14 @@ set search_path = ''
 as $$
   delete from app.report_messages s using public.reports r
   where r.id = s.report_id and r.status <> 'open' and r.resolved_at < now() - interval '90 days';
+  update public.notifications set data = data - 'snippet'
+  where app.is_message_kind(kind) and data ? 'snippet' and created_at < now() - interval '2 days';
 $$;
-revoke execute on function app.clear_report_messages() from public, anon, authenticated;
+revoke execute on function app.clear_message_copies() from public, anon, authenticated;
 
 do $$
 begin
-  perform cron.schedule('aurora-report-messages', '23 9 * * *', 'select app.clear_report_messages()');
+  perform cron.schedule('aurora-message-copies', '23 9 * * *', 'select app.clear_message_copies()');
 exception when others then
   raise notice 'pg_cron not available: %', sqlerrm;
 end

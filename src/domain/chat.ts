@@ -12,7 +12,7 @@ import { formatMeetingTime } from "./meetings";
 import { displayText } from "./moderation";
 import { reachPercent } from "./progress";
 
-/** The longest message (messages_body). */
+/** The longest message (send_message, messages_body). */
 export const MESSAGE_LIMIT = 2000;
 export const CHAT_PAGE = 50;
 export const CONVERSATION_PAGE = 30;
