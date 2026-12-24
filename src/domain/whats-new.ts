@@ -43,7 +43,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-24b",
     // The Bookshelf widget's settings: when their pull request (402) merged.
-    liveAt: "2026-12-24T07:15:00Z",
+    liveAt: "2026-12-24T06:50:00Z",
     items: [
       {
         title: "Make the Bookshelf widget yours",
