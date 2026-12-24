@@ -1,6 +1,6 @@
 # Taking Listening out
 
-Read along has two versions. Follow along uses nothing special and can always stay. Listening
+Read along has three versions. Follow along and My pace use nothing special and can always stay. Listening
 needs iOS screen sharing and speech-to-text, and Apple may turn it down (App Review Guideline
 5.2.2). To ship without it, remove it; don't only hide it.
 
@@ -15,7 +15,7 @@ needs iOS screen sharing and speech-to-text, and Apple may turn it down (App Rev
 6. Take Listening out of the entry in `src/domain/whats-new.ts`, the read-along paragraph in
    `src/app/privacy/page.tsx`, and the App Store answers and notes for the reviewer.
 
-With `canListen` false the panel shows no choice of version and starts in Follow along. The rest
+With `canListen` false the panel offers Follow along and My pace, and starts in Follow along. The rest
 of Listening's code (matching heard words to the book) is plain text work with no permission,
 and its tests keep passing.
 

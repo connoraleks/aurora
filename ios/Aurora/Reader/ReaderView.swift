@@ -526,7 +526,7 @@ struct ReaderView: View {
         withAnimation(.easeInOut(duration: 0.2)) { showsChrome = false }
     }
 
-    private static let readAlongLabel = "Read along with your audiobook"
+    private static let readAlongLabel = "Read along, or at a set pace"
 
     /// Down the Duo's side the tools' column is full, so this one has the free corner across
     /// from it, level with the light/dark switch.

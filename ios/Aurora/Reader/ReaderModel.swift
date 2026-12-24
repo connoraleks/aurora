@@ -372,7 +372,7 @@ final class ReaderModel {
 
     /// The screen stays on while the setting says so, or while reading along with an audiobook.
     private func keepAwakeIfNeeded() {
-        UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake || readAlong.isActive
+        UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake || readAlong.keepsScreenOn
     }
 
     /// Resumes keep-awake when the app comes back to the foreground.

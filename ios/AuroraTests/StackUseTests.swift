@@ -32,7 +32,10 @@ final class StackUseTests: XCTestCase {
         ShowcaseBook.install(in: library, entryId: ShowcaseFixtures.eLantern, bookId: ShowcaseFixtures.lantern, percent: 42)
         defer { ShowcaseBook.unlink(in: library, keeping: false) }
         let book = try XCTUnwrap(library.books.first { $0.title == ShowcaseFixtures.lanternTitle })
-        defer { UserDefaults.standard.removeObject(forKey: "readerChrome") }
+        defer {
+            UserDefaults.standard.removeObject(forKey: "readerChrome")
+            UserDefaults.standard.removeObject(forKey: "readAlong.version")
+        }
 
         for size in [CGSize(width: 466, height: 678), CGSize(width: 669, height: 951), CGSize(width: 951, height: 669)] {
             for controls in [false, true] {
@@ -41,7 +44,10 @@ final class StackUseTests: XCTestCase {
                 try check("reader, controls \(controls ? "up" : "away")", reader, size: size)
             }
             let model = ReaderModel(book: book, library: library, sessions: sessions, api: nil)
-            try check("Read along panel", ReadAlongSheet(model: model, onStart: {}), size: size)
+            for version in model.readAlong.versions {
+                model.readAlong.choose(version)
+                try check("Read along panel, \(version.label)", ReadAlongSheet(model: model, onStart: {}), size: size)
+            }
         }
     }
 
