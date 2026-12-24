@@ -90,15 +90,17 @@ final class ClickThroughTests: XCTestCase {
     /// for a phone closes the app here, as the book page did on 2026-12-24.
     func testEveryScreenOpens() {
         continueAfterFailure = true
+        // Words that only that screen has: every launch passes through Home, and what Home says
+        // too ("Hollow Pines") would pass before the screen opened.
         let screens: [(String, String)] = [
-            ("home", "Log"), ("library", "Hollow Pines"), ("social", "Thursday Night Readers"), ("friends", "Priya Shah"), ("you", "Sam Lee"),
-            ("search", "The Mapmaker's Daughter"), ("author", "Ines Calder"),
-            ("book", "Log progress"), ("book-finished", "Hollow Pines"), ("book-new", "The Tidewater Almanac"),
+            ("home", "Log"), ("library", "All books"), ("social", "Join with a code"), ("friends", "Dana Whitfield"), ("you", "Sam Lee"),
+            ("search", "The Mapmaker's Daughter"), ("author", "Books by Ines Calder"),
+            ("book", "Log progress"), ("book-finished", "Write a review"), ("book-new", "The Tidewater Almanac"),
             ("log", "Log progress"), ("reader", "Themes and settings"),
             ("stats", "Stats"), ("history", "Reading history"), ("goals", "Goals"),
-            ("club", "Next book vote"), ("discussion", "Add a comment"), ("club-books", "A Map of Quiet Rivers"), ("club-people", "Ana Reyes"),
-            ("club-polls", "Snack theme for Thursday?"), ("club-goal", "goal"), ("club-wishlists", "Wishlist overlap"),
-            ("profile", "Sam Lee"), ("friend", "Leo Martins"), ("league", "League and duels"),
+            ("club", "Next book vote"), ("discussion", "Add a comment"), ("club-books", "Where everyone is"), ("club-people", "Ana Reyes"),
+            ("club-polls", "Snack theme for Thursday?"), ("club-goal", "Who's adding to it"), ("club-wishlists", "Wishlist overlap"),
+            ("profile", "Sam Lee"), ("friend", "Challenge to a duel"), ("league", "League and duels"),
         ]
         for (screen, says) in screens {
             XCTContext.runActivity(named: screen) { _ in
@@ -116,6 +118,8 @@ final class ClickThroughTests: XCTestCase {
     private func open(_ screen: String) {
         // The reader's own controls start out hidden, so its test asks for them.
         app.launchArguments = ["-layoutHarness", "showcase-\(screen)", "-readerChrome", "1"]
+        // The sample club has a goal only when asked for one.
+        if screen == "club-goal" { app.launchArguments += ["-showcaseHome", "sociable"] }
         app.launch()
     }
 
