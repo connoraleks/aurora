@@ -24,14 +24,14 @@ export async function POST(request: Request) {
 
   const { data, error } = await auth.supabase
     .from("user_books")
-    .select("cover_url, book:books(cover_url)")
+    .select("book:shown_book(cover_url)")
     .eq("user_id", user)
     .limit(5000);
   if (error) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   const urls = paletteUrls(
     (data ?? []).map((row) => {
       const book = (Array.isArray(row.book) ? row.book[0] : row.book) as { cover_url: string | null } | null;
-      return (row.cover_url as string | null) ?? book?.cover_url ?? null;
+      return book?.cover_url ?? null;
     }),
   );
   const { palettes, missing } = await lookUpPalettes(auth.supabase, urls);

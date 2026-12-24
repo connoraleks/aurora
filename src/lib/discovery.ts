@@ -367,7 +367,7 @@ async function readerContext(supabase: SupabaseClient, userId: string) {
     ),
     supabase
       .from("user_books")
-      .select(`id, rating, status, moods, reviewed_at, updated_at, book:books!inner(${CATALOG_COLUMNS})`)
+      .select(`id, rating, status, moods, reviewed_at, updated_at, book:shown_book!inner(${CATALOG_COLUMNS})`)
       .eq("user_id", userId)
       .then(({ data }) => (data ?? []) as unknown as ShelfRow[]),
     supabase
