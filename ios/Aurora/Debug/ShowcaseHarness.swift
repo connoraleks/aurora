@@ -74,7 +74,7 @@ enum Showcase {
     /// may see (public_page).
     static let stranger = ProcessInfo.processInfo.arguments.contains("-showcaseStranger")
     /// `-showcasePictures <folder>`: share pictures come from `<kind>-<theme>-<shape>.png` there
-    /// (drawn by the website beforehand); without it a share sheet has nothing to show.
+    /// (drawn by the website beforehand, as in docs/reading-pictures); without it a share sheet has nothing to show.
     static let pictures = argument("-showcasePictures").map { URL(fileURLWithPath: $0, isDirectory: true) }
 
     /// `-showcaseSearch <words>`: what the Search tab searches for on `showcase-search`
@@ -389,8 +389,10 @@ enum ShowcaseRouter {
         }
         if path == "/api/v1/share-card", let folder = Showcase.pictures,
            let asked = body.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) {
-            let name = ["kind", "theme", "shape"].compactMap { asked[$0] as? String }.joined(separator: "-")
-            guard let png = try? Data(contentsOf: folder.appending(path: "\(name).png")) else { return (404, json(["message": "No \(name).png"]), [:]) }
+            let name = ["kind", "theme", "shape"].compactMap { asked[$0] as? String }
+            // The bookmark has one shape, so its files don't name it.
+            let files = [name, name.dropLast()].map { folder.appending(path: $0.joined(separator: "-") + ".png") }
+            guard let png = files.lazy.compactMap({ try? Data(contentsOf: $0) }).first else { return (404, json(["message": "No \(name.joined(separator: "-")).png"]), [:]) }
             return (200, png, ["Content-Type": "image/png"])
         }
         if let value = ShowcaseFixtures.web(path: path, items: items, method: method) {
