@@ -65,6 +65,10 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var week: Int?
         var weeks: Int?
         var endsOn: String?
+        /// A book to finish by a date: the day, and what that takes a day now.
+        var finishBy: String?
+        var perDay: Int?
+        var perDayUnit: String?
 
         enum CodingKeys: String, CodingKey {
             case actorName = "actor_name", actorIds = "actor_ids", count, username
@@ -80,6 +84,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case profileUsername = "profile_username"
             case percent
             case label, week, weeks, endsOn = "ends_on"
+            case finishBy = "finish_by", perDay = "per_day", perDayUnit = "per_day_unit"
         }
     }
 
@@ -136,6 +141,11 @@ struct AppNotification: Codable, Identifiable, Hashable {
             let by = d.endsOn.flatMap(Self.weekdayMonthDay).map { "by \($0)" }
             let body = [d.label, by].compactMap { $0 }.joined(separator: ", ")
             return Text(title: "\(which) starts in your buddy read of \(book)", body: body.isEmpty ? nil : body + ".")
+        case "finish_behind":
+            let by = d.finishBy.map { FinishPlan.date(String($0.prefix(10)), today: String($0.prefix(10))) }
+            let unit = d.perDayUnit.flatMap(FinishPlan.Unit.init(rawValue:)) ?? .pages
+            return Text(title: "You're a little behind in \(book)",
+                        body: d.perDay.flatMap { n in by.map { "\(FinishPlan.amount(n, unit)) a day gets you there by \($0)." } })
         case "club_invite":
             return Text(title: "\(actor) invited you to join \(club)", body: "Accept or decline in Social.")
         case "reply":
@@ -263,6 +273,9 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "recommendation_added", "spot_note", "spot_note_reached":
             // The note is in the book's Friends row, under More.
             return d.bookId.map { .book($0) } ?? .friends
+        case "finish_behind":
+            // The date is in the book's Finish by row, under More.
+            return d.bookId.map { .book($0) } ?? .list
         case "club_invite":
             // You can't open the club until you've joined: the invite is in Social, under Clubs.
             return .clubs
@@ -397,6 +410,7 @@ struct NotifyPrefs: Equatable {
         ("clubs", "Club news", "Votes, polls, the next club read, finished quests, club goals, and new members (for admins)."),
         ("friends", "Friends and invites", "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, and when someone accepts your request."),
         ("cheers", "Cheers", "When friends cheer your reading."),
+        ("goals", "Your goals", "When you fall behind on a book you want to finish by a date."),
     ]
 
     static let defaults: [String: Channels] = [
@@ -406,6 +420,7 @@ struct NotifyPrefs: Equatable {
         "clubs": .init(push: true, email: false),
         "friends": .init(push: true, email: true),
         "cheers": .init(push: false, email: false),
+        "goals": .init(push: true, email: false),
     ]
 
     var values: [String: Channels] = Self.defaults

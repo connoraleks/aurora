@@ -945,6 +945,12 @@ enum ShowcaseFixtures {
                 ["key": "streak", "label": "Streak", "value": 12, "target": 14, "fraction": 0.86, "closed": false, "caption": "12 days"],
             ],
             "dailyGoal": 30,
+            // Your own date, and the audiobook's from the club's schedule.
+            "finishGoals": [
+                ["userBookId": s(eOrchard), "bookId": s(orchard), "finishBy": day(8), "remind": false, "club": ["id": s(club), "name": "Thursday Night Readers"]],
+                ["userBookId": s(eLantern), "bookId": s(lantern), "finishBy": day(17), "remind": true, "club": NSNull()],
+            ],
+            "dailyAverage": ["pages": 21, "minutes": 25],
         ]
     }
 

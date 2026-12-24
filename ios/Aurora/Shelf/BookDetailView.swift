@@ -67,7 +67,7 @@ struct BookDetailView: View {
     }
 
     private enum Sheet: String, Identifiable {
-        case review, log, finishDate, cover, details, newShelf, sharePicture
+        case review, log, finishDate, finishBy, cover, details, newShelf, sharePicture
         var id: String { rawValue }
     }
 
@@ -527,7 +527,7 @@ struct BookDetailView: View {
             }
             AuroraProgressBar(fraction: entry.progressPercent / 100, height: 7)
             if let estimate {
-                Text(estimateLine(estimate)).font(.footnote).foregroundStyle(Theme.inkMuted)
+                Text(estimateLine(estimate, entry)).font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             // The next club meeting, and where you'll be by then, is in "With your people".
         }
@@ -554,7 +554,16 @@ struct BookDetailView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func estimateLine(_ estimate: ReadingStats.FinishEstimate) -> String {
+    /// The day the reader wants to finish it by, if they picked one.
+    private func ownFinishGoal(_ entry: ShelfEntry) -> FinishGoal? {
+        shelf.stats?.finishGoals?.first { $0.userBookId == entry.id && $0.club == nil }
+    }
+
+    private func estimateLine(_ estimate: ReadingStats.FinishEstimate, _ entry: ShelfEntry) -> String {
+        // With a day picked, what that takes instead of when you'd finish at your pace.
+        if let goal = ownFinishGoal(entry), let plan = FinishPlan(entry.planCopy, finishBy: goal.finishBy, today: today, average: nil) {
+            return "\(estimate.remaining) · \(plan.perDayText) to finish by \(FinishPlan.date(goal.finishBy, today: today))"
+        }
         if let finish = estimate.finishText(today: today) { return "\(estimate.remaining) · \(finish)" }
         return estimate.percentPerDay == nil
             ? "\(estimate.remaining) · log a couple of times to see when you'll finish"
@@ -942,6 +951,13 @@ struct BookDetailView: View {
                 sharing: $sharingWithFriends
             )
             shelvesRow(entry)
+            // Older websites send no finish dates, and could not save one.
+            if entry.canHaveFinishDate, shelf.stats?.finishGoals != nil {
+                BookMoreSheetRow(
+                    icon: "flag", label: "Finish by",
+                    value: ownFinishGoal(entry).map { FinishPlan.date($0.finishBy, today: today) } ?? "Pick a day"
+                ) { sheet = .finishBy }
+            }
             BookTagsRow(tags: shelf.tags.tags(on: entry.id), mine: shelf.tags.all, add: { addTag($0, entry) }, remove: { removeTag($0, entry) }, open: openTag)
             BookMoreLinkRow(icon: "list.bullet", label: "Chapters", value: "Pages and audio") {
                 BookChaptersScreen(api: api, entry: entry)
@@ -1045,6 +1061,10 @@ struct BookDetailView: View {
             }
         case .finishDate:
             FinishDateSheet(api: api, entry: entry) { await shelf.refresh() }
+        case .finishBy:
+            FinishBySheet(api: api, entry: entry, goal: ownFinishGoal(entry), today: today, average: shelf.stats?.dailyAverage) {
+                await shelf.refreshEverything()
+            }
         case .sharePicture:
             ShareCardSheet(api: api, request: ShareCard.Request(.finished(bookId: entry.bookId, title: entry.book.title)))
         case .details:

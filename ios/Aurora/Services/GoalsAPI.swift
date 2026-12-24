@@ -105,4 +105,21 @@ extension AuroraAPI {
             .upsert(Row(user_id: userId, week_days_goal: value), onConflict: "user_id")
             .execute()
     }
+
+    /// Sets or changes the day to finish a book by (YYYY-MM-DD). Only the reader ever sees it.
+    func setFinishBy(shelfEntryId: UUID, day: String, remind: Bool) async throws {
+        struct Row: Encodable { let user_book_id: UUID; let finish_by: String; let remind: Bool }
+        try await client
+            .from("finish_goals")
+            .upsert(Row(user_book_id: shelfEntryId, finish_by: day, remind: remind), onConflict: "user_book_id")
+            .execute()
+    }
+
+    func removeFinishBy(shelfEntryId: UUID) async throws {
+        try await client
+            .from("finish_goals")
+            .delete()
+            .eq("user_book_id", value: shelfEntryId.uuidString)
+            .execute()
+    }
 }

@@ -1034,6 +1034,27 @@ struct BookMoreLinkRow<Destination: View>: View {
     }
 }
 
+/// A row of "More" that opens a sheet.
+struct BookMoreSheetRow: View {
+    let icon: String
+    let label: String
+    var value: String?
+    let action: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            RowDivider()
+            Button(action: action) {
+                BookMoreRowLabel(icon: icon, label: label, value: value) {
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(value.map { "\(label), \($0)" } ?? label)
+        }
+    }
+}
+
 /// A row of "More" that is a switch, with a line saying what it's doing now.
 struct BookMoreToggleRow: View {
     let icon: String
