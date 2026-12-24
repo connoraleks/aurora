@@ -105,6 +105,7 @@ struct ShelfNameMenu: View {
     @Binding var selected: UUID?
     /// Your own Library only.
     var actions: Actions? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     struct Actions {
         let new: () -> Void
@@ -157,7 +158,8 @@ struct ShelfNameMenu: View {
     /// arrows for "pick one": a bare name with a down arrow read as one more heading that folds.
     private func name(menu: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: menu ? 8 : 7) {
-            if menu {
+            // The name needs the room at the largest text sizes.
+            if menu && !typeSize.isAccessibilitySize {
                 Image(systemName: "books.vertical").font(.subheadline.weight(.medium)).foregroundStyle(Theme.inkMuted)
                     .accessibilityHidden(true)
             }
@@ -175,7 +177,9 @@ struct ShelfNameMenu: View {
         .frame(minHeight: 44)
         .background { if menu { Capsule().fill(Theme.surface) } }
         .overlay { if menu { Capsule().stroke(Theme.lineStrong) } }
-        .contentShape(Capsule())
+        // Not a Capsule: the closing menu clips its button to this shape at the old name's
+        // width, which cut a longer name off for a second.
+        .contentShape(Rectangle())
     }
 }
 
