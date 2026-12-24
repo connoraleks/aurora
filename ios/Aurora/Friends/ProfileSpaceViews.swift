@@ -1105,7 +1105,10 @@ private struct GlowSwatch: View {
     var body: some View {
         ZStack {
             Theme.bg
-            theme.backdropGradient.opacity(AppTheme.washOpacity(scheme == .dark ? .night : .paper))
+            // A backdrop with colors of its own stays whatever is picked here; the Book Worms look is all glow.
+            if style == "cover" || AppTheme.washStops(theme) != nil {
+                theme.backdropGradient.opacity(AppTheme.washOpacity(scheme == .dark ? .night : .paper))
+            }
             if style != "plain" {
                 Ellipse().fill(theme.tint)
                     .frame(width: 70, height: 34)

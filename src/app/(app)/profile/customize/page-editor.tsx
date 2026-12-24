@@ -16,6 +16,7 @@ import {
   normalizeHex,
   presetFor,
   resolveAccent,
+  washStops,
 } from "@/domain/app-theme";
 import {
   ACCENTS,
@@ -255,7 +256,7 @@ export function PageEditor({
         {theme.backdrop === "custom" && <ColorField label="Backdrop color" value={backdropColor} onChange={setBackdropColor} />}
       </fieldset>
       <div className={themeClasses(shownTheme)} style={themeStyle(shownTheme)}>
-        <GlowPicker value={look} onChange={changeLook} />
+        <GlowPicker value={look} washes={washStops(shownTheme) !== null} onChange={changeLook} />
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="pb-2 text-sm font-medium text-ink">Accent</legend>

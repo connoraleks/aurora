@@ -79,11 +79,11 @@ export function ModePicker({ value, onChange }: { value: AppLook["theme"]; onCha
 }
 
 /** A small screen with the glow each choice gives: over the top, along the bottom too, or none. */
-function GlowSwatch({ style, strength }: { style: BackdropStyle; strength: number }) {
+function GlowSwatch({ style, strength, washes }: { style: BackdropStyle; strength: number; washes: boolean }) {
   const top = style === "calm" ? 0.45 : 0.9;
   return (
     <span aria-hidden className="relative block h-12 w-full overflow-hidden rounded-lg border border-line bg-bg">
-      <span className="bg-page-backdrop absolute inset-0" style={{ opacity: "var(--theme-wash)" }} />
+      {(washes || style === "cover") && <span className="bg-page-backdrop absolute inset-0" style={{ opacity: "var(--theme-wash)" }} />}
       {style !== "plain" && (
         <span className="absolute -top-5 left-1/2 h-9 w-4/5 -translate-x-1/2 rounded-full bg-page-accent blur-md" style={{ opacity: Math.min(1, top * strength) }} />
       )}
@@ -95,15 +95,18 @@ function GlowSwatch({ style, strength }: { style: BackdropStyle; strength: numbe
   );
 }
 
-/** How much of your books' covers glows behind your app, and how strongly. */
-export function GlowPicker({ value, onChange }: { value: AppLook; onChange: (changes: Partial<AppLook>) => void }) {
+/**
+ * How much of your books' covers glows behind your app, and how strongly. `washes`: your backdrop
+ * has colors of its own, which stay whatever is picked here (the Book Worms look is all glow).
+ */
+export function GlowPicker({ value, washes, onChange }: { value: AppLook; washes: boolean; onChange: (changes: Partial<AppLook>) => void }) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="pb-2 text-sm font-medium text-ink">Cover glow</legend>
       <div className="grid grid-cols-3 gap-2">
         {BACKDROP_STYLES.map((s) => (
           <Choice key={s} selected={value.backdrop_style === s} onClick={() => onChange({ backdrop_style: s })}>
-            <GlowSwatch style={s} strength={value.backdrop_intensity / 100} />
+            <GlowSwatch style={s} strength={value.backdrop_intensity / 100} washes={washes} />
             {LABELS.backdrop_style[s]}
           </Choice>
         ))}
