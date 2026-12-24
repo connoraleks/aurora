@@ -217,7 +217,7 @@ struct ClubsView: View {
             let count = clubs.count == 1 ? 1 : columns
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: count), spacing: 16) {
                 ForEach(clubs) { club in
-                    ClubCardView(club: club, card: cards[club.id]) { route in path.append(route) }
+                    ClubCardView(club: club, card: cards[club.id], path: $path)
                         .hoverEffect(.lift)
                 }
             }

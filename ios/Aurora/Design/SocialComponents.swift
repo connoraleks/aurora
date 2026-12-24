@@ -188,7 +188,7 @@ extension PersonRowView where Actions == EmptyView {
 /// Navigation value for a profile, so any screen can push one.
 struct PersonRoute: Hashable, Codable {
     /// Where on the profile to land.
-    enum Section: String, Hashable, Codable { case achievements }
+    enum Section: String, Hashable, Codable { case achievements, guestbook }
 
     let username: String
     var section: Section? = nil
@@ -437,9 +437,10 @@ struct ReadingNowStrip: View {
                                 }
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 9)
-                                .glassPanel(padding: 0)
+                                .glassPanel(cornerRadius: 24, padding: 0)
                             }
                             .buttonStyle(.plain)
+                            .friendMenu(row.user, bookId: row.book.id, corner: 24, margin: 0)
                         }
                     }
                     .padding(.vertical, 2)

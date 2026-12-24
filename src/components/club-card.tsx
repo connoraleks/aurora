@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ClubEmblem } from "@/components/club-look";
+import { ClubMenu } from "@/components/club-menu";
 import { Badge } from "@/components/ui/badge";
 import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink } from "@/components/ui/button";
@@ -17,8 +18,28 @@ interface Club {
 
 const members = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
 
-/** One club, with what it is reading, where you and the club are, and what's new. */
-export function ClubCardView({ club, card, look, timeZone }: { club: Club; card: ClubCard | undefined; look?: ClubLook; timeZone?: string }) {
+interface ClubCardProps {
+  club: Club;
+  card: ClubCard | undefined;
+  look?: ClubLook;
+  timeZone?: string;
+}
+
+/**
+ * One club, with what it is reading, where you and the club are, and what's new. Holding it (or
+ * a right-click) offers the club, its book and the rest. The menu goes around the glass, not in
+ * it: a blurred panel would hold a floating menu inside its own edges.
+ */
+export function ClubCardView(props: ClubCardProps) {
+  const { club, card } = props;
+  return (
+    <ClubMenu club={{ id: club.id, name: club.name, canInvite: club.role !== "member" }} card={card}>
+      <ClubPanel {...props} />
+    </ClubMenu>
+  );
+}
+
+function ClubPanel({ club, card, look, timeZone }: ClubCardProps) {
   const meeting = card?.meeting ? `Next meeting ${formatMeetingTime(card.meeting.startsAt, timeZone ?? card.meeting.timeZone, { withZone: true })}` : "No meeting scheduled";
   // The whole card opens the club; the buttons sit above that link.
   const name = (
