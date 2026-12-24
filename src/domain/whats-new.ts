@@ -41,6 +41,20 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-24n",
+    // Seasonal Shelf icons: about when their pull request merges.
+    liveAt: "2026-12-24T21:00:00Z",
+    items: [
+      {
+        title: "App icons for every season",
+        how: "The Shelf icon now comes in spring, summer, autumn and winter, snow and all. Pick yours in Settings, under Appearance.",
+        icon: "sparkles",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
     id: "2026-12-24m",
     // Shelf back: about when its pull request merges.
     liveAt: "2026-12-24T20:20:00Z",
