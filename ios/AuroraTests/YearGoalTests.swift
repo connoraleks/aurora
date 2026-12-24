@@ -67,6 +67,12 @@ final class YearGoalTests: XCTestCase {
         draft.count(in: .books)
         XCTAssertEqual(draft.target, 30)
         XCTAssertFalse(draft.isChanged)
+        // A number you changed is still there after a look at another unit.
+        draft.target = 42
+        draft.count(in: .hours)
+        draft.count(in: .books)
+        XCTAssertEqual(draft.target, 42)
+        XCTAssertTrue(draft.isChanged)
         draft.target = 5000
         XCTAssertEqual(draft.choice, YearGoalChoice(unit: .books, target: GoalUnit.books.max))
         XCTAssertFalse(GoalDraft(nil).isChanged)

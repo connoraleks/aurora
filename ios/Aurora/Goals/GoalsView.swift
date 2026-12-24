@@ -214,9 +214,9 @@ private struct PanelButton: View {
     }
 
     var body: some View {
-        Button(title, action: action)
+        // On the words themselves: a button centers its lines whatever is set on the outside.
+        Button(action: action) { Text(title).multilineTextAlignment(.leading) }
             .font(.footnote.weight(.semibold))
             .foregroundStyle(Theme.accent)
-            .multilineTextAlignment(.leading)
     }
 }

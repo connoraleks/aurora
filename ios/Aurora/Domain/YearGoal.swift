@@ -122,6 +122,8 @@ struct GoalDraft: Equatable {
     private(set) var unit: GoalUnit
     var target: Int
     private let saved: YearGoalChoice?
+    /// The numbers left behind in the other units, so switching back finds them.
+    private var left: [GoalUnit: Int] = [:]
 
     init(_ saved: YearGoalChoice?) {
         self.saved = saved
@@ -130,18 +132,22 @@ struct GoalDraft: Equatable {
     }
 
     /// A number that suits books makes no sense for pages: each unit starts from its own
-    /// suggestion, or from the goal already set in it.
+    /// suggestion, or from the goal already set in it, and keeps what you changed it to.
     mutating func count(in unit: GoalUnit) {
         guard unit != self.unit else { return }
+        left[self.unit] = target
         self.unit = unit
-        target = saved?.unit == unit ? (saved?.target ?? unit.suggest) : unit.suggest
+        target = left[unit] ?? (saved?.unit == unit ? saved?.target : nil) ?? unit.suggest
     }
 
     /// What was typed, kept inside what the unit allows.
     var choice: YearGoalChoice { YearGoalChoice(unit: unit, target: Swift.min(unit.max, Swift.max(1, target))) }
 
     /// Whether it differs from what the year started with.
-    var isChanged: Bool { self != GoalDraft(saved) }
+    var isChanged: Bool {
+        let start = GoalDraft(saved)
+        return unit != start.unit || target != start.target
+    }
 
     /// The years Save writes: every one that was changed. With no change it is the one on screen,
     /// which takes the suggested number; a year you only looked at never gets a goal.

@@ -59,7 +59,7 @@ struct StatsView: View {
         Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.subheadline).foregroundStyle(Theme.inkMuted)
 
         if let rings = stats.rings, !rings.isEmpty {
-            DailyRingsPanel(api: api, rings: rings)
+            DailyRingsPanel(rings: rings)
         }
 
         NavigationLink {

@@ -98,7 +98,6 @@ struct RingStackView: View {
 
 /// The rings with a legend, and the way to Goals, where what they fill toward is set.
 struct DailyRingsPanel: View {
-    let api: AuroraAPI
     let rings: [DailyRing]
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -107,7 +106,7 @@ struct DailyRingsPanel: View {
             SectionHeaderRow {
                 Text("Daily rings").font(Theme.display(20)).foregroundStyle(Theme.ink)
             } trailing: {
-                NavigationLink { GoalsView(api: api) } label: { MoreLabel("Goals") }
+                NavigationLink(value: ReadingRoute.goals) { MoreLabel("Goals") }
             }
             // At the largest text sizes the legend goes under the rings, so its words have the full width.
             AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 18))) {

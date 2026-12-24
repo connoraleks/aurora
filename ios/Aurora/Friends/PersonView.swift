@@ -461,8 +461,8 @@ struct PersonView: View {
             } trailing: {
                 if page.isMe {
                     HStack(spacing: 16) {
-                        NavigationLink { GoalsView(api: api) } label: { MoreLabel("Goals", color: .pageAccent) }
-                        NavigationLink { StatsView(api: api) } label: { MoreLabel("All stats", color: .pageAccent) }
+                        NavigationLink(value: ReadingRoute.goals) { MoreLabel("Goals", color: .pageAccent) }
+                        NavigationLink(value: ReadingRoute.stats) { MoreLabel("All stats", color: .pageAccent) }
                     }
                 }
             }

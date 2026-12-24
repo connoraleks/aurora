@@ -91,8 +91,6 @@ struct HomeView: View {
             }
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
-                case .stats: StatsView(api: api)
-                case .goals: GoalsView(api: api)
                 case .notifications: NotificationsView(open: openNotification)
                 case .audibleSetup: AudibleAutoLogView()
                 }
@@ -114,7 +112,7 @@ struct HomeView: View {
             .onChange(of: links.pending, initial: true) {
                 if links.pending == .stats || links.pending == .goals {
                     // A widget tap (aurora://stats, aurora://goals): both are pages on Home.
-                    path = NavigationPath([links.pending == .goals ? HomeRoute.goals : .stats])
+                    path = NavigationPath([links.pending == .goals ? ReadingRoute.goals : .stats])
                     links.pending = nil
                 } else if case .notification(let href) = links.pending {
                     links.pending = nil
@@ -1369,7 +1367,7 @@ struct ShelfRow: View {
 }
 
 /// Pages Home pushes onto its own stack.
-enum HomeRoute: String, Hashable, Codable { case stats, goals, notifications, audibleSetup }
+enum HomeRoute: String, Hashable, Codable { case notifications, audibleSetup }
 
 /// When Home lays its cards out in two columns. The same 600 the website uses, which an
 /// unfolded iPhone Duo (669pt upright, 951pt sideways) clears and a folded one (466pt) doesn't.
@@ -1405,7 +1403,7 @@ struct ThisWeekCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if showsLink {
-                NavigationLink(value: HomeRoute.stats) { week.contentShape(Rectangle()) }
+                NavigationLink(value: ReadingRoute.stats) { week.contentShape(Rectangle()) }
                     .buttonStyle(.plain)
             } else {
                 week
@@ -1448,7 +1446,7 @@ struct ThisWeekCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         if showsLink {
             Divider().overlay(Theme.line)
-            NavigationLink(value: HomeRoute.goals) { words.contentShape(Rectangle()) }.buttonStyle(.plain)
+            NavigationLink(value: ReadingRoute.goals) { words.contentShape(Rectangle()) }.buttonStyle(.plain)
         } else if stats.currentGoal != nil {
             Divider().overlay(Theme.line)
             words
