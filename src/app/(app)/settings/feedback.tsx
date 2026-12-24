@@ -45,7 +45,7 @@ export function FeedbackForm() {
 }
 
 /**
- * Anonymous usage stats on or off. Saved on the account, so one switch covers the website and
+ * Anonymous usage stats and crash reports on or off. Saved on the account, so one switch covers the website and
  * the iPhone app; the cookie is this browser's copy, set at once so the very next action obeys.
  */
 export function UsageStatsSetting({ initialOn }: { initialOn: boolean }) {
@@ -70,10 +70,10 @@ export function UsageStatsSetting({ initialOn }: { initialOn: boolean }) {
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-accent" />
         <span className="flex flex-col gap-0.5">
-          <span className="font-medium text-ink">Share anonymous usage stats</span>
+          <span className="font-medium text-ink">Share anonymous usage stats and crash reports</span>
           <span className="text-ink-muted">
-            Counts like &ldquo;someone opened Library&rdquo; help us see what&apos;s hard to use. Never your name, books, clubs or anything you
-            type. This switch covers the website and the iPhone app.
+            Counts like &ldquo;someone opened Library&rdquo; help us see what&apos;s hard to use, and crash reports help us fix what breaks. Never
+            your name, books, clubs or anything you type. This switch covers the website and the iPhone app.
           </span>
         </span>
       </label>
