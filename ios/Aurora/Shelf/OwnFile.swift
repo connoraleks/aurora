@@ -134,8 +134,12 @@ struct AddOwnFileButton: View {
                 Menu {
                     Section("On this \(DeviceName.casual)") {
                         ForEach(found) { file in
-                            Button("Use “\(file.title)”", systemImage: file.isAudio ? "headphones" : "book") {
+                            Button {
                                 model.link(file, to: entry, library: library, api: api)
+                            } label: {
+                                Label("Use “\(file.title)”", systemImage: file.isAudio ? "headphones" : "book")
+                                // Two files can carry the same title.
+                                Text("\(BookFilesRow.kind(of: file)) · added \(file.addedAt.formatted(date: .abbreviated, time: .shortened))")
                             }
                         }
                     }
@@ -165,7 +169,7 @@ struct BookFilesRow: View {
         let audio = files.first { $0.isAudio }
         BookMoreRow(icon: "doc", label: "Your files", value: Self.summary(readable: readable, audio: audio)) {
             ForEach(files) { file in
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     Image(systemName: file.isAudio ? "headphones" : "book")
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkMuted)
