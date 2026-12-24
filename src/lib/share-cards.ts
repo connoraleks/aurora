@@ -35,7 +35,7 @@ type BookRef = { title: string; authors: string[] | null; cover_url: string | nu
 export async function loadFinishedCard(supabase: SupabaseClient, userId: string, bookId: string): Promise<FinishedCardData | null> {
   const { data, error } = await supabase
     .from("user_books")
-    .select("status, format, total_pages, total_seconds, started_on, finished_on, rating, cover_url, book:books!inner(title, authors, cover_url, page_count, comic_kind)")
+    .select("status, format, total_pages, total_seconds, started_on, finished_on, rating, book:shown_book!inner(title, authors, cover_url, page_count, comic_kind)")
     .eq("user_id", userId)
     .eq("book_id", bookId)
     .maybeSingle();
@@ -48,7 +48,6 @@ export async function loadFinishedCard(supabase: SupabaseClient, userId: string,
     started_on: string | null;
     finished_on: string | null;
     rating: number | null;
-    cover_url: string | null;
     book: BookRef;
   };
   const row = data as unknown as Row | null;
@@ -75,7 +74,7 @@ export async function loadFinishedCard(supabase: SupabaseClient, userId: string,
   return {
     title: row.book.title,
     author: row.book.authors?.[0] ?? null,
-    coverUrl: row.cover_url ?? row.book.cover_url,
+    coverUrl: row.book.cover_url,
     format: row.format,
     startedOn: row.started_on,
     finishedOn: row.finished_on,
@@ -96,7 +95,7 @@ export async function loadStreakCard(supabase: SupabaseClient, userId: string, t
 export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: string, now = new Date()): Promise<ClubPickCardData | null> {
   const { data, error } = await supabase
     .from("club_books")
-    .select("id, club_id, status, finish_by, cover_url, club:clubs!inner(name), book:books!inner(title, authors, cover_url, page_count, comic_kind)")
+    .select("id, club_id, status, finish_by, club:clubs!inner(name), book:shown_book!inner(title, authors, cover_url, page_count, comic_kind)")
     .eq("id", clubBookId)
     .maybeSingle();
   if (error) throw error;
@@ -105,7 +104,6 @@ export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: str
     club_id: string;
     status: ClubPickCardData["status"];
     finish_by: string | null;
-    cover_url: string | null;
     club: { name: string };
     book: BookRef;
   };
@@ -135,7 +133,7 @@ export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: str
     status: row.status,
     title: row.book.title,
     author: row.book.authors?.[0] ?? null,
-    coverUrl: row.cover_url ?? row.book.cover_url,
+    coverUrl: row.book.cover_url,
     finishBy: row.finish_by,
     members: membersRes.count ?? 0,
     meeting: meeting ? { startsAt: meeting.starts_at, timeZone: meeting.timezone } : null,
@@ -148,7 +146,7 @@ async function loadFinishedRows(supabase: SupabaseClient, userId: string, from: 
   const hidden = await loadPrivateBookIds(supabase, userId);
   const { data, error } = await supabase
     .from("user_books")
-    .select("book_id, status, format, total_pages, total_seconds, finished_on, rating, cover_url, book:books!inner(title, authors, cover_url, page_count, comic_kind)")
+    .select("book_id, status, format, total_pages, total_seconds, finished_on, rating, book:shown_book!inner(title, authors, cover_url, page_count, comic_kind)")
     .eq("user_id", userId)
     .eq("status", "finished")
     .gte("finished_on", from)
@@ -164,13 +162,12 @@ async function loadFinishedRows(supabase: SupabaseClient, userId: string, from: 
     total_seconds: number | null;
     finished_on: string | null;
     rating: number | null;
-    cover_url: string | null;
     book: BookRef;
   };
   return ((data ?? []) as unknown as Row[]).map((r) => ({
     title: r.book.title,
     hidden: hidden.has(r.book_id),
-    coverUrl: r.cover_url ?? r.book.cover_url,
+    coverUrl: r.book.cover_url,
     status: r.status,
     format: r.format,
     finishedOn: r.finished_on,
@@ -229,7 +226,7 @@ export async function loadLibraryCard(supabase: SupabaseClient, userId: string, 
     supabase.from("profiles").select("username, display_name, created_at").eq("id", userId).maybeSingle(),
     // The same count the Reading panel on their page shows.
     supabase.rpc("reader_summary", { p_user: userId, p_tz: timeZone }).maybeSingle<{ books_all_time: number | null }>(),
-    supabase.from("top_books").select("position, book:books(id, title, cover_url)").eq("user_id", userId).order("position"),
+    supabase.from("top_books").select("position, book:shown_book(id, title, cover_url)").eq("user_id", userId).order("position"),
     loadPortraitCard(supabase, userId, timeZone).catch(() => null),
     loadPrivateBookIds(supabase, userId),
   ]);
@@ -240,21 +237,13 @@ export async function loadLibraryCard(supabase: SupabaseClient, userId: string, 
     // A private book stays off the picture, even from their own Top 8.
     .flatMap((row) => (row.book && !hidden.has(row.book.id) ? [row.book] : []))
     .slice(0, LIBRARY_CARD_COVERS);
-  // The art they chose for their own copy wins, as it does on their page.
-  const own = new Map<string, string>();
-  if (books.length) {
-    const copies = await supabase.from("user_books").select("book_id, cover_url").eq("user_id", userId).in("book_id", books.map((b) => b.id));
-    for (const copy of (copies.data ?? []) as { book_id: string; cover_url: string | null }[]) {
-      if (copy.cover_url) own.set(copy.book_id, copy.cover_url);
-    }
-  }
   return {
     name: me.display_name,
     username: me.username,
     since: new Date(me.created_at).getUTCFullYear(),
     headline: portrait?.headline ?? null,
     books: Number(finished.data?.books_all_time ?? 0) || 0,
-    favorites: books.map((b) => ({ title: b.title, coverUrl: own.get(b.id) ?? b.cover_url })),
+    favorites: books.map((b) => ({ title: b.title, coverUrl: b.cover_url })),
   };
 }
 

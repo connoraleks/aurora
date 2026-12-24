@@ -6,7 +6,7 @@ import Supabase
 /// filters for privacy. Mirrors src/lib/friend-notes.ts and books/friend-note-actions.ts.
 extension AuroraAPI {
     private static let noteColumns =
-        "id, kind, percent, body, created_at, reached_at, outcome, author:profiles!friend_notes_author_id_fkey(id, username, display_name, avatar_url), recipient:profiles!friend_notes_recipient_id_fkey(id, username, display_name, avatar_url), book:books(id, title, authors, cover_url)"
+        "id, kind, percent, body, created_at, reached_at, outcome, author:profiles!friend_notes_author_id_fkey(id, username, display_name, avatar_url), recipient:profiles!friend_notes_recipient_id_fkey(id, username, display_name, avatar_url), book:books(id, title, authors, cover_url:shown_cover)"
 
     private struct BookParam: Encodable { let p_book: UUID? }
     private struct ReadParam: Encodable { let p_id: UUID }

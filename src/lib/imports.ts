@@ -88,7 +88,7 @@ export async function importOverview(supabase: SupabaseClient, userId: string): 
     supabase.from("imports").select("id, source, origin, file_name, added, merged, created_at, undone_at").order("created_at", { ascending: false }).limit(10),
     supabase
       .from("user_books")
-      .select("id, import_original, book:books!inner(id, title, authors, cover_url, published_year)")
+      .select("id, import_original, book:shown_book!inner(id, title, authors, cover_url, published_year)")
       .eq("user_id", userId)
       .eq("needs_check", true)
       .order("created_at", { ascending: true })

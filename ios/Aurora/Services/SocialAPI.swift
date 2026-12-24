@@ -217,7 +217,12 @@ struct CheerReceived: Decodable, Identifiable {
     var cheer: Cheer? { Cheer(rawValue: emoji) }
 }
 
-/// A catalog book, as embedded in club rows, nominations and activity.
+/// A book as embedded in club rows, nominations and activity. Its cover is already the one
+/// to show, because the database picks it (the rule is in src/lib/shown-book.ts): a query
+/// under a reader's or a club's row embeds `book:shown_book(...)` where it would have written
+/// `book:books(...)`, and a book on its own selects `cover_url:shown_cover`. Nothing in the
+/// app swaps covers afterwards; src/lib/shown-book.test.ts fails on a query that reads the
+/// catalog's cover directly.
 struct BookSummary: Decodable, Hashable, Identifiable {
     let id: UUID
     let title: String
@@ -246,20 +251,6 @@ struct BookSummary: Decodable, Hashable, Identifiable {
     }
 
     var coverURL: URL? { coverUrl.flatMap { URL(string: $0) } }
-
-    /// The same book showing someone's own cover art.
-    func withCover(_ url: String?) -> BookSummary {
-        guard let url else { return self }
-        var copy = BookSummary(id: id, title: title, authors: authors, coverUrl: url)
-        copy.subtitle = subtitle
-        copy.seriesName = seriesName
-        copy.seriesPosition = seriesPosition
-        copy.seriesCount = seriesCount
-        copy.comicKind = comicKind
-        copy.subjects = subjects
-        copy.pageCount = pageCount
-        return copy
-    }
 }
 
 /// A person's profile page.
@@ -502,21 +493,6 @@ struct ClubBook: Decodable, Identifiable, Hashable {
         case id, status, book
         case bookId = "book_id"
         case finishBy = "finish_by"
-        case coverUrl = "cover_url"
-    }
-}
-
-// In an extension so the memberwise init stays available.
-extension ClubBook {
-    /// Shows the club's cover art (the owner's pick, or one an admin chose) when it has one.
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(UUID.self, forKey: .id)
-        status = try c.decode(String.self, forKey: .status)
-        bookId = try c.decode(UUID.self, forKey: .bookId)
-        finishBy = try c.decodeIfPresent(String.self, forKey: .finishBy)
-        book = try c.decode(BookSummary.self, forKey: .book)
-            .withCover(try c.decodeIfPresent(String.self, forKey: .coverUrl))
     }
 }
 
@@ -1205,33 +1181,12 @@ extension AuroraAPI {
         return FriendSuggestion.decodeList(data)
     }
 
-    /// Each person's own cover art for these books, keyed "user:book" (RLS: shelves you can see).
-    func ownCovers(users: [UUID], books: [UUID]) async -> [String: String] {
-        guard !users.isEmpty, !books.isEmpty else { return [:] }
-        struct Row: Decodable {
-            let user_id: UUID
-            let book_id: UUID
-            let cover_url: String?
-        }
-        let rows: [Row] = (try? await client
-            .from("user_books")
-            .select("user_id, book_id, cover_url")
-            .in("user_id", values: Set(users).map(\.uuidString))
-            .in("book_id", values: Set(books).map(\.uuidString))
-            .not("cover_url", operator: .is, value: "null")
-            .execute()
-            .value) ?? []
-        var map: [String: String] = [:]
-        for row in rows { if let url = row.cover_url { map["\(row.user_id):\(row.book_id)"] = url } }
-        return map
-    }
-
     /// One entry per friend, book and day (see FriendFeed), newest first.
     func friendActivity(friendIds: [UUID], limit: Int = 20) async throws -> [FriendActivity] {
         guard !friendIds.isEmpty else { return [] }
         var rows: [FriendActivity] = try await client
             .from("progress_events")
-            .select("id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(\(Self.person)), book:books(id, title, authors, cover_url), cheers(emoji, from_user)")
+            .select("id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(\(Self.person)), book:shown_book(id, title, authors, cover_url), cheers(emoji, from_user)")
             .in("user_id", values: friendIds.map(\.uuidString))
             .order("created_at", ascending: false)
             // The reader logs often; read enough raw logs to fill `limit` rows after collapsing.
@@ -1243,15 +1198,6 @@ extension AuroraAPI {
             var row = rows[k.index]
             row.gain = k.gain
             return row
-        }
-        // Show each friend's own cover art for their copy.
-        let covers = await ownCovers(users: rows.compactMap { $0.user?.id }, books: rows.compactMap { $0.book?.id })
-        if !covers.isEmpty {
-            for i in rows.indices {
-                if let user = rows[i].user, let book = rows[i].book {
-                    rows[i].book = book.withCover(covers["\(user.id):\(book.id)"])
-                }
-            }
         }
         return rows
     }
@@ -1267,21 +1213,16 @@ extension AuroraAPI {
         let since = Timestamp.string(Date().addingTimeInterval(-ReadingNow.logFreshSeconds))
         var query = client
             .from("reading_presence")
-            .select("started_at, updated_at, via, user:profiles(\(Self.person)), book:books(id, title, authors, cover_url)")
+            .select("started_at, updated_at, via, user:profiles(\(Self.person)), book:shown_book(id, title, authors, cover_url)")
             .neq("user_id", value: me.uuidString)
             .gte("updated_at", value: since)
         if let userIds { query = query.in("user_id", values: userIds.map(\.uuidString)) }
-        var rows: [ReadingNow] = try await query
+        let rows: [ReadingNow] = try await query
             .order("started_at", ascending: false)
             .limit(30)
             .execute()
             .value
-        rows = rows.filter(\.isFresh)
-        let covers = await ownCovers(users: rows.map(\.user.id), books: rows.map(\.book.id))
-        for i in rows.indices {
-            rows[i].book = rows[i].book.withCover(covers["\(rows[i].user.id):\(rows[i].book.id)"])
-        }
-        return rows
+        return rows.filter(\.isFresh)
     }
 
     /// When each of these people was last active (app or website open, a cheer, a comment...),
@@ -1358,23 +1299,17 @@ extension AuroraAPI {
 
     private func cheersReceived(by me: UUID, days: Int, limit: Int) async throws -> [CheerReceived] {
         let since = Timestamp.string(Date().addingTimeInterval(-Double(days) * 86_400))
-        var rows: [CheerReceived] = try await client
+        // They cheered your reading, so the book shows your own cover art (the log is yours).
+        let rows: [CheerReceived] = try await client
             .from("cheers")
-            .select("id, emoji, created_at, from:profiles!cheers_from_user_fkey(\(Self.person)), event:progress_events(id, percent, book:books(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)")
+            .select("id, emoji, created_at, from:profiles!cheers_from_user_fkey(\(Self.person)), event:progress_events(id, percent, book:shown_book(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)")
             .eq("to_user", value: me.uuidString)
             .gte("created_at", value: since)
             .order("created_at", ascending: false)
             .limit(limit)
             .execute()
             .value
-        rows = rows.filter { $0.from != nil && $0.cheer != nil }
-        // They cheered your reading, so the book shows your own cover art.
-        let covers = await ownCovers(users: [me], books: rows.compactMap { $0.event?.book?.id })
-        for i in rows.indices {
-            guard let book = rows[i].event?.book else { continue }
-            rows[i].event?.book = book.withCover(covers["\(me):\(book.id)"])
-        }
-        return rows
+        return rows.filter { $0.from != nil && $0.cheer != nil }
     }
 
     /// Takes the cheers line off Home (here and on the website) and marks cheer notifications read.
@@ -1690,7 +1625,7 @@ extension AuroraAPI {
             .value
         async let books: [ClubBook] = client
             .from("club_books")
-            .select("id, status, book_id, finish_by, cover_url, book:books(id, title, authors, cover_url)")
+            .select("id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)")
             .eq("club_id", value: cid)
             .in("status", values: ["current", "upcoming"])
             .order("created_at", ascending: false)
@@ -1749,7 +1684,7 @@ extension AuroraAPI {
     func finishedClubBooks(clubId: UUID, limit: Int = 20) async throws -> [ClubBook] {
         try await client
             .from("club_books")
-            .select("id, status, book_id, finish_by, cover_url, book:books(id, title, authors, cover_url)")
+            .select("id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)")
             .eq("club_id", value: clubId.uuidString)
             .eq("status", value: "finished")
             .order("created_at", ascending: false)
@@ -1959,18 +1894,16 @@ extension AuroraAPI {
             let bookId: UUID
             let finishBy: String?
             let book: BookSummary
-            let coverUrl: String?
             enum CodingKeys: String, CodingKey {
                 case id, status, book
                 case clubId = "club_id"
                 case bookId = "book_id"
                 case finishBy = "finish_by"
-                case coverUrl = "cover_url"
             }
         }
         let rows: [Row] = try await client
             .from("club_books")
-            .select("id, club_id, status, book_id, finish_by, cover_url, book:books!inner(id, title, authors, cover_url)")
+            .select("id, club_id, status, book_id, finish_by, book:shown_book!inner(id, title, authors, cover_url)")
             .eq("id", value: clubBookId.uuidString)
             .limit(1)
             .execute()
@@ -1997,7 +1930,7 @@ extension AuroraAPI {
             .execute()
             .value
         return Discussion(
-            clubBook: ClubBook(id: row.id, status: row.status, bookId: row.bookId, finishBy: row.finishBy, book: row.book.withCover(row.coverUrl)),
+            clubBook: ClubBook(id: row.id, status: row.status, bookId: row.bookId, finishBy: row.finishBy, book: row.book),
             clubId: row.clubId,
             comments: try await comments,
             summary: (try? await summary)?.first ?? .empty,
@@ -2181,7 +2114,7 @@ extension AuroraAPI {
         struct Params: Encodable { let p_round: UUID }
         async let noms: [Nomination] = client
             .from("round_nominations")
-            .select("id, book_id, nominated_by, pitch, book:books!inner(id, title, authors, cover_url), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)")
+            .select("id, book_id, nominated_by, pitch, book:books!inner(id, title, authors, cover_url:shown_cover), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)")
             .eq("round_id", value: id.uuidString)
             .order("created_at")
             .execute()

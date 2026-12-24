@@ -65,7 +65,7 @@ export async function getQuoteFeed(friendIds: string[], limit = 20): Promise<Quo
   const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
   const { data } = await supabase
     .from("quotes")
-    .select("id, created_at, user:profiles!quotes_user_id_fkey(id, username, display_name, avatar_url), book:books(id, title, authors, cover_url)")
+    .select("id, created_at, user:profiles!quotes_user_id_fkey(id, username, display_name, avatar_url), book:shown_book(id, title, authors, cover_url)")
     .in("user_id", friendIds)
     .eq("visibility", "shelf")
     .gte("created_at", since)
