@@ -100,6 +100,7 @@ private struct FriendChip: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
+        .friendMenu(person, bookId: status.book?.id)
     }
 
     private var label: String {
@@ -140,6 +141,7 @@ struct FriendStatusRowView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .friendMenu(person, bookId: status.book?.id)
             if let book = status.book {
                 NavigationLink(value: BookRoute(bookId: book.id)) {
                     BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 30)
@@ -199,6 +201,8 @@ struct FriendsListSheet: View {
             .sheetCloseToolbarItem(placement: .confirmationAction)
             .socialDestinations(api: api)
         }
+        // A sheet of its own: the book menus on these rows need their host here too.
+        .bookActions(api: api)
         .sheetClose("Done")
         .followsAppTheme()
         .usageScreen("People")

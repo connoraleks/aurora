@@ -86,16 +86,18 @@ extension View {
     /// Holding a comment, note, quote, highlight or poll opens the same menu as its ⋯, the way
     /// holding a book opens the book's. Pass the items the ⋯ shows. (The website: right-click.)
     /// `when` false: this one has no ⋯ (a single choice shows as a button instead), so no menu.
+    /// A panel with its own rounded edge gives its corner and no margin, and lifts as it is.
     @ViewBuilder
-    func heldMenu<Items: View>(when shown: Bool = true, @ViewBuilder _ items: @escaping () -> Items) -> some View {
+    func heldMenu<Items: View>(when shown: Bool = true, corner: CGFloat = 14, margin: CGFloat = 8,
+                               @ViewBuilder _ items: @escaping () -> Items) -> some View {
         if shown {
             // The blank space answers a hold too, not only the words. The lifted copy gets a
             // little room on every side so its rounded corners don't cut into the content.
             contentShape(Rectangle())
-                .padding(8)
-                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(margin)
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: corner, style: .continuous))
                 .contextMenu(menuItems: items)
-                .padding(-8)
+                .padding(-margin)
         } else {
             self
         }

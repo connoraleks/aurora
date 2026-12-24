@@ -70,6 +70,40 @@ final class ClubCardsDiscussionTests: XCTestCase {
         XCTAssertEqual(cards[1].openRound?.nominations, 3)
     }
 
+    // MARK: The menu behind a card
+
+    private func card(clubBookId: UUID? = nil, bookId: UUID? = nil, meetingId: UUID? = nil, roundStatus: String? = nil) -> ClubCard {
+        ClubCard(clubId: me, clubBookId: clubBookId, bookId: bookId, bookTitle: nil, bookAuthors: nil, coverUrl: nil,
+                 myPercent: nil, averagePercent: nil, readers: 0, newComments: 0,
+                 meetingId: meetingId, meetingTitle: nil, meetingStartsAt: nil,
+                 roundId: roundStatus == nil ? nil : UUID(), roundStatus: roundStatus, nominations: 0)
+    }
+
+    func testClubMenuGoesToEverythingTheCardShowsClubFirst() {
+        let clubBook = UUID(), book = UUID(), meeting = UUID()
+        let places = ClubMenu.places(clubId: me, card: card(clubBookId: clubBook, bookId: book, meetingId: meeting, roundStatus: "voting"))
+        XCTAssertEqual(places.map(\.label), ["View club", "View book", "Discussion", "Vote", "Next meeting"])
+        XCTAssertEqual(places.map(\.destination), [
+            .club(.club(me)), .book(BookRoute(bookId: book)), .club(.discussion(clubId: me, clubBookId: clubBook)),
+            .club(.vote(me)), .club(.meeting(clubId: me, meetingId: meeting)),
+        ])
+    }
+
+    func testClubMenuLeavesOutWhatTheClubDoesNotHave() {
+        XCTAssertEqual(ClubMenu.places(clubId: me, card: card(roundStatus: "nominating")).map(\.label), ["View club", "Nominate"])
+        XCTAssertEqual(ClubMenu.places(clubId: me, card: card(roundStatus: "closed")).map(\.label), ["View club"])
+        XCTAssertEqual(ClubMenu.places(clubId: me, card: nil).map(\.label), ["View club"])
+    }
+
+    func testClubMenuOffersLoggingOrStartingTheBook() {
+        let book = UUID()
+        XCTAssertEqual(ClubMenu.reading(bookId: book, percent: 40), .log)
+        XCTAssertEqual(ClubMenu.reading(bookId: book, percent: 0), .log)
+        XCTAssertEqual(ClubMenu.reading(bookId: book, percent: nil), .start)
+        XCTAssertNil(ClubMenu.reading(bookId: book, percent: 100))
+        XCTAssertNil(ClubMenu.reading(bookId: nil, percent: nil))
+    }
+
     // MARK: Chapter-first spoiler level
 
     func testChipPrefersTheChapter() {
