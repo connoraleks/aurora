@@ -43,6 +43,12 @@ extension View {
 private struct TracksStatusItems: ViewModifier {
     @Binding var end: StatusItemsEnd?
 
+    /// Whether the status items now end higher than remembered for this window.
+    private func isRise(_ new: StatusItemsEnd) -> Bool {
+        guard let last = end?.bottom(in: new.size) else { return false }
+        return new.bottom < last
+    }
+
     func body(content: Content) -> some View {
         content.background {
             if #available(iOS 27.1, *) {
@@ -51,7 +57,14 @@ private struct TracksStatusItems: ViewModifier {
                     let found = StatusItemsEnd.find(in: regions, size: proxy.size)
                     Color.clear
                         .onChange(of: found, initial: true) { _, new in
-                            if let new, new != end { end = new }
+                            if let new, new != end, !isRise(new) { end = new }
+                        }
+                        // As the status bar hides or shows, iOS reports the column without the
+                        // pill for a moment. Only a rise that lasts is the pill going away.
+                        .task(id: found) {
+                            guard let found, isRise(found) else { return }
+                            try? await Task.sleep(for: .milliseconds(250))
+                            if !Task.isCancelled { end = found }
                         }
                 }
                 .ignoresSafeArea()
