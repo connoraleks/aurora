@@ -141,7 +141,9 @@ enum CoverImages {
     /// `upscale: false` leaves a small cover as it is, for callers that try other sources
     /// first and upscale last (the widget: an imported file's or Apple Books' real art wins).
     /// `detail: .catalog` skips both the bigger-art lookup and the sharpening.
-    static func image(for url: URL, maxPixels: Int, upscale: Bool = true, detail: Detail = .full) async -> UIImage? {
+    /// `sharpened` keeps the sharpened copies on the phone (tests pass their own).
+    static func image(for url: URL, maxPixels: Int, upscale: Bool = true, detail: Detail = .full,
+                      sharpened: SharpenedCovers = .shared) async -> UIImage? {
         // Kept apart from the upscaled copies, so each caller gets what it asked for.
         let cacheKey = key(url, maxPixels, detail: detail, upscale: upscale)
         if let hit = memory.object(forKey: cacheKey) { return hit }
@@ -162,7 +164,7 @@ enum CoverImages {
         var image = await Task.detached(priority: .userInitiated) { downsample(data, maxPixels: maxPixels) }.value
         // Still small with nowhere bigger to get it: sharpen it on the phone (iOS 26+).
         if let small = image, let cg = small.cgImage, sharpens(pixelHeight: cg.height, maxPixels: maxPixels, detail: detail, upscale: upscale),
-           let big = await CoverUpscaler.upscale(small)
+           let big = await sharpened.image(for: url, small: small)
         {
             image = fit(big, maxPixels: maxPixels)
         }
