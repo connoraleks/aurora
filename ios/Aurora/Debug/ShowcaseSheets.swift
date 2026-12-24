@@ -64,6 +64,7 @@ enum ShowcaseSheets {
                 goal: FinishGoal(userBookId: entry.id, bookId: entry.bookId, finishBy: ShowcaseFixtures.day(17), remind: true, club: nil),
                 today: ShowcaseFixtures.day(0), average: DailyAverage(pages: 21, minutes: 25)
             ) {}
+        case "shelfgoal": WithShelf(api: api) { ShelfGoalSheet(api: api, goal: nil, today: ShowcaseFixtures.day(0)) {} }
         case "delete": DeleteAccountSheet(api: api, username: "wren")
         case "picker": LibraryBookPicker(books: LayoutHarness.shelfBooks, exclude: [], title: "Pick a book") { _ in }
         case "report": ReportSheet(api: api, subject: .user, subjectId: UUID(), title: "Report Ana")

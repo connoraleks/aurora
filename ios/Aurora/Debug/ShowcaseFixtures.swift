@@ -967,6 +967,7 @@ enum ShowcaseFixtures {
                 ["userBookId": s(eOrchard), "bookId": s(orchard), "finishBy": day(8), "remind": false, "club": ["id": s(club), "name": "Thursday Night Readers"]],
                 ["userBookId": s(eLantern), "bookId": s(lantern), "finishBy": day(17), "remind": true, "club": NSNull()],
             ],
+            "shelfGoals": [["shelfId": s(id(902)), "finishBy": day(60)]],
             "dailyAverage": ["pages": 21, "minutes": 25],
         ]
     }

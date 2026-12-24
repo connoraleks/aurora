@@ -6,10 +6,11 @@ import { PageHeader } from "@/components/ui/page-header";
 import { ClubGoalSummary } from "@/components/club-goal";
 import { DailyGoal } from "@/components/daily-goal";
 import { FinishBooks } from "@/components/finish-by";
+import { ShelfGoals } from "@/components/shelf-goals";
 import { ReadingGoal } from "@/components/reading-goal";
 import { clubGoalPath } from "@/domain/club-goals";
 import { getClubGoals } from "@/lib/club-goals";
-import { getMyProfile, getMyShelf } from "@/lib/data";
+import { getMyCollections, getMyProfile, getMyShelf } from "@/lib/data";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -17,20 +18,21 @@ import { getViewerTimeZone } from "@/lib/time-zone";
 export const metadata: Metadata = { title: "Goals" };
 
 /**
- * Everything you're aiming for, in one place: the year, every day, books to finish by a date, and
- * your clubs. The one page
- * where goals are set; Home and your profile show them and lead here. The iPhone app has the same
+ * Everything you're aiming for, in one place: the year, every day, books to finish by a date,
+ * books to read, and your clubs. The one page where goals are set; Home and your profile show
+ * them and lead here. The iPhone app has the same
  * page (ios/Aurora/Goals/GoalsView.swift). A club's own goal page is /clubs/[id]/goal.
  */
 export default async function GoalsPage() {
   const viewer = await getViewer();
   if (!viewer) return null;
   const [supabase, timeZone] = await Promise.all([createClient(), getViewerTimeZone()]);
-  const [profile, stats, clubs, shelf] = await Promise.all([
+  const [profile, stats, clubs, shelf, shelves] = await Promise.all([
     getMyProfile(),
     loadReadingStats(supabase, viewer.id, timeZone),
     getClubGoals(),
     getMyShelf(),
+    getMyCollections(),
   ]);
 
   return (
@@ -84,6 +86,27 @@ export default async function GoalsPage() {
                 }))}
               today={stats.today}
               average={stats.dailyAverage}
+            />
+          </CardBody>
+        </Card>
+
+        <Card id="books" className="scroll-mt-24">
+          <CardHeader>
+            <CardTitle>Books to read</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <ShelfGoals
+              goals={stats.shelfGoals}
+              shelves={shelves}
+              books={shelf.map((e) => ({
+                id: e.id,
+                bookId: e.book_id,
+                title: e.book.title,
+                authors: e.book.authors,
+                cover: e.book.cover_url,
+                status: e.status,
+              }))}
+              today={stats.today}
             />
           </CardBody>
         </Card>

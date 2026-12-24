@@ -122,4 +122,23 @@ extension AuroraAPI {
             .eq("user_book_id", value: shelfEntryId.uuidString)
             .execute()
     }
+
+    /// Sets or changes a goal to read the books on a shelf, all at once. No shelf makes a new one
+    /// called `name`; no books leaves the shelf's as they are.
+    func saveShelfGoal(shelfId: UUID?, name: String?, entryIds: [UUID]?, finishBy: String?) async throws {
+        // Left out, each of these is null to the database, which is what nil means here.
+        struct Params: Encodable { let p_shelf: UUID?; let p_name: String?; let p_books: [UUID]?; let p_finish_by: String? }
+        try await client
+            .rpc("save_shelf_goal", params: Params(p_shelf: shelfId, p_name: name, p_books: entryIds, p_finish_by: finishBy))
+            .execute()
+    }
+
+    /// Takes the goal away. The shelf and its books stay.
+    func removeShelfGoal(_ shelfId: UUID) async throws {
+        try await client
+            .from("shelf_goals")
+            .delete()
+            .eq("collection_id", value: shelfId.uuidString)
+            .execute()
+    }
 }

@@ -41,9 +41,21 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
-    id: "2026-12-24h",
-    // Help me pick, the year in color, club ratings, the checkout card, the reading match and the card in Apple Wallet: when their pull request merges.
+    id: "2026-12-24i",
+    // Read certain books: move this to when its pull request merges.
     liveAt: "2026-12-24T21:00:00Z",
+    items: [
+      {
+        title: "Goals for the books you want to read",
+        how: "Pick the books, or use one of your shelves, and see how many you've finished. Add a day if you like, and we'll tell you how often to finish one. It's under Books to read on the Goals page.",
+        icon: "list",
+        action: { label: "Pick your books", to: "goals" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-24h",
+    liveAt: "2026-12-24T15:20:14Z",
     items: [
       {
         title: "Let friends pick your next read",
@@ -84,8 +96,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-24g",
-    // Finish a book by a date: move this to when its pull request merges.
-    liveAt: "2026-12-24T20:30:00Z",
+    liveAt: "2026-12-24T14:48:27Z",
     items: [
       {
         title: "Finish a book by a date",
@@ -97,8 +108,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-24f",
-    // A page anyone can open, the bookmark, the stack and the top shelf: when their pull request merges.
-    liveAt: "2026-12-24T20:00:00Z",
+    liveAt: "2026-12-24T14:33:33Z",
     items: [
       {
         title: "A page your friends can open",
@@ -122,8 +132,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-24e",
-    // Your own file from a book's page: when its pull request merges.
-    liveAt: "2026-12-24T19:00:00Z",
+    liveAt: "2026-12-24T14:01:33Z",
     items: [
       {
         title: "Add your own file on a book's page",
