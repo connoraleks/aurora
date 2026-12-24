@@ -43,7 +43,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-24l",
     // Background color as picked: about when its pull request merges.
-    liveAt: "2026-12-24T22:00:00Z",
+    liveAt: "2026-12-24T19:50:00Z",
     items: [
       {
         title: "Your background, exactly the color you picked",
