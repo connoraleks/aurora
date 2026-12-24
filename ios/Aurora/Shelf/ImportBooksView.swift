@@ -206,7 +206,7 @@ struct ImportBooksView: View {
         let count = export.rowCount(wantToRead: includeWantToRead)
         return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(s.total) books in your \(export.source.label) export").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+                Text("\(Competition.plural(s.total, "book")) in your \(export.source.label) export").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
                 Text(fileName).font(.footnote).foregroundStyle(Theme.inkFaint).lineLimit(1)
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -232,7 +232,7 @@ struct ImportBooksView: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.inkFaint)
             HStack {
-                Button("Import \(count) books") { run(export, fileName: fileName) }
+                Button("Import \(Competition.plural(count, "book"))") { run(export, fileName: fileName) }
                     .buttonStyle(.pill)
                     .disabled(count == 0)
                 Button("Cancel") { stage = .pick }
@@ -260,10 +260,10 @@ struct ImportBooksView: View {
 
     private func doneText(_ r: ImportChunkResult) -> String {
         var parts = ["\(r.added) new \(r.added == 1 ? "book" : "books") added"]
-        if r.merged > 0 { parts.append("\(r.merged) you already had were filled in") }
+        if r.merged > 0 { parts.append("\(r.merged) you already had \(r.merged == 1 ? "was" : "were") filled in") }
         var text = parts.joined(separator: ", ") + "."
-        if r.unsure > 0 { text += " \(r.unsure) matched by title. Check them above." }
-        if r.failed > 0 { text += " \(r.failed) couldn't be saved; import the file again to retry them." }
+        if r.unsure > 0 { text += " \(r.unsure) matched by title. Check \(r.unsure == 1 ? "it" : "them") above." }
+        if r.failed > 0 { text += " \(r.failed) couldn't be saved; import the file again to retry \(r.failed == 1 ? "it" : "them")." }
         return text
     }
 

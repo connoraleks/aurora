@@ -54,7 +54,7 @@ function Results({ detail }: { detail: RoundDetail }) {
       })}
       {detail.results[0] && (
         <p className="text-xs text-ink-faint">
-          {detail.results[0].ballots} {detail.results[0].ballots === 1 ? "ballot" : "ballots"}. Ranked-choice (Borda): with N books, a
+          {detail.results[0].ballots} {detail.results[0].ballots === 1 ? "ballot" : "ballots"}. Ranked choice: with N books, a
           1st place is worth N points, 2nd N−1, and so on.
         </p>
       )}
@@ -123,7 +123,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
                             <form action={withdrawNominationAction}>
                               <input type="hidden" name="clubId" value={club.id} />
                               <input type="hidden" name="nominationId" value={n.id} />
-                              <Button type="submit" size="sm" variant="ghost">
+                              <Button type="submit" size="sm" variant="ghost" edge="end">
                                 {n.nominated_by === viewer?.id ? "Withdraw" : "Remove"}
                               </Button>
                             </form>

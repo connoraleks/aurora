@@ -15,7 +15,7 @@ enum PublicationError: LocalizedError {
         case .cannotOpen(let detail):
             return "This book couldn't be opened. \(detail)"
         case .protected:
-            return "This book is DRM-protected (for example from Kindle or Apple Books), so it can't be opened here. You can still log your progress on the Book Worms website."
+            return "This book is DRM-protected (for example from Kindle or Apple Books), so it can't be opened here. You can still log your progress in Book Worms."
         case .unsupported:
             return "Book Worms reads EPUB books and comics (CBZ, CBR and PDF), and plays audiobooks (M4B, M4A and MP3)."
         case .comicLocked:

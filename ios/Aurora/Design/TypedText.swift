@@ -24,18 +24,37 @@ enum TypedText {
     static let keep = "Keep writing"
 }
 
+/// What closing a sheet with something unsaved asks.
+struct UnsavedQuestion {
+    var title: String
+    var discard: String
+    var keep: String
+    /// For choices rather than writing: saving is the likelier answer, so it's offered first.
+    var save: (() -> Void)?
+
+    /// A half-written review, comment or note.
+    static let typedText = UnsavedQuestion(title: TypedText.question, discard: TypedText.confirm, keep: TypedText.keep)
+
+    /// Settings changed and not saved yet.
+    static func changes(save: @escaping () -> Void) -> UnsavedQuestion {
+        UnsavedQuestion(title: "Save your changes?", discard: "Discard", keep: "Keep editing", save: save)
+    }
+}
+
 extension View {
     /// `unsaved` nil leaves the sheet alone. Otherwise a swipe down is held while it is true
     /// and sets `asking`, and the question's Discard runs `discard`.
     @ViewBuilder
-    func keepsTypedText(_ unsaved: Bool?, asking: Binding<Bool>, discard: @escaping () -> Void) -> some View {
+    func keepsTypedText(_ unsaved: Bool?, asking: Binding<Bool>, question: UnsavedQuestion = .typedText,
+                        discard: @escaping () -> Void) -> some View {
         if let unsaved {
             interactiveDismissDisabled(unsaved)
                 .background(DismissAttemptCatcher { if unsaved { asking.wrappedValue = true } }
                     .frame(width: 0, height: 0).accessibilityHidden(true))
-                .alert(TypedText.question, isPresented: asking) {
-                    Button(TypedText.confirm, role: .destructive, action: discard)
-                    Button(TypedText.keep, role: .cancel) {}
+                .alert(question.title, isPresented: asking) {
+                    if let save = question.save { Button("Save", action: save) }
+                    Button(question.discard, role: .destructive, action: discard)
+                    Button(question.keep, role: .cancel) {}
                 }
         } else {
             self

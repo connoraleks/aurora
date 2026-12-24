@@ -21,10 +21,10 @@ struct ChaptersPanel: View {
             VStack(alignment: .leading, spacing: 4) {
                 line("Book", lists.text.isEmpty
                     ? "no chapter list yet. Open the book in the reader to add one."
-                    : "\(lists.text.count) chapters, \(Self.sourceLabel(textSource))")
+                    : "\(Competition.plural(lists.text.count, "chapter")), \(Self.sourceLabel(textSource))")
                 line("Audiobook", lists.audio.isEmpty
                     ? "no chapter times yet."
-                    : "\(lists.audio.count) chapters, \(LogProgressSheet.hmWords(lists.audioSeconds ?? 0)), \(Self.sourceLabel(audioSource))\(audibleAsin.map { " (\($0))" } ?? "")")
+                    : "\(Competition.plural(lists.audio.count, "chapter")), \(LogProgressSheet.hmWords(lists.audioSeconds ?? 0)), \(Self.sourceLabel(audioSource))\(audibleAsin.map { " (\($0))" } ?? "")")
             }
             FlowLayout(spacing: 8) {
                 Button { searching = true } label: {
@@ -335,7 +335,7 @@ struct ChapterListEditor: View {
                     bookId: bookId, kind: kind, lines: kind == "text" ? textLines : audioLines,
                     totalPages: kind == "text" ? pages : nil, audioLength: kind == "audio" ? lengthText : nil
                 )
-                message = n > 0 ? "Saved \(n) chapters." : "Cleared."
+                message = n > 0 ? "Saved \(Competition.plural(n, "chapter"))." : "Cleared."
                 await onSaved()
             } catch {
                 self.error = (error as? SocialError)?.errorDescription ?? "Couldn't save the chapters. Try again."

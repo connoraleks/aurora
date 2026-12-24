@@ -218,11 +218,14 @@ struct ClubGoalProgressView: View {
         let ring: CGFloat = large ? 84 : 60
         AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))) {
             ZStack {
-                Circle().stroke(Theme.surfaceSunken, lineWidth: large ? 8 : 6)
+                // Drawn inside the frame, so the ring starts where the card's text does.
+                Circle().strokeBorder(Theme.surfaceSunken, lineWidth: large ? 8 : 6)
                 Circle()
+                    .inset(by: large ? 4 : 3)
                     .trim(from: 0, to: ClubGoal.fraction(goal))
                     .stroke(Theme.aurora, style: StrokeStyle(lineWidth: large ? 8 : 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                    .fills(ClubGoal.fraction(goal))
                 Text("\(percent)%")
                     .font((large ? Font.subheadline : .caption).weight(.semibold).monospacedDigit())
                     .foregroundStyle(Theme.ink)
@@ -408,7 +411,7 @@ struct ClubGoalView: View {
         do {
             row = try await goalTask
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorText.reason(error)
         }
         club = (try? await clubTask) ?? nil
         me = try? await meTask
@@ -458,14 +461,18 @@ struct ClubGoalEditor: View {
                     }
                     Stepper(value: $target, in: range, step: kind == "pages" ? 500 : 1) {
                         HStack {
+                            // The label keeps its width; the number takes what is left ("Books in 20…").
                             Text(kind == "pages" ? "Pages in \(String(year))" : "Books in \(String(year))")
-                            Spacer()
+                                .lineLimit(1)
+                                .fixedSize()
+                                .layoutPriority(1)
+                            Spacer(minLength: 4)
                             SwiftUI.TextField("", value: $target, format: .number.locale(Locale(identifier: "en_US")))
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .monospacedDigit()
                                 .foregroundStyle(Theme.inkMuted)
-                                .frame(maxWidth: 110)
+                                .frame(minWidth: 44, maxWidth: 110)
                                 .accessibilityLabel(kind == "pages" ? "Pages to read together" : "Books to read together")
                         }
                     }
@@ -503,7 +510,7 @@ struct ClubGoalEditor: View {
                 await onSaved()
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = ErrorText.reason(error)
             }
             isSaving = false
         }

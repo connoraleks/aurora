@@ -90,7 +90,7 @@ export function TrophyCase({
 
           {listed.length > front.length && (
             <div className="flex flex-col gap-4">
-              <Button variant="ghost" size="sm" className="self-start" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+              <Button variant="ghost" edge="start" size="sm" className="self-start" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
                 {open ? "Hide" : isMe ? "See all achievements" : "See all"}
               </Button>
               {open &&

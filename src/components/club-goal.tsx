@@ -185,7 +185,7 @@ export function ClubGoalEditor({
     <div className="flex flex-col gap-3">
       <ClubGoalForm clubId={clubId} year={year} members={members} current={current} onDone={() => setEditing(false)} />
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+        <Button size="sm" variant="ghost" edge="start" onClick={() => setEditing(false)}>
           Cancel
         </Button>
         <RemoveClubGoal clubId={clubId} year={year} kind={current.kind} />

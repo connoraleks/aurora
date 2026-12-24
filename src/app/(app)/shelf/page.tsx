@@ -184,6 +184,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
                 <div className="flex flex-wrap border-t border-line pt-4">
                   <AskFirstButton
                     label="Unstack all"
+                    edge="start"
                     question={`Unstack “${openStack.name}”?`}
                     detail="Every book stays in your library."
                     confirmLabel="Unstack all"

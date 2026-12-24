@@ -1104,7 +1104,7 @@ struct ShelfNameSheet: View {
                     try await save(clean, desc.isEmpty ? nil : String(desc.prefix(300)))
                     dismiss()
                 } catch {
-                    self.error = "Couldn't save that shelf. \(error.localizedDescription)"
+                    self.error = "Couldn't save that shelf. \(ErrorText.reason(error))"
                 }
                 saving = false
             }

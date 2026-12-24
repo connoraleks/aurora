@@ -364,7 +364,8 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
                 }
                 .scaleEffect(appeared || reduceMotion ? 1 : 1.5)
                 .opacity(appeared ? 1 : 0)
-                Text("You've earned \(Set(summary.map(\.key)).count) achievements")
+                let earned = Set(summary.map(\.key)).count
+                Text("You've earned \(earned) \(earned == 1 ? "achievement" : "achievements")")
                     .font(Theme.display(24)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
                 Text("Book Worms now has achievements, and your reading so far already counts. Find them on your profile.")
                     .font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)

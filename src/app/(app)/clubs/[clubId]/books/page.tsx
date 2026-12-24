@@ -102,7 +102,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                 // keep it, quieter, with the two choices spelled out.
                 <Popover
                   ariaLabel="Choose a book: add one up next, or replace the current book"
-                  buttonClassName={buttonClasses({ variant: "ghost", size: "sm" })}
+                  buttonClassName={buttonClasses({ variant: "ghost", size: "sm", edge: "end" })}
                   label={
                     <>
                       Choose a book
@@ -209,7 +209,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
           <CardHeader>
             <CardTitle>Up next</CardTitle>
             {isAdmin && (
-              <ButtonLink href={`/books/add?club=${club.id}&as=upcoming`} variant="ghost" size="sm">
+              <ButtonLink href={`/books/add?club=${club.id}&as=upcoming`} variant="ghost" edge="end" size="sm">
                 Add a book
               </ButtonLink>
             )}
@@ -244,6 +244,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                           </form>
                           <AskFirstButton
                             label="Remove"
+                            edge="end"
                             ariaLabel={`Remove ${cb.book.title} from Up next`}
                             question={`Remove ${cb.book.title} from Up next?`}
                             confirmLabel="Remove"
@@ -293,6 +294,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                       href={`/clubs/${club.id}/books/${cb.id}`}
                       size="sm"
                       variant={unread[cb.id] ? "secondary" : "ghost"}
+                      edge={unread[cb.id] ? undefined : "end"}
                     >
                       Discussion
                       {unread[cb.id] ? <NewCount n={unread[cb.id]} /> : null}

@@ -72,7 +72,8 @@ export function ArrangeHomeForm({ saved }: { saved: HomeArrangement }) {
               checked={!hidden(k)}
               onChange={() => toggle(k)}
               aria-label={`Show ${HOME_CARD_LABELS[k]}`}
-              className="size-5 shrink-0 accent-accent"
+              // ml-2: as far from the down arrow as the two arrows are from each other.
+              className="ml-2 size-5 shrink-0 accent-accent"
             />
           </li>
         ))}

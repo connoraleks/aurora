@@ -409,7 +409,8 @@ struct FavoriteNamesEditor: View {
                 Button {
                     names.removeAll { $0 == name }
                 } label: {
-                    Image(systemName: "minus.circle").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44)
+                    // The mark ends on the row's edge; its tap area reaches inward.
+                    Image(systemName: "minus.circle").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44, alignment: .trailing)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Remove \(name)")
@@ -427,6 +428,9 @@ struct FavoriteNamesEditor: View {
                     .buttonStyle(.borderless)
                     .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            // A row's line starts under its first Text, and a text field isn't one, so the
+            // line sat under the word "Add" alone. Start it where the row starts.
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             let suggestions = ProfileShowcaseRules.suggestNames(library, chosen: names, limit: 6)
             if !suggestions.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {

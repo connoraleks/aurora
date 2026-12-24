@@ -78,6 +78,7 @@ struct RingStackView: View {
                         .stroke(ring.color, style: StrokeStyle(lineWidth: width, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .padding(inset)
+                        .fills(ring.fraction)
                 }
             }
         }

@@ -98,7 +98,7 @@ export function WhatsNewPopup({ releases, joinedAt }: { releases: WhatsNewReleas
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-bg/70 backdrop-blur-sm sm:items-center sm:p-6"
+      className="fixed inset-0 z-40 flex animate-fade-in items-end justify-center bg-bg/70 backdrop-blur-sm sm:items-center sm:p-6"
       onClick={(event) => {
         if (event.target === event.currentTarget) close();
       }}
@@ -111,7 +111,7 @@ export function WhatsNewPopup({ releases, joinedAt }: { releases: WhatsNewReleas
         // Focus lands on the pop-up itself, so a screen reader starts at its title.
         tabIndex={-1}
         data-autofocus
-        className="glass flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl px-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-md)] sm:rounded-3xl sm:px-8 sm:pt-8 sm:pb-7"
+        className="glass flex max-h-[92dvh] w-full max-w-2xl animate-rise-in flex-col rounded-t-3xl px-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-md)] sm:rounded-3xl sm:px-8 sm:pt-8 sm:pb-7"
       >
         <div className="flex items-start justify-between gap-4">
           <div>

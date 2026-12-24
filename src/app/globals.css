@@ -250,6 +250,25 @@
   border-color: var(--ink-faint);
 }
 
+/*
+ * Drop-down fields. The browser's own arrow hugs the field's right border, far closer than the
+ * words sit to the left one. Ours is a small triangle in the text color, as far from the right
+ * edge as the words are from the left, in every field at once. The words stop short of it.
+ */
+select:not([multiple], [size]) {
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-repeat: no-repeat;
+  background-size:
+    0.3125rem 0.3125rem,
+    0.3125rem 0.3125rem;
+  background-position:
+    right 1.1875rem top 54%,
+    right 0.875rem top 54%;
+  padding-right: 2.25rem;
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -316,6 +335,19 @@
     color: var(--ink);
     font-family: var(--font-sans);
     font-feature-settings: "cv11", "ss01";
+  }
+
+  /* Headings break into even lines, and a paragraph never leaves one word alone on its last
+     line. Browsers without it lay text out as before. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li,
+  figcaption {
+    text-wrap: pretty;
   }
 
   /* No double-tap-to-zoom delay on links and buttons; pinch zoom still works. */
@@ -493,6 +525,15 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 
 @theme {
   --animate-dust: dust 14s ease-in-out infinite;
+  /*
+   * The padding inside every full-width card (p-card, px-card, pt-card): one number, so the text
+   * of cards stacked on a page starts on one line. 20px on phones, 24px from 640px (below).
+   * Card, CardHeader, CardBody and SectionCard use it; a card built by hand uses p-card too.
+   */
+  --spacing-card: 1.25rem;
+}
+@media (min-width: 40rem) {
+  :root { --spacing-card: 1.5rem; }
 }
 
 /* Frosted panel: translucent surface over the ambient glow */
@@ -571,6 +612,49 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-stamp-in { animation: none; }
+}
+
+/*
+ * How things arrive. Four moves, so everything that appears does it the same way:
+ *   pop     a menu or pop-up, from just under its button (animate-pop-in)
+ *   rise    a dialog, or a bar at the foot of the window (animate-rise-in)
+ *   fade    the dimmed page behind a dialog (animate-fade-in)
+ *   settle  a question, error or form that opens inside the page (animate-settle-in)
+ * All under a quarter of a second, and never the only sign that something happened. Reduce
+ * Motion (the rule above) makes each a plain appearance.
+ */
+/* No scale on a menu: the Popover measures its panel as it opens to keep it inside the window. */
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes settle-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+/* A folded part of a page (<details>) fades as it opens and closes, where the browser can. A
+   transition, not an animation, so one that loads open doesn't fade in with the page. */
+@supports selector(::details-content) {
+  details::details-content {
+    opacity: 0;
+    transition: opacity 180ms ease-out, content-visibility 180ms allow-discrete;
+  }
+  details[open]::details-content {
+    opacity: 1;
+  }
+}
+
+@theme {
+  --ease-arrive: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --animate-pop-in: pop-in 140ms var(--ease-arrive);
+  --animate-rise-in: rise-in 240ms var(--ease-arrive);
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-settle-in: settle-in 180ms var(--ease-arrive);
 }
 
 /* The finish moment (src/components/finish-moment.tsx): a stamp pressed onto the page, and

@@ -284,7 +284,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               />
             </StateCard>
           ) : (
-            <Card className="flex flex-col items-center gap-3 p-5 text-center">
+            <Card className="flex flex-col items-center gap-3 p-card text-center">
               <AddToLibrary bookId={book.id} />
               <p className="text-xs text-ink-faint">
                 Add it to log your progress, however you&apos;re reading it, or to your history if you&apos;ve already read it.
@@ -612,7 +612,7 @@ function StateCard({
   const showReview = done || shelf.rating != null || !!shelf.review || reviewOpen;
 
   return (
-    <Card id="log" className="flex scroll-mt-24 flex-col gap-4 p-5">
+    <Card id="log" className="flex scroll-mt-24 flex-col gap-4 p-card">
       {status === "reading" && (
         <div className="flex flex-col gap-2.5">
           <div className="flex items-start justify-between gap-3">

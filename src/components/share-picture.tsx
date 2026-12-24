@@ -172,7 +172,7 @@ export function SharePictureButton({
     <div className={cn("flex flex-col gap-3", className)}>
       {!open && (
         <div>
-          <Button size="sm" variant={variant} onClick={() => setOpen(true)} aria-expanded={false}>
+          <Button size="sm" variant={variant} edge={variant === "ghost" ? "start" : undefined} onClick={() => setOpen(true)} aria-expanded={false}>
             {label}
           </Button>
         </div>

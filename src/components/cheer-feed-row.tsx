@@ -28,7 +28,7 @@ export function CheerFeedRow({
     // data-cheer-row: where a cheer notification lands (CheerFocus), lit for a moment.
     <li
       data-cheer-row
-      className="flex items-start gap-3 rounded-xl py-3 text-sm transition-[background-color,box-shadow] duration-700 data-[lit]:bg-accent-soft data-[lit]:shadow-[0_0_0_8px_var(--accent-soft)]"
+      className="flex items-start gap-3 py-3 text-sm transition-[background-color,box-shadow] duration-700 data-[lit]:rounded-xl data-[lit]:bg-accent-soft data-[lit]:shadow-[0_0_0_8px_var(--accent-soft)]"
     >
       {book ? (
         <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">

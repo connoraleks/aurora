@@ -186,15 +186,7 @@ struct UpdateAvailableCard: View {
                 Button(update.buttonTitle) { OpenUpdate(openURL: openURL)(update) }
                     .buttonStyle(.smallPill)
                     .fixedSize()
-                Button { dismissed = update.dismissKey } label: {
-                    Image(systemName: "xmark")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.inkMuted)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Not now")
-                .padding(.trailing, -10)
+                CardCloseButton(label: "Not now") { dismissed = update.dismissKey }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassPanel(padding: 12)

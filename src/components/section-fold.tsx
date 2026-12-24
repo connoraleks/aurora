@@ -46,6 +46,8 @@ export function SectionFold({
   children: React.ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(foldable && initiallyCollapsed);
+  // Books settle in when you open a section yourself, not when the page loads with it open.
+  const [opened, setOpened] = useState(false);
   const bodyId = `shelf-${sectionKey}-books`;
   const headingId = `shelf-${sectionKey}`;
   const countText = <span className={cn("text-sm", countMuted ? "text-ink-muted" : "text-ink-faint")}>{count}</span>;
@@ -61,6 +63,7 @@ export function SectionFold({
               aria-controls={bodyId}
               onClick={() => {
                 setCollapsed(!collapsed);
+                setOpened(collapsed);
                 remember(store?.cookie ?? COLLAPSED_COOKIE, `${store?.prefix ?? ""}${sectionKey}`, !collapsed);
               }}
               className="group flex w-full items-baseline justify-between gap-3 text-left"
@@ -101,7 +104,7 @@ export function SectionFold({
           {countText}
         </header>
       )}
-      <div id={bodyId} hidden={collapsed}>
+      <div id={bodyId} hidden={collapsed} className={opened ? "animate-settle-in" : undefined}>
         {children}
       </div>
     </>

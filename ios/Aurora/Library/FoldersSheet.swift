@@ -62,7 +62,7 @@ struct FoldersSheet: View {
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result else { return }
             Task {
-                do { try await store.add(url) } catch { problem = error.localizedDescription }
+                do { try await store.add(url) } catch { problem = ErrorText.reason(error) }
             }
         }
         .fullScreenCover(item: $openBook) { book in
@@ -104,7 +104,7 @@ struct FoldersSheet: View {
 
     private func open(_ file: FolderFile) {
         Task {
-            do { openBook = try await store.bring(file, into: library) } catch { problem = error.localizedDescription }
+            do { openBook = try await store.bring(file, into: library) } catch { problem = ErrorText.reason(error) }
         }
     }
 }

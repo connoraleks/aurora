@@ -67,7 +67,8 @@ export function NotificationList({
                 onClick={() => dismiss(item.id)}
                 aria-label={`Mark read: ${item.title}`}
                 title="Mark read"
-                className="absolute top-1.5 right-1 grid size-8 place-items-center rounded-full text-ink-faint hover:bg-surface-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+                // Its strokes end where "Mark all read" ends in the card's title line (8px in).
+                className="absolute top-1.5 -right-1 grid size-8 place-items-center rounded-full text-ink-faint hover:bg-surface-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <svg
                   aria-hidden

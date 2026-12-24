@@ -125,7 +125,7 @@ struct ReadingStreakView: View {
         Group {
             if family == .accessoryInline {
                 if current > 0 {
-                    Label(atRisk ? "Read today to keep \(current) days" : "\(current)-day streak", systemImage: "flame.fill")
+                    Label(atRisk ? "Read today to keep \(current) \(current == 1 ? "day" : "days")" : "\(current)-day streak", systemImage: "flame.fill")
                 } else {
                     Label("Start a streak today", systemImage: "flame")
                 }

@@ -95,15 +95,23 @@ struct ReaderBarButton: View {
     /// 44pt over the page; 48 in the iPhone Duo's side column, like Apple Books there.
     var size: CGFloat = 44
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: size > 44 ? 19 : 17, weight: .semibold))
-                .foregroundStyle(isOn ? Theme.accent : Color.primary)
-                .frame(width: size, height: size)
-                .contentShape(Circle())
-                .readerGlass(in: Circle(), interactive: true)
+            // A bookmark fills in place: the two pictures cross-fade (the symbol "replace"
+            // effect shrank one and grew the other, and ignored Reduce Motion).
+            ZStack {
+                Image(systemName: systemImage)
+                    .id(systemImage)
+                    .transition(.opacity)
+            }
+            .font(.system(size: size > 44 ? 19 : 17, weight: .semibold))
+            .foregroundStyle(isOn ? Theme.accent : Color.primary)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: systemImage)
+            .frame(width: size, height: size)
+            .contentShape(Circle())
+            .readerGlass(in: Circle(), interactive: true)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

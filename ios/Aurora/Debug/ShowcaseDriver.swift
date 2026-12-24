@@ -231,7 +231,9 @@ enum ShowcaseDriver {
             return [.wait(2.5), .mark("rotate"), .tapTurn(true), .wait(0.15), .rotate(true), .wait(2), .turn(true), .wait(0.6),
                     .tapTurn(true), .wait(0.15), .rotate(false), .wait(2), .turn(false), .wait(1)]
         default:
-            return []
+            // `scroll-900`: any screen, that many points down.
+            guard name.hasPrefix("scroll-"), let points = Double(name.dropFirst("scroll-".count)) else { return [] }
+            return [.wait(2.5), .scroll(points, 0.6), .wait(1)]
         }
     }
 

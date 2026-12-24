@@ -75,7 +75,7 @@ enum WidgetActions {
         case .pages:
             guard let total = book.totalPages, total > 0 else { return nil }
             let page = (book.currentPage ?? 0) + step.amount
-            result = (Double(page) / Double(total) * 100, page, nil, "\(total - page) pages left")
+            result = (Double(page) / Double(total) * 100, page, nil, "\(total - page) \(total - page == 1 ? "page" : "pages") left")
         case .minutes:
             guard let total = book.totalSeconds, total > 0 else { return nil }
             let seconds = (book.currentSeconds ?? 0) + step.amount * 60

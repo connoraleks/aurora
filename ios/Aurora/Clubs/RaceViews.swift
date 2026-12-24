@@ -119,7 +119,8 @@ struct RaceLineView: View {
                     Capsule().fill(Theme.surfaceSunken)
                         .frame(height: 5)
                         .padding(.horizontal, photo / 2)
-                        .padding(.bottom, 10)
+                        // Photos sit 4 up, so their middle is 4 + photo / 2: the line runs through it.
+                        .padding(.bottom, 4 + photo / 2 - 2.5)
                     ForEach(markers) { m in
                         avatar(for: m.row.userId)
                             .offset(x: CGFloat(m.row.position / 100) * usable, y: -(4 + CGFloat(m.stack) * step))
@@ -129,7 +130,7 @@ struct RaceLineView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
             .frame(height: 44 + tallest * step)
-            .overlay(alignment: .bottomTrailing) { Text("🏁").font(.footnote).offset(x: 14, y: 2) }
+            .overlay(alignment: .bottomTrailing) { Text("🏁").font(.footnote).offset(x: 14, y: -(4 + photo / 2 - 9)) }
             .padding(.trailing, 14)
             .accessibilityElement()
             .accessibilityLabel(markers.map { "\(name($0.row.userId)) \($0.row.finished ? "finished" : "\(Int($0.row.position))%")" }.joined(separator: ", "))
@@ -169,23 +170,35 @@ struct LeaderboardView: View {
     let rows: [BoardRow]
     let club: AuroraAPI.ClubDetail
     let me: UUID?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At accessibility sizes the numbers take the whole line, which cut every name to "…",
+    /// so the name gets a line of its own with its numbers underneath.
+    private var rowLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 12))
+    }
 
     var body: some View {
         if rows.isEmpty {
             Text("Nobody has logged any reading yet.").font(.footnote).foregroundStyle(Theme.inkMuted)
         } else {
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
-                GridRow {
-                    Text("Reader")
+            // Rows of one line each, not a Grid: the name takes the spare width and the three
+            // number columns keep theirs, so the numbers end on the card's edge at every width.
+            // (In a Grid they stopped about 70 points short of it, whatever was made flexible.)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    Text("Reader").frame(maxWidth: .infinity, alignment: .leading)
                     // Column labels stay whole ("Day/s" and "Boo/ks" at large sizes).
-                    Text("Days").fixedSize().gridColumnAlignment(.trailing)
-                    Text("Streak").fixedSize().gridColumnAlignment(.trailing)
-                    Text("Books").fixedSize().gridColumnAlignment(.trailing)
+                    column(.days) { Text("Days") }
+                    column(.streak) { Text("Streak") }
+                    column(.books) { Text("Books") }
                 }
                 .font(.caption)
                 .foregroundStyle(Theme.inkFaint)
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    GridRow {
+                    rowLayout {
                         HStack(spacing: 8) {
                             Text("\(index + 1)").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint).frame(width: 16, alignment: .leading)
                             let member = club.members.first { $0.userId == row.userId }
@@ -201,23 +214,24 @@ struct LeaderboardView: View {
                                 .frame(minHeight: 34)
                             }
                         }
-                        // The name column takes the spare width; the numbers keep theirs. (A
-                        // maxWidth: .infinity frame here made the Grid wider than the screen.)
-                        .layoutPriority(1)
-                        Text("\(row.daysThisWeek)/7").fixedSize()
-                        // The flame stays put and the number is right-aligned in a two-digit slot, so the
-                        // flames line up down the column whatever the streak.
-                        HStack(spacing: 4) {
-                            Text(row.streak > 0 ? "🔥" : " ").font(.footnote)
-                            ZStack(alignment: .trailing) {
-                                Text("00").hidden()
-                                Text(row.streak > 0 ? "\(row.streak)" : "–")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 12) {
+                            column(.days) { Text("\(row.daysThisWeek)/7") }
+                            // The flame stays put and the number is right-aligned in a two-digit slot, so the
+                            // flames line up down the column whatever the streak.
+                            column(.streak) {
+                                HStack(spacing: 4) {
+                                    Text(row.streak > 0 ? "🔥" : " ").font(.footnote)
+                                    ZStack(alignment: .trailing) {
+                                        Text("00").hidden()
+                                        Text(row.streak > 0 ? "\(row.streak)" : "–")
+                                    }
+                                }
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(row.streak > 0 ? "\(row.streak)-day streak" : "No streak")
                             }
+                            column(.books) { Text("\(row.booksThisYear)") }
                         }
-                        .fixedSize()
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(row.streak > 0 ? "\(row.streak)-day streak" : "No streak")
-                        Text("\(row.booksThisYear)").fixedSize()
                     }
                     .font(.subheadline.monospacedDigit().weight(row.userId == me ? .semibold : .regular))
                     .foregroundStyle(Theme.ink)
@@ -226,5 +240,38 @@ struct LeaderboardView: View {
             // A four-column table: past the first accessibility size it was wider than the screen.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
+    }
+
+    private enum Column {
+        case days, streak, books
+
+        var heading: String {
+            switch self {
+            case .days: "Days"
+            case .streak: "Streak"
+            case .books: "Books"
+            }
+        }
+
+        /// The widest thing a row puts in this column.
+        var widest: String {
+            switch self {
+            case .days: "7/7"
+            case .streak: "🔥 000"
+            case .books: "000"
+            }
+        }
+    }
+
+    /// One cell of a number column, right-aligned. Every cell of a column is as wide as its
+    /// heading or its widest value, whichever is wider, so the column lines up down the rows
+    /// without a Grid to size it.
+    private func column<Content: View>(_ kind: Column, @ViewBuilder content: () -> Content) -> some View {
+        ZStack(alignment: .trailing) {
+            Text(kind.heading).font(.caption).hidden()
+            Text(kind.widest).font(.subheadline.monospacedDigit().weight(.semibold)).hidden()
+            content()
+        }
+        .fixedSize()
     }
 }

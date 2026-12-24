@@ -321,3 +321,40 @@ private struct SearchHintColor: UIViewControllerRepresentable {
         }
     }
 }
+
+/// A picker for a form row whose question and choices are both long ("Who can see my
+/// reading" / "Friends and clubmates"). The system's row puts the choice on the question's
+/// line and, when the two don't fit, drops it to a second line indented from nowhere. Here
+/// the question is the first line and the choice the second, both starting at the row's edge.
+/// A short question keeps the plain `Picker`.
+struct StackedPicker: View {
+    let title: String
+    @Binding var selection: String
+    let options: [(value: String, label: String)]
+
+    private var current: String { options.first { $0.value == selection }?.label ?? "" }
+
+    var body: some View {
+        Menu {
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.value) { Text($0.label).tag($0.value) }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                HStack(spacing: 5) {
+                    Text(current).multilineTextAlignment(.leading)
+                    Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).accessibilityHidden(true)
+                }
+                // Gold like the value in every other menu row here.
+                .foregroundStyle(Theme.accent)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(current)
+        .accessibilityAddTraits(.isButton)
+    }
+}

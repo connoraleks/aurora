@@ -1,0 +1,69 @@
+import SwiftUI
+
+/// How things move, in one place, so the app moves the same way everywhere.
+///
+/// Three kinds of motion, and nothing else:
+/// - `settle`: something arrives, leaves or changes place (a card closing, a row going away).
+/// - `fill`: an amount grows or shrinks (a progress bar, a ring).
+/// - a number rolls to its new value (`rollsNumber`).
+///
+/// All of them stand still with Reduce Motion on: the new state just shows.
+enum Motion {
+    static let settle: Animation = .snappy(duration: 0.3)
+    static let fill: Animation = .easeOut(duration: 0.5)
+
+    /// Runs a change with the settle motion, or at once with Reduce Motion on.
+    @MainActor static func run(_ change: () -> Void) {
+        if UIAccessibility.isReduceMotionEnabled { change() } else { withAnimation(settle, change) }
+    }
+}
+
+private struct RollsNumber<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .contentTransition(reduceMotion ? .identity : .numericText())
+            .animation(reduceMotion ? nil : Motion.settle, value: value)
+    }
+}
+
+private struct Fills<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.animation(reduceMotion ? nil : Motion.fill, value: value)
+    }
+}
+
+/// A small pop each time `trigger` changes, for a mark the reader just gave (a cheer, a reaction).
+private struct Pops<Trigger: Equatable>: ViewModifier {
+    let trigger: Trigger
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if reduceMotion {
+            content
+        } else {
+            content.phaseAnimator([0, 1, 2], trigger: trigger) { view, phase in
+                view.scaleEffect(phase == 1 ? 1.3 : 1)
+            } animation: { _ in
+                .spring(duration: 0.22, bounce: 0.45)
+            }
+        }
+    }
+}
+
+extension View {
+    /// The digits of a number roll to the new value instead of snapping. Put it on the `Text`.
+    func rollsNumber<Value: Equatable>(_ value: Value) -> some View { modifier(RollsNumber(value: value)) }
+
+    /// An amount (a bar's width, a ring's arc) grows or shrinks to its new value.
+    func fills<Value: Equatable>(_ value: Value) -> some View { modifier(Fills(value: value)) }
+
+    /// A small pop each time `trigger` changes.
+    func pops<Trigger: Equatable>(on trigger: Trigger) -> some View { modifier(Pops(trigger: trigger)) }
+}
+
