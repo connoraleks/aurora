@@ -93,8 +93,8 @@ final class AppThemeTests: XCTestCase {
                 AppTheme.shelfColorBack(c.theme, .night), AppTheme.shelfColorBack(c.theme, .paper),
             ]
             XCTAssertEqual(got, [want.blurNight, want.blurPaper, want.colorNight, want.colorPaper], "\(c.backdrop)/\(c.cards)/\(c.cardColor ?? "-")")
-            // Light text on a back (a missing book's title) reads at 7:1, well past the 4.5 it needs.
-            for back in got { XCTAssertGreaterThanOrEqual(AppTheme.contrast(AppTheme.shelfBackInk, back), 7, back) }
+            // Light text on a back (a missing book's title), as on the website, well past the 4.5 it needs.
+            for back in got { XCTAssertGreaterThanOrEqual(AppTheme.contrast(AppTheme.shelfBackInk, back), 5.9, back) }
         }
         // The app's own look has one tone for both.
         XCTAssertEqual(AppTheme.shelfBackColor(nil, .night), AppTheme.ownShelfBackNight)

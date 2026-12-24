@@ -255,14 +255,27 @@ final class ShelfLookTests: XCTestCase {
             }
         }
         // Blur follows the page and Color the cards; without a theme they share the app's own tone.
-        XCTAssertNotEqual(ShelfBackPaint(ShelfLook(shelf: .oak, back: .color), on: teal)?.from, ShelfBackPaint(ShelfLook(shelf: .oak, back: .blur), on: teal)?.from)
-        XCTAssertEqual(ShelfBackPaint(ShelfLook(shelf: .oak, back: .color), on: nil)?.from, ShelfBackPaint(ShelfLook(shelf: .oak, back: .blur), on: nil)?.from)
+        // Compared as they are drawn: two colors that change with Night and Paper never count as equal.
+        func drawn(_ back: ShelfLook.Back, on theme: PageTheme?, _ scheme: ColorScheme) -> Color.Resolved? {
+            var here = EnvironmentValues()
+            here.colorScheme = scheme
+            return ShelfBackPaint(ShelfLook(shelf: .oak, back: back), on: theme)?.from.resolve(in: here)
+        }
+        for scheme in [ColorScheme.dark, .light] {
+            XCTAssertNotNil(drawn(.color, on: teal, scheme))
+            XCTAssertNotEqual(drawn(.color, on: teal, scheme), drawn(.blur, on: teal, scheme))
+            XCTAssertEqual(drawn(.color, on: nil, scheme), drawn(.blur, on: nil, scheme))
+        }
     }
 
     func testOneBackPerRowFromAboveItsTallestTileToItsBoard() {
         let tiles: [ShelfBoards.Standing] = [.init(top: 10, line: 150.2), .init(top: 60, line: 149.8), .init(top: 200, line: 322)]
         XCTAssertEqual(ShelfBoards.backs(tiles, rise: 12), [.init(top: -2, line: 150), .init(top: 188, line: 322)])
         XCTAssertEqual(ShelfBoards.backs([], rise: 12), [])
+        // A book and a keepsake a hair apart, on either side of a rounding: one shelf, not two.
+        let split: [ShelfBoards.Standing] = [.init(top: 10, line: 150.6), .init(top: 30, line: 150.4)]
+        XCTAssertEqual(ShelfBoards.backs(split, rise: 12), [.init(top: -2, line: 150)])
+        XCTAssertEqual(ShelfBoards.rows([150.6, 150.4, 320]), [150, 320])
     }
 
     func testOnlyThePlainLookHasNoBoard() {
