@@ -138,10 +138,12 @@ struct RemoteCover<Placeholder: View>: View {
     }
 }
 
-/// Loads a remote cover into a UIImage, for the blurred backdrop (and widgets).
+/// Loads a remote cover into a UIImage, for the blurred backdrop and for picking a cover's
+/// color (widgets). Neither shows any detail, so it's the catalog's own copy: no lookup for
+/// bigger art and no sharpening.
 @MainActor
 enum CoverLoader {
-    static func image(for url: URL) async -> UIImage? {
-        await CoverImages.image(for: url, maxPixels: 900)
+    static func image(for url: URL, sharpened: SharpenedCovers = .shared) async -> UIImage? {
+        await CoverImages.image(for: url, maxPixels: 900, detail: .catalog, sharpened: sharpened)
     }
 }
