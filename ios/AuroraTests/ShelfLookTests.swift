@@ -29,7 +29,7 @@ final class ShelfLookTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(ProfileBookcase.self, from: Data(#"{"arrange":"status"}"#.utf8)).look, ShelfLook())
     }
 
-    func testKeepsKnownKeepsakesNoneTwiceSixAtMost() {
+    func testKeepsKnownKeepsakesNoneTwiceSevenAtMost() {
         XCTAssertEqual(ShelfLook.clean(["cat", "cat", "plant", "dragon"]), [.cat, .plant])
         XCTAssertEqual(ShelfLook.clean(Keepsake.allCases.map(\.rawValue)).count, ShelfLook.maxKeepsakes)
     }
@@ -41,6 +41,7 @@ final class ShelfLookTests: XCTestCase {
             XCTAssertNotEqual(keepsake.stampName, keepsake.stamp, "\(keepsake.rawValue): no such stamp")
         }
         XCTAssertEqual(Keepsake.plant.goal, "Read 7 days in a row")
+        XCTAssertEqual(Keepsake.bookend_left.goal, "Start your first book")
         XCTAssertEqual(Keepsake.bookends.goal, "Finish your first book")
         XCTAssertEqual(Keepsake.candle.goal, "Read 1,000 pages, in any format")
         XCTAssertEqual(Keepsake.plant.label, "Plant, a keepsake from the On a roll stamp")
@@ -48,10 +49,11 @@ final class ShelfLookTests: XCTestCase {
 
     func testStampsEarnTheirKeepsakesInTheListsOrder() {
         XCTAssertEqual(ShelfLook.earned(stamps: [String]()), [])
+        XCTAssertEqual(ShelfLook.earned(stamps: ["beginnings"]), [.bookend_left])
         XCTAssertEqual(ShelfLook.earned(stamps: ["regular", "bookworm", "night_owl"]), [.bookends, .cat])
     }
 
-    func testSetsOutOnlyEarnedKeepsakesSixAtMost() {
+    func testSetsOutOnlyEarnedKeepsakesSevenAtMost() {
         let all = Keepsake.allCases
         XCTAssertEqual(ShelfLook().toggling(.plant, on: true, earned: all), .success(ShelfLook(keepsakes: [.plant])))
         XCTAssertEqual(ShelfLook(keepsakes: [.plant, .cat]).toggling(.plant, on: true, earned: all), .success(ShelfLook(keepsakes: [.cat, .plant])))
@@ -61,9 +63,34 @@ final class ShelfLookTests: XCTestCase {
         XCTAssertEqual(locked, .failure(.notEarned(.plant)))
         XCTAssertEqual(ShelfLook.ToggleError.notEarned(.plant).message, "Plant comes with the On a roll stamp: read 7 days in a row.")
 
-        let six = ShelfLook(keepsakes: Array(all.prefix(6)))
-        XCTAssertEqual(six.toggling(.tome, on: true, earned: all), .failure(.full))
-        XCTAssertEqual(ShelfLook.ToggleError.full.message, "You can set out 6 keepsakes. Put one away first.")
+        let seven = ShelfLook(keepsakes: Array(all.prefix(7)))
+        XCTAssertEqual(seven.toggling(.tome, on: true, earned: all), .failure(.full))
+        XCTAssertEqual(ShelfLook.ToggleError.full.message, "You can set out 7 keepsakes. Put one away first.")
+    }
+
+    func testBookendsStandAroundTheBooksUntilOneIsMoved() {
+        // The left one came later in the list (it was added to shelves that had the pair): nobody else's turn changes.
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b", "c"], keepsakes: [.plant, .bookends, .cat, .bookend_left]), [[.plant], [.bookend_left, .bookends], [.cat]])
+        // Whichever was set out first says where.
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.bookend_left, .plant, .bookends]), [[.bookend_left, .bookends], [.plant]])
+        // Either one alone finds its own shelf like the rest.
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant, .bookend_left]), [[.plant], [.bookend_left]])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.plant, .bookends]), [[.plant], [.bookends]])
+        // Moving one leaves the other where it stood.
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.bookends, .bookend_left], chosen: [.bookends: .init(section: "b")]), [[.bookend_left], [.bookends]])
+        XCTAssertEqual(ShelfLook.spots(sections: ["a", "b"], keepsakes: [.bookends, .bookend_left], chosen: [.bookend_left: .init(section: "b")]), [[.bookends], [.bookend_left]])
+        // A moved pair, as the migration leaves it: side by side in front of the same book.
+        let spots: [Keepsake: ShelfLook.Spot] = [.bookends: .init(section: "a", before: "2", order: 1.5), .bookend_left: .init(section: "a", before: "2", order: 1.499), .cat: .init(section: "a", before: "2", order: 1)]
+        let standing = ShelfLook.spots(sections: ["a"], keepsakes: [.cat, .bookends, .bookend_left], chosen: spots)[0]
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: [["1"], ["2"]], standing: standing, spots: spots), [[], [.cat, .bookend_left, .bookends], []])
+        // A pair nobody moved has the section's books between it, and the others stay at the end.
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: [["1"], ["2"]], standing: [.bookend_left, .bookends, .cat]), [[.bookend_left], [], [.bookends, .cat]])
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: [["1"], ["2"]], standing: [.bookend_left], spots: [.bookend_left: .init(section: "elsewhere", before: "2")]), [[.bookend_left], [], []])
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: [], standing: [.bookend_left, .bookends]), [[.bookend_left, .bookends]])
+        // Let go at the end, the left one stays there.
+        let end = ShelfLook(keepsakes: [.bookends, .bookend_left]).placing(.bookend_left, in: "a", tiles: [.keepsake(.bookend_left), .book("1"), .keepsake(.bookends)], at: 3)
+        XCTAssertEqual(end, .init(section: "a", order: 1))
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: [["1"]], standing: [.bookends, .bookend_left], spots: end.map { [.bookend_left: $0] } ?? [:]), [[], [.bookends, .bookend_left]])
     }
 
     func testStandsOneKeepsakeAtTheEndOfEachSectionComingBackAround() {
@@ -161,7 +188,7 @@ final class ShelfLookTests: XCTestCase {
         XCTAssertNil(ShelfLook(shelf: .oak, keepsakes: [.plant, .cat]).problem(earned: [.plant, .cat]))
         XCTAssertNil(ShelfLook().problem(earned: []))
         XCTAssertEqual(ShelfLook(shelf: .oak, keepsakes: [.plant]).problem(earned: []), "Plant comes with the On a roll stamp. Earn it first.")
-        XCTAssertEqual(ShelfLook(keepsakes: Keepsake.allCases).problem(earned: Keepsake.allCases), "You can set out 6 keepsakes.")
+        XCTAssertEqual(ShelfLook(keepsakes: Keepsake.allCases).problem(earned: Keepsake.allCases), "You can set out 7 keepsakes.")
     }
 
     func testAKeepsakeThatStartsARowStandsInAShortOne() {

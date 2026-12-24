@@ -43,9 +43,9 @@ extension View {
 
     /// The bar button for the `sheetClose` around this sheet. Put it on the root view inside
     /// the sheet's NavigationStack. A sheet with no Save or Add in its bar passes `.trailing`,
-    /// and its ✕ is on the right.
-    func sheetCloseToolbarItem(_ edge: SheetCloseEdge = .leading) -> some View {
-        modifier(SheetCloseBarButton(edge: edge))
+    /// and its ✕ is on the right. `onCard`: the sheet is filled like a card, so its bar is too.
+    func sheetCloseToolbarItem(_ edge: SheetCloseEdge = .leading, onCard: Bool = false) -> some View {
+        modifier(SheetCloseBarButton(edge: edge, onCard: onCard))
     }
 }
 
@@ -125,7 +125,13 @@ private struct SheetCloseAction: ViewModifier {
 
 private struct SheetCloseBarButton: ViewModifier {
     let edge: SheetCloseEdge
+    let onCard: Bool
     @Environment(\.sheetClose) private var close
+    @Environment(\.pageSide) private var pageSide
+    private let card = SchemeOnCard()
+
+    /// A bar draws itself in the page's traits, whatever the sheet under it says.
+    private var ink: Color { onCard ? card.fixed(Theme.ink) : Theme.ink }
 
     func body(content: Content) -> some View {
         if let close {
@@ -139,14 +145,15 @@ private struct SheetCloseBarButton: ViewModifier {
                         // color of our own isn't greyed out for us, so that's done here too.
                         Button(action: close.action) {
                             Image(systemName: "xmark")
-                                .foregroundStyle(Theme.ink.opacity(close.disabled ? 0.35 : 1))
+                                .foregroundStyle(ink.opacity(close.disabled ? 0.35 : 1))
                                 .toolbarGlyph()
                         }
-                        .tint(Theme.ink)
+                        .tint(ink)
                         .accessibilityLabel(close.title)
                         .disabled(close.disabled)
                     }
                 }
+                .toolbarColorScheme(onCard && pageSide != nil ? card.value : nil, for: .navigationBar)
                 .keepsSheetBarOnScroll()
         } else {
             content

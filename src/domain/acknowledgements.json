@@ -1,6 +1,11 @@
 {
   "iphone": [
     {
+      "name": "Sentry (with KSCrash)",
+      "license": "MIT",
+      "url": "https://github.com/getsentry/sentry-cocoa"
+    },
+    {
       "name": "supabase-swift",
       "license": "MIT",
       "url": "https://github.com/supabase/supabase-swift"

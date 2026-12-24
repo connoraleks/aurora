@@ -84,8 +84,10 @@ function webLibraries() {
 const EXTRA_FILES = {
   // Unrar.swift wraps RARLAB's UnRAR source, which has its own terms.
   "unrar.swift": ["Sources/Cunrar/license.txt"],
+  // Sentry's crash handler started as KSCrash.
+  "sentry-cocoa": ["THIRD_PARTY_NOTICES.md"],
 };
-const NAMES = { "unrar.swift": "Unrar.swift (with RARLAB UnRAR)", zipfoundation: "ZIPFoundation" };
+const NAMES = { "unrar.swift": "Unrar.swift (with RARLAB UnRAR)", zipfoundation: "ZIPFoundation", "sentry-cocoa": "Sentry (with KSCrash)" };
 
 function licenseName(identity, text) {
   if (identity === "unrar.swift") return "MIT, and the UnRAR license for the RAR reading code";

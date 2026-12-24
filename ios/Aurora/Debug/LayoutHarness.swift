@@ -131,11 +131,11 @@ enum LayoutHarness {
         // "-noBookplate" shows the section before you've made one.
         settings.bookplate = args.contains("-noBookplate") ? nil : bookplate
         settings.displayName = page.person.displayName
-        // Oak boards with three keepsakes out, and two more earned but put away.
+        // Oak boards with four keepsakes out, and two more earned but put away.
         settings.shelfLookReady = true
         settings.shelfBackReady = true
-        settings.shelfLook = ShelfLook(shelf: .oak, keepsakes: [.plant, .bookends, .cat])
-        settings.keepsakesEarned = [.bookends, .plant, .mug, .cat, .tome]
+        settings.shelfLook = ShelfLook(shelf: .oak, keepsakes: [.plant, .bookend_left, .bookends, .cat])
+        settings.keepsakesEarned = [.bookend_left, .bookends, .plant, .mug, .cat, .tome]
         settings.prompts = Array(showcaseSpace.prompts.prefix(2))
         let review = ReviewChoice(id: UUID(), book: book("Piranesi", "Susanna Clarke"), rating: 10, review: showcaseSpace.featuredReview?.review ?? "")
         let shelf = ShelfChoice(id: UUID(), name: "Cozy winter", count: 14)

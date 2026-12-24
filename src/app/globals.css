@@ -1413,6 +1413,27 @@ html .washed.true-color.on-card[class*="page-accent-"]:not(.page-accent-cream) {
 }
 
 /*
+ * A keepsake up close (keepsake-card.tsx): a sheet in the color of your cards, solid, with your
+ * accent as a soft light behind the keepsake. The light is wider than the bit of shelf it stands
+ * on, and gone before the words under it. KeepsakeSheet.swift draws the same.
+ */
+.keepsake-sheet { background: var(--surface-raised); }
+.carded:not(.true-color) .keepsake-sheet { background: var(--surface); }
+.keepsake-glow {
+  position: absolute;
+  inset: -2rem -5rem -2.5rem;
+  background: radial-gradient(
+    closest-side at 50% 58%,
+    color-mix(in srgb, var(--accent) 28%, transparent),
+    color-mix(in srgb, var(--accent) 19%, transparent) 30%,
+    color-mix(in srgb, var(--accent) 8%, transparent) 60%,
+    color-mix(in srgb, var(--accent) 2%, transparent) 85%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+/*
  * A tapped cover grows into its book's page (src/components/cover-morph.tsx). The cover
  * glides and grows as one solid picture: the browser's own cross-fade would ghost the same
  * art over itself. The newer picture sits on top, and where it hasn't loaded yet the tapped
