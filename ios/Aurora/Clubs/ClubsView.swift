@@ -312,7 +312,7 @@ struct NewClubSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: TypedText.changed(name) || TypedText.changed(description))
     }
 
     private func create() {

@@ -1086,7 +1086,7 @@ struct ShelfNameSheet: View {
                 description = initialDescription
             }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: TypedText.changed(description, from: initialDescription))
         .presentationDetents([.medium])
     }
 

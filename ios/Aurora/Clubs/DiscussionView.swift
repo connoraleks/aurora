@@ -494,7 +494,7 @@ private struct CommentComposer: View {
                 focused = true
             }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: TypedText.changed(text))
     }
 
     private var minAnchor: Double { min(100, floor.rounded(.up)) }
@@ -579,6 +579,6 @@ private struct EditCommentSheet: View {
                 }
             }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: TypedText.changed(text, from: comment.body))
     }
 }

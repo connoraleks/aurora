@@ -418,7 +418,14 @@ struct MeetingFormSheet: View {
                 }
             }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: hasTyped)
+    }
+
+    /// Words typed here that closing would lose (the date and length are quick to set again).
+    private var hasTyped: Bool {
+        TypedText.changed(title, from: meeting?.title ?? "Book club")
+            || TypedText.changed(location, from: meeting?.location ?? "")
+            || TypedText.changed(notes, from: meeting?.notes ?? "")
     }
 
     private func save() {

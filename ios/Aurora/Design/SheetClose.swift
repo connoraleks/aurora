@@ -27,11 +27,14 @@ import SwiftUI
 ///   unsaved profile edits) or a Cancel must undo something.
 /// - `disabled` greys out both buttons. It doesn't block swipe-down; a sheet that must not
 ///   close mid-task still adds `.interactiveDismissDisabled(…)` itself.
+/// - `unsaved` is for sheets you type in: while it is true, the close button and a swipe down
+///   both ask "Discard what you wrote?" first (see `TypedText`). Saving closes as before.
 /// - Sheets without a navigation bar can use `sheetClose` alone: it adds the column button
 ///   and nothing else.
 extension View {
-    func sheetClose(_ title: String = "Close", disabled: Bool = false, action: (() -> Void)? = nil) -> some View {
-        modifier(SheetCloseColumn(title: title, disabled: disabled, action: action))
+    func sheetClose(_ title: String = "Close", disabled: Bool = false, unsaved: Bool? = nil,
+                    action: (() -> Void)? = nil) -> some View {
+        modifier(SheetCloseColumn(title: title, disabled: disabled, unsaved: unsaved, action: action))
     }
 
     /// The bar button for the `sheetClose` around this sheet. Put it on the root view inside
@@ -119,16 +122,27 @@ enum SheetCloseLayout {
 private struct SheetCloseColumn: ViewModifier {
     let title: String
     let disabled: Bool
+    /// nil: this sheet has nothing typed to lose. true: closing asks first.
+    let unsaved: Bool?
     let action: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.iconMetrics) private var metrics
+    @State private var askingToDiscard = false
     @State private var insets = EdgeInsets()
     @State private var height: CGFloat = 0
     @State private var cameraFoot: CGFloat = 0
     /// The sheet's trailing edge in window points (see `SheetCloseLayout.centerFromTrailing`).
     @State private var sheetMaxX: CGFloat?
 
-    private var close: () -> Void { action ?? { dismiss() } }
+    private var closeNow: () -> Void { action ?? { dismiss() } }
+
+    /// What the buttons do: close, or ask first while there is typed text to lose.
+    private var close: () -> Void {
+        if unsaved == true {
+            return { askingToDiscard = true }
+        }
+        return closeNow
+    }
 
     private var showsColumn: Bool {
         SheetCloseLayout.showsColumnButton(insets: insets)
@@ -137,6 +151,7 @@ private struct SheetCloseColumn: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .keepsTypedText(unsaved, asking: $askingToDiscard, discard: closeNow)
             // The space a tab's pages keep for the audiobook bar (`miniPlayer`): no bar in a sheet.
             .contentMargins(.bottom, nil, for: .scrollContent)
             .environment(\.sheetClose, SheetCloseConfiguration(title: title, disabled: disabled, action: close, inColumn: showsColumn))

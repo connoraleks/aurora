@@ -1,7 +1,5 @@
-import type { MouseEvent } from "react";
-
 /** A click that opens the link in a new tab or window: leave it to the browser. */
-export function opensElsewhere(e: MouseEvent): boolean {
+export function opensElsewhere(e: Pick<MouseEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "button">): boolean {
   return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0;
 }
 

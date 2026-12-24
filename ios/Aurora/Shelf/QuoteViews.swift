@@ -316,7 +316,7 @@ struct QuoteEditorSheet: View {
             }
             .task { await loadChapters() }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: TypedText.changed(text, from: draft.body) || TypedText.changed(note, from: draft.note))
         .presentationDetents([.large])
         .tallSheetOnPad()
     }
