@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import {
   parseBuddyRead,
   parseBuddyReads,
@@ -36,7 +37,7 @@ const EMPTY: BookFriendNotes = { received: [], sent: [], waiting: [], buddyReads
  * sent comes from sent_friend_notes(), which says what became of a note only while that
  * friend's reading is the viewer's to see.
  */
-export async function getBookFriendNotes(bookId: string): Promise<BookFriendNotes> {
+export const getBookFriendNotes = cache(async (bookId: string): Promise<BookFriendNotes> => {
   const viewer = await getViewer();
   if (!viewer) return EMPTY;
   const supabase = await createClient();
@@ -56,7 +57,7 @@ export async function getBookFriendNotes(bookId: string): Promise<BookFriendNote
     waiting: waiting(wait.data as unknown[] | null),
     buddyReads: parseBuddyReads(reads.data).filter((r) => r.book.id === bookId),
   };
-}
+});
 
 /** The Friends tab's "From friends": open recommendations, notes waiting, and buddy reads. */
 export interface FriendInbox {

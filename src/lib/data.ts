@@ -328,28 +328,15 @@ function withOwnCover<T extends { cover_url: string | null; book: BookRow }>(ent
 }
 
 /**
- * Overlay each person's own cover art on rows that show what they read (activity, reading
- * now). One extra query; RLS only returns shelves the viewer may see.
+ * A progress log's own shelf row, for the cover art its reader chose. It rides along with
+ * the log in the same query, not in a second one; RLS only returns shelves the viewer may see.
  */
-async function withPeoplesCovers<T extends { user: { id: string } | null; book: { id: string; cover_url: string | null } | null }>(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  rows: T[],
-): Promise<T[]> {
-  const users = [...new Set(rows.flatMap((r) => (r.user ? [r.user.id] : [])))];
-  const books = [...new Set(rows.flatMap((r) => (r.book ? [r.book.id] : [])))];
-  if (!users.length || !books.length) return rows;
-  const { data } = await supabase
-    .from("user_books")
-    .select("user_id, book_id, cover_url")
-    .in("user_id", users)
-    .in("book_id", books)
-    .not("cover_url", "is", null);
-  const own = new Map((data ?? []).map((r) => [`${r.user_id}:${r.book_id}`, r.cover_url as string]));
-  if (!own.size) return rows;
-  return rows.map((r) => {
-    const url = r.user && r.book ? own.get(`${r.user.id}:${r.book.id}`) : undefined;
-    return url && r.book ? { ...r, book: { ...r.book, cover_url: url } } : r;
-  });
+const OWN_COPY_COVER = "copy:user_books!progress_events_user_book_id_fkey(cover_url)";
+type OwnCopyCover = { copy?: { cover_url: string | null } | null };
+
+/** Shows the reader's chosen cover art in place of the book's, and drops the shelf row. */
+function withCopyCover<T extends OwnCopyCover & { book: { cover_url: string | null } | null }>({ copy, ...row }: T): Omit<T, "copy"> {
+  return copy?.cover_url && row.book ? { ...row, book: { ...row.book, cover_url: copy.cover_url } } : row;
 }
 
 export interface ProgressEventRow {
@@ -1156,15 +1143,14 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
   const { data } = await supabase
     .from("progress_events")
     .select(
-      `id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:books(id, title, authors, cover_url), cheers(emoji, from_user)`,
+      `id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:books(id, title, authors, cover_url), ${OWN_COPY_COVER}, cheers(emoji, from_user)`,
     )
     .in("user_id", friendIds)
     .order("created_at", { ascending: false })
     // The reader logs often; read enough raw logs to fill `limit` rows after collapsing.
     .limit(limit * 15);
-  const raw = ((data ?? []) as unknown as FriendActivity[]).map((a) => ({ ...a, percent: Number(a.percent), cheers: a.cheers ?? [] }));
-  const rows = collapseFriendActivity(raw, limit).map(({ latest, gain }) => ({ ...latest, gain }));
-  return withPeoplesCovers(supabase, rows);
+  const raw = ((data ?? []) as unknown as (FriendActivity & OwnCopyCover)[]).map((a) => ({ ...withCopyCover(a), percent: Number(a.percent), cheers: a.cheers ?? [] }));
+  return collapseFriendActivity(raw, limit).map(({ latest, gain }) => ({ ...latest, gain }));
 }
 
 export interface AchievementFeedItem {
@@ -1179,18 +1165,14 @@ export interface AchievementFeedItem {
 }
 
 /** Achievements friends earned lately (never the first-day backfill), with their cheers. */
-export async function getAchievementFeed(userIds: string[], limit = 20): Promise<AchievementFeedItem[]> {
-  if (userIds.length === 0) return [];
+export async function getAchievementFeed(people: PersonSummary[], limit = 20): Promise<AchievementFeedItem[]> {
+  if (people.length === 0) return [];
   const supabase = await createClient();
-  const { data } = await supabase.rpc("achievement_feed", { p_users: userIds, p_days: 14, p_limit: limit });
+  const { data } = await supabase.rpc("achievement_feed", { p_users: people.map((p) => p.id), p_days: 14, p_limit: limit });
   type Row = Omit<AchievementFeedItem, "user"> & { user_id: string };
   const rows = (data ?? []) as Row[];
-  if (rows.length === 0) return [];
-  const { data: people } = await supabase
-    .from("profiles")
-    .select(PERSON)
-    .in("id", [...new Set(rows.map((r) => r.user_id))]);
-  const byId = new Map(((people ?? []) as PersonSummary[]).map((p) => [p.id, p]));
+  // The feed only names the people it was asked about, so their names and photos are already here.
+  const byId = new Map(people.map(({ id, username, display_name, avatar_url }): [string, PersonSummary] => [id, { id, username, display_name, avatar_url }]));
   return rows.flatMap(({ user_id, ...r }) => {
     const user = byId.get(user_id);
     return user ? [{ ...r, id: Number(r.id), user, cheers: r.cheers ?? [] }] : [];
@@ -1225,17 +1207,26 @@ export async function getReadingNow(userIds?: string[]): Promise<ReadingNowRow[]
   if (!viewer || userIds?.length === 0) return [];
   const supabase = await createClient();
   const since = new Date(Date.now() - PRESENCE_LOG_FRESH_SECONDS * 1000).toISOString();
+  // Presence has no shelf row of its own to follow, so each reader's chosen covers come along
+  // through their profile (RLS only returns shelves the viewer may see).
   let query = supabase
     .from("reading_presence")
-    .select(`started_at, updated_at, via, user:profiles(${PERSON}), book:books(id, title, authors, cover_url)`)
+    .select(`started_at, updated_at, via, user:profiles(${PERSON}, covers:user_books(book_id, cover_url)), book:books(id, title, authors, cover_url)`)
+    .not("user.covers.cover_url", "is", null)
     .neq("user_id", viewer.id)
     .gte("updated_at", since)
     .order("started_at", { ascending: false })
     .limit(30);
   if (userIds) query = query.in("user_id", userIds);
   const { data } = await query;
-  const rows = ((data ?? []) as unknown as ReadingNowRow[]).filter((r) => r.user && r.book && isReadingNow(r.updated_at, new Date(), r.via));
-  return withPeoplesCovers(supabase, rows);
+  type Row = Omit<ReadingNowRow, "user"> & { user: (PersonSummary & { covers?: { book_id: string; cover_url: string }[] }) | null };
+  return ((data ?? []) as unknown as Row[])
+    .filter((r) => r.user && r.book && isReadingNow(r.updated_at, new Date(), r.via))
+    .map(({ user, book, ...r }) => {
+      const { covers, ...person } = user!;
+      const own = covers?.find((c) => c.book_id === book.id)?.cover_url;
+      return { ...r, user: person, book: own ? { ...book, cover_url: own } : book };
+    });
 }
 
 /**
@@ -1268,7 +1259,7 @@ export interface CheerReceived {
   achievement: { id: number; key: string; level: number } | null;
 }
 
-const CHEER_RECEIVED = `id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(id, percent, book:books(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)`;
+const CHEER_RECEIVED = `id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(id, percent, book:books(id, title, authors, cover_url), ${OWN_COPY_COVER}), achievement:user_achievements(id, key, level)`;
 
 /** Cheers other people gave your progress lately, newest first: Home's line, until you clear it. */
 export async function getCheersForMe(days = 14, limit = 12): Promise<CheerReceived[]> {
@@ -1304,13 +1295,11 @@ async function cheersReceived(userId: string, days: number, limit: number): Prom
     .gte("created_at", since)
     .order("created_at", { ascending: false })
     .limit(limit);
-  const cheers = ((data ?? []) as unknown as CheerReceived[]).filter((c) => c.from && isCheer(c.emoji));
+  type Row = Omit<CheerReceived, "event"> & { event: (NonNullable<CheerReceived["event"]> & OwnCopyCover) | null };
   // They cheered your reading, so the book shows your own cover art, like the rest of the page.
-  const own = await withPeoplesCovers(
-    supabase,
-    cheers.map((c) => ({ user: { id: userId }, book: c.event?.book ?? null })),
-  );
-  return cheers.map((c, i) => (c.event && own[i].book ? { ...c, event: { ...c.event, book: own[i].book } } : c));
+  return ((data ?? []) as unknown as Row[])
+    .filter((c) => c.from && isCheer(c.emoji))
+    .map((c) => ({ ...c, event: c.event && withCopyCover(c.event) }));
 }
 
 /** Takes the cheers line off Home (on every device) and marks your cheer notifications read. */
@@ -1357,7 +1346,14 @@ export interface ReaderSummary {
   days_this_week: number;
 }
 
-export async function getPerson(username: string): Promise<PersonPage | null> {
+type PersonRow = PersonSummary & { bio: string | null; favorite_genres: string[]; bookplate?: unknown };
+
+/**
+ * Who a username belongs to, read once per request. Their page asks this first, so that
+ * everything keyed by their id (getPerson's own reads, their theme, guestbook and quotes)
+ * can go to the database side by side in one more round.
+ */
+export const findPerson = cache(async (username: string): Promise<PersonRow | null> => {
   const viewer = await getViewer();
   if (!viewer) return null;
   const supabase = await createClient();
@@ -1365,8 +1361,13 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
   let found = await find(`${PERSON}, bio, favorite_genres, bookplate`);
   // Before the bookplate migration is live: the profile as it was.
   if (found.error?.code === NO_SUCH_COLUMN) found = await find(`${PERSON}, bio, favorite_genres`);
-  const person = found.data as unknown as (PersonSummary & { bio: string | null; favorite_genres: string[]; bookplate?: unknown }) | null;
-  if (!person) return null;
+  return found.data as unknown as PersonRow | null;
+});
+
+export async function getPerson(username: string): Promise<PersonPage | null> {
+  const [viewer, person] = await Promise.all([getViewer(), findPerson(username)]);
+  if (!viewer || !person) return null;
+  const supabase = await createClient();
 
   const year = new Date().getUTCFullYear();
   const timeZone = await getViewerTimeZone();
