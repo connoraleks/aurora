@@ -92,6 +92,8 @@ struct PersonView: View {
                         .padding(.bottom, 32)
                         .frame(maxWidth: 900)
                         .frame(maxWidth: .infinity)
+                        // On the You tab, where this is the first screen.
+                        .toTopOnTabTap()
                 } else if loaded {
                     ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username.").foregroundStyle(Theme.secondaryText))
                         .padding(.top, 60)

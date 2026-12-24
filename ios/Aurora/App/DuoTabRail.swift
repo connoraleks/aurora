@@ -111,7 +111,7 @@ struct DuoTabRail: View {
     /// The column's width and the height the rail may take.
     let width: CGFloat
     let height: CGFloat
-    /// A tap on the tab that's already showing (back to its first screen).
+    /// A tap on the tab that's already showing (see TabReselect).
     var onReselect: (MainTabView.Tab) -> Void = { _ in }
     /// The slim rail's size, made smaller when the column's toolbar needs the room.
     var fit = DuoTabRailLayout.Fit.slim
@@ -252,34 +252,6 @@ struct RailGlass: ViewModifier {
             content
                 .background(.ultraThinMaterial, in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.line))
-        }
-    }
-}
-
-/// Taps on the tab that's already showing, when our own rail draws the tabs (the system
-/// tab bar does this by itself): each section clears its navigation path when its count
-/// changes.
-@Observable final class TabReselect {
-    private(set) var counts: [MainTabView.Tab: Int] = [:]
-    func reselect(_ tab: MainTabView.Tab) { counts[tab, default: 0] += 1 }
-    func count(_ tab: MainTabView.Tab) -> Int { counts[tab] ?? 0 }
-}
-
-extension View {
-    /// Back to the section's first screen when its tab is tapped again on the rail.
-    func popsToRoot(on tab: MainTabView.Tab, path: Binding<NavigationPath>) -> some View {
-        modifier(PopToRoot(tab: tab, path: path))
-    }
-}
-
-private struct PopToRoot: ViewModifier {
-    let tab: MainTabView.Tab
-    @Binding var path: NavigationPath
-    @Environment(TabReselect.self) private var reselect: TabReselect?
-
-    func body(content: Content) -> some View {
-        content.onChange(of: reselect?.count(tab) ?? 0) { _, _ in
-            if !path.isEmpty { path = NavigationPath() }
         }
     }
 }

@@ -72,7 +72,7 @@ struct MarkNoteSheet: View {
             }
             .onAppear { focused = true }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: TypedText.changed(text, from: note ?? ""))
         .presentationDetents([.medium, .large])
     }
 

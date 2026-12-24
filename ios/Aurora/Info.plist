@@ -166,6 +166,41 @@
 		<string>LibreBaskerville-Bold.ttf</string>
 		<string>Fredoka-SemiBold.ttf</string>
 	</array>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.connoraleks.aurora.log-progress</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Log Progress</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>plus.circle</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.connoraleks.aurora.continue-reading</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Continue Reading</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>book</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.connoraleks.aurora.search</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Search</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>magnifyingglass</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.connoraleks.aurora.start-timer</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Start Timer</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>timer</string>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

@@ -129,9 +129,13 @@ struct HomeView: View {
                     }
                 } else {
                     openLinkedBook()
+                    runQuickAction()
                 }
             }
-            .onChange(of: shelf.version) { openLinkedBook() }
+            .onChange(of: shelf.version) {
+                openLinkedBook()
+                runQuickAction()
+            }
             // Reading the cheer notification (New for you, the list, Clear all) clears the cheers
             // line too, as it does on the server.
             .onChange(of: notifications.unreadItems.contains { $0.kind == "cheer" }) { had, has in
@@ -355,6 +359,7 @@ struct HomeView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 32)
+                .toTopOnTabTap()
         }
         .environment(\.creaseSides, creaseOn)
     }
@@ -391,6 +396,7 @@ struct HomeView: View {
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 32)
+        .toTopOnTabTap()
     }
     }
 
@@ -895,6 +901,33 @@ struct HomeView: View {
             openBook = local
         } else {
             path = NavigationPath([entry])
+        }
+    }
+
+    /// A shortcut from the app's icon, once the shelf has loaded: the log form, the book itself
+    /// or the reading timer for the book you're reading now. With nothing being read, Home's
+    /// own "Add a book" is what shows.
+    private func runQuickAction() {
+        guard let action = links.pending, HomeQuickAction.handles(action), shelf.loadedAt != nil else { return }
+        links.pending = nil
+        guard let current = shelf.reading.first else { return }
+        path = NavigationPath()
+        switch action {
+        case .logProgress:
+            logging = current
+        case .continueReading:
+            links.pending = .book(current.bookId)
+            openLinkedBook()
+        case .startTimer:
+            Task {
+                // Ask the account first (the app may have only just opened): a timer already
+                // running, here or on the website, stays as it is, and its bar is on screen.
+                let timer = ReadingTimerStore.shared
+                await timer.refresh()
+                if timer.timer == nil { await timer.start(current) }
+            }
+        default:
+            break
         }
     }
 

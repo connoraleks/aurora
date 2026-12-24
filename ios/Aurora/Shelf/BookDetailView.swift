@@ -1344,7 +1344,7 @@ struct ReviewSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(isSaving) }
             }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: TypedText.changed(review, from: entry.review ?? ""))
     }
 
     private var hasSaved: Bool {

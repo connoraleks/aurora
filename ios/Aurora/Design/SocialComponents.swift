@@ -306,7 +306,7 @@ struct ReportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
         }
-        .sheetClose(sent ? "Done" : "Cancel")
+        .sheetClose(sent ? "Done" : "Cancel", unsaved: !sent && TypedText.changed(details))
         .presentationDetents([.large])
     }
 

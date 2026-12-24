@@ -223,6 +223,7 @@ struct ShelfView: View {
                     .padding(.bottom, 32)
                     .frame(maxWidth: 900)
                     .frame(maxWidth: .infinity)
+                    .toTopOnTabTap()
                 }
                 .scrollContentBackground(.hidden)
                 .scrollDismissesKeyboard(.interactively)
