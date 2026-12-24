@@ -185,7 +185,7 @@ struct ReadAlongSheet: View {
             .themedForm()
             .navigationTitle("Read along")
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
         }
         .sheetClose("Done")
         // Half height hides the start button on the folded Duo and the smallest iPhones.
