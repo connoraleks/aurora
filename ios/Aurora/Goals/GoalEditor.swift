@@ -7,7 +7,6 @@ struct GoalEditor: View {
     let years: [GoalYear]
     var onSaved: () async -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var year: Int
     /// Each year's number is kept while you look at the other.
     @State private var drafts: [Int: GoalDraft]
@@ -57,22 +56,7 @@ struct GoalEditor: View {
                         }
                     }
                     .pickerStyle(.segmented)
-                    Stepper(value: target, in: 1 ... unit.max, step: unit.step) {
-                        // At the largest text sizes the number goes under its words, which keeps them whole.
-                        let stacks = typeSize.isAccessibilitySize
-                        let row = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
-                        row {
-                            Text("\(unit.label) in \(String(year))")
-                            if !stacks { Spacer() }
-                            SwiftUI.TextField("Goal", value: target, format: .number.grouping(.never))
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(stacks ? .leading : .trailing)
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.inkMuted)
-                                .frame(minWidth: 44, maxWidth: stacks ? .infinity : 96)
-                                .accessibilityLabel("\(unit.label) in \(String(year))")
-                        }
-                    }
+                    NumberStepper(title: "\(unit.label) in \(String(year))", value: target, range: 1 ... unit.max, step: unit.step)
                 } footer: {
                     Text(shown?.startsLater == true ? "Starts January 1. About \(perMonth) a month." : "\(unit.hint) About \(perMonth) a month.")
                 }

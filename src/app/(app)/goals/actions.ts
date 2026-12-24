@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { targetProblem } from "@/domain/pace-goal";
 import { validateShelfName } from "@/domain/bookcase";
 import { getMyCollections } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -76,6 +77,42 @@ export async function removeShelfGoalAction(shelfId: string): Promise<FinishStat
   if (!viewer) return { error: "Sign in again to change your goals." };
   const supabase = await createClient();
   const { error } = await supabase.from("shelf_goals").delete().eq("collection_id", z.uuid().parse(shelfId));
+  if (error) return { error: "Couldn't remove the goal. Try again." };
+  revalidatePath("/goals");
+  return { ok: true };
+}
+
+const paceSchema = z.object({
+  unit: z.enum(["pages", "minutes"]),
+  /** What an average day is now: where the goal starts. */
+  from: z.number().int().min(0),
+  target: z.number(),
+  endsOn: z.iso.date("Pick a day."),
+});
+
+/** Set or change the goal to read a little more a day. One at a time. */
+export async function savePaceGoalAction(input: z.infer<typeof paceSchema>): Promise<FinishState> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in again to set a goal." };
+  const parsed = paceSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.path[0] === "endsOn" ? "Pick a day." : "Pick a number." };
+  const { unit, from, target, endsOn } = parsed.data;
+  const problem = targetProblem(target, from, unit);
+  if (problem) return { error: problem };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("pace_goals")
+    .upsert({ user_id: viewer.id, unit, from_amount: from, target, ends_on: endsOn }, { onConflict: "user_id" });
+  if (error) return { error: "Couldn't save the goal. Try again." };
+  revalidatePath("/goals");
+  return { ok: true };
+}
+
+export async function removePaceGoalAction(): Promise<FinishState> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in again to change your goals." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("pace_goals").delete().eq("user_id", viewer.id);
   if (error) return { error: "Couldn't remove the goal. Try again." };
   revalidatePath("/goals");
   return { ok: true };
