@@ -85,7 +85,7 @@ struct ReaderSettingsSheet: View {
             .themedForm()
             .navigationTitle("Reading")
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
         }
         .sheetClose("Done")
         .presentationDetents([.medium, .large])

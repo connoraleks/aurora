@@ -33,7 +33,7 @@ struct ComicContentsSheet: View {
                 .padding(.bottom, 8)
                 .themedBar()
             }
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
         }
         .sheetClose("Done") { isPresented = false }
         .presentationDetents([.medium, .large])

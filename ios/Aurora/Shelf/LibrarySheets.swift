@@ -264,7 +264,7 @@ struct LibraryOptionsSheet: View {
             .themedSheet()
             .navigationTitle(filter == nil ? "View" : "Filter and view")
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
             .toolbar {
                 // In the bar, so it can come and go without moving the rows.
                 if let filter, filter.narrowed {

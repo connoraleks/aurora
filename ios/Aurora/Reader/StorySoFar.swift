@@ -826,7 +826,7 @@ struct StorySoFarSheet: View {
             .navigationTitle("The Story So Far")
             .usageScreen("Story so far")
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
             .task {
                 guard !loaded else { return }
                 if let src = await source() { worker.refresh(src, eager: true) }

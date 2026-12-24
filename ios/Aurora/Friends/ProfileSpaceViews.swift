@@ -524,8 +524,9 @@ struct CustomizePageSheet: View {
             }
         }
         .errorAlert($error)
-        // A back arrow, like the one on each step's page, not a Cancel somewhere else.
-        .sheetClose("Back", look: .back, disabled: saving, unsaved: loaded && settings != original, question: .changes(save: save))
+        // The sheet's ✕, like every other sheet's; each step's page goes back with iOS's arrow.
+        // Leaving with changes asks whether to save them.
+        .sheetClose("Close", disabled: saving, unsaved: loaded && settings != original, question: .changes(save: save))
         .wearsMode(shownMode)
         .usageScreen("Customize page")
     }
