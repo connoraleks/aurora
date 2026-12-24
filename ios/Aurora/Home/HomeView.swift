@@ -92,6 +92,7 @@ struct HomeView: View {
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
                 case .stats: StatsView(api: api)
+                case .goals: GoalsView(api: api)
                 case .notifications: NotificationsView(open: openNotification)
                 case .audibleSetup: AudibleAutoLogView()
                 }
@@ -111,9 +112,9 @@ struct HomeView: View {
             }
             // A widget tap (aurora://book/<id>) lands here, possibly before the shelf has loaded.
             .onChange(of: links.pending, initial: true) {
-                if links.pending == .stats {
-                    // A Stats widget tap (aurora://stats): stats is a page on Home now.
-                    path = NavigationPath([HomeRoute.stats])
+                if links.pending == .stats || links.pending == .goals {
+                    // A widget tap (aurora://stats, aurora://goals): both are pages on Home.
+                    path = NavigationPath([links.pending == .goals ? HomeRoute.goals : .stats])
                     links.pending = nil
                 } else if case .notification(let href) = links.pending {
                     links.pending = nil
@@ -1368,7 +1369,7 @@ struct ShelfRow: View {
 }
 
 /// Pages Home pushes onto its own stack.
-enum HomeRoute: String, Hashable, Codable { case stats, notifications, audibleSetup }
+enum HomeRoute: String, Hashable, Codable { case stats, goals, notifications, audibleSetup }
 
 /// When Home lays its cards out in two columns. The same 600 the website uses, which an
 /// unfolded iPhone Duo (669pt upright, 951pt sideways) clears and a folded one (466pt) doesn't.
@@ -1390,8 +1391,8 @@ enum HomeLayout {
     static let clubCards = 3
 }
 
-/// This week's bars plus the yearly goal, like the website's Home card. On Home the card
-/// opens the full stats page, and "Almost there" sits at its foot as a second link (to
+/// This week's bars plus the yearly goal, like the website's Home card. On Home the bars
+/// open the full stats page and the goal opens Goals, and "Almost there" sits at its foot as a second link (to
 /// your achievements), as on the website.
 struct ThisWeekCard: View {
     let stats: ReadingStats
@@ -1409,6 +1410,7 @@ struct ThisWeekCard: View {
             } else {
                 week
             }
+            goal
             if let almost, almost.next != nil, let username {
                 if fillsHeight { Spacer(minLength: 0) }
                 Divider().overlay(Theme.line)
@@ -1430,20 +1432,26 @@ struct ThisWeekCard: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             if showsLink {
-                HStack(spacing: 4) {
-                    Text("See all stats")
-                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.accent)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                MoreLabel("See all stats")
             }
             Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.footnote).foregroundStyle(Theme.inkMuted)
             WeekBars(days: stats.lastSevenDays, today: stats.today)
-            if let goal = stats.currentGoal {
-                Divider().overlay(Theme.line)
-                GoalSummary(goal: goal, year: stats.year.year)
-            }
+        }
+    }
+
+    /// The year's goal, or a way to set one. On Home it opens Goals.
+    @ViewBuilder private var goal: some View {
+        let words = VStack(alignment: .leading, spacing: 12) {
+            if let goal = stats.currentGoal { GoalSummary(goal: goal, year: stats.year.year) }
+            if showsLink { MoreLabel(stats.currentGoal == nil && stats.upcomingGoal?.choice == nil ? "Set a goal" : "See your goals") }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if showsLink {
+            Divider().overlay(Theme.line)
+            NavigationLink(value: HomeRoute.goals) { words.contentShape(Rectangle()) }.buttonStyle(.plain)
+        } else if stats.currentGoal != nil {
+            Divider().overlay(Theme.line)
+            words
         }
     }
 }

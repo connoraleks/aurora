@@ -108,6 +108,11 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                     </GoalRing>
                     <p className="text-sm text-ink">
                       {goalCount(page.goal)} toward {isMe ? "your" : "their"} {page.goal.year} goal
+                      {isMe && (
+                        <Link href="/goals" className="tap-target mt-1 block w-fit font-medium underline-offset-2 hover:underline">
+                          See your goals
+                        </Link>
+                      )}
                     </p>
                   </div>
                 )}

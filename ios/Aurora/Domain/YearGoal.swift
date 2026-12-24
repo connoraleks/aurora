@@ -115,12 +115,6 @@ extension [GoalYear] {
     /// The one to show first: this year's goal, or next year's when it can be set and this year
     /// has none. Mirrors `goalYearFirst` in src/domain/stats.ts.
     var firstShown: GoalYear? { first { $0.goal != nil } ?? last }
-
-    /// "30 books", or "30 books in 2026" while two years can be set. "Not set" with no goal.
-    var summary: String {
-        guard let shown = firstShown, let goal = shown.goal else { return "Not set" }
-        return count > 1 ? "\(goal.text) in \(String(shown.year))" : goal.text
-    }
 }
 
 /// What the goal editor holds for one year before it is saved.

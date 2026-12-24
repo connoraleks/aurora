@@ -72,6 +72,7 @@ struct WhatsNewItem: Decodable, Hashable {
         case "friends": .friends
         case "league": .league
         case "stats": .stats
+        case "goals": .goals
         default: nil
         }
     }

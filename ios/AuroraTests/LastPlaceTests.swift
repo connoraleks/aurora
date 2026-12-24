@@ -60,7 +60,7 @@ final class LastPlaceTests: XCTestCase {
             SeriesStackRoute(key: "earthsea"),
             PhoneBooksRoute(),
             NotificationsRoute(),
-            HomeRoute.stats, HomeRoute.notifications, HomeRoute.audibleSetup,
+            HomeRoute.stats, HomeRoute.goals, HomeRoute.notifications, HomeRoute.audibleSetup,
             SearchPlace.settings, SearchPlace.stats,
             ClubRoute.club(clubId), ClubRoute.invite(clubId),
             ClubRoute.discussion(clubId: clubId, clubBookId: otherId),

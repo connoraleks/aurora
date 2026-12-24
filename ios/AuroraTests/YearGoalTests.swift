@@ -56,12 +56,6 @@ final class YearGoalTests: XCTestCase {
         XCTAssertEqual(december(books, nil).firstShown?.year, 2026)
         XCTAssertEqual(december(nil, pages).firstShown?.year, 2027)
         XCTAssertEqual(december(nil, nil).firstShown?.year, 2027)
-
-        XCTAssertEqual(december(books, pages).summary, "30 books in 2026")
-        XCTAssertEqual(december(nil, pages).summary, "5,000 pages in 2027")
-        XCTAssertEqual(december(nil, nil).summary, "Not set")
-        XCTAssertEqual([GoalYear(year: 2027, goal: books)].summary, "30 books")
-        XCTAssertEqual([GoalYear(year: 2027)].summary, "Not set")
     }
 
     func testAGoalDraftKnowsWhatChanged() {

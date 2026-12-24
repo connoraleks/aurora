@@ -39,8 +39,6 @@ struct SettingsView: View {
     @State private var profile: EditableProfile?
     @State private var savedProfile: EditableProfile?
     @State private var settings = AccountSettings.defaults
-    /// This year's goal, and in December next year's too: it can be set ahead.
-    @State private var goals = Self.goalYears
     /// The weekly friend league is opt in; nil until it has loaded.
     @State private var leagueJoined: Bool?
     @State private var loadError: String?
@@ -49,7 +47,6 @@ struct SettingsView: View {
     @State private var isSavingProfile = false
     @State private var photoItem: PhotosPickerItem?
     @State private var isUploadingPhoto = false
-    @State private var editingGoals = false
     @State private var exportURL: URL?
     @State private var isExporting = false
     @State private var goodreadsURL: URL?
@@ -115,11 +112,6 @@ struct SettingsView: View {
             .onChange(of: links.pending) { _, route in if route != nil { dismiss() } }
             .onChange(of: photoItem) { _, item in if let item { upload(item) } }
             .onChange(of: profile) { _, _ in scheduleProfileSave() }
-            .sheet(isPresented: $editingGoals) {
-                GoalEditor(api: api, years: goals) {
-                    if let saved = try? await loadGoals() { goals = saved }
-                }
-            }
             .sheet(isPresented: $showsPassword) { SetPasswordView() }
             .sheet(isPresented: $customizingTheme) {
                 CustomizePageSheet(api: api, onSaved: { saved in
@@ -246,12 +238,6 @@ struct SettingsView: View {
                     set: { setProfanityFilter($0) }
                 ))
             }
-            Button {
-                editingGoals = true
-            } label: {
-                LabeledContent("Reading goal", value: goals.summary)
-            }
-            .foregroundStyle(Theme.ink)
             Toggle("Sync highlights and bookmarks", isOn: $syncMarks)
                 .onChange(of: syncMarks) { _, on in
                     // Back on: catch up at once with what changed while it was off.
@@ -564,34 +550,11 @@ struct SettingsView: View {
 
     // MARK: Actions
 
-    /// The years whose goal can be set today, before their goals have loaded.
-    private static var goalYears: [GoalYear] {
-        let today = Date()
-        let ahead = UpcomingGoal.year(on: FinishDateSheet.localDay.string(from: today))
-        return [GoalYear(year: Calendar.current.component(.year, from: today))] + (ahead.map { [GoalYear(year: $0, startsLater: true)] } ?? [])
-    }
-
-    private func loadGoals() async throws -> [GoalYear] {
-        let years = Self.goalYears
-        let api = api
-        return try await withThrowingTaskGroup(of: GoalYear.self) { group in
-            for year in years {
-                group.addTask {
-                    var loaded = year
-                    loaded.goal = try await api.yearlyGoal(year: year.year)
-                    return loaded
-                }
-            }
-            return try await group.reduce(into: []) { $0.append($1) }.sorted { $0.year < $1.year }
-        }
-    }
-
     private func load() async {
         do {
             async let p = api.editableProfile()
             async let s = api.accountSettings()
-            async let g = loadGoals()
-            let (loadedProfile, loadedSettings, loadedGoals) = try await (p, s, g)
+            let (loadedProfile, loadedSettings) = try await (p, s)
             profile = loadedProfile
             savedProfile = loadedProfile
             if let loadedSettings {
@@ -602,7 +565,6 @@ struct SettingsView: View {
                 settings.look = AppearancePrefs.deviceLook
                 settings.iconSize = UserDefaults.standard.string(forKey: IconSize.storageKey) ?? IconSize.standard.rawValue
             }
-            goals = loadedGoals
             leagueJoined = try? await api.leagueJoined()
         } catch {
             loadError = "Couldn't load your settings. Close this and try again."

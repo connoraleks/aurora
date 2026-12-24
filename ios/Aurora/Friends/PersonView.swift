@@ -463,13 +463,7 @@ struct PersonView: View {
                     NavigationLink {
                         StatsView(api: api)
                     } label: {
-                        HStack(spacing: 4) {
-                            Text("See all stats")
-                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.pageAccent)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                        MoreLabel("See all stats", color: .pageAccent)
                     }
                 }
             }
@@ -478,23 +472,17 @@ struct PersonView: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                     : AnyLayout(HStackLayout(spacing: 14))
                 goalRow {
-                    ZStack {
-                        Circle().strokeBorder(Theme.surfaceSunken, lineWidth: 6)
-                        Circle()
-                            .inset(by: 3)
-                            .trim(from: 0, to: goal.fraction)
-                            .stroke(space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                        // A count of books fits the ring; pages and hours show how far along they are.
-                        Text(goal.ringText).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .padding(.horizontal, 8)
+                    // A count of books fits the ring; pages and hours show how far along they are.
+                    GoalRing(fraction: goal.fraction, text: goal.ringText, size: 52, font: .subheadline,
+                             style: space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(goal.countText) toward \(page.isMe ? "your" : "their") \(String(goal.year)) goal")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink)
+                        if page.isMe {
+                            NavigationLink { GoalsView(api: api) } label: { MoreLabel("See your goals", color: .pageAccent) }
+                        }
                     }
-                    .frame(width: 52, height: 52)
-                    Text("\(goal.countText) toward \(page.isMe ? "your" : "their") \(String(goal.year)) goal")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.ink)
                 }
             }
             if let s = page.summary {

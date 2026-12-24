@@ -26,13 +26,19 @@ export function DailyGoalForm({
   weekDays,
   unit: savedUnit = "pages",
   minutes: savedMinutes = 30,
+  onDone,
 }: {
   current: number;
   weekDays: number;
   unit?: DailyGoalUnit;
   minutes?: number;
+  onDone?: () => void;
 }) {
-  const [state, action, pending] = useActionState<GoalState, FormData>(setDailyGoalAction, {});
+  const [state, action, pending] = useActionState<GoalState, FormData>(async (prev, form) => {
+    const next = await setDailyGoalAction(prev, form);
+    if (next.ok) onDone?.();
+    return next;
+  }, {});
   const [unit, setUnit] = useState<DailyGoalUnit>(savedUnit);
   const [pages, setPages] = useState(String(current));
   const [minutes, setMinutes] = useState(String(savedMinutes));

@@ -1,19 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PasswordForm } from "@/components/password-form";
-import { GoalForm } from "@/components/reading-goal";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPassword } from "@/domain/auth";
 import { notifyPrefs } from "@/domain/notifications";
 import { APP_STORE_URL, DATA_CREDITS, SUPPORT_EMAIL } from "@/domain/site";
-import { upcomingGoalYear } from "@/domain/stats";
 import { countOperatorOpenReports, getMyProfile, getMySettings, isOperator } from "@/lib/data";
 import { getLeagueJoined } from "@/lib/competition";
 import { loadFinishMoment } from "@/lib/finish-moment";
 import { getNotifySettings } from "@/lib/notifications";
-import { loadYearGoal } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getMyAppTheme } from "@/lib/profile-space";
 import { usageStatsAppId } from "@/lib/usage-stats";
@@ -52,13 +49,8 @@ export default async function SettingsPage() {
   ]);
   if (!profile || !viewer) return null;
 
-  const year = new Date().getFullYear();
   const supabase = await createClient();
-  // In December next year's goal can be set ahead.
-  const nextYear = upcomingGoalYear(new Date().toISOString().slice(0, 10));
-  const [{ data: goal }, nextGoal, { data: auth }, finishMoment] = await Promise.all([
-    loadYearGoal(supabase, viewer.id, year, "UTC", () => 0).then((data) => ({ data })),
-    nextYear ? loadYearGoal(supabase, viewer.id, nextYear, "UTC", () => 0) : null,
+  const [{ data: auth }, finishMoment] = await Promise.all([
     // Fresh from the auth server: the token's copy of the metadata lags a password change.
     supabase.auth.getUser(),
     loadFinishMoment(supabase, viewer.id),
@@ -97,14 +89,6 @@ export default async function SettingsPage() {
         </CardHeader>
         <CardBody className="flex flex-col gap-6">
           <ReadingSettings initial={settings} filterProfanity={profile.filter_profanity} />
-          <div className="flex flex-col gap-2 border-t border-line pt-5">
-            <h3 className="text-sm font-medium text-ink">Reading goal</h3>
-            <GoalForm
-              year={year}
-              current={goal ? { unit: goal.unit, target: goal.target } : null}
-              upcoming={nextYear ? { year: nextYear, goal: nextGoal && { unit: nextGoal.unit, target: nextGoal.target } } : null}
-            />
-          </div>
           <div className="flex flex-col gap-1 border-t border-line pt-5">
             <h3 className="text-sm font-medium text-ink">Log Audible from a screenshot</h3>
             <p className="text-sm text-ink-muted">

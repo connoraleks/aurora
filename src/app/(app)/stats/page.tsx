@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ActivityHeatmap, MonthBars, StatTile, WeekBars, describeAmount, streakText } from "@/components/stats";
-import { ReadingGoal } from "@/components/reading-goal";
 import { DailyRings } from "@/components/daily-rings";
-import { DailyGoalForm } from "@/components/daily-goal-form";
 import { SharePictureButton } from "@/components/share-picture";
 import { MonthWrapPicker } from "@/components/month-wrap-picker";
 import { StreakFixer } from "@/components/streak-fixer";
@@ -32,27 +31,22 @@ export default async function StatsPage() {
     loadMonthWraps(supabase, viewer.id, timeZone).catch(() => []),
   ]);
   const { year, streaks } = stats;
-  // In December with no goal this year, the card is about next year's.
-  const goalYear = !stats.yearGoal && stats.upcomingGoal ? stats.upcomingGoal.year : year.year;
 
   if (!stats.hasActivity && stats.allTime.booksFinished === 0) {
     return (
       <>
         <PageHeader back={{ href: "/home", label: "Home" }} title="Your reading" />
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>{goalYear} reading goal</CardTitle>
-          </CardHeader>
-          <CardBody>
-            <ReadingGoal year={year.year} pace={stats.yearGoal} upcoming={stats.upcomingGoal} />
-          </CardBody>
-        </Card>
         <EmptyState
           title="No reading logged yet"
           action={
-            <ButtonLink href="/shelf" size="sm">
-              Go to your library
-            </ButtonLink>
+            <div className="flex flex-wrap justify-center gap-2">
+              <ButtonLink href="/shelf" size="sm">
+                Go to your library
+              </ButtonLink>
+              <ButtonLink href="/goals" size="sm" variant="secondary">
+                Set a goal
+              </ButtonLink>
+            </div>
           }
         >
           Every time you log a page, percent or audiobook time, it shows up here as streaks, a year heatmap and totals.
@@ -80,10 +74,12 @@ export default async function StatsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Daily rings</CardTitle>
+            <Link href="/goals" className="tap-target text-sm text-ink-muted hover:text-ink">
+              Goals →
+            </Link>
           </CardHeader>
-          <CardBody className="flex flex-col gap-4">
+          <CardBody>
             <DailyRings rings={stats.rings} />
-            <DailyGoalForm current={stats.dailyGoal} weekDays={stats.weekDaysGoal} unit={stats.dailyGoalUnit} minutes={stats.dailyGoalMinutes} />
           </CardBody>
         </Card>
 
@@ -160,15 +156,6 @@ export default async function StatsPage() {
             </CardBody>
           </Card>
         )}
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{goalYear} reading goal</CardTitle>
-          </CardHeader>
-          <CardBody>
-            <ReadingGoal year={year.year} pace={stats.yearGoal} upcoming={stats.upcomingGoal} />
-          </CardBody>
-        </Card>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Card>

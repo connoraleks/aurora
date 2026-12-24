@@ -200,7 +200,14 @@ export function ReadingGoal({
     return (
       <div className="flex flex-col gap-3">
         {ahead && <p className="text-sm text-ink-muted">Your {editing} goal starts January 1.</p>}
-        <GoalForm key={editing} year={editing} current={ahead ? next : own} onDone={() => setEditing(null)} />
+        <GoalForm
+          key={editing}
+          year={editing}
+          current={ahead ? next : own}
+          // This year's form can switch to next year's in December; next year's own link opens that year alone.
+          upcoming={ahead ? null : upcoming}
+          onDone={() => setEditing(null)}
+        />
         <button type="button" onClick={() => setEditing(null)} className={quietLink}>
           Cancel
         </button>

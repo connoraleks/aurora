@@ -70,6 +70,7 @@ export const SCREENS = [
   "Discover",
   "Import",
   "Stats",
+  "Goals",
   "Clubs",
   "Club",
   "Club discussion",
@@ -349,6 +350,8 @@ export function screenName(pathname: string): ScreenName {
       return "Customize page";
     case "stats":
       return "Stats";
+    case "goals":
+      return "Goals";
     case "search":
       return "Search";
     case "authors":

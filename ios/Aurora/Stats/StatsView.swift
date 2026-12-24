@@ -4,8 +4,6 @@ struct StatsView: View {
     let api: AuroraAPI
     @Environment(ShelfModel.self) private var shelf
     @Environment(SessionLog.self) private var sessions
-    /// The year whose goal is being set, while the editor is open.
-    @State private var goalEditorYear: GoalYear?
     @State private var picture: ShareCard.Request?
     @State private var showsMonthWrap = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -42,13 +40,10 @@ struct StatsView: View {
         .task { await shelf.load() }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .sheet(isPresented: $showsMonthWrap) { MonthWrapSheet(api: api) }
-        .sheet(item: $goalEditorYear) { editing in
-            GoalEditor(api: api, years: [editing]) { await shelf.refreshEverything() }
-        }
     }
 
-    /// One column when flat. Half open like a book: today, this week and the goal on the
-    /// left; the year, every day and the rest on the right.
+    /// One column when flat. Half open like a book: today and this week on the left;
+    /// the year, every day and the rest on the right.
     private func content(_ stats: ReadingStats) -> some View {
         PageColumns(flat: .stacked(spacing: 20)) {
             VStack(alignment: .leading, spacing: 20) { summary(stats) }
@@ -64,7 +59,7 @@ struct StatsView: View {
         Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.subheadline).foregroundStyle(Theme.inkMuted)
 
         if let rings = stats.rings, !rings.isEmpty {
-            DailyRingsPanel(api: api, rings: rings, dailyGoal: stats.dailyGoal ?? 20, dailyGoalUnit: stats.dailyGoalUnit, dailyGoalMinutes: stats.dailyGoalMinutes, weekDaysGoal: stats.weekDaysGoal) { await shelf.refreshEverything() }
+            DailyRingsPanel(api: api, rings: rings)
         }
 
         NavigationLink {
@@ -99,54 +94,6 @@ struct StatsView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Last 7 days").font(Theme.display(20)).foregroundStyle(Theme.ink)
             WeekBars(days: stats.lastSevenDays, today: stats.today)
-        }
-        .glassPanel()
-
-        VStack(alignment: .leading, spacing: 14) {
-            // In December with no goal this year, the card is about next year's.
-            let upcoming = stats.upcomingGoal
-            let ahead = stats.currentGoal == nil ? upcoming : nil
-            let goalYear = ahead?.year ?? stats.year.year
-            headerRow {
-                Text("Goal for \(String(goalYear))").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                if !typeSize.isAccessibilitySize { Spacer() }
-                Button(stats.currentGoal == nil && ahead?.choice == nil ? "Set a goal" : "Change") {
-                    goalEditorYear = ahead.map { GoalYear(year: $0.year, goal: $0.choice, startsLater: true) }
-                        ?? GoalYear(year: goalYear, goal: stats.currentGoal.map { YearGoalChoice(unit: $0.goalUnit, target: $0.target) })
-                }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.accent)
-            }
-            if let goal = stats.currentGoal {
-                GoalSummary(goal: goal, year: stats.year.year)
-                if let upcoming {
-                    Divider().overlay(Theme.line)
-                    headerRow {
-                        Text(upcoming.choice.map { "\(String(upcoming.year)) goal: \($0.text)" } ?? "Plan ahead for \(String(upcoming.year))")
-                            .font(.footnote).foregroundStyle(Theme.inkMuted)
-                        if !typeSize.isAccessibilitySize { Spacer() }
-                        Button(upcoming.choice == nil ? "Set your \(String(upcoming.year)) goal" : "Change") {
-                            goalEditorYear = GoalYear(year: upcoming.year, goal: upcoming.choice, startsLater: true)
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                        // Two lines at the largest text sizes: both start at the card's edge.
-                        .multilineTextAlignment(.leading)
-                        .accessibilityLabel(upcoming.choice == nil ? "Set your \(String(upcoming.year)) goal" : "Change your \(String(upcoming.year)) goal")
-                    }
-                }
-            } else if let ahead {
-                if let choice = ahead.choice {
-                    Text("\(choice.text) in \(String(ahead.year))").font(Theme.display(17)).foregroundStyle(Theme.ink)
-                    Text("Your goal is set. It starts January 1.").font(.footnote).foregroundStyle(Theme.inkMuted)
-                } else {
-                    Text("Pick a number of books, pages or hours for \(String(ahead.year)). It starts January 1, and we'll tell you if you're on pace.")
-                        .font(.footnote).foregroundStyle(Theme.inkMuted)
-                }
-            } else {
-                Text("Pick a number of books, pages or hours for the year and we'll tell you if you're on pace.")
-                    .font(.footnote).foregroundStyle(Theme.inkMuted)
-            }
         }
         .glassPanel()
     }
@@ -265,118 +212,5 @@ struct StatsView: View {
             Text(label).font(.caption).foregroundStyle(Theme.inkMuted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Sets a year's reading goal. Given two years (this one and, in December, the next), it
-/// starts with a switch between them.
-struct GoalEditor: View {
-    let api: AuroraAPI
-    let years: [GoalYear]
-    var onSaved: () async -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var year: Int
-    /// Each year's number is kept while you look at the other.
-    @State private var drafts: [Int: GoalDraft]
-    @State private var isSaving = false
-    @State private var error: String?
-
-    init(api: AuroraAPI, years: [GoalYear], onSaved: @escaping () async -> Void) {
-        self.api = api
-        self.years = years
-        self.onSaved = onSaved
-        _year = State(initialValue: years.firstShown?.year ?? Calendar.current.component(.year, from: Date()))
-        _drafts = State(initialValue: Dictionary(uniqueKeysWithValues: years.map { ($0.year, GoalDraft($0.goal)) }))
-    }
-
-    private var shown: GoalYear? { years.first { $0.year == year } }
-    private var draft: GoalDraft { drafts[year] ?? GoalDraft(nil) }
-    private var unit: GoalUnit { draft.unit }
-    private var unitBinding: Binding<GoalUnit> {
-        Binding(get: { draft.unit }, set: { drafts[year, default: GoalDraft(nil)].count(in: $0) })
-    }
-
-    private var target: Binding<Int> {
-        Binding(get: { draft.target }, set: { drafts[year, default: GoalDraft(nil)].target = $0 })
-    }
-
-    /// "About 2.5 a month." (whole pages for a pages goal; "1", not "1.0", for a round number).
-    private var perMonth: String {
-        let each = Double(draft.choice.target) / 12
-        if unit == .pages { return GoalUnit.grouped(Int(each.rounded())) }
-        let tenths = (each * 10).rounded() / 10
-        return tenths == tenths.rounded() ? String(Int(tenths)) : String(format: "%.1f", tenths)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    if years.count > 1 {
-                        Picker("Year", selection: $year) {
-                            ForEach(years) { Text(String($0.year)).tag($0.year) }
-                        }
-                        .pickerStyle(.segmented)
-                    }
-                    Picker("Count the goal in", selection: unitBinding) {
-                        ForEach(GoalUnit.allCases) { unit in
-                            Text(unit.label).tag(unit)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    Stepper(value: target, in: 1 ... unit.max, step: unit.step) {
-                        HStack {
-                            Text("\(unit.label) in \(String(year))")
-                            Spacer()
-                            SwiftUI.TextField("Goal", value: target, format: .number.grouping(.never))
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(.trailing)
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.inkMuted)
-                                .frame(minWidth: 44, maxWidth: 96)
-                                .accessibilityLabel("\(unit.label) in \(String(year))")
-                        }
-                    }
-                } footer: {
-                    Text(shown?.startsLater == true ? "Starts January 1. About \(perMonth) a month." : "\(unit.hint) About \(perMonth) a month.")
-                }
-                if shown?.goal != nil {
-                    Section {
-                        DestructiveButton("Remove goal") { save(removing: true) }
-                    }
-                }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
-            }
-            .themedForm()
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Reading goal")
-            .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem()
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(isSaving)
-                }
-            }
-        }
-        .sheetClose("Cancel")
-        .presentationDetents([.medium, .large])
-    }
-
-    /// Saves what was changed in either year (`GoalDraft.yearsToSave`), or removes the goal of the one on screen.
-    private func save(removing: Bool = false) {
-        isSaving = true
-        Task {
-            do {
-                for changed in GoalDraft.yearsToSave(drafts, shown: year) where !(removing && changed == year) {
-                    try await api.setYearlyGoal(year: changed, goal: drafts[changed]?.choice)
-                }
-                if removing { try await api.setYearlyGoal(year: year, goal: nil) }
-                await onSaved()
-                dismiss()
-            } catch {
-                self.error = "Couldn't save your goal. Check your connection and try again."
-            }
-            isSaving = false
-        }
     }
 }

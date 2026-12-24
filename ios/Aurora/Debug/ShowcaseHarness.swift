@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Debug-only: runs the real app, signed in as a fictional reader, against fixture data
 /// served in-process, for the website's showcase screenshots and clips. Launch with
-/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, profile, library, social, friends, you, search, author, reader, book, book-finished, book-new,
+/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, goals, profile, library, social, friends, you, search, author, reader, book, book-finished, book-new,
 /// friend, league, club-books, club-people, club-polls, club-goal, club-wishlists)
 /// and `-showcaseScript <name>` to play a scripted interaction (ShowcaseDriver).
 /// and optionally `-showcaseTheme paper` (Night is the default) and `-showcaseReader sepia`
@@ -67,7 +67,7 @@ enum Showcase {
     /// shows it (KeepsakeSheet), for screenshots of the sheet.
     static let openKeepsake = argument("-showcaseKeepsake").flatMap(Keepsake.init(rawValue:))
     /// `-showcaseGoal pages` (or `hours`): the year's goal counts that instead of books, on
-    /// Home, Stats, Settings and your profile.
+    /// Home, Goals and your profile.
     static let goalUnit = argument("-showcaseGoal").flatMap(GoalUnit.init(rawValue:)) ?? .books
 
     /// `-showcaseSearch <words>`: what the Search tab searches for on `showcase-search`

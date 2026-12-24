@@ -116,8 +116,8 @@ struct SearchView: View {
             .navigationDestination(for: SearchPlace.self) { place in
                 switch place {
                 case .whatsNew: WhatsNewListView()
-                // Your yearly and daily goals are set on the Stats page.
-                case .stats, .readingGoal: StatsView(api: api)
+                case .stats: StatsView(api: api)
+                case .readingGoal: GoalsView(api: api)
                 case .audible: AudibleAutoLogView()
                 // The rest open a sheet or another tab (see `go`).
                 default: EmptyView()

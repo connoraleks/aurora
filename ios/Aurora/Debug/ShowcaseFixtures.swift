@@ -964,6 +964,7 @@ enum ShowcaseFixtures {
     static func route(for screen: String) -> DeepLinks.Route? {
         switch screen {
         case "stats": return .stats
+        case "goals": return .goals
         case "reader": return .book(lantern)
         // The book page: a club read in progress, a finished book, and one not in the library.
         case "book": return .notification("books/\(s(lantern))")
