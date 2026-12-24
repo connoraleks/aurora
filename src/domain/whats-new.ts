@@ -43,7 +43,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-24o",
     // Read along (#411): about when its pull request merges.
-    liveAt: "2026-12-24T20:45:00Z",
+    liveAt: "2026-12-24T21:05:00Z",
     items: [
       {
         title: "Read along with your audiobook",
