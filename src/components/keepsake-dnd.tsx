@@ -158,7 +158,7 @@ export function useKeepsakeDrop(sectionKey: string, title: string) {
   return {
     /** Outline the whole section: it will go to the end. */
     toEnd: mark === "end",
-    bar: mark && mark !== "end" ? <span aria-hidden className="pointer-events-none absolute z-20 w-1 rounded-full bg-accent" style={mark} /> : null,
+    bar: mark && mark !== "end" ? <span aria-hidden className="pointer-events-none absolute z-20 w-1 rounded-full bg-accent outline outline-white/70" style={mark} /> : null,
     over: (e: React.DragEvent<HTMLElement>): boolean => {
       if (!e.dataTransfer.types.includes(MIME)) return false;
       const to = landing(e);

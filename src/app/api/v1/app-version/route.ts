@@ -5,8 +5,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 /**
  * GET /api/v1/app-version — the newest iPhone version (App Store and TestFlight) and the commit
  * the live website was built from, so the app and open browser tabs can say "there's a newer
- * version". Public and the same for everyone, so the CDN keeps it for a minute: phones and tabs
- * asking on every launch cost the database one read a minute at most. See src/domain/app-update.ts.
+ * version", plus which parts of the iPhone app are switched on (`features`). Public and the same
+ * for everyone, so the CDN keeps it for a minute: phones and tabs asking on every launch cost the
+ * database one read a minute at most. See src/domain/app-update.ts.
  */
 export const dynamic = "force-dynamic";
 

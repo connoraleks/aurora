@@ -5,7 +5,7 @@ import { displayText } from "@/domain/moderation";
 import { CoverBackdrop, GlowLayers } from "@/components/cover-backdrop";
 import { backdropBooks, statusAge, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
-import { ACCENT_INK, CARD_BASE, SUNKEN_COLOR, cardFill, cardTint, customBackdropCss, isWashed, mix, pageColors, pagePlain, resolveAccent, textMode, textTones, trueColor, washStops } from "@/domain/app-theme";
+import { ACCENT_INK, CARD_BASE, SUNKEN_COLOR, cardFill, cardTint, customBackdropCss, isWashed, mix, pageColors, pagePlain, resolveAccent, shelfBackColor, shelfColorBack, textMode, textTones, trueColor, washStops } from "@/domain/app-theme";
 import { BookMenu } from "@/components/book-menu";
 
 /**
@@ -31,11 +31,16 @@ export function themeStyle(theme: PageTheme): CSSProperties {
       const plain = pagePlain(theme, mode);
       style[`--wash-bg-${mode}`] = plain.bg;
       style[`--wash-raised-${mode}`] = plain.raised;
+      style[`--shelf-back-${mode}`] = shelfBackColor(theme, mode);
     }
     const page = pageColors(theme, mode);
     if (page) style[`--wash-${mode}`] = `linear-gradient(140deg, ${page.join(", ")})`;
     const card = cardFill(theme, mode);
-    if (card) style[`--card-${mode}`] = card;
+    if (card) {
+      style[`--card-${mode}`] = card;
+      // The Color shelf back follows the cards (shelfColorBack).
+      style[`--shelf-color-${mode}`] = shelfColorBack(theme, mode);
+    }
   }
   const own = trueColor(theme);
   if (own) Object.assign(style, trueColorStyle(theme, own));

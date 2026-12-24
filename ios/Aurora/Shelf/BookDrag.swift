@@ -222,7 +222,9 @@ struct SectionDropTarget: ViewModifier {
                 .coordinateSpace(.named(KeepsakeTarget.space(id)))
                 .overlay(alignment: .topLeading) {
                     if let bar = mark?.bar {
+                        // Outlined, so it shows on a shelf back as well as on the page.
                         Capsule().fill(Theme.accent)
+                            .overlay(Capsule().strokeBorder(.white.opacity(0.7), lineWidth: 1))
                             .frame(width: bar.width, height: bar.height)
                             .offset(x: bar.minX, y: bar.minY)
                             .allowsHitTesting(false)

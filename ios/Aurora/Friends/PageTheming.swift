@@ -31,6 +31,12 @@ extension PageTheme {
     /// What cards are filled with, or nil when they're see-through.
     var card: Color? { look.card }
 
+    /// What the Blur shelf back is drawn in on this page, in Night and in Paper.
+    var shelfBack: (night: String, paper: String) { look.shelfBack }
+
+    /// What the Color shelf back is drawn in: it follows the cards (AppTheme.shelfColorBack).
+    var shelfColor: (night: String, paper: String) { look.shelfColor }
+
     /// True when the page or its cards are filled with a color, so text needs the firmer tones.
     var isWashed: Bool { AppTheme.isWashed(self) }
 
@@ -110,13 +116,21 @@ private struct PageLook {
     let accent: AppTheme.ResolvedAccent?
     let wash: PageWash?
     let card: Color?
+    let shelfBack: (night: String, paper: String)
+    let shelfColor: (night: String, paper: String)
     let text: PageText?
 
     @MainActor private static var kept: [String: PageLook] = [:]
 
     static func of(_ theme: PageTheme) -> PageLook {
         let make = {
-            PageLook(accent: AppTheme.resolveAccent(theme), wash: PageWash(theme), card: card(theme), text: PageText(theme))
+            PageLook(
+                accent: AppTheme.resolveAccent(theme), wash: PageWash(theme),
+                card: card(theme),
+                shelfBack: (AppTheme.shelfBackColor(theme, .night), AppTheme.shelfBackColor(theme, .paper)),
+                shelfColor: (AppTheme.shelfColorBack(theme, .night), AppTheme.shelfColorBack(theme, .paper)),
+                text: PageText(theme)
+            )
         }
         guard Thread.isMainThread else { return make() }
         return MainActor.assumeIsolated {

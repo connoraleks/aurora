@@ -79,8 +79,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 LazyVStack(alignment: .leading, spacing: 26) { sectionViews }
             }
         }
+        // What's behind each row of books and keepsakes (Bookcase look > Shelf back).
+        .shelfBack(shelfLook)
         .sheet(item: $inspecting) { keepsake in
-            KeepsakeSheet(keepsake: keepsake, style: shelfLook.shelf)
+            KeepsakeSheet(keepsake: keepsake, style: shelfLook.shelf, back: shelfLook.back)
                 .presentationDetents([.medium])
         }
         .sheet(isPresented: $customizing) {
@@ -88,11 +90,12 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
         }
         .errorAlert($keepsakeError)
         #if DEBUG
-        .task {
+        // The shelf can take a moment to load, so this looks again when its keepsakes change.
+        .task(id: shelfLook.keepsakes) {
             // Showcase harness: `-showcaseKeepsake <name>` opens its sheet.
             guard let k = Showcase.openKeepsake, keepsakes, shelfLook.keepsakes.contains(k) else { return }
             try? await Task.sleep(for: .seconds(1.5))
-            inspecting = k
+            if !Task.isCancelled { inspecting = k }
         }
         #endif
     }
@@ -543,27 +546,33 @@ struct CoverGrid<Tiles: View>: View {
     var board: ShelfLook.Material? = nil
     @ViewBuilder var tiles: Tiles
     @Environment(\.foldPosture) private var posture
+    /// Shelf back: behind every row that has a board.
+    @Environment(\.shelfBackPaint) private var shelfBack
     @State private var frame: CGRect = .zero
 
     var body: some View {
+        let back = board == nil ? nil : shelfBack
+        let rowSpacing: CGFloat = back == nil ? 22 : ShelfBackPaint.rowSpacing
         let crease = CreaseGridColumns(posture, in: frame, minimum: minimum, maximum: maximum, spacing: 14)
         // How many columns there are, for tiles that need to know their row (0 before the first measure).
         let columns = crease?.xs.count ?? (frame.width > 0 ? Self.columns(width: frame.width, minimum: minimum, spacing: 14) : 0)
         Group {
             if eager {
-                CoverGridLayout(minimum: minimum, maximum: maximum, spacing: 14, rowSpacing: 22, crease: crease) { tiles }
+                CoverGridLayout(minimum: minimum, maximum: maximum, spacing: 14, rowSpacing: rowSpacing, crease: crease) { tiles }
             } else if let crease {
-                LazyVGrid(columns: crease.gridItems, alignment: .leading, spacing: 22) { tiles }
+                LazyVGrid(columns: crease.gridItems, alignment: .leading, spacing: rowSpacing) { tiles }
                     .frame(width: crease.totalWidth, alignment: .leading)
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum, maximum: maximum), spacing: 14, alignment: .top)], alignment: .leading, spacing: 22) { tiles }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum, maximum: maximum), spacing: 14, alignment: .top)], alignment: .leading, spacing: rowSpacing) { tiles }
             }
         }
         .environment(\.coverGridColumns, columns)
         .frame(maxWidth: .infinity, alignment: .leading)
         .backgroundPreferenceValue(ShelfTileKey.self) { standing in
-            if let board { ShelfBoards(material: board, tiles: standing) }
+            if let board { ShelfBoards(material: board, tiles: standing, back: back) }
         }
+        // Room above the first row for its back.
+        .padding(.top, back?.rise ?? 0)
         .onGeometryChange(for: CGRect.self, of: { CreaseGutter.across($0.frame(in: .global)) }) { frame = $0 }
     }
 
