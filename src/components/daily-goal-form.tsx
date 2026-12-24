@@ -38,7 +38,8 @@ export function DailyGoalForm({
   const [minutes, setMinutes] = useState(String(savedMinutes));
   const inMinutes = unit === "minutes";
   return (
-    <form action={action} className="flex flex-col gap-2">
+    // React resets a form once its action is done, which put the menus back to their first choice.
+    <form action={action} onReset={(e) => e.preventDefault()} className="flex flex-col gap-2">
       {/* The other unit's number rides along, so switching back keeps it. */}
       <input type="hidden" name={inMinutes ? "pages" : "minutes"} value={inMinutes ? pages : minutes} />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm whitespace-nowrap text-ink-muted">

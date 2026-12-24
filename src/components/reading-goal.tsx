@@ -101,10 +101,11 @@ export function GoalForm({
   }, {});
   const hint = UNIT_HINT[unit];
   return (
-    <form action={action} className="flex flex-col gap-2">
+    // React resets a form once its action is done, which put the menus back to their first choice.
+    <form action={action} onReset={(e) => e.preventDefault()} className="flex flex-col gap-2">
       <input type="hidden" name="year" value={year} />
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2 text-sm whitespace-nowrap text-ink-muted">
+        <div className="flex flex-wrap items-center gap-2 text-sm whitespace-nowrap text-ink-muted">
           <Input
             name="target"
             type="number"
@@ -136,26 +137,28 @@ export function GoalForm({
               </option>
             ))}
           </select>
-          in{" "}
           {upcoming ? (
-            <select
-              value={year}
-              onChange={(e) => {
-                const next = Number(e.target.value);
-                setYear(next);
-                if (typed) return;
-                const goal = goalOf(next);
-                setUnit(goal?.unit ?? "books");
-                setTarget(String(goal?.target ?? GOAL_LIMITS.books.suggest));
-              }}
-              aria-label="Year"
-              className={selectClass}
-            >
-              <option value={thisYear}>{thisYear}</option>
-              <option value={upcoming.year}>{upcoming.year}</option>
-            </select>
+            <div className="flex items-center gap-2">
+              in
+              <select
+                value={year}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  setYear(next);
+                  if (typed) return;
+                  const goal = goalOf(next);
+                  setUnit(goal?.unit ?? "books");
+                  setTarget(String(goal?.target ?? GOAL_LIMITS.books.suggest));
+                }}
+                aria-label="Year"
+                className={selectClass}
+              >
+                <option value={thisYear}>{thisYear}</option>
+                <option value={upcoming.year}>{upcoming.year}</option>
+              </select>
+            </div>
           ) : (
-            year
+            <>in {year}</>
           )}
         </div>
         <Button type="submit" size="sm" disabled={pending}>
