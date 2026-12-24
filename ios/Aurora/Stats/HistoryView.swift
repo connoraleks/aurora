@@ -316,7 +316,8 @@ struct HistoryView: View {
                         .buttonStyle(.smallPill)
                     }
                 } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 24)
+                    // The day's cards, empty, until the month arrives.
+                    LoadingPanels(heights: [112])
                 }
             } else if let day {
                 ForEach(day.books) { book in
@@ -335,7 +336,6 @@ private struct HistoryBookCard: View {
     let book: ReadingHistory.Book
     var onDelete: (ReadingHistory.Entry) -> Void
     @State private var showsAll = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let shown = 3
 
@@ -370,7 +370,7 @@ private struct HistoryBookCard: View {
             }
             if book.entries.count > shown {
                 Button(showsAll ? "Show fewer" : "Show all \(book.entries.count)") {
-                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showsAll.toggle() }
+                    Motion.run { showsAll.toggle() }
                 }
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.accent)
