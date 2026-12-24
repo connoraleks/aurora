@@ -15,6 +15,7 @@ struct HistoryRoute: Hashable, Codable {
 struct HistoryView: View {
     let api: AuroraAPI
     @Environment(ShelfModel.self) private var shelf
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Months already loaded, by YYYY-MM.
     @State private var months: [String: ReadingHistory] = [:]
     @State private var month: String
@@ -134,14 +135,14 @@ struct HistoryView: View {
         return VStack(spacing: 10) {
             header
             VStack(spacing: 2) {
-                HStack(spacing: 0) {
+                WeekLayout {
                     ForEach(Array(Self.weekdays.enumerated()), id: \.offset) { _, letter in
                         Text(letter).font(.caption2).foregroundStyle(Theme.inkFaint).frame(maxWidth: .infinity)
                     }
                 }
                 .accessibilityHidden(true)
                 ForEach(HistoryCalendar.weeks(of: month), id: \.self) { week in
-                    HStack(spacing: 0) {
+                    WeekLayout {
                         ForEach(Array(week.enumerated()), id: \.offset) { _, date in
                             if let date {
                                 dayCell(date, history?.day(date))
@@ -162,15 +163,27 @@ struct HistoryView: View {
     }
 
     /// The month, a way back to today, and the arrows. The title starts over the first
-    /// column's square and the last arrow's circle ends over the last column's.
+    /// column's square and the last arrow's circle ends over the last column's. At
+    /// accessibility sizes the title has a line of its own, so the month is never cut short.
     private var header: some View {
-        HStack(spacing: 0) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
             Text(HistoryCalendar.monthTitle(month))
                 .font(Theme.display(20))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
+                .layoutPriority(1)
+            headerControls
+        }
+        // The arrow's 32-point circle sits 6 inside its own 44.
+        .padding(.leading, WeekLayout.inset)
+        .padding(.trailing, WeekLayout.inset - 6)
+    }
+
+    private var headerControls: some View {
+        HStack(spacing: 0) {
             Spacer(minLength: 8)
             if month != thisMonth || picked != today {
                 Button("Today") {
@@ -182,6 +195,7 @@ struct HistoryView: View {
                 }
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.accent)
+                .fixedSize()
                 .padding(.horizontal, 8)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -190,10 +204,6 @@ struct HistoryView: View {
             arrow("chevron.left", "Previous month", to: month > (firstMonth ?? month) ? HistoryCalendar.add(months: -1, to: month) : nil)
             arrow("chevron.right", "Next month", to: month < thisMonth ? HistoryCalendar.add(months: 1, to: month) : nil)
         }
-        // A column is 44 points or a little more and its square 30: the squares start 8 in. The
-        // arrow's 32-point circle sits 6 inside its own 44.
-        .padding(.leading, 8)
-        .padding(.trailing, 2)
     }
 
     /// An arrow to the month before or after. With no month that way it stays in its place, dimmed.
@@ -230,7 +240,7 @@ struct HistoryView: View {
                 .monospacedDigit()
                 .foregroundStyle(future ? Theme.inkFaint.opacity(0.6) : isToday ? Theme.accent : isPicked ? Theme.ink : Theme.inkMuted)
             square(day, future: future)
-                .frame(width: 30, height: 30)
+                .frame(width: WeekLayout.square, height: WeekLayout.square)
                 .overlay {
                     if isPicked {
                         RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(Theme.ink, lineWidth: 2).padding(-3)
@@ -277,7 +287,7 @@ struct HistoryView: View {
             }
             HeatmapLegend().frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, WeekLayout.inset)
         .padding(.top, 4)
         .padding(.bottom, 4)
     }
@@ -326,6 +336,33 @@ struct HistoryView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Seven days across, evenly spaced, with the first column's square starting `inset` from the
+/// left edge and the last one's ending `inset` from the right at any width, so the month's
+/// title, arrows and footer line up with them on a folded Duo and an iPad alike. A day is as
+/// wide as the space from one square to the next, so there is no gap a finger can fall in.
+private struct WeekLayout: Layout {
+    static let square: CGFloat = 30
+    static let inset: CGFloat = 8
+
+    /// From the middle of one square to the middle of the next.
+    private func step(in width: CGFloat) -> CGFloat { max(0, (width - Self.inset * 2 - Self.square) / 6) }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        // 44 a day when nothing says how wide to be.
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 44 * 6 + Self.square + Self.inset * 2, height: 0)).width
+        let day = ProposedViewSize(width: step(in: width), height: nil)
+        return CGSize(width: width, height: subviews.map { $0.sizeThatFits(day).height }.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let step = step(in: bounds.width)
+        for (index, subview) in subviews.enumerated() {
+            subview.place(at: CGPoint(x: bounds.minX + Self.inset + Self.square / 2 + step * CGFloat(index), y: bounds.minY), anchor: .top,
+                          proposal: ProposedViewSize(width: step, height: nil))
+        }
     }
 }
 

@@ -111,7 +111,8 @@ struct WeekBars: View {
         .background {
             if isToday { RoundedRectangle(cornerRadius: 12).fill(Theme.surfaceSunken.opacity(0.6)).frame(maxWidth: 52) }
         }
-        .contentShape(Rectangle())
+        // Half the gap on either side opens the day too: 44 points for a finger on a folded Duo.
+        .contentShape(Rectangle().inset(by: -3))
     }
 }
 

@@ -1033,15 +1033,19 @@ enum ShowcaseFixtures {
                 let count = [8, 14, 22, 27, 34, 41, 48, 64, 72][seed - 2]
                 let page = 40 + n * 3
                 let listens = seed >= 8
+                // What is left counts again after a delete, as on the website.
+                let countedPages = deletedEntries.contains(9500 + n * 2) ? 0 : count
+                let countedSeconds = !listens || deletedEntries.contains(9501 + n * 2) ? 0 : 25 * 60
+                guard countedPages + countedSeconds > 0 else { continue }
                 let found = [
                     read(eLantern, lantern, "\(count) pages", [
                         entry(9500 + n * 2, date, 21, 10 + n, page: page, previous: page - count, percent: Double(page) / 3.84, chapter: "Chapter \(1 + n / 3)"),
                     ]),
                     listens ? read(eOrchard, orchard, "25m listened", [entry(9501 + n * 2, date, 7, 40, seconds: 3600 + n * 900, percent: Double(10 + n * 2))]) : nil,
                 ].compactMap { $0 }
-                let level = count < 10 ? 1 : count < 30 ? 2 : count < 60 ? 3 : 4
-                days.append(["date": date, "level": level, "fixed": false, "summary": listens ? "\(count) pages · 25m listened" : "\(count) pages", "books": found])
-                pages += count; listened += listens ? 25 * 60 : 0; active += 1
+                let level = countedPages < 10 ? 1 : countedPages < 30 ? 2 : countedPages < 60 ? 3 : 4
+                days.append(["date": date, "level": level, "fixed": false, "summary": DateFormatting.amount(pages: countedPages, seconds: countedSeconds), "books": found])
+                pages += countedPages; listened += countedSeconds; active += 1
             }
         }
         return [

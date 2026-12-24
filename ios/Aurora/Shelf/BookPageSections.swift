@@ -1148,6 +1148,7 @@ struct LogEntryRow: View {
     var previousPage: Int?
     let when: String
     var onDelete: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// "+22 pages · 42%" for an entry, and what follows: its chapter and the time read.
     private var detail: (numbers: String, rest: String?) {
@@ -1167,7 +1168,10 @@ struct LogEntryRow: View {
         let extra = detail
         let line = [extra.numbers, extra.rest ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
         // The date and Delete are smaller text: they share the first line's baseline, not its top.
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+        // At accessibility sizes they have a line of their own under the rest.
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        return layout {
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                     .lineLimit(1).layoutPriority(1) // "Page 161" stays on one line
@@ -1188,13 +1192,25 @@ struct LogEntryRow: View {
                     Text(note).font(.footnote).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 0)
-            Text(when).font(.caption).foregroundStyle(Theme.inkFaint)
-            // "Delete", as its question and its confirm button say (it used to say "Undo").
-            Button("Delete", action: onDelete)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Theme.accent)
+            if !stacked { Spacer(minLength: 0) }
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(when).font(.caption).foregroundStyle(Theme.inkFaint)
+                if stacked { Spacer(minLength: 0) }
+                // "Delete", as its question and its confirm button say (it used to say "Undo").
+                // The word is small; the room around it, 44 points for a finger, moves nothing.
+                Button(action: onDelete) {
+                    Text("Delete")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .fixedSize()
+                        .padding(.vertical, 15)
+                        .padding(.horizontal, 5)
+                        .contentShape(Rectangle())
+                }
+                .padding(.vertical, -15)
+                .padding(.horizontal, -5)
                 .accessibilityLabel("Delete this entry")
+            }
         }
         .padding(.vertical, 9)
     }
