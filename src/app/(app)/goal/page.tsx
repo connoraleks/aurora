@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Club goal" };
 
 /**
  * bookworms.live/goal: where the App Store event and shared links send people. One club goes
- * straight to its goal; several get a list; none get a way to start or join one.
+ * straight to its goal; several get a list; none get their own goal beside starting or joining a club.
  */
 export default async function GoalPage() {
   const clubs = await getClubGoals();
@@ -22,25 +22,34 @@ export default async function GoalPage() {
   if (clubs.length === 0) {
     return (
       <>
-        <PageHeader
-          eyebrow="Club goal"
-          title={`Read ${year} together`}
-          description={`A club picks a number of books or pages for ${year}, and everyone's reading adds to it, whatever the format.`}
-        />
-        <Card>
-          <CardBody className="flex flex-col gap-4">
-            <p className="text-ink-muted">Start a club with your reading friends, or join one with an invite link. Then set the goal from the club page.</p>
-            <div className="flex flex-wrap gap-2">
-              <ButtonLink href="/clubs/new">Start a club</ButtonLink>
-              <ButtonLink href="/clubs" variant="secondary">
-                Join with a code
+        <PageHeader eyebrow="Reading goal" title={`How much will you read in ${year}?`} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Card>
+            <CardBody className="flex h-full flex-col items-start gap-4">
+              <h2 className="font-display text-xl font-semibold text-ink">Your goal</h2>
+              <p className="text-ink-muted">Pick a number of books, pages or hours. Every format counts.</p>
+              <ButtonLink href="/goals" className="mt-auto">
+                Set my goal
               </ButtonLink>
-              <ButtonLink href="/goals" variant="ghost">
-                Set a personal goal
-              </ButtonLink>
-            </div>
-          </CardBody>
-        </Card>
+            </CardBody>
+          </Card>
+          <Card>
+            <CardBody className="flex h-full flex-col items-start gap-4">
+              <h2 className="font-display text-xl font-semibold text-ink">A club goal</h2>
+              <p className="text-ink-muted">
+                What members read adds up to one number. Start a club or join one, then set it from the club page.
+              </p>
+              <div className="mt-auto flex flex-wrap gap-2">
+                <ButtonLink href="/clubs/new" variant="secondary">
+                  Start a club
+                </ButtonLink>
+                <ButtonLink href="/clubs" variant="ghost">
+                  Join with a code
+                </ButtonLink>
+              </div>
+            </CardBody>
+          </Card>
+        </div>
       </>
     );
   }

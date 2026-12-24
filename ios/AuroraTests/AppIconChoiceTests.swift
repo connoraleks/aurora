@@ -7,13 +7,15 @@ final class AppIconChoiceTests: XCTestCase {
         XCTAssertNil(AppIconChoice.shelf.iconName)
         XCTAssertEqual(AppIconChoice.night.iconName, "AppIcon-Night")
         XCTAssertEqual(AppIconChoice.allCases.compactMap(\.iconName),
-                       ["AppIcon-Night", "AppIcon-Paper", "AppIcon-Aurora", "AppIcon-Bookplate", "AppIcon-Bookworm", "AppIcon-Winter", "AppIcon-Autumn"])
+                       ["AppIcon-SpringShelf", "AppIcon-SummerShelf", "AppIcon-AutumnShelf", "AppIcon-WinterShelf",
+                        "AppIcon-Night", "AppIcon-Paper", "AppIcon-Aurora", "AppIcon-Bookplate", "AppIcon-Bookworm", "AppIcon-Winter", "AppIcon-Autumn"])
     }
 
     func testReadsWhatIOSReports() {
         XCTAssertEqual(AppIconChoice(iconName: nil), .shelf)
         XCTAssertEqual(AppIconChoice(iconName: "AppIcon-Night"), .night)
         XCTAssertEqual(AppIconChoice(iconName: "AppIcon-Paper"), .paper)
+        XCTAssertEqual(AppIconChoice(iconName: "AppIcon-WinterShelf"), .winterShelf)
         // Shelf was an alternate before it became the app's own icon.
         XCTAssertEqual(AppIconChoice(iconName: "AppIcon-Shelf"), .shelf)
         // An icon a newer version added: shown as the app's own.

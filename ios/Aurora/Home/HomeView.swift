@@ -456,18 +456,34 @@ struct HomeView: View {
             // half of that row instead of leaving it empty.
             let upNextInRow = hasAlso != hasClubsCell && !shelf.upNext.isEmpty
             if HomeLayout.stackedColumns(width: width) {
-                // Wide (the Duo open sideways, iPad): two independent columns. Continue
-                // reading keeps its own height, with the news and your other books under
-                // it, instead of stretching to This week's height (Connor, 2026-12-17:
-                // "too tall", a lot of empty space). Your clubs go under This week.
-                HStack(alignment: .top, spacing: 20) {
-                    homeColumn {
-                        bookAndNews(lead.strips)
-                        if hasAlso { alsoReading }
+                // Wide (the Duo open sideways, iPad): two independent columns, the news and
+                // your other books under Continue reading, your clubs under This week.
+                let pairsTop = HomeLayout.pairsTopCards(hasBook: !shelf.reading.isEmpty, hasStats: hasStats,
+                                                        largeText: typeSize > .xLarge)
+                if pairsTop {
+                    // The two cards on top end on the same line, so what's under them starts
+                    // level too. This week is the compact card here: at its full height it ran
+                    // far past Continue reading (Connor, 2026-12-24: "making the balance
+                    // uneven"), and stretching the book to match was "too tall" (2026-12-17).
+                    HStack(alignment: .top, spacing: 20) {
+                        homeColumn { currentRead(fillsHeight: true) }
+                        homeColumn { thisWeek(fillsHeight: true) }
                     }
-                    homeColumn {
-                        thisWeek()
-                        if let clubList { yourClubs(clubList) }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                if pairsTop && !hasAlso && clubList == nil {
+                    // Nothing for either column: the news, if any, takes the full width.
+                    underBook(lead.strips)
+                } else {
+                    HStack(alignment: .top, spacing: 20) {
+                        homeColumn {
+                            if pairsTop { underBook(lead.strips) } else { bookAndNews(lead.strips) }
+                            if hasAlso { alsoReading }
+                        }
+                        homeColumn {
+                            if !pairsTop { thisWeek() }
+                            if let clubList { yourClubs(clubList) }
+                        }
                     }
                 }
                 // Up next runs the full width under both columns. Kept in the left column,
@@ -756,7 +772,8 @@ struct HomeView: View {
                     local: localBook(for: current),
                     estimate: shelf.stats?.estimate(for: current.id),
                     today: shelf.stats?.today,
-                    fillsHeight: fillsHeight
+                    fillsHeight: fillsHeight,
+                    isWide: HomeLayout.stackedColumns(width: width)
                 ) { local in
                     openBook = local
                 } onLog: {
@@ -794,7 +811,8 @@ struct HomeView: View {
     private func thisWeek(fillsHeight: Bool = false) -> AnyView {
         Group {
             if let stats = shelf.stats {
-                ThisWeekCard(stats: stats, showsLink: true, almost: almost, username: shelf.username, fillsHeight: fillsHeight)
+                ThisWeekCard(stats: stats, showsLink: true, almost: almost, username: shelf.username, fillsHeight: fillsHeight,
+                             isCompact: HomeLayout.compactWeek(width: width, largeText: typeSize.isAccessibilitySize))
             } else if let almost, almost.next != nil, let username = shelf.username {
                 NavigationLink(value: PersonRoute(username: username, section: .achievements)) {
                     AlmostThereCard(entry: almost).glassPanel()
@@ -1139,9 +1157,13 @@ struct ContinueReadingCard: View {
     let local: LocalBook?
     let estimate: ReadingStats.FinishEstimate?
     let today: String?
-    /// In Home's two-column rows the card stretches to This week's height: cover and title stay
-    /// at the top, the progress line and buttons move to the bottom.
+    /// In Home's two-column rows the card is as tall as This week: cover and title stay at the
+    /// top, the progress line and buttons move to the bottom.
     var fillsHeight = false
+    /// A column wide enough for the cover beside the title (the Duo open sideways, iPad). In a
+    /// narrower one that fills its height (the Duo open upright) the title goes above a cover
+    /// that grows to fit.
+    var isWide = false
     var onRead: (LocalBook) -> Void
     /// Opens the log sheet right here (the most common thing people do on Home).
     var onLog: () -> Void = {}
@@ -1152,27 +1174,13 @@ struct ContinueReadingCard: View {
     @Environment(LibraryStore.self) private var library
     /// At accessibility sizes the author wraps instead of being cut to "Bram St…".
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// The card's width, to size the stretched layout (unfolded sideways vs upright Duo).
-    @State private var cardWidth: CGFloat = 0
-    /// The space above the buttons in the wide stretched card, which the cover fills.
-    @State private var bigRowSize: CGSize = .zero
 
-    /// Stretched and wide enough for a big cover beside the title (Duo unfolded sideways),
-    /// with the progress anchored just above the buttons. A narrower stretched card (unfolded upright) puts the title above a cover
-    /// that grows to fill the height instead.
-    private var bigCover: Bool { fillsHeight && cardWidth >= 380 }
-
-    private var bigCoverBeside: Bool {
-        #if DEBUG
-        UserDefaults.standard.string(forKey: "bigCoverLayout") == "beside"
-        #else
-        false
-        #endif
-    }
+    /// The title above a growing cover, in a narrow column that fills its height.
+    private var isColumn: Bool { fillsHeight && !isWide }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            if fillsHeight && !bigCover {
+            if isColumn {
                 titleBlock
                 // Takes whatever height This week leaves, without making the row taller.
                 Color.clear
@@ -1181,15 +1189,16 @@ struct ContinueReadingCard: View {
                 // Its natural height: the percent row's Spacer sits in an AnyLayout and would
                 // otherwise stretch down too, taking half the cover's height.
                 progress.fixedSize(horizontal: false, vertical: true)
-            } else if bigCover {
-                bigCoverRow
             } else {
                 // At accessibility sizes the cover goes above the title, which otherwise had a
                 // column so narrow it broke "Dracula" mid-word.
                 AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 18))) {
-                    cover(width: 96)
+                    // Beside This week, the size that makes both cards the same height.
+                    cover(width: fillsHeight ? HomeLayout.pairedCoverWidth : 96)
                     titleBlock
                 }
+                // Whatever This week still has over goes above the percent.
+                .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
                 // Its natural height: the percent row's Spacer sits in an AnyLayout and would
                 // stretch down too when the column is taller than the card (the Duo open
                 // sideways, beside This week), leaving a gap above the percent.
@@ -1224,7 +1233,6 @@ struct ContinueReadingCard: View {
         }
         .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .top)
         .glassPanel()
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { cardWidth = $0 }
         .contentShape(.rect(cornerRadius: 24))
         // The book's page grows from the card's cover (CoverZoom.swift).
         .opensBookPage(of: entry.bookId, perform: onOpen)
@@ -1233,54 +1241,6 @@ struct ContinueReadingCard: View {
                   coverURL: entry.coverUrl.flatMap(URL.init(string:)), image: library.entryCover(for: entry), known: entry)
         .accessibilityAction(named: "Open book page", onOpen)
     }
-
-    /// The wide stretched card (Duo unfolded sideways, beside This week): the cover grows with
-    /// the height above the buttons, up to 45% of the width, and the progress sits level with
-    /// its foot. DEBUG `-bigCoverLayout beside` keeps the title beside the cover, for comparing;
-    /// otherwise the title runs full width on top, which leaves the cover the most height.
-    private var bigCoverRow: some View {
-        let beside = bigCoverBeside
-        return VStack(alignment: .leading, spacing: 16) {
-            if !beside { titleBlock }
-            Color.clear
-                .frame(maxWidth: .infinity, minHeight: beside ? 220 : 150, maxHeight: .infinity)
-                .onGeometryChange(for: CGSize.self, of: { $0.size }) { bigRowSize = $0 }
-                // When the 45% cap leaves the cover shorter than the space, the spare height
-                // goes above the buttons, keeping the cover under its title.
-                .overlay(alignment: .topLeading) {
-                    let coverWidth = min(bigRowSize.height * 2 / 3, bigRowSize.width * 0.45)
-                    HStack(alignment: .top, spacing: 18) {
-                        cover(width: coverWidth)
-                        // A tall cover gets the bigger lines beside it; a short one (a short This
-                        // week card) keeps the small card's sizes so the column still fits.
-                        let large = coverWidth * 1.5 >= Self.largeDetailsHeight
-                        VStack(alignment: .leading, spacing: 0) {
-                            if beside { titleBlock } else { bookDetails(large: large) }
-                            Spacer(minLength: 12)
-                            progress(large: large).fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(height: coverWidth * 1.5)
-                    }
-                }
-        }
-    }
-
-    /// Who wrote it and where you are, beside the big cover when the title is above it. A size
-    /// up from the small card's lines: beside a cover this big, subheadline read as fine print
-    /// with an empty band under it (Connor, 2026-12-17).
-    private func bookDetails(large: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(entry.book.authors.joined(separator: ", ")).font(large ? .body : .subheadline).foregroundStyle(Theme.inkMuted)
-                .lineLimit(2)
-            if let chapter = local?.chapter {
-                Text(chapter).font(large ? .body : .subheadline).foregroundStyle(Theme.inkFaint).lineLimit(large ? 2 : 1)
-            }
-        }
-    }
-
-    /// The cover height from which the lines beside it go a size up (about 220pt: This week
-    /// with its goal, as on the open Duo held sideways).
-    static let largeDetailsHeight: CGFloat = 210
 
     /// `nil` width: the cover fits the space it's given, keeping its 2:3 shape.
     private func cover(width: CGFloat?) -> some View {
@@ -1299,18 +1259,11 @@ struct ContinueReadingCard: View {
         VStack(alignment: .leading, spacing: 6) {
             Overline("Continue reading", color: Theme.accent)
             Text(entry.book.title)
-                .font(Theme.display(bigCover ? 22 : 24))
+                .font(Theme.display(24))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(3)
-                // In the narrow column beside the big cover a long title steps down a little
-                // rather than ending in "…".
-                .minimumScaleFactor(bigCover ? 0.85 : 1)
                 .fixedSize(horizontal: false, vertical: true)
-            if bigCover {
-                // Beside the big cover there's room for both (see bigCoverRow); above it, the
-                // details go beside the cover instead.
-                if bigCoverBeside { bookDetails(large: false) }
-            } else if let chapter = local?.chapter {
+            if let chapter = local?.chapter {
                 Text(chapter).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1)
             } else {
                 Text(entry.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
@@ -1319,31 +1272,27 @@ struct ContinueReadingCard: View {
         }
     }
 
-    private var progress: some View { progress(large: false) }
-
-    /// `large`: beside a tall big cover, where the percent is the column's headline.
-    private func progress(large: Bool) -> some View {
+    private var progress: some View {
         VStack(alignment: .leading, spacing: 8) {
             // At accessibility sizes the time left goes under the percent and wraps,
             // instead of being cut to "223 pages le…".
             let ax = typeSize.isAccessibilitySize
-            // In a stretched card (beside the big cover, or a narrow column on the unfolded
-            // Duo) there's no room for both on one line: the estimate goes under the percent.
-            let stacked = ax || fillsHeight
+            // In a narrow column (the Duo open upright) there's no room for both on one line:
+            // the estimate goes under the percent.
+            let stacked = ax || isColumn
             AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
                 Text(Percent.text(entry.progressPercent)).monospacedDigit()
                     .rollsNumber(Percent.whole(entry.progressPercent))
-                    .font(large ? Theme.display(30) : nil)
-                    .foregroundStyle(large ? Theme.ink : Theme.inkMuted)
+                    .font(.body)
                 if !stacked { Spacer() }
                 if let estimate {
                     Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
-                        .lineLimit(ax ? 4 : large ? 3 : fillsHeight ? 2 : 1)
+                        .lineLimit(ax ? 4 : isColumn ? 2 : 1)
                         .minimumScaleFactor(ax ? 1 : 0.8)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .font(large ? .subheadline : .footnote)
+            .font(.footnote)
             .foregroundStyle(Theme.inkMuted)
             AuroraProgressBar(fraction: entry.progressPercent / 100)
         }
@@ -1422,11 +1371,21 @@ enum HomeLayout {
         width >= (largeText ? largeTextTwoColumnWidth : twoColumnWidth)
     }
     /// From here the two columns stack their cards independently (the Duo open sideways at
-    /// 951pt, iPads) rather than in rows of equal height: a column is wide enough that a
-    /// stretched Continue reading card was mostly empty. The unfolded upright Duo (669pt)
-    /// keeps the rows, where the narrow card's cover fills the height.
+    /// 951pt, iPads) rather than in rows of equal height, under a top pair that ends level
+    /// (`pairsTopCards`). The unfolded upright Duo (669pt) keeps the rows, where the narrow
+    /// card's cover fills the height.
     static let stackedColumnsWidth: CGFloat = 800
     static func stackedColumns(width: CGFloat) -> Bool { width >= stackedColumnsWidth }
+    /// This week at its shorter size, wherever Home has two wide columns. Large text needs the
+    /// full card, with a line for each thing.
+    static func compactWeek(width: CGFloat, largeText: Bool) -> Bool { stackedColumns(width: width) && !largeText }
+    /// In two wide columns, Continue reading and This week share one height when both are there.
+    /// Between books the first-day card leads, and past xLarge text This week grows so much more
+    /// than the book's card that matching it left a hole there.
+    static func pairsTopCards(hasBook: Bool, hasStats: Bool, largeText: Bool) -> Bool { hasBook && hasStats && !largeText }
+    /// Continue reading's cover beside the compact This week: with the yearly goal and Almost
+    /// there on that card, the two come out the same height.
+    static let pairedCoverWidth: CGFloat = 118
     /// How many clubs get a full card on Home before "See all".
     static let clubCards = 3
 }
@@ -1441,9 +1400,15 @@ struct ThisWeekCard: View {
     var username: String?
     /// In Home's two-column rows the card stretches to its neighbour's height.
     var fillsHeight = false
+    /// Home's two wide columns (the Duo open sideways, iPad): the links share a line with what
+    /// they belong to and the chart is lower, so the card is about as tall as Continue reading
+    /// beside it. Height left over goes to the chart.
+    var isCompact = false
+
+    private var spacing: CGFloat { isCompact ? 12 : 16 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: spacing) {
             if showsLink {
                 NavigationLink(value: ReadingRoute.stats) { week.contentShape(Rectangle()) }
                     .buttonStyle(.plain)
@@ -1452,7 +1417,7 @@ struct ThisWeekCard: View {
             }
             goal
             if let almost, almost.next != nil, let username {
-                if fillsHeight { Spacer(minLength: 0) }
+                if fillsHeight && !isCompact { Spacer(minLength: 0) }
                 Divider().overlay(Theme.line)
                 NavigationLink(value: PersonRoute(username: username, section: .achievements)) { AlmostThereCard(entry: almost) }
                     .buttonStyle(.plain)
@@ -1463,32 +1428,64 @@ struct ThisWeekCard: View {
     }
 
     private var week: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeaderRow {
-                Text("This week").font(Theme.display(22)).foregroundStyle(Theme.ink)
-            } trailing: {
-                Text(DateFormatting.amount(pages: stats.thisWeek.pages, seconds: stats.thisWeek.seconds))
-                    .font(.footnote).foregroundStyle(Theme.inkMuted)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        VStack(alignment: .leading, spacing: spacing) {
+            if isCompact {
+                VStack(alignment: .leading, spacing: 4) {
+                    SectionHeaderRow { title } trailing: {
+                        if showsLink { MoreLabel("See all stats") }
+                    }
+                    SectionHeaderRow { streak } trailing: { amount }
+                }
+                WeekBars(days: stats.lastSevenDays, today: stats.today, height: nil)
+                    .frame(minHeight: WeekBars.compactHeight, idealHeight: WeekBars.compactHeight,
+                           maxHeight: fillsHeight ? .infinity : WeekBars.compactHeight)
+            } else {
+                SectionHeaderRow { title } trailing: { amount }
+                if showsLink { MoreLabel("See all stats") }
+                streak
+                WeekBars(days: stats.lastSevenDays, today: stats.today)
             }
-            if showsLink {
-                MoreLabel("See all stats")
-            }
-            Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.footnote).foregroundStyle(Theme.inkMuted)
-            WeekBars(days: stats.lastSevenDays, today: stats.today)
         }
     }
+
+    private var title: some View {
+        Text("This week").font(Theme.display(22)).foregroundStyle(Theme.ink)
+    }
+
+    private var amount: some View {
+        Text(DateFormatting.amount(pages: stats.thisWeek.pages, seconds: stats.thisWeek.seconds))
+            .font(.footnote).foregroundStyle(Theme.inkMuted)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private var streak: some View {
+        Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.footnote).foregroundStyle(Theme.inkMuted)
+    }
+
+    /// With a goal to show, the compact card's row says it opens with an arrow, like the rows of
+    /// Also reading, instead of a line of its own.
+    private var opensGoalsByArrow: Bool { isCompact && showsLink && stats.currentGoal != nil }
 
     /// The year's goal, or a way to set one. On Home it opens Goals.
     @ViewBuilder private var goal: some View {
         let words = VStack(alignment: .leading, spacing: 12) {
-            if let goal = stats.currentGoal { GoalSummary(goal: goal, year: stats.year.year) }
-            if showsLink { MoreLabel(stats.currentGoal == nil && stats.upcomingGoal?.choice == nil ? "Set a goal" : "See your goals") }
+            if let goal = stats.currentGoal {
+                HStack(spacing: 12) {
+                    GoalSummary(goal: goal, year: stats.year.year, ring: isCompact ? 46 : 56)
+                    if opensGoalsByArrow {
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            if showsLink && !opensGoalsByArrow { MoreLabel(stats.currentGoal == nil && stats.upcomingGoal?.choice == nil ? "Set a goal" : "See your goals") }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         if showsLink {
             Divider().overlay(Theme.line)
             NavigationLink(value: ReadingRoute.goals) { words.contentShape(Rectangle()) }.buttonStyle(.plain)
+                .accessibilityHint(opensGoalsByArrow ? "Opens your goals" : "")
         } else if stats.currentGoal != nil {
             Divider().overlay(Theme.line)
             words
