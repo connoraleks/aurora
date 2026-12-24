@@ -1063,17 +1063,14 @@ struct BookDetailView: View {
         if comic?.kind != .issue { collects = await api.comicCollects(bookId: entry.bookId) }
     }
 
-    /// Shows the new status at once; puts the old one back if it didn't save (unless a later
-    /// pick has replaced it by then). The refresh brings what the server sets along with it.
+    /// Shows the new status at once; if it doesn't save, the last saved one comes back (also
+    /// after two quick picks). The refresh brings what the server sets along with it.
     private func setStatus(_ entry: ShelfEntry, _ status: String) {
-        let before = entry.status
         Motion.run { shelf.setStatus(entryId: entry.id, status: status) }
         Task {
             let ok = await performed($error) { try await api.setStatus(shelfEntryId: entry.id, status: status) }
-            if !ok, shelf.entries.first(where: { $0.id == entry.id })?.status == status {
-                Motion.run { shelf.setStatus(entryId: entry.id, status: before) }
-            }
-            await shelf.refresh()
+            let settled = Motion.run { shelf.statusAnswered(entryId: entry.id, status: status, saved: ok) }
+            if settled { await shelf.refresh() }
         }
     }
 

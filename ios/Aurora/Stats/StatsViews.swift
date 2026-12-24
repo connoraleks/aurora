@@ -51,20 +51,27 @@ struct WeekBars: View {
                         let height = Swift.max(minBar, usable * fraction)
                         VStack(spacing: 4) {
                             Spacer(minLength: 0)
-                            if day.effort > 0 {
-                                Text(StatsCopy.shortAmount(day))
-                                    .font(.system(size: 11, weight: isToday ? .semibold : .regular).monospacedDigit())
-                                    .foregroundStyle(isToday ? Theme.ink : Theme.inkMuted)
-                                    .lineLimit(1)
-                                    .fixedSize()
-                                UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 3, bottomTrailingRadius: 3, topTrailingRadius: 6)
-                                    .fill(LinearGradient(colors: Theme.auroraColors.reversed(),
-                                                         startPoint: .bottom,
-                                                         endPoint: UnitPoint(x: 0.5, y: 1 - 1 / Swift.max(fraction, 0.01))))
-                                    .frame(width: barWidth, height: height)
-                            } else {
-                                Capsule().fill(Theme.surfaceSunken).frame(width: barWidth, height: 4)
-                            }
+                            // The amount and the bar are there on an empty day too, unseen, so
+                            // the day's first log grows the bar from the line with its amount
+                            // riding on top. The digits roll in place, and the group keeps them
+                            // on the moving bar: without the two, the old amount rides up while
+                            // the new one fades in above it.
+                            Text(StatsCopy.shortAmount(day))
+                                .font(.system(size: 11, weight: isToday ? .semibold : .regular).monospacedDigit())
+                                .foregroundStyle(isToday ? Theme.ink : Theme.inkMuted)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .contentTransition(.numericText())
+                                .geometryGroup()
+                                .opacity(day.effort > 0 ? 1 : 0)
+                            LinearGradient(colors: Theme.auroraColors.reversed(), startPoint: .bottom, endPoint: .top)
+                                .frame(width: barWidth, height: usable)
+                                .frame(height: day.effort > 0 ? height : 0, alignment: .bottom)
+                                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 3, bottomTrailingRadius: 3, topTrailingRadius: 6))
+                                .background(alignment: .bottom) {
+                                    Capsule().fill(Theme.surfaceSunken).frame(width: barWidth, height: 4)
+                                        .opacity(day.effort > 0 ? 0 : 1)
+                                }
                         }
                         // Every bar stands on the same line. A column taller than the space
                         // (the week's biggest day: its full-height bar plus the amount above

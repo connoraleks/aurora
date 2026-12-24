@@ -433,12 +433,12 @@ struct FriendsView: View {
     /// back, and a success keeps it until the fresh lists are in, so the row can't return for
     /// a moment in between.
     private func act(showing tap: FriendTaps.Tap? = nil, _ work: @escaping () async throws -> Void) {
-        let key = tap.map { FriendTaps.show($0, in: &data.taps) }
+        let key = tap.map { tap in Motion.run { data.taps.begin(tap) } }
         Task {
             let ok = await performed($error, work)
-            if !ok, let key { FriendTaps.settle(key, in: &data.taps) }
+            if !ok, let key { Motion.run { data.taps.end(key) } }
             await load()
-            if ok, let key { FriendTaps.settle(key, in: &data.taps) }
+            if ok, let key { Motion.run { data.taps.end(key) } }
         }
     }
 }

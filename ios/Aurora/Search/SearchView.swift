@@ -674,11 +674,11 @@ struct SearchView: View {
     /// Runs a friend action. With `tap`, the row shows it at once: a failure takes it straight
     /// back, and a success keeps it until the fresh lists are in.
     private func act(showing tap: FriendTaps.Tap? = nil, _ work: @escaping () async throws -> Void) {
-        let key = tap.map { FriendTaps.show($0, in: &taps) }
+        let key = tap.map { tap in Motion.run { taps.begin(tap) } }
         Task {
             let ok = await performed($error, work)
             if ok { overview = (try? await api.friendsOverview()) ?? overview }
-            if let key { FriendTaps.settle(key, in: &taps) }
+            if let key { Motion.run { taps.end(key) } }
         }
     }
 }

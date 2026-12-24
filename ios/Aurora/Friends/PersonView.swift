@@ -790,12 +790,12 @@ struct PersonView: View {
     /// Runs a friend action. With `tap`, the buttons show it at once: a failure takes it
     /// straight back, and a success keeps it until the fresh page is in.
     private func act(showing tap: FriendTaps.Tap? = nil, _ work: @escaping () async throws -> Void) {
-        let key = tap.map { FriendTaps.show($0, in: &taps) }
+        let key = tap.map { tap in Motion.run { taps.begin(tap) } }
         Task {
             let ok = await performed($error, work)
-            if !ok, let key { FriendTaps.settle(key, in: &taps) }
+            if !ok, let key { Motion.run { taps.end(key) } }
             await load()
-            if ok, let key { FriendTaps.settle(key, in: &taps) }
+            if ok, let key { Motion.run { taps.end(key) } }
         }
     }
 

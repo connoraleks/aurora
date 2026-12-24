@@ -44,6 +44,9 @@ final class ShelfModel {
     /// Counts loads and on-screen changes, so an answer that was asked for before a newer
     /// one (or before a change shown ahead of its save) never overwrites it.
     @ObservationIgnored private var loadGeneration = 0
+    /// Books with a picked status still being saved: the last status that did save, and how many
+    /// picks have no answer yet.
+    @ObservationIgnored private var statusPicks: [UUID: (saved: String, waiting: Int)] = [:]
     /// The newest load's stats, still on their way.
     @ObservationIgnored private var settling: Task<Void, Never>?
 
@@ -331,11 +334,26 @@ final class ShelfModel {
         saveSnapshot()
     }
 
-    /// Shows a status the reader just picked (the caller saves it) without reloading the shelf.
+    /// Shows a status the reader just picked, at once. The caller saves it and hands the answer
+    /// to `statusAnswered`.
     func setStatus(entryId: UUID, status: String) {
         guard let i = entries.firstIndex(where: { $0.id == entryId }) else { return }
+        loadGeneration += 1
+        let picks = statusPicks[entryId]
+        statusPicks[entryId] = (saved: picks?.saved ?? entries[i].status, waiting: (picks?.waiting ?? 0) + 1)
         entries[i].status = status
-        saveSnapshot()
+    }
+
+    /// A picked status was saved, or wasn't. Once no pick on this book is still waiting, it
+    /// shows the last one that did save, and this returns true: time to refresh.
+    func statusAnswered(entryId: UUID, status: String, saved: Bool) -> Bool {
+        guard var picks = statusPicks[entryId] else { return true }
+        if saved { picks.saved = status }
+        picks.waiting -= 1
+        statusPicks[entryId] = picks.waiting > 0 ? picks : nil
+        guard picks.waiting == 0 else { return false }
+        if let i = entries.firstIndex(where: { $0.id == entryId }), entries[i].status != picks.saved { entries[i].status = picks.saved }
+        return true
     }
 
     func reloadCollections() async {

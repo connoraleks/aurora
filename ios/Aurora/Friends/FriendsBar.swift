@@ -301,8 +301,12 @@ struct FriendsListSheet: View {
         BookPageCard(title: "Suggested") {
             rows(data.suggestions) { suggestion in
                 PersonRowView(person: suggestion.person, note: suggestion.label) {
-                    Button(suggestion.action) { act { try await api.addFriend(suggestion.person.id) } }
-                        .buttonStyle(.smallPill)
+                    if data.taps.isRequesting(suggestion.person.id) {
+                        Text("Requested").font(.caption).foregroundStyle(Theme.inkFaint)
+                    } else {
+                        Button(suggestion.action) { act(showing: .request(suggestion.person.id)) { try await api.addFriend(suggestion.person.id) } }
+                            .buttonStyle(.smallPill)
+                    }
                 }
             }
         }
@@ -396,12 +400,12 @@ struct FriendsListSheet: View {
     /// Runs a friend action. With `tap`, the lists show it at once: a failure takes it straight
     /// back, and a success keeps it until the fresh lists are in.
     private func act(showing tap: FriendTaps.Tap? = nil, _ work: @escaping () async throws -> Void) {
-        let key = tap.map { FriendTaps.show($0, in: &data.taps) }
+        let key = tap.map { tap in Motion.run { data.taps.begin(tap) } }
         Task {
             let ok = await performed($error, work)
-            if !ok, let key { FriendTaps.settle(key, in: &data.taps) }
+            if !ok, let key { Motion.run { data.taps.end(key) } }
             await reload()
-            if ok, let key { FriendTaps.settle(key, in: &data.taps) }
+            if ok, let key { Motion.run { data.taps.end(key) } }
         }
     }
 }

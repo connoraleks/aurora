@@ -12,9 +12,12 @@ enum Motion {
     static let settle: Animation = .snappy(duration: 0.3)
     static let fill: Animation = .easeOut(duration: 0.5)
 
-    /// Runs a change with the settle motion, or at once with Reduce Motion on.
-    @MainActor static func run(_ change: () -> Void) {
-        if UIAccessibility.isReduceMotionEnabled { change() } else { withAnimation(settle, change) }
+    /// Runs a change with the settle motion, or at once with Reduce Motion on. The change has to
+    /// happen inside `change`: an `inout` argument is only written back after this returns, and
+    /// then nothing moves.
+    @discardableResult
+    @MainActor static func run<Result>(_ change: () -> Result) -> Result {
+        UIAccessibility.isReduceMotionEnabled ? change() : withAnimation(settle, change)
     }
 }
 

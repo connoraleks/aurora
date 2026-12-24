@@ -79,18 +79,4 @@ struct FriendTaps {
         }
         return next
     }
-
-    /// Shows a tap at once, settling into place, and hands back its key.
-    @MainActor
-    static func show(_ tap: Tap, in taps: inout FriendTaps) -> Int {
-        var key = 0
-        Motion.run { key = taps.begin(tap) }
-        return key
-    }
-
-    /// Lets a tap go once the server has answered (or refused), settling into place.
-    @MainActor
-    static func settle(_ key: Int, in taps: inout FriendTaps) {
-        Motion.run { taps.end(key) }
-    }
 }
