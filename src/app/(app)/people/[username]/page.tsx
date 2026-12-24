@@ -213,7 +213,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   };
 
   return (
-    <div className={`mx-auto flex max-w-5xl flex-col gap-6 ${themeClasses(space.theme)}`} style={themeStyle(space.theme)}>
+    <div data-theme-root className={`mx-auto flex max-w-5xl flex-col gap-6 ${themeClasses(space.theme)}`} style={themeStyle(space.theme)}>
       {/* Your own page with your theme across the app: the app's wash (layout) is this same
           backdrop already, so it isn't drawn a second time. A "Book cover" page still glows. */}
       {!(page.isMe && appTheme && washStops(appTheme)) && <PageBackdrop space={space} />}

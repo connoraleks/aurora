@@ -10,6 +10,7 @@ import { menuItem } from "@/components/ui/menu";
 import { Books, Check, PickOne } from "@/components/ui/menu-icons";
 import { MoreMenuDivider, MoreMenuItem } from "@/components/ui/more-menu";
 import { Popover } from "@/components/ui/popover";
+import { themeRoot } from "@/components/ui/theme-root";
 import { useDialogFocus } from "@/components/ui/use-dialog-focus";
 
 /**
@@ -224,7 +225,8 @@ function Arrow({ d }: { d: string }) {
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const dialog = useRef<HTMLDivElement>(null);
   useDialogFocus(dialog, true);
-  // On the page's own layer: the shelf's heading can sit inside something that clips or blurs.
+  // On the app's themed layer (your colors), not inside the shelf's heading: that can sit inside
+  // something that clips or blurs.
   return createPortal(
     <div
       ref={dialog}
@@ -242,6 +244,6 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
         {children}
       </div>
     </div>,
-    document.body,
+    themeRoot(),
   );
 }
