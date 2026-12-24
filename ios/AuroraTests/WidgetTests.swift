@@ -266,6 +266,124 @@ final class WidgetSpinesTests: XCTestCase {
     }
 }
 
+/// The Bookshelf widget's shelves: which books, in what order, and how covers fit.
+final class WidgetShelvesTests: XCTestCase {
+    private typealias Spine = WidgetSnapshot.Spine
+    private typealias ID = WidgetSnapshot.ShelfID
+
+    private func book(_ title: String, _ author: String? = nil, finished: String? = nil, series: String? = nil, place: Double? = nil, color: String = "#808080") -> Spine {
+        Spine(title: title, tint: nil, author: author, palette: .init(base: color, accent: "#ffffff", ink: "#ffffff"), finishedOn: finished,
+              series: series, seriesPlace: place)
+    }
+
+    private func snapshot() -> WidgetSnapshot {
+        var s = WidgetSnapshot(reading: [], goal: .init(year: 2026, target: 5, finished: 2, paceText: ""), streak: nil, updatedAt: .distantPast)
+        s.finished = [book("A"), book("B")]
+        s.shelfBooks = [book("Old"), book("New"), book("Mine")]
+        s.shelves = [.init(id: ID.read, name: "", count: 90, books: [0, 1]), .init(id: ID.reading, name: "", count: 1, books: []),
+                     .init(id: "abc", name: "Cozy fantasy", count: 2, books: [2, 0, 7])]
+        return s
+    }
+
+    func testTheYearShelfIsAsItWas() {
+        let year = snapshot().contents(of: ID.year, year: 2030)
+        XCTAssertEqual(year?.title, "2026 shelf")
+        XCTAssertEqual(year?.count, "2 of 5")
+        XCTAssertEqual(year?.empties, 3)
+        XCTAssertEqual(year?.books.map(\.title), ["A", "B"])
+        XCTAssertEqual(year?.showsReading, true)
+        // A pages goal has no number of books to aim for.
+        var pages = snapshot()
+        pages.goal = .init(year: 2026, target: 5000, finished: 800, paceText: "", unit: "pages")
+        XCTAssertEqual(pages.contents(of: ID.year, year: 2026)?.count, "2 finished")
+        XCTAssertEqual(pages.contents(of: ID.year, year: 2026)?.empties, 0)
+    }
+
+    func testOtherShelvesTakeTheirBooksFromTheSharedList() {
+        let s = snapshot()
+        let read = s.contents(of: ID.read, year: 2026)
+        XCTAssertEqual(read?.books.map(\.title), ["Old", "New"])
+        XCTAssertEqual(read?.count, "90 books", "the whole shelf's count, not only the books kept")
+        XCTAssertEqual(read?.keepsLast, true)
+        XCTAssertEqual(s.contents(of: ID.reading, year: 2026)?.count, "1 book")
+        let own = s.contents(of: "abc", year: 2026)
+        XCTAssertEqual(own?.title, "Cozy fantasy")
+        XCTAssertEqual(own?.books.map(\.title), ["Mine", "Old"], "a place that isn't there is skipped")
+        XCTAssertEqual(own?.keepsLast, false)
+        XCTAssertEqual(own?.showsReading, false)
+        XCTAssertNil(s.contents(of: "gone", year: 2026))
+    }
+
+    func testOrders() {
+        let books = [
+            book("The Well of Ascension", "Brandon Sanderson", finished: "2026-03-01", series: "mistborn", place: 2, color: "#1030c0"),
+            book("Circe", "Madeline Miller", color: "#101010"),
+            book("Mistborn", "Brandon Sanderson", finished: "2026-05-01", series: "mistborn", place: 1, color: "#c01020"),
+            book("A Memory Called Empire", "Arkady Martine", finished: "2026-01-01", color: "#20a040"),
+        ]
+        func titles(_ order: WidgetShelfOrder) -> [String] { order.arranged(books).map { books[$0].title } }
+        XCTAssertEqual(WidgetShelfOrder.usual.arranged(books), [0, 1, 2, 3])
+        XCTAssertEqual(titles(.newest), ["Mistborn", "The Well of Ascension", "A Memory Called Empire", "Circe"])
+        XCTAssertEqual(titles(.author), ["A Memory Called Empire", "Circe", "Mistborn", "The Well of Ascension"])
+        XCTAssertEqual(titles(.series), ["Mistborn", "The Well of Ascension", "Circe", "A Memory Called Empire"])
+        XCTAssertEqual(titles(.title), ["Circe", "A Memory Called Empire", "Mistborn", "The Well of Ascension"])
+        XCTAssertEqual(titles(.color), ["Mistborn", "A Memory Called Empire", "The Well of Ascension", "Circe"])
+        for order in WidgetShelfOrder.allCases { XCTAssertEqual(order.arranged(books).sorted(), [0, 1, 2, 3]) }
+    }
+
+    func testCrimsonsStandWithTheRedsAndGreysGoDarkToLight() {
+        let key = WidgetShelfOrder.colorKey
+        XCTAssertLessThan(key("#c01028"), key("#c0a010"))
+        XCTAssertLessThan(key("#c010a0"), key("#0a0a0a"))
+        XCTAssertLessThan(key("#0a0a0a"), key("#f0f0f0"))
+    }
+
+    func testAnotherOrderKeepsTheSameBooks() {
+        // Four fit on a shelf of 88; the two oldest are left off however the rest are arranged.
+        let books = Array(repeating: 20.0, count: 6)
+        XCTAssertEqual(WidgetSpines.shelves(books: books, order: [5, 0, 4, 1, 3, 2], reading: nil, empties: 0, rows: 1, width: 88),
+                       [[.book(5), .book(4), .book(3), .book(2)]])
+        // A shelf in your own order keeps its start.
+        XCTAssertEqual(WidgetSpines.shelves(books: books, keepsLast: false, reading: nil, empties: 0, rows: 1, width: 88),
+                       [[.book(0), .book(1), .book(2), .book(3)]])
+    }
+
+    func testCoversFillTheBoard() {
+        for (row, height) in [(332.0, 103.0), (332, 97), (260, 79), (260, 75), (332, 132), (90, 100), (40, 100)] {
+            let fit = WidgetCovers.fit(row: row, height: height)
+            let shelf = WidgetSpines.shelves(books: Array(repeating: fit.width, count: 30), reading: nil, empties: 0, rows: 1, width: row, gap: fit.gap)[0]
+            let used = Double(shelf.count) * fit.width + Double(shelf.count - 1) * fit.gap
+            XCTAssertLessThanOrEqual(used, row)
+            XCTAssertGreaterThan(used, row - (shelf.count > 1 ? 1 : fit.width), "\(row) x \(height)")
+            XCTAssertLessThanOrEqual(fit.width * 1.5, height + 0.01)
+            XCTAssertGreaterThanOrEqual(fit.gap, WidgetCovers.gap - 0.02)
+        }
+        XCTAssertEqual(WidgetCovers.fit(row: 0, height: 0).width, 0)
+    }
+
+    func testHeadingsReadOnEveryWall() throws {
+        for room in ShelfRoom.all {
+            for wall in [room.wallTop, room.wallBottom] {
+                let wall = try XCTUnwrap(SpineColour.RGB(hex: wall))
+                for ink in [room.ink, room.inkMuted] {
+                    XCTAssertGreaterThanOrEqual(try XCTUnwrap(SpineColour.RGB(hex: ink)).contrast(with: wall), 4.5, "\(ink) on \(wall.hex)")
+                }
+            }
+        }
+    }
+
+    func testSnapshotsKeepTheirShelves() throws {
+        let s = snapshot()
+        let read = try WidgetStore.decoder.decode(WidgetSnapshot.self, from: WidgetStore.encoder.encode(s))
+        XCTAssertEqual(read.shelves, s.shelves)
+        XCTAssertEqual(read.shelfBooks, s.shelfBooks)
+        // An older build's snapshot still has its year, and no other shelf.
+        let old = try WidgetStore.decoder.decode(WidgetSnapshot.self, from: Data(#"{"reading":[],"updatedAt":"2026-12-10T10:00:00Z","finished":[{"title":"Dune"}]}"#.utf8))
+        XCTAssertEqual(old.contents(of: ID.year, year: 2026)?.books.count, 1)
+        XCTAssertNil(old.contents(of: ID.read, year: 2026))
+    }
+}
+
 final class SpineColourTests: XCTestCase {
     private typealias RGB = SpineColour.RGB
 

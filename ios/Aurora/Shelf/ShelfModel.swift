@@ -24,6 +24,8 @@ final class ShelfModel {
     private(set) var stackOrder: [UUID: Int] = [:]
     /// The reader's custom shelves ("Favorites", "Cozy fantasy").
     private(set) var collections: [ShelfCollection] = []
+    /// False until the custom shelves have loaded once: until then "none" may only mean "not yet".
+    private(set) var collectionsLoaded = false
     /// Your own tags on your copies ("comfort read"), and every tag you use. Only you see them.
     private(set) var tags = BookTags.Index.empty
     /// Your copies only you see (none before the private-books migration is live).
@@ -114,6 +116,7 @@ final class ShelfModel {
         }
         error = failure
         self.collections = freshCollections ?? self.collections
+        if freshCollections != nil { collectionsLoaded = true }
         libraryOrder = freshOrder ?? libraryOrder
         readOrder = freshRead ?? readOrder
         if let freshStacks {
@@ -329,7 +332,10 @@ final class ShelfModel {
     }
 
     func reloadCollections() async {
-        if let fresh = try? await api.myCollections() { collections = fresh }
+        if let fresh = try? await api.myCollections() {
+            collections = fresh
+            collectionsLoaded = true
+        }
     }
 
     /// Shows a copy's tags at once (the caller saves the change).

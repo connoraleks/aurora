@@ -23,6 +23,9 @@ enum WidgetPreviews {
         for cover in FakeCover.all {
             try png(cover.frame(width: 360, height: 540), scale: 1).write(to: covers.appendingPathComponent(cover.file))
         }
+        for (i, book) in Samples.spines.enumerated() {
+            try png(SpineCover(book: book, pattern: i % 4).frame(width: 260, height: 390), scale: 1).write(to: covers.appendingPathComponent(Samples.coverFile(i)))
+        }
         WidgetStore.coversOverride = covers
 
         let reader = SnapshotEntry(date: Date(), snapshot: Samples.reader)
@@ -46,6 +49,11 @@ enum WidgetPreviews {
                 try png(ShelfSheet(sizes: sizes, style: style), scale: 3).write(to: out.appendingPathComponent("year-shelf-\(suffix)-\(name).png"))
             }
             try png(ShelfThemeSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("year-shelf-my-theme-\(name).png"))
+        }
+        // Every setting of the Bookshelf widget: which books, their order, covers, the looks, the heading.
+        for (name, sizes) in [("large-phone", Sizes.large), ("small-phone", Sizes.small)] {
+            try png(ShelfSettingsSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("bookshelf-settings-\(name).png"))
+            try png(ShelfLooksSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("bookshelf-looks-\(name).png"))
         }
         // The four backgrounds of Book and stats and Continue reading, side by side.
         try png(BackdropSheet(sizes: Sizes.large, reader: reader), scale: 3).write(to: out.appendingPathComponent("backgrounds.png"))
@@ -106,18 +114,18 @@ struct LockWidget: View {
     }
 }
 
-/// The Year bookshelf as iOS frames it.
+/// The Bookshelf as iOS frames it.
 struct ShelfWidget: View {
     let entry: SnapshotEntry
     let family: WidgetFamily
     let size: CGSize
-    var style: ShelfStyle = .cozy
+    var setup = ShelfSetup()
 
     var body: some View {
-        YearShelfView(entry: entry, size: family, style: style)
+        YearShelfView(entry: entry, size: family, setup: setup)
             .padding(16)
             .frame(width: size.width, height: size.height)
-            .background(YearShelfBackground(style: style, book: entry.snapshot?.reading.first, theme: entry.theme))
+            .background(YearShelfBackground(style: setup.style, book: entry.snapshot?.reading.first, theme: entry.theme))
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
@@ -137,8 +145,8 @@ struct ShelfThemeSheet: View {
                         .font(.system(size: 10, weight: .semibold))
                         .tracking(1.2)
                         .foregroundStyle(.white.opacity(0.6))
-                    ShelfWidget(entry: entry, family: .systemMedium, size: sizes.medium, style: .glassTheme)
-                    ShelfWidget(entry: entry, family: .systemLarge, size: sizes.large, style: .glassTheme)
+                    ShelfWidget(entry: entry, family: .systemMedium, size: sizes.medium, setup: ShelfSetup(style: .glassTheme))
+                    ShelfWidget(entry: entry, family: .systemLarge, size: sizes.large, setup: ShelfSetup(style: .glassTheme))
                 }
             }
         }
@@ -150,7 +158,7 @@ struct ShelfThemeSheet: View {
     }
 }
 
-/// The Year bookshelf: a full year, and a year that has just begun.
+/// The Bookshelf as it starts out: a full year, and a year that has just begun.
 struct ShelfSheet: View {
     let sizes: Sizes
     var style: ShelfStyle = .cozy
@@ -169,9 +177,9 @@ struct ShelfSheet: View {
         let full = SnapshotEntry(date: Date(), snapshot: reading)
         let early = SnapshotEntry(date: Date(), snapshot: Samples.earlyYear)
         VStack(alignment: .leading, spacing: 28) {
-            labelled("Medium") { ShelfWidget(entry: full, family: .systemMedium, size: sizes.medium, style: style) }
-            labelled("Large") { ShelfWidget(entry: full, family: .systemLarge, size: sizes.large, style: style) }
-            labelled("Medium, early in the year") { ShelfWidget(entry: early, family: .systemMedium, size: sizes.medium, style: style) }
+            labelled("Medium") { ShelfWidget(entry: full, family: .systemMedium, size: sizes.medium, setup: ShelfSetup(style: style)) }
+            labelled("Large") { ShelfWidget(entry: full, family: .systemLarge, size: sizes.large, setup: ShelfSetup(style: style)) }
+            labelled("Medium, early in the year") { ShelfWidget(entry: early, family: .systemMedium, size: sizes.medium, setup: ShelfSetup(style: style)) }
         }
         .padding(32)
         .background(
@@ -188,6 +196,118 @@ struct ShelfSheet: View {
                 .foregroundStyle(.white.opacity(0.6))
             content()
         }
+    }
+}
+
+/// A heading over a preview.
+private struct Labelled<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.8))
+            content
+        }
+    }
+}
+
+private let wallpaper = LinearGradient(colors: [Color(red: 0.2, green: 0.31, blue: 0.42), Color(red: 0.04, green: 0.07, blue: 0.13)],
+                                       startPoint: .top, endPoint: .bottom)
+
+/// What Edit Widget changes on the Bookshelf, one setting at a time.
+struct ShelfSettingsSheet: View {
+    let sizes: Sizes
+
+    var body: some View {
+        let entry = SnapshotEntry(date: Date(), snapshot: Samples.shelves)
+        let shelf = { (title: String, setup: ShelfSetup) in
+            Labelled(title: title) { ShelfWidget(entry: entry, family: .systemMedium, size: sizes.medium, setup: setup) }
+        }
+        let big = { (title: String, setup: ShelfSetup) in
+            Labelled(title: title) { ShelfWidget(entry: entry, family: .systemLarge, size: sizes.large, setup: setup) }
+        }
+        HStack(alignment: .top, spacing: 28) {
+            VStack(alignment: .leading, spacing: 24) {
+                shelf("Books: Finished this year (as today)", ShelfSetup())
+                shelf("Books: My favorites", ShelfSetup(shelf: WidgetSnapshot.ShelfID.favorites))
+                shelf("Books: Want to read", ShelfSetup(shelf: WidgetSnapshot.ShelfID.wantToRead))
+                shelf("Books: one of your own shelves", ShelfSetup(shelf: "cozy"))
+                shelf("Books: Reading now, as covers", ShelfSetup(shelf: WidgetSnapshot.ShelfID.reading, faces: .covers))
+            }
+            VStack(alignment: .leading, spacing: 24) {
+                shelf("Show: Covers", ShelfSetup(faces: .covers))
+                shelf("Order: Color", ShelfSetup(order: .color))
+                shelf("Order: Series", ShelfSetup(order: .series))
+                shelf("Custom title", ShelfSetup(title: "Sean's 2026"))
+                shelf("No title, no count", ShelfSetup(faces: .covers, showsTitle: false, showsCount: false))
+            }
+            VStack(alignment: .leading, spacing: 24) {
+                big("All the books I've read, by color", ShelfSetup(shelf: WidgetSnapshot.ShelfID.read, order: .color))
+                big("The same, as covers", ShelfSetup(shelf: WidgetSnapshot.ShelfID.read, order: .color, faces: .covers))
+                shelf("A shelf that was removed", ShelfSetup(shelf: "gone", style: .oak))
+            }
+        }
+        .padding(32)
+        .background(wallpaper)
+    }
+}
+
+/// The Bookshelf's looks, as spines and as covers.
+struct ShelfLooksSheet: View {
+    let sizes: Sizes
+
+    var body: some View {
+        let entry = SnapshotEntry(date: Date(), snapshot: Samples.shelves)
+        let looks: [(String, ShelfStyle)] = [("Cozy (as today)", .cozy), ("Oak", .oak), ("White", .white), ("Sage", .sage), ("Midnight blue", .blue), ("No shelf", .plain)]
+        VStack(alignment: .leading, spacing: 28) {
+            ForEach([0, 3], id: \.self) { first in
+                HStack(alignment: .top, spacing: 28) {
+                    ForEach(looks[first ..< first + 3], id: \.0) { name, style in
+                        Labelled(title: name) {
+                            VStack(spacing: 14) {
+                                ShelfWidget(entry: entry, family: .systemMedium, size: sizes.medium, setup: ShelfSetup(style: style))
+                                ShelfWidget(entry: entry, family: .systemMedium, size: sizes.medium, setup: ShelfSetup(faces: .covers, style: style))
+                                ShelfWidget(entry: SnapshotEntry(date: Date(), snapshot: Samples.earlyYear), family: .systemMedium, size: sizes.medium,
+                                            setup: ShelfSetup(style: style))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(32)
+        .background(wallpaper)
+    }
+}
+
+/// A made-up cover in a sample book's spine colors.
+struct SpineCover: View {
+    let book: WidgetSnapshot.Spine
+    let pattern: Int
+
+    var body: some View {
+        let palette = WidgetSpines.palette(book.palette, tint: book.tint, title: book.title)
+        let accent = Color(hex: palette.accent) ?? .white
+        ZStack {
+            Color(hex: palette.base) ?? .gray
+            switch pattern {
+            case 0: Circle().fill(accent.opacity(0.85)).frame(width: 150).offset(x: 20, y: 70)
+            case 1: Rectangle().fill(accent.opacity(0.8)).frame(height: 90).offset(y: 120)
+            case 2: Rectangle().strokeBorder(accent, lineWidth: 5).padding(14)
+            default: Ellipse().fill(accent.opacity(0.7)).frame(width: 340, height: 200).offset(y: 190)
+            }
+            Text(WidgetSnapshot.spineTitle(book.title))
+                .font(Spines.font(Spines.style(genre: book.genre), size: 36))
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(Color(hex: palette.ink) ?? .white)
+                .padding(26)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .clipped()
     }
 }
 
@@ -397,6 +517,41 @@ enum Samples {
         .init(title: "Tress of the Emerald Sea", tint: "#1E6B52", author: "Brandon Sanderson", pages: 369, genre: "fantasy"),
         .init(title: "Fern Country", tint: nil),
     ]
+
+    static func coverFile(_ i: Int) -> String { "spine-\(i).png" }
+
+    /// The same reader with every shelf the Bookshelf widget can show.
+    static let shelves: WidgetSnapshot = {
+        // Series for shelving by series.
+        let series: [String: (String, Double)] = [
+            "Red Rising": ("red rising", 1), "The Gunslinger": ("the dark tower", 1), "The Waste Lands": ("the dark tower", 3),
+            "Carl’s Doomsday Scenario": ("dungeon crawler carl", 2), "The Dungeon Anarchist’s Cookbook": ("dungeon crawler carl", 3),
+            "The Gate of the Feral Gods": ("dungeon crawler carl", 4), "The Fall of Hyperion": ("hyperion", 2),
+            "The Three-Body Problem": ("three body", 1), "The Lightning Thief": ("percy jackson", 1),
+        ]
+        let books = spines.enumerated().map { i, spine in
+            var book = spine
+            book.id = UUID()
+            // The last two have no cover: their titles stand in.
+            book.coverFile = i < spines.count - 2 ? coverFile(i) : nil
+            book.finishedOn = String(format: "2026-%02d-10", i / 2 + 1)
+            book.series = series[spine.title]?.0
+            book.seriesPlace = series[spine.title]?.1
+            return book
+        }
+        var all = reader
+        all.finished = books
+        // Everything read: the year's books twice over, so the large shelf is full.
+        all.shelfBooks = books
+        all.shelves = [
+            .init(id: WidgetSnapshot.ShelfID.read, name: "", count: 143, books: Array(books.indices) + Array(books.indices)),
+            .init(id: WidgetSnapshot.ShelfID.favorites, name: "", count: 7, books: [6, 1, 12, 14, 17, 9, 0]),
+            .init(id: WidgetSnapshot.ShelfID.reading, name: "", count: 4, books: [16, 3, 8]),
+            .init(id: WidgetSnapshot.ShelfID.wantToRead, name: "", count: 41, books: [18, 5, 11, 20, 2, 15, 13, 7, 10, 4, 19, 0, 1, 6]),
+            .init(id: "cozy", name: "Cozy fantasy", count: 5, books: [20, 11, 17, 21, 8]),
+        ]
+        return all
+    }()
 
     /// Three books in, with most of the goal still to go.
     static let earlyYear = WidgetSnapshot(

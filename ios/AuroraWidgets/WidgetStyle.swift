@@ -113,7 +113,7 @@ struct WidgetCover: View {
 }
 
 /// Keeps covers in color when the Home Screen is tinted or clear (iOS 18+).
-private struct CoverImage: View {
+struct CoverImage: View {
     let image: UIImage
 
     var body: some View {
@@ -262,6 +262,7 @@ struct AuroraNightBackground: View {
 /// Shown before the app has written a snapshot (signed out, first launch, or no App Group).
 struct SetupNote: View {
     var text = "Open Book Worms to see your reading here."
+    var ink = WidgetTheme.inkMuted
     @Environment(\.widgetPalette) private var palette
 
     var body: some View {
@@ -272,7 +273,7 @@ struct SetupNote: View {
             Spacer(minLength: 0)
             Text(text)
                 .font(.caption)
-                .foregroundStyle(WidgetTheme.inkMuted)
+                .foregroundStyle(ink)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }

@@ -6,11 +6,11 @@ Aurora ships these widgets in the `AuroraWidgets` extension (`ios/AuroraWidgets`
 |---|---|---|---|
 | Continue reading | Small, Medium, Large, Lock Screen inline + rectangular | Cover, %, time left, finish estimate; Large adds "Also reading". Long-press → Edit Widget to pin one book. | The book (the reader if the file is on the phone, else its page) |
 | Book and stats | Small, Medium, Large, Lock Screen inline + rectangular | Cover, title and % next to the streak, this week's pages or listening time, and the yearly goal as a count (a percent when the goal is in pages or hours); Large adds a bar for each of the last seven days. For looking only: no buttons. Long-press → Edit Widget to pin one book. | The book; the stats open Stats on Medium and Large |
-| Year bookshelf | Medium, Large | A spine for each book finished this year, drawn by the same rules as the Library's Spines view: its cover's colors, its genre's lettering, as thick as it is long. The current book leans at the end, and outlines stand for the rest of the goal | Library |
+| Bookshelf | Medium, Large | This year's finished books as spines drawn by the same rules as the Library's Spines view (its cover's colors, its genre's lettering, as thick as it is long), the current book leaning at the end and outlines for the rest of the goal. Long-press → Edit Widget for the settings below | Library |
 | Reading goal | Small, Lock Screen circular | Yearly goal ring + streak | Stats |
 | Reading streak | Lock Screen circular + inline | Streak days; "read today" when it's at risk | Stats |
 
-Book and stats (and the Year bookshelf) at every size and state, drawn from the widget's own code by
+Book and stats (and the Bookshelf) at every size and state, drawn from the widget's own code by
 `ios/scripts/render-widgets.sh` (large iPhone, then the smallest):
 [large](widgets/book-stats-large-phone.jpg), [small](widgets/book-stats-small-phone.jpg).
 Run the script again after changing the widget and replace the two images.
@@ -19,6 +19,31 @@ The bookshelf's spines come from `ios/Shared/Spines.swift` (the rules the Librar
 and `ios/Shared/WidgetSpines.swift` (fitting them on a shelf half as tall). The spine typefaces live in
 `ios/Aurora/Resources/Fonts` and are members of the widget extension too, listed in its `UIAppFonts`:
 a new face needs both.
+
+## The Bookshelf's settings
+
+`ios/AuroraWidgets/ShelfWidgetSettings.swift` holds what Edit Widget offers; every default is how the
+widget looked before the setting existed, so a widget already on a Home Screen never changes by itself.
+
+| Setting | Choices |
+|---|---|
+| Books | Finished this year, All the books I've read, My favorites (4.5 or 5 stars), Reading now, Want to read, or any of the reader's own shelves |
+| Order | Shelf order, Newest finished first, Author, Series, Title, Color |
+| Show | Spines or Covers |
+| Look | Cozy, Oak, White, Sage, Midnight blue, No shelf, and the five glass ones |
+| Custom title, Show title, Show book count | The heading over the shelf |
+
+Previews: [settings](widgets/bookshelf-settings-large-phone.jpg), [looks](widgets/bookshelf-looks-large-phone.jpg).
+
+- The app writes every shelf into the snapshot (`shelves`, up to 72 books each, over one shared list,
+  `shelfBooks`), so picking another one in Edit Widget works without opening the app.
+  `ios/Shared/WidgetShelves.swift` has the shelves, the orders and how covers fit.
+- Small covers (`…-260.jpg`) are saved after the snapshot. Until a book's cover is there, its title on
+  its spine's color stands in.
+- When not every book fits, finished shelves keep the latest finished and the others keep the start of
+  the reader's order. The chosen order then arranges the books that stayed.
+- Keep the kind `YearShelf` and the intent's name `ShelfStyleIntent`: renaming either resets the
+  widgets people already have.
 
 Research, mockups and what comes next (book club, log progress, extra-large dashboard):
 project files `aurora/widgets/`.

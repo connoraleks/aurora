@@ -1,5 +1,5 @@
 #!/bin/sh
-# Draws the Book and stats, Cover and Year bookshelf widgets at every size into PNGs (default: /tmp/aurora-widget-previews),
+# Draws the Book and stats, Cover and Bookshelf widgets at every size into PNGs (default: /tmp/aurora-widget-previews),
 # without Xcode's canvas or a phone. Compiles the widget extension's own sources with
 # scripts/WidgetPreviews.swift into a small tool and runs it on a simulator.
 #
