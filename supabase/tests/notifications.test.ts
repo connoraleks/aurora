@@ -77,6 +77,64 @@ describe("club activity", () => {
   });
 });
 
+describe("a new club owner", () => {
+  // Their own people, so the unread counts the other tests check stay as they are.
+  let ana: string;
+  let ben: string;
+  let cat: string;
+  beforeAll(async () => {
+    ana = await db.createUser("n-ana@example.com", { full_name: "Ana Owl" });
+    ben = await db.createUser("n-ben@example.com", { full_name: "Ben Owl" });
+    cat = await db.createUser("n-cat@example.com", { full_name: "Cat Owl" });
+  });
+
+  const notes = (user: string, club: string) => mine(user, "club_owner").then((rows) => rows.filter((r) => r.data.club_name === club));
+
+  async function clubOf(user: string, name: string, joining: string[]) {
+    const [club] = await db.as(user, (q) => q<{ id: string }>("select public.create_club($1, null) as id", [name]));
+    const [invite] = await db.as(user, (q) => q<{ code: string }>("insert into public.club_invites (club_id) values ($1) returning code", [club.id]));
+    for (const u of joining) await db.as(u, (q) => q("select public.redeem_club_invite($1)", [invite.code]));
+    return club.id;
+  }
+  const handOver = (from: string, club: string, to: string) =>
+    db.as(from, (q) => q("select public.transfer_club_ownership($1, $2)", [club, to]));
+
+  it("hears who handed them the club, and nobody else does", async () => {
+    const club = await clubOf(ana, "Handed Over", [ben, cat]);
+    await handOver(ana, club, ben);
+    const [note, ...rest] = await notes(ben, "Handed Over");
+    expect(rest).toHaveLength(0);
+    expect(note.data.actor_name).toBe("Ana Owl");
+    expect(note.read_at).toBeNull();
+    expect(await notes(ana, "Handed Over")).toHaveLength(0);
+    expect(await notes(cat, "Handed Over")).toHaveLength(0);
+  });
+
+  it("loses the unread note when the club moves on before they saw it", async () => {
+    const club = await clubOf(ana, "Moved On", [ben, cat]);
+    await handOver(ana, club, ben);
+    await handOver(ben, club, cat);
+    expect(await notes(ben, "Moved On")).toHaveLength(0);
+    expect((await notes(cat, "Moved On"))[0].data.actor_name).toBe("Ben Owl");
+  });
+
+  it("isn't told when the handover is refused, or to themselves", async () => {
+    const club = await clubOf(ana, "Kept", [ben]);
+    await expect(handOver(ben, club, ben)).rejects.toThrow(/only the owner/);
+    await expect(handOver(ana, club, stranger)).rejects.toThrow(/must be a member/);
+    await handOver(ana, club, ana);
+    for (const u of [ana, ben]) expect(await notes(u, "Kept")).toHaveLength(0);
+  });
+
+  it("hears about a club they inherit from someone who deleted their account", async () => {
+    const leaving = await db.createUser("n-leaving@example.com", { full_name: "Lee Leaving" });
+    await clubOf(leaving, "Inherited", [ben]);
+    await db.as(leaving, (q) => q("select public.delete_my_account()"));
+    const [note] = await notes(ben, "Inherited");
+    expect(note.data.actor_name).toBeUndefined();
+  });
+});
+
 describe("discussion", () => {
   let commentId: string;
 

@@ -54,6 +54,14 @@ final class ShelfModel {
         restoreSnapshot()
     }
 
+    #if DEBUG
+    /// A shelf that holds just these books, with nothing loaded or saved (StackUseTests).
+    init(api: AuroraAPI, showing entries: [ShelfEntry]) {
+        self.api = api
+        self.entries = entries
+    }
+    #endif
+
     /// The book you were last in first (read in the app, logged, started); Home and the
     /// widgets lead with it. The Library's Reading now section puts it first too (the server
     /// moves it to the front, keeping the rest in your order).

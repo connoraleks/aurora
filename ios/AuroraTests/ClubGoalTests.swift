@@ -93,4 +93,22 @@ final class ClubGoalTests: XCTestCase {
         XCTAssertEqual(reached.text().title, "Night Owls reached its 2027 goal")
         XCTAssertEqual(reached.text().body, "12,000 pages together in 2027. Well read, everyone.")
     }
+
+    /// Someone made you a club's owner (mirrors src/domain/notifications.test.ts).
+    func testNewOwnerNotification() throws {
+        let club = UUID()
+        func note(_ data: String) throws -> AppNotification {
+            let json = """
+            {"id":"\(UUID().uuidString)","kind":"club_owner","club_id":"\(club.uuidString)","data":\(data),
+             "created_at":"2026-12-24T00:00:00Z","updated_at":"2026-12-24T00:00:00Z","read_at":null}
+            """
+            return try JSONDecoder().decode(AppNotification.self, from: Data(json.utf8))
+        }
+        let handed = try note(#"{"actor_name":"Connor","club_name":"Night Owls"}"#)
+        XCTAssertEqual(handed.text().title, "Connor made you the owner of Night Owls")
+        XCTAssertEqual(handed.text().body, "You can choose its admins and change anything in Club settings.")
+        XCTAssertEqual(handed.destination, .club(.club(club)))
+        // Inherited from someone who deleted their account: nobody to name.
+        XCTAssertEqual(try note(#"{"club_name":"Night Owls"}"#).text().title, "You're now the owner of Night Owls")
+    }
 }
