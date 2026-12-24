@@ -381,7 +381,7 @@ struct SettingsView: View {
         }
     }
 
-    /// Send feedback, and anonymous usage stats on or off (same as the website's
+    /// Send feedback, and anonymous usage stats and crash reports on or off (same as the website's
     /// Settings → Help improve Book Worms).
     private var helpSection: some View {
         Section {
@@ -390,7 +390,7 @@ struct SettingsView: View {
             // switch that sends nothing misleads people, and the App Store privacy label
             // declares no usage data yet. Same rule on the website.
             if UsageStats.isConfigured {
-                Toggle("Share anonymous usage stats", isOn: Binding(
+                Toggle("Share anonymous usage stats and crash reports", isOn: Binding(
                     get: { settings.shareUsageStats },
                     set: { setUsageStats($0) }
                 ))
@@ -402,7 +402,7 @@ struct SettingsView: View {
                 if usageStatsFailed {
                     Text("Couldn't save that. Try again.").foregroundStyle(Theme.danger)
                 } else {
-                    Text("Counts like \u{201C}someone opened Library\u{201D} help us see what's hard to use. Never your name, books, clubs or anything you type. This switch covers the website and the \(DeviceName.model) app.")
+                    Text("Counts like \u{201C}someone opened Library\u{201D} help us see what's hard to use, and crash reports help us fix what breaks. Never your name, books, clubs or anything you type. This switch covers the website and the \(DeviceName.model) app.")
                 }
             }
         }

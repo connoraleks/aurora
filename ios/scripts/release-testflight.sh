@@ -9,6 +9,7 @@
 #   ios/scripts/release-testflight.sh --distribute-only <build> # build already uploaded (e.g. by
 #                                                     # Organizer): just do the TestFlight steps
 #   ios/scripts/release-testflight.sh --whats-new     # just draft an in-app "What's new" entry
+#   ios/scripts/release-testflight.sh --symbols <archive> # just send Sentry an archive's symbols
 #
 # The in-app "What's new" sheet (src/domain/whats-new.ts) shows a release only to builds made
 # after it went live, so each build gets AURORA_SOURCE_DATE (its commit's time) in Info.plist.
@@ -23,9 +24,15 @@
 #   ASC_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
 # The key must have the Admin role: Xcode's cloud signing (no distribution certificate on the
 # Mac) refuses any other role.
+#
+# Crash reports reach Sentry as numbers. Each build's symbols (its dSYMs, kept in the archive)
+# turn them into names and lines, so they are sent there after archiving. One-time setup, which
+# opens a page to approve and stores the sign-in in ~/.config/sentry (never in this repository):
+#   npx -y sentry@4.9.0 auth login --scope project:read --scope org:read --scope project:releases
+# Not signed in, the release goes on and says how to send them later.
 set -euo pipefail
 
-DRY_RUN=0; INTERNAL_ONLY=0; NOTES=""; SINCE=""; DISTRIBUTE_ONLY=""; WHATS_NEW_ONLY=0
+DRY_RUN=0; INTERNAL_ONLY=0; NOTES=""; SINCE=""; DISTRIBUTE_ONLY=""; WHATS_NEW_ONLY=0; SYMBOLS_ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
@@ -34,7 +41,8 @@ while [ $# -gt 0 ]; do
     --notes) NOTES="$2"; shift ;;
     --since) SINCE="$2"; shift ;;
     --distribute-only) DISTRIBUTE_ONLY="$2"; shift ;;
-    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+    --symbols) SYMBOLS_ONLY="$2"; shift ;;
+    -h|--help) sed -n '2,35p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
   shift
@@ -51,6 +59,14 @@ export ASC_KEY_PATH="${ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey
 export ASC_APP_ID="${ASC_APP_ID:-6845326440}"
 TEAM_ID="${TEAM_ID:-Y2Y36HTY46}"
 asc() { xcrun swift "$SCRIPT_DIR/asc.swift" "$@"; }
+
+# Sends an archive's symbols to Sentry. Sending the same ones twice does no harm.
+send_symbols() {
+  echo "==> Sending symbols to Sentry, so its crash reports can be read"
+  if [ ! -d "$1/dSYMs" ]; then echo "    No dSYMs folder in $1" >&2; return 1; fi
+  DO_NOT_TRACK=1 npx -y sentry@4.9.0 debug-files upload connor-aleksandrowicz/bookworms-ios "$1/dSYMs" --type dsym --wait
+}
+if [ -n "$SYMBOLS_ONLY" ]; then send_symbols "$SYMBOLS_ONLY"; exit; fi
 
 if [ "$WHATS_NEW_ONLY" = 0 ]; then
   [ -f "$ASC_KEY_PATH" ] || { echo "No App Store Connect API key at $ASC_KEY_PATH" >&2; exit 1; }
@@ -166,6 +182,10 @@ xcodebuild archive -quiet \
   "${AUTH[@]}" CURRENT_PROJECT_VERSION="$BUILD" DEVELOPMENT_TEAM="$TEAM_ID" \
   AURORA_SOURCE_DATE="$(git -C "$REPO" log -1 --format=%ct "$COMMIT")"
 
+if ! send_symbols "$ARCHIVE"; then
+  SYMBOLS_LATER=1
+fi
+
 cat > "$WORK/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -195,3 +215,9 @@ git -C "$REPO" push --quiet origin "$TAG" || echo "(couldn't push tag $TAG; kept
 echo "==> Handing build $BUILD to TestFlight testers"
 asc distribute --build "$BUILD" --version "$VERSION" --notes-file "$NOTES_FILE" \
   $([ "$INTERNAL_ONLY" = 1 ] && echo --internal-only)
+
+if [ "${SYMBOLS_LATER:-0}" = 1 ]; then
+  echo "==> NOT DONE: Sentry didn't get this build's symbols, so its crash reports can't be read yet."
+  echo "    Sign in (npx -y sentry@4.9.0 auth login), then run:"
+  echo "    ios/scripts/release-testflight.sh --symbols \"$ARCHIVE\""
+fi

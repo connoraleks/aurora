@@ -13,7 +13,7 @@
  * US App Store, where Apple doesn't allow links to other places to buy digital books.
  */
 
-import { REFERRAL_DISCLOSURE, referralUrl, type ReferralContext } from "./referrals";
+import { referralDisclosure, referralOffer, referralUrl, type ReferralContext, type StoreOffer } from "./referrals";
 
 /** What the catalog knows about where a book comes from (books.publishers and the id columns). */
 export interface BookSources {
@@ -56,6 +56,10 @@ export interface CopyLink {
    * other shops only show on the US one.
    */
   allowedEverywhere: boolean;
+  /** The link carries a referral code, so the store may pay a commission on it. */
+  referral?: boolean;
+  /** A way to join the store, shown small under its row. The iPhone app doesn't show this yet. */
+  offer?: StoreOffer;
 }
 
 export interface CopyGroup {
@@ -412,7 +416,7 @@ export function getACopy(
   // When we can vouch for the ebook, it leads; otherwise the audiobook, which we can vouch for.
   // Referral codes never change this order.
   let groups = [...(freeLinks.length > 0 ? [free] : []), ...(publisher || freeEbook ? [ebooks, audiobooks] : [audiobooks, ebooks]), apps];
-  let earns = false;
+  const earning: string[] = [];
   if (referrals) {
     groups = groups.map((group) =>
       group.purchase
@@ -421,19 +425,21 @@ export function getACopy(
             links: group.links.map((l) => {
               const url = referralUrl(l.id, l.url, referrals, { query: q, isbn13: book.isbn13 });
               if (!url) return l;
-              earns = true;
-              return { ...l, url };
+              earning.push(l.id);
+              const offer = referralOffer(l.id, referrals);
+              return { ...l, url, referral: true, ...(offer ? { offer } : {}) };
             }),
           }
         : group,
     );
   }
 
+  const disclosure = referralDisclosure(earning);
   return {
     note,
     freeEbook,
     groups,
     foldPurchases: freeEbook !== null,
-    purchaseFootnote: earns ? `${PURCHASE_FOOTNOTE} ${REFERRAL_DISCLOSURE}` : PURCHASE_FOOTNOTE,
+    purchaseFootnote: disclosure ? `${PURCHASE_FOOTNOTE} ${disclosure}` : PURCHASE_FOOTNOTE,
   };
 }

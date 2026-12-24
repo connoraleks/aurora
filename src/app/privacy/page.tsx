@@ -155,6 +155,19 @@ export default function PrivacyPage() {
         one cookie that says so.
       </Section>
 
+      <Section title="Crash and error reports">
+        When the app crashes or a page breaks, a short report goes to Sentry, the service that collects them, so we
+        can find the fault and fix it. It says what kind of error it was, which part of our code was running, which
+        screen was open, the screen layout, the app version, and the iPhone&rsquo;s model and system version (on the
+        website, the browser and its version). Never your name, email, username, books, clubs or anything you type,
+        and no code that stands in for your account: we can&rsquo;t tell whose report it is. Even the error&rsquo;s own
+        message is left out unless it is one we know, because it could quote a title. We ask Sentry not to keep the
+        IP address a report comes from, or to work out a place from it. The website saves nothing in your
+        browser for this; the iPhone app keeps a report on your phone until it is sent. Sentry deletes reports after
+        90 days at most. The switch for usage stats turns these off too, and until you sign in they are on. When something breaks on our server
+        while it answers the app, that is reported in the same way: which part broke, not who asked.
+      </Section>
+
       <Section title="Services we use">
         <ul className="list-disc space-y-1 pl-5">
           <li>Supabase stores the database, profile photos and cover photos you upload, and handles sign-in.</li>
@@ -164,6 +177,7 @@ export default function PrivacyPage() {
           <li>Resend delivers our emails.</li>
           <li>Apple delivers push notifications to your iPhone.</li>
           <li>TelemetryDeck receives the usage counts described above.</li>
+          <li>Sentry receives the crash and error reports described above, and keeps them in the United States.</li>
           <li>
             Anthropic (the maker of Claude) writes the weekly &ldquo;Picked for you&rdquo; list in Discover. To do
             that it receives the titles and authors on your shelves and where each one stands (reading, finished,
@@ -196,8 +210,8 @@ export default function PrivacyPage() {
           <li>
             When you open a store from a book&rsquo;s &ldquo;Get a copy&rdquo; card, you leave Book Worms. Some of
             those links go through the store&rsquo;s referral program (Bookshop.org, Kobo through Rakuten, Libro.fm
-            through Awin, Apple, Amazon), which may set its own cookie to credit the sale. The link says nothing
-            about who you are, and we aren&rsquo;t told what you buy.
+            through Awin, Apple, Amazon), which may set its own cookie to credit the sale. The store can see that
+            you came from Book Worms, but the link says nothing about who you are, and we aren&rsquo;t told what you buy.
           </li>
         </ul>
         These services process data only to provide their part of the app.
@@ -217,8 +231,8 @@ export default function PrivacyPage() {
         </p>
         <p className="mt-2">
           We use your data to run the service you signed up for and to keep it safe (reports and blocks). Usage
-          stats rest on our interest in making the app easier to use, in a way that doesn&rsquo;t single you out;
-          you can switch them off, and the weekly &ldquo;Picked for you&rdquo; list too. Depending on where you live (for example the EU or the UK), you may also have
+          stats and crash reports rest on our interest in making the app easier to use and fixing what breaks, in a
+          way that doesn&rsquo;t single you out; you can switch them off, and the weekly &ldquo;Picked for you&rdquo; list too. Depending on where you live (for example the EU or the UK), you may also have
           the right to object to or limit how your data is used, and to complain to your local data protection
           authority.
         </p>
@@ -227,9 +241,9 @@ export default function PrivacyPage() {
       <Section title="How long we keep it">
         We keep your account data until you delete it or delete your account. Feedback and reports are kept after
         that, no longer linked to you, so we can keep fixing problems and keep people safe. Usage counts carry only
-        the scrambled code, so we can&rsquo;t pick yours out to remove them. Messages stay
-        until their writer deletes them. What you delete can stay in our backups for about 30 days, and copies in our
-        hosting services&rsquo; logs clear on their own schedule.
+        the scrambled code, and crash reports not even that, so we can&rsquo;t pick yours out to remove them. Messages
+        stay until their writer deletes them. What you delete can stay in our backups for about 30 days, and copies in
+        our hosting services&rsquo; logs clear on their own schedule.
       </Section>
 
       <Section title="Deleting your account">

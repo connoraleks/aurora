@@ -168,6 +168,15 @@ struct ReaderToolCapsule: View {
             : CGFloat(tools) * 46 + CGFloat(tools - 1) * 2 + 12
     }
 
+    /// How wide each tool is in a row.
+    static func width(tools: Int) -> CGFloat { tools > 5 ? 44 : 46 }
+
+    /// How many tools fit across a row this wide (one of them the menu, if that's fewer than
+    /// there are). Only a zoomed display is too narrow for all of them.
+    static func rows(tools: Int, across width: CGFloat) -> Int {
+        max(1, min(tools, Int((width - 12 + 2) / (Self.width(tools: tools) + 2))))
+    }
+
     var body: some View {
         Group {
             if vertical {
@@ -214,7 +223,8 @@ struct ReaderToolCapsule: View {
         Image(systemName: systemImage)
             .font(.system(size: 18, weight: .semibold))
             .foregroundStyle(isOn ? Theme.accent : Color.primary)
-            .frame(width: vertical ? 48 : 46, height: vertical ? (compact ? 44 : 46) : 44)
+            // Six across still fit the narrowest iPhone beside the light/dark switch.
+            .frame(width: vertical ? 48 : Self.width(tools: tools.count), height: vertical ? (compact ? 44 : 46) : 44)
             .contentShape(Rectangle())
     }
 }

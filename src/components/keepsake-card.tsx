@@ -213,7 +213,7 @@ function KeepsakeCard({ keepsake, look, onClose }: { keepsake: Keepsake; look: P
         aria-labelledby="keepsake-title"
         tabIndex={-1}
         data-autofocus
-        className="glass flex max-h-[92dvh] w-full max-w-md animate-rise-in flex-col rounded-t-3xl px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-md)] sm:rounded-3xl sm:px-7 sm:pt-6 sm:pb-6"
+        className="glass keepsake-sheet flex max-h-[92dvh] w-full max-w-md animate-rise-in flex-col rounded-t-3xl px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-md)] sm:rounded-3xl sm:px-7 sm:pt-6 sm:pb-6"
       >
         <div className="flex justify-end">
           <button
@@ -228,13 +228,18 @@ function KeepsakeCard({ keepsake, look, onClose }: { keepsake: Keepsake; look: P
           </button>
         </div>
         <div className="-mt-6 flex flex-col items-center gap-1 text-center">
-          <ShelfSample shelf={look.shelf} back={look.back} className="w-44 px-6 pt-4">
-            <KeepsakeMark keepsake={keepsake} className="w-24" />
-          </ShelfSample>
+          <div className="relative">
+            <span aria-hidden className="keepsake-glow" />
+            <ShelfSample shelf={look.shelf} className="w-44 px-6 pt-4">
+              <KeepsakeMark keepsake={keepsake} className="w-24" />
+            </ShelfSample>
+          </div>
           <h2 id="keepsake-title" className="mt-3 font-display text-2xl font-semibold text-ink">
             {KEEPSAKE_INFO[keepsake].name}
           </h2>
-          <p className="text-sm text-ink">A keepsake from the {keepsakeStampName(keepsake)} stamp</p>
+          <p className="text-sm text-ink">
+            A keepsake from the <span className="font-semibold text-accent">{keepsakeStampName(keepsake)}</span> stamp
+          </p>
           <p className="text-sm text-ink-muted">Earned by: {keepsakeGoal(keepsake).toLowerCase()}</p>
         </div>
       </div>
