@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PersonRow } from "@/components/person-row";
 import { ShareLinkButton } from "@/components/share-link-button";
 import { Button } from "@/components/ui/button";
-import { BookCover } from "@/components/ui/book-cover";
+import { MorphCover } from "@/components/cover-morph";
 import { SectionCard } from "@/components/ui/section-card";
 import { NoResultsSignal } from "@/components/usage-stats";
 import { matchFriends } from "@/domain/friend-status";
@@ -132,7 +132,7 @@ async function BeforeTyping() {
               <li key={book.id} className="w-24 shrink-0">
                 <BookMenu bookId={book.id} title={book.title} compact>
                   <Link href={`/books/${book.id}`} className="flex flex-col gap-1.5 hover:text-accent">
-                    <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-24" />
+                    <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-24" />
                     <span className="line-clamp-2 text-xs font-medium">{book.title}</span>
                     <span className="truncate text-xs text-ink-faint">{who}</span>
                   </Link>
@@ -180,7 +180,7 @@ async function Results({ q, scope, series }: { q: string; scope: SearchScope; se
               <li key={e.id}>
                 <BookMenu bookId={e.book_id} title={e.book.title} compact>
                   <Link href={`/books/${e.book_id}`} className="flex items-center gap-3 py-3 hover:text-accent">
-                    <BookCover title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-10" />
+                    <MorphCover bookId={e.book_id} title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-10" />
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate font-medium">{e.book.title}</span>
                       <span className="truncate text-sm text-ink-muted">

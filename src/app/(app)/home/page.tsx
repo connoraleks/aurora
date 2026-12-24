@@ -12,7 +12,7 @@ import { ReadingGoal } from "@/components/reading-goal";
 import { ShelfItem } from "@/components/shelf-item";
 import { WeekBars, streakText } from "@/components/stats";
 import { RingStack } from "@/components/daily-rings";
-import { BookCover } from "@/components/ui/book-cover";
+import { MorphCover } from "@/components/cover-morph";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -323,7 +323,8 @@ export default async function HomePage() {
               <li key={e.id}>
                 <BookMenu bookId={e.book.id} title={e.book.title}>
                   <Link href={`/books/${e.book.id}`} className="group flex flex-col gap-2">
-                    <BookCover
+                    <MorphCover
+                      bookId={e.book.id}
                       title={e.book.title}
                       authors={e.book.authors}
                       src={e.book.cover_url}

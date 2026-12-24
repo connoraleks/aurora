@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CoverTint } from "@/components/cover-backdrop";
-import { BookCover } from "@/components/ui/book-cover";
+import { MorphCover } from "@/components/cover-morph";
 import { ButtonLink } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress";
 import { describeProgress } from "@/domain/progress";
@@ -40,7 +40,8 @@ export function ContinueReading({
       />
       <div className="pointer-events-none relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-5 @md:grid-rows-[auto_1fr] @md:gap-x-7">
         <div className="self-start @md:row-span-2">
-          <BookCover
+          <MorphCover
+            bookId={entry.book.id}
             title={entry.book.title}
             authors={entry.book.authors}
             src={entry.book.cover_url}
