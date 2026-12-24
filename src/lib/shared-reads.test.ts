@@ -56,6 +56,7 @@ const KNOWN_COLUMNS: Known[] = [
       "books.published_year",
       "club_books.cover_chosen",
       "club_books.cover_url",
+      "progress_events.minutes",
       "progress_events.source",
       "progress_events.user_book_id",
       "user_settings.daily_goal_minutes",
@@ -138,6 +139,7 @@ const KNOWN_FUNCTIONS: Known[] = [
     ],
   },
   { why: "Link previews are pages only the website serves", website: ["book_link_preview"] },
+  { why: "Friends vote on a Help me pick page of the website, from a link, signed in or not", website: ["cast_pick_vote"] },
   {
     why: "The reader and push notifications are on the iPhone only",
     iPhone: ["annotations_since", "register_push_device", "set_reading_now", "unregister_push_device"],
