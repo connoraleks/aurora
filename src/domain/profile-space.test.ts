@@ -21,14 +21,14 @@ describe("profile space", () => {
       theme_book: { id: "b", title: "Dune", authors: [], cover_url: "x", note: "" },
     });
     expect(s.status?.text).toBe("Ch. 32");
-    expect(s.theme).toEqual({ backdrop: "rain", accent: "sage", font: "mono", accentColor: null, backdropColor: null });
+    expect(s.theme).toEqual({ backdrop: "rain", accent: "sage", font: "mono", accentColor: null, backdropColor: null, cards: "match", cardColor: null });
     expect(s.top_books.map((b) => b.title)).toEqual(["Piranesi"]);
     expect(s.theme_book).toMatchObject({ id: "b", note: null });
   });
 
   it("falls back to an empty page across a block or before the migration", () => {
     expect(parseSpace(null)).toMatchObject({ status: null, top_books: [], shows_books: false });
-    expect(parseTheme({ backdrop: "neon", accent: "rose" })).toEqual({ backdrop: "glow", accent: "rose", font: "serif", accentColor: null, backdropColor: null });
+    expect(parseTheme({ backdrop: "neon", accent: "rose" })).toEqual({ backdrop: "glow", accent: "rose", font: "serif", accentColor: null, backdropColor: null, cards: "match", cardColor: null });
   });
 
   it("reads custom colors, and only allows Custom with a valid color", () => {
@@ -39,6 +39,13 @@ describe("profile space", () => {
       accentColor: "#5b8def",
     });
     expect(parseTheme({ backdrop: "custom", accent: "custom", accent_color: "blue" })).toMatchObject({ backdrop: "glow", accent: "cream" });
+  });
+
+  it("reads the cards, and only allows Custom cards with a valid color", () => {
+    expect(parseTheme({ card_style: "accent" })).toMatchObject({ cards: "accent", cardColor: null });
+    expect(parseTheme({ card_style: "custom", card_color: "#6B4A7A" })).toMatchObject({ cards: "custom", cardColor: "#6b4a7a" });
+    expect(parseTheme({ card_style: "custom", card_color: "purple" })).toMatchObject({ cards: "match", cardColor: null });
+    expect(parseTheme({ card_style: "marble", card_color: "#6b4a7a" })).toMatchObject({ cards: "match", cardColor: null });
   });
 
   it("picks the books a Book cover backdrop glows with", () => {

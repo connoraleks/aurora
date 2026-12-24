@@ -32,6 +32,9 @@ export const ACCENTS = ["cream", "rose", "amber", "sage", "sky", "lilac"] as con
 export type Accent = (typeof ACCENTS)[number] | "custom";
 export const HEADING_FONTS = ["serif", "sans", "rounded", "mono"] as const;
 export type HeadingFont = (typeof HEADING_FONTS)[number];
+/** What cards are made of: see-through (your backdrop shows), the app's own solid card, your accent, or any color (cardColor). */
+export const CARD_STYLES = ["match", "plain", "accent", "custom"] as const;
+export type CardStyle = (typeof CARD_STYLES)[number];
 
 export const BACKDROP_LABELS: Record<(typeof BACKDROPS)[number], string> = {
   glow: "Book Worms",
@@ -50,6 +53,18 @@ export const ACCENT_LABELS: Record<(typeof ACCENTS)[number], string> = {
   sky: "Sky",
   lilac: "Lilac",
 };
+export const CARD_LABELS: Record<CardStyle, string> = {
+  match: "See-through",
+  plain: "Solid",
+  accent: "Accent",
+  custom: "Custom",
+};
+export const CARD_HINTS: Record<CardStyle, string> = {
+  match: "Your backdrop shows through your cards.",
+  plain: "Dark cards on Night, light ones on Paper, whatever your backdrop is.",
+  accent: "Your cards take your accent color, deep on Night and pale on Paper so text stays easy to read.",
+  custom: "Any color you like, deep on Night and pale on Paper so text stays easy to read.",
+};
 export const FONT_LABELS: Record<HeadingFont, string> = {
   serif: "Classic",
   sans: "Clean",
@@ -65,8 +80,11 @@ export interface PageTheme {
   accentColor: string | null;
   /** "#rrggbb" when backdrop is "custom", else null. */
   backdropColor: string | null;
+  cards: CardStyle;
+  /** "#rrggbb" when cards is "custom", else null. */
+  cardColor: string | null;
 }
-export const DEFAULT_THEME: PageTheme = { backdrop: "glow", accent: "cream", font: "serif", accentColor: null, backdropColor: null };
+export const DEFAULT_THEME: PageTheme = { backdrop: "glow", accent: "cream", font: "serif", accentColor: null, backdropColor: null, cards: "match", cardColor: null };
 
 export interface SpaceBook {
   id: string;
@@ -122,6 +140,8 @@ export function parseTheme(raw: unknown): PageTheme {
   const t = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const accentColor = normalizeHex(t.accent_color ?? t.accentColor);
   const backdropColor = normalizeHex(t.backdrop_color ?? t.backdropColor);
+  const cardColor = normalizeHex(t.card_color ?? t.cardColor);
+  const cards = pick(CARD_STYLES, t.card_style ?? t.cards, "match");
   const customAccent = t.accent === "custom" && !!accentColor;
   const customBackdrop = t.backdrop === "custom" && !!backdropColor;
   return {
@@ -130,6 +150,8 @@ export function parseTheme(raw: unknown): PageTheme {
     font: pick(HEADING_FONTS, t.font ?? t.heading_font, "serif"),
     accentColor: customAccent ? accentColor : null,
     backdropColor: customBackdrop ? backdropColor : null,
+    cards: cards === "custom" && !cardColor ? "match" : cards,
+    cardColor: cards === "custom" ? cardColor : null,
   };
 }
 

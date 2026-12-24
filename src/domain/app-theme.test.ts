@@ -9,6 +9,7 @@ import {
   PRESET_ACCENTS,
   WASH_MAX,
   accentSurfaces,
+  cardFill,
   contrast,
   hardestSurface,
   isCustomized,
@@ -20,7 +21,7 @@ import {
   washColors,
   washPlain,
 } from "./app-theme";
-import { DEFAULT_THEME, type PageTheme } from "./profile-space";
+import { CARD_STYLES, DEFAULT_THEME, type PageTheme } from "./profile-space";
 
 const read = (path: string) => readFileSync(join(__dirname, path), "utf8");
 const swiftTheme = read("../../ios/Aurora/Domain/AppTheme.swift");
@@ -30,11 +31,11 @@ const swiftTests = read("../../ios/AuroraTests/AppThemeTests.swift");
 function swiftCases() {
   const block = swiftTests.split("// app-theme cases: start")[1].split("// app-theme cases: end")[0];
   const str = (v: string) => (v === "nil" ? null : JSON.parse(v));
-  return [...block.matchAll(/Case\(backdrop: (".*?"), accent: (".*?"), accentColor: (nil|".*?"), backdropColor: (nil|".*?"), night: (nil|".*?"), paper: (nil|".*?")\)/g)].map(
+  return [...block.matchAll(/Case\(backdrop: (".*?"), accent: (".*?"), accentColor: (nil|".*?"), backdropColor: (nil|".*?")(?:, cards: (".*?"), cardColor: (nil|".*?"))?, night: (nil|".*?"), paper: (nil|".*?")\)/g)].map(
     (m) => ({
-      theme: { backdrop: str(m[1]), accent: str(m[2]), font: "serif", accentColor: str(m[3]), backdropColor: str(m[4]) } as PageTheme,
-      night: str(m[5]) as string | null,
-      paper: str(m[6]) as string | null,
+      theme: { backdrop: str(m[1]), accent: str(m[2]), font: "serif", accentColor: str(m[3]), backdropColor: str(m[4]), cards: m[5] ? str(m[5]) : "match", cardColor: m[6] ? str(m[6]) : null } as PageTheme,
+      night: str(m[7]) as string | null,
+      paper: str(m[8]) as string | null,
     }),
   );
 }
@@ -59,12 +60,15 @@ describe("app theme", () => {
     for (const accent of accents)
       for (const backdrop of backdrops)
         for (const color of colors) {
-          const theme: PageTheme = { ...DEFAULT_THEME, accent, backdrop, accentColor: color, backdropColor: color };
-          const r = resolveAccent(theme);
-          if (!r) continue;
-          const stops = pageStops(theme);
-          for (const s of accentSurfaces("night", stops)) expect(contrast(r.night, s), `${accent}/${backdrop}/${color} Night on ${s}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
-          for (const s of accentSurfaces("paper", stops)) expect(contrast(r.paper, s), `${accent}/${backdrop}/${color} Paper on ${s}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+          for (const cards of CARD_STYLES) {
+            const theme: PageTheme = { ...DEFAULT_THEME, accent, backdrop, accentColor: color, backdropColor: color, cards, cardColor: color };
+            const r = resolveAccent(theme);
+            if (!r) continue;
+            const stops = pageStops(theme);
+            for (const mode of ["night", "paper"] as const)
+              for (const s of accentSurfaces(mode, stops, cardFill(theme, mode)))
+                expect(contrast(r[mode], s), `${accent}/${backdrop}/${color}/${cards} cards, ${mode} on ${s}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+          }
         }
   });
 
@@ -95,6 +99,20 @@ describe("app theme", () => {
           }
         }
       }
+  });
+
+  it("gives cards a look of their own, whatever the backdrop is", () => {
+    const teal: PageTheme = { ...DEFAULT_THEME, backdrop: "custom", backdropColor: "#4f787c", accent: "custom", accentColor: "#e8b86b" };
+    expect(cardFill(teal, "night")).toBeNull();
+    expect(cardFill({ ...teal, cards: "plain" }, "night")).toBe("#1b1816");
+    // The same color as the page would be with it as a backdrop, so the washed text tones read on it.
+    for (const mode of ["night", "paper"] as const) {
+      expect(cardFill({ ...teal, cards: "custom", cardColor: "#6b4a7a" }, mode)).toBe(washColors(["#6b4a7a"], mode)[0]);
+      expect(cardFill({ ...teal, cards: "accent" }, mode)).toBe(washColors(["#e8b86b"], mode)[0]);
+    }
+    expect(isCustomized({ ...DEFAULT_THEME, cards: "plain" })).toBe(true);
+    // Presets leave your cards alone, so they still match with any cards.
+    expect(presetFor({ ...DEFAULT_THEME, backdrop: "meadow", accent: "sage", font: "rounded", cards: "accent" })).toBe("meadow");
   });
 
   it("fills the page with your color instead of nearly black", () => {

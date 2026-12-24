@@ -91,6 +91,8 @@ export async function getMyBookplate(): Promise<{ bookplate: Bookplate | null; r
 }
 
 const THEME_COLUMNS = "backdrop, accent, heading_font, accent_color, backdrop_color, app_wide";
+/** Your cards' look; read apart so a page keeps its theme until that migration is live. */
+const CARD_COLUMNS = "card_style, card_color";
 const PAGE_COLUMNS = `status_text, status_set_at, status_pinned, theme_book_id, theme_note, ${THEME_COLUMNS}`;
 const SHOWCASE_COLUMNS = "panel_order, panels_hidden, favorite_authors, favorite_series, prompts, featured_review_id, featured_collection_id";
 
@@ -103,7 +105,10 @@ export const getMyAppTheme = cache(async (): Promise<PageTheme | null> => {
   const viewer = await getViewer();
   if (!viewer) return null;
   const supabase = await createClient();
-  const { data, error } = await supabase.from("profile_pages").select(THEME_COLUMNS).eq("user_id", viewer.id).maybeSingle();
+  const read = (columns: string) => supabase.from("profile_pages").select(columns).eq("user_id", viewer.id).maybeSingle();
+  let found = await read(`${THEME_COLUMNS}, ${CARD_COLUMNS}`);
+  if (found.error?.code === NO_SUCH_COLUMN) found = await read(THEME_COLUMNS);
+  const { data, error } = found;
   if (error || !data || (data as { app_wide?: boolean }).app_wide === false) return null;
   const theme = parseTheme(data);
   return isCustomized(theme) ? theme : null;
@@ -134,6 +139,8 @@ export interface MyPage {
   shelfLookReady: boolean;
   /** False until the showcase migration is live: the editor leaves those sections out. */
   showcaseReady: boolean;
+  /** False until the cards migration is live: the editor leaves that choice out. */
+  cardsReady: boolean;
   panels: PagePanels;
   favoriteAuthors: string[];
   favoriteSeries: string[];
@@ -155,8 +162,8 @@ export async function getMyPage(): Promise<MyPage | null> {
   if (!viewer) return null;
   const supabase = await createClient();
   const readPage = (columns: string) => supabase.from("profile_pages").select(columns).eq("user_id", viewer.id).maybeSingle();
-  const [withShowcase, top, library, shelves, plate, shelfLook, settings] = await Promise.all([
-    readPage(`${PAGE_COLUMNS}, ${SHOWCASE_COLUMNS}`),
+  const [withCards, top, library, shelves, plate, shelfLook, settings] = await Promise.all([
+    readPage(`${PAGE_COLUMNS}, ${SHOWCASE_COLUMNS}, ${CARD_COLUMNS}`),
     supabase.from("top_books").select("position, book:books(id, title, authors, cover_url)").eq("user_id", viewer.id).order("position"),
     supabase
       .from("user_books")
@@ -169,6 +176,9 @@ export async function getMyPage(): Promise<MyPage | null> {
     getMyShelfLook(),
     getMySettings(),
   ]);
+  // Before the cards migration is live its columns don't exist: read the page as before.
+  const cardsReady = !withCards.error;
+  const withShowcase = cardsReady ? withCards : await readPage(`${PAGE_COLUMNS}, ${SHOWCASE_COLUMNS}`);
   // Before the showcase migration is live those columns don't exist: read the page as before.
   const showcaseReady = !withShowcase.error;
   const page = showcaseReady ? withShowcase : await readPage(PAGE_COLUMNS);
@@ -229,6 +239,7 @@ export async function getMyPage(): Promise<MyPage | null> {
     keepsakesEarned: shelfLook.earned,
     shelfLookReady: shelfLook.ready,
     showcaseReady,
+    cardsReady,
     panels: p ? resolvePanels(p.panel_order, p.panels_hidden) : DEFAULT_PANELS,
     favoriteAuthors: cleanNames(p?.favorite_authors ?? []),
     favoriteSeries: cleanNames(p?.favorite_series ?? []),

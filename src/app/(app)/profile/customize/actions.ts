@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { ACCENTS, BACKDROPS, HEADING_FONTS, STATUS_MAX, THEME_NOTE_MAX, TOP_BOOKS_MAX, cleanLine } from "@/domain/profile-space";
+import { ACCENTS, BACKDROPS, CARD_STYLES, HEADING_FONTS, STATUS_MAX, THEME_NOTE_MAX, TOP_BOOKS_MAX, cleanLine } from "@/domain/profile-space";
 import { FAVORITES_MAX, PANELS, PROMPTS, PROMPTS_MAX, cleanNames, panelsToStore, parsePrompts, resolvePanels } from "@/domain/profile-showcase";
 import { BOOKPLATE_FRAMES, BOOKPLATE_INKS, BOOKPLATE_MOTIFS, bookplateProblem, bookplateToStore, type Bookplate } from "@/domain/bookplate";
 import { MAX_GENRES, parseGenres } from "@/domain/settings";
@@ -29,6 +29,8 @@ const pageSchema = z.object({
   font: z.enum(HEADING_FONTS),
   accentColor: hex,
   backdropColor: hex,
+  /** Your cards; left out before that migration is live. */
+  cards: z.object({ style: z.enum(CARD_STYLES), color: hex }).optional(),
   appWide: z.boolean(),
   /** Night or Paper and the cover glow (your account's settings); left out when they didn't change. */
   look: appLookSchema.optional(),
@@ -73,7 +75,7 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
   const parsed = pageSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Couldn't save your page." };
   const p = parsed.data;
-  if ((p.accent === "custom" && !p.accentColor) || (p.backdrop === "custom" && !p.backdropColor)) return { error: "Pick a color." };
+  if ((p.accent === "custom" && !p.accentColor) || (p.backdrop === "custom" && !p.backdropColor) || (p.cards?.style === "custom" && !p.cards.color)) return { error: "Pick a color." };
   const bookplate = p.bookplate as Bookplate | null | undefined;
   const problem = bookplateProblem(bookplate ?? null);
   if (problem) return { error: problem };
@@ -121,6 +123,7 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
         heading_font: p.font,
         accent_color: p.accent === "custom" ? p.accentColor : null,
         backdrop_color: p.backdrop === "custom" ? p.backdropColor : null,
+        ...(p.cards ? { card_style: p.cards.style, card_color: p.cards.style === "custom" ? p.cards.color : null } : {}),
         app_wide: p.appWide,
         theme_book_id: p.themeBookId || null,
         theme_note: p.themeBookId ? cleanLine(p.themeNote, THEME_NOTE_MAX) || null : null,

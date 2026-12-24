@@ -5,7 +5,7 @@ import { displayText } from "@/domain/moderation";
 import { CoverBackdrop, GlowLayers } from "@/components/cover-backdrop";
 import { backdropBooks, statusAge, type PageTheme, type ProfileSpace } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
-import { customBackdropCss, pageStops, resolveAccent, washCss, washPlain, washStops } from "@/domain/app-theme";
+import { OWN_PLAIN, cardFill, customBackdropCss, isWashed, pageStops, resolveAccent, washCss, washPlain, washStops } from "@/domain/app-theme";
 import { BookMenu } from "@/components/book-menu";
 
 /**
@@ -14,10 +14,10 @@ import { BookMenu } from "@/components/book-menu";
  */
 export function themeClasses(theme: PageTheme, scope: "page" | "app" = "page"): string {
   const accent = resolveAccent(theme) ? "custom" : "cream";
-  return `${scope}-themed page-backdrop-${theme.backdrop} page-accent-${accent} page-font-${theme.font}${washStops(theme) ? " washed" : ""}`;
+  return `${scope}-themed page-backdrop-${theme.backdrop} page-accent-${accent} page-font-${theme.font}${isWashed(theme) ? " washed" : ""}${washStops(theme) ? " color-filled" : ""}${theme.cards !== "match" ? " carded" : ""}`;
 }
 
-/** The theme's colors as CSS variables: the readable accent and the page's color for each mode, a custom backdrop. */
+/** The theme's colors as CSS variables: the readable accent, the page's color and the cards' for each mode, a custom backdrop. */
 export function themeStyle(theme: PageTheme): CSSProperties {
   const accent = resolveAccent(theme);
   const style: Record<string, string> = {};
@@ -27,13 +27,15 @@ export function themeStyle(theme: PageTheme): CSSProperties {
   }
   if (theme.backdrop === "custom" && theme.backdropColor) style["--page-backdrop"] = customBackdropCss(theme.backdropColor);
   const stops = pageStops(theme);
-  if (stops) {
-    for (const mode of ["night", "paper"] as const) {
-      const plain = washPlain(stops, mode);
-      style[`--wash-${mode}`] = washCss(stops, mode);
+  for (const mode of ["night", "paper"] as const) {
+    if (isWashed(theme)) {
+      const plain = stops ? washPlain(stops, mode) : OWN_PLAIN[mode];
       style[`--wash-bg-${mode}`] = plain.bg;
       style[`--wash-raised-${mode}`] = plain.raised;
     }
+    if (stops) style[`--wash-${mode}`] = washCss(stops, mode);
+    const card = cardFill(theme, mode);
+    if (card) style[`--card-${mode}`] = card;
   }
   return style as CSSProperties;
 }

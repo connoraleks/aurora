@@ -11,6 +11,7 @@ import { themeClasses, themeStyle } from "@/components/profile-space";
 import {
   DEFAULT_CUSTOM_ACCENT,
   DEFAULT_CUSTOM_BACKDROP,
+  DEFAULT_CUSTOM_CARD,
   PRESETS,
   customBackdropCss,
   normalizeHex,
@@ -23,6 +24,9 @@ import {
   ACCENT_LABELS,
   BACKDROPS,
   BACKDROP_LABELS,
+  CARD_HINTS,
+  CARD_LABELS,
+  CARD_STYLES,
   FONT_LABELS,
   HEADING_FONTS,
   STATUS_MAX,
@@ -84,6 +88,19 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
+/** A scrap of your page with one card on it, as each choice would look. */
+function CardSwatch({ theme }: { theme: PageTheme }) {
+  return (
+    <span aria-hidden className={cn("relative flex h-12 w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-bg", themeClasses(theme))} style={themeStyle(theme)}>
+      <span className={cn("absolute inset-0", washStops(theme) ? "bg-page-wash" : "bg-page-backdrop opacity-(--theme-wash)")} />
+      <span className="relative flex h-7 w-3/4 flex-col justify-center gap-1 rounded-md border border-line-strong bg-surface px-2">
+        <span className="h-1 w-3/5 rounded-full bg-ink" />
+        <span className="h-1 w-full rounded-full bg-ink-faint" />
+      </span>
+    </span>
+  );
+}
+
 export function PageEditor({
   page,
   username,
@@ -113,6 +130,7 @@ export function PageEditor({
   // Custom colors are remembered while you try presets, and saved only when picked.
   const [accentColor, setAccentColor] = useState(page.theme.accentColor ?? DEFAULT_CUSTOM_ACCENT);
   const [backdropColor, setBackdropColor] = useState(page.theme.backdropColor ?? DEFAULT_CUSTOM_BACKDROP);
+  const [cardColor, setCardColor] = useState(page.theme.cardColor ?? DEFAULT_CUSTOM_CARD);
   const [top, setTop] = useState<SpaceBook[]>(page.topBooks);
   const [themeBook, setThemeBook] = useState<SpaceBook | null>(
     page.themeBookId ? (page.library.find((b) => b.id === page.themeBookId) ?? null) : null,
@@ -134,6 +152,7 @@ export function PageEditor({
     ...theme,
     accentColor: theme.accent === "custom" ? accentColor : null,
     backdropColor: theme.backdrop === "custom" ? backdropColor : null,
+    cardColor: theme.cards === "custom" ? cardColor : null,
   };
   const preset = presetFor(shownTheme);
   const resolved = resolveAccent(shownTheme);
@@ -157,6 +176,7 @@ export function PageEditor({
         font: shownTheme.font,
         accentColor: shownTheme.accentColor,
         backdropColor: shownTheme.backdropColor,
+        cards: page.cardsReady ? { style: shownTheme.cards, color: shownTheme.cardColor } : undefined,
         appWide,
         // Only when it moved, so this browser's copy never overwrites a change made on the phone.
         look: sameLook(look, savedLook) ? undefined : look,
@@ -193,7 +213,7 @@ export function PageEditor({
       id="theme"
       title="Theme"
       value={[LABELS.theme[look.theme], PRESETS.find((p) => p.id === preset)?.label ?? "Your own", themeBook?.title].filter(Boolean).join(", ")}
-      hint="How Book Worms looks, all in one place. Friends see the backdrop, accent and font on your page. Night or Paper and the cover glow are only for you."
+      hint="How Book Worms looks, all in one place. Friends see the backdrop, cards, accent and font on your page. Night or Paper and the cover glow are only for you."
     >
       <div className={cn("relative isolate overflow-hidden rounded-2xl border border-line p-5", themeClasses(shownTheme))} style={themeStyle(shownTheme)}>
         {theme.backdrop === "cover" && coverBook?.cover_url ? (
@@ -203,13 +223,16 @@ export function PageEditor({
           <div aria-hidden className={cn("absolute inset-0 -z-10", washStops(shownTheme) ? "bg-page-wash" : "bg-page-backdrop opacity-(--theme-wash)")} />
         )}
         <p className="font-page text-2xl font-semibold text-ink">How your page looks</p>
-        <p className="flex items-center gap-2 pt-1 text-sm italic text-ink">
-          <span aria-hidden className="bg-page-accent size-2.5 rounded-full" />
-          {status.trim() || "Your status line"}
-        </p>
-        <div className="flex flex-wrap items-center gap-3 pt-3">
-          <span className={buttonClasses({ size: "sm" })}>A button</span>
-          <span className="text-sm font-medium text-accent underline underline-offset-2">A link</span>
+        <div className="glass mt-3 flex flex-col gap-3 rounded-2xl p-4">
+          <p className="flex items-center gap-2 text-sm italic text-ink">
+            <span aria-hidden className="bg-page-accent size-2.5 rounded-full" />
+            {status.trim() || "Your status line"}
+          </p>
+          <p className="text-sm text-ink-muted">Small text on a card</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className={buttonClasses({ size: "sm" })}>A button</span>
+            <span className="text-sm font-medium text-accent underline underline-offset-2">A link</span>
+          </div>
         </div>
       </div>
       {theme.backdrop === "cover" && (
@@ -255,6 +278,21 @@ export function PageEditor({
         </div>
         {theme.backdrop === "custom" && <ColorField label="Backdrop color" value={backdropColor} onChange={setBackdropColor} />}
       </fieldset>
+      {page.cardsReady && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="pb-2 text-sm font-medium text-ink">Cards</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {CARD_STYLES.map((c) => (
+              <Choice key={c} selected={theme.cards === c} onClick={() => setTheme({ ...theme, cards: c })}>
+                <CardSwatch theme={{ ...shownTheme, cards: c, cardColor: c === "custom" ? cardColor : null }} />
+                {CARD_LABELS[c]}
+              </Choice>
+            ))}
+          </div>
+          <p className="text-sm text-ink-muted">{CARD_HINTS[theme.cards]}</p>
+          {theme.cards === "custom" && <ColorField label="Card color" value={cardColor} onChange={setCardColor} />}
+        </fieldset>
+      )}
       <div className={themeClasses(shownTheme)} style={themeStyle(shownTheme)}>
         <GlowPicker value={look} washes={washStops(shownTheme) !== null} onChange={changeLook} />
       </div>
@@ -300,7 +338,7 @@ export function PageEditor({
         <span>
           <span className="block text-sm font-medium text-ink">Use these colors across the app</span>
           <span className="block text-sm text-ink-muted">
-            Your Home, Library, Social and You take your backdrop, accent and font too. Only you see them there; friends see them on your page. Books you read keep their own Paper or Night.
+            Your Home, Library, Social and You take your backdrop, cards, accent and font too. Only you see them there; friends see them on your page. Books you read keep their own Paper or Night.
           </span>
         </span>
         <input type="checkbox" role="switch" checked={appWide} onChange={(e) => setAppWide(e.target.checked)} className="mt-1 size-5 shrink-0 accent-accent" />

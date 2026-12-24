@@ -617,7 +617,7 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
  * as --page-backdrop.
  *
  * A backdrop with colors of its own also makes the page `.washed`: the color fills the whole
- * window (--page-wash) as strongly as text allows (washColors() in app-theme.ts, inline as
+ * window (--page-wash, `.color-filled`) as strongly as text allows (washColors() in app-theme.ts, inline as
  * --wash-*), and the --washed-* tokens below keep text, fields and chips readable on it. A page
  * without one, inside your washed app, goes back to the app's own (--base-*).
  * --theme-wash is only for the soft glow behind a page in the app's own look.
@@ -667,6 +667,7 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 :root,
 [data-theme] {
   --base-bg: var(--bg);
+  --base-surface: var(--surface);
   --base-surface-raised: var(--surface-raised);
   --base-surface-sunken: var(--surface-sunken);
   --base-field-edge: var(--field-edge);
@@ -692,11 +693,13 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --danger: var(--washed-danger);
   --focus: var(--washed-focus);
   --ring-streak: var(--washed-ring-streak);
-  /* A cover glowing over your color lends its hue, a little softer, and keeps your brightness
-     (ThemeWashView.coverStrength on iPhone), so text reads on any cover. */
+  --card-tint-brightness: 0.4;
+}
+/* A cover glowing over your color lends its hue, a little softer, and keeps your brightness
+   (ThemeWashView.coverStrength on iPhone), so text reads on any cover. */
+.color-filled {
   --cover-blend: color;
   --cover-strength: 0.75;
-  --card-tint-brightness: 0.4;
 }
 .washed { --page-wash: var(--wash-night); --bg: var(--wash-bg-night); --surface-raised: var(--wash-raised-night); }
 /* Night's soft badges are a deep shade of their color here, so the text on them still reads. */
@@ -711,6 +714,14 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   [data-theme="system"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --surface-raised: var(--wash-raised-paper); }
   [data-theme="system"] .washed { --card-tint-brightness: 1; --success-soft: var(--base-success-soft); --warning-soft: var(--base-warning-soft); --danger-soft: var(--base-danger-soft); }
 }
+/* Cards with a look of their own (Customize your page > Theme > Cards), cardFill() in app-theme.ts.
+   A friend's page with see-through cards goes back to the app's own inside your carded app. */
+.carded { --surface: var(--card-night); }
+[data-theme="paper"] .carded { --surface: var(--card-paper); }
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] .carded { --surface: var(--card-paper); }
+}
+.page-themed:not(.carded) { --surface: var(--base-surface); }
 .washed .page-themed:not(.washed) {
   --bg: var(--base-bg);
   --surface-raised: var(--base-surface-raised);

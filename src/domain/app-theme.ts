@@ -79,6 +79,7 @@ export const PRESETS = [
 /** Custom colors before any are picked. */
 export const DEFAULT_CUSTOM_ACCENT = "#5b8def";
 export const DEFAULT_CUSTOM_BACKDROP = "#2f6f73";
+export const DEFAULT_CUSTOM_CARD = "#6b4a7a";
 
 // ---------------------------------------------------------------------------
 // Colors
@@ -201,15 +202,40 @@ export function washCss(stops: string[], mode: Mode): string {
   return `linear-gradient(140deg, ${washColors(stops, mode).join(", ")})`;
 }
 
+/** The app's own page and raised panels, for a page with colored cards and no color of its own. */
+export const OWN_PLAIN: Record<Mode, { bg: string; raised: string }> = {
+  night: { bg: BG.night, raised: RAISED.night },
+  paper: { bg: BG.paper, raised: RAISED.paper },
+};
+
 /** A washed page's plain background and raised panels (menus), where the gradient doesn't reach. */
 export function washPlain(stops: string[], mode: Mode): { bg: string; raised: string } {
   const bg = washColors(stops, mode)[1];
   return { bg, raised: mode === "night" ? hardestSurface(bg, mode) : RAISED.paper };
 }
 
+type ThemeColors = Pick<PageTheme, "backdrop" | "accent" | "accentColor" | "backdropColor" | "cards" | "cardColor">;
+
+/** The accent before it's made readable: the picked color, or the preset's tone in this mode. */
+function accentTone(theme: Pick<PageTheme, "accent" | "accentColor">, mode: Mode): string {
+  return (theme.accent === "custom" ? theme.accentColor : PRESET_ACCENTS[theme.accent][mode]) ?? PRESET_ACCENTS.cream[mode];
+}
+
+/** The color cards are filled with in this mode, as strong as text allows, or null when they're see-through. */
+export function cardFill(theme: ThemeColors, mode: Mode): string | null {
+  if (theme.cards === "plain") return RAISED[mode];
+  const color = theme.cards === "accent" ? accentTone(theme, mode) : theme.cards === "custom" ? theme.cardColor : null;
+  return color ? washColors([color], mode)[0] : null;
+}
+
+/** True when text needs the firmer tones (.washed): the page or its cards are filled with a color. */
+export function isWashed(theme: ThemeColors): boolean {
+  return washStops(theme) !== null || theme.cards === "accent" || (theme.cards === "custom" && !!theme.cardColor);
+}
+
 /** Everything accent-colored text or an accent button can sit on, in this mode. */
-export function accentSurfaces(mode: Mode, stops: string[] | null): string[] {
-  return [RAISED[mode], ACCENT_INK[mode], ...(stops ? washColors(stops, mode) : []).map((page) => hardestSurface(page, mode))];
+export function accentSurfaces(mode: Mode, stops: string[] | null, card: string | null = null): string[] {
+  return [RAISED[mode], ACCENT_INK[mode], ...[...(stops ? washColors(stops, mode) : []), ...(card ? [card] : [])].map((page) => hardestSurface(page, mode))];
 }
 
 /**
@@ -239,25 +265,24 @@ export interface ResolvedAccent {
  * The accent to draw with in each mode, or null for Cream on the app's own backdrop (nothing
  * changes). Presets keep their tones unless the backdrop's wash would make them hard to read.
  */
-export function resolveAccent(theme: Pick<PageTheme, "backdrop" | "accent" | "accentColor" | "backdropColor">): ResolvedAccent | null {
+export function resolveAccent(theme: ThemeColors): ResolvedAccent | null {
   const stops = pageStops(theme);
   const custom = theme.accent === "custom" ? theme.accentColor : null;
   if (!custom && theme.accent === "custom") return null;
-  if (theme.accent === "cream" && !stops) return null;
-  const base = custom ? { night: custom, paper: custom } : PRESET_ACCENTS[theme.accent as keyof typeof PRESET_ACCENTS];
+  if (theme.accent === "cream" && !isWashed(theme)) return null;
   return {
-    night: fitAccent(base.night, "night", accentSurfaces("night", stops)),
-    paper: fitAccent(base.paper, "paper", accentSurfaces("paper", stops)),
+    night: fitAccent(accentTone(theme, "night"), "night", accentSurfaces("night", stops, cardFill(theme, "night"))),
+    paper: fitAccent(accentTone(theme, "paper"), "paper", accentSurfaces("paper", stops, cardFill(theme, "paper"))),
     picked: custom,
   };
 }
 
 /** True when anything differs from the app's own look. */
 export function isCustomized(theme: PageTheme): boolean {
-  return theme.backdrop !== "glow" || theme.accent !== "cream" || theme.font !== "serif";
+  return theme.backdrop !== "glow" || theme.accent !== "cream" || theme.font !== "serif" || theme.cards !== "match";
 }
 
-/** Which preset a theme matches, or null when it's your own mix. */
+/** Which preset a theme matches, or null when it's your own mix. Cards are picked apart from presets, so they don't count. */
 export function presetFor(theme: PageTheme): (typeof PRESETS)[number]["id"] | null {
   const hit = PRESETS.find((p) => p.theme.backdrop === theme.backdrop && p.theme.accent === theme.accent && p.theme.font === theme.font);
   return hit?.id ?? null;
