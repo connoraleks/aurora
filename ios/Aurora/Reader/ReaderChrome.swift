@@ -144,6 +144,9 @@ struct ReaderToolCapsule: View {
     let vertical: Bool
     /// Down a short side column: 44pt rows (still a full touch target) with no gaps.
     var compact = false
+    /// How many rows there's room for, when that's fewer than the tools: the last row then
+    /// becomes a menu holding the rest.
+    var rows: Int?
 
     /// How tall the vertical capsule is.
     static func verticalHeight(tools: Int, compact: Bool) -> CGFloat {
@@ -166,19 +169,41 @@ struct ReaderToolCapsule: View {
         .readerGlass(in: Capsule())
     }
 
-    private var buttons: some View {
-        ForEach(tools) { tool in
-            Button(action: tool.action) {
-                Image(systemName: tool.systemImage)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(tool.isOn ? Theme.accent : Color.primary)
-                    .frame(width: vertical ? 48 : 46, height: vertical ? (compact ? 44 : 46) : 44)
-                    .contentShape(Rectangle())
+    /// The tools with a row of their own.
+    private var rowTools: [ReaderTool] {
+        guard let rows, rows < tools.count else { return tools }
+        return Array(tools.prefix(max(0, rows - 1)))
+    }
+
+    @ViewBuilder private var buttons: some View {
+        let shown = rowTools
+        ForEach(shown) { tool in
+            Button(action: tool.action) { glyph(tool.systemImage, isOn: tool.isOn) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tool.label)
+                .accessibilityAddTraits(tool.isOn ? .isSelected : [])
+        }
+        if shown.count < tools.count {
+            Menu {
+                ForEach(tools.dropFirst(shown.count)) { tool in
+                    Button(action: tool.action) {
+                        Label(tool.label, systemImage: tool.isOn ? "checkmark" : tool.systemImage)
+                    }
+                }
+            } label: {
+                glyph("ellipsis", isOn: false)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(tool.label)
-            .accessibilityAddTraits(tool.isOn ? .isSelected : [])
+            .accessibilityLabel("More tools")
         }
+    }
+
+    private func glyph(_ systemImage: String, isOn: Bool) -> some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(isOn ? Theme.accent : Color.primary)
+            .frame(width: vertical ? 48 : 46, height: vertical ? (compact ? 44 : 46) : 44)
+            .contentShape(Rectangle())
     }
 }
 
@@ -200,12 +225,20 @@ struct ReaderRailMetrics {
     let button: CGFloat = 48
     var columnTrailing: CGFloat { 48 - button / 2 }
 
-    init(insets: EdgeInsets, size: CGSize) {
+    /// Where close sits folded (window upright) and unfolded sideways when nothing pushes the
+    /// status items down.
+    static let foldedCloseTop: CGFloat = 246
+    static let sidewaysCloseTop: CGFloat = 124
+
+    /// `statusItemsEnd` is where iOS says the status items end in the side column (see
+    /// StatusItemsEnd); close moves down with them, never up past its usual place.
+    init(insets: EdgeInsets, size: CGSize, statusItemsEnd: CGFloat? = nil) {
         statusColumn = insets.trailing >= 50
         column = statusColumn ? insets.trailing : 84
         // About 270pt down folded (window upright), about 148 unfolded sideways, and just
         // under the top status bar unfolded upright.
-        closeTop = statusColumn ? (size.height > size.width ? 246 : 124) : insets.top + 12
+        let usual = size.height > size.width ? Self.foldedCloseTop : Self.sidewaysCloseTop
+        closeTop = statusColumn ? max(usual, statusItemsEnd ?? 0) : insets.top + 12
         top = max(24, insets.top + 8)
         spread = size.width > size.height
     }
@@ -216,6 +249,54 @@ struct ReaderRailMetrics {
         let duoUpright = UIDevice.current.userInterfaceIdiom == .phone
             && size.width >= 600 && size.height > size.width
         return statusColumn || duoUpright
+    }
+}
+
+/// How the side column's controls fit between the status items and the foot of the screen:
+/// close (and the closed-book button) at the top, the tools and the light/dark switch at the
+/// foot. When there's less room (five tools folded in book mode, or a Live Activity pushing
+/// close down) the gaps close up first; then close tucks a little into the clear space iOS
+/// keeps under the status items; and last, the tools that don't fit go in a menu.
+struct ReaderRailFit: Equatable {
+    var closeTop: CGFloat
+    /// 44pt tool rows with no gaps between them.
+    var compact = false
+    /// Between the groups of controls.
+    var gap: CGFloat = 11
+    /// Extra space under the tools.
+    var underTools: CGFloat = 5
+    /// Under the last control.
+    var foot: CGFloat = 24
+    /// Rows in the tool capsule; fewer than the tools when some are in its menu.
+    var toolRows: Int
+
+    /// Between close and the closed-book button, the same as on the closed book's own
+    /// controls (BookCoverScreen), so the two line up.
+    static let pairGap: CGFloat = 11
+    /// How far close may tuck into the space under the status items: iOS leaves about 28pt.
+    static let tuck: CGFloat = 14
+
+    /// Where the lowest control would end, foot included.
+    func height(button: CGFloat, coverButton: Bool, switchButton: Bool) -> CGFloat {
+        closeTop + button + (coverButton ? Self.pairGap + button : 0)
+            + 2 * gap
+            + ReaderToolCapsule.verticalHeight(tools: toolRows, compact: compact)
+            + (switchButton ? underTools + gap + button : 0)
+            + foot
+    }
+
+    static func fit(height: CGFloat, closeTop: CGFloat, button: CGFloat = 48, coverButton: Bool, switchButton: Bool, tools: Int) -> ReaderRailFit {
+        func over(_ fit: ReaderRailFit) -> CGFloat {
+            fit.height(button: button, coverButton: coverButton, switchButton: switchButton) - height
+        }
+        let regular = ReaderRailFit(closeTop: closeTop, toolRows: tools)
+        if over(regular) <= 0 { return regular }
+        let compact = ReaderRailFit(closeTop: closeTop, compact: true, gap: 6, toolRows: tools)
+        if over(compact) <= 0 { return compact }
+        var tight = ReaderRailFit(closeTop: closeTop, compact: true, gap: 3, underTools: 0, foot: 14, toolRows: tools)
+        tight.closeTop -= min(tuck, max(0, over(tight)))
+        while over(tight) > 0, tight.toolRows > 1 { tight.toolRows -= 1 }
+        return tight
     }
 }
 
