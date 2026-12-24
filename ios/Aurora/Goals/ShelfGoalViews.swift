@@ -145,6 +145,10 @@ struct ShelfGoalSheet: View {
     @State private var started = false
     @State private var isSaving = false
     @State private var error: String?
+    /// Goes up each time a save fails, which brings the reason into view: Save stays on screen however
+    /// far down the books you are.
+    @State private var failures = 0
+    private static let errorAnchor = "error"
 
     /// With more books than this to pick from, a box to search them.
     private static let searchFrom = 10
@@ -166,6 +170,8 @@ struct ShelfGoalSheet: View {
 
     private var finishBy: String? { hasDay ? FinishDateSheet.localDay.string(from: day) : nil }
     private var usable: [ShelfCollection] { goal == nil ? shelf.collections.filter { !$0.entryIds.isEmpty && !taken.contains($0.id) } : [] }
+    /// The shelf of the goal being changed.
+    private var goalShelf: ShelfCollection? { shelf.collections.first { $0.id == goal?.shelfId } }
     private var used: ShelfCollection? { usable.first { $0.id.uuidString == use } }
 
     /// What's on the list already, then what's still ahead: reading now, then want to read.
@@ -183,57 +189,66 @@ struct ShelfGoalSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if !usable.isEmpty {
-                    Section {
-                        StackedPicker(
-                            title: "Which books", selection: $use,
-                            options: [(value: "", label: "Books I pick")] + usable.map { (value: $0.id.uuidString, label: "Everything on \($0.name)") }
-                        )
+            ScrollViewReader { proxy in
+                Form {
+                    if !usable.isEmpty {
+                        Section {
+                            StackedPicker(
+                                title: "Which books", selection: $use,
+                                options: [(value: "", label: "Books I pick")] + usable.map { (value: $0.id.uuidString, label: "Everything on \($0.name)") }
+                            )
+                        }
                     }
-                }
-                if goal == nil, used == nil {
+                    if goal == nil, used == nil {
+                        Section {
+                            TextField("Winter reading", text: $name)
+                                .textInputAutocapitalization(.words)
+                                .submitLabel(.done)
+                        } header: {
+                            Text("Name the list")
+                        } footer: {
+                            Text("It becomes a shelf in your library. Friends who can see your library see the shelf, but not your goal.")
+                        }
+                    }
                     Section {
-                        TextField("Winter reading", text: $name)
-                            .textInputAutocapitalization(.words)
-                            .submitLabel(.done)
-                    } header: {
-                        Text("Name the list")
+                        Toggle("Finish by a day", isOn: $hasDay)
+                        if hasDay {
+                            DatePicker(
+                                "Finish by", selection: $day,
+                                in: Self.local(today) ... Self.local(FinishPlan.latest(today: today)),
+                                displayedComponents: .date
+                            )
+                        }
                     } footer: {
-                        Text("It becomes a shelf in your library. Friends who can see your library see the shelf, but not your goal.")
+                        if let pace { Text(pace) }
+                    }
+                    if let error { Section { Text(error).foregroundStyle(Theme.danger).id(Self.errorAnchor) } }
+                    if used == nil { booksSection }
+                    if goal != nil {
+                        Section {
+                            DestructiveButton("Remove the goal") { save(removing: true) }
+                        } footer: {
+                            Text("The shelf and its books stay in your library.")
+                        }
                     }
                 }
-                Section {
-                    Toggle("Finish by a day", isOn: $hasDay)
-                    if hasDay {
-                        DatePicker(
-                            "Finish by", selection: $day,
-                            in: Self.local(today) ... Self.local(FinishPlan.latest(today: today)),
-                            displayedComponents: .date
-                        )
-                    }
-                } footer: {
-                    if let pace { Text(pace) }
-                }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
-                if used == nil { booksSection }
-                if goal != nil {
-                    Section {
-                        DestructiveButton("Remove the goal") { save(removing: true) }
-                    } footer: {
-                        Text("The shelf and its books stay in your library.")
+                .themedForm()
+                .disabled(isSaving)
+                .scrollDismissesKeyboard(.interactively)
+                .navigationTitle(goalShelf?.name ?? "Books to read")
+                .navigationBarTitleDisplayMode(.inline)
+                .sheetCloseToolbarItem()
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") { save() }.disabled(isSaving || (used == nil && picked.isEmpty))
                     }
                 }
-            }
-            .themedForm()
-            .disabled(isSaving)
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Books to read")
-            .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem()
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(isSaving || (used == nil && picked.isEmpty))
+                .onChange(of: failures) {
+                    Task {
+                        // Once the reason has a row, or there is nothing to scroll to.
+                        try? await Task.sleep(for: .milliseconds(100))
+                        withAnimation { proxy.scrollTo(Self.errorAnchor, anchor: .center) }
+                    }
                 }
             }
         }
@@ -242,7 +257,7 @@ struct ShelfGoalSheet: View {
             // Once: coming back to the sheet must not undo what was ticked.
             guard !started else { return }
             started = true
-            original = Set(goal.flatMap { goal in shelf.collections.first { $0.id == goal.shelfId } }?.entryIds ?? [])
+            original = Set(goalShelf?.entryIds ?? [])
             picked = original
         }
     }
@@ -301,6 +316,7 @@ struct ShelfGoalSheet: View {
             switch Bookcase.validateShelfName(name, existing: shelf.collections.map(\.name)) {
             case .failure(let problem):
                 error = problem.localizedDescription
+                failures += 1
                 return
             case .success(let clean):
                 newName = clean
@@ -322,6 +338,7 @@ struct ShelfGoalSheet: View {
                 dismiss()
             } catch {
                 self.error = "Couldn't \(removing ? "remove" : "save") the goal. \(ErrorText.reason(error))"
+                failures += 1
             }
             isSaving = false
         }

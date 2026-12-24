@@ -30,11 +30,18 @@ import {
   type StackCardData,
   type TopShelfCardData,
 } from "@/domain/reading-pictures";
-import { dailyActivity, dayKey, streaks } from "@/domain/stats";
+import { yearColorData, type ColorCopy, type YearColorData } from "@/domain/year-color";
+import { dailyActivity, dayKey, streaks, type StatEvent } from "@/domain/stats";
+import { CHECKOUT_LINES, checkoutCardData, type CheckoutCardData } from "@/domain/checkout-card";
+import { CLUB_FINISH_MIN_RATINGS, type ClubFinishCardData } from "@/domain/club-finish";
+import { matchedBooks, readingMatchData, type RatedCopy, type ReadingMatchData } from "@/domain/reading-match";
 import { loadClubLook } from "@/lib/club-look";
+import { pickVoteCard, type PickVoteCardData } from "@/domain/pick-vote";
+import { loadMyPickVote } from "@/lib/pick-vote";
 import { loadPrivateBookIds } from "@/lib/private-books";
+import { fallbackPalette, type SpinePalette } from "@/domain/spines";
 import { fillPalettes, lookUpPalettes, paletteUrls } from "@/lib/spine-colors";
-import { loadDayMap, loadFixedDays, streakDays, toStatEvents, type EventRow } from "@/lib/stats";
+import { loadDayMap, loadEvents, loadFixedDays, streakDays, toStatEvents, type EventRow } from "@/lib/stats";
 
 /**
  * What each reading-moment picture shows, read as the signed-in reader (RLS decides what they
@@ -155,6 +162,50 @@ export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: str
   };
 }
 
+/**
+ * A book the club finished, with the ratings the reader can see (RLS leaves out readers who
+ * keep theirs from the club, private copies and blocks). Null for a book not finished or one
+ * with too few ratings to compare.
+ */
+export async function loadClubFinishCard(supabase: SupabaseClient, userId: string, clubBookId: string): Promise<ClubFinishCardData | null> {
+  const { data, error } = await supabase
+    .from("club_books")
+    .select("club_id, book_id, club:clubs!inner(name), book:shown_book!inner(title, authors, cover_url)")
+    .eq("id", clubBookId)
+    .eq("status", "finished")
+    .maybeSingle();
+  if (error) throw error;
+  type Row = { club_id: string; book_id: string; club: { name: string }; book: Pick<BookRef, "title" | "authors" | "cover_url"> };
+  const row = data as unknown as Row | null;
+  if (!row) return null;
+
+  const [members, look, nextRes, hidden] = await Promise.all([
+    supabase.from("club_memberships").select("user_id").eq("club_id", row.club_id),
+    loadClubLook(supabase, row.club_id),
+    supabase.from("club_books").select("status, book:books!inner(title)").eq("club_id", row.club_id).in("status", ["current", "upcoming"]).order("created_at", { ascending: true }),
+    loadPrivateBookIds(supabase, userId),
+  ]);
+  if (members.error) throw members.error;
+  const ids = (members.data as { user_id: string }[]).map((m) => m.user_id).filter((id) => id !== userId || !hidden.has(row.book_id));
+  const rated = await supabase.from("user_books").select("rating").eq("book_id", row.book_id).in("user_id", ids).not("rating", "is", null);
+  if (rated.error) throw rated.error;
+  const ratings = (rated.data as { rating: number }[]).map((r) => r.rating);
+  if (ratings.length < CLUB_FINISH_MIN_RATINGS) return null;
+
+  // What's next is an extra: the picture is made without it when it can't be read.
+  const ahead = (nextRes.data ?? []) as unknown as { status: "current" | "upcoming"; book: { title: string } }[];
+  const next = ahead.find((b) => b.status === "current") ?? ahead[0];
+  return {
+    clubName: row.club.name,
+    title: row.book.title,
+    author: row.book.authors?.[0] ?? null,
+    coverUrl: row.book.cover_url,
+    ratings,
+    next: next ? { title: next.book.title, status: next.status } : null,
+    look,
+  };
+}
+
 /** Which finished copies a picture is made from. */
 type FinishedPick =
   /** Finished between two days, newest first: what the year and month pictures count. */
@@ -245,12 +296,29 @@ const SPARE = 60;
  * whose colors aren't known yet is read now: a picture is saved and posted, so it can't wait for
  * the next visit as a bookcase does.
  */
-export async function loadStackCard(supabase: SupabaseClient, userId: string): Promise<StackCardData | null> {
-  const rows = stackRows(await loadFinishedRows(supabase, userId, { latest: STACK_BOOKS + SPARE }));
+export async function loadStackCard(supabase: SupabaseClient, userId: string, most = STACK_BOOKS): Promise<StackCardData | null> {
+  const rows = stackRows(await loadFinishedRows(supabase, userId, { latest: most + SPARE }), most);
   if (!rows.length) return null;
-  const { palettes, missing } = await lookUpPalettes(supabase, paletteUrls(rows.map((r) => r.coverUrl)));
-  const read = missing.length ? await fillPalettes(missing).catch(() => ({})) : {};
-  return stackCardData(rows, { ...palettes, ...read });
+  return stackCardData(rows, await loadPicturePalettes(supabase, rows.map((r) => r.coverUrl)), most);
+}
+
+/** The back of the reader's library card: their latest finishes, and who holds the card. */
+export async function loadCheckoutCard(supabase: SupabaseClient, userId: string, timeZone: string): Promise<CheckoutCardData | null> {
+  const [rows, books, profile] = await Promise.all([
+    loadFinishedRows(supabase, userId, { latest: CHECKOUT_LINES.tall + SPARE }),
+    loadBooksFinished(supabase, userId, timeZone),
+    supabase.from("profiles").select("username, display_name").eq("id", userId).maybeSingle(),
+  ]);
+  if (profile.error) throw profile.error;
+  const me = profile.data as { username: string; display_name: string } | null;
+  return me && checkoutCardData(rows, { name: me.display_name, username: me.username, books });
+}
+
+/** The colors kept for these covers, reading up to `limit` that aren't known yet. */
+async function loadPicturePalettes(supabase: SupabaseClient, covers: (string | null)[], limit?: number): Promise<Record<string, SpinePalette>> {
+  const { palettes, missing } = await lookUpPalettes(supabase, paletteUrls(covers));
+  const read = missing.length ? await fillPalettes(missing, limit).catch(() => ({})) : {};
+  return { ...palettes, ...read };
 }
 
 /** The reader's best-rated books, out of all they've finished. */
@@ -292,16 +360,14 @@ export async function loadBookmarkCard(supabase: SupabaseClient, userId: string,
 
 /** One copy's day, from its own log. Null when it moved nowhere today. */
 async function loadCopyDay(supabase: SupabaseClient, id: string, today: string, timeZone: string, hidden: ReadonlySet<string>): Promise<CopyDay | null> {
-  const [copy, log] = await Promise.all([
-    supabase.from("user_books").select("book_id, total_pages, total_seconds, book:shown_book!inner(title, authors, cover_url, page_count, comic_kind)").eq("id", id).maybeSingle(),
+  const [[row], log] = await Promise.all([
+    loadCopies(supabase, [id]),
     supabase.from("progress_events").select("user_book_id, format, percent, source, created_at").eq("user_book_id", id).order("created_at", { ascending: false }).limit(1000),
   ]);
-  if (copy.error) throw copy.error;
   if (log.error) throw log.error;
-  const row = copy.data as unknown as { book_id: string; total_pages: number | null; total_seconds: number | null; book: BookRef } | null;
   if (!row) return null;
   const events = toStatEvents((log.data ?? []) as EventRow[]);
-  const day = dailyActivity(events, new Map([[id, { pages: row.total_pages ?? row.book.page_count, seconds: row.total_seconds }]]), timeZone).get(today);
+  const day = copyDays(row, events, timeZone).get(today);
   if (!day || day.percent <= 0) return null;
   return {
     title: row.book.title,
@@ -310,6 +376,74 @@ async function loadCopyDay(supabase: SupabaseClient, id: string, today: string, 
     day,
     to: Math.max(...events.filter((e) => dayKey(e.createdAt, timeZone) === today).map((e) => e.percent)),
   };
+}
+
+/** One of the reader's copies, as the pictures made from its log need it. */
+interface CopyRow {
+  id: string;
+  book_id: string;
+  status: string;
+  total_pages: number | null;
+  total_seconds: number | null;
+  started_on: string | null;
+  finished_on: string | null;
+  book: BookRef;
+}
+const COPY_COLUMNS = "id, book_id, status, total_pages, total_seconds, started_on, finished_on, book:shown_book!inner(title, authors, cover_url, page_count, comic_kind)";
+/** Ids asked for at once, so the address stays a sensible length. */
+const COPIES_AT_ONCE = 100;
+
+async function loadCopies(supabase: SupabaseClient, ids: readonly string[]): Promise<CopyRow[]> {
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += COPIES_AT_ONCE) chunks.push(ids.slice(i, i + COPIES_AT_ONCE));
+  const results = await Promise.all(chunks.map((chunk) => supabase.from("user_books").select(COPY_COLUMNS).in("id", chunk)));
+  return results.flatMap(({ data, error }) => {
+    if (error) throw error;
+    return (data ?? []) as unknown as CopyRow[];
+  });
+}
+
+/** What was read of one copy each day, from its own log. */
+const copyDays = (row: CopyRow, events: readonly StatEvent[], timeZone: string) =>
+  dailyActivity(events, new Map([[row.id, { pages: row.total_pages ?? row.book.page_count, seconds: row.total_seconds }]]), timeZone);
+
+/** Covers read for a year in color when their colors aren't known yet; the rest wear a cloth color this once. */
+const YEAR_COLOR_COVERS = 60;
+
+/** A year as a square for every day, in the color of the book read (src/domain/year-color.ts says which). */
+export async function loadYearColorCard(supabase: SupabaseClient, userId: string, year: number, timeZone: string, now = new Date()): Promise<YearColorData | null> {
+  const [events, over, hidden] = await Promise.all([
+    loadEvents(supabase, userId),
+    // Books that ended in the year or later (one begun in December ends in the next year).
+    supabase.from("user_books").select(COPY_COLUMNS).eq("user_id", userId).in("status", ["finished", "did_not_finish"]).gte("finished_on", `${year}-01-01`).order("finished_on").limit(1000),
+    loadPrivateBookIds(supabase, userId),
+  ]);
+  if (over.error) throw over.error;
+  const ended = (over.data ?? []) as unknown as CopyRow[];
+
+  // The whole log of every book with an entry that year: how far a day moved it depends on where it was before.
+  const logs = Map.groupBy(toStatEvents(events), (e) => e.userBookId);
+  const known = new Set(ended.map((row) => row.id));
+  const inYear = [...logs].filter(([id, log]) => !known.has(id) && log.some((e) => dayKey(e.createdAt, timeZone).startsWith(`${year}-`))).map(([id]) => id);
+  const rows = [...ended, ...(await loadCopies(supabase, inYear))];
+
+  const shown = rows.filter((row) => !hidden.has(row.book_id));
+  const palettes = await loadPicturePalettes(supabase, shown.map((row) => row.book.cover_url), YEAR_COLOR_COVERS);
+  return yearColorData({
+    year,
+    today: dayKey(now, timeZone),
+    copies: rows.map(
+      (row): ColorCopy => ({
+        title: row.book.title,
+        palette: palettes[row.book.cover_url ?? ""] ?? fallbackPalette(row.book.title),
+        hidden: hidden.has(row.book_id),
+        days: copyDays(row, logs.get(row.id) ?? [], timeZone),
+        startedOn: row.started_on,
+        finishedOn: row.status === "finished" || row.status === "did_not_finish" ? row.finished_on : null,
+      }),
+    ),
+    books: ended.filter((row) => row.status === "finished" && row.finished_on!.startsWith(`${year}-`) && row.book.comic_kind !== "issue").length,
+  });
 }
 
 /** The reader's own portrait: the same numbers and words as the panel on their profile. */
@@ -362,4 +496,64 @@ export async function loadCardBookplate(supabase: SupabaseClient, userId: string
   } catch {
     return null;
   }
+}
+
+/** Rows the database hands over at once. */
+const PAGE = 1000;
+
+/** Everything a reader has rated, as far as the one asking may see it (RLS). */
+async function loadRatedCopies(supabase: SupabaseClient, userId: string, hidden: ReadonlySet<string>): Promise<RatedCopy[]> {
+  type Row = { book_id: string; rating: number; book: Pick<BookRef, "title" | "authors" | "cover_url" | "comic_kind"> & { open_library_id: string | null } };
+  const rows: Row[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("user_books")
+      .select("book_id, rating, book:shown_book!inner(title, authors, cover_url, comic_kind, open_library_id)")
+      .eq("user_id", userId)
+      .not("rating", "is", null)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as unknown as Row[]));
+    if (!data || data.length < PAGE) break;
+  }
+  return rows.map((r) => ({
+    bookId: r.book_id,
+    openLibraryId: r.book.open_library_id,
+    title: r.book.title,
+    authors: r.book.authors ?? [],
+    coverUrl: r.book.cover_url,
+    rating: r.rating,
+    isIssue: r.book.comic_kind === "issue",
+    hidden: hidden.has(r.book_id),
+  }));
+}
+
+/**
+ * How well the reader's ratings match a friend's. Null for anyone who isn't their friend, and
+ * until there are enough books both have rated. RLS decides which of the friend's ratings
+ * there are: none when they keep their reading to themselves, never a private book's.
+ */
+export async function loadReadingMatchCard(supabase: SupabaseClient, userId: string, friendId: string): Promise<ReadingMatchData | null> {
+  const friendship = await supabase
+    .from("friendships")
+    .select("id")
+    .eq("status", "accepted")
+    .or(`and(requester_id.eq.${userId},addressee_id.eq.${friendId}),and(requester_id.eq.${friendId},addressee_id.eq.${userId})`)
+    .maybeSingle();
+  if (friendship.error) throw friendship.error;
+  if (!friendship.data) return null;
+  const [hidden, people] = await Promise.all([loadPrivateBookIds(supabase, userId), supabase.from("profiles").select("id, display_name").in("id", [userId, friendId])]);
+  if (people.error) throw people.error;
+  const name = (id: string) => (people.data as { id: string; display_name: string }[]).find((p) => p.id === id)?.display_name;
+  const [me, friend] = [name(userId), name(friendId)];
+  if (!me || !friend) return null;
+  const [mine, theirs] = await Promise.all([loadRatedCopies(supabase, userId, hidden), loadRatedCopies(supabase, friendId, new Set())]);
+  return readingMatchData({ me, friend }, matchedBooks(mine, theirs));
+}
+
+/** The reader's latest vote on what to read next, when it still has books to choose from. */
+export async function loadPickVoteCard(supabase: SupabaseClient): Promise<PickVoteCardData | null> {
+  const { vote } = await loadMyPickVote(supabase);
+  return vote && pickVoteCard(vote);
 }

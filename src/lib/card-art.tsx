@@ -120,6 +120,26 @@ export function CardBookplate({ plate, size }: { plate: Bookplate; size: number 
   );
 }
 
+export const STAR_PATH = "M12 2.4l2.9 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.2l-6 3.3 1.3-6.6-4.9-4.6 6.7-.8z";
+
+/** A star, filled to a share (1, 0.5 or 0). Drawn, since the card's font has no star. */
+export function Star({ size, fill, look }: { size: number; fill: number; look: CardLook }) {
+  return (
+    <div style={{ display: "flex", position: "relative", width: size, height: size, marginRight: Math.round(size * 0.18) }}>
+      <svg width={size} height={size} viewBox="0 0 24 24" style={{ position: "absolute", left: 0, top: 0 }}>
+        <path d={STAR_PATH} fill={look.well} stroke={look.edge} strokeWidth={1} />
+      </svg>
+      {fill > 0 && (
+        <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: size * fill, height: size, overflow: "hidden" }}>
+          <svg width={size} height={size} viewBox="0 0 24 24">
+            <path d={STAR_PATH} fill={look.mark} />
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** A cover on a card. One that is missing or wouldn't load is the book's title on a plain tile. */
 export function CoverTile({ look, src, title, width, marginLeft = 0, shadow }: { look: CardLook; src: string | null; title: string; width: number; marginLeft?: number; shadow?: string }) {
   const height = Math.round(width * 1.5);

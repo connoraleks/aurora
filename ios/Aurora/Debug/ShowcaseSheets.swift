@@ -50,7 +50,12 @@ enum ShowcaseSheets {
         case "bookmark": ShareCardSheet(api: api, request: ShareCard.Request(.reading(.bookmark)))
         case "stack": ShareCardSheet(api: api, request: ShareCard.Request(.reading(.stack)))
         case "topshelf": ShareCardSheet(api: api, request: ShareCard.Request(.reading(.topShelf)))
+        case "yearcolor": ShareCardSheet(api: api, request: ShareCard.Request(.yearColor(2026)))
+        case "clubfinish": ShareCardSheet(api: api, request: ShareCard.Request(.clubFinish(clubBookId: UUID(), bookId: entry.bookId, clubName: "The Night Owls")))
+        case "pick": WithShelf(api: api) { PickVoteSheet(api: api) }
         case "librarycard": LibraryCardSheet(api: api, username: "wren")
+        case "readingmatch": ReadingMatchSheet(api: api, friendId: UUID())
+        case "checkoutcard": LibraryCardSheet(api: api, username: "wren", side: .back)
         case "goal": GoalEditor(api: api, years: [GoalYear(year: 2026)]) {}
         case "goals": GoalEditor(api: api, years: [GoalYear(year: 2026, goal: YearGoalChoice(unit: .books, target: 30)), GoalYear(year: 2027, startsLater: true)]) {}
         case "finishby":
@@ -59,7 +64,7 @@ enum ShowcaseSheets {
                 goal: FinishGoal(userBookId: entry.id, bookId: entry.bookId, finishBy: ShowcaseFixtures.day(17), remind: true, club: nil),
                 today: ShowcaseFixtures.day(0), average: DailyAverage(pages: 21, minutes: 25)
             ) {}
-        case "shelfgoal": NewShelfGoal(api: api)
+        case "shelfgoal": WithShelf(api: api) { ShelfGoalSheet(api: api, goal: nil, today: ShowcaseFixtures.day(0)) {} }
         case "delete": DeleteAccountSheet(api: api, username: "wren")
         case "picker": LibraryBookPicker(books: LayoutHarness.shelfBooks, exclude: [], title: "Pick a book") { _ in }
         case "report": ReportSheet(api: api, subject: .user, subjectId: UUID(), title: "Report Ana")
@@ -76,20 +81,19 @@ enum ShowcaseSheets {
     }
 }
 
-/// The goal's sheet with a library of its own: these sheets open outside the tabs, which own the real one.
-private struct NewShelfGoal: View {
-    let api: AuroraAPI
+/// The Library model that MainTabView gives every screen: these sheets open outside the tabs, so
+/// one that reads it needs its own.
+private struct WithShelf<Content: View>: View {
     @State private var shelf: ShelfModel
+    private let content: Content
 
-    init(api: AuroraAPI) {
-        self.api = api
+    init(api: AuroraAPI, @ViewBuilder content: () -> Content) {
         _shelf = State(initialValue: ShelfModel(api: api))
+        self.content = content()
     }
 
     var body: some View {
-        ShelfGoalSheet(api: api, goal: nil, today: ShowcaseFixtures.day(0)) {}
-            .environment(shelf)
-            .task { await shelf.load() }
+        content.environment(shelf).task { await shelf.load(force: true) }
     }
 }
 #endif

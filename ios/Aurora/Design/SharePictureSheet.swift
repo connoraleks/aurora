@@ -1,3 +1,4 @@
+import PassKit
 import Photos
 import SwiftUI
 import UniformTypeIdentifiers
@@ -263,39 +264,76 @@ struct ShareCardSheet: View {
     }
 }
 
-/// Your library card: one picture of your page to share. It is the one share picture that
-/// names its reader, so the switch to leave the name off sits right on it. Your page's plain
-/// link is shared from here too.
+/// Your library card: one picture of your page to share. It names its reader, so the switch to
+/// leave the name off sits right on it. Its back is a checkout card with your latest finishes
+/// stamped in. Your page's plain link is shared from here too.
 struct LibraryCardSheet: View {
     let api: AuroraAPI
     let username: String
+    @State var side = CheckoutCard.Side.front
     @State private var named = true
     /// Whether anyone can open the page the card points to; nil until it's read.
     @State private var publicPage: PublicPageChoice?
+    /// Whether this device can hold the card in Apple Wallet, and the website can make one.
+    @State private var walletOffered = false
 
     var body: some View {
-        let request = ShareCard.Request(.libraryCard(username: username, named: named))
+        let request = ShareCard.Request(side == .back ? .checkoutCard(username: username, named: named) : .libraryCard(username: username, named: named))
         SharePictureSheet(
             title: "Library card",
             footnote: request.footnote,
             fileName: request.fileName,
             accessibilityLabel: request.accessibilityLabel,
             link: request.link,
-            options: AnyView(Toggle("Show my name", isOn: $named).tint(Theme.accent).frame(minHeight: 44)),
-            optionsKey: named ? "named" : "nameless",
+            options: AnyView(VStack(spacing: 14) {
+                Picker(CheckoutCard.sides, selection: $side) {
+                    ForEach(CheckoutCard.Side.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Toggle("Show my name", isOn: $named).tint(Theme.accent).frame(minHeight: 44)
+            }),
+            optionsKey: "\(side.rawValue) \(named ? "named" : "nameless")",
             // The card with your name has your page's address on it: without this, it leads to a
             // sign-in. It stays when the name is off, so the switch above doesn't move the sheet.
-            extra: publicPage.map { choice in
-                AnyView(PublicPageToggle(
-                    api: api,
-                    isOn: Binding(get: { publicPage?.isOn ?? false }, set: { publicPage?.isOn = $0 }),
-                    shelfVisibility: choice.shelfVisibility
-                ))
-            },
+            extra: publicPage != nil || walletOffered ? AnyView(VStack(spacing: 14) {
+                if let choice = publicPage {
+                    PublicPageToggle(
+                        api: api,
+                        isOn: Binding(get: { publicPage?.isOn ?? false }, set: { publicPage?.isOn = $0 }),
+                        shelfVisibility: choice.shelfVisibility
+                    )
+                }
+                // The card in Wallet always carries your name and your page, as its note says.
+                if walletOffered { WalletCardButton(api: api) }
+            }) : nil,
             pageLink: ShareCard.profileLink(username: username)
         ) { shape, look in
             try await api.shareCard(request, shape: shape, look: look)
         }
         .task { publicPage = try? await api.publicPageChoice() }
+        .task { walletOffered = PKAddPassesViewController.canAddPasses() ? await api.walletCardOffered() : false }
+    }
+}
+
+/// How well your ratings match a friend's, as a picture. It names nobody unless you switch
+/// both your first names on.
+struct ReadingMatchSheet: View {
+    let api: AuroraAPI
+    let friendId: UUID
+    @State private var named = false
+
+    var body: some View {
+        let request = ShareCard.Request(.readingMatch(friendId: friendId, named: named))
+        SharePictureSheet(
+            title: ReadingMatch.label,
+            footnote: request.footnote,
+            fileName: request.fileName,
+            accessibilityLabel: request.accessibilityLabel,
+            link: request.link,
+            options: AnyView(Toggle(ReadingMatch.names, isOn: $named).tint(Theme.accent).frame(minHeight: 44)),
+            optionsKey: named ? "named" : "nameless"
+        ) { shape, look in
+            try await api.shareCard(request, shape: shape, look: look)
+        }
     }
 }

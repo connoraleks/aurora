@@ -22,7 +22,7 @@ enum StatsCopy {
         }
         if day.pages > 0 { return "\(day.pages)" }
         if day.seconds > 0 { return DateFormatting.hours(day.seconds) }
-        return day.percent > 0 ? "\(Swift.max(1, Int(day.percent.rounded())))%" : ""
+        return day.percent > 0 ? "\(Swift.max(1, Percent.amount(day.percent)))%" : ""
     }
 }
 

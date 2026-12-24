@@ -1,4 +1,5 @@
 import { loggedAgo, readingFor } from "@/domain/social";
+import { percentText } from "./progress";
 
 /**
  * What a friend is up to, for the Friends bar and the friends list: reading right now, or the
@@ -111,7 +112,7 @@ export function statusLine(status: FriendStatus, now: Date = new Date()): string
   const ago = shortAgo(latest.at, now);
   return latest.percent >= 100
     ? `Finished ${latest.book.title} · ${ago}`
-    : `${Math.floor(latest.percent)}% through ${latest.book.title} · ${ago}`;
+    : `${percentText(latest.percent)} through ${latest.book.title} · ${ago}`;
 }
 
 /**

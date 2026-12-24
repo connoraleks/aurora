@@ -539,14 +539,14 @@ struct BookDetailView: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         return layout {
-            Text("\(Int(entry.progressPercent.rounded(.down)))%")
+            Text(Percent.text(entry.progressPercent))
                 .font(Theme.display(38))
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink)
                 // The number never breaks ("41" / "%"); the page line wraps instead.
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .rollsNumber(Int(entry.progressPercent.rounded(.down)))
+                .rollsNumber(Percent.whole(entry.progressPercent))
             Text(place(entry)).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
@@ -575,7 +575,7 @@ struct BookDetailView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("On your list").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 Text(entry.progressPercent >= 1
-                    ? "\(Int(entry.progressPercent.rounded(.down)))% \(entry.format == "audiobook" ? "listened" : "read") so far."
+                    ? "\(Percent.whole(entry.progressPercent))% \(entry.format == "audiobook" ? "listened" : "read") so far."
                     : "Start it whenever you're ready.")
                     .font(.subheadline).foregroundStyle(Theme.inkMuted)
             }
@@ -586,7 +586,7 @@ struct BookDetailView: View {
 
     private func doneState(_ entry: ShelfEntry) -> some View {
         let finished = entry.status == "finished"
-        let percent = Int(entry.progressPercent.rounded(.down))
+        let percent = Percent.whole(entry.progressPercent)
         let days = events.compactMap { Timestamp.date($0.createdAt) }.map { FinishDateSheet.localDay.string(from: $0) }
         let span = BookPageCopy.readingSpan(startedOn: entry.startedOn, finishedOn: entry.finishedOn, eventDays: days)
         let title = finished
@@ -1489,7 +1489,7 @@ struct FlowLayout: Layout {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = fitted(view, in: width).size
             if x + size.width > width, x > 0 {
                 x = 0
                 y += rowHeight + spacing
@@ -1504,15 +1504,24 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let (size, proposal) = fitted(view, in: bounds.width)
             if x + size.width > bounds.maxX, x > bounds.minX {
                 x = bounds.minX
                 y += rowHeight + spacing
                 rowHeight = 0
             }
-            view.place(at: CGPoint(x: x, y: y), proposal: .unspecified)
+            view.place(at: CGPoint(x: x, y: y), proposal: proposal)
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+    }
+
+    /// The size a view asks for, or, for one wider than the whole row (a long pill at the largest
+    /// text sizes), what it makes of the row's width.
+    private func fitted(_ view: LayoutSubview, in width: CGFloat) -> (size: CGSize, proposal: ProposedViewSize) {
+        let ideal = view.sizeThatFits(.unspecified)
+        guard ideal.width > width else { return (ideal, .unspecified) }
+        let row = ProposedViewSize(width: width, height: nil)
+        return (view.sizeThatFits(row), row)
     }
 }

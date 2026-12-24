@@ -962,7 +962,7 @@ private struct CoverTile<Item: BookcaseItem>: View {
         var parts = [item.bookcaseTitle]
         if let number { parts.append("book \(seriesNumber(number))") } else if let caption { parts.append(caption) }
         if let author = item.bookcaseAuthors.first { parts.append("by \(author)") }
-        if item.status == "reading" { parts.append("\(Int(item.progressPercent.rounded(.down)))% read") }
+        if item.status == "reading" { parts.append("\(Percent.whole(item.progressPercent))% read") }
         if let rating = item.rating { parts.append(Review.formatStars(rating)) }
         if inApp { parts.append("readable in the app") }
         return parts.joined(separator: ", ")
@@ -991,7 +991,7 @@ private struct BookcaseRow<Item: BookcaseItem>: View {
                 if item.status == "reading" {
                     HStack(spacing: 8) {
                         AuroraProgressBar(fraction: item.progressPercent / 100)
-                        Text("\(Int(item.progressPercent.rounded(.down)))%").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
+                        Text(Percent.text(item.progressPercent)).font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
                     }
                 } else if let rating = item.rating {
                     Stars(rating: rating, size: 11)

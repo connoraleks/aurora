@@ -4,6 +4,8 @@
  * The iPhone app mirrors it in ios/Aurora/Competition/Competition.swift.
  */
 
+import { percentText } from "./progress";
+
 /** One row of public.friend_league(). */
 export interface LeagueRow {
   week_start: string;
@@ -146,7 +148,7 @@ export function duelTitle(duel: Pick<DuelRow, "metric" | "length_days">, bookTit
 export function duelScore(metric: DuelMetric, score: number | null): string {
   if (score === null) return "Private";
   const value = Number(score);
-  if (metric === "finish") return value >= 100 ? "Finished" : `${Math.floor(value)}%`;
+  if (metric === "finish") return value >= 100 ? "Finished" : percentText(value);
   return plural(value, metric === "pages" ? "page" : "day");
 }
 

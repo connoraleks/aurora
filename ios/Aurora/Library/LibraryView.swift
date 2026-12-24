@@ -150,7 +150,7 @@ private struct BookRow: View {
                 }
                 HStack(spacing: 8) {
                     AuroraProgressBar(fraction: book.percent / 100)
-                    Text("\(Int(book.percent.rounded(.down)))%")
+                    Text(Percent.text(book.percent))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(Theme.inkMuted)
                     if !book.isLinked {

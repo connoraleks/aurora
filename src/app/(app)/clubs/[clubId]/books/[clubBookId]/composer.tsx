@@ -8,6 +8,7 @@ import { Input, Textarea } from "@/components/ui/field";
 import type { Chapter } from "@/domain/chapters";
 import { anchorText, chapterChoices } from "@/domain/discussion";
 import { postCommentAction, type CommentFormState } from "./actions";
+import { wholePercent } from "@/domain/progress";
 
 /**
  * The page's own comment box, folded to one row until it's wanted so the comments start on
@@ -69,7 +70,7 @@ export function Composer({
   const { choices, selected } = chapterChoices(chapters, viewerPercent, parentAnchor);
   const byChapter = choices.length > 0;
   const [choice, setChoice] = useState(selected);
-  const [percent, setPercent] = useState(Math.max(floor, Math.floor(viewerPercent)));
+  const [percent, setPercent] = useState(Math.max(floor, wholePercent(viewerPercent)));
   const picked = byChapter ? choices[Math.min(Math.max(choice, 0), choices.length - 1)] : null;
   const anchor = picked ? Math.max(floor, picked.anchor) : percent;
   const pickerId = `safe-after-${parentId ?? "new"}`;

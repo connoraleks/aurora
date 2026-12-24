@@ -126,7 +126,7 @@ struct FriendStatus: Equatable {
         let ago = Self.shortAgo(latest.at, now: now)
         return latest.percent >= 100
             ? "Finished \(latest.book.title) · \(ago)"
-            : "\(Int(latest.percent.rounded(.down)))% through \(latest.book.title) · \(ago)"
+            : "\(Percent.whole(latest.percent))% through \(latest.book.title) · \(ago)"
     }
 
     private var rank: Int { reading != nil ? 0 : lastSeenAt != nil ? 1 : 2 }

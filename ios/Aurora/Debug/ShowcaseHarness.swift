@@ -403,6 +403,8 @@ enum ShowcaseRouter {
             }
             return (200, json(rows), headers)
         }
+        // The button only: a card needs Apple's signature, so tapping it says it couldn't be made.
+        if path == "/api/v1/wallet-card", method == "HEAD" { return (204, Data(), [:]) }
         if path == "/api/v1/share-card", let folder = Showcase.pictures,
            let asked = body.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) {
             let name = ["kind", "theme", "shape"].compactMap { asked[$0] as? String }

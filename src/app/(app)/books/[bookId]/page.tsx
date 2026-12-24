@@ -34,7 +34,7 @@ import { COMIC_KIND_LABEL, collectsReadLine, comicLabel, type CollectsProgress }
 import { finishPlan, planDate } from "@/domain/finish-by";
 import { gcdIssueUrl } from "@/domain/gcd";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
-import { describeProgress, formatDuration } from "@/domain/progress";
+import { describeProgress, formatDuration, wholePercent } from "@/domain/progress";
 import { shelveNotice } from "@/domain/shelve";
 import { dayKey, describeFinish, estimateFinish, projectedPercent } from "@/domain/stats";
 import { getBookPeople } from "@/lib/book-details";
@@ -623,7 +623,7 @@ function StateCard({
 }) {
   const status = shelf.status;
   const done = status === "finished" || status === "did_not_finish";
-  const percent = Math.floor(shelf.progress_percent);
+  const percent = wholePercent(shelf.progress_percent);
   const totalPages = shelf.total_pages ?? book.page_count;
   const totalSeconds = shelf.total_seconds ?? audioSeconds;
   const place =

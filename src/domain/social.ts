@@ -1,3 +1,5 @@
+import { percentText } from "./progress";
+
 // "Reading now" presence and cheers: shared rules for the website and the iPhone app
 // (ios/Aurora/Services/SocialAPI.swift mirrors these).
 
@@ -132,7 +134,7 @@ export function groupCheers<C extends ReceivedCheer>(cheers: readonly C[]): Chee
 export function cheerPlace(latest: { event?: { percent: number; book: unknown } | null }): string | null {
   const event = latest.event;
   if (!event || !event.book || event.percent >= 100) return null;
-  return `at ${Math.floor(event.percent)}%`;
+  return `at ${percentText(event.percent)}`;
 }
 
 /** "Gavin", "Gavin and Ana", "Gavin, Ana and Leo", "Gavin, Ana and 3 others". */

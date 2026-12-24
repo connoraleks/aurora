@@ -145,7 +145,7 @@ enum BuddySchedule {
                 fromPage = toPage + 1
                 return Week(label: label, toPercent: pct, startsOn: d.0, endsOn: d.1)
             }
-            return Week(label: i == n - 1 ? "To the end" : "To \(Int(pct.rounded(.down)))%", toPercent: pct, startsOn: d.0, endsOn: d.1)
+            return Week(label: i == n - 1 ? "To the end" : "To \(Percent.whole(pct))%", toPercent: pct, startsOn: d.0, endsOn: d.1)
         }
     }
 

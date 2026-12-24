@@ -648,7 +648,7 @@ struct AuroraProgressBar: View {
         .accessibilityElement()
         .accessibilityLabel("Progress")
         // Rounded down, like the number beside it: 99.6% is not "100 percent".
-        .accessibilityValue("\(Int((max(0, min(1, fraction)) * 100).rounded(.down))) percent")
+        .accessibilityValue("\(Percent.whole(fraction * 100)) percent")
     }
 }
 

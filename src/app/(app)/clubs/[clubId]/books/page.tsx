@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Chevron } from "@/components/ui/menu-icons";
 import { BookCoverLink, BookTitleLink } from "@/components/book-links";
+import { ClubFinishShare } from "@/components/club-finish-share";
 import { ClubQuestBars } from "@/components/league";
 import { PersonLink } from "@/components/person-link";
 import { RaceLine, type RacePerson } from "@/components/race-line";
@@ -302,6 +303,9 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                   </li>
                 ))}
               </ul>
+              <div className="mt-5">
+                <ClubFinishShare clubBookId={finished[0].id} clubName={club.name} bookId={finished[0].book.id} title={finished[0].book.title} />
+              </div>
             </CardBody>
           </Card>
         )}

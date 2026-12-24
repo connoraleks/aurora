@@ -8,15 +8,20 @@ import { loadPrivateBookIds } from "@/lib/private-books";
 import {
   loadBookmarkCard,
   loadCardBookplate,
+  loadCheckoutCard,
+  loadClubFinishCard,
   loadClubPickCard,
   loadFinishedCard,
   loadLibraryCard,
   loadMonthCard,
+  loadPickVoteCard,
   loadPortraitCard,
+  loadReadingMatchCard,
   loadStackCard,
   loadStreakCard,
   loadTopShelfCard,
   loadYearCard,
+  loadYearColorCard,
 } from "@/lib/share-cards";
 import { renderShareCard, type ShareCardInput } from "@/lib/share-card";
 import { authenticateRequest } from "@/lib/supabase/request";
@@ -29,6 +34,7 @@ const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("finished"), bookId: z.uuid(), ...Look }),
   z.object({ kind: z.literal("streak"), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("club_pick"), clubBookId: z.uuid(), ...Look }),
+  z.object({ kind: z.literal("club_finish"), clubBookId: z.uuid(), ...Look }),
   z.object({ kind: z.literal("year"), year: z.number().int().min(1900).max(2200), ...Look }),
   z.object({
     kind: z.literal("month"),
@@ -40,9 +46,13 @@ const Body = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("portrait"), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("library_card"), tz: z.string().max(64).default("UTC"), named: z.boolean().default(true), ...Look }),
+  z.object({ kind: z.literal("checkout_card"), tz: z.string().max(64).default("UTC"), named: z.boolean().default(true), ...Look }),
   z.object({ kind: z.literal("bookmark"), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("stack"), ...Look }),
   z.object({ kind: z.literal("top_shelf"), tz: z.string().max(64).default("UTC"), ...Look }),
+  z.object({ kind: z.literal("year_color"), year: z.number().int().min(1900).max(2200), tz: z.string().max(64).default("UTC"), ...Look }),
+  z.object({ kind: z.literal("reading_match"), friendId: z.uuid(), named: z.boolean().default(false), ...Look }),
+  z.object({ kind: z.literal("pick_vote"), ...Look }),
 ]);
 
 /**
@@ -50,6 +60,9 @@ const Body = z.discriminatedUnion("kind", [
  *   { kind: "finished", bookId }      a book you've finished
  *   { kind: "streak", tz }            your current reading streak (days start in `tz`)
  *   { kind: "club_pick", clubBookId } a club's current or next book (members only, by RLS)
+ *   { kind: "club_finish", clubBookId }
+ *                                     a book the club finished, with each rating you can see as a dot and
+ *                                     nobody named (members only, by RLS)
  *   { kind: "year", year }            the books you finished that year, imports included
  *   { kind: "month", month, tz, show, covers }
  *                                     the monthly wrap for "YYYY-MM": `show` picks up to four of its
@@ -59,10 +72,19 @@ const Body = z.discriminatedUnion("kind", [
  *   { kind: "library_card", tz, named }
  *                                     your library card: bookplate, Top 8, your portrait's headline and,
  *                                     unless `named` is false, your name, handle and page address
+ *   { kind: "checkout_card", tz, named }
+ *                                     the back of the library card: your latest finishes, stamped in with
+ *                                     their dates and your stars
  *   { kind: "bookmark", tz }          what you read today, on a bookmark cut out of its background (one
  *                                     shape, whatever `shape` says)
  *   { kind: "stack" }                 your latest finishes as a stack of spines, measured in inches
  *   { kind: "top_shelf", tz }         your best-rated books on a bookcase
+ *   { kind: "year_color", year, tz }  a square for every day of a year, in the color of the book read
+ *   { kind: "reading_match", friendId, named }
+ *                                     how well your ratings match a friend's (friends only, from ratings you
+ *                                     can see); first names only when `named` is true
+ *   { kind: "pick_vote" }             your latest "help me pick" vote: the books and its address, or the
+ *                                     count once it's over
  * plus shape ("square" | "tall") and theme ("night" | "paper").
  *
  * A reading moment drawn as a picture to share, for the website and the iPhone app. The
@@ -70,7 +92,7 @@ const Body = z.discriminatedUnion("kind", [
  * bookplate, when they made one, is stamped beside the address on their own moments. 422 with a
  * message when there's nothing to draw (a book not finished, no streak, an empty year or month, a
  * portrait before three books, a bookmark before today's reading is logged, a top shelf before
- * three ratings).
+ * three ratings, a match before three books both have rated).
  */
 export async function POST(request: Request) {
   const auth = await authenticateRequest(request);
@@ -82,9 +104,9 @@ export async function POST(request: Request) {
 
   let card: ShareCardInput | null = null;
   let fileName = "";
-  // Your bookplate stamps your own moments. A club's pick is the club's picture, so it carries
-  // the club's emblem instead, when the club has one.
-  const plate = input.kind === "club_pick" ? Promise.resolve(null) : loadCardBookplate(auth.supabase, auth.userId);
+  // Your bookplate stamps your own moments. A club's pick or finish is the club's picture, so it carries
+  // the club's emblem instead, when the club has one. A reading match is two readers' picture: neither's plate.
+  const plate = input.kind === "club_pick" || input.kind === "club_finish" || input.kind === "reading_match" ? Promise.resolve(null) : loadCardBookplate(auth.supabase, auth.userId);
   try {
     if (input.kind === "finished") {
       if ((await loadPrivateBookIds(auth.supabase, auth.userId)).has(input.bookId)) {
@@ -101,6 +123,10 @@ export async function POST(request: Request) {
       const data = await loadClubPickCard(auth.supabase, input.clubBookId);
       card = data && { kind: "club_pick", data };
       fileName = shareCardFileName("club_pick", data?.clubName);
+    } else if (input.kind === "club_finish") {
+      const data = await loadClubFinishCard(auth.supabase, auth.userId, input.clubBookId);
+      card = data && { kind: "club_finish", data };
+      fileName = shareCardFileName("club_finish", data?.clubName);
     } else if (input.kind === "month") {
       const data = await loadMonthCard(auth.supabase, auth.userId, input.month, input.tz);
       card = data && { kind: "month", data, show: pickWrapStats(data, input.show), covers: input.covers };
@@ -113,6 +139,10 @@ export async function POST(request: Request) {
       const data = await loadLibraryCard(auth.supabase, auth.userId, input.tz);
       card = data && { kind: "library_card", data, named: input.named };
       fileName = shareCardFileName("library_card");
+    } else if (input.kind === "checkout_card") {
+      const data = await loadCheckoutCard(auth.supabase, auth.userId, input.tz);
+      card = data && { kind: "checkout_card", data, named: input.named };
+      fileName = shareCardFileName("checkout_card");
     } else if (input.kind === "bookmark") {
       const data = await loadBookmarkCard(auth.supabase, auth.userId, input.tz);
       card = data && { kind: "bookmark", data };
@@ -125,6 +155,18 @@ export async function POST(request: Request) {
       const data = await loadTopShelfCard(auth.supabase, auth.userId, input.tz);
       card = data && { kind: "top_shelf", data };
       fileName = shareCardFileName("top_shelf");
+    } else if (input.kind === "year_color") {
+      const data = await loadYearColorCard(auth.supabase, auth.userId, input.year, input.tz);
+      card = data && { kind: "year_color", data };
+      fileName = shareCardFileName("year_color", input.year);
+    } else if (input.kind === "reading_match") {
+      const data = await loadReadingMatchCard(auth.supabase, auth.userId, input.friendId);
+      card = data && { kind: "reading_match", data, named: input.named };
+      fileName = shareCardFileName("reading_match");
+    } else if (input.kind === "pick_vote") {
+      const data = await loadPickVoteCard(auth.supabase);
+      card = data && { kind: "pick_vote", data };
+      fileName = shareCardFileName("pick_vote");
     } else {
       const data = await loadYearCard(auth.supabase, auth.userId, input.year);
       card = data && { kind: "year", data };
@@ -136,7 +178,7 @@ export async function POST(request: Request) {
   if (!card) return NextResponse.json({ error: "empty", message: SHARE_CARD_EMPTY[input.kind] }, { status: 422 });
 
   try {
-    const stamp = card.kind === "club_pick" ? (card.data.look?.emblem ?? null) : await plate;
+    const stamp = card.kind === "club_pick" || card.kind === "club_finish" ? (card.data.look?.emblem ?? null) : await plate;
     const image = await renderShareCard(card, input.shape, input.theme, stamp);
     // Read it through, so a drawing failure is answered here instead of as a broken picture.
     const png = await image.arrayBuffer();

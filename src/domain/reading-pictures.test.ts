@@ -40,7 +40,8 @@ describe("the bookmark", () => {
   });
 
   it("falls back to percent, then time, and has nothing for a day without reading", () => {
-    expect(dayHeadline(day({ percent: 5.9 }))).toEqual({ amount: "5%", label: "read today" });
+    // A day's share of a book is an amount: to the nearest, as the Today ring says it.
+    expect(dayHeadline(day({ percent: 5.9 }))).toEqual({ amount: "6%", label: "read today" });
     expect(dayHeadline(day({ minutes: 25 }))).toEqual({ amount: "25m", label: "read today" });
     expect(dayHeadline(day())).toBeNull();
     expect(dayHeadline(undefined)).toBeNull();
