@@ -113,6 +113,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private var narrationMarker: UIView?
     /// The glow on the word being spoken: one box, or two for a word split across lines.
     private var narrationGlows: [NarrationGlowView] = []
+    /// The wash over the whole line being read.
+    private var narrationLine: NarrationGlowView?
 
     /// Draws curl turns (nil where Metal isn't available: UIKit's curl is used instead).
     private var curlView: PageCurlView?
@@ -630,7 +632,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     /// A thin bar in the margin beside the line being read, sliding from line to line. Over
     /// the pager like the "you were here" marker, so the curl's pictures never include it.
-    func markNarration(at position: Position?, showsWord: Bool) {
+    func markNarration(at position: Position?, showsWord: Bool, showsLine: Bool) {
         guard let position, let pager, !isTransitioning, !isShowing,
               let page = shownPages.first(where: { page in
                   !page.isBlank && page.ref.chapter == position.index
@@ -654,6 +656,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         }()
         marker.backgroundColor = Self.placeMarkerColour(dark: theme.isDark)
         if marker.superview !== view { view.insertSubview(marker, aboveSubview: pager.view) }
+        wash(over: showsLine ? page.lineTextRect(atCanonical: position.offset) : nil, in: page, isUnderWord: showsWord)
         glow(on: showsWord ? page.wordRects(atCanonical: position.offset) : [], in: page)
         guard marker.frame != frame || marker.isHidden else { return }
         // It slides down to the next line; anywhere else, it's just there.
@@ -666,13 +669,38 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { marker.frame = frame }
     }
 
+    /// Lights up the whole line, under its text. It moves down with the mark beside it.
+    private func wash(over line: CGRect?, in page: PageViewController, isUnderWord: Bool) {
+        guard let line else {
+            narrationLine?.isHidden = true
+            return
+        }
+        let wash = narrationLine ?? NarrationGlowView()
+        narrationLine = wash
+        if wash.superview !== page.view {
+            wash.isHidden = true
+            page.view.insertSubview(wash, at: 0)
+        }
+        // Fainter with the word lit as well, so the word still stands out.
+        wash.show(colour: Self.placeMarkerColour(dark: theme.isDark), onDark: theme.isDark, as: isUnderWord ? .lineUnderWord : .line)
+        let frame = line.insetBy(dx: -5, dy: -1)
+        guard wash.isHidden || wash.frame != frame else { return }
+        let isNextLine = !wash.isHidden && frame.minY > wash.frame.minY && frame.minY - wash.frame.minY < frame.height * 3
+        wash.isHidden = false
+        wash.move(to: frame, over: isNextLine && !UIAccessibility.isReduceMotionEnabled ? 0.25 : 0)
+    }
+
     /// Glows on the word being spoken, under the page's text so the letters stay as dark as
     /// ever. It slips along the line from word to word, and is just there on a new line.
     private func glow(on words: [CGRect], in page: PageViewController) {
         while narrationGlows.count < words.count { narrationGlows.append(NarrationGlowView()) }
         for glow in narrationGlows where glow.superview !== page.view {
             glow.isHidden = true
-            page.view.insertSubview(glow, at: 0)
+            if let line = narrationLine, line.superview === page.view {
+                page.view.insertSubview(glow, aboveSubview: line)
+            } else {
+                page.view.insertSubview(glow, at: 0)
+            }
         }
         for (i, glow) in narrationGlows.enumerated() {
             guard i < words.count else {
@@ -680,21 +708,17 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
                 continue
             }
             let frame = words[i].insetBy(dx: -3, dy: -1)
-            glow.show(colour: Self.placeMarkerColour(dark: theme.isDark), onDark: theme.isDark)
+            glow.show(colour: Self.placeMarkerColour(dark: theme.isDark), onDark: theme.isDark, as: .word)
             guard glow.isHidden || glow.frame != frame else { continue }
             let isAlongTheLine = !glow.isHidden && abs(glow.frame.midY - frame.midY) < frame.height / 2 && frame.minX > glow.frame.minX
             glow.isHidden = false
-            guard isAlongTheLine, !UIAccessibility.isReduceMotionEnabled else {
-                glow.layer.removeAllAnimations()
-                glow.frame = frame
-                continue
-            }
-            glow.slide(to: frame)
+            glow.move(to: frame, over: isAlongTheLine && !UIAccessibility.isReduceMotionEnabled ? 0.12 : 0)
         }
     }
 
     private func hideNarrationMarks() {
         narrationMarker?.isHidden = true
+        narrationLine?.isHidden = true
         narrationGlows.forEach { $0.isHidden = true }
     }
 
@@ -1266,7 +1290,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         }
         #endif
         // The picture is kept, and the glow won't be on that word by the time it's used.
-        let glows = narrationGlows.filter { !$0.isHidden && $0.superview === page.view }
+        let glows = (narrationGlows + [narrationLine].compactMap { $0 }).filter { !$0.isHidden && $0.superview === page.view }
         glows.forEach { $0.isHidden = true }
         defer { glows.forEach { $0.isHidden = false } }
         guard let texture = curlView.texture(of: page, size: size) else { return nil }
@@ -1669,7 +1693,7 @@ enum ReadingSafeArea {
     }
 }
 
-/// A soft light behind the word being spoken: a faint wash of the accent with a glow around
+/// A soft light behind the word being spoken, or its line: a faint wash of the accent with a glow around
 /// it, light enough that the word, and the ones beside it, stay easy to read.
 private final class NarrationGlowView: UIView {
     init() {
@@ -1685,15 +1709,27 @@ private final class NarrationGlowView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func show(colour: UIColor, onDark: Bool) {
-        backgroundColor = colour.withAlphaComponent(onDark ? 0.16 : 0.11)
+    enum Kind { case word, line, lineUnderWord }
+
+    func show(colour: UIColor, onDark: Bool, as kind: Kind) {
+        let strength: CGFloat = switch kind {
+        case .word: onDark ? 0.16 : 0.11
+        case .line: onDark ? 0.17 : 0.12
+        case .lineUnderWord: onDark ? 0.1 : 0.07
+        }
+        backgroundColor = colour.withAlphaComponent(strength)
         layer.shadowColor = colour.cgColor
-        layer.shadowOpacity = onDark ? 0.24 : 0.18
+        // Around a whole line it would spill onto the lines above and below.
+        layer.shadowOpacity = kind == .word ? onDark ? 0.24 : 0.18 : 0
     }
 
     /// The glow around it changes size along with it: views don't animate their shadow's path.
-    func slide(to frame: CGRect) {
-        let duration = 0.12
+    func move(to frame: CGRect, over duration: TimeInterval) {
+        guard duration > 0 else {
+            layer.removeAllAnimations()
+            self.frame = frame
+            return
+        }
         let glow = CABasicAnimation(keyPath: "shadowPath")
         glow.fromValue = layer.presentation()?.shadowPath ?? layer.shadowPath
         glow.duration = duration

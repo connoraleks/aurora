@@ -23,9 +23,9 @@ protocol NarrationPages: AnyObject {
     func narrationDistance(to position: Position) -> NarrationDistance
     func turnForNarration(forward: Bool)
     func goForNarration(to position: Position)
-    /// Marks the line being read, and the word too when asked, or takes the marks away (nil,
-    /// or a line that isn't on screen).
-    func markNarration(at position: Position?, showsWord: Bool)
+    /// Marks the line being read, and lights up the word or the whole line too when asked, or
+    /// takes the marks away (nil, or a line that isn't on screen).
+    func markNarration(at position: Position?, showsWord: Bool, showsLine: Bool)
 }
 
 /// Hears the audiobook and says what it hears, as text (`SharedSoundEar`).
@@ -101,6 +101,8 @@ final class ReadAlong {
     private(set) var speed: Double
     /// The word being spoken glows, along with the mark beside its line.
     private(set) var highlightsWord: Bool
+    /// The whole line lights up as well, or instead.
+    private(set) var highlightsLine: Bool
     /// Seconds later (or earlier, when negative) the reader likes the glow while listening.
     private(set) var glowDelay: Double
     /// The reader is somewhere else in the book; the page waits for them.
@@ -151,6 +153,7 @@ final class ReadAlong {
     private static let versionKey = "readAlong.version"
     private static let speedKey = "readAlong.speed"
     private static let highlightsWordKey = "readAlong.highlightsWord"
+    private static let highlightsLineKey = "readAlong.highlightsLine"
     private static let glowDelayKey = "readAlong.glowDelay"
     static let glowDelays: ClosedRange<Double> = -1 ... 1
 
@@ -164,6 +167,7 @@ final class ReadAlong {
         let savedSpeed = defaults.double(forKey: Self.speedKey)
         speed = savedSpeed > 0 ? NarrationClock.clamp(savedSpeed) : 1
         highlightsWord = defaults.object(forKey: Self.highlightsWordKey) as? Bool ?? true
+        highlightsLine = defaults.bool(forKey: Self.highlightsLineKey)
         glowDelay = Self.clamp(glowDelay: defaults.double(forKey: Self.glowDelayKey))
     }
 
@@ -344,6 +348,12 @@ final class ReadAlong {
         tick()
     }
 
+    func setHighlightsLine(_ isOn: Bool) {
+        highlightsLine = isOn
+        defaults.set(isOn, forKey: Self.highlightsLineKey)
+        tick()
+    }
+
     func setGlowDelay(_ seconds: Double) {
         glowDelay = Self.clamp(glowDelay: seconds)
         defaults.set(glowDelay, forKey: Self.glowDelayKey)
@@ -491,7 +501,7 @@ final class ReadAlong {
     }
 
     private func mark(_ position: Position?) {
-        pages?.markNarration(at: position, showsWord: highlightsWord)
+        pages?.markNarration(at: position, showsWord: highlightsWord, showsLine: highlightsLine)
     }
 
     /// The reader turned the page or jumped themselves.

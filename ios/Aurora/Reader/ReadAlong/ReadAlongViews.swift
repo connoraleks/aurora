@@ -150,6 +150,7 @@ struct ReadAlongSheet: View {
                     if isListening { Text(Self.listeningNote) }
                 }
                 Section {
+                    Toggle("Highlight the whole line", isOn: highlightsLine)
                     Toggle("Highlight each word", isOn: highlightsWord)
                     if isListening, readAlong.highlightsWord {
                         Stepper(value: glowDelay, in: ReadAlong.glowDelays, step: 0.1) {
@@ -214,6 +215,10 @@ struct ReadAlongSheet: View {
 
     private var highlightsWord: Binding<Bool> {
         Binding(get: { readAlong.highlightsWord }, set: { readAlong.setHighlightsWord($0) })
+    }
+
+    private var highlightsLine: Binding<Bool> {
+        Binding(get: { readAlong.highlightsLine }, set: { readAlong.setHighlightsLine($0) })
     }
 
     private var glowDelay: Binding<Double> {

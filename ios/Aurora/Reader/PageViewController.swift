@@ -254,6 +254,12 @@ final class PageViewController: UIViewController {
         return pageView.convert(line, to: view)
     }
 
+    /// The box around the words of that line, hugging the letters.
+    func lineTextRect(atCanonical offset: Int) -> CGRect? {
+        guard let line = pageView?.line(forCharacter: layout.text.offsetMap.rendered(fromCanonical: offset)) else { return nil }
+        return textRects(forRendered: line.characters).first
+    }
+
     /// Boxes around the word at (or the next one after) a canonical offset, in this page's
     /// view: two when it's hyphenated across lines, none when it isn't on this page.
     func wordRects(atCanonical offset: Int) -> [CGRect] {
@@ -504,7 +510,10 @@ final class PageTextView: UIView {
     /// The used box of the line holding a character (a rendered offset), if it's on this page.
     /// Skips ahead past blank lines (a paragraph break at the top of a page) to the first
     /// line with text.
-    func lineRect(forCharacter index: Int) -> CGRect? {
+    func lineRect(forCharacter index: Int) -> CGRect? { line(forCharacter: index)?.rect }
+
+    /// That line's box, and its characters (rendered offsets).
+    func line(forCharacter index: Int) -> (rect: CGRect, characters: NSRange)? {
         guard let storage = manager.textStorage, storage.length > 0 else { return nil }
         let range = glyphRange
         guard range.length > 0 else { return nil }
@@ -514,7 +523,11 @@ final class PageTextView: UIView {
         while NSLocationInRange(glyph, range) {
             var lineRange = NSRange()
             let used = manager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: &lineRange)
-            if used.width > 4 { return used.intersection(bounds).isNull ? nil : used }
+            if used.width > 4 {
+                guard !used.intersection(bounds).isNull else { return nil }
+                let characters = manager.characterRange(forGlyphRange: lineRange, actualGlyphRange: nil)
+                return (used, NSRange(location: characters.location + storageStart, length: characters.length))
+            }
             glyph = NSMaxRange(lineRange)
         }
         return nil

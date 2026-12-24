@@ -15,6 +15,7 @@ final class ReadAlongTests: XCTestCase {
         var jumps = 0
         var mark: Position?
         var marksWord = false
+        var marksLine = false
 
         private func pageNumber(_ p: Position) -> Int { (p.index == 0 ? p.offset : 1000 + p.offset) / 100 }
         var currentPosition: Position? { page < 10 ? Position(index: 0, offset: page * 100) : Position(index: 1, offset: page * 100 - 1000) }
@@ -24,9 +25,10 @@ final class ReadAlongTests: XCTestCase {
         }
         func turnForNarration(forward: Bool) { page += forward ? 1 : -1; turns += 1 }
         func goForNarration(to position: Position) { page = pageNumber(position); jumps += 1 }
-        func markNarration(at position: Position?, showsWord: Bool) {
+        func markNarration(at position: Position?, showsWord: Bool, showsLine: Bool) {
             mark = position
             marksWord = showsWord
+            marksLine = showsLine
         }
         func readerGoes(to page: Int) {
             self.page = page
@@ -283,7 +285,12 @@ final class ReadAlongTests: XCTestCase {
         along.setHighlightsWord(false)
         XCTAssertFalse(pages.marksWord)
         XCTAssertNotNil(pages.mark, "the line stays marked")
-        XCTAssertFalse(ReadAlong(canListen: true, defaults: defaults, ticksItself: false).highlightsWord)
+        XCTAssertFalse(pages.marksLine, "the whole line only when asked")
+        along.setHighlightsLine(true)
+        XCTAssertTrue(pages.marksLine)
+        let again = ReadAlong(canListen: true, defaults: defaults, ticksItself: false)
+        XCTAssertFalse(again.highlightsWord)
+        XCTAssertTrue(again.highlightsLine)
     }
 
     /// The ear says when each word was said: the word marked is the one heard now, however
