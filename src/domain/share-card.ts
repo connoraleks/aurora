@@ -355,6 +355,10 @@ export function libraryCardLinkPath(username: string, named: boolean): string {
   return named ? `/people/${username}` : "/";
 }
 
+/** Sharing your page's plain link, under the library card: the line and its button. */
+export const PROFILE_LINK_PROMPT = "Or send only the link to your page.";
+export const PROFILE_LINK_LABEL = "Share my profile";
+
 /** Under the picture, where it's made. */
 export function libraryCardNote(named: boolean): string {
   return named

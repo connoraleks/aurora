@@ -5,10 +5,11 @@ import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { ClubGoalSummary } from "@/components/club-goal";
 import { DailyGoal } from "@/components/daily-goal";
+import { FinishBooks } from "@/components/finish-by";
 import { ReadingGoal } from "@/components/reading-goal";
 import { clubGoalPath } from "@/domain/club-goals";
 import { getClubGoals } from "@/lib/club-goals";
-import { getMyProfile } from "@/lib/data";
+import { getMyProfile, getMyShelf } from "@/lib/data";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -16,7 +17,8 @@ import { getViewerTimeZone } from "@/lib/time-zone";
 export const metadata: Metadata = { title: "Goals" };
 
 /**
- * Everything you're aiming for, in one place: the year, every day, and your clubs. The one page
+ * Everything you're aiming for, in one place: the year, every day, books to finish by a date, and
+ * your clubs. The one page
  * where goals are set; Home and your profile show them and lead here. The iPhone app has the same
  * page (ios/Aurora/Goals/GoalsView.swift). A club's own goal page is /clubs/[id]/goal.
  */
@@ -24,10 +26,11 @@ export default async function GoalsPage() {
   const viewer = await getViewer();
   if (!viewer) return null;
   const [supabase, timeZone] = await Promise.all([createClient(), getViewerTimeZone()]);
-  const [profile, stats, clubs] = await Promise.all([
+  const [profile, stats, clubs, shelf] = await Promise.all([
     getMyProfile(),
     loadReadingStats(supabase, viewer.id, timeZone),
     getClubGoals(),
+    getMyShelf(),
   ]);
 
   return (
@@ -56,6 +59,31 @@ export default async function GoalsPage() {
               unit={stats.dailyGoalUnit}
               minutes={stats.dailyGoalMinutes}
               weekDays={stats.weekDaysGoal}
+            />
+          </CardBody>
+        </Card>
+
+        <Card id="finish" className="scroll-mt-24">
+          <CardHeader>
+            <CardTitle>Finish by</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <FinishBooks
+              goals={stats.finishGoals}
+              // Reading now first: most dates are for a book already started.
+              books={shelf
+                .filter((e) => e.status === "reading" || e.status === "want_to_read")
+                .sort((a, b) => Number(b.status === "reading") - Number(a.status === "reading"))
+                .map((e) => ({
+                  userBookId: e.id,
+                  bookId: e.book_id,
+                  title: e.book.title,
+                  authors: e.book.authors,
+                  cover: e.book.cover_url,
+                  copy: { percent: e.progress_percent, format: e.format, pages: e.total_pages ?? e.book.page_count, seconds: e.total_seconds },
+                }))}
+              today={stats.today}
+              average={stats.dailyAverage}
             />
           </CardBody>
         </Card>

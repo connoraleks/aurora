@@ -1,35 +1,44 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { HeaderPictureButton } from "@/components/header-picture";
 import { PublicPageSwitch } from "@/components/public-page-switch";
+import { ShareLinkButton } from "@/components/share-link-button";
 import { NameSwitch, SharePicturePanel, pictureChoice } from "@/components/share-picture";
 import { CHECKOUT_CARD } from "@/domain/checkout-card";
-import { libraryCardLinkPath, libraryCardNote, shareCardFileName } from "@/domain/share-card";
+import { PROFILE_LINK_LABEL, PROFILE_LINK_PROMPT, libraryCardLinkPath, libraryCardNote, shareCardFileName } from "@/domain/share-card";
 
 /**
  * "Library card" on your own page: one picture of it to share, with your bookplate, your
  * Top 8, your reader portrait's headline and the address of your page. It names its
- * reader, so the switch to leave the name off sits right on it. Its
- * back is a checkout card with the latest finishes stamped in (src/domain/checkout-card.ts).
+ * reader, so the switch to leave the name off sits right on it. Its back is a checkout card
+ * with the latest finishes stamped in (src/domain/checkout-card.ts). The page's plain link
+ * is shared from here too, under the picture.
  */
 export function LibraryCardShare({
   username,
+  displayName,
   timeZone,
   publicPage,
   shelfVisibility,
+  className,
+  children,
 }: {
   username: string;
+  displayName: string;
   timeZone: string;
   /** Whether anyone can open the page the card points to. Null until that setting exists on the server. */
   publicPage: boolean | null;
   shelfVisibility: string;
+  className: string;
+  /** The button's icon and words. */
+  children: ReactNode;
 }) {
   const [named, setNamed] = useState(true);
   const [side, setSide] = useState<"front" | "back">("front");
   const back = side === "back";
   return (
-    <HeaderPictureButton label="Library card">
+    <HeaderPictureButton label={children} className={className}>
       {(close) => (
         <SharePicturePanel
           request={{
@@ -54,6 +63,12 @@ export function LibraryCardShare({
             </div>
           }
           note={back ? (named ? CHECKOUT_CARD.note : CHECKOUT_CARD.noteNameless) : libraryCardNote(named)}
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-3">
+              <p className="text-sm text-ink-muted">{PROFILE_LINK_PROMPT}</p>
+              <ShareLinkButton path={`/people/${username}`} title={`${displayName}'s books`} label={PROFILE_LINK_LABEL} />
+            </div>
+          }
           onDone={close}
         />
       )}

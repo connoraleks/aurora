@@ -161,6 +161,11 @@ struct ReadingStats: Codable {
     /// The past week, read, fixed or missed, and how many fixes are left (older servers send none).
     var streakFix: StreakFix.Week?
 
+    /// Books with a day to finish them by, soonest first (older servers send none).
+    var finishGoals: [FinishGoal]?
+    /// What the reader gets through on an average day lately (older servers send none).
+    var dailyAverage: DailyAverage?
+
     /// This year's goal, whatever it counts.
     var currentGoal: GoalPace? { yearGoal ?? goal }
 

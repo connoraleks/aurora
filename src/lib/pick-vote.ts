@@ -38,15 +38,13 @@ export async function loadMyPickVote(supabase: SupabaseClient): Promise<{ ready:
 export async function loadPickableBooks(supabase: SupabaseClient, userId: string): Promise<SpaceBook[]> {
   const { data, error } = await supabase
     .from("user_books")
-    .select("status, cover_url, book:books!inner(id, title, authors, cover_url)")
+    .select("status, book:shown_book!inner(id, title, authors, cover_url)")
     .eq("user_id", userId)
     .eq("private", false)
     .order("updated_at", { ascending: false })
     .limit(1000);
   if (error) throw error;
-  const rows = (data ?? []) as unknown as { status: string; cover_url: string | null; book: SpaceBook }[];
-  // The art they chose for their own copy wins, as it does everywhere else.
-  const book = (row: (typeof rows)[number]) => ({ ...row.book, cover_url: row.cover_url ?? row.book.cover_url });
+  const rows = (data ?? []) as unknown as { status: string; book: SpaceBook }[];
   const wanted = (row: (typeof rows)[number]) => row.status === "want_to_read";
-  return [...rows.filter(wanted), ...rows.filter((r) => !wanted(r))].map(book);
+  return [...rows.filter(wanted), ...rows.filter((r) => !wanted(r))].map((row) => row.book);
 }

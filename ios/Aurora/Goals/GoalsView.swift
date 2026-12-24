@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Everything you're aiming for, in one place: the year, every day, and your clubs. The one
+/// Everything you're aiming for, in one place: the year, every day, books to finish by a date, and your clubs. The one
 /// screen where your goals are set; Home, your profile, Stats and Search show them and lead
 /// here. The website has the same page at /goals. (A club's goal has its own screen, ClubGoalView.)
 struct GoalsView: View {
@@ -40,6 +40,10 @@ struct GoalsView: View {
             YearGoalPanel(api: api, stats: stats) { await shelf.refreshEverything() }
             if let rings = stats.rings, !rings.isEmpty {
                 DailyGoalPanel(api: api, stats: stats, rings: rings) { await shelf.refreshEverything() }
+            }
+            // Older websites send no finish dates, and could not save one.
+            if stats.finishGoals != nil {
+                FinishBooksPanel(api: api, stats: stats) { await shelf.refreshEverything() }
             }
         } else if shelf.isLoading || shelf.loadedAt == nil {
             ProgressView().frame(maxWidth: .infinity).padding(.vertical, 60)
@@ -204,19 +208,27 @@ private struct ClubGoalsPanel: View {
 }
 
 /// The small accent words at the end of a card's title: "Change", "Set a goal".
-private struct PanelButton: View {
+struct PanelButton: View {
     let title: String
+    /// On a line of its own under a row: a full-height target.
+    let tall: Bool
     let action: () -> Void
 
-    init(_ title: String, action: @escaping () -> Void) {
+    init(_ title: String, tall: Bool = false, action: @escaping () -> Void) {
         self.title = title
+        self.tall = tall
         self.action = action
     }
 
     var body: some View {
-        // On the words themselves: a button centers its lines whatever is set on the outside.
-        Button(action: action) { Text(title).multilineTextAlignment(.leading) }
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Theme.accent)
+        // Leading on the words themselves: a button centers its lines whatever is set on the outside.
+        Button(action: action) {
+            Text(title)
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: tall ? 44 : nil, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(Theme.accent)
     }
 }

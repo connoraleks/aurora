@@ -56,7 +56,7 @@ type BookRef = { title: string; authors: string[] | null; cover_url: string | nu
 export async function loadFinishedCard(supabase: SupabaseClient, userId: string, bookId: string): Promise<FinishedCardData | null> {
   const { data, error } = await supabase
     .from("user_books")
-    .select("status, format, total_pages, total_seconds, started_on, finished_on, rating, cover_url, book:books!inner(title, authors, cover_url, page_count, comic_kind)")
+    .select("status, format, total_pages, total_seconds, started_on, finished_on, rating, book:shown_book!inner(title, authors, cover_url, page_count, comic_kind)")
     .eq("user_id", userId)
     .eq("book_id", bookId)
     .maybeSingle();
@@ -69,7 +69,6 @@ export async function loadFinishedCard(supabase: SupabaseClient, userId: string,
     started_on: string | null;
     finished_on: string | null;
     rating: number | null;
-    cover_url: string | null;
     book: BookRef;
   };
   const row = data as unknown as Row | null;
@@ -96,7 +95,7 @@ export async function loadFinishedCard(supabase: SupabaseClient, userId: string,
   return {
     title: row.book.title,
     author: row.book.authors?.[0] ?? null,
-    coverUrl: row.cover_url ?? row.book.cover_url,
+    coverUrl: row.book.cover_url,
     format: row.format,
     startedOn: row.started_on,
     finishedOn: row.finished_on,
@@ -117,7 +116,7 @@ export async function loadStreakCard(supabase: SupabaseClient, userId: string, t
 export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: string, now = new Date()): Promise<ClubPickCardData | null> {
   const { data, error } = await supabase
     .from("club_books")
-    .select("id, club_id, status, finish_by, cover_url, club:clubs!inner(name), book:books!inner(title, authors, cover_url, page_count, comic_kind)")
+    .select("id, club_id, status, finish_by, club:clubs!inner(name), book:shown_book!inner(title, authors, cover_url, page_count, comic_kind)")
     .eq("id", clubBookId)
     .maybeSingle();
   if (error) throw error;
@@ -126,7 +125,6 @@ export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: str
     club_id: string;
     status: ClubPickCardData["status"];
     finish_by: string | null;
-    cover_url: string | null;
     club: { name: string };
     book: BookRef;
   };
@@ -156,7 +154,7 @@ export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: str
     status: row.status,
     title: row.book.title,
     author: row.book.authors?.[0] ?? null,
-    coverUrl: row.cover_url ?? row.book.cover_url,
+    coverUrl: row.book.cover_url,
     finishBy: row.finish_by,
     members: membersRes.count ?? 0,
     meeting: meeting ? { startsAt: meeting.starts_at, timeZone: meeting.timezone } : null,
@@ -172,12 +170,12 @@ export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: str
 export async function loadClubFinishCard(supabase: SupabaseClient, userId: string, clubBookId: string): Promise<ClubFinishCardData | null> {
   const { data, error } = await supabase
     .from("club_books")
-    .select("club_id, book_id, cover_url, club:clubs!inner(name), book:books!inner(title, authors, cover_url)")
+    .select("club_id, book_id, club:clubs!inner(name), book:shown_book!inner(title, authors, cover_url)")
     .eq("id", clubBookId)
     .eq("status", "finished")
     .maybeSingle();
   if (error) throw error;
-  type Row = { club_id: string; book_id: string; cover_url: string | null; club: { name: string }; book: Pick<BookRef, "title" | "authors" | "cover_url"> };
+  type Row = { club_id: string; book_id: string; club: { name: string }; book: Pick<BookRef, "title" | "authors" | "cover_url"> };
   const row = data as unknown as Row | null;
   if (!row) return null;
 
@@ -201,7 +199,7 @@ export async function loadClubFinishCard(supabase: SupabaseClient, userId: strin
     clubName: row.club.name,
     title: row.book.title,
     author: row.book.authors?.[0] ?? null,
-    coverUrl: row.cover_url ?? row.book.cover_url,
+    coverUrl: row.book.cover_url,
     ratings,
     next: next ? { title: next.book.title, status: next.status } : null,
     look,
@@ -221,7 +219,7 @@ type FinishedPick =
 async function loadFinishedRows(supabase: SupabaseClient, userId: string, pick: FinishedPick): Promise<FinishedCopy[]> {
   let finished = supabase
     .from("user_books")
-    .select("book_id, status, format, total_pages, total_seconds, finished_on, rating, cover_url, own_genre, book:books!inner(title, authors, cover_url, page_count, comic_kind, subjects)")
+    .select("book_id, status, format, total_pages, total_seconds, finished_on, rating, own_genre, book:shown_book!inner(title, authors, cover_url, page_count, comic_kind, subjects)")
     .eq("user_id", userId)
     .eq("status", "finished");
   const newest = { ascending: false, nullsFirst: false };
@@ -239,7 +237,6 @@ async function loadFinishedRows(supabase: SupabaseClient, userId: string, pick: 
     total_seconds: number | null;
     finished_on: string | null;
     rating: number | null;
-    cover_url: string | null;
     own_genre: string | null;
     book: BookRef & { subjects: string[] | null };
   };
@@ -249,7 +246,7 @@ async function loadFinishedRows(supabase: SupabaseClient, userId: string, pick: 
     author: r.book.authors?.[0] ?? null,
     genre: genreOf({ genre: r.own_genre, book: r.book }),
     hidden: hidden.has(r.book_id),
-    coverUrl: r.cover_url ?? r.book.cover_url,
+    coverUrl: r.book.cover_url,
     status: r.status,
     format: r.format,
     finishedOn: r.finished_on,
@@ -374,7 +371,7 @@ async function loadCopyDay(supabase: SupabaseClient, id: string, today: string, 
   if (!day || day.percent <= 0) return null;
   return {
     title: row.book.title,
-    coverUrl: row.cover_url ?? row.book.cover_url,
+    coverUrl: row.book.cover_url,
     hidden: hidden.has(row.book_id),
     day,
     to: Math.max(...events.filter((e) => dayKey(e.createdAt, timeZone) === today).map((e) => e.percent)),
@@ -390,10 +387,9 @@ interface CopyRow {
   total_seconds: number | null;
   started_on: string | null;
   finished_on: string | null;
-  cover_url: string | null;
   book: BookRef;
 }
-const COPY_COLUMNS = "id, book_id, status, total_pages, total_seconds, started_on, finished_on, cover_url, book:books!inner(title, authors, cover_url, page_count, comic_kind)";
+const COPY_COLUMNS = "id, book_id, status, total_pages, total_seconds, started_on, finished_on, book:shown_book!inner(title, authors, cover_url, page_count, comic_kind)";
 /** Ids asked for at once, so the address stays a sensible length. */
 const COPIES_AT_ONCE = 100;
 
@@ -431,16 +427,15 @@ export async function loadYearColorCard(supabase: SupabaseClient, userId: string
   const inYear = [...logs].filter(([id, log]) => !known.has(id) && log.some((e) => dayKey(e.createdAt, timeZone).startsWith(`${year}-`))).map(([id]) => id);
   const rows = [...ended, ...(await loadCopies(supabase, inYear))];
 
-  const cover = (row: CopyRow) => row.cover_url ?? row.book.cover_url;
   const shown = rows.filter((row) => !hidden.has(row.book_id));
-  const palettes = await loadPicturePalettes(supabase, shown.map(cover), YEAR_COLOR_COVERS);
+  const palettes = await loadPicturePalettes(supabase, shown.map((row) => row.book.cover_url), YEAR_COLOR_COVERS);
   return yearColorData({
     year,
     today: dayKey(now, timeZone),
     copies: rows.map(
       (row): ColorCopy => ({
         title: row.book.title,
-        palette: palettes[cover(row) ?? ""] ?? fallbackPalette(row.book.title),
+        palette: palettes[row.book.cover_url ?? ""] ?? fallbackPalette(row.book.title),
         hidden: hidden.has(row.book_id),
         days: copyDays(row, logs.get(row.id) ?? [], timeZone),
         startedOn: row.started_on,
@@ -467,7 +462,8 @@ export async function loadLibraryCard(supabase: SupabaseClient, userId: string, 
   const [profile, finished, top, portrait, hidden] = await Promise.all([
     supabase.from("profiles").select("username, display_name, created_at").eq("id", userId).maybeSingle(),
     loadBooksFinished(supabase, userId, timeZone),
-    supabase.from("top_books").select("position, book:books(id, title, cover_url)").eq("user_id", userId).order("position"),
+    // The art they chose for their own copy, as on their page: shown_book answers that.
+    supabase.from("top_books").select("position, book:shown_book(id, title, cover_url)").eq("user_id", userId).order("position"),
     loadPortraitCard(supabase, userId, timeZone).catch(() => null),
     loadPrivateBookIds(supabase, userId),
   ]);
@@ -478,21 +474,13 @@ export async function loadLibraryCard(supabase: SupabaseClient, userId: string, 
     // A private book stays off the picture, even from their own Top 8.
     .flatMap((row) => (row.book && !hidden.has(row.book.id) ? [row.book] : []))
     .slice(0, LIBRARY_CARD_COVERS);
-  // The art they chose for their own copy wins, as it does on their page.
-  const own = new Map<string, string>();
-  if (books.length) {
-    const copies = await supabase.from("user_books").select("book_id, cover_url").eq("user_id", userId).in("book_id", books.map((b) => b.id));
-    for (const copy of (copies.data ?? []) as { book_id: string; cover_url: string | null }[]) {
-      if (copy.cover_url) own.set(copy.book_id, copy.cover_url);
-    }
-  }
   return {
     name: me.display_name,
     username: me.username,
     since: new Date(me.created_at).getUTCFullYear(),
     headline: portrait?.headline ?? null,
     books: finished,
-    favorites: books.map((b) => ({ title: b.title, coverUrl: own.get(b.id) ?? b.cover_url })),
+    favorites: books.map((b) => ({ title: b.title, coverUrl: b.cover_url })),
   };
 }
 
@@ -515,12 +503,12 @@ const PAGE = 1000;
 
 /** Everything a reader has rated, as far as the one asking may see it (RLS). */
 async function loadRatedCopies(supabase: SupabaseClient, userId: string, hidden: ReadonlySet<string>): Promise<RatedCopy[]> {
-  type Row = { book_id: string; rating: number; cover_url: string | null; book: Pick<BookRef, "title" | "authors" | "cover_url" | "comic_kind"> & { open_library_id: string | null } };
+  type Row = { book_id: string; rating: number; book: Pick<BookRef, "title" | "authors" | "cover_url" | "comic_kind"> & { open_library_id: string | null } };
   const rows: Row[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from("user_books")
-      .select("book_id, rating, cover_url, book:books!inner(title, authors, cover_url, comic_kind, open_library_id)")
+      .select("book_id, rating, book:shown_book!inner(title, authors, cover_url, comic_kind, open_library_id)")
       .eq("user_id", userId)
       .not("rating", "is", null)
       .order("id")
@@ -534,7 +522,7 @@ async function loadRatedCopies(supabase: SupabaseClient, userId: string, hidden:
     openLibraryId: r.book.open_library_id,
     title: r.book.title,
     authors: r.book.authors ?? [],
-    coverUrl: r.cover_url ?? r.book.cover_url,
+    coverUrl: r.book.cover_url,
     rating: r.rating,
     isIssue: r.book.comic_kind === "issue",
     hidden: hidden.has(r.book_id),

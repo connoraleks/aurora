@@ -501,16 +501,6 @@ struct MyPageSettings: Equatable {
     var shelfLook = ShelfLook()
     /// The keepsakes your stamps have earned.
     var keepsakesEarned: [Keepsake] = []
-
-    /// Shows your theme book and Top 8 as your library shows those books. The page's own rows
-    /// name the shared book, whose cover is the standard one, while your copy may wear a cover
-    /// you chose (which is what your page shows everyone). A book that has left your library
-    /// keeps the standard cover, as it does on your page.
-    mutating func showCovers(of library: [SpaceBook]) {
-        let mine = Dictionary(library.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        themeBook = themeBook.map { mine[$0.id] ?? $0 }
-        topBooks = topBooks.map { mine[$0.id] ?? $0 }
-    }
 }
 
 extension Array {

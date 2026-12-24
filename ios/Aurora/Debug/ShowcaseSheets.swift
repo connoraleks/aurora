@@ -58,6 +58,12 @@ enum ShowcaseSheets {
         case "checkoutcard": LibraryCardSheet(api: api, username: "wren", side: .back)
         case "goal": GoalEditor(api: api, years: [GoalYear(year: 2026)]) {}
         case "goals": GoalEditor(api: api, years: [GoalYear(year: 2026, goal: YearGoalChoice(unit: .books, target: 30)), GoalYear(year: 2027, startsLater: true)]) {}
+        case "finishby":
+            FinishBySheet(
+                api: api, entry: entry,
+                goal: FinishGoal(userBookId: entry.id, bookId: entry.bookId, finishBy: ShowcaseFixtures.day(17), remind: true, club: nil),
+                today: ShowcaseFixtures.day(0), average: DailyAverage(pages: 21, minutes: 25)
+            ) {}
         case "delete": DeleteAccountSheet(api: api, username: "wren")
         case "picker": LibraryBookPicker(books: LayoutHarness.shelfBooks, exclude: [], title: "Pick a book") { _ in }
         case "report": ReportSheet(api: api, subject: .user, subjectId: UUID(), title: "Report Ana")

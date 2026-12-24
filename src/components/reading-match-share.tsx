@@ -10,7 +10,7 @@ import { shareCardFileName } from "@/domain/share-card";
 export function ReadingMatchShare({ friendId }: { friendId: string }) {
   const [named, setNamed] = useState(false);
   return (
-    <HeaderPictureButton label={READING_MATCH_SHARE.label} size="md">
+    <HeaderPictureButton label={READING_MATCH_SHARE.label}>
       {(close) => (
         <SharePicturePanel
           request={{

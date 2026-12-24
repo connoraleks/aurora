@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { Bookcase } from "@/components/bookcase";
-import { ShareLinkButton } from "@/components/share-link-button";
+import { ProfileActions } from "@/components/profile-actions";
 import { TrophyCase } from "@/components/trophy-case";
 import { Avatar } from "@/components/ui/avatar";
 import { BookplateMark } from "@/components/bookplate";
@@ -24,7 +24,6 @@ import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel }
 import { guestbookTitle } from "@/domain/profile-space";
 import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
 import { HeaderPictureSlot } from "@/components/header-picture";
-import { LibraryCardShare } from "@/components/library-card";
 import { PublicPageBooks } from "@/components/public-page";
 import { ReaderPortraitPanel } from "@/components/reader-portrait";
 import { ReadingMatchShare } from "@/components/reading-match-share";
@@ -268,13 +267,13 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           )}
         </div>
         {isMe && (
-          <div className="flex flex-wrap items-center gap-2 self-start">
-            <ButtonLink href="/profile/customize" variant="secondary" size="sm">
-              Customize your page
-            </ButtonLink>
-            <ShareLinkButton path={`/people/${person.username}`} title={`${person.display_name}'s books`} label="Share my profile" />
-            <LibraryCardShare username={person.username} timeZone={timeZone} publicPage={publicPageOn} shelfVisibility={settings.shelf_visibility} />
-          </div>
+          <ProfileActions
+            username={person.username}
+            displayName={person.display_name}
+            timeZone={timeZone}
+            publicPage={publicPageOn}
+            shelfVisibility={settings.shelf_visibility}
+          />
         )}
         {!isMe && (
           <div className="flex flex-wrap items-start gap-2">
@@ -317,7 +316,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           </div>
         )}
       </div>
-      <HeaderPictureSlot />
+      <HeaderPictureSlot underActions={isMe} />
       </ThemedHeader>
 
       {panels.map((key) => (

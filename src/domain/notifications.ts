@@ -7,6 +7,7 @@
  */
 import { ACHIEVEMENTS } from "./achievements";
 import { clubGoalPath, clubGoalTitle } from "./club-goals";
+import { planAmount } from "./finish-by";
 import { duelTitle, questTitle, type DuelMetric } from "./competition";
 import { formatMeetingTime } from "./meetings";
 import { displayText } from "./moderation";
@@ -42,6 +43,7 @@ export const NOTIFICATION_KINDS = [
   "buddy_invite",
   "buddy_joined",
   "buddy_week",
+  "finish_behind",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -49,7 +51,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 /** Social → Friends, "Friend activity": where cheer notifications and Home's cheers line lead. */
 export const CHEERS_PATH = "/friends#activity";
 
-export const NOTIFY_CATEGORIES = ["replies", "discussion", "meetings", "clubs", "friends", "cheers"] as const;
+export const NOTIFY_CATEGORIES = ["replies", "discussion", "meetings", "clubs", "friends", "cheers", "goals"] as const;
 export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];
 export type NotifyChannel = "push" | "email";
 export type NotifyPrefs = Record<NotifyCategory, Record<NotifyChannel, boolean>>;
@@ -61,6 +63,7 @@ export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: stri
   clubs: { label: "Club news", hint: "Votes, polls, the next club read, finished quests, club goals, and new members (for admins)." },
   friends: { label: "Friends and invites", hint: "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, and when someone accepts your request." },
   cheers: { label: "Cheers", hint: "When friends cheer your reading." },
+  goals: { label: "Your goals", hint: "When you fall behind on a book you want to finish by a date." },
 };
 
 /**
@@ -74,6 +77,7 @@ export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
   clubs: { push: true, email: false },
   friends: { push: true, email: true },
   cheers: { push: false, email: false },
+  goals: { push: true, email: false },
 };
 
 export function categoryOf(kind: string): NotifyCategory {
@@ -83,6 +87,7 @@ export function categoryOf(kind: string): NotifyCategory {
   if (kind === "friend_request" || kind === "friend_accepted" || kind === "club_invite" || kind === "guestbook" || kind.startsWith("duel_")) return "friends";
   if (kind === "recommendation" || kind === "recommendation_added" || kind.startsWith("spot_note") || kind.startsWith("buddy_")) return "friends";
   if (kind === "cheer") return "cheers";
+  if (kind === "finish_behind") return "goals";
   return "clubs";
 }
 
@@ -128,6 +133,10 @@ export interface NotificationData {
   week?: number;
   weeks?: number;
   ends_on?: string;
+  /** finish_behind: the day to finish by, and what that takes a day now. */
+  finish_by?: string;
+  per_day?: number;
+  per_day_unit?: "pages" | "minutes" | "percent";
   actor_ids?: string[];
   count?: number;
   username?: string;
@@ -264,6 +273,14 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       const which = d.week && d.weeks ? `Week ${d.week} of ${d.weeks}` : "A new week";
       const body = [d.label, by].filter(Boolean).join(", ");
       return { title: `${which} starts in your buddy read of ${book}`, body: body ? `${body}.` : null, href: buddyPath };
+    }
+    case "finish_behind": {
+      const by = d.finish_by ? new Date(`${d.finish_by.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : null;
+      return {
+        title: `You're a little behind in ${book}`,
+        body: d.per_day && by ? `${planAmount(d.per_day, d.per_day_unit ?? "pages")} a day gets you there by ${by}.` : null,
+        href: d.book_id ? `/books/${d.book_id}#finish` : "/goals",
+      };
     }
     case "club_invite":
       return { title: `${actor} invited you to join ${club}`, body: "Accept or decline in Social.", href: "/clubs" };

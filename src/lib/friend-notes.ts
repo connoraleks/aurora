@@ -11,10 +11,10 @@ import {
 } from "@/domain/friend-notes";
 import type { ScheduleChapter } from "@/domain/buddy-schedule";
 import { getBookChapters } from "@/lib/data";
+import { SHOWN_COVER } from "@/lib/shown-book";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
-const NOTE_COLUMNS =
-  "id, kind, percent, body, created_at, reached_at, outcome, author:profiles!friend_notes_author_id_fkey(id, username, display_name, avatar_url), recipient:profiles!friend_notes_recipient_id_fkey(id, username, display_name, avatar_url), book:books(id, title, authors, cover_url)";
+const NOTE_COLUMNS = `id, kind, percent, body, created_at, reached_at, outcome, author:profiles!friend_notes_author_id_fkey(id, username, display_name, avatar_url), recipient:profiles!friend_notes_recipient_id_fkey(id, username, display_name, avatar_url), book:books(id, title, authors, ${SHOWN_COVER})`;
 
 const notes = (rows: unknown[] | null): FriendNote[] => (rows ?? []).map(parseFriendNote).filter((n): n is FriendNote => !!n);
 const waiting = (rows: unknown[] | null): WaitingNote[] => (rows ?? []).map(parseWaitingNote).filter((n): n is WaitingNote => !!n);

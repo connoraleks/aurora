@@ -81,9 +81,8 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
     /// Nil too when they hide when they read each book (profile_shelf() blanks it).
     var finishedOn: String?
     let updatedAt: String
+    /// The book wearing their own cover art for this copy (shown_book).
     let book: BookSummary
-    /// Their own cover art for this copy, shown off on their bookcase.
-    let ownCoverUrl: String?
     /// Their series fix for this copy, so sorting their bookcase by series matches theirs.
     var seriesName: String?
     var seriesPosition: Double?
@@ -104,7 +103,6 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
         case progressPercent = "progress_percent"
         case finishedOn = "finished_on"
         case updatedAt = "updated_at"
-        case ownCoverUrl = "cover_url"
         case seriesName = "own_series_name"
         case seriesPosition = "own_series_position"
         case genre = "own_genre"
@@ -114,8 +112,8 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
 
     var bookcaseTitle: String { book.title }
     var bookcaseAuthors: [String] { book.authors }
-    var bookcaseCoverURL: URL? { ownCoverUrl.flatMap(URL.init(string:)) ?? book.coverURL }
-    var bookcaseCoverAddress: String? { ownCoverUrl ?? book.coverUrl }
+    var bookcaseCoverURL: URL? { book.coverURL }
+    var bookcaseCoverAddress: String? { book.coverUrl }
     var bookcasePages: Int? { totalPages ?? book.pageCount }
     var bookcaseBookId: UUID { book.id }
     var bookcaseIsComic: Bool { book.comicKind != nil }
@@ -394,8 +392,8 @@ extension AuroraAPI {
     /// A friend's whole shelf as their profile shows it (empty when it isn't shared with the
     /// reader). profile_shelf() blanks the dates when the owner hides them from others.
     func friendShelf(userId: UUID) async throws -> [FriendShelfEntry] {
-        let book = "book:books!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind, subjects, page_count)"
-        let columns = "id, status, progress_percent, rating, finished_on, updated_at, cover_url, own_series_name, own_series_position, total_pages"
+        let book = "book:shown_book!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind, subjects, page_count)"
+        let columns = "id, status, progress_percent, rating, finished_on, updated_at, own_series_name, own_series_position, total_pages"
         struct Params: Encodable { let p_user: UUID }
         let rows: [FriendShelfEntry]
         do {
@@ -517,7 +515,7 @@ extension AuroraAPI {
     func book(_ id: UUID) async throws -> BookSummary? {
         let rows: [BookSummary] = try await client
             .from("books")
-            .select("id, title, authors, cover_url")
+            .select("id, title, authors, cover_url:shown_cover")
             .eq("id", value: id.uuidString)
             .limit(1)
             .execute()

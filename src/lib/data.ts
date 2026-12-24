@@ -24,6 +24,7 @@ import { collectsProgress } from "@/lib/comics";
 import { friendStatuses } from "@/domain/friend-status";
 import { isSuggestionReason, type SuggestionWhy } from "@/domain/friend-suggestions";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { SHOWN_COVER } from "@/lib/shown-book";
 import { loadYearGoal } from "@/lib/stats";
 import type { GoalUnit } from "@/domain/stats";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -212,7 +213,7 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
       .limit(3),
     supabase
       .from("club_books")
-      .select("id, status, book_id, finish_by, cover_url, book:books(id, title, authors, cover_url)")
+      .select("id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)")
       .eq("club_id", clubId)
       .in("status", ["current", "upcoming"])
       .order("created_at", { ascending: false }),
@@ -231,9 +232,7 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
     // RLS returns invites only to admins; members get an empty list.
     invites: (invites.data ?? []) as ClubDetail["invites"],
     meetings: (meetings.data ?? []) as ClubDetail["meetings"],
-    currentBooks: ((books.data ?? []) as unknown as (ClubDetail["currentBooks"][number] & { cover_url: string | null })[]).map(
-      withClubCover,
-    ),
+    currentBooks: (books.data ?? []) as unknown as ClubDetail["currentBooks"],
   };
 }
 
@@ -309,35 +308,19 @@ export async function getFinishedClubBooks(clubId: string, limit = 20): Promise<
   const supabase = await createClient();
   const { data } = await supabase
     .from("club_books")
-    .select("id, status, book_id, finish_by, cover_url, book:books(id, title, authors, cover_url)")
+    .select("id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)")
     .eq("club_id", clubId)
     .eq("status", "finished")
     .order("created_at", { ascending: false })
     .limit(limit);
-  return ((data ?? []) as unknown as (ClubDetail["currentBooks"][number] & { cover_url: string | null })[]).map(withClubCover);
+  return (data ?? []) as unknown as ClubDetail["currentBooks"];
 }
 
-/** Shows a club's cover art (club_books.cover_url) in place of the book's. */
-function withClubCover<T extends { cover_url: string | null; book: { cover_url: string | null } | null }>(cb: T): T {
-  return cb.cover_url && cb.book ? { ...cb, book: { ...cb.book, cover_url: cb.cover_url } } : cb;
-}
-
-/** Shows the reader's chosen cover art in place of the book's. */
-function withOwnCover<T extends { cover_url: string | null; book: BookRow }>(entry: T): T {
-  return entry.cover_url ? { ...entry, book: { ...entry.book, cover_url: entry.cover_url } } : entry;
-}
-
-/**
- * A progress log's own shelf row, for the cover art its reader chose. It rides along with
- * the log in the same query, not in a second one; RLS only returns shelves the viewer may see.
+/*
+ * Which cover a book shows is the database's answer, never worked out here (see
+ * src/lib/shown-book.ts). A row that ties a reader or a club to a book embeds
+ * `book:shown_book(...)`; a book on its own selects SHOWN_COVER.
  */
-const OWN_COPY_COVER = "copy:user_books!progress_events_user_book_id_fkey(cover_url)";
-type OwnCopyCover = { copy?: { cover_url: string | null } | null };
-
-/** Shows the reader's chosen cover art in place of the book's, and drops the shelf row. */
-function withCopyCover<T extends OwnCopyCover & { book: { cover_url: string | null } | null }>({ copy, ...row }: T): Omit<T, "copy"> {
-  return copy?.cover_url && row.book ? { ...row, book: { ...row.book, cover_url: copy.cover_url } } : row;
-}
 
 export interface ProgressEventRow {
   id: number;
@@ -353,8 +336,14 @@ export interface ProgressEventRow {
   minutes?: number | null;
 }
 
-const BOOK_COLUMNS =
-  "id, title, subtitle, authors, cover_url, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
+const BOOK_FIELDS =
+  "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
+
+/** A book's columns inside `book:shown_book(...)`, where the cover is already the one to show. */
+const BOOK_COLUMNS = `${BOOK_FIELDS}, cover_url`;
+
+/** The same for a book on its own (`from("books")`, `book:books(...)`): your cover when you have the book. */
+const LONE_BOOK_COLUMNS = `${BOOK_FIELDS}, ${SHOWN_COVER}`;
 
 /** A bookcase's books also carry their comic kind (the Books / Comics filter) and genres (Group by Genre). */
 const SHELF_BOOK_COLUMNS = `${BOOK_COLUMNS}, comic_kind, subjects, subjects_checked_at`;
@@ -451,7 +440,7 @@ export const getMyShelf = cache(async (): Promise<(ShelfEntry & { book: BookRow 
   const load = (own: string) =>
     supabase
       .from("user_books")
-      .select(`${SHELF_COLUMNS}, ${own}, book:books!inner(${SHELF_BOOK_COLUMNS})`)
+      .select(`${SHELF_COLUMNS}, ${own}, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`)
       .eq("user_id", viewer.id)
       .order("updated_at", { ascending: false });
   let { data, error } = await load(`${SHELF_OWN_COLUMNS}, ${READ_ORDER_COLUMN}`);
@@ -462,7 +451,7 @@ export const getMyShelf = cache(async (): Promise<(ShelfEntry & { book: BookRow 
   if (error) throw error;
   return withTitleSeries(
     ((data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((row) =>
-      withOwnPlacement(withOwnCover({ ...row, progress_percent: Number(row.progress_percent) })),
+      withOwnPlacement({ ...row, progress_percent: Number(row.progress_percent) }),
     ),
   );
 });
@@ -569,7 +558,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   const ownCopy = (columns: string) =>
     supabase.from("user_books").select(columns).eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle();
   const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows, addedByMe, collectsRow] = await Promise.all([
-    supabase.from("books").select(`${BOOK_COLUMNS}, ${BOOK_PAGE_EXTRA_COLUMNS}`).eq("id", bookId).maybeSingle(),
+    supabase.from("books").select(`${LONE_BOOK_COLUMNS}, ${BOOK_PAGE_EXTRA_COLUMNS}`).eq("id", bookId).maybeSingle(),
     (async (): Promise<{ data: (ShelfEntry & ShelfOwnColumns) | null }> => {
       const columns = `${SHELF_COLUMNS}, own_genre, own_series_name, own_series_position`;
       let found = await ownCopy(columns);
@@ -650,7 +639,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     const { data: siblings } = book.hardcover_series_id
       ? await supabase
           .from("books")
-          .select("id, title, cover_url, series_position")
+          .select(`id, title, ${SHOWN_COVER}, series_position`)
           .eq("hardcover_series_id", book.hardcover_series_id)
           .neq("id", bookId)
           .order("series_position", { ascending: true, nullsFirst: false })
@@ -659,7 +648,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
         ? // Issues of the same run already in the catalog, from a few before this one.
           await supabase
             .from("books")
-            .select("id, title, cover_url, series_position")
+            .select(`id, title, ${SHOWN_COVER}, series_position`)
             .eq("metron_series_id", comic.metron_series_id)
             .neq("id", bookId)
             .gte("series_position", Math.max(0, (position ?? 0) - 5))
@@ -690,10 +679,8 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     ? ((eventRows.data ?? []).map((e) => ({ ...e, percent: Number(e.percent) })) as ProgressEventRow[])
     : [];
 
-  const myCover = (shelf.data as { cover_url?: string | null } | null)?.cover_url;
   return {
-    // Your own cover art for your copy, when you've chosen some.
-    book: (myCover ? { ...book, cover_url: myCover } : book) as BookRow,
+    book: book as BookRow,
     shelf: shelf.data
       ? (withOwnPlacement({ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) }) as ShelfEntry)
       : null,
@@ -873,12 +860,11 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
   const supabase = await createClient();
   const { data: clubBook } = await supabase
     .from("club_books")
-    .select(`id, club_id, status, cover_url, book:books!inner(${BOOK_COLUMNS})`)
+    .select(`id, club_id, status, book:shown_book!inner(${BOOK_COLUMNS})`)
     .eq("id", clubBookId)
     .maybeSingle();
   if (!clubBook) return null;
-  // The club's cover art (owner's pick by default, or one an admin chose).
-  const book = { ...(clubBook.book as unknown as BookRow), ...(clubBook.cover_url ? { cover_url: clubBook.cover_url as string } : {}) };
+  const book = clubBook.book as unknown as BookRow;
 
   const [comments, summary, shelf] = await Promise.all([
     supabase
@@ -988,7 +974,7 @@ export async function getRound(roundId: string): Promise<RoundDetail | null> {
   const [noms, ballot, results] = await Promise.all([
     supabase
       .from("round_nominations")
-      .select(`id, book_id, nominated_by, pitch, book:books!inner(${BOOK_COLUMNS}), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)`)
+      .select(`id, book_id, nominated_by, pitch, book:books!inner(${LONE_BOOK_COLUMNS}), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)`)
       .eq("round_id", roundId)
       .order("created_at"),
     supabase.from("round_ballots").select("ranking").eq("round_id", roundId).eq("user_id", viewer.id).maybeSingle(),
@@ -1143,13 +1129,13 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
   const { data } = await supabase
     .from("progress_events")
     .select(
-      `id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:books(id, title, authors, cover_url), ${OWN_COPY_COVER}, cheers(emoji, from_user)`,
+      `id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:shown_book(id, title, authors, cover_url), cheers(emoji, from_user)`,
     )
     .in("user_id", friendIds)
     .order("created_at", { ascending: false })
     // The reader logs often; read enough raw logs to fill `limit` rows after collapsing.
     .limit(limit * 15);
-  const raw = ((data ?? []) as unknown as (FriendActivity & OwnCopyCover)[]).map((a) => ({ ...withCopyCover(a), percent: Number(a.percent), cheers: a.cheers ?? [] }));
+  const raw = ((data ?? []) as unknown as FriendActivity[]).map((a) => ({ ...a, percent: Number(a.percent), cheers: a.cheers ?? [] }));
   return collapseFriendActivity(raw, limit).map(({ latest, gain }) => ({ ...latest, gain }));
 }
 
@@ -1207,26 +1193,16 @@ export async function getReadingNow(userIds?: string[]): Promise<ReadingNowRow[]
   if (!viewer || userIds?.length === 0) return [];
   const supabase = await createClient();
   const since = new Date(Date.now() - PRESENCE_LOG_FRESH_SECONDS * 1000).toISOString();
-  // Presence has no shelf row of its own to follow, so each reader's chosen covers come along
-  // through their profile (RLS only returns shelves the viewer may see).
   let query = supabase
     .from("reading_presence")
-    .select(`started_at, updated_at, via, user:profiles(${PERSON}, covers:user_books(book_id, cover_url)), book:books(id, title, authors, cover_url)`)
-    .not("user.covers.cover_url", "is", null)
+    .select(`started_at, updated_at, via, user:profiles(${PERSON}), book:shown_book(id, title, authors, cover_url)`)
     .neq("user_id", viewer.id)
     .gte("updated_at", since)
     .order("started_at", { ascending: false })
     .limit(30);
   if (userIds) query = query.in("user_id", userIds);
   const { data } = await query;
-  type Row = Omit<ReadingNowRow, "user"> & { user: (PersonSummary & { covers?: { book_id: string; cover_url: string }[] }) | null };
-  return ((data ?? []) as unknown as Row[])
-    .filter((r) => r.user && r.book && isReadingNow(r.updated_at, new Date(), r.via))
-    .map(({ user, book, ...r }) => {
-      const { covers, ...person } = user!;
-      const own = covers?.find((c) => c.book_id === book.id)?.cover_url;
-      return { ...r, user: person, book: own ? { ...book, cover_url: own } : book };
-    });
+  return ((data ?? []) as unknown as ReadingNowRow[]).filter((r) => r.user && r.book && isReadingNow(r.updated_at, new Date(), r.via));
 }
 
 /**
@@ -1259,7 +1235,7 @@ export interface CheerReceived {
   achievement: { id: number; key: string; level: number } | null;
 }
 
-const CHEER_RECEIVED = `id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(id, percent, book:books(id, title, authors, cover_url), ${OWN_COPY_COVER}), achievement:user_achievements(id, key, level)`;
+const CHEER_RECEIVED = `id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(id, percent, book:shown_book(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)`;
 
 /** Cheers other people gave your progress lately, newest first: Home's line, until you clear it. */
 export async function getCheersForMe(days = 14, limit = 12): Promise<CheerReceived[]> {
@@ -1295,11 +1271,8 @@ async function cheersReceived(userId: string, days: number, limit: number): Prom
     .gte("created_at", since)
     .order("created_at", { ascending: false })
     .limit(limit);
-  type Row = Omit<CheerReceived, "event"> & { event: (NonNullable<CheerReceived["event"]> & OwnCopyCover) | null };
-  // They cheered your reading, so the book shows your own cover art, like the rest of the page.
-  return ((data ?? []) as unknown as Row[])
-    .filter((c) => c.from && isCheer(c.emoji))
-    .map((c) => ({ ...c, event: c.event && withCopyCover(c.event) }));
+  // They cheered your reading, so the book shows your own cover art (the log is yours).
+  return ((data ?? []) as unknown as CheerReceived[]).filter((c) => c.from && isCheer(c.emoji));
 }
 
 /** Takes the cheers line off Home (on every device) and marks your cheer notifications read. */
@@ -1371,7 +1344,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
 
   const year = new Date().getUTCFullYear();
   const timeZone = await getViewerTimeZone();
-  const shelfColumns = `${SHELF_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, own_genre, book:books!inner(${SHELF_BOOK_COLUMNS})`;
+  const shelfColumns = `${SHELF_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, own_genre, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`;
   const [friendship, block, theirClubs, myClubs, shelf, goal, access, collections, summary, achievements, bookcase, stacks, portrait] = await Promise.all([
     supabase
       .from("friendships")
@@ -1397,7 +1370,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       // Before the migration is deployed the function doesn't exist: read the table as before.
       const direct = await supabase
         .from("user_books")
-        .select(`${SHELF_COLUMNS}, own_series_name, own_series_position, book:books!inner(${SHELF_BOOK_COLUMNS})`)
+        .select(`${SHELF_COLUMNS}, own_series_name, own_series_position, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`)
         .eq("user_id", person.id)
         .order("updated_at", { ascending: false })
         .limit(2000);
@@ -1449,7 +1422,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     collections,
     shelf: withTitleSeries(
       ((shelf.data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((e) =>
-        withOwnPlacement(withOwnCover({ ...e, progress_percent: Number(e.progress_percent) })),
+        withOwnPlacement({ ...e, progress_percent: Number(e.progress_percent) }),
       ),
     ),
     goal: goal ? { year, unit: goal.unit, target: goal.target, finished: goal.done } : null,
