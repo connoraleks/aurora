@@ -1,0 +1,135 @@
+import SwiftUI
+
+/// The box to write in. The book button ties a message to a book: whoever hasn't reached your
+/// place in it sees that something is waiting, not the words. The book stays picked for the next
+/// message, since one spoiler tends to follow another; the line above the box always says so.
+struct ChatComposer: View {
+    let name: String
+    let books: [ChatPlace]
+    @Binding var reply: ChatMessage?
+    let send: (String, UUID?) -> Void
+    @State private var text = ""
+    @State private var picked: UUID?
+    @FocusState private var focused: Bool
+
+    private var words: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var book: ChatPlace? { books.first { $0.id == picked } }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if let reply {
+                strip(clear: "Stop replying", title: "Replying to \(reply.authorName)", detail: reply.body ?? "") { self.reply = nil }
+            }
+            if let book {
+                strip(clear: "Not about \(book.title)", title: "About \(book.title)", detail: Chat.coverHint(book.percent)) { picked = nil }
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                if !books.isEmpty { bookButton }
+                field
+                sendButton
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .settles(on: [reply?.id, picked])
+        .onChange(of: reply?.id) { _, id in if id != nil { focused = true } }
+    }
+
+    private var field: some View {
+        TextField("Message \(name)", text: $text, axis: .vertical)
+            .lineLimit(1 ... 6)
+            .focused($focused)
+            .font(.callout)
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
+            .frame(minHeight: 44)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.fieldEdge))
+            .onCard()
+            .onChange(of: text) { _, now in
+                if now.count > Chat.messageLimit { text = String(now.prefix(Chat.messageLimit)) }
+            }
+            // Return sends from a keyboard you can touch-type on, as on the website; the one on
+            // screen starts a new line.
+            .onKeyPress(keys: [.return], phases: .down) { press in
+                guard !press.modifiers.contains(.shift) else { return .ignored }
+                sendIt()
+                return .handled
+            }
+    }
+
+    private var sendButton: some View {
+        Button {
+            KeyboardDismissal.keepOpen()
+            sendIt()
+        } label: {
+            Image(systemName: "arrow.up")
+                .font(.body.weight(.bold))
+                .foregroundStyle(.pagePrimaryInk)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(.pagePrimary))
+        }
+        .buttonStyle(.plain)
+        .disabled(words.isEmpty)
+        .opacity(words.isEmpty ? 0.4 : 1)
+        .accessibilityLabel("Send")
+    }
+
+    private var bookButton: some View {
+        Menu {
+            Section("Which book is this about?") {
+                ForEach(books) { book in
+                    Toggle(isOn: Binding(get: { picked == book.id }, set: { picked = $0 ? book.id : nil })) {
+                        Text(book.title)
+                        Text(Chat.placeLine(book.percent))
+                    }
+                }
+            }
+            if picked != nil { Button("Not about a book") { picked = nil } }
+        } label: {
+            Image(systemName: picked == nil ? "book" : "book.fill")
+                .foregroundStyle(picked == nil ? Theme.inkMuted : Theme.accent)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(picked == nil ? Theme.surface : Theme.accentSoft))
+                .overlay { if picked == nil { Circle().strokeBorder(Theme.line) } }
+                .contentShape(Circle())
+        }
+        .accessibilityLabel(book.map { "About \($0.title). Change the book" } ?? "Say which book this is about")
+    }
+
+    /// A line above the box about the message being written, with a way to take it off.
+    private func strip(clear: String, title: String, detail: String, onClear: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink)
+                if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(Theme.inkMuted) }
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            Button {
+                KeyboardDismissal.keepOpen()
+                onClear()
+            } label: {
+                Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Theme.inkMuted)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(clear)
+        }
+        .padding(.leading, 14)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.line))
+        .onCard()
+        .transition(.opacity)
+    }
+
+    private func sendIt() {
+        guard !words.isEmpty else { return }
+        Haptics.tap()
+        send(words, book?.id)
+        text = ""
+        reply = nil
+    }
+}
