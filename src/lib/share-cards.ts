@@ -32,6 +32,8 @@ import {
 } from "@/domain/reading-pictures";
 import { dailyActivity, dayKey, streaks } from "@/domain/stats";
 import { loadClubLook } from "@/lib/club-look";
+import { pickVoteCard, type PickVoteCardData } from "@/domain/pick-vote";
+import { loadMyPickVote } from "@/lib/pick-vote";
 import { loadPrivateBookIds } from "@/lib/private-books";
 import { fillPalettes, lookUpPalettes, paletteUrls } from "@/lib/spine-colors";
 import { loadDayMap, loadFixedDays, streakDays, toStatEvents, type EventRow } from "@/lib/stats";
@@ -372,4 +374,10 @@ export async function loadCardBookplate(supabase: SupabaseClient, userId: string
   } catch {
     return null;
   }
+}
+
+/** The reader's latest vote on what to read next, when it still has books to choose from. */
+export async function loadPickVoteCard(supabase: SupabaseClient): Promise<PickVoteCardData | null> {
+  const { vote } = await loadMyPickVote(supabase);
+  return vote && pickVoteCard(vote);
 }

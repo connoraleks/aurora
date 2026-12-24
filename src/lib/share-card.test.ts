@@ -43,7 +43,15 @@ const readingPictures: ShareCardInput[] = [
   { kind: "top_shelf", data: topShelfCardData(shelf.slice(0, 5), 9)! },
 ];
 
+const choice = (title: string, votes: number | null, ahead = false) => ({ title, coverUrl: null, votes, ahead });
+/** A vote on what to read next: two to four books, open and over. */
+const pickVotes: ShareCardInput[] = [
+  { kind: "pick_vote", data: { eyebrow: "Help me pick", title: "What should I read next?", books: [choice("Dune", null), choice("Piranesi", null)], address: "bookworms.live/pick/k7mq2xwp" } },
+  { kind: "pick_vote", data: { eyebrow: "The votes are in", title: "My next read, picked by friends", books: [choice("Dune", 4, true), choice("The Left Hand of Darkness", 1), choice("Frankenstein; or, The Modern Prometheus", 0), choice("It", 4, true)], address: "bookworms.live/pick/k7mq2xwp" } },
+];
+
 const cards: ShareCardInput[] = [
+  ...pickVotes,
   {
     kind: "finished",
     data: { title: "Piranesi", author: "Susanna Clarke", coverUrl: null, format: "physical", startedOn: "2026-12-02", finishedOn: "2026-12-16", rating: 7, pages: 272, seconds: null, bookOfYear: 4, isIssue: false },

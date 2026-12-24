@@ -12,6 +12,7 @@ import {
   loadFinishedCard,
   loadLibraryCard,
   loadMonthCard,
+  loadPickVoteCard,
   loadPortraitCard,
   loadStackCard,
   loadStreakCard,
@@ -43,6 +44,7 @@ const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("bookmark"), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("stack"), ...Look }),
   z.object({ kind: z.literal("top_shelf"), tz: z.string().max(64).default("UTC"), ...Look }),
+  z.object({ kind: z.literal("pick_vote"), ...Look }),
 ]);
 
 /**
@@ -63,6 +65,8 @@ const Body = z.discriminatedUnion("kind", [
  *                                     shape, whatever `shape` says)
  *   { kind: "stack" }                 your latest finishes as a stack of spines, measured in inches
  *   { kind: "top_shelf", tz }         your best-rated books on a bookcase
+ *   { kind: "pick_vote" }             your latest "help me pick" vote: the books and its address, or the
+ *                                     count once it's over
  * plus shape ("square" | "tall") and theme ("night" | "paper").
  *
  * A reading moment drawn as a picture to share, for the website and the iPhone app. The
@@ -125,6 +129,10 @@ export async function POST(request: Request) {
       const data = await loadTopShelfCard(auth.supabase, auth.userId, input.tz);
       card = data && { kind: "top_shelf", data };
       fileName = shareCardFileName("top_shelf");
+    } else if (input.kind === "pick_vote") {
+      const data = await loadPickVoteCard(auth.supabase);
+      card = data && { kind: "pick_vote", data };
+      fileName = shareCardFileName("pick_vote");
     } else {
       const data = await loadYearCard(auth.supabase, auth.userId, input.year);
       card = data && { kind: "year", data };
