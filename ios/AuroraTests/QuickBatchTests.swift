@@ -67,7 +67,7 @@ final class QuickBatchTests: XCTestCase {
         let types = items.compactMap { $0["UIApplicationShortcutItemType"] as? String }
         XCTAssertEqual(types, QuickAction.allCases.map(\.rawValue))
         XCTAssertEqual(items.compactMap { $0["UIApplicationShortcutItemTitle"] as? String },
-                       ["Log progress", "Continue reading", "Search", "Start timer"])
+                       ["Log Progress", "Continue Reading", "Search", "Start Timer"])
     }
 
     func testEachShortcutHasItsPlace() {

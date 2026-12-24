@@ -172,7 +172,7 @@
 			<key>UIApplicationShortcutItemType</key>
 			<string>com.connoraleks.aurora.log-progress</string>
 			<key>UIApplicationShortcutItemTitle</key>
-			<string>Log progress</string>
+			<string>Log Progress</string>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
 			<string>plus.circle</string>
 		</dict>
@@ -180,7 +180,7 @@
 			<key>UIApplicationShortcutItemType</key>
 			<string>com.connoraleks.aurora.continue-reading</string>
 			<key>UIApplicationShortcutItemTitle</key>
-			<string>Continue reading</string>
+			<string>Continue Reading</string>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
 			<string>book</string>
 		</dict>
@@ -196,7 +196,7 @@
 			<key>UIApplicationShortcutItemType</key>
 			<string>com.connoraleks.aurora.start-timer</string>
 			<key>UIApplicationShortcutItemTitle</key>
-			<string>Start timer</string>
+			<string>Start Timer</string>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
 			<string>timer</string>
 		</dict>
