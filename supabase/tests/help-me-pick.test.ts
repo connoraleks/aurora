@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "./harness";
 
-// 20270317000100_help_me_pick.sql: two to four of a reader's books, voted on from a link.
+// 20270318000100_help_me_pick.sql: two to four of a reader's books, voted on from a link.
 
 let db: TestDb;
 let reader: string;

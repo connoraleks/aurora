@@ -1,7 +1,7 @@
 /**
  * "Help me pick": a reader puts two to four books from their library up for a vote and sends the
  * link; anyone who has it says which one to read next, with or without an account. The database
- * decides who may do what (supabase/migrations/20270317000100_help_me_pick.sql); this module
+ * decides who may do what (supabase/migrations/20270318000100_help_me_pick.sql); this module
  * reads what it sends and holds the words. Mirrored on iPhone in ios/Aurora/Domain/PickVote.swift.
  */
 

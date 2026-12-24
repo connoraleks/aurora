@@ -1,7 +1,7 @@
 import Foundation
 import Supabase
 
-/// "Help me pick" (20270317000100_help_me_pick.sql). Friends vote on the website.
+/// "Help me pick" (20270318000100_help_me_pick.sql). Friends vote on the website.
 extension AuroraAPI {
     /// Your latest vote, open or over; nil when you've never asked. Throws before the migration
     /// is live, and when offline.

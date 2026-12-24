@@ -3,7 +3,7 @@ import Foundation
 /// "Help me pick": a reader puts two to four books from their library up for a vote and sends the
 /// link; anyone who has it says which one to read next, with or without an account, on the website.
 /// The app asks and shows how it's going. The database decides who may do what
-/// (20270317000100_help_me_pick.sql). Mirrors src/domain/pick-vote.ts, whose test checks the words match.
+/// (20270318000100_help_me_pick.sql). Mirrors src/domain/pick-vote.ts, whose test checks the words match.
 struct PickVote: Decodable, Equatable {
     struct Book: Decodable, Equatable, Identifiable {
         let book: SpaceBook
