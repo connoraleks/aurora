@@ -1098,10 +1098,6 @@ struct CustomizePageSheet: View {
         library = entries
             .sorted { $0.updatedAt > $1.updatedAt }
             .map { SpaceBook($0) }
-        // The page's rows name the shared book: show your theme book and Top 8 with the covers
-        // your own copies wear. In both, so a cover alone never reads as an unsaved change.
-        settings.showCovers(of: library)
-        original.showCovers(of: library)
         reviews = entries
             .filter { $0.review?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }
             .sorted { $0.updatedAt > $1.updatedAt }
