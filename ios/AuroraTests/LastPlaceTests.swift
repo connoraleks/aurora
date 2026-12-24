@@ -161,13 +161,51 @@ final class LastPlaceTests: XCTestCase {
 
     func testALinkThatOpenedTheAppWinsOverTheLastPlace() {
         let links = DeepLinks()
-        XCTAssertFalse(LastPlace.openedForSomethingElse(links))
+        let places = PlaceLinks()
+        XCTAssertFalse(LastPlace.openedForSomethingElse(links, on: .home, places: places))
         links.pending = .book(bookId)
-        XCTAssertTrue(LastPlace.openedForSomethingElse(links))
+        XCTAssertTrue(LastPlace.openedForSomethingElse(links, on: .home, places: places))
         links.pending = nil
         QuickActions.shared.pending = .search
-        XCTAssertTrue(LastPlace.openedForSomethingElse(links))
+        XCTAssertTrue(LastPlace.openedForSomethingElse(links, on: .home, places: places))
         QuickActions.shared.pending = nil
-        XCTAssertFalse(LastPlace.openedForSomethingElse(nil))
+        XCTAssertFalse(LastPlace.openedForSomethingElse(nil, on: .home, places: places))
+    }
+
+    /// The link arrives after the first screen is drawn: until then nothing comes back.
+    func testStartedByALinkNoTabComesBackUntilItsFollowed() {
+        let places = PlaceLinks()
+        places.opened(byLink: true)
+        for tab in [MainTabView.Tab.home, .shelf, .social, .you, .search] {
+            XCTAssertTrue(LastPlace.openedForSomethingElse(nil, on: tab, places: places))
+        }
+    }
+
+    /// aurora://library means Library's first screen, not the book left open there. The tabs
+    /// the link didn't touch still come back when they're shown.
+    func testTheTabALinkLeadsToOpensTheWayTheLinkSays() {
+        let places = PlaceLinks()
+        places.opened(byLink: true)
+        places.followed(to: .shelf)
+        XCTAssertTrue(LastPlace.openedForSomethingElse(nil, on: .shelf, places: places))
+        XCTAssertFalse(LastPlace.openedForSomethingElse(nil, on: .social, places: places))
+        XCTAssertFalse(LastPlace.openedForSomethingElse(nil, on: .home, places: places))
+    }
+
+    func testALinkWhileTheAppIsRunningCountsForItsTabOnly() {
+        let places = PlaceLinks()
+        places.opened(byLink: false)
+        XCTAssertFalse(LastPlace.openedForSomethingElse(nil, on: .shelf, places: places))
+        places.followed(to: .search)
+        XCTAssertTrue(LastPlace.openedForSomethingElse(nil, on: .search, places: places))
+        XCTAssertFalse(LastPlace.openedForSomethingElse(nil, on: .shelf, places: places))
+    }
+
+    /// A window opened again in the same run starts over.
+    func testANewWindowForgetsEarlierLinks() {
+        let places = PlaceLinks()
+        places.followed(to: .shelf)
+        places.opened(byLink: false)
+        XCTAssertFalse(LastPlace.openedForSomethingElse(nil, on: .shelf, places: places))
     }
 }

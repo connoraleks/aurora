@@ -140,7 +140,7 @@ private struct PopToRoot: ViewModifier {
             .onAppear {
                 guard !lookedForPages else { return }
                 lookedForPages = true
-                guard path.isEmpty, !LastPlace.openedForSomethingElse(links),
+                guard path.isEmpty, !LastPlace.openedForSomethingElse(links, on: tab),
                       let pages = LastPlace.path(from: savedPages, owner: placeOwner) else { return }
                 var atOnce = Transaction()
                 atOnce.disablesAnimations = true

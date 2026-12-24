@@ -165,7 +165,9 @@ struct MainTabView: View {
             library.noteSeries(shelf.entries)
         }
         .onChange(of: incomingFile) { _, url in
-            if url != nil { selection = .shelf }
+            guard url != nil else { return }
+            selection = .shelf
+            PlaceLinks.shared.followed(to: .shelf)
         }
         // Widgets: refresh their snapshot whenever the shelf reloads (once its stats are in
         // too: they show the streak and time left), and on the way out.
@@ -243,6 +245,9 @@ struct MainTabView: View {
             case nil:
                 break
             }
+            // The tab a link leads to opens the way the link says, not on the pages it had
+            // open last time (LastPlace).
+            if route != nil { PlaceLinks.shared.followed(to: selection) }
         }
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
     }

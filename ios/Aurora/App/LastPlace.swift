@@ -14,7 +14,8 @@ import SwiftUI
 ///   isn't is not saved, and that tab opens on its first screen.
 ///
 /// What doesn't: sheets, the reader, a search you had typed. A link that opens the app (a
-/// notification, a widget, a shortcut on the app's icon) wins over the saved place.
+/// notification, a widget, a shortcut on the app's icon) wins over the saved place
+/// (`PlaceLinks`).
 enum LastPlace {
     /// A tab's pages, with whose they were (`owner(saved:stamp:signedIn:)`): after a sign-out,
     /// or for another account on the same phone, they don't come back.
@@ -53,11 +54,40 @@ enum LastPlace {
         return "\(signedIn)#\(stamp)"
     }
 
-    /// Whether the app was opened to go somewhere in particular.
+    /// Whether a link has the say over what `tab` shows first, instead of the pages it had
+    /// open last time: one that has been followed (`PlaceLinks`), or one still waiting.
     @MainActor
-    static func openedForSomethingElse(_ links: DeepLinks?) -> Bool {
-        links?.pending != nil || QuickActions.shared.pending != nil || PushRegistration.shared.openedPath != nil
+    static func openedForSomethingElse(_ links: DeepLinks?, on tab: MainTabView.Tab, places: PlaceLinks = .shared) -> Bool {
+        places.wins(on: tab) || links?.pending != nil || QuickActions.shared.pending != nil || PushRegistration.shared.openedPath != nil
     }
+}
+
+/// Links against the saved place, for one run of the app. A link wins where it leads:
+/// - the app was started by one (a notification, a widget, a shared link, a shortcut on its
+///   icon): until it has been followed, no tab brings its pages back. The link arrives after
+///   the first screen is drawn, and the pages from last time would show in between.
+/// - the tab a link leads to opens the way the link says. "Library" means Library's first
+///   screen, not the book that was open there last time.
+/// A tab no link has touched still comes back as it was when it's first shown.
+@MainActor final class PlaceLinks {
+    static let shared = PlaceLinks()
+
+    private var startedByLink = false
+    private var led: Set<MainTabView.Tab> = []
+
+    /// A window of the app opens: `byLink`, it was opened to go somewhere in particular.
+    func opened(byLink: Bool) {
+        startedByLink = byLink
+        led = []
+    }
+
+    /// A link was followed to `tab`.
+    func followed(to tab: MainTabView.Tab) {
+        startedByLink = false
+        led.insert(tab)
+    }
+
+    func wins(on tab: MainTabView.Tab) -> Bool { startedByLink || led.contains(tab) }
 }
 
 extension EnvironmentValues {

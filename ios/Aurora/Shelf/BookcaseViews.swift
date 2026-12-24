@@ -2,8 +2,9 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Books as a bookcase: sections of covers standing on shelves, or a list. Used for the
-/// reader's own Library tab and for profiles (what friends see). `route` says where a tap goes.
-struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
+/// reader's own Library tab and for profiles (what friends see). `route` says where a tap goes:
+/// `Codable`, or the stack it's pushed on can't be kept for the next launch (LastPlace).
+struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View {
     let sections: [Bookcase.Section<Item>]
     let layout: BookcaseLayout
     let route: (Item) -> Route
