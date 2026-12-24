@@ -19,8 +19,14 @@ export { SETTINGS_COLUMNS } from "@/domain/settings";
 /** A person, as shown beside anything they did. */
 export const PERSON = "id, username, display_name, avatar_url";
 
+/** A person's page: who they are, in their own words. */
+export const PERSON_PAGE_COLUMNS = `${PERSON}, bio, favorite_genres`;
+
 /** The book a reader's or a club's row is about, wearing the cover they show (see shown-book.ts). */
 const SHOWN_BOOK = "book:shown_book(id, title, authors, cover_url)";
+
+/** One of someone's Top 8 books, wearing their cover. */
+export const TOP_BOOK_COLUMNS = `position, ${SHOWN_BOOK}`;
 
 /** A book on its own, wearing your cover when you have it: a duel's book, a book to add to a stack. */
 export const BOOK_CARD_COLUMNS = `id, title, authors, ${SHOWN_COVER}`;
@@ -30,6 +36,14 @@ export const BOOK_CARD_COLUMNS = `id, title, authors, ${SHOWN_COVER}`;
  * purpose: you have no copy of it to choose a cover for.
  */
 export const SERIES_BOOK_COLUMNS = "id, title, cover_url, series_name, series_position";
+
+/** What readers you can see said about a book: the reviews on its page. */
+export const BOOK_REVIEW_COLUMNS =
+  "user_id, status, rating, review, review_has_spoilers, moods, pace, reviewed_at, profile:profiles(username, display_name, avatar_url)";
+
+/** Your reading timer, with the book it is timing. */
+export const READING_TIMER_COLUMNS =
+  "user_book_id, started_at, paused_at, paused_seconds, user_book:user_books!inner(book_id, format, book:books!inner(title, authors))";
 
 /** One of your shelves (a collection) with the books on it. */
 export const COLLECTION_COLUMNS = "id, name, description, books:collection_books(user_book_id, added_at, position)";

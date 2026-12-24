@@ -6,6 +6,7 @@
 enum Reads {
     static let activityColumns = "id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(id, username, display_name, avatar_url), book:shown_book(id, title, authors, cover_url), cheers(emoji, from_user)"
     static let bookCardColumns = "id, title, authors, cover_url:shown_cover"
+    static let bookReviewColumns = "user_id, status, rating, review, review_has_spoilers, moods, pace, reviewed_at, profile:profiles(username, display_name, avatar_url)"
     static let cheerReceivedColumns = "id, emoji, created_at, from:profiles!cheers_from_user_fkey(id, username, display_name, avatar_url), event:progress_events(id, percent, book:shown_book(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)"
     static let clubBookColumns = "id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)"
     static let clubInviteColumns = "id, code, role, expires_at, max_uses, use_count"
@@ -21,11 +22,14 @@ enum Reads {
     static let notificationColumns = "id, kind, club_id, subject_id, data, created_at, updated_at, read_at"
     static let openRoundColumns = "id, club_id, title, club:clubs!inner(name)"
     static let person = "id, username, display_name, avatar_url"
+    static let personPageColumns = "id, username, display_name, avatar_url, bio, favorite_genres"
     static let pollColumns = "id, question, allow_multiple, closes_at, closed_at, created_by, created_at, creator:profiles!polls_created_by_fkey(username, display_name), options:poll_options(id, label, position), votes:poll_votes(option_id, user_id)"
     static let readingNowColumns = "started_at, updated_at, via, user:profiles(id, username, display_name, avatar_url), book:shown_book(id, title, authors, cover_url)"
+    static let readingTimerColumns = "user_book_id, started_at, paused_at, paused_seconds, user_book:user_books!inner(book_id, format, book:books!inner(title, authors))"
     static let reportColumns = "id, subject_type, subject_id, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(display_name)"
     static let reportedCommentColumns = "id, club_book_id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)"
     static let roundColumns = "id, club_id, title, status, nominations_per_member, winner_book_id, created_at, closed_at"
     static let seriesBookColumns = "id, title, cover_url, series_name, series_position"
     static let settingsColumns = "theme, backdrop_style, backdrop_intensity, icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats, weekly_picks"
+    static let topBookColumns = "position, book:shown_book(id, title, authors, cover_url)"
 }

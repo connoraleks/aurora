@@ -1380,7 +1380,7 @@ extension AuroraAPI {
         let me = try await Perf.time("profile.session") { try await currentUserId() }
         let found: [PersonPage.Detail] = try await Perf.time("profile.person") { try await client
             .from("profiles")
-            .select("\(Reads.person), bio, favorite_genres")
+            .select(Reads.personPageColumns)
             .eq("username", value: username.lowercased())
             .limit(1)
             .execute()

@@ -127,7 +127,7 @@ extension AuroraAPI {
         }
         async let tops: [TopRow] = client
             .from("top_books")
-            .select("book:shown_book(id, title, authors, cover_url)")
+            .select(Reads.topBookColumns)
             .eq("user_id", value: me.uuidString)
             .order("position")
             .execute()

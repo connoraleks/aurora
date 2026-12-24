@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { timerFromRow, type ReadingTimer, type TimerRow } from "@/domain/reading-timer";
+import { READING_TIMER_COLUMNS } from "@/lib/reads";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 /** The reader's running (or paused) timer with the book it's timing, for the bar on every page. */
@@ -21,7 +22,7 @@ export const getMyReadingTimer = cache(async (): Promise<MyReadingTimer | null> 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("reading_timers")
-    .select("user_book_id, started_at, paused_at, paused_seconds, user_book:user_books!inner(book_id, format, book:books!inner(title))")
+    .select(READING_TIMER_COLUMNS)
     .eq("user_id", viewer.id)
     .maybeSingle();
   if (error || !data) return null;

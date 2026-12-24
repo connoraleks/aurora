@@ -7,6 +7,7 @@ import { DEFAULT_SHELF_LOOK, earnedKeepsakes, parseShelfLook, type Keepsake, typ
 import { DEFAULT_PANELS, cleanNames, parsePrompts, resolvePanels, type PagePanels, type PromptAnswer } from "@/domain/profile-showcase";
 import { appLook, type AppLook } from "@/domain/settings";
 import { getMySettings } from "@/lib/data";
+import { TOP_BOOK_COLUMNS } from "@/lib/reads";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 /** Someone's status line, theme, Top 8 and theme book, as the viewer may see them. */
@@ -164,7 +165,7 @@ export async function getMyPage(): Promise<MyPage | null> {
   const readPage = (columns: string) => supabase.from("profile_pages").select(columns).eq("user_id", viewer.id).maybeSingle();
   const [withCards, top, library, shelves, plate, shelfLook, settings] = await Promise.all([
     readPage(`${PAGE_COLUMNS}, ${SHOWCASE_COLUMNS}, ${CARD_COLUMNS}`),
-    supabase.from("top_books").select("position, book:shown_book(id, title, authors, cover_url)").eq("user_id", viewer.id).order("position"),
+    supabase.from("top_books").select(TOP_BOOK_COLUMNS).eq("user_id", viewer.id).order("position"),
     supabase
       .from("user_books")
       .select("id, rating, review, reviewed_at, own_series_name, book:shown_book!inner(id, title, authors, cover_url, series_name)")

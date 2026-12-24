@@ -26,6 +26,7 @@ import { isSuggestionReason, type SuggestionWhy } from "@/domain/friend-suggesti
 import { createClient, getViewer } from "@/lib/supabase/server";
 import {
   ACTIVITY_COLUMNS,
+  BOOK_REVIEW_COLUMNS,
   CHEER_RECEIVED_COLUMNS,
   CLUB_BOOK_COLUMNS,
   CLUB_INVITE_COLUMNS,
@@ -37,6 +38,7 @@ import {
   MEETING_COLUMNS,
   MY_CLUB_COLUMNS,
   PERSON,
+  PERSON_PAGE_COLUMNS,
   POLL_COLUMNS,
   READING_NOW_COLUMNS,
   REPORTED_COMMENT_COLUMNS,
@@ -599,7 +601,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
       .maybeSingle(),
     supabase
       .from("user_books")
-      .select("user_id, status, rating, review, review_has_spoilers, moods, pace, reviewed_at, profile:profiles(username, display_name, avatar_url)")
+      .select(BOOK_REVIEW_COLUMNS)
       .eq("book_id", bookId)
       .neq("user_id", viewer.id)
       .not("reviewed_at", "is", null)
@@ -1342,9 +1344,9 @@ export const findPerson = cache(async (username: string): Promise<PersonRow | nu
   if (!viewer) return null;
   const supabase = await createClient();
   const find = (columns: string) => supabase.from("profiles").select(columns).eq("username", username.toLowerCase()).maybeSingle();
-  let found = await find(`${PERSON}, bio, favorite_genres, bookplate`);
+  let found = await find(`${PERSON_PAGE_COLUMNS}, bookplate`);
   // Before the bookplate migration is live: the profile as it was.
-  if (found.error?.code === NO_SUCH_COLUMN) found = await find(`${PERSON}, bio, favorite_genres`);
+  if (found.error?.code === NO_SUCH_COLUMN) found = await find(PERSON_PAGE_COLUMNS);
   return found.data as unknown as PersonRow | null;
 });
 

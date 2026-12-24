@@ -70,7 +70,6 @@ const KNOWN_COLUMNS: Known[] = [
       "book_chapters.idx",
       "book_stacks.auto_name",
       "profile_pages.theme_book_id",
-      "user_books.reviewed_at",
       "user_settings.bookcase_keepsakes",
       "user_settings.bookcase_shelf",
       "user_settings.pinned_achievements",
@@ -145,6 +144,28 @@ const KNOWN_FUNCTIONS: Known[] = [
   },
 ];
 
+/**
+ * The iPhone's longer reads (five names or more) that are not one of the shared lists, by
+ * file and table. Each is either different on purpose or still waiting to be made one with
+ * the website's. A new long read on the iPhone belongs in ./reads.ts unless it has a reason here.
+ */
+const ROLLOUT = "asks for the newest columns first and falls back while a migration is still rolling out, as the website's own helper does";
+const NOT_YET = "the website reads the same thing with a slightly different list; to be made one once the iPhone app can be built and tested with the change";
+const IPHONE_OWN_READS: { file: string; table: string; reads: number; why: string }[] = [
+  { file: "ios/Aurora/Services/AuroraAPI.swift", table: "user_books", reads: 2, why: `Your library keeps the catalog's cover and your pick apart (see shown-book.test.ts); otherwise ${NOT_YET}` },
+  { file: "ios/Aurora/Services/ShelvesAPI.swift", table: "user_books", reads: 1, why: "A friend's bookcase read straight from the table, only for the moment before the profile_shelf function is live; both apps read it through that function" },
+  { file: "ios/Aurora/Services/ShelvesAPI.swift", table: "progress_events", reads: 1, why: "A book's log history, with each entry's page, time and note; the website's book page reads the whole row" },
+  { file: "ios/Aurora/Services/QuotesAPI.swift", table: "quotes", reads: 1, why: "Your own quotes: the website reads them through a database function" },
+  { file: "ios/Aurora/Services/AccountAPI.swift", table: "profiles", reads: 1, why: "The profile editor: only the fields you can change" },
+  { file: "ios/Aurora/Services/BookPageAPI.swift", table: "meetings", reads: 1, why: `The next meeting on a book's page: ${NOT_YET}` },
+  { file: "ios/Aurora/Services/SocialAPI.swift", table: "club_books", reads: 1, why: `The book at the top of a club's discussion: ${NOT_YET}` },
+  { file: "ios/Aurora/Services/SocialAPI.swift", table: "round_nominations", reads: 1, why: `A vote's nominations: ${NOT_YET}` },
+  { file: "ios/Aurora/Services/ComicsAPI.swift", table: "books", reads: 2, why: `What a comic collects ${ROLLOUT}; a comic's series fields: ${NOT_YET}` },
+  { file: "ios/Aurora/Shelf/BookSeries.swift", table: "books", reads: 1, why: `A book's series fields: ${NOT_YET}` },
+  { file: "ios/Aurora/Services/ProfileSpaceAPI.swift", table: "guestbook_entries", reads: 1, why: `The guestbook ${ROLLOUT}` },
+  { file: "ios/Aurora/Services/ProfileSpaceAPI.swift", table: "profile_pages", reads: 2, why: `Your page and your theme: each ${ROLLOUT}` },
+];
+
 /** The download of your data reads every column on purpose, so it says nothing about a screen. */
 const NOT_A_SCREEN = [/^src\/app\/api\/v1\/me\/export\//];
 
@@ -203,6 +224,16 @@ describe("the website and the iPhone ask the database for the same things", () =
       }
     }
     expect(typedTwice, "the same list is typed in both apps: move it to src/lib/reads.ts").toEqual([]);
+  });
+
+  it("every longer read on the iPhone is a shared list, or says why it is its own", () => {
+    const own: Record<string, number> = {};
+    for (const site of iphone.sites) {
+      if (/^Reads\.\w+$/.test(site.written) || (site.list.match(/[a-z_0-9]+/g) ?? []).length < 5) continue;
+      const key = `${site.path} ${site.table}`;
+      own[key] = (own[key] ?? 0) + 1;
+    }
+    expect(own).toEqual(Object.fromEntries(IPHONE_OWN_READS.map((r) => [`${r.file} ${r.table}`, r.reads])));
   });
 
   it("gives every listed difference one reason", () => {

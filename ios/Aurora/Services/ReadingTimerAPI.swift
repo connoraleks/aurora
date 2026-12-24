@@ -17,7 +17,7 @@ extension AuroraAPI {
         }
         let rows: [Row] = try await client
             .from("reading_timers")
-            .select("user_book_id, started_at, paused_at, paused_seconds, user_book:user_books!inner(book_id, book:books!inner(title, authors))")
+            .select(Reads.readingTimerColumns)
             .limit(1)
             .execute()
             .value
