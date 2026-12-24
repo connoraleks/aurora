@@ -41,9 +41,9 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
-    id: "2026-12-24g",
+    id: "2026-12-25a",
     // Help me pick, the year in color, club ratings, the checkout card and the reading match: when their pull request merges.
-    liveAt: "2026-12-24T20:00:00Z",
+    liveAt: "2026-12-25T14:00:00Z",
     items: [
       {
         title: "Let friends pick your next read",
