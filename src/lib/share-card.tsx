@@ -35,7 +35,7 @@ import { clubInk } from "@/domain/club-look";
 import { WRAP_COVERS, WRAP_EYEBROW, wrapMonthTitle, wrapTile, type MonthWrapData, type WrapStat, type WrapTile } from "@/domain/month-wrap";
 import { votesLabel, type PickVoteCardData } from "@/domain/pick-vote";
 import { formatCount } from "@/domain/stats";
-import { CARD_LOOKS, CardBookplate, CardBrand, CoverTile, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
+import { CARD_LOOKS, CardBookplate, CardBrand, CoverTile, STAR_PATH, Star, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
 import { isReadingPicture, renderReadingPicture, type ReadingPictureInput } from "@/lib/reading-pictures";
 
 /**
@@ -113,26 +113,6 @@ function Facts({ frame, facts, center = false }: { frame: Frame; facts: string[]
           {fact}
         </div>
       ))}
-    </div>
-  );
-}
-
-const STAR_PATH = "M12 2.4l2.9 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.2l-6 3.3 1.3-6.6-4.9-4.6 6.7-.8z";
-
-/** A star, filled to a share (1, 0.5 or 0). Drawn, since the card's font has no star. */
-function Star({ size, fill, look }: { size: number; fill: number; look: CardLook }) {
-  return (
-    <div style={{ display: "flex", position: "relative", width: size, height: size, marginRight: Math.round(size * 0.18) }}>
-      <svg width={size} height={size} viewBox="0 0 24 24" style={{ position: "absolute", left: 0, top: 0 }}>
-        <path d={STAR_PATH} fill={look.well} stroke={look.edge} strokeWidth={1} />
-      </svg>
-      {fill > 0 && (
-        <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: size * fill, height: size, overflow: "hidden" }}>
-          <svg width={size} height={size} viewBox="0 0 24 24">
-            <path d={STAR_PATH} fill={look.mark} />
-          </svg>
-        </div>
-      )}
     </div>
   );
 }

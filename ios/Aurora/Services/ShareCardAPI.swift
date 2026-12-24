@@ -6,16 +6,16 @@ extension AuroraAPI {
     /// message when there's nothing to draw (no streak yet, an empty year).
     func shareCard(_ request: ShareCard.Request, shape: QuoteCard.Shape, look: QuoteCard.Look) async throws -> Data {
         var body: [String: Any] = request.payload
-        // The website wants the year as a number.
+        // The website wants the year as a number and the name switch as true or false.
         switch request.moment {
         case .year(let year), .yearColor(let year): body["year"] = year
+        case .libraryCard(_, let named), .checkoutCard(_, let named): body["named"] = named
         default: break
         }
         if case .month(_, _, let show, let covers) = request.moment {
             body["show"] = show.map(\.rawValue)
             body["covers"] = covers
         }
-        if case .libraryCard(_, let named) = request.moment { body["named"] = named }
         body["shape"] = shape.rawValue
         body["theme"] = look.rawValue
         let token = try await client.auth.session.accessToken

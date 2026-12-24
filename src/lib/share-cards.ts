@@ -32,6 +32,7 @@ import {
 } from "@/domain/reading-pictures";
 import { yearColorData, type ColorCopy, type YearColorData } from "@/domain/year-color";
 import { dailyActivity, dayKey, streaks, type StatEvent } from "@/domain/stats";
+import { CHECKOUT_LINES, checkoutCardData, type CheckoutCardData } from "@/domain/checkout-card";
 import { CLUB_FINISH_MIN_RATINGS, type ClubFinishCardData } from "@/domain/club-finish";
 import { loadClubLook } from "@/lib/club-look";
 import { pickVoteCard, type PickVoteCardData } from "@/domain/pick-vote";
@@ -301,6 +302,18 @@ export async function loadStackCard(supabase: SupabaseClient, userId: string): P
   const rows = stackRows(await loadFinishedRows(supabase, userId, { latest: STACK_BOOKS + SPARE }));
   if (!rows.length) return null;
   return stackCardData(rows, await loadPicturePalettes(supabase, rows.map((r) => r.coverUrl)));
+}
+
+/** The back of the reader's library card: their latest finishes, and who holds the card. */
+export async function loadCheckoutCard(supabase: SupabaseClient, userId: string, timeZone: string): Promise<CheckoutCardData | null> {
+  const [rows, books, profile] = await Promise.all([
+    loadFinishedRows(supabase, userId, { latest: CHECKOUT_LINES.tall + SPARE }),
+    loadBooksFinished(supabase, userId, timeZone),
+    supabase.from("profiles").select("username, display_name").eq("id", userId).maybeSingle(),
+  ]);
+  if (profile.error) throw profile.error;
+  const me = profile.data as { username: string; display_name: string } | null;
+  return me && checkoutCardData(rows, { name: me.display_name, username: me.username, books });
 }
 
 /** The colors kept for these covers, reading up to `limit` that aren't known yet. */

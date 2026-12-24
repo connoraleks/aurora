@@ -7,7 +7,7 @@ import Foundation
 /// square or tall, Night or Paper, the same shapes and looks as the quote card (QuoteCard), so
 /// a picture looks the same from the app and the site. Mirrors src/domain/share-card.ts.
 /// Each picture carries bookworms.live and never the reader's name. The one exception is the
-/// library card, a picture of the reader's own page: it carries their name and their page's
+/// library card, a picture of the reader's own page: both its sides carry their name and their page's
 /// address unless they switch the name off.
 enum ShareCard {
     enum Moment: Equatable {
@@ -24,6 +24,8 @@ enum ShareCard {
         /// Your library card: bookplate, Top 8, your portrait's headline and, when `named`, your
         /// name, handle and page address.
         case libraryCard(username: String, named: Bool)
+        /// The library card's back: your latest finishes, stamped in with their dates and stars.
+        case checkoutCard(username: String, named: Bool)
         /// Today's bookmark, the stack or the top shelf.
         case reading(ReadingPicture)
         /// A square for every day of the year, in the color of the book being read.
@@ -52,6 +54,7 @@ enum ShareCard {
             case .month(let month, _, _, _): ["kind": "month", "month": month, "tz": TimeZone.current.identifier]
             case .portrait: ["kind": "portrait", "tz": TimeZone.current.identifier]
             case .libraryCard: ["kind": "library_card", "tz": TimeZone.current.identifier]
+            case .checkoutCard: ["kind": "checkout_card", "tz": TimeZone.current.identifier]
             case .reading(let picture): ["kind": picture.rawValue, "tz": TimeZone.current.identifier]
             case .yearColor(let year): ["kind": "year_color", "year": String(year), "tz": TimeZone.current.identifier]
             // The website draws your latest vote: the only one the app ever shows.
@@ -71,6 +74,7 @@ enum ShareCard {
             case .month(_, let title, _, _): "\(ShareCard.slug(title, or: "month"))-in-books.png"
             case .portrait: "reader-portrait.png"
             case .libraryCard: "library-card.png"
+            case .checkoutCard: CheckoutCard.fileName
             case .reading(let picture): picture.fileName
             case .yearColor(let year): YearColor.fileName(year)
             case .pickVote: PickVote.Picture.fileName
@@ -84,11 +88,11 @@ enum ShareCard {
             switch moment {
             case .finished(let bookId, _), .clubPick(_, let bookId, _, _), .clubFinish(_, let bookId, _):
                 AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")
-            case .libraryCard(let username, true):
+            case .libraryCard(let username, true), .checkoutCard(let username, true):
                 AppConfig.webURL.appending(path: "people/\(username)")
             case .pickVote(let code):
                 PickVote.link(code: code)
-            case .streak, .year, .month, .portrait, .libraryCard, .reading, .yearColor:
+            case .streak, .year, .month, .portrait, .libraryCard, .checkoutCard, .reading, .yearColor:
                 AppConfig.webURL
             }
         }
@@ -104,6 +108,7 @@ enum ShareCard {
             case .month(_, let title, _, _): "Your reading in \(title) on a picture"
             case .portrait: "Your reader portrait on a picture"
             case .libraryCard(_, let named): named ? "Your library card, with your name, on a picture" : "Your library card, without your name, on a picture"
+            case .checkoutCard: CheckoutCard.alt
             case .reading(let picture): picture.alt
             case .yearColor: YearColor.alt
             case .pickVote: PickVote.Picture.alt
@@ -122,6 +127,7 @@ enum ShareCard {
             case .portrait: "The picture shows your portrait as it reads on your page. It doesn't name you."
             case .libraryCard(_, true): "The card shows your name, your @handle, your bookplate, your Top 8 and your reader portrait's headline. Switch off your name to share it without."
             case .libraryCard: "The card shows your bookplate, your Top 8 and your reader portrait's headline. It doesn't name you."
+            case .checkoutCard(_, let named): CheckoutCard.note(named: named)
             case .reading(let picture): picture.note
             case .yearColor: YearColor.note
             case .pickVote: PickVote.Picture.note

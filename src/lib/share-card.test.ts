@@ -95,6 +95,8 @@ const cards: ShareCardInput[] = [
       look: { emblem: { frame: "seal", ink: "forest", motif: "moon", initials: "NO" }, motto: "We read slowly, argue kindly and always bring snacks to share" },
     },
   },
+  { kind: "checkout_card", named: true, data: { name: "Sam Reader", username: "sam_reader", books: 55, entries: [{ title: "Hyperion", finishedOn: "2026-12-21", rating: 10 }, { title: "Ten Thousand Leagues Under the Très Longue Sea of Łódź", finishedOn: "2025-12-01", rating: 7 }, { title: "Emma", finishedOn: "2025-11-01", rating: null }] } },
+  { kind: "checkout_card", named: false, data: { name: "Sam Reader", username: "sam_reader", books: 1, entries: [{ title: "Hyperion", finishedOn: "2026-12-21", rating: 1 }] } },
   { kind: "club_finish", data: { clubName: "The Night Owls", title: "Hyperion", author: "Dan Simmons", coverUrl: null, ratings: [10, 10, 9, 8, 4, 9], next: { title: "Dungeon Crawler Carl", status: "upcoming" } } },
   { kind: "club_finish", data: { clubName: "A club with a very long name that goes on", title: "The Left Hand of Darkness and Other Very Long Titles of Books", author: null, coverUrl: null, ratings: [1, 1, ...Array(14).fill(9)], next: null } },
   { kind: "year", data: { year: 2026, books: 23, issues: 2, pages: 7181, seconds: 198_000, covers: [], topRated: { title: "Piranesi", rating: 9 }, busiestMonth: { month: 2, books: 4 } } },

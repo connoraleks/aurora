@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { ReactNode } from "react";
 import { ImageResponse } from "next/og";
 import type { Bookplate } from "@/domain/bookplate";
+import { CHECKOUT_COLUMNS, CHECKOUT_HOLDER, CHECKOUT_LINES, checkoutCount, checkoutHolder, checkoutNumber, stampDate, type CheckoutCardData } from "@/domain/checkout-card";
 import { QUOTE_CARD_SIZES, type QuoteCardShape, type QuoteCardTheme } from "@/domain/quote-card";
 import {
   TOP_SHELF_PLACES,
@@ -21,25 +22,30 @@ import {
   type StackCardData,
   type TopShelfCardData,
 } from "@/domain/reading-pictures";
+import { libraryCardAddress } from "@/domain/share-card";
 import { SPINE_TYPE, titleHash, type SpineStyle } from "@/domain/spines";
+import { toStars } from "@/domain/reviews";
 import { addDays, daysBetween } from "@/domain/stats";
 import { YEAR_COLOR_LINE, squareColor, yearColorBooks, yearColorDays, yearColorTitle, type YearColorData } from "@/domain/year-color";
-import { CARD_LOOKS, CardBookplate, CardBrand, CoverTile, cardFonts, clip, loadCover, toArrayBuffer, type CardLook } from "@/lib/card-art";
+import { CARD_LOOKS, CardBookplate, CardBrand, CoverTile, Star, cardFonts, clip, loadCover, toArrayBuffer, type CardLook } from "@/lib/card-art";
 
 /**
  * Draws the bookmark, the stack and the top shelf (src/domain/reading-pictures.ts holds their
- * wording and arithmetic) and the year in color (src/domain/year-color.ts). Each is a thing with a wall behind it (or, for the bookmark, with
- * nothing behind it at all), so each lays itself out instead of using the panel the other
- * pictures share (src/lib/share-card.tsx). A picture, not a page: its colors are fixed here.
+ * wording and arithmetic), the year in color (src/domain/year-color.ts) and the back of the
+ * library card (src/domain/checkout-card.ts). Each is a thing with a wall behind it (or, for the
+ * bookmark, with nothing behind it at all), so each lays itself out instead of using the panel
+ * the other pictures share (src/lib/share-card.tsx). A picture, not a page: its colors are fixed here.
  */
 
 export type ReadingPictureInput =
   | { kind: "bookmark"; data: BookmarkCardData }
   | { kind: "stack"; data: StackCardData }
   | { kind: "top_shelf"; data: TopShelfCardData }
-  | { kind: "year_color"; data: YearColorData };
+  | { kind: "year_color"; data: YearColorData }
+  /** `named`: the reader's name and page address are drawn. */
+  | { kind: "checkout_card"; data: CheckoutCardData; named: boolean };
 
-const KINDS: readonly string[] = ["bookmark", "stack", "top_shelf", "year_color"] satisfies ReadingPictureInput["kind"][];
+const KINDS: readonly string[] = ["bookmark", "stack", "top_shelf", "year_color", "checkout_card"] satisfies ReadingPictureInput["kind"][];
 export const isReadingPicture = (input: { kind: string }): input is ReadingPictureInput => KINDS.includes(input.kind);
 
 /** Stories lay their own controls over the top and bottom of a tall picture; nothing that matters goes there. */
@@ -53,6 +59,8 @@ interface Drawing {
   /** The wall. None for a cut-out. */
   background?: string;
   spineFonts?: SpineStyle[];
+  /** Whether anything on it is typed or stamped. */
+  typed?: boolean;
 }
 
 /** A block placed on the picture. */
@@ -520,6 +528,100 @@ function yearColor(data: YearColorData, shape: QuoteCardShape, theme: QuoteCardT
 }
 
 // ---------------------------------------------------------------------------
+// Checkout card
+// ---------------------------------------------------------------------------
+
+const CHECKOUT_LOOKS: Record<QuoteCardTheme, { wall: string; card: string; ink: string; faded: string; red: string; rule: string; pocket: string; lip: string; onPocket: string; stamps: string[] }> = {
+  night: { wall: "radial-gradient(circle at 50% 25%, #6d2631, #3f141b 80%)", card: "#efe0bd", ink: "#2b2620", faded: "#5b4c37", red: "#8d2f3b", rule: "#9fb3b4", pocket: "#c9a469", lip: "#e2c28b", onPocket: "#3a2814", stamps: ["#8d2f3b", "#4b3a86", "#4b3a86"] },
+  paper: { wall: "radial-gradient(circle at 50% 25%, #dfe8e2, #b9cbc1 85%)", card: "#fdf6e6", ink: "#2b2620", faded: "#6a5a44", red: "#9c3440", rule: "#b3c4c4", pocket: "#d9b87f", lip: "#f0d7a6", onPocket: "#3a2814", stamps: ["#9c3440", "#4b3a86", "#33556e"] },
+};
+const STAMPED = "Special Elite";
+const TYPED = "Courier Prime, Courier Prime Ext, Fraunces";
+
+/** The card, a little crooked, standing in its pocket. */
+function checkoutCard(data: CheckoutCardData, named: boolean, shape: QuoteCardShape, theme: QuoteCardTheme, plate: Bookplate | null): Drawing {
+  const { width, height } = QUOTE_CARD_SIZES[shape];
+  const tall = shape === "tall";
+  const c = CHECKOUT_LOOKS[theme];
+  const look: CardLook = { ...CARD_LOOKS.paper, ink: c.onPocket, soft: c.onPocket, mark: c.red, well: "rgba(43,38,32,0.1)", edge: "rgba(43,38,32,0.12)" };
+  const lines = CHECKOUT_LINES[shape];
+  const row = tall ? 86 : 72;
+  const card = { x: tall ? 84 : 92, y: tall ? 214 : 44, width: width - (tall ? 168 : 184), pad: 46 };
+  const pocket = { x: tall ? 44 : 52, y: tall ? 1366 : 760, width: width - (tall ? 88 : 104), height: tall ? 400 : 380 };
+  const stamp = 226;
+  const star = 26;
+  const holder = clip(checkoutHolder(data, named).trim(), 30);
+  const newest = data.entries[0].finishedOn;
+  const unit = pocket.width / 492;
+
+  return {
+    width,
+    height,
+    background: c.wall,
+    typed: true,
+    body: (
+      <div style={{ display: "flex", width, height, position: "relative" }}>
+        <At
+          x={card.x}
+          y={card.y}
+          width={card.width}
+          height={pocket.y - card.y + 120}
+          style={{ flexDirection: "column", padding: `${tall ? 44 : 32}px ${card.pad}px 0`, backgroundColor: c.card, borderRadius: 14, transform: "rotate(-1.2deg)", boxShadow: "0 24px 60px rgba(0,0,0,0.35)" }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              <div style={{ display: "flex", fontSize: tall ? 38 : 30, lineHeight: 1.1, color: c.faded }}>{CHECKOUT_HOLDER}</div>
+              <div style={{ display: "flex", marginTop: 4, fontSize: holder.length > 20 ? (tall ? 50 : 42) : tall ? 68 : 54, fontWeight: 600, lineHeight: 1.1, letterSpacing: "-0.01em", color: c.ink }}>{holder}</div>
+            </div>
+            <div style={{ display: "flex", paddingTop: 6, fontFamily: TYPED, fontSize: tall ? 34 : 30, fontWeight: 600, color: c.red }}>{checkoutNumber(data.books)}</div>
+          </div>
+          <div style={{ display: "flex", marginTop: tall ? 36 : 18, paddingBottom: 10, borderBottom: `5px solid ${c.red}`, fontFamily: TYPED, fontSize: 26, fontWeight: 600, color: c.faded }}>
+            <div style={{ display: "flex", width: stamp + 22 }}>{CHECKOUT_COLUMNS[0]}</div>
+            <div style={{ display: "flex", flex: 1 }}>{CHECKOUT_COLUMNS[1]}</div>
+            <div style={{ display: "flex" }}>{CHECKOUT_COLUMNS[2]}</div>
+          </div>
+          {Array.from({ length: lines }, (_, i) => {
+            const entry = data.entries[i];
+            // Every stamp lands its own way, and the same way each time the card is drawn.
+            const chance = entry ? titleHash(entry.title) : 0;
+            const stars = entry?.rating ? toStars(entry.rating) : null;
+            return (
+              <div key={i} style={{ display: "flex", height: row, alignItems: "center", borderBottom: `2px solid ${c.rule}` }}>
+                <div style={{ display: "flex", width: stamp, height: row, alignItems: "center", borderRight: `2px solid ${c.red}66` }}>
+                  {entry && (
+                    <div style={{ display: "flex", marginLeft: 6 + Math.round(chance * 12), fontFamily: STAMPED, fontSize: 38, lineHeight: 1, opacity: 0.88, color: c.stamps[Math.floor(chance * 997) % c.stamps.length], transform: `rotate(${(chance * 9 - 5).toFixed(1)}deg)` }}>
+                      {stampDate(entry.finishedOn, newest)}
+                    </div>
+                  )}
+                </div>
+                <div style={{ display: "flex", flex: 1, paddingLeft: 20, paddingRight: 14, fontFamily: TYPED, fontSize: entry && entry.title.length > 22 ? 25 : 31, fontWeight: 600, lineHeight: 1.12, color: c.ink }}>{entry ? clip(entry.title.trim(), 46) : ""}</div>
+                {stars != null && (
+                  <div style={{ display: "flex" }}>
+                    {[0, 1, 2, 3, 4].map((n) => (
+                      <Star key={n} size={star} fill={Math.max(0, Math.min(1, stars - n))} look={look} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </At>
+        <svg width={pocket.width} height={pocket.height} viewBox={`0 0 492 ${pocket.height / unit}`} style={{ position: "absolute", left: pocket.x, top: pocket.y }}>
+          <path d={`M0 0L176 28C200 62 292 62 316 28L492 0V${pocket.height / unit}H0Z`} fill={c.pocket} />
+          <path d="M0 0L176 28C200 62 292 62 316 28L492 0V9L316 37C292 72 200 72 176 37L0 9Z" fill={c.lip} />
+        </svg>
+        <At x={0} y={pocket.y + (tall ? 166 : 144)} width={width} style={{ justifyContent: "center", fontSize: tall ? 48 : 38, fontWeight: 600, color: c.onPocket }}>
+          {checkoutCount(data.books)}
+        </At>
+        <At x={0} y={pocket.y + (tall ? 232 : 200)} width={width} height={plate ? 102 : 60} style={{ justifyContent: "center", alignItems: "center" }}>
+          <CardBrand look={look} size={tall ? 32 : 28} plate={plate} address={libraryCardAddress(data, named)} />
+        </At>
+      </div>
+    ),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Fonts
 // ---------------------------------------------------------------------------
 
@@ -536,6 +638,19 @@ const SPINE_FONT_FILES: Record<Exclude<SpineStyle, "plain">, () => Promise<Buffe
   rounded: () => readFile(join(process.cwd(), "src/assets/fonts/Fredoka-SemiBold.ttf")),
 };
 const spineFontFiles = new Map<SpineStyle, Promise<Buffer>>();
+
+// The checkout card's typewriter (SIL Open Font License) and its rubber stamp (Apache License).
+const TYPED_FONT_FILES = [
+  { name: "Courier Prime", weight: 600 as const, read: () => readFile(join(process.cwd(), "src/assets/fonts/CourierPrime-Bold.woff")) },
+  { name: "Courier Prime Ext", weight: 600 as const, read: () => readFile(join(process.cwd(), "src/assets/fonts/CourierPrime-Bold-ext.woff")) },
+  { name: STAMPED, weight: 400 as const, read: () => readFile(join(process.cwd(), "src/assets/fonts/SpecialElite-Regular.woff")) },
+];
+let typedFontFiles: Promise<{ name: string; data: ArrayBuffer; weight: 400 | 600; style: "normal" }[]> | null = null;
+
+function typedFonts() {
+  typedFontFiles ??= Promise.all(TYPED_FONT_FILES.map(async ({ name, weight, read }) => ({ name, data: toArrayBuffer(await read()), weight, style: "normal" as const })));
+  return typedFontFiles;
+}
 
 async function spineFonts(styles: readonly SpineStyle[]) {
   const wanted = [...new Set(styles)].filter((s): s is Exclude<SpineStyle, "plain"> => s !== "plain");
@@ -556,13 +671,14 @@ export async function renderReadingPicture(input: ReadingPictureInput, shape: Qu
   if (input.kind === "bookmark") drawing = bookmark(input.data, theme, await loadCover(input.data.book?.coverUrl ?? null), plate);
   else if (input.kind === "stack") drawing = stack(input.data, shape, theme, plate);
   else if (input.kind === "year_color") drawing = yearColor(input.data, shape, theme, plate);
+  else if (input.kind === "checkout_card") drawing = checkoutCard(input.data, input.named, shape, theme, plate);
   else drawing = topShelf(input.data, shape, theme, await Promise.all(input.data.books.map((b) => loadCover(b.coverUrl))), plate);
 
-  const [fonts, extra] = await Promise.all([cardFonts(), spineFonts(drawing.spineFonts ?? [])]);
+  const [fonts, spines, typed] = await Promise.all([cardFonts(), spineFonts(drawing.spineFonts ?? []), drawing.typed ? typedFonts() : []]);
   return new ImageResponse(
     (
       <div style={{ display: "flex", width: "100%", height: "100%", fontFamily: "Fraunces", ...(drawing.background ? { backgroundImage: drawing.background } : {}) }}>{drawing.body}</div>
     ),
-    { width: drawing.width, height: drawing.height, fonts: [...fonts, ...extra], headers: { "Cache-Control": "private, no-store" } },
+    { width: drawing.width, height: drawing.height, fonts: [...fonts, ...spines, ...typed], headers: { "Cache-Control": "private, no-store" } },
   );
 }

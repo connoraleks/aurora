@@ -43,6 +43,10 @@ export interface SharePictureRequest {
   cutOut?: boolean;
 }
 
+/** One of a picture's choices, as a pill: its shape, its look, a side of the library card. */
+export const pictureChoice = (on: boolean) =>
+  cn("h-8 rounded-full border px-3 text-sm font-medium", on ? "border-transparent bg-primary text-primary-ink" : "border-line text-ink-muted hover:text-ink");
+
 /** `options`: choices of the picture's own (a switch for what it shows), under the shape and look. */
 export function SharePicturePanel({ request, note, options, onDone }: { request: SharePictureRequest; note?: ReactNode; options?: ReactNode; onDone: () => void }) {
   const [shape, setShape] = useState<QuoteCardShape>("square");
@@ -113,15 +117,13 @@ export function SharePicturePanel({ request, note, options, onDone }: { request:
     }
   }
 
-  const chip = (on: boolean) =>
-    cn("h-8 rounded-full border px-3 text-sm font-medium", on ? "border-transparent bg-primary text-primary-ink" : "border-line text-ink-muted hover:text-ink");
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-line p-3">
       <div className="flex flex-wrap gap-2" role="group" aria-label={cutOut ? "Picture look" : "Picture shape and look"}>
         {!cutOut && (
           <>
             {SHAPES.map((s) => (
-              <button key={s.value} type="button" aria-pressed={shape === s.value} onClick={() => setShape(s.value)} className={chip(shape === s.value)}>
+              <button key={s.value} type="button" aria-pressed={shape === s.value} onClick={() => setShape(s.value)} className={pictureChoice(shape === s.value)}>
                 {s.label}
               </button>
             ))}
@@ -129,7 +131,7 @@ export function SharePicturePanel({ request, note, options, onDone }: { request:
           </>
         )}
         {THEMES.map((t) => (
-          <button key={t.value} type="button" aria-pressed={theme === t.value} onClick={() => setTheme(t.value)} className={chip(theme === t.value)}>
+          <button key={t.value} type="button" aria-pressed={theme === t.value} onClick={() => setTheme(t.value)} className={pictureChoice(theme === t.value)}>
             {t.label}
           </button>
         ))}

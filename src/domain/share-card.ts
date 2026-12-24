@@ -19,7 +19,7 @@ import type { ClubLook } from "./club-look";
 import { hasPortrait, portraitFacts, portraitHeadline, type ReaderPortrait } from "./reader-portrait";
 import { addDays, daysBetween, formatCount, formatHours, type DayActivity, type Streaks } from "./stats";
 
-export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "club_finish", "year", "month", "portrait", "library_card", "bookmark", "stack", "top_shelf", "year_color", "pick_vote"] as const;
+export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "club_finish", "year", "month", "portrait", "library_card", "checkout_card", "bookmark", "stack", "top_shelf", "year_color", "pick_vote"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
 
 /** Days of the streak picture's strip: four weeks. */
@@ -376,7 +376,7 @@ function slug(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "the-night-owls-ratings.png", "2026-in-books.png", "november-2026-in-books.png", "reader-portrait.png", "library-card.png", "bookmark.png", "book-stack.png", "top-shelf.png", "help-me-pick.png" */
+/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "the-night-owls-ratings.png", "2026-in-books.png", "november-2026-in-books.png", "reader-portrait.png", "library-card.png", "checkout-card.png", "bookmark.png", "book-stack.png", "top-shelf.png", "help-me-pick.png" */
 export function shareCardFileName(kind: ShareCardKind, name: string | number = ""): string {
   switch (kind) {
     case "finished":
@@ -396,6 +396,8 @@ export function shareCardFileName(kind: ShareCardKind, name: string | number = "
       return "reader-portrait.png";
     case "library_card":
       return "library-card.png";
+    case "checkout_card":
+      return "checkout-card.png";
     case "bookmark":
       return "bookmark.png";
     case "stack":
@@ -422,6 +424,7 @@ export const SHARE_CARD_EMPTY: Record<ShareCardKind, string> = {
   month: "Nothing was logged or finished that month.",
   portrait: "Finish three books to get your reader portrait.",
   library_card: "Your library card couldn't be made. Try again.",
+  checkout_card: "Finish a book, with its date, to get your first stamp.",
   bookmark: "Log some reading today to get your bookmark.",
   stack: "Finish a book to start your stack.",
   top_shelf: "Rate three finished books to fill your top shelf.",

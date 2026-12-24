@@ -8,6 +8,7 @@ import { loadPrivateBookIds } from "@/lib/private-books";
 import {
   loadBookmarkCard,
   loadCardBookplate,
+  loadCheckoutCard,
   loadClubFinishCard,
   loadClubPickCard,
   loadFinishedCard,
@@ -44,6 +45,7 @@ const Body = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("portrait"), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("library_card"), tz: z.string().max(64).default("UTC"), named: z.boolean().default(true), ...Look }),
+  z.object({ kind: z.literal("checkout_card"), tz: z.string().max(64).default("UTC"), named: z.boolean().default(true), ...Look }),
   z.object({ kind: z.literal("bookmark"), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("stack"), ...Look }),
   z.object({ kind: z.literal("top_shelf"), tz: z.string().max(64).default("UTC"), ...Look }),
@@ -68,6 +70,9 @@ const Body = z.discriminatedUnion("kind", [
  *   { kind: "library_card", tz, named }
  *                                     your library card: bookplate, Top 8, your portrait's headline and,
  *                                     unless `named` is false, your name, handle and page address
+ *   { kind: "checkout_card", tz, named }
+ *                                     the back of the library card: your latest finishes, stamped in with
+ *                                     their dates and your stars
  *   { kind: "bookmark", tz }          what you read today, on a bookmark cut out of its background (one
  *                                     shape, whatever `shape` says)
  *   { kind: "stack" }                 your latest finishes as a stack of spines, measured in inches
@@ -129,6 +134,10 @@ export async function POST(request: Request) {
       const data = await loadLibraryCard(auth.supabase, auth.userId, input.tz);
       card = data && { kind: "library_card", data, named: input.named };
       fileName = shareCardFileName("library_card");
+    } else if (input.kind === "checkout_card") {
+      const data = await loadCheckoutCard(auth.supabase, auth.userId, input.tz);
+      card = data && { kind: "checkout_card", data, named: input.named };
+      fileName = shareCardFileName("checkout_card");
     } else if (input.kind === "bookmark") {
       const data = await loadBookmarkCard(auth.supabase, auth.userId, input.tz);
       card = data && { kind: "bookmark", data };

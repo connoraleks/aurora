@@ -75,6 +75,18 @@ final class ShareCardTests: XCTestCase {
         XCTAssertFalse(ShareCard.Request(.portrait).isCutOut)
     }
 
+    func testTheBackOfTheLibraryCard() {
+        let named = ShareCard.Request(.checkoutCard(username: "sam_reader", named: true))
+        let nameless = ShareCard.Request(.checkoutCard(username: "sam_reader", named: false))
+        XCTAssertEqual(named.payload["kind"], "checkout_card")
+        XCTAssertEqual(named.payload["tz"], TimeZone.current.identifier)
+        XCTAssertEqual(named.fileName, "checkout-card.png")
+        XCTAssertEqual(named.link.absoluteString, "https://bookworms.live/people/sam_reader")
+        XCTAssertEqual(nameless.link, AppConfig.webURL)
+        XCTAssertFalse(nameless.payload.values.contains { $0.contains("sam_reader") })
+        XCTAssertTrue(nameless.footnote.contains("doesn't name you"))
+    }
+
     func testAClubFinish() {
         let asked = ShareCard.Request(.clubFinish(clubBookId: bookId, bookId: bookId, clubName: "The Night Owls!"))
         XCTAssertEqual(asked.payload, ["kind": "club_finish", "clubBookId": "6f9619ff-8b86-d011-b42d-00c04fc964ff"])

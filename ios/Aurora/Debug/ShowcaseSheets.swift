@@ -54,6 +54,7 @@ enum ShowcaseSheets {
         case "clubfinish": ShareCardSheet(api: api, request: ShareCard.Request(.clubFinish(clubBookId: UUID(), bookId: entry.bookId, clubName: "The Night Owls")))
         case "pick": PickVoteSheet(api: api)
         case "librarycard": LibraryCardSheet(api: api, username: "wren")
+        case "checkoutcard": LibraryCardSheet(api: api, username: "wren", side: .back)
         case "goal": GoalEditor(api: api, years: [GoalYear(year: 2026)]) {}
         case "goals": GoalEditor(api: api, years: [GoalYear(year: 2026, goal: YearGoalChoice(unit: .books, target: 30)), GoalYear(year: 2027, startsLater: true)]) {}
         case "delete": DeleteAccountSheet(api: api, username: "wren")
