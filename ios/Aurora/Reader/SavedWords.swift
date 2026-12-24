@@ -157,6 +157,7 @@ struct SavedWordsView: View {
                 }
                 .listStyle(.plain)
                 .searchable(text: $query, prompt: "Search words")
+                .searchHint("Search words", typed: query)
             }
         }
         .themedForm()

@@ -43,7 +43,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-24",
     // Theme choices moved from Settings to your profile; stronger backdrop colors and a Cards choice.
-    liveAt: "2026-12-27T00:00:00Z",
+    liveAt: "2026-12-24T06:35:00Z",
     items: [
       {
         title: "One place for your theme",

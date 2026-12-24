@@ -97,6 +97,44 @@ struct TextField: View {
     }
 }
 
+/// A red button in a form or on a card ("Delete account…"). The system's red is about 3:1 on a
+/// theme's color, so there it takes Theme.danger, which reads. Without a theme, and while
+/// disabled, it looks as iOS draws it. Menus and "Are you sure?" pop-ups draw their own red on
+/// their own background: use a plain `Button(role: .destructive)` in those.
+struct DestructiveButton: View {
+    private let title: Text
+    private let systemImage: String?
+    private let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(_ title: LocalizedStringKey, systemImage: String? = nil, action: @escaping () -> Void) {
+        self.title = Text(title)
+        self.systemImage = systemImage
+        self.action = action
+    }
+
+    @_disfavoredOverload
+    init(_ title: some StringProtocol, systemImage: String? = nil, action: @escaping () -> Void) {
+        self.title = Text(title)
+        self.systemImage = systemImage
+        self.action = action
+    }
+
+    var body: some View {
+        Button(role: .destructive, action: action) {
+            label.modifier(ReadableTone(tone: isEnabled ? Theme.dangerText : nil))
+        }
+    }
+
+    @ViewBuilder private var label: some View {
+        if let systemImage {
+            Label { title } icon: { Image(systemName: systemImage) }
+        } else {
+            title
+        }
+    }
+}
+
 private struct ReadableTone: ViewModifier {
     let tone: Color?
 
@@ -183,5 +221,79 @@ extension View {
         // On a friend's page with no color the text has the app's own tones, made for the glass.
         let color = store.onWash ? store.wash?.bar : nil
         return background(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.regularMaterial), in: shape)
+    }
+}
+
+extension View {
+    /// Keeps the hint of the `.searchable` above it readable on your theme's color: SwiftUI
+    /// ignores a color on the prompt, so it's set on the search field. Pass the same words, and
+    /// what's typed, so the hint is colored again when the box is emptied.
+    func searchHint(_ hint: String, typed: String) -> some View {
+        modifier(SearchHint(hint: hint, typed: typed))
+    }
+}
+
+private struct SearchHint: ViewModifier {
+    let hint: String
+    let typed: String
+    @Environment(\.readerLook) private var readerLook
+
+    func body(content: Content) -> some View {
+        content.background { SearchHintColor(hint: hint, typed: typed, color: readerLook ? nil : Theme.searchHint).accessibilityHidden(true) }
+    }
+}
+
+/// Finds the search field of the page it's on and colors its hint. Does nothing without a color.
+private struct SearchHintColor: UIViewControllerRepresentable {
+    let hint: String
+    let typed: String
+    let color: UIColor?
+
+    func makeUIViewController(context: Context) -> Finder { Finder() }
+
+    func updateUIViewController(_ finder: Finder, context: Context) {
+        finder.hint = hint
+        finder.color = color
+        finder.apply()
+    }
+
+    final class Finder: UIViewController {
+        var hint = ""
+        var color: UIColor?
+        private var colored = false
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.isUserInteractionEnabled = false
+            view.backgroundColor = .clear
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            apply()
+        }
+
+        /// After SwiftUI has set the search field up, or its own hint would replace this one.
+        func apply() {
+            guard color != nil || colored else { return }
+            Task { @MainActor [weak self] in
+                guard let self, let field = searchField else { return }
+                if let color {
+                    field.attributedPlaceholder = NSAttributedString(string: hint, attributes: [.foregroundColor: color])
+                } else {
+                    field.placeholder = hint
+                }
+                colored = color != nil
+            }
+        }
+
+        private var searchField: UITextField? {
+            var page: UIViewController? = self
+            while let current = page {
+                if let search = current.navigationItem.searchController { return search.searchBar.searchTextField }
+                page = current.parent
+            }
+            return nil
+        }
     }
 }

@@ -206,6 +206,15 @@ struct ShowcaseRoot: View {
                 logEntry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern)
             }
             if ShowcaseSheets.startsTimer, let entry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern) { await ReadingTimerStore.shared.start(entry) }
+            // `-audioFile <path>`: that audiobook loaded and paused, so its bar shows above the tabs.
+            if let path = AudiobookHarness.argument("-audioFile") {
+                let player = AudiobookPlayer.shared
+                player.connect(library: library, sessions: sessions, api: AuroraAPI(client: client))
+                switch try? await BookImporter.importBook(from: URL(fileURLWithPath: path), into: library) {
+                case .added(let book), .alreadyInLibrary(let book): player.open(book, play: false)
+                case nil: AudiobookHarness.log("FAIL import: \(path)")
+                }
+            }
             if ShowcaseSheets.name != nil {
                 try? await Task.sleep(for: .milliseconds(600))
                 showsSheet = true

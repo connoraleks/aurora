@@ -339,6 +339,7 @@ struct CustomizePageSheet: View {
     /// With the Theme step: start at the theme book, at the bottom of it.
     var startsAtThemeBook = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var settings = MyPageSettings()
     @State private var original = MyPageSettings()
     @State private var library: [SpaceBook] = []
@@ -602,16 +603,14 @@ struct CustomizePageSheet: View {
                     HStack(spacing: 8) {
                         Circle().fill(settings.theme.tint).frame(width: 9, height: 9)
                         Text(settings.statusText.isEmpty ? "Your status line" : settings.statusText).italic().foregroundStyle(Theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .font(.subheadline)
                     Text("Small text on a card").font(.footnote).foregroundStyle(settings.theme.inkMuted)
-                    HStack(spacing: 12) {
-                        Text("A button")
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 14).padding(.vertical, 7)
-                            .foregroundStyle(settings.theme.primaryInk)
-                            .background(Capsule().fill(settings.theme.primaryFill))
-                        Text("A link").font(.footnote.weight(.semibold)).underline().foregroundStyle(settings.theme.tint)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { sampleButton; sampleLink }
+                        VStack(alignment: .leading, spacing: 8) { sampleButton; sampleLink }
                     }
                     .padding(.top, 2)
                 }
@@ -661,6 +660,18 @@ struct CustomizePageSheet: View {
         }
     }
 
+    private var sampleButton: some View {
+        Text("A button")
+            .font(.footnote.weight(.semibold))
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .foregroundStyle(settings.theme.primaryInk)
+            .background(Capsule().fill(settings.theme.primaryFill))
+    }
+
+    private var sampleLink: some View {
+        Text("A link").font(.footnote.weight(.semibold)).underline().foregroundStyle(settings.theme.tint)
+    }
+
     /// Night, Paper, or whatever this device is set to.
     private func modeGrid(_ look: AppLook) -> some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -686,10 +697,10 @@ struct CustomizePageSheet: View {
             } pick: { settings.theme = with(cards: $0) }
             Text(settings.theme.cards.hint).font(.footnote).foregroundStyle(Theme.inkMuted)
             if settings.theme.cards == .custom {
-                ColorPicker("Card color", selection: hexBinding(customCard) {
+                ColorRow(title: "Card color", hex: customCard) {
                     customCard = $0
                     settings.theme.cardColor = $0
-                }, supportsOpacity: false)
+                }
             }
         }
     }
@@ -733,7 +744,7 @@ struct CustomizePageSheet: View {
         let current = AppTheme.preset(for: settings.theme)?.id
         return VStack(alignment: .leading, spacing: 10) {
             gridTitle("Ready-made themes")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: tileColumns(100), spacing: 8) {
                 ForEach(AppTheme.presets) { preset in
                     presetButton(label: preset.label, selected: current == preset.id,
                                  backdrop: preset.backdrop.gradient, accent: preset.accent.color) {
@@ -761,17 +772,40 @@ struct CustomizePageSheet: View {
     }
 
     private func presetButton(label: String, selected: Bool, backdrop: LinearGradient, accent: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(backdrop)
-                    .frame(height: 36)
-                    .overlay(alignment: .bottomTrailing) {
-                        Circle().fill(accent).frame(width: 14, height: 14)
-                            .overlay(Circle().stroke(Theme.surfaceRaised, lineWidth: 2))
-                            .padding(6)
+        tile(label, selected: selected, action: action) {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(backdrop)
+                .frame(height: 36)
+                .overlay(alignment: .bottomTrailing) {
+                    Circle().fill(accent).frame(width: 14, height: 14)
+                        .overlay(Circle().stroke(Theme.surfaceRaised, lineWidth: 2))
+                        .padding(6)
+                }
+        }
+    }
+
+    /// A grid's columns: as many as fit, or one at accessibility text sizes, where a name like
+    /// "Typewriter" needs the whole width.
+    private func tileColumns(_ minWidth: CGFloat) -> [GridItem] {
+        typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: minWidth), spacing: 8)]
+    }
+
+    /// One choice in a grid: its swatch over its name, or beside it at accessibility text sizes.
+    private func tile<Swatch: View>(_ label: String, selected: Bool, action: @escaping () -> Void, @ViewBuilder swatch: () -> Swatch) -> some View {
+        let name = Text(label).font(.caption).foregroundStyle(selected ? Theme.ink : Theme.inkMuted)
+        return Button(action: action) {
+            Group {
+                if typeSize.isAccessibilitySize {
+                    HStack(spacing: 12) {
+                        swatch().frame(width: 72)
+                        name.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                Text(label).font(.caption).foregroundStyle(selected ? Theme.ink : Theme.inkMuted)
+                } else {
+                    VStack(spacing: 6) {
+                        swatch()
+                        name
+                    }
+                }
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .padding(8)
@@ -813,7 +847,7 @@ struct CustomizePageSheet: View {
     /// One color picker and a line about the color; picking one makes it your own.
     private func colorChoice(_ title: String, hex: String, hint: String, pick: @escaping (String) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            ColorPicker(title, selection: hexBinding(hex, pick: pick), supportsOpacity: false)
+            ColorRow(title: title, hex: hex, pick: pick)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Theme.ink)
             Text(hint).font(.footnote).foregroundStyle(Theme.inkMuted)
@@ -829,17 +863,6 @@ struct CustomizePageSheet: View {
         return "We made your color a little \(moved.joined(separator: " and ")) so buttons and links stay easy to read. The hue stays yours."
     }
 
-    /// A ColorPicker showing `hex`; what's picked comes back to `pick` as "#rrggbb".
-    private func hexBinding(_ hex: String, pick: @escaping (String) -> Void) -> Binding<Color> {
-        Binding {
-            Color(UIColor(hex: hex))
-        } set: { color in
-            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-            UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
-            pick(AppTheme.toHex([r, g, b].map { Double(max(0, min(1, $0))) * 255 }))
-        }
-    }
-
     private func choiceGrid<T: Identifiable & Equatable, Swatch: View>(
         _ title: String, _ items: [T], selected: T, label: KeyPath<T, String>, minWidth: CGFloat = 100,
         @ViewBuilder swatch: @escaping (T) -> Swatch, pick: @escaping (T) -> Void
@@ -847,21 +870,9 @@ struct CustomizePageSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             gridTitle(title)
             // The same columns as the ready-made themes, so names like "Match device" stay on one line.
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: minWidth), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: tileColumns(minWidth), spacing: 8) {
                 ForEach(items) { item in
-                    Button { pick(item) } label: {
-                        VStack(spacing: 6) {
-                            swatch(item)
-                            Text(item[keyPath: label]).font(.caption).foregroundStyle(item == selected ? Theme.ink : Theme.inkMuted)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .padding(8)
-                        .background(RoundedRectangle(cornerRadius: 12).stroke(item == selected ? Theme.ink : Theme.line, lineWidth: item == selected ? 2 : 1))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(item[keyPath: label])
-                    .accessibilityAddTraits(item == selected ? .isSelected : [])
+                    tile(item[keyPath: label], selected: item == selected) { pick(item) } swatch: { swatch(item) }
                 }
             }
         }
@@ -875,7 +886,7 @@ struct CustomizePageSheet: View {
                     BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 48)
                     Text(book.title).foregroundStyle(Theme.ink)
                     Spacer()
-                    Button("Remove", role: .destructive) { settings.themeBook = nil }
+                    DestructiveButton("Remove") { settings.themeBook = nil }
                         .buttonStyle(.borderless)
                 }
                 .id(Self.themeBookAnchor)
@@ -1015,7 +1026,7 @@ struct CustomizePageSheet: View {
                     }
                     Spacer(minLength: 0)
                 }
-                Button("Remove", role: .destructive) { settings.featuredReviewId = nil }
+                DestructiveButton("Remove") { settings.featuredReviewId = nil }
             } else if reviews.isEmpty {
                 Text("Write a review on any book's page and you can feature it here.").foregroundStyle(Theme.inkMuted)
             } else {
@@ -1288,10 +1299,92 @@ struct LibraryBookPicker: View {
             }
             .themedForm()
             .searchable(text: $query, prompt: "Search your library")
+            .searchHint("Search your library", typed: query)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
         }
         .sheetClose("Cancel")
+    }
+}
+
+/// A color's name and the system's color well showing `hex`; what's picked comes back as
+/// "#rrggbb". It looks like SwiftUI's ColorPicker, whose well is only 28 points: this one
+/// takes taps across 44.
+private struct ColorRow: View {
+    let title: String
+    let hex: String
+    let pick: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title).accessibilityHidden(true)
+            Spacer(minLength: 0)
+            ColorWell(title: title, hex: hex, pick: pick)
+                .frame(width: 44, height: 44)
+                // The row stays as tall as the well you see.
+                .padding(.vertical, -8)
+        }
+    }
+}
+
+private struct ColorWell: UIViewRepresentable {
+    let title: String
+    let hex: String
+    let pick: (String) -> Void
+
+    /// A 44 point square with the 28 point well at its trailing edge. A tap anywhere in it goes
+    /// to the well, and VoiceOver reads it as one button: the title, then the color.
+    final class Square: UIView {
+        let well = UIColorWell()
+        var picked: (String) -> Void = { _ in }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            well.supportsAlpha = false
+            well.addAction(UIAction { [weak self] _ in self.map { $0.picked($0.hex) } }, for: .valueChanged)
+            well.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(well)
+            NSLayoutConstraint.activate([
+                well.trailingAnchor.constraint(equalTo: trailingAnchor),
+                well.centerYAnchor.constraint(equalTo: centerYAnchor),
+                well.widthAnchor.constraint(equalToConstant: 28),
+                well.heightAnchor.constraint(equalToConstant: 28),
+            ])
+            isAccessibilityElement = true
+            accessibilityTraits = .button
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+            guard super.hitTest(point, with: event) != nil else { return nil }
+            return well.hitTest(CGPoint(x: well.bounds.midX, y: well.bounds.midY), with: event)
+        }
+
+        override var accessibilityLabel: String? { get { well.title } set {} }
+        override var accessibilityValue: String? { get { well.selectedColor?.accessibilityName } set {} }
+        /// VoiceOver's double tap lands here.
+        override var accessibilityActivationPoint: CGPoint {
+            get {
+                let area = UIAccessibility.convertToScreenCoordinates(well.bounds, in: well)
+                return CGPoint(x: area.midX, y: area.midY)
+            }
+            set {}
+        }
+
+        var hex: String {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            well.selectedColor?.getRed(&r, green: &g, blue: &b, alpha: &a)
+            return AppTheme.toHex([r, g, b].map { Double(max(0, min(1, $0))) * 255 })
+        }
+    }
+
+    func makeUIView(context: Context) -> Square { Square() }
+
+    func updateUIView(_ square: Square, context: Context) {
+        square.well.title = title
+        square.picked = pick
+        if square.hex != hex.lowercased() { square.well.selectedColor = UIColor(hex: hex) }
     }
 }

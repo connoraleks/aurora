@@ -814,7 +814,7 @@ private struct BookSwipeActions: ViewModifier {
                         Button {
                             settle(0, then: { actions.removing = entry })
                         } label: {
-                            swipeButton("Remove", icon: "trash.fill", tint: Theme.danger, ink: .white)
+                            swipeButton("Remove", icon: "trash.fill", tint: Theme.danger, ink: Theme.dangerInk)
                         }
                         .buttonStyle(.plain)
                     }
