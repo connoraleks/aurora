@@ -528,6 +528,23 @@ describe("reporting a message", () => {
     await expect(db.as(ben, (q) => q("select * from app.report_messages"))).rejects.toThrow(/permission denied/);
   });
 
+  it("lets the kept words go 90 days after the report is settled", async () => {
+    const chat = await open(ana, ben);
+    const id = await send(ana, chat, "kept for a while");
+    await report(ben, id);
+    const kept = async () => (await db.admin<{ n: number }>("select count(*)::int as n from app.report_messages where message_id = $1 and report_id in (select id from public.reports where subject_id = $1)", [id]))[0].n;
+    const settle = async (days: number) => {
+      await db.admin("update public.reports set status = 'actioned', resolved_at = now() - make_interval(days => $2) where subject_id = $1", [id, days]);
+      await db.admin("select app.clear_report_messages()");
+    };
+    await db.admin("select app.clear_report_messages()");
+    expect(await kept()).toBe(1);
+    await settle(89);
+    expect(await kept()).toBe(1);
+    await settle(91);
+    expect(await kept()).toBe(0);
+  });
+
   it("is only for a message you can read, written by someone else", async () => {
     const chat = await open(ana, ben);
     const id = await send(ana, chat, "private");

@@ -79,7 +79,7 @@ export function ChatComposer({
           maxLength={MESSAGE_LIMIT}
           placeholder={`Message ${name}`}
           aria-label={`Message ${name}`}
-          className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none rounded-[22px] py-2.5"
+          className="field-sizing-content max-h-40 min-h-11! flex-1 resize-none rounded-[22px]! py-2.5!"
         />
         <button
           type="submit"

@@ -510,6 +510,26 @@ begin
 end;
 $$;
 
+/** The kept words go 90 days after a report is settled: once a day, from pg_cron. */
+create function app.clear_report_messages()
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from app.report_messages s using public.reports r
+  where r.id = s.report_id and r.status <> 'open' and r.resolved_at < now() - interval '90 days';
+$$;
+revoke execute on function app.clear_report_messages() from public, anon, authenticated;
+
+do $$
+begin
+  perform cron.schedule('aurora-report-messages', '23 9 * * *', 'select app.clear_report_messages()');
+exception when others then
+  raise notice 'pg_cron not available: %', sqlerrm;
+end
+$$;
+
 create function app.reports_keep_messages()
 returns trigger
 language plpgsql
@@ -517,9 +537,6 @@ security definer
 set search_path = ''
 as $$
 begin
-  delete from app.report_messages s using public.reports r
-  where r.id = s.report_id and r.status <> 'open' and r.resolved_at < now() - interval '90 days';
-
   insert into app.report_messages (report_id, message_id, author_id, author_name, body, sent_at)
   select new.id, m.id, m.author_id, app.display_name_of(m.author_id), m.body, m.created_at
   from public.messages r

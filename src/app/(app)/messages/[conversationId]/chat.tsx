@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { blockAction } from "@/app/(app)/friends/actions";
 import { Alert } from "@/components/ui/alert";
 import { BackLink } from "@/components/ui/back-link";
 import { Button } from "@/components/ui/button";
 import { menuItem } from "@/components/ui/menu";
-import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
+import { MoreMenu, MoreMenuItem, MoreMenuSubmit } from "@/components/ui/more-menu";
 import {
   chatRows,
   conversationName,
@@ -195,7 +196,7 @@ export function Chat({
   return (
     // Fills the window under the header: the chat scrolls inside it and the box to write in stays
     // put. On a phone the tab bar steps aside (globals.css, data-chat).
-    <div data-chat className="mx-auto -mb-32 flex h-[calc(100dvh-6.5rem)] max-w-3xl flex-col sm:-mb-16 sm:h-[calc(100dvh-7.5rem)]">
+    <div data-chat className="mx-auto -mt-4 -mb-32 flex h-[calc(100dvh-5.5rem)] max-w-3xl flex-col sm:-mt-6 sm:-mb-16 sm:h-[calc(100dvh-6rem)]">
       <header className="flex items-center gap-3 border-b border-line pb-3">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <BackLink href="/messages" label="Messages" />
@@ -233,6 +234,13 @@ export function Chat({
           >
             {conversation.muted ? "Unmute" : "Mute"}
           </MoreMenuItem>
+          {conversation.friend && (
+            <form action={blockAction}>
+              <input type="hidden" name="userId" value={conversation.friend.id} />
+              <input type="hidden" name="op" value="block" />
+              <MoreMenuSubmit danger>Block</MoreMenuSubmit>
+            </form>
+          )}
         </MoreMenu>
       </header>
 

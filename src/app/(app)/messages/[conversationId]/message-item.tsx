@@ -186,9 +186,10 @@ export function MessageItem({
           </div>
         )}
         {mode === "report" && (
-          <div className="w-full">
+          // Taller than the chat on a small screen, so it opens at its first line.
+          <div ref={startAtTop} className="w-full">
             <p className="pt-1 text-xs text-ink-muted">
-              {inClub ? "The club's admins and the Book Worms team" : "The Book Worms team"} will see this message and up to five before it.
+              {inClub ? "The club's admins will see this message. The Book Worms team will also see" : "The Book Worms team will see this message and"} up to five before it.
             </p>
             <ReportForm subjectType="message" subjectId={m.id} onCancel={() => setMode("view")} />
           </div>
@@ -197,6 +198,8 @@ export function MessageItem({
     </li>
   );
 }
+
+const startAtTop = (el: HTMLElement | null) => el?.scrollIntoView({ block: "start" });
 
 function Bubble({ m, mine, filterProfanity, onReveal }: { m: ChatMessage; mine: boolean; filterProfanity: boolean; onReveal: () => void }) {
   if (m.state === "deleted" || m.state === "hidden") {

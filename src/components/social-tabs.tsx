@@ -35,7 +35,7 @@ export function SocialTabs({ active }: { active: SocialSection }) {
                 href={t.href}
                 aria-current={active === t.id ? "page" : undefined}
                 className={cn(
-                  "flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium min-[400px]:px-5 transition-colors sm:min-h-9",
+                  "flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-medium transition-colors min-[360px]:gap-1.5 min-[360px]:px-3.5 min-[400px]:px-5 sm:min-h-9",
                   active === t.id ? "bg-primary text-primary-ink" : "text-ink-muted hover:text-ink",
                 )}
               >
