@@ -517,6 +517,9 @@ struct NarrationGlide {
             if letter < heard.letter - Self.skip || letter - heard.letter > most { recent = [] }
         }
         heard = (letter, time)
+        // Guesses come a few words at a time, all at once: only the last of them is where it had
+        // got to, and the pace from the first would be too fast.
+        if recent.last?.at == time { recent.removeLast() }
         recent.append((letter, time))
         recent.removeAll { time - $0.at > Self.learnsFrom }
         // A character's voice can be much faster than the narrator's own: when the last few

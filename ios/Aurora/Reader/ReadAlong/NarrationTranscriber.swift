@@ -18,6 +18,9 @@ final class NarrationTranscriber: @unchecked Sendable {
     private var results: Task<Void, Never>?
     private var clock = VoiceClock()
 
+    /// How far past its last word a guess's time runs, on average (measured).
+    private static let guessRunsOn: TimeInterval = 0.17
+
     /// Seconds of speech so far (see `VoiceClock`).
     var voiceSeconds: TimeInterval { queue.sync { clock.voiced } }
 
@@ -53,8 +56,10 @@ final class NarrationTranscriber: @unchecked Sendable {
                 for try await result in module.results {
                     let text = String(result.text.characters)
                     let isFinal = result.isFinal
-                    // Settled text has a time for each word; a guess has one for all of it.
-                    let end = result.text.runs.last { $0.audioTimeRange != nil }?.audioTimeRange?.end.seconds
+                    // Settled text has a time for each word; a guess has one for all of it, which
+                    // runs on past its last word to the newest sound.
+                    let end = (result.text.runs.last { $0.audioTimeRange != nil }?.audioTimeRange?.end.seconds)
+                        .map { isFinal ? $0 : $0 - Self.guessRunsOn }
                     let spokenAt = end.flatMap { end in end.isFinite ? self?.queue.sync { self?.clock.voiced(atSound: end) } : nil }
                     DispatchQueue.main.async { MainActor.assumeIsolated { onText(text, isFinal, spokenAt) } }
                 }

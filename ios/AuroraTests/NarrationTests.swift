@@ -70,6 +70,22 @@ final class NarrationTests: XCTestCase {
         }
     }
 
+    /// Speech-to-text sends a second's words one after another, all with the same time.
+    func testTheGlideKeepsPaceWhenWordsComeInBursts() throws {
+        for pace in [14.0, 24] {
+            var glide = NarrationGlide()
+            for tenth in 0 ..< 300 {
+                let time = Double(tenth) / 10
+                if tenth % 10 == 0, time > 2 {
+                    for word in (0 ..< 4).reversed() { glide.hear(letter: Int(time * pace) - word * 5, at: time) }
+                    XCTAssertEqual(glide.rate, time > 5 ? pace : 14.6, accuracy: time > 5 ? 0.6 : 10)
+                }
+                guard let letter = glide.letter(at: time, patience: 4), time > 6 else { continue }
+                XCTAssertEqual(letter, time * pace, accuracy: 0.1 * pace, "at \(time) s, pace \(pace)")
+            }
+        }
+    }
+
     /// The narrator changes voice and speeds up: it's with them again in a few seconds.
     func testTheGlideKeepsUpWithAFasterVoice() throws {
         func spoken(_ time: Double) -> Double { time < 15 ? time * 13 : 195 + (time - 15) * 22 }
