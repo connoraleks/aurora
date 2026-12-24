@@ -78,6 +78,24 @@ struct WhatsNewItem: Decodable, Hashable {
     }
 }
 
+/// What the sheet shows after an update: the highlights of every release new to this phone,
+/// newest first, under the date of the newest.
+struct WhatsNewUpdate: Identifiable, Hashable {
+    let newest: WhatsNewRelease
+    let items: [WhatsNewItem]
+
+    var id: String { newest.id }
+
+    /// Nil when nothing is new.
+    init?(_ releases: [WhatsNewRelease]) {
+        guard let newest = releases.first else { return nil }
+        self.newest = newest
+        // A highlight is told once, even if two releases carry the same words.
+        var seen = Set<WhatsNewItem>()
+        items = releases.flatMap(\.items).filter { seen.insert($0).inserted }
+    }
+}
+
 enum WhatsNew {
     static let seenKey = "whatsNew.seen"
     /// Matches WHATS_NEW_SHOW_DAYS on the website.
@@ -93,19 +111,32 @@ enum WhatsNew {
         return .now
     }
 
-    /// Same rule as releaseToShow on the website: the newest release this build has, newer than
-    /// the one last seen on this phone, from after the person joined, and not stale.
-    static func releaseToShow(_ releases: [WhatsNewRelease], seenId: String?, joinedAt: Date?, builtAt: Date, now: Date = .now) -> WhatsNewRelease? {
+    /// Matches WHATS_NEW_POPUP_ITEMS on the website: how many highlights the sheet lists before
+    /// "Show N more".
+    static let popupItems = 6
+
+    /// How many of `total` highlights the sheet lists at first (popupFirst on the website). One
+    /// or two more than the usual number are simply shown.
+    static func popupFirst(_ total: Int) -> Int {
+        total <= popupItems + 2 ? total : popupItems
+    }
+
+    /// Same rule as releasesToShow on the website: every release this build has, newer than the
+    /// one last seen on this phone, from after the person joined, and not stale, newest first.
+    /// All of them, not only the newest: going from one App Store version to the next skips
+    /// many releases at once.
+    static func releasesToShow(_ releases: [WhatsNewRelease], seenId: String?, joinedAt: Date?, builtAt: Date, now: Date = .now) -> [WhatsNewRelease] {
         let limit = min(now, builtAt)
         let cutoff = now.addingTimeInterval(-showDays * 86_400)
-        for release in releases.sorted(by: { $0.id > $1.id }) {
-            if release.liveAt > limit { continue }
-            if let seenId, release.id <= seenId { return nil }
-            if release.liveAt < cutoff { return nil }
-            if let joinedAt, release.liveAt <= joinedAt { return nil }
-            return release
-        }
-        return nil
+        return releases
+            .filter { release in
+                if release.liveAt > limit { return false }
+                if let seenId, release.id <= seenId { return false }
+                if release.liveAt < cutoff { return false }
+                if let joinedAt, release.liveAt <= joinedAt { return false }
+                return true
+            }
+            .sorted { $0.id > $1.id }
     }
 
     static func markSeen(_ release: WhatsNewRelease) {
@@ -173,25 +204,39 @@ struct WhatsNewItemsList: View {
     }
 }
 
-/// The sheet shown once after an update.
+/// The sheet shown once after an update. The first few highlights are listed and "Show N more"
+/// opens the rest, as on the website.
 struct WhatsNewSheet: View {
-    let release: WhatsNewRelease
+    let update: WhatsNewUpdate
     let onAction: (DeepLinks.Route) -> Void
+    @State private var showsAll = false
     @Environment(\.dismiss) private var dismiss
+
+    private var first: Int { WhatsNew.popupFirst(update.items.count) }
+    private var shown: [WhatsNewItem] { showsAll ? update.items : Array(update.items.prefix(first)) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("UPDATED \(release.label.uppercased())")
+                    Text("UPDATED \(update.newest.label.uppercased())")
                         .font(.caption.weight(.medium)).foregroundStyle(Theme.inkMuted)
                     Text("What's new").font(Theme.display(34)).foregroundStyle(Theme.ink)
                     Text("A few things worth trying in this update.")
                         .font(.subheadline).foregroundStyle(Theme.inkMuted)
                         .padding(.bottom, 8)
-                    WhatsNewItemsList(items: release.items) { route in
+                    WhatsNewItemsList(items: shown) { route in
                         onAction(route)
                         dismiss()
+                    }
+                    if !showsAll, first < update.items.count {
+                        Button("Show \(update.items.count - first) more") {
+                            Motion.run { showsAll = true }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                     }
                 }
                 .padding(.horizontal, 22)
@@ -250,7 +295,7 @@ struct WhatsNewListView: View {
 private struct WhatsNewPresenter: ViewModifier {
     let api: AuroraAPI
     @Environment(DeepLinks.self) private var links
-    @State private var release: WhatsNewRelease?
+    @State private var update: WhatsNewUpdate?
     @State private var chosen: DeepLinks.Route?
     @State private var checked = false
 
@@ -262,20 +307,20 @@ private struct WhatsNewPresenter: ViewModifier {
                 // Let the first screen settle before sliding a sheet over it.
                 try? await Task.sleep(for: .seconds(1))
                 guard let response = try? await api.whatsNew() else { return }
-                release = WhatsNew.releaseToShow(
+                update = WhatsNewUpdate(WhatsNew.releasesToShow(
                     response.releases,
                     seenId: UserDefaults.standard.string(forKey: WhatsNew.seenKey),
                     joinedAt: response.joinedAt,
                     builtAt: WhatsNew.builtAt
-                )
+                ))
             }
-            .sheet(item: $release, onDismiss: {
+            .sheet(item: $update, onDismiss: {
                 // Go to the feature once the sheet is gone, so its own sheets can open.
                 if let chosen { links.pending = chosen }
                 chosen = nil
-            }) { release in
-                WhatsNewSheet(release: release) { chosen = $0 }
-                    .onAppear { WhatsNew.markSeen(release) }
+            }) { update in
+                WhatsNewSheet(update: update) { chosen = $0 }
+                    .onAppear { WhatsNew.markSeen(update.newest) }
             }
     }
 }

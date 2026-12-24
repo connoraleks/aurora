@@ -41,9 +41,21 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-24j",
+    // Read a little more: about when its pull request merges.
+    liveAt: "2026-12-24T17:00:00Z",
+    items: [
+      {
+        title: "Read a little more",
+        how: "Start from what you read on an average day now, and aim a little higher by a day you pick. The Goals page shows each week next to the last.",
+        icon: "chart",
+        action: { label: "Set a goal", to: "goals" },
+      },
+    ],
+  },
+  {
     id: "2026-12-24i",
-    // Read certain books: move this to when its pull request merges.
-    liveAt: "2026-12-24T21:00:00Z",
+    liveAt: "2026-12-24T15:55:05Z",
     items: [
       {
         title: "Goals for the books you want to read",
@@ -670,12 +682,25 @@ export function releasesFor(platform: WhatsNewPlatform, releases: WhatsNewReleas
     .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
 }
 
+/** How many highlights the pop-up lists before "Show N more". */
+export const WHATS_NEW_POPUP_ITEMS = 6;
+
 /**
- * The release to pop up, if any: the newest one that is live (for this app build), newer than
- * the last one this device has seen, went live after the person joined (new members get
- * Getting started instead) and isn't stale.
+ * How many of `total` highlights the pop-up lists at first. One or two more than the usual
+ * number are simply shown, so nobody taps "Show 1 more".
  */
-export function releaseToShow(
+export function popupFirst(total: number): number {
+  return total <= WHATS_NEW_POPUP_ITEMS + 2 ? total : WHATS_NEW_POPUP_ITEMS;
+}
+
+/**
+ * The releases to pop up, newest first: every one that is live (for this app build), newer
+ * than the last one this device has seen, went live after the person joined (new members get
+ * Getting started instead) and isn't stale. All of them, not only the newest: an iPhone that
+ * goes from one App Store version to the next skips many releases at once, and so does a
+ * browser after a busy week. The first is the one to remember as seen.
+ */
+export function releasesToShow(
   releases: WhatsNewRelease[],
   {
     seenId,
@@ -683,17 +708,17 @@ export function releaseToShow(
     builtAt,
     now = new Date(),
   }: { seenId: string | null; joinedAt: string | null; builtAt?: Date | null; now?: Date },
-): WhatsNewRelease | null {
+): WhatsNewRelease[] {
   const cutoff = now.getTime() - WHATS_NEW_SHOW_DAYS * 86_400_000;
   const joined = joinedAt ? Date.parse(joinedAt) : null;
   const limit = Math.min(now.getTime(), builtAt ? builtAt.getTime() : Infinity);
-  for (const release of releases) {
-    const live = Date.parse(release.liveAt);
-    if (live > limit) continue; // not in this build (or not deployed yet)
-    if (seenId && release.id <= seenId) return null; // newest available is already seen
-    if (live < cutoff) return null;
-    if (joined !== null && live <= joined) return null;
-    return release;
-  }
-  return null;
+  return releases
+    .filter((release) => {
+      const live = Date.parse(release.liveAt);
+      if (live > limit) return false; // not in this build (or not deployed yet)
+      if (seenId && release.id <= seenId) return false;
+      if (live < cutoff) return false;
+      return joined === null || live > joined;
+    })
+    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
 }

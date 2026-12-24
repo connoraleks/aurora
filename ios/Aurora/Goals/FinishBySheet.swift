@@ -15,7 +15,7 @@ struct FinishBySheet: View {
     @State private var day: Date
     @State private var remind: Bool
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     /// `goal` may be a club's date: the reader then picks their own, from scratch.
     init(api: AuroraAPI, entry: ShelfEntry, goal: FinishGoal?, today: String, average: DailyAverage?, onSaved: @escaping () async -> Void) {
@@ -69,9 +69,10 @@ struct FinishBySheet: View {
                         DestructiveButton("Remove the date") { save(removing: true) }
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .themedForm()
+            .showsFormError(error)
             .disabled(isSaving)
             .navigationTitle("Finish by a date")
             .navigationBarTitleDisplayMode(.inline)
@@ -100,7 +101,7 @@ struct FinishBySheet: View {
                 await onSaved()
                 dismiss()
             } catch {
-                self.error = "Couldn't \(removing ? "remove" : "save") the date. Check your connection and try again."
+                self.error = FormError("Couldn't \(removing ? "remove" : "save") the date. Check your connection and try again.")
             }
             isSaving = false
         }
