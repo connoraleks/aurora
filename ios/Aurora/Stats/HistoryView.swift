@@ -217,6 +217,7 @@ struct HistoryView: View {
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(Theme.surface))
                 .overlay(Circle().stroke(Theme.line))
+                .onCard()
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)

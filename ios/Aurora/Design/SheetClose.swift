@@ -90,6 +90,7 @@ private struct SheetCloseAction: ViewModifier {
     let question: UnsavedQuestion
     let action: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.insideReader) private var insideReader
     @State private var askingToDiscard = false
     @State private var id = UUID()
 
@@ -112,6 +113,10 @@ private struct SheetCloseAction: ViewModifier {
             // away with a swipe down, and in a sheet that swipe closes the sheet.
             .environment(\.coverZoom, nil)
             .environment(\.sheetClose, SheetCloseConfiguration(title: title, disabled: disabled, action: close))
+            // It is on your app's page, wherever it was opened from. A sheet over a reader wears the
+            // book's light or dark, which a page of your own color may not go with.
+            .onPage()
+            .preferredColorScheme(insideReader ? AppThemeStore.shared.side : nil)
             // Over a friend's page, a sheet is still in your app's look: so is its text.
             .onAppear { if AppThemeStore.shared.showsPage { AppThemeStore.shared.showPage(id, tones: nil) } }
             .onDisappear { AppThemeStore.shared.hidePage(id) }

@@ -34,11 +34,17 @@ extension PageTheme {
     /// True when the page or its cards are filled with a color, so text needs the firmer tones.
     var isWashed: Bool { AppTheme.isWashed(self) }
 
-    /// Small text on this page, wherever it's drawn (the preview in Customize).
-    var inkMuted: Color { isWashed ? Theme.Washed.inkMuted : Theme.baseInkMuted }
+    /// The page's text, wherever it's drawn (the preview in Customize).
+    var ink: Color { look.text?.ink ?? Theme.baseInk }
+    /// Small text on this page.
+    var inkMuted: Color { look.text?.inkMuted ?? (isWashed ? Theme.Washed.inkMuted : Theme.baseInkMuted) }
+
+    /// Whether text straight on the page is light or dark, when its backdrop is a color of
+    /// somebody's own; nil when that follows Night or Paper.
+    var side: ColorScheme? { AppTheme.trueColor(self).map { AppTheme.textMode($0).scheme } }
 
     /// What text and cards on this page draw with, for AppThemeStore.
-    var tones: PageTones { PageTones(washed: isWashed, card: card) }
+    var tones: PageTones { PageTones(washed: isWashed, card: card, side: side, text: look.text) }
 
     private var look: PageLook { PageLook.of(self) }
 
@@ -66,26 +72,31 @@ extension PageTheme {
 struct PageTones {
     let washed: Bool
     let card: Color?
+    /// Light or dark text straight on the page, and its tones, when the page is a color somebody
+    /// picked (PageGround.swift).
+    var side: ColorScheme?
+    var text: PageText?
 }
 
-/// A theme's color as the page itself: every stop as strong as text allows on Night and Paper
-/// (AppTheme.washColors). The website's --page-wash, --bg and --surface-raised inside `.washed`.
+/// A theme's color as the page itself: a color you picked just as it is, a ready-made theme's as
+/// strong as text allows on Night and Paper (AppTheme.pageColors). The website's --page-wash, --bg
+/// and --surface-raised inside `.washed`.
 struct PageWash {
     let gradient: LinearGradient
     let bg: Color
     let raised: Color
-    /// Bars floating over the page: your color in Paper too, where raised panels are plain.
+    /// Bars floating over the page: a ready-made theme's color in Paper too, where raised panels
+    /// are plain; your own color's cards.
     let bar: Color
 
-    init(stops: [String]) {
-        let night = AppTheme.washColors(stops, .night)
-        let paper = AppTheme.washColors(stops, .paper)
+    init?(_ theme: PageTheme) {
+        guard let night = AppTheme.pageColors(theme, .night), let paper = AppTheme.pageColors(theme, .paper) else { return nil }
         gradient = LinearGradient(colors: zip(night, paper).map { Self.color($0, $1) }, startPoint: .topLeading, endPoint: .bottomTrailing)
-        let plainNight = AppTheme.washPlain(stops, .night)
-        let plainPaper = AppTheme.washPlain(stops, .paper)
+        let plainNight = AppTheme.pagePlain(theme, .night)
+        let plainPaper = AppTheme.pagePlain(theme, .paper)
         bg = Self.color(plainNight.bg, plainPaper.bg)
         raised = Self.color(plainNight.raised, plainPaper.raised)
-        bar = Self.color(plainNight.raised, plainPaper.bg)
+        bar = Self.color(plainNight.raised, AppTheme.trueColor(theme) == nil ? plainPaper.bg : plainPaper.raised)
     }
 
     fileprivate static func color(_ night: String, _ paper: String) -> Color {
@@ -99,18 +110,13 @@ private struct PageLook {
     let accent: AppTheme.ResolvedAccent?
     let wash: PageWash?
     let card: Color?
+    let text: PageText?
 
     @MainActor private static var kept: [String: PageLook] = [:]
 
     static func of(_ theme: PageTheme) -> PageLook {
         let make = {
-            let night = AppTheme.cardFill(theme, .night)
-            let paper = AppTheme.cardFill(theme, .paper)
-            return PageLook(
-                accent: AppTheme.resolveAccent(theme),
-                wash: AppTheme.pageStops(theme).map(PageWash.init),
-                card: night.flatMap { n in paper.map { PageWash.color(n, $0) } }
-            )
+            PageLook(accent: AppTheme.resolveAccent(theme), wash: PageWash(theme), card: card(theme), text: PageText(theme))
         }
         guard Thread.isMainThread else { return make() }
         return MainActor.assumeIsolated {
@@ -121,6 +127,17 @@ private struct PageLook {
             kept[key] = look
             return look
         }
+    }
+
+    private static func card(_ theme: PageTheme) -> Color? {
+        // See-through over your own color: a pane of Night or Paper that lets some of the color,
+        // and the cover glow on it, show (it comes out as AppTheme.cardFill).
+        if theme.cards == .match, let own = AppTheme.trueColor(theme) {
+            func pane(_ mode: AppTheme.Mode) -> UIColor { UIColor(hex: AppTheme.cardBase(mode), alpha: 1 - AppTheme.cardTint(own, mode)) }
+            return Theme.dynamic(light: pane(.paper), dark: pane(.night))
+        }
+        guard let night = AppTheme.cardFill(theme, .night), let paper = AppTheme.cardFill(theme, .paper) else { return nil }
+        return PageWash.color(night, paper)
     }
 }
 
@@ -291,6 +308,7 @@ private struct PageThemed: ViewModifier {
             themed
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(PageBackdropView(theme: space.theme))
+                .onPage(side: space.theme.side)
                 .columnBackButton()
         }
     }

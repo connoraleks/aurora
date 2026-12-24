@@ -235,7 +235,7 @@ struct BookCoverScreen: View {
             }
         }
         .onChange(of: showsDetails) { _, shown in onControlsChange(shown) }
-        .environment(\.colorScheme, .dark)
+        .onReaderPage(isDark: true)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Read here", onReadHere)
         .accessibilityAction(named: "Close book", onClose)

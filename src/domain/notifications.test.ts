@@ -110,6 +110,16 @@ describe("describeNotification", () => {
     expect(categoryOf("club_goal")).toBe("clubs");
   });
 
+  it("tells someone they own a club now, and who handed it to them", () => {
+    const handed = describeNotification({ ...base, kind: "club_owner", data: { actor_name: "Connor", club_name: "Night Owls" } });
+    expect(handed.title).toBe("Connor made you the owner of Night Owls");
+    expect(handed.body).toBe("You can choose its admins and change anything in Club settings.");
+    expect(handed.href).toBe("/clubs/c1");
+    // Inherited from someone who deleted their account: nobody to name.
+    expect(describeNotification({ ...base, kind: "club_owner", data: { club_name: "Night Owls" } }).title).toBe("You're now the owner of Night Owls");
+    expect(categoryOf("club_owner")).toBe("clubs");
+  });
+
   it("masks strong language when the reader filters it", () => {
     const n = { ...base, kind: "reply", data: { actor_name: "Ana", book_title: "Dune", snippet: "holy shit" } };
     expect(describeNotification(n, { filterProfanity: true }).body).toBe("holy s•••");

@@ -83,7 +83,7 @@ function Step({ done, title, detail, action, href }: { done: boolean; title: str
         aria-hidden
         className={
           done
-            ? "flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-surface"
+            ? "flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-ink"
             : "size-6 shrink-0 rounded-full border-2 border-line-strong"
         }
       >

@@ -66,6 +66,7 @@ struct RoundToolLook: ViewModifier {
             .foregroundStyle(selected ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(Theme.ink))
             .background(Circle().fill(selected ? AnyShapeStyle(.pagePrimary) : AnyShapeStyle(Theme.surface)))
             .overlay { if !selected { Circle().stroke(Theme.line) } }
+            .modifier(OnCardWhen(filled: !selected))
             .contentShape(Circle())
     }
 }
@@ -177,6 +178,7 @@ struct ShelfNameMenu: View {
         .frame(minHeight: 44)
         .background { if menu { Capsule().fill(Theme.surface) } }
         .overlay { if menu { Capsule().stroke(Theme.lineStrong) } }
+        .modifier(OnCardWhen(filled: menu))
         // Not a Capsule: the closing menu clips its button to this shape at the old name's
         // width, which cut a longer name off for a second.
         .contentShape(Rectangle())

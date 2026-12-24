@@ -48,7 +48,7 @@ export function StackMenu({
               <span className="text-sm text-ink-muted">
                 Take all {count} out? Every book stays in your library.
               </span>
-              <PendingButton role="menuitem" type="submit" className="self-start rounded-full bg-danger px-3 py-1 text-sm font-medium text-white">
+              <PendingButton role="menuitem" type="submit" className="self-start rounded-full bg-danger px-3 py-1 text-sm font-medium text-bg">
                 Unstack all
               </PendingButton>
             </form>

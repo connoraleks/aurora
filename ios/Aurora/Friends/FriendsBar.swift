@@ -128,7 +128,7 @@ struct FriendStatusRowView: View {
             // A row has no edge of its own, and iOS moves the lifted copy over the row above when
             // the menu needs the room: on a card, neither shows through the other.
             .friendMenu(person, bookId: status.book?.id) {
-                who.padding(14).frame(width: 300).background(Theme.surfaceRaised)
+                who.padding(14).frame(width: 300).background(Theme.surfaceRaised).onCard()
             }
             if let book = status.book {
                 NavigationLink(value: BookRoute(bookId: book.id)) {

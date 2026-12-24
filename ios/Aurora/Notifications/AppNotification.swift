@@ -151,6 +151,10 @@ struct AppNotification: Codable, Identifiable, Hashable {
                         body: d.perDay.flatMap { n in by.map { "\(FinishPlan.amount(n, unit)) a day gets you there by \($0)." } })
         case "club_invite":
             return Text(title: "\(actor) invited you to join \(club)", body: "Accept or decline in Social.")
+        case "club_owner":
+            // No name when it came from someone who deleted their account. Tapping opens the club.
+            return Text(title: d.actorName == nil ? "You're now the owner of \(club)" : "\(actor) made you the owner of \(club)",
+                        body: "You can choose its admins and change anything in Club settings.")
         case "reply":
             return Text(title: "\(actor) replied to you about \(book)", body: snippet)
         case "discussion":
@@ -410,7 +414,7 @@ struct NotifyPrefs: Equatable {
         ("replies", "Replies to you", "When someone answers your comment."),
         ("discussion", "Club discussions", "New posts you can read without spoilers. Several posts fold into one."),
         ("meetings", "Meetings", "New, moved and canceled meetings, and a reminder the day before."),
-        ("clubs", "Club news", "Votes, polls, the next club read, finished quests, club goals, and new members (for admins)."),
+        ("clubs", "Club news", "Votes, polls, the next club read, finished quests, club goals, being made a club's owner, and new members (for admins)."),
         ("friends", "Friends and invites", "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, and when someone accepts your request."),
         ("cheers", "Cheers", "When friends cheer your reading."),
         ("goals", "Your goals", "When you fall behind on a book you want to finish by a date."),

@@ -17,6 +17,7 @@ struct Section<Header: View, Content: View, Footer: View>: View {
     private let footer: Footer
     @Environment(\.fillsRows) private var fillsRows
     @Environment(\.widensRows) private var widensRows
+    @Environment(\.pageSide) private var pageSide
 
     init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
         self.header = header()
@@ -27,11 +28,12 @@ struct Section<Header: View, Content: View, Footer: View>: View {
     var body: some View {
         let tone = AppThemeStore.shared.fillsForms ? Theme.secondaryText : nil
         let section = SwiftUI.Section {
-            content.labeledContentStyle(ReadableValues(tone: tone))
+            content.labeledContentStyle(ReadableValues(tone: tone)).rowIconsOnCard().onCard()
         } header: {
-            header.modifier(ReadableTone(tone: tone))
+            // Between the cards, straight on the page.
+            header.modifier(ReadableTone(tone: tone)).onPage(side: pageSide)
         } footer: {
-            footer.modifier(ReadableTone(tone: tone))
+            footer.modifier(ReadableTone(tone: tone)).onPage(side: pageSide)
         }
         if fillsRows { section.themedRows(edgeToEdge: widensRows) } else { section }
     }
@@ -188,6 +190,7 @@ private struct ThemedForm: ViewModifier {
             .background {
                 if themed { AmbientBackground() } else if let plain { plain.ignoresSafeArea() }
             }
+            .onPage()
     }
 }
 
@@ -206,6 +209,7 @@ extension View {
         return background {
             if store.fillsForms, store.onWash || !store.washesApp { AmbientBackground() }
         }
+        .onPage()
     }
 
     /// Rows of a Form that sits on the app's backdrop: filled like your cards, tinted by your
@@ -214,7 +218,7 @@ extension View {
     func themedRows(edgeToEdge: Bool = false) -> some View {
         let store = AppThemeStore.shared
         let fill = store.fillsForms ? store.card ?? Theme.baseSurface : nil
-        return listRowBackground(fill.map { $0.padding(.horizontal, edgeToEdge ? -120 : 0) })
+        return listRowBackground(fill.map { $0.padding(.horizontal, edgeToEdge ? -120 : 0).onCard() }).onCard()
     }
 
     /// A plain list, whose rows' color also reaches under the folded Duo's side column: the rows
@@ -245,7 +249,7 @@ extension View {
         let store = AppThemeStore.shared
         // On a friend's page with no color the text has the app's own tones, made for the glass.
         let color = store.onWash ? store.wash?.bar : nil
-        return background(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.regularMaterial), in: shape)
+        return background(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.regularMaterial), in: shape).onCard()
     }
 }
 
