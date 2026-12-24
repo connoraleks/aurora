@@ -149,6 +149,11 @@ struct ReadAlongSheet: View {
                 } footer: {
                     if isListening { Text(Self.listeningNote) }
                 }
+                Section {
+                    Toggle("Highlight each word", isOn: highlightsWord)
+                } footer: {
+                    if !isListening { Text("The glow goes by the audiobook's times here, so it can be a few words off. The mark beside the line is always there.") }
+                }
                 if !isListening {
                     Section {
                         Stepper(value: speed, in: NarrationClock.speeds, step: 0.05) {
@@ -170,7 +175,8 @@ struct ReadAlongSheet: View {
             .sheetCloseToolbarItem(placement: .confirmationAction)
         }
         .sheetClose("Done")
-        .presentationDetents([.medium, .large])
+        // Half height hides the start button on the folded Duo and the smallest iPhones.
+        .presentationDetents([.height(500), .large])
     }
 
     private func begin() {
@@ -193,6 +199,10 @@ struct ReadAlongSheet: View {
 
     private var speed: Binding<Double> {
         Binding(get: { readAlong.speed }, set: { readAlong.setSpeed($0) })
+    }
+
+    private var highlightsWord: Binding<Bool> {
+        Binding(get: { readAlong.highlightsWord }, set: { readAlong.setHighlightsWord($0) })
     }
 
     private struct Step {

@@ -108,6 +108,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private var isNarrationMove = false
     /// The mark beside the line being narrated.
     private var narrationMarker: UIView?
+    /// The glow on the word being spoken: one box, or two for a word split across lines.
+    private var narrationGlows: [NarrationGlowView] = []
 
     /// Draws curl turns (nil where Metal isn't available: UIKit's curl is used instead).
     private var curlView: PageCurlView?
@@ -625,7 +627,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     /// A thin bar in the margin beside the line being read, sliding from line to line. Over
     /// the pager like the "you were here" marker, so the curl's pictures never include it.
-    func markNarration(at position: Position?) {
+    func markNarration(at position: Position?, showsWord: Bool) {
         guard let position, let pager, !isTransitioning, !isShowing,
               let page = shownPages.first(where: { page in
                   !page.isBlank && page.ref.chapter == position.index
@@ -633,7 +635,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
               }),
               let line = page.lineRect(atCanonical: position.offset), let text = page.textFrame
         else {
-            narrationMarker?.isHidden = true
+            hideNarrationMarks()
             return
         }
         // Always the same distance from the text, whatever this line's own indent.
@@ -649,6 +651,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         }()
         marker.backgroundColor = Self.placeMarkerColour(dark: theme.isDark)
         if marker.superview !== view { view.insertSubview(marker, aboveSubview: pager.view) }
+        glow(on: showsWord ? page.wordRects(atCanonical: position.offset).map { page.view.convert($0, to: view) } : [], above: pager.view)
         guard marker.frame != frame || marker.isHidden else { return }
         // It slides down to the next line; anywhere else, it's just there.
         let isNextLine = !marker.isHidden && marker.frame.minX == frame.minX && abs(marker.frame.minY - frame.minY) < frame.height * 3
@@ -658,6 +661,38 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             return
         }
         UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { marker.frame = frame }
+    }
+
+    /// Glows on the word being spoken. It slips along the line from word to word, and is just
+    /// there on a new line.
+    private func glow(on words: [CGRect], above pagerView: UIView) {
+        while narrationGlows.count < words.count {
+            let glow = NarrationGlowView()
+            view.insertSubview(glow, aboveSubview: pagerView)
+            narrationGlows.append(glow)
+        }
+        for (i, glow) in narrationGlows.enumerated() {
+            guard i < words.count else {
+                glow.isHidden = true
+                continue
+            }
+            let frame = words[i].insetBy(dx: -3, dy: -1)
+            glow.show(colour: Self.placeMarkerColour(dark: theme.isDark), onDark: theme.isDark)
+            guard glow.isHidden || glow.frame != frame else { continue }
+            let isAlongTheLine = !glow.isHidden && abs(glow.frame.midY - frame.midY) < frame.height / 2 && frame.minX > glow.frame.minX
+            glow.isHidden = false
+            guard isAlongTheLine, !UIAccessibility.isReduceMotionEnabled else {
+                glow.layer.removeAllAnimations()
+                glow.frame = frame
+                continue
+            }
+            UIView.animate(withDuration: 0.12, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) { glow.frame = frame }
+        }
+    }
+
+    private func hideNarrationMarks() {
+        narrationMarker?.isHidden = true
+        narrationGlows.forEach { $0.isHidden = true }
     }
 
     // MARK: - VoiceOver page turns (PageAccessibilityHost)
@@ -683,7 +718,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private func clearPlaceMarker() {
         placeMarker?.removeFromSuperview()
         placeMarker = nil
-        narrationMarker?.isHidden = true
+        hideNarrationMarks()
     }
 
     /// The app's accent for the page colour: amber on dark pages, terracotta on light ones.
@@ -1197,7 +1232,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
         isTransitioning = true
         isNarrationMove = false
-        narrationMarker?.isHidden = true
+        hideNarrationMarks()
         textSelection.clear()
     }
 
@@ -1624,5 +1659,33 @@ enum ReadingSafeArea {
         if all[sizeKey] == nil, all.count >= maxSizes { all = [:] }
         all[sizeKey] = value
         defaults.set(all, forKey: key)
+    }
+}
+
+/// A soft light on the word being spoken: a faint wash of the accent with a glow around it,
+/// light enough that the word, and the ones beside it, read as clearly as before.
+private final class NarrationGlowView: UIView {
+    init() {
+        super.init(frame: .zero)
+        isHidden = true
+        isUserInteractionEnabled = false
+        layer.cornerRadius = 5
+        layer.cornerCurve = .continuous
+        layer.shadowOffset = .zero
+        layer.shadowRadius = 6
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func show(colour: UIColor, onDark: Bool) {
+        backgroundColor = colour.withAlphaComponent(onDark ? 0.16 : 0.14)
+        layer.shadowColor = colour.cgColor
+        layer.shadowOpacity = onDark ? 0.24 : 0.2
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
     }
 }

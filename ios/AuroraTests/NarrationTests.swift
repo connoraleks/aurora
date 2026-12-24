@@ -32,6 +32,66 @@ final class NarrationTests: XCTestCase {
         XCTAssertEqual(SpokenText.words(in: "abc", paragraphs: [NSRange(location: 1, length: 99)]).map(\.key), ["bc"])
     }
 
+    func testTheWordAtAPlace() {
+        let text = "\u{201C}Don\u{2019}t go,\u{201D} the well-known 1984 * * end" as NSString
+        func word(at index: Int) -> String? { SpokenText.wordRange(in: text, at: index).map(text.substring(with:)) }
+        XCTAssertEqual(word(at: 0), "Don\u{2019}t")
+        XCTAssertEqual(word(at: 4), "Don\u{2019}t")
+        XCTAssertEqual(word(at: 5), "Don\u{2019}t")
+        XCTAssertEqual(word(at: 6), "go")
+        XCTAssertEqual(word(at: text.range(of: "ll-").location), "well")
+        XCTAssertEqual(word(at: text.range(of: "-").location), "known")
+        XCTAssertEqual(word(at: text.range(of: "84").location), "1984")
+        XCTAssertEqual(word(at: text.range(of: "*").location), "end")
+        XCTAssertEqual(word(at: text.length - 1), "end")
+        XCTAssertNil(word(at: text.length))
+        XCTAssertNil(word(at: text.length + 60))
+        XCTAssertNil(word(at: -1))
+    }
+
+    // MARK: The word being spoken
+
+    /// News in bursts, a moment late: the word shown stays close to the voice and never
+    /// steps back.
+    func testTheGlideStaysWithTheVoice() {
+        for pace in [2.0, 2.6, 4.5] {
+            var glide = NarrationGlide()
+            let start = Date(timeIntervalSinceReferenceDate: 0)
+            var last = 0
+            for tenth in 0 ..< 600 {
+                let time = Double(tenth) / 10
+                let now = start + time
+                // Every 0.6 s, the words up to 0.75 s ago.
+                if tenth % 6 == 0, time > 1 { glide.hear(word: Int((time - 0.75) * pace), at: now) }
+                guard let word = glide.word(at: now, count: 10000) else { continue }
+                XCTAssertGreaterThanOrEqual(word, last)
+                XCTAssertLessThanOrEqual(word - last, tenth < 60 ? 12 : 1, "one word at a time at \(time) s")
+                last = word
+                if time > 12 { XCTAssertEqual(Double(word), time * pace, accuracy: 2.5, "at \(time) s, pace \(pace)") }
+            }
+            XCTAssertEqual(glide.rate, pace, accuracy: 0.3)
+        }
+    }
+
+    func testTheGlideWaitsAndFollowsSkips() throws {
+        var glide = NarrationGlide()
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        XCTAssertNil(glide.word(at: start, count: 100))
+        glide.hear(word: 50, at: start)
+        XCTAssertEqual(glide.word(at: start, count: 100), 51)
+        // Nothing more is heard: a few words on, and no further.
+        var stopped = 0
+        for tenth in 1 ... 100 { stopped = try XCTUnwrap(glide.word(at: start + Double(tenth) / 10, count: 100)) }
+        XCTAssertEqual(stopped, 54)
+        // Back 30 seconds, on two chapters, and the end of the book.
+        glide.hear(word: 10, at: start + 12)
+        XCTAssertEqual(glide.word(at: start + 12, count: 100), 11)
+        glide.hear(word: 80, at: start + 13)
+        XCTAssertEqual(glide.word(at: start + 13, count: 100), 81)
+        glide.hear(word: 99, at: start + 14)
+        XCTAssertEqual(glide.word(at: start + 15, count: 100), 99)
+    }
+
     func testABookKnowsWhereItsWordsAre() {
         let book = BookWords(chapters: [
             (index: 2, words: SpokenText.words(in: "One fish two")),

@@ -254,6 +254,13 @@ final class PageViewController: UIViewController {
         return pageView.convert(line, to: view)
     }
 
+    /// Boxes around the word at (or the next one after) a canonical offset, in this page's
+    /// view: two when it's hyphenated across lines, none when it isn't on this page.
+    func wordRects(atCanonical offset: Int) -> [CGRect] {
+        guard let word = pageView?.spokenWord(at: layout.text.offsetMap.rendered(fromCanonical: offset)) else { return [] }
+        return textRects(forRendered: word)
+    }
+
 }
 
 /// Draws one page's text container with its layout manager. It never changes the container,
@@ -511,6 +518,14 @@ final class PageTextView: UIView {
             glyph = NSMaxRange(lineRange)
         }
         return nil
+    }
+
+    /// The word at (or the next one after) a character, as narration has them: both rendered
+    /// offsets. It can be on another page of the same chapter.
+    func spokenWord(at index: Int) -> NSRange? {
+        guard let storage = manager.textStorage,
+              let word = SpokenText.wordRange(in: storage.string as NSString, at: index - storageStart) else { return nil }
+        return NSRange(location: word.location + storageStart, length: word.length)
     }
 
     /// The link under a point in this view, if any.

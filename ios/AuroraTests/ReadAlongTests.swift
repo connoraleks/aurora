@@ -14,6 +14,7 @@ final class ReadAlongTests: XCTestCase {
         var turns = 0
         var jumps = 0
         var mark: Position?
+        var marksWord = false
 
         private func pageNumber(_ p: Position) -> Int { (p.index == 0 ? p.offset : 1000 + p.offset) / 100 }
         var currentPosition: Position? { page < 10 ? Position(index: 0, offset: page * 100) : Position(index: 1, offset: page * 100 - 1000) }
@@ -23,7 +24,10 @@ final class ReadAlongTests: XCTestCase {
         }
         func turnForNarration(forward: Bool) { page += forward ? 1 : -1; turns += 1 }
         func goForNarration(to position: Position) { page = pageNumber(position); jumps += 1 }
-        func markNarration(at position: Position?) { mark = position }
+        func markNarration(at position: Position?, showsWord: Bool) {
+            mark = position
+            marksWord = showsWord
+        }
         func readerGoes(to page: Int) {
             self.page = page
             readAlong?.readerMoved()
@@ -258,6 +262,26 @@ final class ReadAlongTests: XCTestCase {
         XCTAssertEqual(pages.page, 13)
         XCTAssertEqual(pages.turns, 1)
         XCTAssertEqual(pages.mark?.index, 1)
+    }
+
+    /// Between one piece of news and the next the word moves on, then waits.
+    func testTheWordMovesOnWhileListening() async throws {
+        let along = make(.listen)
+        along.start()
+        await settle()
+        ear.onEvent?(.started)
+        say(200 ..< 212)
+        XCTAssertTrue(pages.marksWord)
+        // The last word heard, six characters a word.
+        let heard = 211 * 6 - 1000
+        pass(1, along)
+        XCTAssertGreaterThan(try XCTUnwrap(pages.mark).offset, heard)
+        pass(10, along)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(pages.mark).offset, heard + 4 * 6)
+        along.setHighlightsWord(false)
+        XCTAssertFalse(pages.marksWord)
+        XCTAssertNotNil(pages.mark, "the line stays marked")
+        XCTAssertFalse(ReadAlong(canListen: true, defaults: defaults, ticksItself: false).highlightsWord)
     }
 
     /// Listening for a moment is one way to set the line for follow-along.

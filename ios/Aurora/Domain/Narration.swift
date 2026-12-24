@@ -63,6 +63,23 @@ enum SpokenText {
         return words
     }
 
+    /// The word holding a place in a text, or the next one when the place is between words
+    /// (within reason: a row of asterisks isn't a word).
+    static func wordRange(in text: NSString, at index: Int) -> NSRange? {
+        func isInside(_ i: Int) -> Bool {
+            guard i >= 0, i < text.length else { return false }
+            if isWordUnit(text.character(at: i)) { return true }
+            return isApostrophe(text.character(at: i)) && i > 0 && i + 1 < text.length
+                && isWordUnit(text.character(at: i - 1)) && isWordUnit(text.character(at: i + 1))
+        }
+        guard index >= 0, let inside = (index ..< min(index + 40, max(index, text.length))).first(where: isInside) else { return nil }
+        var start = inside
+        var end = inside + 1
+        while isInside(start - 1) { start -= 1 }
+        while isInside(end) { end += 1 }
+        return NSRange(location: start, length: end - start)
+    }
+
     private static func isApostrophe(_ unit: UInt16) -> Bool {
         unit == 0x27 || unit == 0x2019 || unit == 0x02BC
     }
@@ -394,6 +411,63 @@ struct NarrationMatcher {
         let level = found.filter { best.score - $0.score < 2 }
         let closest = level.min { abs($0.end - near) < abs($1.end - near) }
         return closest.flatMap { abs($0.end - near) <= 1500 ? $0.end : nil }
+    }
+}
+
+/// Keeps pointing at the word being spoken between one piece of news and the next.
+/// Speech-to-text says what it heard in bursts and a moment late, so the word shown runs on
+/// at the narrator's own pace, waits when nothing more is heard, and catches up smoothly.
+/// It never steps back, unless the narration did.
+struct NarrationGlide: Equatable {
+    /// Words a second.
+    private(set) var rate = 2.6
+    /// The last word heard, and when.
+    private var heard: (word: Int, at: Date)?
+    /// The word pointed at, and when it was worked out.
+    private var shown: (word: Double, at: Date)?
+    /// What was heard over the last few seconds, to learn the pace from.
+    private var recent: [(word: Int, at: Date)] = []
+
+    /// How far behind the voice the words arrive.
+    private static let delay: TimeInterval = 0.75
+    /// How long it carries on without hearing more.
+    private static let patience: TimeInterval = 1
+    private static let rates: ClosedRange<Double> = 1.2 ... 9
+
+    static func == (a: NarrationGlide, b: NarrationGlide) -> Bool {
+        a.rate == b.rate && a.heard?.word == b.heard?.word && a.heard?.at == b.heard?.at
+            && a.shown?.word == b.shown?.word && a.shown?.at == b.shown?.at
+    }
+
+    mutating func hear(word: Int, at now: Date) {
+        if let heard {
+            // Skipped back, or on: start again from there.
+            if word < heard.word { shown = nil }
+            let isSkip = word < heard.word || word - heard.word > 40
+            if isSkip || now.timeIntervalSince(heard.at) > 2.5 { recent = [] }
+        }
+        heard = (word, now)
+        recent.append((word, now))
+        recent.removeAll { now.timeIntervalSince($0.at) > 10 }
+        if let first = recent.first, case let seconds = now.timeIntervalSince(first.at), seconds >= 3 {
+            rate = min(max(Double(word - first.word) / seconds, Self.rates.lowerBound), Self.rates.upperBound)
+        }
+    }
+
+    /// The word being spoken now, before the end of a book this many words long.
+    mutating func word(at now: Date, count: Int) -> Int? {
+        guard let heard, count > 0 else { return nil }
+        let since = min(max(0, now.timeIntervalSince(heard.at)), Self.patience)
+        let aim = Double(heard.word) + rate * (Self.delay + since)
+        var word = aim
+        if let shown, aim - shown.word <= max(12, rate * 3) {
+            // A little faster the further behind it is, a little slower when it's there.
+            let behind = max(0, aim - shown.word)
+            let pace = rate * (0.7 + 0.3 * behind)
+            word = shown.word + min(behind, pace * max(0, now.timeIntervalSince(shown.at)))
+        }
+        shown = (word, now)
+        return min(Int(word), count - 1)
     }
 }
 

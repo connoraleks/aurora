@@ -23,8 +23,9 @@ protocol NarrationPages: AnyObject {
     func narrationDistance(to position: Position) -> NarrationDistance
     func turnForNarration(forward: Bool)
     func goForNarration(to position: Position)
-    /// Marks the line being read, or takes the mark away (nil, or a line that isn't on screen).
-    func markNarration(at position: Position?)
+    /// Marks the line being read, and the word too when asked, or takes the marks away (nil,
+    /// or a line that isn't on screen).
+    func markNarration(at position: Position?, showsWord: Bool)
 }
 
 /// Hears the audiobook and says what it hears, as text (`SharedSoundEar`).
@@ -88,6 +89,8 @@ final class ReadAlong {
     private(set) var phase: Phase = .off
     private(set) var version: Version
     private(set) var speed: Double
+    /// The word being spoken glows, along with the mark beside its line.
+    private(set) var highlightsWord: Bool
     /// The reader is somewhere else in the book; the page waits for them.
     private(set) var isLookingAway = false
     /// Listening has heard any words at all.
@@ -126,6 +129,7 @@ final class ReadAlong {
     @ObservationIgnored private var ear: NarrationEar?
     @ObservationIgnored private var heard = HeardWords()
     @ObservationIgnored private var matcher: NarrationMatcher?
+    @ObservationIgnored private var glide = NarrationGlide()
 
     /// Where the narration was last known to be, and when: switching versions carries on from it.
     @ObservationIgnored private var narrated: (position: Position, at: Date)?
@@ -134,6 +138,7 @@ final class ReadAlong {
 
     private static let versionKey = "readAlong.version"
     private static let speedKey = "readAlong.speed"
+    private static let highlightsWordKey = "readAlong.highlightsWord"
 
     init(canListen: Bool, defaults: UserDefaults = .standard, ticksItself: Bool = true, now: @escaping () -> Date = Date.init) {
         self.canListen = canListen
@@ -144,6 +149,7 @@ final class ReadAlong {
         version = canListen ? saved ?? .listen : .follow
         let savedSpeed = defaults.double(forKey: Self.speedKey)
         speed = savedSpeed > 0 ? NarrationClock.clamp(savedSpeed) : 1
+        highlightsWord = defaults.object(forKey: Self.highlightsWordKey) as? Bool ?? true
     }
 
     var isActive: Bool {
@@ -180,7 +186,7 @@ final class ReadAlong {
         guard ticksItself, isActive else { return }
         ticker = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(250))
+                try? await Task.sleep(for: .milliseconds(100))
                 guard let self, !Task.isCancelled else { return }
                 tick()
             }
@@ -224,8 +230,9 @@ final class ReadAlong {
         ear?.stop()
         ear = nil
         matcher = nil
+        glide = NarrationGlide()
         heard = HeardWords()
-        pages?.markNarration(at: nil)
+        mark(nil)
     }
 
     // MARK: - Follow along
@@ -316,6 +323,12 @@ final class ReadAlong {
         clock?.setSpeed(self.speed, now: now())
     }
 
+    func setHighlightsWord(_ isOn: Bool) {
+        highlightsWord = isOn
+        defaults.set(isOn, forKey: Self.highlightsWordKey)
+        tick()
+    }
+
     /// Pauses and carries on with the audiobook.
     private func watchPlayback() {
         let now = now()
@@ -379,8 +392,11 @@ final class ReadAlong {
         guard matcher != nil, phase != .starting else { return }
         let moved = matcher?.hear(heard) ?? false
         guard let matcher else { return }
-        phase = matcher.place == nil || matcher.isLost ? .finding : .running
-        if moved { tick() }
+        let phase: Phase = matcher.place == nil || matcher.isLost ? .finding : .running
+        if phase != self.phase { self.phase = phase }
+        guard moved, let place = matcher.place else { return }
+        glide.hear(word: place, at: now())
+        tick()
     }
 
     /// The page on screen settles which of two passages alike is meant.
@@ -391,9 +407,6 @@ final class ReadAlong {
 
     // MARK: - Keeping the page with it
 
-    /// Speech-to-text runs a word or two behind the voice.
-    private static let wordsBehind = 2
-
     /// Where the narration is.
     private func narration(at now: Date) -> Position? {
         switch version {
@@ -401,13 +414,13 @@ final class ReadAlong {
             guard let clock, let progress, phase == .running || phase == .paused else { return nil }
             return progress.position(atCharacter: Int(clock.character(at: now)))
         case .listen:
-            guard phase == .running, let matcher, let place = matcher.place else { return nil }
-            let word = min(place + Self.wordsBehind, matcher.book.count - 1)
+            guard phase == .running, let matcher, let word = glide.word(at: now, count: matcher.book.count) else { return nil }
             return matcher.book.place(of: word).map { Position(index: $0.chapter, offset: $0.offset) }
         }
     }
 
-    /// Moves the page and the mark to where the narration is now. Runs four times a second.
+    /// Moves the page and the mark to where the narration is now. Runs ten times a second,
+    /// so the glow keeps up with the words.
     func tick() {
         guard isActive else { return }
         if version == .follow {
@@ -418,24 +431,29 @@ final class ReadAlong {
             }
         }
         guard let position = narration(at: now()) else {
-            pages?.markNarration(at: nil)
+            mark(nil)
             return
         }
         narrated = (position, now())
         guard let pages, !isBookClosed(), pages.canMoveForNarration else { return }
         let distance = pages.narrationDistance(to: position)
         if distance == .onScreen {
-            isLookingAway = false
-            pages.markNarration(at: position)
+            // Only when it changes: setting it redraws the reader's controls.
+            if isLookingAway { isLookingAway = false }
+            mark(position)
             return
         }
-        pages.markNarration(at: nil)
+        mark(nil)
         guard phase == .running, !isLookingAway else { return }
         switch distance {
         case .onScreen, .unknown: break
         case .turns(let turns): pages.turnForNarration(forward: turns > 0)
         case .far: pages.goForNarration(to: position)
         }
+    }
+
+    private func mark(_ position: Position?) {
+        pages?.markNarration(at: position, showsWord: highlightsWord)
     }
 
     /// The reader turned the page or jumped themselves.
