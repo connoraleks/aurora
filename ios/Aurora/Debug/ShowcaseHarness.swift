@@ -51,7 +51,7 @@ enum Showcase {
     static let avatar = ProcessInfo.processInfo.arguments.contains("-showcaseAvatar")
 
     /// `-showcaseCovers`: every book has made-up cover art (ShowcaseFixtures.coverArt), so the
-    /// backdrop has covers to glow with ("Cover glow" vs "Calm" in Settings → Appearance).
+    /// backdrop has covers to glow with ("Full" vs "Calm" in Customize your page > Theme > Cover glow).
     static let covers = ProcessInfo.processInfo.arguments.contains("-showcaseCovers")
     /// `-showcaseSpines`: well-known books with real covers and their spine colors (spineSample in ShowcaseFixtures).
     static let spines = ProcessInfo.processInfo.arguments.contains("-showcaseSpines")

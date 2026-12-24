@@ -110,14 +110,14 @@ struct ThemeWashView: View {
     var cover: UIImage?
     /// "Cover glow": the shelf glowing along the bottom, over the rising color (AmbientBackground).
     var shelf: [UIImage] = []
-    /// Settings → Appearance: "cover", "calm" or "plain", and a 0–150 strength (as AmbientBackground).
+    /// Customize your page > Theme > Cover glow: "cover", "calm" or "plain", and a 0–150 strength (as AmbientBackground).
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let setting = style == "plain" ? 0 : Double(intensity) / 100
-        // Your theme's color at its own strength whatever the style or glow strength, so "Plain"
+        // Your theme's color at its own strength whatever the style or glow strength, so "Off"
         // or a glow of 0 still shows it (the accent is fitted to read over exactly this much wash).
         let strength = AppTheme.washOpacity(scheme == .dark ? .night : .paper)
         // How present the cover glow is, 0 to 1: the color makes room for it. With no glow the

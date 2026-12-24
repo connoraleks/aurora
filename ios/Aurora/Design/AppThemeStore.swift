@@ -2,7 +2,7 @@ import Observation
 import SwiftUI
 
 /// Your theme across the app: the theme on your profile also colors your own Home, Library,
-/// Social and You, unless you switched "Use it across the app" off. Only you see it there.
+/// Social and You, unless you switched "Use these colors across the app" off. Only you see it there.
 ///
 /// Theme.accent, .primary, .aurora and .display read this store, and SwiftUI's observation
 /// redraws every view that read them when it changes, so a save shows everywhere at once.

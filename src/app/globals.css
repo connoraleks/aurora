@@ -461,7 +461,7 @@
   --icon-target: 3rem;
 }
 
-/* Backdrop setting (Settings → Appearance). The scale itself is --backdrop-scale, set inline. */
+/* Cover glow setting (Customize your page > Theme; "plain" is Off). The scale itself is --backdrop-scale, set inline. */
 [data-backdrop="calm"] .backdrop-extra,
 [data-backdrop="plain"] .backdrop-extra {
   display: none;

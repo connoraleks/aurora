@@ -330,8 +330,8 @@ struct CustomizePageSheet: View {
     /// Debug layout harness only: show these settings and choices instead of loading yours.
     var preview: Preview? = nil
     /// Show this one step and nothing else: Bookcase look, from the Library's options, "How
-    /// others see your bookcase" or a keepsake, or the step a panel's Change on your page is
-    /// about. The sheet is then that step's page, so closing it goes back to where it was
+    /// others see your bookcase" or a keepsake, Theme, from Settings and Search, or the step a
+    /// panel's Change on your page is about. The sheet is then that step's page, so closing it goes back to where it was
     /// opened, never to the list of steps (which you didn't come from).
     var startStep: Step? = nil
     /// With the Theme step: start at the theme book, at the bottom of it.
@@ -441,8 +441,13 @@ struct CustomizePageSheet: View {
         }
         .errorAlert($error)
         .sheetClose("Cancel")
+        .wearsMode(shownMode)
         .usageScreen("Customize page")
     }
+
+    /// Night or Paper as picked so far. The sheet wears it before you save, so you see your
+    /// colors in it; closing without saving leaves the app as it was.
+    private var shownMode: String? { settings.look == original.look ? nil : settings.look?.theme }
 
     /// Save is on the list and on every step, so a change never needs a trip back to save it.
     private var saveToolbarItem: some ToolbarContent {
@@ -522,7 +527,7 @@ struct CustomizePageSheet: View {
             return settings.bookplate == nil ? "None" : "On"
         case .theme:
             let look = AppTheme.preset(for: settings.theme)?.label ?? "Your own"
-            return settings.themeBook.map { "\(look), \($0.title)" } ?? look
+            return [settings.look?.mode.label, look, settings.themeBook?.title].compactMap { $0 }.joined(separator: ", ")
         case .shelfLook:
             let out = settings.shelfLook.keepsakes.count
             return out == 0 ? settings.shelfLook.shelf.label : "\(settings.shelfLook.shelf.label), \(out) \(out == 1 ? "keepsake" : "keepsakes")"
@@ -609,6 +614,8 @@ struct CustomizePageSheet: View {
             .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
             .accessibilityElement(children: .combine)
 
+            if let look = settings.look { modeGrid(look) }
+
             presetGrid
 
             choiceGrid("Backdrop", PageBackdrop.presets + [.custom], selected: settings.theme.backdrop, label: \.label) { b in
@@ -624,6 +631,8 @@ struct CustomizePageSheet: View {
                      ?? "Pick a theme book or a Top 8 book and your page glows with its cover.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
+            if let look = settings.look { glowGrid(look) }
+
             choiceGrid("Accent", PageAccent.presets + [.custom], selected: settings.theme.accent, label: \.label) { a in
                 Circle().fill(a == .custom ? Color(UIColor(hex: customAccent)) : a.color).frame(width: 24, height: 24)
             } pick: { pickAccent($0) }
@@ -639,13 +648,54 @@ struct CustomizePageSheet: View {
 
             Toggle(isOn: $settings.appWide) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Use it across the app")
-                    Text("Your Home, Library, Social and You take this theme too. Only you see it there; friends see it on your page. Books you read keep their own Paper or Night.")
+                    Text("Use these colors across the app")
+                    Text("Your Home, Library, Social and You take your backdrop, accent and font too. Only you see them there; friends see them on your page. Books you read keep their own Paper or Night.")
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
             }
         } footer: {
-            Text("Pick a ready-made theme or mix your own: the backdrop behind your page, a color for buttons, links and little touches, and the font for every heading.")
+            Text("How Book Worms looks, all in one place. Friends see the backdrop, accent and font on your page. Night or Paper and the cover glow are only for you.")
+        }
+    }
+
+    /// Night, Paper, or whatever this device is set to.
+    private func modeGrid(_ look: AppLook) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            choiceGrid("Night or Paper", AppLook.modes, selected: look.mode, label: \.label) { mode in
+                HStack(spacing: 0) {
+                    if mode.id != "paper" { ModeSwatch(scheme: .dark) }
+                    if mode.id != "night" { ModeSwatch(scheme: .light) }
+                }
+                .frame(height: 40)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line, lineWidth: 1))
+            } pick: { settings.look?.theme = $0.id }
+            Text(AppLook.modeHint).font(.footnote).foregroundStyle(Theme.inkMuted)
+        }
+    }
+
+    /// How much of your books' covers glows behind your app, and how strongly.
+    private func glowGrid(_ look: AppLook) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            choiceGrid("Cover glow", AppLook.glows, selected: look.glow, label: \.label) { glow in
+                GlowSwatch(theme: settings.theme, style: glow.id, strength: Double(look.backdropIntensity) / 100)
+            } pick: { settings.look?.backdropStyle = $0.id }
+            Text("\(look.glowDescription) \(AppLook.glowHint)").font(.footnote).foregroundStyle(Theme.inkMuted)
+            if look.backdropStyle != "plain" {
+                LabeledContent("Glow strength", value: "\(look.backdropIntensity)%")
+                    .font(.subheadline)
+                    .accessibilityHidden(true)
+                Slider(
+                    value: Binding(
+                        get: { Double(look.backdropIntensity) },
+                        set: { settings.look?.backdropIntensity = Int($0.rounded()) }
+                    ),
+                    in: 0 ... 150,
+                    step: 10
+                )
+                .accessibilityLabel("Glow strength")
+                .accessibilityValue("\(look.backdropIntensity)%")
+            }
         }
     }
 
@@ -971,6 +1021,7 @@ struct CustomizePageSheet: View {
             if let c = fresh.theme.accentColor { customAccent = c }
             if let c = fresh.theme.backdropColor { customBackdrop = c }
             AppThemeStore.shared.update(theme: fresh.theme, appWide: fresh.appWide)
+            if let look = fresh.look { AppearancePrefs.store(look) }
         } catch {
             self.error = "Couldn't load your page. Try again."
         }
@@ -1009,8 +1060,9 @@ struct CustomizePageSheet: View {
         saving = true
         Task {
             do {
-                try await api.saveMyPage(settings)
+                try await api.saveMyPage(settings, look: settings.look == original.look ? nil : settings.look)
                 AppThemeStore.shared.update(theme: settings.theme, appWide: settings.appWide)
+                if let look = settings.look { AppearancePrefs.store(look) }
                 // Your Library stands on the same boards: show them there right away.
                 if settings.shelfLookReady { UserDefaults.standard.set(settings.shelfLook.stored, forKey: ShelfLook.storageKey) }
                 NotificationCenter.default.post(name: .auroraProfileChanged, object: nil)
@@ -1025,6 +1077,70 @@ struct CustomizePageSheet: View {
             saving = false
         }
     }
+}
+
+/// A scrap of the page in Night or Paper, in that mode's own colors whatever you're using now.
+private struct ModeSwatch: View {
+    let scheme: ColorScheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Capsule().fill(Theme.ink).frame(width: 24, height: 5)
+            Capsule().fill(Theme.inkFaint).frame(height: 5)
+        }
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(Theme.bg)
+        .environment(\.colorScheme, scheme)
+    }
+}
+
+/// A small screen with the glow each choice gives: over the top, along the bottom too, or none.
+private struct GlowSwatch: View {
+    let theme: PageTheme
+    let style: String
+    let strength: Double
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ZStack {
+            Theme.bg
+            theme.backdropGradient.opacity(AppTheme.washOpacity(scheme == .dark ? .night : .paper))
+            if style != "plain" {
+                Ellipse().fill(theme.tint)
+                    .frame(width: 70, height: 34)
+                    .blur(radius: 10)
+                    .opacity(min(1, (style == "calm" ? 0.45 : 0.9) * strength))
+                    .offset(y: -24)
+            }
+            if style == "cover" {
+                HStack(spacing: 6) {
+                    ForEach(0 ..< 3, id: \.self) { _ in Circle().fill(theme.tint).frame(width: 22, height: 22) }
+                }
+                .blur(radius: 6)
+                .opacity(min(1, 0.6 * strength))
+                .offset(y: 24)
+            }
+        }
+        .frame(height: 48)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line, lineWidth: 1))
+        .accessibilityHidden(true)
+    }
+}
+
+/// Shows a sheet in Night or Paper before it is saved; nil follows the app.
+private struct WearsMode: ViewModifier {
+    let mode: String?
+    @AppStorage(AppearancePrefs.themeKey) private var saved = "system"
+
+    func body(content: Content) -> some View {
+        content.preferredColorScheme(AppearancePrefs.colorScheme(for: mode ?? saved) ?? FollowsAppTheme.deviceScheme)
+    }
+}
+
+private extension View {
+    func wearsMode(_ mode: String?) -> some View { modifier(WearsMode(mode: mode)) }
 }
 
 /// Books from your library, filtered as you type.

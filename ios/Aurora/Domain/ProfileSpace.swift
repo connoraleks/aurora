@@ -370,14 +370,59 @@ struct GuestbookNote: Decodable, Identifiable, Hashable {
     }
 }
 
+/// How your own app looks, whoever's page you're on: picked with your page's theme (Customize
+/// your page > Theme) so there's one place for it, saved with your account's settings, seen
+/// only by you. The same as AppLook in src/domain/settings.ts, with the same words
+/// (settings.test.ts checks them).
+struct AppLook: Equatable {
+    /// "night", "paper" or "system".
+    var theme = "night"
+    /// "cover", "calm" or "plain".
+    var backdropStyle = "cover"
+    /// 0 to 150 percent.
+    var backdropIntensity = 100
+
+    struct Choice: Identifiable, Equatable {
+        let id: String
+        let label: String
+    }
+
+    static let modes = [Choice(id: "night", label: "Night"), Choice(id: "paper", label: "Paper"), Choice(id: "system", label: "Match device")]
+    static let glows = [Choice(id: "cover", label: "Full"), Choice(id: "calm", label: "Calm"), Choice(id: "plain", label: "Off")]
+
+    static let modeHint = "For your whole app, on the website and the iPhone app. Friends see your page in the one they use."
+    static let glowHint = "Only you see it."
+
+    var mode: Choice { Self.modes.first { $0.id == theme } ?? Self.modes[0] }
+    var glow: Choice { Self.glows.first { $0.id == backdropStyle } ?? Self.glows[0] }
+
+    var glowDescription: String {
+        switch backdropStyle {
+        case "calm": "Only the soft wash of your current book's cover at the top. Nothing along the bottom, nothing moving."
+        case "plain": "No covers behind the page, only your backdrop."
+        default: "Your current book's cover glows behind the page, with your other books glowing along the bottom."
+        }
+    }
+
+    /// "Night, Old library": what your app is wearing, for the row in Settings (themeName on the
+    /// website). `pageTheme` is nil for the app's own look.
+    func name(with pageTheme: PageTheme?) -> String {
+        guard let pageTheme else { return mode.label }
+        return "\(mode.label), \(AppTheme.preset(for: pageTheme)?.label ?? "Your own")"
+    }
+}
+
 /// Your page's settings, for the editor.
 struct MyPageSettings: Equatable {
     var statusText = ""
     var statusSetAt: String?
     var statusPinned = false
     var theme = PageTheme()
-    /// "Use it across the app": your theme also colors your own Home, Library, Social and You.
+    /// "Use these colors across the app": your theme also colors your own Home, Library, Social and You.
     var appWide = true
+    /// Night or Paper and the cover glow: your account's settings, picked here with the rest of
+    /// your theme. Nil when they couldn't be loaded: the editor leaves them out.
+    var look: AppLook?
     var themeBook: SpaceBook?
     var themeNote = ""
     var topBooks: [SpaceBook] = []

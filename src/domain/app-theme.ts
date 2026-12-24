@@ -13,12 +13,13 @@
  * ios/AuroraTests/Fixtures/app-theme-cases.json so the two always pick the same colors.
  */
 import { normalizeHex, type Backdrop, type PageTheme } from "./profile-space";
+import { LABELS, type ThemeSetting } from "./settings";
 
 export { normalizeHex };
 
 export type Mode = "night" | "paper";
 
-/** How strongly a backdrop's colors wash over the page, before the Appearance setting scales it. */
+/** How strongly a backdrop's colors wash over the page, whatever the cover glow is set to. */
 export const WASH_OPACITY: Record<Mode, number> = { night: 0.3, paper: 0.15 };
 
 /** The page, and what text and buttons sit on, in each mode (same as globals.css / Theme.swift). */
@@ -209,4 +210,10 @@ export function isCustomized(theme: PageTheme): boolean {
 export function presetFor(theme: PageTheme): (typeof PRESETS)[number]["id"] | null {
   const hit = PRESETS.find((p) => p.theme.backdrop === theme.backdrop && p.theme.accent === theme.accent && p.theme.font === theme.font);
   return hit?.id ?? null;
+}
+
+/** "Night, Old library": what your app is wearing, for the row in Settings. `theme` is null for the app's own look. */
+export function themeName(mode: ThemeSetting, theme: PageTheme | null): string {
+  const label = theme && (PRESETS.find((p) => p.id === presetFor(theme))?.label ?? "Your own");
+  return [LABELS.theme[mode], label].filter(Boolean).join(", ");
 }

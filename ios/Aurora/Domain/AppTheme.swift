@@ -15,7 +15,7 @@ import Foundation
 enum AppTheme {
     enum Mode { case night, paper }
 
-    /// How strongly a backdrop's colors wash over the page, before Settings > Appearance scales it.
+    /// How strongly a backdrop's colors wash over the page, whatever the cover glow is set to.
     static let washNight = 0.3
     static let washPaper = 0.15
     static func washOpacity(_ mode: Mode) -> Double { mode == .night ? washNight : washPaper }

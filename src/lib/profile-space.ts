@@ -5,6 +5,8 @@ import { parseBookplate, type Bookplate } from "@/domain/bookplate";
 import { DEFAULT_THEME, parseSpace, parseTheme, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
 import { DEFAULT_SHELF_LOOK, earnedKeepsakes, parseShelfLook, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
 import { DEFAULT_PANELS, cleanNames, parsePrompts, resolvePanels, type PagePanels, type PromptAnswer } from "@/domain/profile-showcase";
+import { appLook, type AppLook } from "@/domain/settings";
+import { getMySettings } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 /** Someone's status line, theme, Top 8 and theme book, as the viewer may see them. */
@@ -93,8 +95,8 @@ const PAGE_COLUMNS = `status_text, status_set_at, status_pinned, theme_book_id, 
 const SHOWCASE_COLUMNS = "panel_order, panels_hidden, favorite_authors, favorite_series, prompts, featured_review_id, featured_collection_id";
 
 /**
- * Your theme for your own app: null when it's the app's own look or you switched "Use it
- * across the app" off (or before the migration is live). One small read, beside the others
+ * Your theme for your own app: null when it's the app's own look or you switched "Use these
+ * colors across the app" off (or before the migration is live). One small read, beside the others
  * the app's layout makes on every page.
  */
 export const getMyAppTheme = cache(async (): Promise<PageTheme | null> => {
@@ -111,8 +113,10 @@ export const getMyAppTheme = cache(async (): Promise<PageTheme | null> => {
 export interface MyPage {
   status: { text: string; setAt: string | null; pinned: boolean };
   theme: PageTheme;
-  /** "Use it across the app": your theme also colors your own Home, Library, Social and You. */
+  /** "Use these colors across the app": your theme also colors your own Home, Library, Social and You. */
   appWide: boolean;
+  /** Night or Paper and the cover glow: your account's, edited with your theme. */
+  look: AppLook;
   themeBookId: string | null;
   themeNote: string;
   topBooks: SpaceBook[];
@@ -151,7 +155,7 @@ export async function getMyPage(): Promise<MyPage | null> {
   if (!viewer) return null;
   const supabase = await createClient();
   const readPage = (columns: string) => supabase.from("profile_pages").select(columns).eq("user_id", viewer.id).maybeSingle();
-  const [withShowcase, top, library, shelves, plate, shelfLook] = await Promise.all([
+  const [withShowcase, top, library, shelves, plate, shelfLook, settings] = await Promise.all([
     readPage(`${PAGE_COLUMNS}, ${SHOWCASE_COLUMNS}`),
     supabase.from("top_books").select("position, book:books(id, title, authors, cover_url)").eq("user_id", viewer.id).order("position"),
     supabase
@@ -163,6 +167,7 @@ export async function getMyPage(): Promise<MyPage | null> {
     supabase.from("collections").select("id, name, books:collection_books(count)").eq("user_id", viewer.id).order("position").order("created_at"),
     getMyBookplate(),
     getMyShelfLook(),
+    getMySettings(),
   ]);
   // Before the showcase migration is live those columns don't exist: read the page as before.
   const showcaseReady = !withShowcase.error;
@@ -210,6 +215,7 @@ export async function getMyPage(): Promise<MyPage | null> {
     status: { text: p?.status_text ?? "", setAt: p?.status_set_at ?? null, pinned: p?.status_pinned ?? false },
     theme: p ? parseTheme(p) : DEFAULT_THEME,
     appWide: (p?.app_wide as boolean | undefined) ?? true,
+    look: appLook(settings),
     themeBookId: p?.theme_book_id ?? null,
     themeNote: p?.theme_note ?? "",
     topBooks: ((top.data ?? []) as unknown as Row[])

@@ -109,6 +109,7 @@ enum LayoutHarness {
         let args = ProcessInfo.processInfo.arguments
         var settings = MyPageSettings()
         settings.showcaseReady = true
+        settings.look = AppearancePrefs.deviceLook
         settings.theme = PageTheme(backdrop: .night, accent: .lilac, font: .serif)
         settings.panels = showcaseSpace.panels
         settings.favoriteAuthors = showcaseSpace.favorites.authors

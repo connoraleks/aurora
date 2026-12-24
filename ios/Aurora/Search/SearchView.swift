@@ -12,6 +12,7 @@ struct SearchView: View {
     @State private var query = ""
     @State private var scope = SearchScope.all
     @State private var showsSettings = false
+    @State private var customizingTheme = false
     @State private var error: String?
     // What the last search found.
     @State private var books: [BookCandidate] = []
@@ -169,6 +170,7 @@ struct SearchView: View {
         .sheet(isPresented: $importingBooks) {
             ImportBooksView(api: api) { await shelf.refresh() }
         }
+        .sheet(isPresented: $customizingTheme) { CustomizePageSheet(api: api, startStep: .theme) }
         .sheet(isPresented: $showsFolders) { FoldersSheet(api: api) }
         .sheet(isPresented: $startingClub) {
             NewClubSheet(api: api) { id in
@@ -537,6 +539,7 @@ struct SearchView: View {
         case .clubGoal: path.append(ClubRoute.goals)
         case .notifications: path.append(NotificationsRoute())
         case .settings: showsSettings = true
+        case .theme: customizingTheme = true
         case .startClub: startingClub = true
         case .discover: links.pending = .discover
         case .importBooks: importingBooks = true

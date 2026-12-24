@@ -13,6 +13,7 @@ import {
   isCustomized,
   presetFor,
   resolveAccent,
+  themeName,
   washStops,
 } from "./app-theme";
 import { DEFAULT_THEME, type PageTheme } from "./profile-space";
@@ -74,6 +75,12 @@ describe("app theme", () => {
     expect(isCustomized({ ...DEFAULT_THEME, font: "mono" })).toBe(true);
     expect(presetFor({ ...DEFAULT_THEME, backdrop: "meadow", accent: "sage", font: "rounded" })).toBe("meadow");
     expect(presetFor({ ...DEFAULT_THEME, backdrop: "meadow", accent: "rose", font: "rounded" })).toBeNull();
+  });
+
+  it("names what your app is wearing", () => {
+    expect(themeName("night", null)).toBe("Night");
+    expect(themeName("system", { ...DEFAULT_THEME, backdrop: "library", accent: "amber" })).toBe("Match device, Old library");
+    expect(themeName("paper", { ...DEFAULT_THEME, backdrop: "library", accent: "sky" })).toBe("Paper, Your own");
   });
 
   it("AppTheme.swift carries the same presets and numbers", () => {

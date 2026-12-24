@@ -41,6 +41,19 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-24",
+    // Theme choices moved from Settings to your profile.
+    liveAt: "2026-12-27T00:00:00Z",
+    items: [
+      {
+        title: "One place for your theme",
+        how: "Night or Paper and the background moved out of Settings and into your profile. Open Customize your page, then Theme, to pick them with your backdrop, accent and font. Settings has a shortcut.",
+        icon: "sparkles",
+        action: { label: "Open Settings", to: "settings" },
+      },
+    ],
+  },
+  {
     id: "2026-12-22c",
     // Library: the shelf's name, search and one options button.
     liveAt: "2026-12-23T03:00:00Z",

@@ -174,7 +174,7 @@ struct AmbientBackground: View {
     var shelf: [UIImage] = []
     /// A friend's "Book cover" page shows their cover's glow even when your theme reaches the app.
     var ignoresAppTheme = false
-    /// Settings → Appearance: "cover", "calm" (no colour blobs) or "plain", and a 0–150 strength.
+    /// Customize your page > Theme > Cover glow: "cover", "calm" (no colour blobs) or "plain", and a 0–150 strength.
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
 
@@ -217,7 +217,7 @@ struct ShelfGlow: View {
     let covers: [UIImage]
     /// The screen's size.
     let size: CGSize
-    /// Settings → Appearance strength, 0–1.5.
+    /// Glow strength, 0–1.5.
     let scale: Double
     @Environment(\.colorScheme) private var scheme
 
@@ -261,7 +261,7 @@ struct CoverGlow: View {
     let cover: UIImage
     /// The screen's size.
     let size: CGSize
-    /// Settings → Appearance strength, 0–1.5.
+    /// Glow strength, 0–1.5.
     let scale: Double
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
 

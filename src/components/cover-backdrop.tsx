@@ -38,11 +38,11 @@ const fadeDown = "linear-gradient(to bottom, #000 30%, transparent)";
 const fadeUp = "linear-gradient(to top, #000, transparent)";
 
 /**
- * How strongly a theme's backdrop color shows (WASH_OPACITY). Settings → Appearance's style and
- * glow strength don't touch it: "Plain" or a glow of 0 still shows your theme's color.
+ * How strongly a theme's backdrop color shows (WASH_OPACITY). The cover glow
+ * (Customize your page > Theme) doesn't touch it: "Off" or a glow of 0 still shows your theme's color.
  */
 const WASH = "var(--theme-wash)";
-/** How present the cover glow is, 0 ("Plain" or a glow of 0) to 1: your color makes room for it. */
+/** How present the cover glow is, 0 ("Off" or a glow of 0) to 1: your color makes room for it. */
 const COVER = "min(var(--backdrop-scale, 1), 1)";
 /** 1 when your theme's backdrop color reaches the whole app (set in src/app/(app)/layout.tsx), else 0. */
 const APP_WASH = "var(--app-wash, 0)";
@@ -70,7 +70,7 @@ export function WashLayers() {
  * Lore-style backdrop: the book you're reading, blown up and blurred behind the page, with
  * the rest of your shelf glowing in along the bottom, a few drifting dust specks and fine grain.
  * Sized to the viewport so a phone, a tablet and a big monitor all get the same wash of colour.
- * The reader's backdrop setting (Settings → Appearance) scales it through --backdrop-scale and
+ * The reader's cover glow setting (Customize your page > Theme) scales it through --backdrop-scale and
  * in "calm" softens the cover and hides the shelf glow and dust (see [data-backdrop] in globals.css).
  * When your theme has a backdrop color (`appWash`), the two share the page: the cover glows
  * from the top and your color rises from the bottom, with a faint wash of it under the cover.

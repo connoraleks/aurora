@@ -47,6 +47,16 @@ struct AccountSettings: Codable, Equatable {
 
     static let defaults = AccountSettings()
 
+    /// Night or Paper and the cover glow, which Customize your page saves with your theme.
+    var look: AppLook {
+        get { AppLook(theme: theme, backdropStyle: backdropStyle, backdropIntensity: backdropIntensity) }
+        set {
+            theme = newValue.theme
+            backdropStyle = newValue.backdropStyle
+            backdropIntensity = newValue.backdropIntensity
+        }
+    }
+
     enum CodingKeys: String, CodingKey {
         case theme
         case backdropStyle = "backdrop_style"
@@ -294,6 +304,24 @@ extension AuroraAPI {
         try await client
             .from("user_settings")
             .upsert(Row(user_id: userId, settings: settings), onConflict: "user_id")
+            .execute()
+    }
+
+    /// Saves Night or Paper and the cover glow alone, from Customize your page.
+    func saveAppLook(_ look: AppLook) async throws {
+        let userId = try await currentUserId()
+        struct Row: Encodable {
+            let user_id: UUID
+            let theme: String
+            let backdrop_style: String
+            let backdrop_intensity: Int
+        }
+        try await client
+            .from("user_settings")
+            .upsert(
+                Row(user_id: userId, theme: look.theme, backdrop_style: look.backdropStyle, backdrop_intensity: look.backdropIntensity),
+                onConflict: "user_id"
+            )
             .execute()
     }
 

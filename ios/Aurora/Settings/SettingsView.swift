@@ -55,6 +55,7 @@ struct SettingsView: View {
     @State private var isExportingGoodreads = false
     @State private var showsDelete = false
     @State private var showsPassword = false
+    @State private var customizingTheme = false
     @State private var importingBooks = false
     @State private var confirmSignOut = false
     /// Open reports, when this account runs Book Worms; nil for everyone else.
@@ -125,6 +126,12 @@ struct SettingsView: View {
                 }
             }
             .sheet(isPresented: $showsPassword) { SetPasswordView() }
+            .sheet(isPresented: $customizingTheme) {
+                CustomizePageSheet(api: api, onSaved: { saved in
+                    // Keep this sheet's copy in step, or its next save would put the old look back.
+                    if let look = saved.look { settings.look = look }
+                }, startStep: .theme)
+            }
             .sheet(isPresented: $importingBooks) {
                 ImportBooksView(api: api) { await shelf.refresh() }
             }
@@ -194,35 +201,18 @@ struct SettingsView: View {
 
     private var appearanceSection: some View {
         Section {
-            Picker("Theme", selection: setting(\.theme)) {
-                Text("Night").tag("night")
-                Text("Paper").tag("paper")
-                Text("Match device").tag("system")
-            }
-            Picker("Background", selection: setting(\.backdropStyle)) {
-                Text("Cover glow").tag("cover")
-                Text("Calm").tag("calm")
-                Text("Plain").tag("plain")
-            }
-            // Same words as the website (LABELS.backdrop_style_hint in src/domain/settings.ts).
-            Text(Self.backdropHint(settings.backdropStyle))
-                .font(.footnote)
-                .foregroundStyle(Theme.inkMuted)
-            if settings.backdropStyle != "plain" {
-                VStack(alignment: .leading) {
-                    LabeledContent("Glow strength", value: "\(settings.backdropIntensity)%")
-                    Slider(
-                        value: Binding(
-                            get: { Double(settings.backdropIntensity) },
-                            set: { settings.backdropIntensity = Int($0); AppearancePrefs.store(settings) }
-                        ),
-                        in: 0 ... 150,
-                        step: 10
-                    ) { editing in
-                        if !editing { scheduleSave() }
-                    }
+            // Night or Paper, the cover glow and your colors are all picked on your page
+            // (Customize your page > Theme). This opens that step alone and comes back here.
+            Button { customizingTheme = true } label: {
+                HStack(spacing: 8) {
+                    LabeledContent("Theme and colors", value: settings.look.name(with: AppThemeStore.shared.theme))
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.inkFaint)
+                        .accessibilityHidden(true)
                 }
             }
+            .foregroundStyle(Theme.ink)
             Picker("Icon size", selection: setting(\.iconSize)) {
                 ForEach(IconSize.allCases) { Text($0.label).tag($0.rawValue) }
             }
@@ -231,15 +221,7 @@ struct SettingsView: View {
         } header: {
             Text("Appearance")
         } footer: {
-            Text("Saved to your account, so the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo. The app icon is for this device only.")
-        }
-    }
-
-    static func backdropHint(_ style: String) -> String {
-        switch style {
-        case "calm": "Only the soft wash of your current book's cover at the top. Nothing along the bottom, nothing moving."
-        case "plain": "A flat background."
-        default: "Your current book's cover glows behind the page, with your other books glowing along the bottom."
+            Text("Night or Paper, backdrop, cover glow, accent and font are all part of your profile. The website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo. The app icon is for this device only.")
         }
     }
 
@@ -601,7 +583,7 @@ struct SettingsView: View {
                 AppearancePrefs.store(loadedSettings)
             } else {
                 // Never saved: start from what this phone shows today.
-                settings.theme = UserDefaults.standard.string(forKey: AppearancePrefs.themeKey) ?? "system"
+                settings.look = AppearancePrefs.deviceLook
                 settings.iconSize = UserDefaults.standard.string(forKey: IconSize.storageKey) ?? IconSize.standard.rawValue
             }
             goal = loadedGoal

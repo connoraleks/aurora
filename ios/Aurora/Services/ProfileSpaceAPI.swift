@@ -127,6 +127,8 @@ extension AuroraAPI {
         async let plate = bookplate(userId: me)
         // Throws before the shelf look migration is live: the editor then leaves that section out.
         async let shelfLook = myShelfLookSettings(userId: me)
+        // Night or Paper and the cover glow. No row yet: what this device shows.
+        async let account = accountSettings()
         // Before the showcase migration is live those columns don't exist: read the page as before.
         var showcaseReady = true
         let page: PageRow?
@@ -174,6 +176,8 @@ extension AuroraAPI {
             settings.keepsakesEarned = found.earned
             settings.shelfLookReady = true
         }
+        // When it can't be read the editor leaves these out, so a save never resets them.
+        do { settings.look = try await account?.look ?? AppearancePrefs.deviceLook } catch { settings.look = nil }
         settings.topBooks = top.compactMap(\.book)
         return settings
     }
@@ -269,8 +273,9 @@ extension AuroraAPI {
         return (theme, row.app_wide ?? true)
     }
 
-    /// Saves everything on Customize your page at once.
-    func saveMyPage(_ s: MyPageSettings) async throws {
+    /// Saves everything on Customize your page at once. `look` (Night or Paper and the cover glow)
+    /// only when it changed, so this phone never overwrites a change made on the website.
+    func saveMyPage(_ s: MyPageSettings, look: AppLook? = nil) async throws {
         let me = try await currentUserId()
         struct Row: Encodable {
             let user_id: UUID
@@ -366,5 +371,6 @@ extension AuroraAPI {
         if s.bookplateReady { try await setBookplate(s.bookplate) }
         // Your shelf style and keepsakes live with your other bookcase settings.
         if s.shelfLookReady { try await saveShelfLook(s.shelfLook, earned: s.keepsakesEarned) }
+        if let look { try await saveAppLook(look) }
     }
 }

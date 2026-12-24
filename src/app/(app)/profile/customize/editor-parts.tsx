@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { BookCover } from "@/components/ui/book-cover";
 import { Input } from "@/components/ui/field";
 import type { SpaceBook } from "@/domain/profile-space";
+import { cn } from "@/lib/cn";
 
 /** Which step of Customize is open (one at a time), shared by the steps wherever they're defined. */
 const OpenStep = createContext<{ open: string | null; toggle: (id: string) => void }>({ open: null, toggle: () => {} });
@@ -106,6 +107,23 @@ export function Part({ id, title, hint, children }: { id: string; title: string;
       </div>
       {children}
     </section>
+  );
+}
+
+/** One of a grid of choices: a swatch over its name, outlined when it's the one picked. */
+export function Choice({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={cn(
+        "flex min-h-11 flex-col items-center gap-1.5 rounded-xl border p-2 text-xs transition-colors",
+        selected ? "border-ink text-ink" : "border-line text-ink-muted hover:text-ink",
+      )}
+    >
+      {children}
+    </button>
   );
 }
 
