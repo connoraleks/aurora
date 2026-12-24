@@ -86,6 +86,7 @@ struct SmallPillLook: ViewModifier {
             .foregroundStyle(selected ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(destructive ? Theme.danger : Theme.ink))
             .background(Capsule().fill(selected ? AnyShapeStyle(.pagePrimary) : AnyShapeStyle(Theme.surface)))
             .overlay { if !selected { Capsule().stroke(Theme.line) } }
+            .modifier(OnCardWhen(filled: !selected))
             // Looks the same size, but taps land up to 7pt above and below (about 44pt in all).
             .padding(.vertical, 7)
             .contentShape(Rectangle())

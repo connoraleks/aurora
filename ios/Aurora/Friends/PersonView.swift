@@ -336,6 +336,7 @@ struct PersonView: View {
                     }
                 }
                 .background(ThemedHeaderBackground(theme: space.theme))
+                .onCard()
                 if !page.sharedClubs.isEmpty {
                     PageRow {
                         HStack(spacing: 8) {

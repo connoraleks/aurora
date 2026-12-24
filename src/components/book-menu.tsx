@@ -243,7 +243,7 @@ export function BookMenu({
               >
                 <input type="hidden" name="shelfId" value={entry.id} />
                 <span className="flex-1 text-sm text-ink-muted">Remove with its history?</span>
-                <PendingButton role="menuitem" type="submit" className="rounded-full bg-danger px-3 py-1 text-sm font-medium text-white">
+                <PendingButton role="menuitem" type="submit" className="rounded-full bg-danger px-3 py-1 text-sm font-medium text-bg">
                   Remove
                 </PendingButton>
               </form>

@@ -151,6 +151,7 @@ struct ReaderView: View {
         // The closed book shows the status bar with its controls (Connor, 2026-12-16): on the
         // folded Duo hiding it collapses the side column the close and page buttons sit in.
         .statusBarHidden(bookCover == nil ? !showsChrome : !coverControlsShown)
+        .onReaderPage(isDark: isDarkPage)
         .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
         .task { await model.keepPresence() }

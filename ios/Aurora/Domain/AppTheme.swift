@@ -11,6 +11,11 @@ import Foundation
 /// (lighter on Night, darker on Paper) until it reads at 4.5:1 on every surface it can sit
 /// on, including the backdrop's color. Colors that already pass are used exactly as picked.
 ///
+/// A backdrop color you pick yourself is drawn exactly as picked, in Night and in Paper alike
+/// (Connor, 2026-12-24): the color alone decides whether the page's text is light or dark
+/// (textMode), and Night or Paper changes the cards, and what sits like a card (the tab bar,
+/// menus). The ready-made themes keep today's wash: no one text color reads on all of their colors.
+///
 /// Mirrors src/domain/app-theme.ts line for line; src/domain/app-theme.test.ts checks that the
 /// numbers here match and AppThemeTests.swift checks both pick the same colors.
 enum AppTheme {
@@ -169,11 +174,9 @@ enum AppTheme {
         return backdropStops[theme.backdrop]
     }
 
-    /// The colors the page itself is drawn from: a custom backdrop skips the lighter tint, which
-    /// turns gray once it's dark enough to read on.
-    static func pageStops(_ theme: PageTheme) -> [String]? {
-        guard theme.backdrop == .custom else { return washStops(theme) }
-        return theme.backdropColor.map { [$0, mix($0, "#000000", 0.12), mix($0, "#000000", 0.35)] }
+    /// The backdrop color you picked yourself, which the page shows as it is; nil for every other backdrop.
+    static func trueColor(_ theme: PageTheme) -> String? {
+        theme.backdrop == .custom ? theme.backdropColor : nil
     }
 
     /// The hardest thing to read on over a page of this color: Night's lightest, Paper's darkest.
@@ -204,9 +207,18 @@ enum AppTheme {
         mode == .night ? (bgNight, raisedNight) : (bgPaper, raisedPaper)
     }
 
+    /// What the page is filled with under a theme, corner to corner: your own color, or the
+    /// ready-made theme's. Nil for the app's own glow.
+    static func pageColors(_ theme: PageTheme, _ mode: Mode) -> [String]? {
+        if let own = trueColor(theme) { return [own, own] }
+        return washStops(theme).map { washColors($0, mode) }
+    }
+
     /// A washed page's plain background and raised panels (menus), where the gradient doesn't reach.
-    static func washPlain(_ stops: [String], _ mode: Mode) -> (bg: String, raised: String) {
-        let bg = washColors(stops, mode)[1]
+    static func pagePlain(_ theme: PageTheme, _ mode: Mode) -> (bg: String, raised: String) {
+        // Menus sit like cards, so over your own color they are your cards' color.
+        if let own = trueColor(theme) { return (own, cardFill(theme, mode) ?? ownPlain(mode).raised) }
+        guard let bg = pageColors(theme, mode)?[1] else { return ownPlain(mode) }
         return (bg, mode == .night ? hardestSurface(bg, mode) : raisedPaper)
     }
 
@@ -222,17 +234,21 @@ enum AppTheme {
     /// What the Blur shelf back is drawn in (ShelfLook.Back): a deep shade of the page's
     /// color, dark enough in either mode for pale keepsakes to stand out and for light text to
     /// read. Paper's is a little softer. On a Night page nearly that dark already it's a
-    /// lighter shade instead, so the back still shows. `stops` is nil on the app's own page. The same as shelfBackColor in src/domain/app-theme.ts.
-    static func shelfBackColor(_ stops: [String]?, _ mode: Mode) -> String {
-        guard let stops, let first = stops.first else { return mode == .night ? ownShelfBackNight : ownShelfBackPaper }
+    /// lighter shade instead, so the back still shows. The same as shelfBackColor in src/domain/app-theme.ts.
+    static func shelfBackColor(_ theme: PageTheme, _ mode: Mode) -> String {
+        let own = trueColor(theme)
+        guard let color = own ?? washStops(theme)?.first, let page = pageColors(theme, mode)?[1] else {
+            return mode == .night ? ownShelfBackNight : ownShelfBackPaper
+        }
+        // A color you picked fills the page as it is, so its own lightness counts, not Night or Paper.
+        let side = own.map(textMode) ?? mode
         var back = "#000000"
         for step in 50...100 {
-            back = mix(first, "#000000", Double(step) / 100)
-            if mode == .paper { back = mix(back, "#ffffff", 0.15) }
+            back = mix(color, "#000000", Double(step) / 100)
+            if side == .paper { back = mix(back, "#ffffff", 0.15) }
             if contrast(shelfBackInk, back) >= 7 { break }
         }
-        let page = washColors(stops, mode)[1]
-        guard mode == .night, contrast(back, page) < 1.25 else { return back }
+        guard side == .night, contrast(back, page) < 1.25 else { return back }
         // As much lighter than the page as the faintest text on a back still reads at.
         var lift = 14
         repeat {
@@ -248,15 +264,14 @@ enum AppTheme {
     /// page, so the back is the page's, as it is when the cards' color is the page's own,
     /// which would hide the back. The same as shelfColorBack in src/domain/app-theme.ts.
     static func shelfColorBack(_ theme: PageTheme, _ mode: Mode) -> String {
-        let stops = pageStops(theme)
-        let fromPage = shelfBackColor(stops, mode)
+        let fromPage = shelfBackColor(theme, mode)
         guard let tone = cardTone(theme, mode), var back = cardFill(theme, mode) else { return fromPage }
         var step = 0
         while step <= 100, contrast(shelfBackInk, back) < 7 {
             back = mix(tone, "#000000", Double(step) / 100)
             step += 1
         }
-        let page = stops.map { washColors($0, mode)[1] } ?? (mode == .night ? bgNight : bgPaper)
+        let page = pageColors(theme, mode)?[1] ?? ownPlain(mode).bg
         return sameAtAGlance(back, page) ? fromPage : back
     }
 
@@ -286,9 +301,32 @@ enum AppTheme {
         }
     }
 
+    /// See-through cards over a color you picked: Night's or Paper's own, with up to this much of
+    /// your color.
+    static func cardBase(_ mode: Mode) -> String { mode == .night ? bgNight : raisedPaper }
+    static func cardTintMax(_ mode: Mode) -> Double { mode == .night ? 0.55 : 0.12 }
+    /// Chips and fields: a little darker than what they sit on (Theme.Washed.surfaceSunken).
+    static func sunken(_ mode: Mode) -> (color: String, alpha: Double) { mode == .night ? ("#000000", 0.18) : paperSunken }
+
+    /// How much of `color` a see-through card lets in with its faintest text still at 4.5:1.
+    static func cardTint(_ color: String, _ mode: Mode) -> Double {
+        let ink = mode == .night ? washedFaintNight : washedFaintPaper
+        var step = Int((cardTintMax(mode) * 100).rounded())
+        while step > 0 {
+            let card = mix(cardBase(mode), color, Double(step) / 100)
+            let surfaces = [card, mix(card, sunken(mode).color, sunken(mode).alpha)]
+            if surfaces.allSatisfy({ contrast(mix($0, ink.color, ink.alpha), $0) >= minContrast }) { break }
+            step -= 1
+        }
+        return Double(step) / 100
+    }
+
     /// The color cards are filled with in this mode, as strong as text allows, or nil when
-    /// they're see-through.
+    /// they're see-through over the app's own page or a ready-made theme. Over a color you
+    /// picked, see-through cards come out as this color; PageLook draws them as a pane, so the
+    /// cover glow shows too.
     static func cardFill(_ theme: PageTheme, _ mode: Mode) -> String? {
+        if theme.cards == .match { return trueColor(theme).map { mix(cardBase(mode), $0, cardTint($0, mode)) } }
         guard let tone = cardTone(theme, mode) else { return nil }
         return theme.cards == .plain ? tone : washColors([tone], mode)[0]
     }
@@ -299,31 +337,145 @@ enum AppTheme {
         washStops(theme) != nil || theme.cards == .accent || (theme.cards == .custom && theme.cardColor != nil)
     }
 
-    /// Everything accent-colored text or an accent button can sit on, in this mode.
-    static func accentSurfaces(_ mode: Mode, _ stops: [String]?, _ card: String? = nil) -> [String] {
-        let pages = washColors(stops ?? [], mode) + (card.map { [$0] } ?? [])
-        return [ownPlain(mode).raised, mode == .night ? accentInkNight : accentInkPaper] + pages.map { hardestSurface($0, mode) }
+    /// Which mode's text reads on a page of this color: Night's light text or Paper's dark,
+    /// whichever stands out more.
+    static func textMode(_ color: String) -> Mode {
+        contrast("#ffffff", color) >= contrast("#000000", color) ? .night : .paper
+    }
+
+    /// Where text goes over a color you picked: straight on the page, or on Night's or Paper's
+    /// cards.
+    enum Place: CaseIterable { case night, paper, page }
+
+    /// What's under the text there, and which mode's text it is. Nil for every other backdrop.
+    static func ground(_ theme: PageTheme, _ place: Place) -> (surface: String, mode: Mode)? {
+        guard let own = trueColor(theme) else { return nil }
+        let mode: Mode = switch place {
+        case .page: textMode(own)
+        case .night: .night
+        case .paper: .paper
+        }
+        return (place == .page ? own : cardFill(theme, mode) ?? cardBase(mode), mode)
+    }
+
+    /// How strong a soft badge is: half of a deep shade under light text, a little of the color
+    /// under dark.
+    static func soft(_ mode: Mode) -> Double { mode == .night ? 0.5 : 0.14 }
+
+    static func softColor(_ color: String, _ mode: Mode) -> String { mode == .night ? mix("#000000", color, 0.3) : color }
+
+    /// A soft badge of `color` on `surface`.
+    static func softOn(_ surface: String, _ color: String, _ mode: Mode, _ share: Double) -> String {
+        mix(surface, softColor(color, mode), share)
+    }
+
+    /// The most of a fill, up to `most`, that pure white or black still reads on: under dark text
+    /// on a middling color even black only just reads.
+    private static func readableShare(_ most: Double, _ mode: Mode, _ fill: (Double) -> String) -> Double {
+        var step = Int((most * 100).rounded())
+        while step > 0, contrast(tones(mode).strong, fill(Double(step) / 100)) < minContrast { step -= 1 }
+        return Double(step) / 100
+    }
+
+    /// How strong soft badges are there (softOn), and how deep chips and fields sink (sunken).
+    private static func shares(_ surface: String, _ mode: Mode) -> (soft: Double, sunken: Double) {
+        (readableShare(soft(mode), mode) { softOn(surface, tones(mode).strong, mode, $0) },
+         readableShare(sunken(mode).alpha, mode) { mix(surface, sunken(mode).color, $0) })
+    }
+
+    /// Everything accent-colored text or an accent button can sit on in this mode, on the app's
+    /// own page or a ready-made theme.
+    static func accentSurfaces(_ theme: PageTheme, _ mode: Mode) -> [String] {
+        let own = [ownPlain(mode).raised, mode == .night ? accentInkNight : accentInkPaper]
+        let pages = (pageColors(theme, mode) ?? []) + (cardFill(theme, mode).map { [$0] } ?? [])
+        return own + pages.map { hardestSurface($0, mode) }
     }
 
     /// `color` made readable on `surfaces`: same hue, lightness stepped lighter (Night) or
-    /// darker (Paper) one percent at a time until it reaches 4.5:1 on all of them.
-    static func fitAccent(_ color: String, _ mode: Mode, _ surfaces: [String]) -> String {
-        func worst(_ c: String) -> Double { surfaces.map { contrast(c, $0) }.min() ?? 21 }
+    /// darker (Paper) one percent at a time until it reaches `min` on all of them, and with
+    /// `soft` on its own soft badge of that strength there too.
+    static func fitAccent(_ color: String, _ mode: Mode, _ surfaces: [String], min needed: Double = minContrast, soft: Double? = nil) -> String {
+        func worst(_ c: String) -> Double {
+            surfaces.map { s in
+                Swift.min(contrast(c, s), soft.map { contrast(c, softOn(s, c, mode, $0)) } ?? 21)
+            }.min() ?? 21
+        }
         let (h, s, start) = toHsl(color)
         var l = start
         var out = color
         var i = 0
-        while i < 100, worst(out) < minContrast {
-            l = max(0, min(1, l + (mode == .night ? 0.01 : -0.01)))
+        while i < 100, worst(out) < needed {
+            l = max(0, Swift.min(1, l + (mode == .night ? 0.01 : -0.01)))
             out = fromHsl(h, s, l)
             i += 1
         }
         return out
     }
 
+    /// Text and little touches over a color you picked. The numbers are how much of the ink shows.
+    struct TextTones: Equatable {
+        var ink: String
+        /// Pure white or black, for a middling color.
+        var strong: String
+        var muted: Double
+        var faint: Double
+        /// A field's edge, at 3:1.
+        var edge: Double
+        /// Chips and fields: this much of `sunken(_:)` over what they sit on.
+        var sunken: Double
+        /// Soft badges (softOn).
+        var soft: Double
+        var success: String
+        var warning: String
+        var danger: String
+        var focus: String
+        var ring: String
+    }
+
+    /// Where each tone starts: a washed page's (Theme.Washed), firmed up only where your color
+    /// needs it.
+    static func tones(_ mode: Mode) -> TextTones {
+        mode == .night
+            ? TextTones(ink: "#f4efe4", strong: "#ffffff", muted: 0.84, faint: 0.76, edge: 0.56, sunken: 0.18, soft: 0.5, success: "#99dab3", warning: "#f3c484", danger: "#f8c1b9", focus: "#d5c8ed", ring: "#f28b7d")
+            : TextTones(ink: "#211d18", strong: "#000000", muted: 0.84, faint: 0.78, edge: 0.7, sunken: 0.06, soft: 0.14, success: "#205336", warning: "#663f09", danger: "#901c13", focus: "#513f80", ring: "#8a540c")
+    }
+
+    /// The text there over a color you picked: the usual tones, or pure white or black and firmer
+    /// grays on a middling color. Nil for every other backdrop, which keeps Theme.Washed.
+    static func textTones(_ theme: PageTheme, _ place: Place) -> TextTones? {
+        guard let (surface, mode) = ground(theme, place) else { return nil }
+        let (soft, sink) = shares(surface, mode)
+        let surfaces = [surface, mix(surface, sunken(mode).color, sink)]
+        let start = tones(mode)
+        let ink = surfaces.allSatisfy { contrast(start.ink, $0) >= 7 } ? start.ink : start.strong
+        func share(_ from: Double, _ needed: Double) -> Double {
+            var step = Int((from * 100).rounded())
+            while step < 100, surfaces.contains(where: { contrast(mix($0, ink, Double(step) / 100), $0) < needed }) { step = min(100, step + 2) }
+            return Double(step) / 100
+        }
+        func status(_ c: String) -> String { fitAccent(c, mode, surfaces, soft: soft) }
+        return TextTones(
+            ink: ink,
+            strong: start.strong,
+            muted: share(start.muted, minContrast),
+            faint: share(start.faint, minContrast),
+            edge: share(start.edge, 3),
+            sunken: sink,
+            soft: soft,
+            success: status(start.success),
+            warning: status(start.warning),
+            danger: status(start.danger),
+            focus: fitAccent(start.focus, mode, surfaces, min: 3),
+            ring: fitAccent(start.ring, mode, surfaces, min: 3)
+        )
+    }
+
     struct ResolvedAccent: Equatable {
         let night: String
         let paper: String
+        /// Straight on the page of a color you picked, in both modes; `night` and `paper` are
+        /// then for its cards. Nil for every other backdrop.
+        var page: String?
         /// What you picked, for "we lightened it a little" (nil for presets).
         let picked: String?
     }
@@ -332,15 +484,19 @@ enum AppTheme {
     /// cards (nothing changes). Presets keep their tones unless the backdrop's or the cards'
     /// color would make them hard to read.
     static func resolveAccent(_ theme: PageTheme) -> ResolvedAccent? {
-        let stops = pageStops(theme)
         let custom = theme.accent == .custom ? theme.accentColor : nil
         if theme.accent == .custom, custom == nil { return nil }
         if theme.accent == .cream, !isWashed(theme) { return nil }
-        return ResolvedAccent(
-            night: fitAccent(accentTone(theme, .night), .night, accentSurfaces(.night, stops, cardFill(theme, .night))),
-            paper: fitAccent(accentTone(theme, .paper), .paper, accentSurfaces(.paper, stops, cardFill(theme, .paper))),
-            picked: custom
-        )
+        func fitted(_ place: Place) -> String {
+            guard let (surface, mode) = ground(theme, place) else {
+                let mode: Mode = place == .paper ? .paper : .night
+                return fitAccent(accentTone(theme, mode), mode, accentSurfaces(theme, mode))
+            }
+            let (soft, sink) = shares(surface, mode)
+            let surfaces = [mode == .night ? accentInkNight : accentInkPaper, surface, mix(surface, sunken(mode).color, sink)]
+            return fitAccent(accentTone(theme, mode), mode, surfaces, soft: soft)
+        }
+        return ResolvedAccent(night: fitted(.night), paper: fitted(.paper), page: trueColor(theme) == nil ? nil : fitted(.page), picked: custom)
     }
 
     /// True when anything differs from the app's own look.

@@ -85,6 +85,7 @@ struct CardChoices: View {
                 .foregroundStyle(filled ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(Theme.ink))
                 .background(Capsule().fill(filled ? AnyShapeStyle(.pagePrimary) : AnyShapeStyle(Theme.surface)))
                 .overlay { if !filled { Capsule().stroke(Theme.line) } }
+                .modifier(OnCardWhen(filled: !filled))
                 .padding(.vertical, 4)
                 .contentShape(Rectangle())
         }

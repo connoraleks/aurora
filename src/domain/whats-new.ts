@@ -43,13 +43,26 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-24m",
     // Shelf back: about when its pull request merges.
-    liveAt: "2026-12-24T21:00:00Z",
+    liveAt: "2026-12-24T20:20:00Z",
     items: [
       {
         title: "A back for your shelves",
         how: "Shelves now have a soft back, so pale keepsakes and covers stand out from the page. Pick Blur, Wood, Color or None under Bookcase look, next to your shelf style.",
         icon: "sparkles",
         action: { label: "Open your Library", to: "library" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-24l",
+    // Background color as picked: about when its pull request merges.
+    liveAt: "2026-12-24T19:50:00Z",
+    items: [
+      {
+        title: "Your background, exactly the color you picked",
+        how: "A color of your own now fills the page just as you chose it, in Night and in Paper. Night gives you dark cards on it and Paper light ones, and the Book Worms logo takes your accent color. Pick yours in Settings under Theme and colors.",
+        icon: "sparkles",
+        action: { label: "Open Settings", to: "settings" },
       },
     ],
   },

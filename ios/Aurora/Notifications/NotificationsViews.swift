@@ -365,7 +365,7 @@ struct NotificationsView: View {
         ForEach(items) { n in
             Button { open(n) } label: { NotificationRow(notification: n, filterProfanity: model.filterProfanity) }
                 .buttonStyle(.plain)
-                .listRowBackground(Theme.surface)
+                .listRowBackground(Theme.surface.onCard())
                 .swipeActions {
                     if n.unread {
                         Button("Read") { model.markRead(n) }.tint(Theme.accent)

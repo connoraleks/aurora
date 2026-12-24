@@ -185,6 +185,7 @@ struct AudiobookPlayerView: View {
                 .frame(minHeight: 44)
                 .background(Theme.surface, in: Capsule())
                 .overlay(Capsule().stroke(Theme.line))
+                .onCard()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Chapter: \(title)")
@@ -334,6 +335,7 @@ struct AudiobookPlayerView: View {
         .frame(maxWidth: .infinity, minHeight: 48)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(isOn ? Theme.accent : Theme.line))
+        .onCard()
     }
 
     /// Whether `notes` has anything to say.
