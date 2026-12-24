@@ -242,8 +242,8 @@ struct DuoSearchButton: View {
     }
 }
 
-/// The system tab bar's glass on iOS 26 and later, a thin material before that (also the
-/// sheets' round ✕ in the Duo's column, SheetClose.swift). In your theme's color when it has one.
+/// The system tab bar's glass on iOS 26 and later, a thin material before that. In your theme's
+/// color when it has one.
 struct RailGlass: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {

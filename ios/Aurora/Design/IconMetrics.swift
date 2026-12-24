@@ -21,8 +21,8 @@ enum IconSize: String, CaseIterable, Identifiable {
 }
 
 /// Every icon size in the app's own chrome, in one place: the tab rail on the iPhone Duo,
-/// its sheets' close button, the bell and gear drawn in a page (Home's brand row), and the
-/// glyphs of our toolbar buttons. Read it with `@Environment(\.iconMetrics)`.
+/// the bell and gear drawn in a page (Home's brand row), and the glyphs of our toolbar
+/// buttons (a sheet's ✕ among them). Read it with `@Environment(\.iconMetrics)`.
 ///
 /// The buttons iOS draws in a navigation bar, or in the Duo's side column, keep the system's
 /// capsule and spacing whatever the size: only the glyph inside follows `toolbarGlyph`.
@@ -49,7 +49,7 @@ struct IconMetrics: Equatable {
     /// The glyph inside a system toolbar button; nil leaves the system's own size.
     var toolbarGlyph: CGFloat? { isLarge ? 21 : nil }
 
-    // MARK: The Duo's tab rail (and the close button that matches it)
+    // MARK: The Duo's tab rail
 
     /// One tab of the slim rail, icon and label.
     var railTab: CGFloat { isLarge ? 58 : 50 }
@@ -65,12 +65,8 @@ struct IconMetrics: Equatable {
     var railLabel: CGFloat { isLarge ? 11.5 : 10 }
     var railIconLabelSpacing: CGFloat { 2 }
 
-    /// The sheets' round ✕ in the Duo's column: the size of the reader's close there.
-    var closeHeight: CGFloat { isLarge ? 56 : 48 }
-    var closeGlyph: CGFloat { isLarge ? 22 : 19 }
-
     /// Every tap target these metrics set, for checking none drops under 44pt.
-    var targets: [CGFloat] { [inPageTarget, railTabMinimum, railTab, closeHeight] }
+    var targets: [CGFloat] { [inPageTarget, railTabMinimum, railTab] }
 }
 
 extension EnvironmentValues {
