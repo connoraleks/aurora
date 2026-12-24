@@ -33,7 +33,6 @@ import XCTest
     func testAPageScrolledDownGoesToItsTop() {
         let (page, content) = scrolledPage(to: 900)
         TabTop.go(from: content, atTop: { XCTFail("not at the top yet") })
-        // Animated: the page is on its way there or there already.
         let arrived = expectation(description: "at the top")
         Task {
             for _ in 0..<40 where page.contentOffset.y > 0.5 { try? await Task.sleep(for: .milliseconds(50)) }
@@ -43,19 +42,48 @@ import XCTest
         wait(for: [arrived], timeout: 4)
     }
 
+    func testTheGlideIsOneCurveFromStartToTop() {
+        XCTAssertEqual(TopGlide.position(from: 900, to: 0, progress: 0), 900)
+        XCTAssertEqual(TopGlide.position(from: 900, to: 0, progress: 0.5), 450, accuracy: 0.01)
+        XCTAssertEqual(TopGlide.position(from: 900, to: 0, progress: 1), 0)
+        // Past the end, and before the start, it stays at the ends.
+        XCTAssertEqual(TopGlide.position(from: 900, to: -58, progress: 3), -58)
+        XCTAssertEqual(TopGlide.position(from: 900, to: -58, progress: -1), 900)
+        // It only ever moves toward the top: no step back, no standing still mid-way.
+        let steps = (0...20).map { TopGlide.position(from: 394, to: -82, progress: Double($0) / 20) }
+        XCTAssertTrue(zip(steps, steps.dropFirst()).allSatisfy { $1 < $0 })
+    }
+
     func testTheGlideFollowsATopThatMoves() {
-        // The title bar coming back on the way up: 58 more points above the page.
-        let (page, content) = scrolledPage(to: 900)
-        TabTop.go(from: content, atTop: nil)
-        let arrived = expectation(description: "at the new top")
-        Task {
-            try? await Task.sleep(for: .milliseconds(120))
-            page.contentInset.top = 58
-            for _ in 0..<60 where page.contentOffset.y > -57.5 { try? await Task.sleep(for: .milliseconds(50)) }
-            XCTAssertEqual(page.contentOffset.y, -58, accuracy: 0.5)
-            arrived.fulfill()
+        // The title bar coming back on the way up: 58 more points above the page. The page
+        // is placed frame by frame, so the test plays the frames itself.
+        let (page, _) = scrolledPage(to: 394)
+        let glide = TopGlide(page: page, animated: true)
+        XCTAssertTrue(glide.step(now: 10))
+        XCTAssertEqual(page.contentOffset.y, 394, accuracy: 0.5)
+        var last = page.contentOffset.y
+        for frame in 1...21 {
+            // The bar grows over the first half of the glide, as it did in the simulator.
+            page.contentInset.top = min(58, CGFloat(frame) * 6)
+            XCTAssertTrue(glide.step(now: 10 + Double(frame) * TopGlide.duration / 21))
+            // Never a step back down (half a point of slack for how the page rounds).
+            XCTAssertLessThanOrEqual(page.contentOffset.y, last + 0.5, "frame \(frame) went back down")
+            if frame == 11 { XCTAssertLessThan(page.contentOffset.y, 250, "half-way, and well on its way") }
+            last = page.contentOffset.y
         }
-        wait(for: [arrived], timeout: 5)
+        XCTAssertEqual(page.contentOffset.y, -58, accuracy: 0.5)
+        // Landed: it keeps to the top while the bar settles, then ends.
+        page.contentInset.top = 64
+        XCTAssertTrue(glide.step(now: 10 + TopGlide.duration + 0.1))
+        XCTAssertEqual(page.contentOffset.y, -64, accuracy: 0.5)
+        XCTAssertFalse(glide.step(now: 10 + TopGlide.duration + TopGlide.settle + 0.01))
+    }
+
+    func testWithReduceMotionThePageIsThereAtOnce() {
+        let (page, _) = scrolledPage(to: 900)
+        let glide = TopGlide(page: page, animated: false)
+        XCTAssertTrue(glide.step(now: 5))
+        XCTAssertEqual(page.contentOffset.y, 0, accuracy: 0.5)
     }
 
     func testAPageAtItsTopStaysPut() {

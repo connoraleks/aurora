@@ -78,30 +78,19 @@ extension View {
         }
     }
 
-    /// How long the glide keeps checking where the top is, and how often.
-    static let glideChecks = 24
-    static let glideCheckEvery = Duration.milliseconds(50)
-
     /// Scrolls to the top, and follows the top if it moves on the way: from iOS 26 a title bar
     /// that tucked itself away while you scrolled down comes back as the page nears its top,
     /// and takes more room than it did when the scroll began. Aimed once, the page stopped
     /// short and its first row sat under the bar. A finger on the page ends it.
     static func glideToTop(_ page: UIScrollView) {
-        let animated = !UIAccessibility.isReduceMotionEnabled
-        let first = -page.adjustedContentInset.top
-        page.setContentOffset(CGPoint(x: page.contentOffset.x, y: first), animated: animated)
-        Task { @MainActor in
-            var aim = first
-            for _ in 0..<glideChecks {
-                try? await Task.sleep(for: glideCheckEvery)
-                guard page.window != nil, !page.isTracking, !page.isDragging else { return }
-                let top = -page.adjustedContentInset.top
-                guard abs(top - aim) > 0.5 else { continue }
-                aim = top
-                page.setContentOffset(CGPoint(x: page.contentOffset.x, y: aim), animated: animated)
-            }
-        }
+        glides[ObjectIdentifier(page)]?.stop()
+        let glide = TopGlide(page: page, animated: !UIAccessibility.isReduceMotionEnabled) { glides[ObjectIdentifier(page)] = nil }
+        glides[ObjectIdentifier(page)] = glide
+        glide.begin()
     }
+
+    /// The glides under way, one a page (a second tap replaces the first).
+    private static var glides: [ObjectIdentifier: TopGlide] = [:]
 
     /// Puts the keyboard in the screen's search box. The box is asked itself: the screen's own
     /// switch is already on while a search is open with the keyboard put away, so turning it
@@ -195,5 +184,78 @@ private extension UIView {
             responder = current.next
         }
         return nil
+    }
+}
+
+
+/// One glide to the top of a page, drawn frame by frame so it can aim at a top that moves.
+///
+/// iOS's own animated scroll is aimed once. Aiming it again each time the title bar grew
+/// restarted it from a standstill, and from a short way down the page crept up in small
+/// stop-and-start steps. Here the page is placed each frame between where it started and
+/// where the top is at that moment, so the motion is one curve wherever the top ends up.
+@MainActor
+final class TopGlide {
+    /// About as long as iOS takes to scroll to the top.
+    static let duration: TimeInterval = 0.35
+    /// After landing, the page stays on the top while the bar finishes coming back.
+    static let settle: TimeInterval = 0.3
+
+    private weak var page: UIScrollView?
+    private let start: CGFloat
+    private let duration: TimeInterval
+    private let onEnd: () -> Void
+    private var began: TimeInterval?
+    private var link: CADisplayLink?
+
+    init(page: UIScrollView, animated: Bool, onEnd: @escaping () -> Void = {}) {
+        self.page = page
+        self.start = page.contentOffset.y
+        self.duration = animated ? Self.duration : 0
+        self.onEnd = onEnd
+    }
+
+    func begin() {
+        guard let page else { return }
+        // Ends a fling still under way, which would pull against the glide.
+        page.setContentOffset(page.contentOffset, animated: false)
+        // Reduce Motion: there at once, then kept there like any other glide.
+        if duration == 0 { _ = step(now: CACurrentMediaTime()) }
+        let link = CADisplayLink(target: self, selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() {
+        guard link != nil else { return }
+        link?.invalidate()
+        link = nil
+        onEnd()
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        if !step(now: link.timestamp) { stop() }
+    }
+
+    /// Places the page for this moment. False once the glide is over: it landed and settled,
+    /// the page went away, or a finger took over.
+    func step(now: TimeInterval) -> Bool {
+        guard let page, page.window != nil, !page.isTracking, !page.isDragging else { return false }
+        let began = began ?? now
+        self.began = began
+        let elapsed = now - began
+        let top = -page.adjustedContentInset.top
+        let y = Self.position(from: start, to: top, progress: duration > 0 ? elapsed / duration : 1)
+        if abs(page.contentOffset.y - y) > 0.1 {
+            page.setContentOffset(CGPoint(x: page.contentOffset.x, y: y), animated: false)
+        }
+        return elapsed < duration + Self.settle
+    }
+
+    /// Where the page is `progress` (0 to 1) of the way through: slow, fast, slow.
+    nonisolated static func position(from start: CGFloat, to top: CGFloat, progress: Double) -> CGFloat {
+        let t = min(1, max(0, progress))
+        let eased = t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
+        return start + (top - start) * eased
     }
 }
