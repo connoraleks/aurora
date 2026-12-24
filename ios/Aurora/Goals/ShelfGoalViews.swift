@@ -132,6 +132,7 @@ struct ShelfGoalSheet: View {
     let onSaved: () async -> Void
     @Environment(ShelfModel.self) private var shelf
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The shelf to use, by id; "" picks books.
     @State private var use = ""
     @State private var name = ""
@@ -269,6 +270,8 @@ struct ShelfGoalSheet: View {
     private func choice(_ entry: ShelfEntry) -> some View {
         let on = picked.contains(entry.id)
         let detail = entry.status == "finished" ? "Finished" : entry.book.authors.joined(separator: ", ")
+        // At the largest text sizes a line holds a word or two, so names run on instead of being cut.
+        let large = typeSize.isAccessibilitySize
         return Button {
             if on { picked.remove(entry.id) } else { picked.insert(entry.id) }
         } label: {
@@ -278,8 +281,8 @@ struct ShelfGoalSheet: View {
                     .foregroundStyle(on ? AnyShapeStyle(PageAccentStyle()) : AnyShapeStyle(Theme.inkFaint))
                 BookCoverView(title: entry.book.title, author: entry.book.authors.first, url: entry.coverUrl.flatMap(URL.init(string:)), width: 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.book.title).font(.subheadline).foregroundStyle(Theme.ink).lineLimit(2)
-                    if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1) }
+                    Text(entry.book.title).font(.subheadline).foregroundStyle(Theme.ink).lineLimit(large ? nil : 2)
+                    if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(large ? nil : 1) }
                 }
                 Spacer(minLength: 0)
             }
