@@ -145,6 +145,7 @@ struct BookDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 if let entry {
                     moreMenu(entry)
+                        .columnToolbarMeasured("book-more")
                 } else if bookId != nil {
                     Menu {
                         shareItems
@@ -152,6 +153,7 @@ struct BookDetailView: View {
                         Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
                     }
                     .accessibilityLabel("Share")
+                    .columnToolbarMeasured("book-share")
                 }
             }
         }

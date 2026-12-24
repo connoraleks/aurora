@@ -229,15 +229,19 @@ struct ReaderRailMetrics {
     /// status items down.
     static let foldedCloseTop: CGFloat = 246
     static let sidewaysCloseTop: CGFloat = 124
+    /// And with the camera at the foot of the column (see CameraFoot): iOS hides the status
+    /// items there, so close goes up level with the bookmark.
+    static let cameraFootCloseTop: CGFloat = 24
 
     /// `statusItemsEnd` is where iOS says the status items end in the side column (see
     /// StatusItemsEnd); close moves down with them, never up past its usual place.
-    init(insets: EdgeInsets, size: CGSize, statusItemsEnd: CGFloat? = nil) {
+    init(insets: EdgeInsets, size: CGSize, statusItemsEnd: CGFloat? = nil, cameraFoot: CGFloat = 0) {
         statusColumn = insets.trailing >= 50
         column = statusColumn ? insets.trailing : 84
         // About 270pt down folded (window upright), about 148 unfolded sideways, and just
         // under the top status bar unfolded upright.
-        let usual = size.height > size.width ? Self.foldedCloseTop : Self.sidewaysCloseTop
+        let usual = cameraFoot > 0 ? Self.cameraFootCloseTop
+            : size.height > size.width ? Self.foldedCloseTop : Self.sidewaysCloseTop
         closeTop = statusColumn ? max(usual, statusItemsEnd ?? 0) : insets.top + 12
         top = max(24, insets.top + 8)
         spread = size.width > size.height
@@ -285,16 +289,21 @@ struct ReaderRailFit: Equatable {
             + foot
     }
 
-    static func fit(height: CGFloat, closeTop: CGFloat, button: CGFloat = 48, coverButton: Bool, switchButton: Bool, tools: Int) -> ReaderRailFit {
+    /// `cameraFoot` is what the front camera takes of the column's foot (see CameraFoot).
+    static func fit(height: CGFloat, closeTop: CGFloat, cameraFoot: CGFloat = 0, button: CGFloat = 48,
+                    coverButton: Bool, switchButton: Bool, tools: Int) -> ReaderRailFit {
         func over(_ fit: ReaderRailFit) -> CGFloat {
             fit.height(button: button, coverButton: coverButton, switchButton: switchButton) - height
         }
-        let regular = ReaderRailFit(closeTop: closeTop, toolRows: tools)
+        let foot = max(24, cameraFoot)
+        let regular = ReaderRailFit(closeTop: closeTop, foot: foot, toolRows: tools)
         if over(regular) <= 0 { return regular }
-        let compact = ReaderRailFit(closeTop: closeTop, compact: true, gap: 6, toolRows: tools)
+        let compact = ReaderRailFit(closeTop: closeTop, compact: true, gap: 6, foot: foot, toolRows: tools)
         if over(compact) <= 0 { return compact }
-        var tight = ReaderRailFit(closeTop: closeTop, compact: true, gap: 3, underTools: 0, foot: 14, toolRows: tools)
-        tight.closeTop -= min(tuck, max(0, over(tight)))
+        var tight = ReaderRailFit(closeTop: closeTop, compact: true, gap: 3, underTools: 0,
+                                  foot: max(14, cameraFoot), toolRows: tools)
+        // There's no clear space to tuck into with the status items gone (cameraFoot).
+        if cameraFoot <= 0 { tight.closeTop -= min(tuck, max(0, over(tight))) }
         while over(tight) > 0, tight.toolRows > 1 { tight.toolRows -= 1 }
         return tight
     }

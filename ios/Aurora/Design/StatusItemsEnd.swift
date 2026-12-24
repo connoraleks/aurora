@@ -40,6 +40,69 @@ extension View {
     }
 }
 
+/// How much of the foot of the right-hand column the front camera takes. Folded and turned so
+/// the top of the phone points right, the camera is in the screen's bottom right corner, just
+/// where the tab bar, a sheet's Close and the readers' last button go; iOS hides the clock and
+/// battery that way round, so the room is at the top of the column instead.
+enum CameraFoot {
+    /// From the bottom of the view up to the top of the camera's area; 0 when the camera is
+    /// anywhere else. `regions` are the view's occluded areas, in its own coordinates.
+    static func find(in regions: [CGRect], size: CGSize) -> CGFloat {
+        let corner = regions.filter { region in
+            region.width <= 160 && region.height <= 160
+                && region.midX > size.width - 100
+                && region.minY > size.height / 2 && region.maxY >= size.height - 40
+        }
+        guard let top = corner.map(\.minY).min() else { return 0 }
+        return max(0, size.height - top).rounded(.up)
+    }
+}
+
+extension View {
+    /// Keeps `foot` at how far up the camera reaches in the bottom right corner of this view
+    /// (see CameraFoot). Put it on a view that fills the window or the sheet. Stays 0 before
+    /// iOS 27.1.
+    func tracksCameraFoot(_ foot: Binding<CGFloat>) -> some View {
+        modifier(TracksCameraFoot(foot: foot))
+    }
+}
+
+private struct TracksCameraFoot: ViewModifier {
+    @Binding var foot: CGFloat
+    /// The size `foot` was read in.
+    @State private var readSize = CGSize.zero
+
+    private struct Reading: Equatable {
+        var size: CGSize
+        /// nil when iOS reports no occluded areas at all.
+        var foot: CGFloat?
+    }
+
+    func body(content: Content) -> some View {
+        content.background {
+            if #available(iOS 27.1, *) {
+                GeometryReader { proxy in
+                    let regions = proxy.reservedRegions(kind: .occlusion).filter(\.isActive).map(\.frame)
+                    let found = Reading(size: proxy.size, foot: regions.isEmpty ? nil : CameraFoot.find(in: regions, size: proxy.size))
+                    Color.clear
+                        .onChange(of: found, initial: true) { _, new in
+                            // As a sheet starts to close iOS drops the areas, and Done hopped
+                            // down onto the camera: keep the last value while the size is the same.
+                            if new.foot == nil, new.size == readSize { return }
+                            readSize = new.size
+                            let now = new.foot ?? 0
+                            if now != foot { foot = now }
+                        }
+                }
+                // Not the keyboard: the camera is where it is with the keyboard up.
+                .ignoresSafeArea(.all)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
 private struct TracksStatusItems: ViewModifier {
     @Binding var end: StatusItemsEnd?
 
