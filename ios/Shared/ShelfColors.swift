@@ -15,7 +15,7 @@ struct ShelfWall: Equatable {
     static let cream = ShelfWall(top: "#f1e7d6", bottom: "#e3d3b9", ink: "#2a1f17", inkMuted: "#5f4d3c", isLight: true)
     static let gray = ShelfWall(top: "#e9e8e4", bottom: "#d8d6d0", ink: "#22201d", inkMuted: "#55514a", isLight: true)
     static let blush = ShelfWall(top: "#f3dfdb", bottom: "#e4c6c0", ink: "#301d1c", inkMuted: "#654643", isLight: true)
-    static let sage = ShelfWall(top: "#4a5e4e", bottom: "#36473a", ink: "#f4efe4", inkMuted: "#f4efe4")
+    static let sage = ShelfWall(top: "#4a5e4e", bottom: "#36473a", ink: "#fdf8ee", inkMuted: "#fdf8ee")
     static let blue = ShelfWall(top: "#25355a", bottom: "#17223d", ink: "#f4efe4", inkMuted: "#bfc8dc")
     static let burgundy = ShelfWall(top: "#5a2430", bottom: "#3b151f", ink: "#f4efe4", inkMuted: "#dcc3c2")
     static let plum = ShelfWall(top: "#43305a", bottom: "#2a1d3b", ink: "#f4efe4", inkMuted: "#cfc3dc")
