@@ -25,6 +25,7 @@ let priv: string; // shares their shelf, keeps two copies private
 let hid: string; // shares their shelf with nobody
 let club: string;
 let clubBook: string;
+let clubChat: string;
 let privName: string; // their usernames: the address of each one's public page
 let hidName: string;
 const voteCode = "canary22"; // the link of Priv's "Help me pick"
@@ -108,6 +109,7 @@ beforeAll(async () => {
     await q("insert into public.progress_events (user_book_id, format, percent) values ($1, 'physical', 100)", [copy.id]);
   });
   clubBook = await db.as(finn, async (q) => (await q<{ id: string }>("insert into public.club_books (club_id, book_id) values ($1, $2) returning id", [club, open]))[0].id);
+  clubChat = (await db.admin<{ id: string }>("select id from public.conversations where club_id = $1", [club]))[0].id;
 
   // Both switch their public page on (anyone with the address may open it, signed in or not),
   // and Priv makes a private book their theme book: the widest door a reader can open.
@@ -248,6 +250,7 @@ describe("every function that reads past the tables' rules", () => {
     "the rule's own helpers": ["hidden_books", "hidden_copies", "keeps_private"],
     "only the caller's own copies": [
       "book_tags_tidy",
+      "chat_place", // how far the caller may read messages about a book
       "confirm_import_match",
       "create_duel",
       "import_book",
@@ -363,6 +366,10 @@ describe("no read-only function shows a hidden book", () => {
     p_query: ["canary", MARK.toLowerCase()],
     p_code: [voteCode],
     p_browser: [null],
+    p_conversation: [clubChat],
+    p_before: [null],
+    p_before_id: [null],
+    p_search: [null],
   });
 
   /** Functions that are not called by argument name, and why that is all right. */
@@ -381,6 +388,7 @@ describe("no read-only function shows a hidden book", () => {
     sign_in_method: "which sign-in an email uses",
     operator_feedback: "operators only",
     operator_reports: "operators only",
+    club_message_reports: "a club's admins only: reported chat messages; see chat.test.ts",
   };
 
   /**
