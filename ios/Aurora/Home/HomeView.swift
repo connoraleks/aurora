@@ -800,7 +800,7 @@ struct HomeView: View {
                 }
             }
             ForEach(clubs.prefix(HomeLayout.clubCards)) { club in
-                ClubCardView(club: club, card: clubCards[club.id]) { route in path.append(route) }
+                ClubCardView(club: club, card: clubCards[club.id], path: $path)
             }
         }
     }

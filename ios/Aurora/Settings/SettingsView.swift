@@ -839,7 +839,7 @@ struct DeleteAccountSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
     @State private var isDeleting = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     private var confirmed: Bool {
         !username.isEmpty && typed.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "@", with: "") == username
@@ -864,13 +864,14 @@ struct DeleteAccountSheet: View {
                 } header: {
                     Text("Type \(username) to confirm")
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
                 Section {
                     DestructiveButton(isDeleting ? "Deleting…" : "Delete my account") { delete() }
                         .disabled(!confirmed || isDeleting)
                 }
             }
             .themedForm()
+            .showsFormError(error)
             .navigationTitle("Delete account")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -900,7 +901,7 @@ struct DeleteAccountSheet: View {
                 try await api.deleteAccount()
                 await auth.signOut()
             } catch {
-                self.error = "Couldn't delete your account. Check your connection and try again."
+                self.error = FormError("Couldn't delete your account. Check your connection and try again.")
                 isDeleting = false
             }
         }

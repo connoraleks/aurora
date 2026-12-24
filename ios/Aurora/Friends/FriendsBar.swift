@@ -100,6 +100,7 @@ private struct FriendChip: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
+        .friendMenu(person, bookId: status.book?.id)
     }
 
     private var label: String {
@@ -119,27 +120,16 @@ struct FriendStatusRowView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // No-break spaces keep "· 2h" on the line with the last word of the title.
-        let line = status.line()?.replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}")
-        let reading = status.reading != nil
-        let ax = typeSize.isAccessibilitySize
         HStack(spacing: 12) {
             NavigationLink(value: PersonRoute(username: person.username)) {
-                HStack(spacing: 12) {
-                    PresenceAvatar(person: person, reading: reading, size: reading ? 32 : 38)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(person.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(ax ? 3 : 1)
-                        Text(line ?? "@\(person.username)")
-                            .font(.caption)
-                            .foregroundStyle(reading ? Theme.success : line != nil ? Theme.inkMuted : Theme.inkFaint)
-                            .lineLimit(ax ? 4 : 2)
-                            .multilineTextAlignment(.leading)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
+                who.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // A row has no edge of its own, and iOS moves the lifted copy over the row above when
+            // the menu needs the room: on a card, neither shows through the other.
+            .friendMenu(person, bookId: status.book?.id) {
+                who.padding(14).frame(width: 300).background(Theme.surfaceRaised)
+            }
             if let book = status.book {
                 NavigationLink(value: BookRoute(bookId: book.id)) {
                     BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 30)
@@ -150,6 +140,26 @@ struct FriendStatusRowView: View {
             }
         }
         .padding(.vertical, 8)
+    }
+
+    /// Their photo, name and what they're on: the row, and the card it lifts into when held.
+    private var who: some View {
+        // No-break spaces keep "· 2h" on the line with the last word of the title.
+        let line = status.line()?.replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}")
+        let reading = status.reading != nil
+        let ax = typeSize.isAccessibilitySize
+        return HStack(spacing: 12) {
+            PresenceAvatar(person: person, reading: reading, size: reading ? 32 : 38)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(person.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(ax ? 3 : 1)
+                Text(line ?? "@\(person.username)")
+                    .font(.caption)
+                    .foregroundStyle(reading ? Theme.success : line != nil ? Theme.inkMuted : Theme.inkFaint)
+                    .lineLimit(ax ? 4 : 2)
+                    .multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 0)
+        }
     }
 }
 
@@ -199,6 +209,8 @@ struct FriendsListSheet: View {
             .sheetCloseToolbarItem(.trailing)
             .socialDestinations(api: api)
         }
+        // A sheet of its own: the book menus on these rows need their host here too.
+        .bookActions(api: api)
         .sheetClose("Done")
         .followsAppTheme()
         .usageScreen("People")
