@@ -185,7 +185,7 @@ private struct CarriesAppThemeColors: ViewModifier {
             // On a color you picked, the page's own side; its cards go back to that choice.
             .preferredColorScheme(side ?? picked)
             // Open sheets follow too (see applyToWindows).
-            .onChange(of: [side, picked], initial: true) { AppearancePrefs.applyToWindows(side ?? picked) }
+            .onChange(of: [side, picked], initial: true) { AppearancePrefs.applyToWindows(side ?? picked, onPage: side != nil) }
             .onAppear { DeviceScheme.shared.watch() }
     }
 }

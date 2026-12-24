@@ -10,6 +10,10 @@ import UIKit
 // it for you: ambientBackground, themedForm, pageThemed; glassPanel, Section, Chip, the pill
 // buttons, floatingBar, readerGlass. Something new filled with Theme.surface, .surfaceRaised or
 // .frost needs `onCard()` after its background. Over every other backdrop both do nothing.
+//
+// The trait below doesn't pass into a sheet, a toolbar, or a page pushed from this one, so each
+// screen and sheet calls `onPage` for itself (the shared pieces above do), and the windows carry
+// it for toolbars (AppearancePrefs.applyToWindows).
 
 /// Straight on the page, or on a card. A trait, so Theme's colors can tell the two apart where
 /// both have light text.

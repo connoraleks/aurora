@@ -59,9 +59,10 @@ enum AppearancePrefs {
 
     /// Sets the theme on every window, so sheets that are already open (Settings, your
     /// profile) switch at once. `preferredColorScheme` at the root only reached the main
-    /// screen; open sheets kept the old theme until they were closed.
+    /// screen; open sheets kept the old theme until they were closed. `onPage` is for what a
+    /// screen's own `onPage()` can't reach: its toolbar, and pages opened from it.
     @MainActor
-    static func applyToWindows(_ scheme: ColorScheme?) {
+    static func applyToWindows(_ scheme: ColorScheme?, onPage: Bool) {
         let style: UIUserInterfaceStyle = switch scheme {
         case .dark: .dark
         case .light: .light
@@ -69,8 +70,9 @@ enum AppearancePrefs {
         }
         for scene in UIApplication.shared.connectedScenes {
             guard let windowScene = scene as? UIWindowScene else { continue }
-            for window in windowScene.windows where window.overrideUserInterfaceStyle != style {
-                window.overrideUserInterfaceStyle = style
+            for window in windowScene.windows {
+                if window.overrideUserInterfaceStyle != style { window.overrideUserInterfaceStyle = style }
+                if window.traitCollection[OnPageTrait.self] != onPage { window.traitOverrides[OnPageTrait.self] = onPage }
             }
         }
     }
