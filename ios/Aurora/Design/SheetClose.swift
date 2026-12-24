@@ -29,12 +29,18 @@ import SwiftUI
 ///   close mid-task still adds `.interactiveDismissDisabled(…)` itself.
 /// - `unsaved` is for sheets you type in: while it is true, the close button and a swipe down
 ///   both ask "Discard what you wrote?" first (see `TypedText`). Saving closes as before.
+///   `question` changes the words, and can offer Save (a sheet of settings).
+/// - `look: .back` is for a sheet that opens on a list of pages (Customize your page): its
+///   close is then the same round back arrow, in the same corner, as the back button of the
+///   pages inside, so every page of the sheet leaves the same way. It stays in the top bar on
+///   the folded Duo too, where those back buttons are; the side column has no Cancel.
 /// - Sheets without a navigation bar can use `sheetClose` alone: it adds the column button
 ///   and nothing else.
 extension View {
-    func sheetClose(_ title: String = "Close", disabled: Bool = false, unsaved: Bool? = nil,
+    func sheetClose(_ title: String = "Close", look: SheetCloseButtonLook = .word, disabled: Bool = false,
+                    unsaved: Bool? = nil, question: UnsavedQuestion = .typedText,
                     action: (() -> Void)? = nil) -> some View {
-        modifier(SheetCloseColumn(title: title, disabled: disabled, unsaved: unsaved, action: action))
+        modifier(SheetCloseColumn(title: title, look: look, disabled: disabled, unsaved: unsaved, question: question, action: action))
     }
 
     /// The bar button for the `sheetClose` around this sheet. Put it on the root view inside
@@ -45,9 +51,13 @@ extension View {
     }
 }
 
+/// The bar button's look: its title in words, or the back arrow of the pages inside the sheet.
+enum SheetCloseButtonLook { case word, back }
+
 /// What `sheetClose` hands the bar button inside the NavigationStack.
 struct SheetCloseConfiguration {
     var title: String
+    var look: SheetCloseButtonLook = .word
     var disabled: Bool
     var action: () -> Void
     /// The close is in the Duo's side column, so the bar leaves it out (one Done, not two).
@@ -121,9 +131,11 @@ enum SheetCloseLayout {
 
 private struct SheetCloseColumn: ViewModifier {
     let title: String
+    let look: SheetCloseButtonLook
     let disabled: Bool
     /// nil: this sheet has nothing typed to lose. true: closing asks first.
     let unsaved: Bool?
+    let question: UnsavedQuestion
     let action: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.iconMetrics) private var metrics
@@ -146,16 +158,16 @@ private struct SheetCloseColumn: ViewModifier {
     }
 
     private var showsColumn: Bool {
-        SheetCloseLayout.showsColumnButton(insets: insets)
+        look == .word && SheetCloseLayout.showsColumnButton(insets: insets)
             && height + insets.top + insets.bottom >= SheetCloseLayout.minimumSheetHeight
     }
 
     func body(content: Content) -> some View {
         content
-            .keepsTypedText(unsaved, asking: $askingToDiscard, discard: closeNow)
+            .keepsTypedText(unsaved, asking: $askingToDiscard, question: question, discard: closeNow)
             // The space a tab's pages keep for the audiobook bar (`miniPlayer`): no bar in a sheet.
             .contentMargins(.bottom, nil, for: .scrollContent)
-            .environment(\.sheetClose, SheetCloseConfiguration(title: title, disabled: disabled, action: close, inColumn: showsColumn))
+            .environment(\.sheetClose, SheetCloseConfiguration(title: title, look: look, disabled: disabled, action: close, inColumn: showsColumn))
             .onGeometryChange(for: [CGFloat].self) { proxy in
                 let i = proxy.safeAreaInsets
                 // The content stops at the safe area; the sheet's edge is the column beyond it.
@@ -202,7 +214,15 @@ private struct SheetCloseBarButton: ViewModifier {
                     // On the folded Duo the side column has it, within reach (Connor, 2026-12-16).
                     if !close.inColumn {
                         ToolbarItem(placement: placement) {
-                            Button(close.title, action: close.action).disabled(close.disabled)
+                            switch close.look {
+                            case .word:
+                                Button(close.title, action: close.action).disabled(close.disabled)
+                            case .back:
+                                // The system's back arrow, in its corner.
+                                Button(close.title, systemImage: "chevron.backward", action: close.action)
+                                    .labelStyle(.iconOnly)
+                                    .disabled(close.disabled)
+                            }
                         }
                     }
                 }

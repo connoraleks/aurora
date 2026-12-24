@@ -443,7 +443,8 @@ struct CustomizePageSheet: View {
             }
         }
         .errorAlert($error)
-        .sheetClose("Cancel")
+        // A back arrow, like the one on each step's page, not a Cancel somewhere else.
+        .sheetClose("Back", look: .back, disabled: saving, unsaved: loaded && settings != original, question: .changes(save: save))
         .wearsMode(shownMode)
         .usageScreen("Customize page")
     }
