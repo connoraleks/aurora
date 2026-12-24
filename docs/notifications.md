@@ -15,6 +15,7 @@ recipient into `notifications`:
 | `meeting_reminder` | members who didn't say "can't go", once, within a day of the meeting, and not until six hours after they last heard about it (`meetings.announced_at`: made, or its time or place changed), so a meeting made for tonight isn't followed by a reminder within the hour | Meetings |
 | `round_nominating`, `round_voting`, `poll`, `club_read` | club members | Club news |
 | `member_joined` | club owner and admins | Club news |
+| `club_owner` | whoever a club is handed to, or who inherits it when its owner deletes their account; an unread one goes if the club is handed on again | Club news |
 | `friend_request`, `friend_accepted` | the other person | Friends |
 | `club_invite` | the person an admin invited (in-app invite, `club_member_invites`); accept or decline under Clubs | Friends |
 | `cheer` | whoever was cheered | Cheers |
