@@ -177,22 +177,22 @@ extension PersonRowView where Actions == EmptyView {
 }
 
 /// Navigation value for a profile, so any screen can push one.
-struct PersonRoute: Hashable {
+struct PersonRoute: Hashable, Codable {
     /// Where on the profile to land.
-    enum Section: Hashable { case achievements }
+    enum Section: String, Hashable, Codable { case achievements }
 
     let username: String
     var section: Section? = nil
 }
 
 /// Navigation value for Discover narrowed to one genre (a genre chip on a book's page).
-struct GenreRoute: Hashable {
+struct GenreRoute: Hashable, Codable {
     /// src/domain/genres.ts.
     let slug: String
 }
 
 /// Navigation values for club screens.
-enum ClubRoute: Hashable {
+enum ClubRoute: Hashable, Codable {
     case club(UUID)
     /// The club's page with Invite people open.
     case invite(UUID)

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The bell's list, pushed on Library's or Social's own stack, so the bell works from every
 /// tab as on the website, whose header has it on every page. Home keeps its own route.
-struct NotificationsRoute: Hashable {}
+struct NotificationsRoute: Hashable, Codable {}
 
 extension View {
     /// Registers the bell's list on this stack. The stack also needs `.socialDestinations`,

@@ -128,7 +128,7 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
 
 /// Opens a book from anywhere: your own book page if it's on your shelf, else a preview
 /// with friends' reviews and a way to add it.
-struct BookRoute: Hashable {
+struct BookRoute: Hashable, Codable {
     let bookId: UUID
 }
 

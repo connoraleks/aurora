@@ -1367,7 +1367,7 @@ struct ShelfRow: View {
 }
 
 /// Pages Home pushes onto its own stack.
-enum HomeRoute: Hashable { case stats, notifications, audibleSetup }
+enum HomeRoute: String, Hashable, Codable { case stats, notifications, audibleSetup }
 
 /// When Home lays its cards out in two columns. The same 600 the website uses, which an
 /// unfolded iPhone Duo (669pt upright, 951pt sideways) clears and a folded one (466pt) doesn't.

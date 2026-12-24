@@ -121,10 +121,34 @@ private struct PopToRoot: ViewModifier {
     @Binding var path: NavigationPath
     @State private var top = TabTop()
     @Environment(TabReselect.self) private var reselect: TabReselect?
+    /// The pages open on this tab, kept for the next launch (LastPlace).
+    @SceneStorage private var savedPages: Data?
+    @State private var lookedForPages = false
+    @Environment(\.lastPlaceOwner) private var placeOwner
+    @Environment(DeepLinks.self) private var links: DeepLinks?
+
+    init(tab: MainTabView.Tab, path: Binding<NavigationPath>) {
+        self.tab = tab
+        _path = path
+        _savedPages = SceneStorage(LastPlace.pathKey(tab))
+    }
 
     func body(content: Content) -> some View {
         content
             .environment(\.tabTop, top)
+            // The first time the tab shows after a launch: the pages it had open last time.
+            .onAppear {
+                guard !lookedForPages else { return }
+                lookedForPages = true
+                guard path.isEmpty, !LastPlace.openedForSomethingElse(links),
+                      let pages = LastPlace.path(from: savedPages, owner: placeOwner) else { return }
+                var atOnce = Transaction()
+                atOnce.disablesAnimations = true
+                withTransaction(atOnce) { path = pages }
+            }
+            .onChange(of: path) { _, path in
+                savedPages = LastPlace.data(for: path, owner: placeOwner)
+            }
             .onChange(of: reselect?.count(tab) ?? 0) { _, _ in
                 if path.isEmpty { top.go() } else { path = NavigationPath() }
             }

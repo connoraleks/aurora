@@ -620,10 +620,10 @@ private struct SelectionMark: View {
 }
 
 /// Opens one stack of your Library (StackView).
-struct StackRoute: Hashable { let id: UUID }
+struct StackRoute: Hashable, Codable { let id: UUID }
 
 /// Opens one series of your Library on its own, from its automatic stack (SeriesStackView).
-struct SeriesStackRoute: Hashable { let key: String }
+struct SeriesStackRoute: Hashable, Codable { let key: String }
 
 /// Where a book dropped on another goes: stacked with it, or just before or after it.
 enum BookDropIntent: Equatable { case stack, before, after }

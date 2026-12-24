@@ -13,7 +13,7 @@ struct AuthorSummary: Codable, Hashable {
 
 /// Opens an author's page. A name is enough (from a book's page); Search also passes what it
 /// already knows, so the page has its photo and years straight away.
-struct AuthorRoute: Hashable {
+struct AuthorRoute: Hashable, Codable {
     let name: String
     var openLibraryKey: String? = nil
     var years: String? = nil
