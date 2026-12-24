@@ -167,3 +167,14 @@ export function tallyReactions(reactions: { kind: string; user_id: string }[], v
     return { kind, count: of.length, mine: of.some((r) => r.user_id === viewerId) };
   });
 }
+
+/**
+ * Why a comment wasn't posted. The database refuses it (42501) only when the writer isn't in the
+ * club anymore, so nothing else asks about that. Mirrors DiscussionCopy.postProblem on iPhone.
+ */
+export function postProblem(code?: string | null): string {
+  return `Couldn't post that. ${code === "42501" ? "Are you still in this club?" : "Try again."}`;
+}
+
+/** The website couldn't be reached at all, so the comment never left the page. */
+export const POST_OFFLINE = "Couldn't post that. Check your connection and try again.";

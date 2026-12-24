@@ -75,6 +75,7 @@ struct LogProgressSheet: View {
     /// A screenshot filled the fields in, so the log counts as made that way.
     @State private var filledFromScreenshot = false
     @State private var isSaving = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var error: FormError?
 
     init(api: AuroraAPI, entry: ShelfEntry, via: UsageStats.ProgressVia, timing: Bool = false, timedMinutes: Int? = nil, onSaved: @escaping () async -> Void) {
@@ -140,15 +141,20 @@ struct LogProgressSheet: View {
                 inputs
 
                 Section {
-                    HStack {
+                    // At the largest text sizes the minutes go under the words, which keeps them whole.
+                    let stacks = typeSize.isAccessibilitySize
+                    let row = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+                    row {
                         Text(ReadingTimer.Words.timeRead).foregroundStyle(Theme.ink)
-                        Spacer()
-                        TextField(timing ? "0" : "Optional", text: $minutesText)
-                            .keyboardType(.numberPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: 110)
-                            .accessibilityLabel("Time read, in minutes")
-                        Text("min").foregroundStyle(Theme.inkMuted)
+                        if !stacks { Spacer() }
+                        HStack {
+                            TextField(timing ? "0" : "Optional", text: $minutesText)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(stacks ? .leading : .trailing)
+                                .frame(maxWidth: stacks ? .infinity : 110)
+                                .accessibilityLabel("Time read, in minutes")
+                            Text("min").foregroundStyle(Theme.inkMuted)
+                        }
                     }
                 } footer: {
                     Text(timing ? timerNote : "Counts toward a minutes goal and your hours.")
