@@ -41,6 +41,26 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-24e",
+    // Your own file from a book's page: when its pull request merges.
+    liveAt: "2026-12-24T19:00:00Z",
+    items: [
+      {
+        title: "Add your own file on a book's page",
+        how: "Downloaded the ebook, comic or audiobook? Open the book and tap Add your file. It joins the copy you're already tracking and opens where you are.",
+        icon: "download",
+        action: { label: "Open Library", to: "library" },
+        platforms: ["ios"],
+      },
+      {
+        title: "Open downloads in Book Worms",
+        how: "In Files, tap a downloaded ebook, comic or audiobook, or hold it and choose Open With. Book Worms is now in the list, and a book you track gets its file without asking.",
+        icon: "book",
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
     id: "2026-12-24d",
     // The Goals page: move this to when its pull request merges.
     liveAt: "2026-12-24T18:00:00Z",

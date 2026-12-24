@@ -113,7 +113,6 @@ struct RootView: View {
     @Environment(AuthModel.self) private var auth
     @Environment(DeepLinks.self) private var links
     let api: AuroraAPI
-    @State private var incomingFile: URL?
     /// The sign-in screen has been up since the app opened, so the launch is long over.
     @State private var showedSignIn = false
 
@@ -136,7 +135,7 @@ struct RootView: View {
                     .onAppear { showedSignIn = true }
                     .transition(.opacity)
             case .signedIn(let userId, _):
-                SignedInRoot(api: api, userId: userId, afterSignIn: showedSignIn, incomingFile: $incomingFile)
+                SignedInRoot(api: api, userId: userId, afterSignIn: showedSignIn)
                     .id(userId)
                     .transition(.opacity)
             }
@@ -149,8 +148,8 @@ struct RootView: View {
         }
         .onOpenURL { url in
             if url.isFileURL {
-                // "Open in Aurora" from Files or another app.
-                incomingFile = url
+                // "Open in Book Worms" from Files, Safari or another app.
+                IncomingFiles.shared.arrived(url)
             } else if url.scheme == "https" {
                 // Universal links (club invites, book pages). Anything else opens in Safari.
                 if !links.handle(url) { UIApplication.shared.open(url) }
@@ -171,7 +170,6 @@ private struct SignedInRoot: View {
     let api: AuroraAPI
     let userId: UUID
     let afterSignIn: Bool
-    @Binding var incomingFile: URL?
     @State private var needsWelcome: Bool?
     /// The first real screen has drawn, so the hold over it can fade away.
     @State private var drawn = false
@@ -183,7 +181,7 @@ private struct SignedInRoot: View {
         Group {
             switch needsWelcome {
             case false?:
-                MainTabView(api: api, incomingFile: $incomingFile).transition(.opacity)
+                MainTabView(api: api).transition(.opacity)
             case true?:
                 WelcomeView(api: api) {
                     UserDefaults.standard.set(true, forKey: doneKey)
