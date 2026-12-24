@@ -72,12 +72,15 @@ function ReactionButton({ ctx, commentId, tally }: { ctx: CommentContext; commen
 
 function EditForm({ ctx, comment, onDone }: { ctx: CommentContext; comment: CommentRow; onDone: () => void }) {
   const [state, action, pending] = useActionState<CommentFormState, FormData>(async (prev, data) => {
-    const result = await editCommentAction(prev, data);
+    const result = await editCommentAction(prev, data).catch(
+      () => ({ error: "Couldn't save that edit. Check your connection and try again." }) as CommentFormState,
+    );
     if (result.posted) onDone();
     return result;
   }, {});
   return (
-    <form action={action} className="flex flex-col gap-2">
+    // A failed save keeps the edit; React would put the old words back.
+    <form action={action} onReset={(e) => e.preventDefault()} className="flex flex-col gap-2">
       <input type="hidden" name="clubId" value={ctx.clubId} />
       <input type="hidden" name="clubBookId" value={ctx.clubBookId} />
       <input type="hidden" name="commentId" value={comment.id} />

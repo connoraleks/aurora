@@ -187,6 +187,15 @@ final class ClubCardsDiscussionTests: XCTestCase {
         XCTAssertNil(without.reactions)
     }
 
+    /// Same cases as "postProblem" in src/domain/discussion.test.ts.
+    func testAFailedPostAsksAboutTheClubOnlyWhenTheClubRefusedIt() {
+        struct Refused: Error {}
+        XCTAssertEqual(DiscussionCopy.postProblem(Refused(), code: "42501"), "Couldn't post that. Are you still in this club?")
+        XCTAssertEqual(DiscussionCopy.postProblem(Refused(), code: "23503"), "Couldn't post that. Try again.")
+        XCTAssertEqual(DiscussionCopy.postProblem(URLError(.notConnectedToInternet), code: nil), "Couldn't post that. \(ErrorText.offline)")
+        XCTAssertEqual(DiscussionCopy.postProblem(URLError(.timedOut), code: nil), "Couldn't post that. \(ErrorText.unreachable)")
+    }
+
     // MARK: Two-column Home
 
     /// Same cases as "moderation" in src/domain/domain.test.ts.
