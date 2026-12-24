@@ -213,7 +213,7 @@ const WINTER = {
           <path d="M0 -304 L27 -254 Q 16 -240, 6 -252 Q -8 -236, -27 -254 Z" fill="#f4f8fd" stroke="#f4f8fd" stroke-width="9" stroke-linejoin="round"/>
           <path d="M-36 -196 Q -10 -168, 38 -192" fill="none" stroke="#f4f8fd" stroke-width="13" stroke-linecap="round"/>
           <path d="M-42 -141 Q -6 -113, 44 -139" fill="none" stroke="#f4f8fd" stroke-width="13" stroke-linecap="round"/>
-          ${[[2, -212, "#ffc93c"], [-28, -167, "#ef4b4b"], [1, -157, "#5cc8ff"], [29, -165, "#ff8ad0"], [-48, -109, "#ffc93c"], [-15, -106, "#5cc8ff"], [18, -106, "#ef4b4b"], [50, -109, "#ffc93c"]]
+          ${[[3, -211, "#ffc93c"], [-21, -163, "#ef4b4b"], [23, -161, "#5cc8ff"], [-33, -107, "#ffc93c"], [28, -106, "#ef4b4b"]]
             .map(([x, y, fill]) => `<circle cx="${x}" cy="${y}" r="12" fill="${fill}"/><circle cx="${x - 4}" cy="${y - 4}" r="3.5" fill="#ffffff" opacity="0.75"/>`).join("")}
         </g>`,
   front: snowOn(96, 700, 832, [34, 14, 46, 18, 30, 12, 40, 16, 28, 10, 44, 18, 32], 18),
