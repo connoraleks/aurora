@@ -157,6 +157,16 @@ final class AppThemeTests: XCTestCase {
         XCTAssertNil(store.barTint)
     }
 
+    /// The page number on a comic's thumbnail, over the lightest and darkest page.
+    func testComicPageNumbersReadOnTheirPill() {
+        for scheme in [ColorScheme.light, .dark] {
+            for page in ["#ffffff", "#000000"] {
+                let pill = Self.over(page, ComicThumbnail.numberPill, scheme)
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(Self.over(pill, ComicThumbnail.numberInk, scheme), pill), 4.5, "over \(page), \(scheme)")
+            }
+        }
+    }
+
     /// `color` as drawn over `under` in Night or Paper.
     private static func over(_ under: String, _ color: Color, _ scheme: ColorScheme) -> String {
         var environment = EnvironmentValues()

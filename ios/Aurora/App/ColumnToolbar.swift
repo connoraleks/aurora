@@ -39,9 +39,10 @@ struct TabRootToolbar<TabButtons: ToolbarContent, Gear: View>: ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             NotificationBell(inToolbar: true, action: bell)
                 .columnToolbarMeasured("bell")
+                .modifier(ColumnButtonTint(column: column))
         }
         ToolbarItem(placement: .topBarTrailing) {
-            gear().columnToolbarMeasured("gear")
+            gear().columnToolbarMeasured("gear").modifier(ColumnButtonTint(column: column))
         }
     }
 }
@@ -59,6 +60,21 @@ extension TabRootToolbar where TabButtons == EmptyToolbarContent, Gear == Settin
     init(column: Bool, bell: @escaping () -> Void, settings: @escaping () -> Void) {
         let none: () -> EmptyToolbarContent = { EmptyToolbarContent() }
         self.init(column: column, bell: bell, gear: { SettingsToolbarGear(action: settings) }, tabButtons: none)
+    }
+}
+
+/// The bell and the gear in the Duo's side column, in the same color as the tab rail under them.
+/// iOS draws a toolbar button's glass itself, so the color goes in through the button's style;
+/// without a theme they keep the glass iOS gives them.
+private struct ColumnButtonTint: ViewModifier {
+    let column: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), column, let color = AppThemeStore.shared.barTint {
+            content.buttonStyle(.glassProminent).tint(color)
+        } else {
+            content
+        }
     }
 }
 
