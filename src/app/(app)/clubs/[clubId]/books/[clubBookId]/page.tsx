@@ -17,6 +17,7 @@ import { shelveBookAction, updateShelfAction } from "../../../../books/actions";
 import { CommentItem, type CommentContext } from "./comment-item";
 import { NewComment } from "./composer";
 import { BackLink } from "@/components/ui/back-link";
+import { percentText } from "@/domain/progress";
 
 export const metadata: Metadata = { title: "Discussion" };
 
@@ -99,7 +100,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
                   {myShelf.spoiler_shield && myShelf.status !== "finished"
                     ? currentChapter
                       ? `You're in ${currentChapter.title}. Showing discussion up to where you are.`
-                      : `Showing discussion up to ${Math.floor(summary.viewer_percent)}%, where you are.`
+                      : `Showing discussion up to ${percentText(summary.viewer_percent)}, where you are.`
                     : myShelf.status === "finished"
                       ? "You've finished, so everything is visible."
                       : "Spoiler shield is off: you see everything."}

@@ -235,7 +235,7 @@ struct DiscussionView: View {
         if let chapter = Chapters.chapter(at: viewerPercent, in: chapters.filter({ $0.startPercent <= viewerPercent })) {
             return "You're in \(chapter.title). Showing discussion up to where you are."
         }
-        return "Showing discussion up to \(Int(viewerPercent.rounded(.down)))%, where you are."
+        return "Showing discussion up to \(Percent.whole(viewerPercent))%, where you are."
     }
 
     private func load() async {

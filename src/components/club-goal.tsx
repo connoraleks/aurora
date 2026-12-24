@@ -18,6 +18,7 @@ import {
   type ClubWithGoal,
 } from "@/domain/club-goals";
 import { cn } from "@/lib/cn";
+import { percentText } from "@/domain/progress";
 
 /** Set or change a club's goal: books or pages, and how many. */
 export function ClubGoalForm({
@@ -136,7 +137,7 @@ export function ClubGoalProgress({
     <div className="flex items-center gap-5">
       <GoalRing percent={percent} size={large ? 112 : 80}>
         <span className={cn("font-display leading-none font-semibold text-ink tabular-nums", large ? "text-2xl" : "text-lg")}>
-          {Math.floor(percent)}%
+          {percentText(percent)}
         </span>
       </GoalRing>
       <div className="flex min-w-0 flex-col gap-1">

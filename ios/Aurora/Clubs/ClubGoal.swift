@@ -214,7 +214,7 @@ struct ClubGoalProgressView: View {
 
     var body: some View {
         let pace = ClubGoal.pace(goal, today: ClubGoal.today())
-        let percent = Int((ClubGoal.fraction(goal) * 100).rounded(.down))
+        let percent = Percent.whole(ClubGoal.fraction(goal) * 100)
         let ring: CGFloat = large ? 84 : 60
         AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))) {
             GoalRing(fraction: ClubGoal.fraction(goal), text: "\(percent)%", size: ring, lineWidth: large ? 8 : 6,

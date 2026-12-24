@@ -16,7 +16,7 @@ struct BuddyReadRowView: View {
 
     var body: some View {
         let mine = read.members.first { $0.id == me }
-        let place = read.joined ? mine?.percent.map { " · you're at \(Int($0.rounded(.down)))%" } ?? "" : ""
+        let place = read.joined ? mine?.percent.map { " · you're at \(Percent.whole($0))%" } ?? "" : ""
         let week = read.joined ? FriendNoteCopy.weekLine(read, today: BuddySchedule.localToday()).map { " · \($0)" } ?? "" : ""
         HStack(spacing: 12) {
             NavigationLink(value: BuddyReadRoute(id: read.id)) {
@@ -445,11 +445,11 @@ struct ShareWithFriendsSheet: View {
                     Slider(value: $percent, in: 0 ... 100, step: 1)
                         .tint(PageAccentStyle())
                         .accessibilityLabel("Where in the book")
-                        .accessibilityValue("\(Int(percent)) percent")
-                    Text("\(Int(percent))%").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.ink)
+                        .accessibilityValue("\(Percent.whole(percent)) percent")
+                    Text(Percent.text(percent)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.ink)
                         .frame(minWidth: 44, alignment: .trailing)
                 }
-                Text(startPercent.map { "It starts where you are now (\(Int($0.rounded()))%)." }
+                Text(startPercent.map { "It starts where you are now (\(Percent.text($0)))." }
                     ?? "Use the percent from your e-reader, or your page divided by the page count.")
                     .font(.caption).foregroundStyle(Theme.inkFaint)
                     .fixedSize(horizontal: false, vertical: true)
@@ -482,7 +482,7 @@ struct ShareWithFriendsSheet: View {
 
     private func load() async {
         mode = onlySpot ? .spot : initialMode
-        percent = min(100, max(0, (startPercent ?? 0).rounded()))
+        percent = Double(Percent.whole(startPercent ?? 0))
         await loadFriends()
     }
 

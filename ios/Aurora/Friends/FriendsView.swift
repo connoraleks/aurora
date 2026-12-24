@@ -555,7 +555,7 @@ struct ActivityRow<Below: View>: View {
             BookCoverLink(bookId: book.id, book: book, width: 34)
             VStack(alignment: .leading, spacing: 8) {
                 FeedLine(user: user, bookId: book.id,
-                         words: Text(percent >= 100 ? "finished " : "is \(Int(percent.rounded(.down)))% through ").foregroundColor(Theme.inkMuted)
+                         words: Text(percent >= 100 ? "finished " : "is \(Percent.whole(percent))% through ").foregroundColor(Theme.inkMuted)
                              + Text(book.title).fontWeight(.semibold).foregroundColor(Theme.ink)
                              + Text(percent >= 100 ? " 🎉" : "")
                              + Text(gain.map { "  \($0)" } ?? "").font(.caption.weight(.medium)).foregroundColor(Theme.inkFaint))

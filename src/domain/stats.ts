@@ -14,6 +14,7 @@
  */
 
 import type { ReadingFormat } from "./progress";
+import { amountPercent, wholePercent } from "./progress";
 
 export type ReadingSource = "manual" | "in_app" | "goodreads" | "storygraph" | "hardcover";
 
@@ -211,7 +212,7 @@ export function readOnDay(day: DayActivity | undefined): boolean {
 export function shortAmount(day: DayActivity): string {
   if (day.pages > 0) return day.pages >= 1000 ? `${(day.pages / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(day.pages);
   if (day.seconds > 0) return formatHours(day.seconds);
-  if (day.percent > 0) return `${Math.max(1, Math.round(day.percent))}%`;
+  if (day.percent > 0) return `${Math.max(1, amountPercent(day.percent))}%`;
   return (day.minutes ?? 0) > 0 ? formatHours((day.minutes ?? 0) * 60) : "";
 }
 
@@ -407,7 +408,7 @@ export function goalPace(target: number, finished: number, today: string, unit: 
     target,
     finished,
     // Rounded down, like reading progress: 999 of 1,000 pages is 99%, not 100%.
-    percent: Math.min(100, Math.floor((finished / target) * 100)),
+    percent: wholePercent((finished / target) * 100),
     delta,
     status: finished >= target ? "done" : delta >= slack ? "ahead" : delta <= -slack ? "behind" : "on_track",
     perMonthNeeded: remaining === 0 ? 0 : unit === "pages" ? Math.round(perMonth) : Math.round(perMonth * 10) / 10,
@@ -512,7 +513,7 @@ export function estimateFinish(
   else if (current.format !== "audiobook" && current.pages) {
     const pages = Math.max(1, Math.round((left / 100) * current.pages));
     remaining = `${formatCount(pages)} ${pages === 1 ? "page" : "pages"} left`;
-  } else remaining = `${Math.ceil(left)}% to go`;
+  } else remaining = `${100 - wholePercent(current.percent)}% to go`;
 
   const none = { remaining, percentPerDay: null, daysLeft: null, finishDate: null };
   if (left === 0) return none;

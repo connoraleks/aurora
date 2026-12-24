@@ -160,7 +160,7 @@ enum BookPageCopy {
     /// What a person is doing with the book, after their name: "is 62% through", "finished it".
     static func personLine(status: String, percent: Double) -> String {
         switch status {
-        case "reading": percent >= 1 ? "is \(Int(percent.rounded(.down)))% through" : "just started"
+        case "reading": percent >= 1 ? "is \(Percent.whole(percent))% through" : "just started"
         case "finished": "finished it"
         case "did_not_finish": "didn't finish it"
         default: "wants to read it"

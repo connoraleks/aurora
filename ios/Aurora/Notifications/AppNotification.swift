@@ -129,7 +129,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return Text(title: "\(actor) added \(book) to their library", body: "You recommended it.")
         case "spot_note":
             return Text(title: "\(actor) left you a note in \(book)",
-                        body: d.percent.map { "It opens when you reach \(Int($0.rounded()))%." } ?? "It opens when you get there.")
+                        body: d.percent.map { "It opens when you reach \(Percent.reach($0))%." } ?? "It opens when you get there.")
         case "spot_note_reached":
             return Text(title: "You reached \(actor)'s note in \(book)", body: snippet)
         case "buddy_invite":

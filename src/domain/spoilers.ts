@@ -3,6 +3,8 @@
  * supabase/migrations); this module mirrors them so clients can explain what's hidden.
  */
 
+import { reachPercent } from "./progress";
+
 export interface ReaderPosition {
   percent: number;
   finished: boolean;
@@ -27,6 +29,6 @@ export function replyAnchor(requested: number, parentAnchor: number): number {
 export function lockedMessage(lockedCount: number, nextLockedPercent: number | null): string | null {
   if (lockedCount <= 0) return null;
   const noun = lockedCount === 1 ? "comment" : "comments";
-  const where = nextLockedPercent == null ? "" : `, the next at ${Math.ceil(nextLockedPercent)}%`;
+  const where = nextLockedPercent == null ? "" : `, the next at ${reachPercent(nextLockedPercent)}%`;
   return `${lockedCount} ${noun} further ahead${where}. Keep reading to unlock.`;
 }

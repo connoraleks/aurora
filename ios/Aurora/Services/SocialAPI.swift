@@ -398,12 +398,12 @@ enum ClubCardCopy {
     static func myProgress(_ percent: Double?) -> String {
         guard let percent else { return "You haven't started" }
         if percent >= 100 { return "You finished" }
-        return "You \(Int(percent.rounded(.down)))%"
+        return "You \(Percent.whole(percent))%"
     }
 
     static func clubProgress(average: Double?, readers: Int) -> String? {
         guard let average, readers > 0 else { return nil }
-        return "Club average \(Int(average.rounded()))%"
+        return "Club average \(Percent.amount(average))%"
     }
 
     /// "Voting is open: 3 nominations" or "Taking nominations: 2 so far".
@@ -583,7 +583,7 @@ struct MemberProgress: Decodable, Identifiable {
     /// "54%", "Finished", mirroring describeProgress on the web.
     var label: String {
         if status == "finished" || progressPercent >= 100 { return "Finished" }
-        return "\(Int(progressPercent.rounded(.down)))%"
+        return Percent.text(progressPercent)
     }
 }
 
@@ -972,7 +972,7 @@ enum Timestamp {
 enum DiscussionCopy {
     /// "Start", "34%", "The end", or "Ch. 12 · 34%".
     static func anchor(_ percent: Double, label: String?) -> String {
-        let pct = percent <= 0 ? "Start" : percent >= 100 ? "The end" : "\(Int(percent.rounded(.down)))%"
+        let pct = percent <= 0 ? "Start" : percent >= 100 ? "The end" : Percent.text(percent)
         if let label, !label.isEmpty { return "\(label) · \(pct)" }
         return pct
     }
@@ -991,7 +991,7 @@ enum DiscussionCopy {
         let currentIndex = reached.last?.index ?? -1
         let minAnchor = min(100, floor.rounded(.up))
         let choices = reached
-            .map { ChapterChoice(title: $0.title, anchor: min(100, $0.endPercent.rounded(.up)), current: $0.index == currentIndex && viewerPercent < 100) }
+            .map { ChapterChoice(title: $0.title, anchor: Double(Percent.reach($0.endPercent)), current: $0.index == currentIndex && viewerPercent < 100) }
             .filter { $0.anchor >= minAnchor }
         if choices.isEmpty { return (choices, -1) }
         return (choices, floor > 0 ? 0 : choices.count - 1)
@@ -1028,7 +1028,7 @@ enum DiscussionCopy {
     static func locked(count: Int, next: Double?) -> String? {
         guard count > 0 else { return nil }
         let noun = count == 1 ? "comment" : "comments"
-        let where_ = next.map { ", the next at \(Int($0.rounded(.up)))%" } ?? ""
+        let where_ = next.map { ", the next at \(Percent.reach($0))%" } ?? ""
         return "\(count) \(noun) further ahead\(where_). Keep reading to unlock."
     }
 

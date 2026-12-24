@@ -1175,7 +1175,7 @@ struct ContinueReadingCard: View {
                     // Shorter labels when the full ones don't fit (folded iPhone Duo cut them to
                     // "Conti…" and "Log pro…"). The percent is already shown above the bar.
                     ViewThatFits(in: .horizontal) {
-                        actionButtons(continueTitle: "Continue · \(Int(entry.progressPercent.rounded(.down)))%", logTitle: "Log progress")
+                        actionButtons(continueTitle: "Continue · \(Percent.whole(entry.progressPercent))%", logTitle: "Log progress")
                         actionButtons(continueTitle: "Continue", logTitle: "Log progress")
                         actionButtons(continueTitle: "Continue", logTitle: "Log")
                     }
@@ -1296,8 +1296,8 @@ struct ContinueReadingCard: View {
             // Duo) there's no room for both on one line: the estimate goes under the percent.
             let stacked = ax || fillsHeight
             AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
-                Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
-                    .rollsNumber(Int(entry.progressPercent.rounded(.down)))
+                Text(Percent.text(entry.progressPercent)).monospacedDigit()
+                    .rollsNumber(Percent.whole(entry.progressPercent))
                     .font(large ? Theme.display(30) : nil)
                     .foregroundStyle(large ? Theme.ink : Theme.inkMuted)
                 if !stacked { Spacer() }
@@ -1355,8 +1355,8 @@ struct ShelfRow: View {
                 if entry.status == "reading" {
                     HStack(spacing: 8) {
                         AuroraProgressBar(fraction: entry.progressPercent / 100)
-                        Text("\(Int(entry.progressPercent.rounded(.down)))%").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
-                            .rollsNumber(Int(entry.progressPercent.rounded(.down)))
+                        Text(Percent.text(entry.progressPercent)).font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
+                            .rollsNumber(Percent.whole(entry.progressPercent))
                     }
                     if let estimate, let text = today.flatMap(estimate.finishText) ?? Optional(estimate.remaining) {
                         Text(text).font(.caption2).foregroundStyle(Theme.inkFaint)

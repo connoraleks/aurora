@@ -83,7 +83,7 @@ enum BookModeText {
         if let bookPage, let bookPageCount, bookPageCount > 0 {
             parts.append("page \(min(bookPage + 1, bookPageCount)) of \(bookPageCount)")
         }
-        parts.append("\(Int(min(100, max(0, percent)).rounded(.down)))%")
+        parts.append(Percent.text(percent))
         return parts.joined(separator: " · ")
     }
 

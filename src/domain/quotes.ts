@@ -6,7 +6,7 @@
  */
 
 import type { Chapter } from "./chapters";
-import { clampPercent } from "./progress";
+import { clampPercent, percentText, reachPercent } from "./progress";
 
 /** Long enough for a paragraph, short enough that quotes never add up to the book. */
 export const QUOTE_MAX = 1000;
@@ -113,14 +113,14 @@ export function resolvePlace({ percent, page, totalPages, chapter }: PlaceInput)
   if (percent != null && Number.isFinite(percent)) {
     return { percent: round(percent), label: chapter?.title ?? (page != null && page > 0 ? `p. ${page}` : null) };
   }
-  if (chapter) return { percent: Math.min(100, Math.ceil(chapter.endPercent)), label: chapter.title };
+  if (chapter) return { percent: reachPercent(chapter.endPercent), label: chapter.title };
   return { percent: null, label: page != null && page > 0 ? `p. ${page}` : null };
 }
 
 /** "Chapter 12 · 34%", "p. 214 · 61%", "34%", or nothing when the place was never set. */
 export function placeText(percent: number | null, label: string | null): string | null {
   if (percent == null) return label?.trim() || null;
-  const pct = percent <= 0 ? "Start" : percent >= 100 ? "The end" : `${Math.floor(percent)}%`;
+  const pct = percent <= 0 ? "Start" : percent >= 100 ? "The end" : percentText(percent);
   return label?.trim() ? `${label.trim()} · ${pct}` : pct;
 }
 
@@ -128,7 +128,7 @@ export function placeText(percent: number | null, label: string | null): string 
 export function lockedQuotesMessage(lockedCount: number, nextLockedPercent: number | null = null): string | null {
   if (lockedCount <= 0) return null;
   const what = lockedCount === 1 ? "1 quote" : `${lockedCount} quotes`;
-  const where = nextLockedPercent == null ? "" : `, the next at ${Math.ceil(nextLockedPercent)}%`;
+  const where = nextLockedPercent == null ? "" : `, the next at ${reachPercent(nextLockedPercent)}%`;
   return `${what} from further on${where}. Keep reading to unlock ${lockedCount === 1 ? "it" : "them"}.`;
 }
 

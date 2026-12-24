@@ -244,7 +244,7 @@ enum QuoteCopy {
             return Place(percent: Chapters.clamp(percent), label: chapter?.title ?? typedPage.map { "p. \($0)" })
         }
         if let chapter {
-            return Place(percent: min(100, chapter.endPercent.rounded(.up)), label: chapter.title)
+            return Place(percent: Double(Percent.reach(chapter.endPercent)), label: chapter.title)
         }
         return Place(percent: nil, label: typedPage.map { "p. \($0)" })
     }
@@ -253,7 +253,7 @@ enum QuoteCopy {
     static func placeText(percent: Double?, label: String?) -> String? {
         let name = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard let percent else { return name.isEmpty ? nil : name }
-        let pct = percent <= 0 ? "Start" : percent >= 100 ? "The end" : "\(Int(percent.rounded(.down)))%"
+        let pct = percent <= 0 ? "Start" : percent >= 100 ? "The end" : Percent.text(percent)
         return name.isEmpty ? pct : "\(name) · \(pct)"
     }
 
@@ -261,7 +261,7 @@ enum QuoteCopy {
     static func lockedMessage(count: Int, next: Double? = nil) -> String? {
         guard count > 0 else { return nil }
         let what = count == 1 ? "1 quote" : "\(count) quotes"
-        let place = next.map { ", the next at \(Int($0.rounded(.up)))%" } ?? ""
+        let place = next.map { ", the next at \(Percent.reach($0))%" } ?? ""
         return "\(what) from further on\(place). Keep reading to unlock \(count == 1 ? "it" : "them")."
     }
 

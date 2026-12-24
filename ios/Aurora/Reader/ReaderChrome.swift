@@ -76,7 +76,7 @@ struct BookScrubber: View {
         .frame(height: 30)
         .accessibilityElement()
         .accessibilityLabel(accessibilityName)
-        .accessibilityValue(accessibilityValueText ?? "\(Int(percent.rounded(.down))) percent")
+        .accessibilityValue(accessibilityValueText ?? "\(Percent.whole(percent)) percent")
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: onCommit(min(100, percent + adjustStep))

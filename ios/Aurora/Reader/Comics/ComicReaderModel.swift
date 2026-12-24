@@ -347,7 +347,7 @@ final class ComicReaderModel {
         guard let next = nextUp else { return nil }
         let detail: String
         if next.percent > 0.5, !ComicRun.isFinished(next) {
-            detail = "Continue at \(Int(next.percent.rounded(.down)))%"
+            detail = "Continue at \(Percent.whole(next.percent))%"
         } else if let pages = next.comic?.pageCount, pages > 0 {
             detail = "\(pages) pages"
         } else {

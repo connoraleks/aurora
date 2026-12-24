@@ -7,6 +7,7 @@ import { MORE_ICON, MoreRow } from "@/app/(app)/books/[bookId]/more-list";
 import { localToday } from "@/domain/buddy-schedule";
 import { buddySummary, buddyWeekLine, friendsRowValue, type BuddyRead } from "@/domain/friend-notes";
 import type { BookFriendNotes, FriendInbox } from "@/lib/friend-notes";
+import { percentText } from "@/domain/progress";
 
 /** One buddy read as a row: the book, who it's with, and Join / Open. */
 export function BuddyReadRow({ read, viewerId, showBook = true }: { read: BuddyRead; viewerId: string; showBook?: boolean }) {
@@ -25,7 +26,7 @@ export function BuddyReadRow({ read, viewerId, showBook = true }: { read: BuddyR
           {/* Among other things in "For you", say what this row is. */}
           {showBook && "Buddy read · "}
           {buddySummary(read, viewerId)}
-          {read.my_status === "joined" && me?.percent != null ? ` · you're at ${Math.floor(me.percent)}%` : ""}
+          {read.my_status === "joined" && me?.percent != null ? ` · you're at ${percentText(me.percent)}` : ""}
           {week ? ` · ${week}` : ""}
         </span>
       </Link>

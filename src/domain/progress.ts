@@ -17,6 +17,38 @@ export function clampPercent(value: number): number {
   return Math.round(Math.min(100, Math.max(0, value)) * 100) / 100;
 }
 
+/**
+ * How a percent is rounded for showing. Three kinds, and every screen uses these so they
+ * agree with each other and with the iPhone app (ios/Shared/Percent.swift):
+ *
+ *  - a place in a book (how far someone is) rounds DOWN, so 99.6% never reads as 100%;
+ *  - a place something waits at ("opens when you reach 43%") rounds UP, so by the time a
+ *    reader's own number says 43% it has opened;
+ *  - an amount (a club's average, how much of a book was read in a day) rounds to the
+ *    nearest whole.
+ */
+export function wholePercent(place: number): number {
+  if (!Number.isFinite(place)) return 0;
+  return Math.floor(Math.min(100, Math.max(0, place)));
+}
+
+/** "42%" for a place in a book. */
+export function percentText(place: number): string {
+  return `${wholePercent(place)}%`;
+}
+
+/** The whole percent to name for something that opens once a reader reaches a place. */
+export function reachPercent(place: number): number {
+  if (!Number.isFinite(place)) return 0;
+  return Math.ceil(Math.min(100, Math.max(0, place)));
+}
+
+/** The whole percent for an amount, not a place: nearest, and never below zero. */
+export function amountPercent(amount: number): number {
+  if (!Number.isFinite(amount)) return 0;
+  return Math.round(Math.max(0, amount));
+}
+
 export function toPercent(input: ProgressInput): number {
   switch (input.kind) {
     case "percent":
@@ -58,7 +90,7 @@ export function describeProgress(format: ReadingFormat | null, percent: number):
   if (p >= 100) return "Finished";
   if (p === 0) return "Not started";
   const verb = format === "audiobook" ? "listened" : "read";
-  return `${Math.floor(p)}% ${verb}`;
+  return `${percentText(p)} ${verb}`;
 }
 
 /** "left" is audiobook time remaining, which players such as Audible show more readily than time listened. */

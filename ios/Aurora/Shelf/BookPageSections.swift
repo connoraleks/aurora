@@ -613,7 +613,7 @@ struct BookRaceLine: View {
             }
             .frame(height: photo + 4 + tallest * step)
             .accessibilityElement()
-            .accessibilityLabel(markers.map { "\(name($0.row.userId)) \($0.row.finished ? "finished" : "\(Int($0.row.position))%")" }.joined(separator: ", "))
+            .accessibilityLabel(markers.map { "\(name($0.row.userId)) \($0.row.finished ? "finished" : Percent.text($0.row.position))" }.joined(separator: ", "))
 
             if let first = passed.first {
                 Text(passed.count == 1
@@ -1143,7 +1143,7 @@ struct BookReadingLogRow: View {
     private func detail(_ event: ProgressEvent, previous: ProgressEvent?) -> (numbers: String, chapter: String?) {
         var parts: [String] = []
         if let delta = BookPageCopy.pagesDelta(page: event.page, previousPage: previous?.page) { parts.append(delta) }
-        if event.page != nil || event.positionSeconds != nil { parts.append("\(Int(event.percent.rounded(.down)))%") }
+        if event.page != nil || event.positionSeconds != nil { parts.append(Percent.text(event.percent)) }
         let chapter = event.chapterLabel.flatMap { $0.isEmpty ? nil : $0 }
         return (parts.joined(separator: " · "), chapter)
     }

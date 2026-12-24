@@ -256,14 +256,15 @@ enum FriendNoteCopy {
     static func spotLabel(_ percent: Double) -> String {
         if percent <= 0 { return "the start" }
         if percent >= 100 { return "the end" }
-        return "\(Int(percent.rounded()))%"
+        // Where a note waits, so it rounds up like "Opens when you reach" below.
+        return "\(Percent.reach(percent))%"
     }
 
     /// "Opens when you reach 45%" / "Opens when you finish".
     static func waitingLine(_ percent: Double) -> String {
         if percent >= 100 { return "Opens when you finish" }
         if percent <= 0 { return "Opens when you start" }
-        return "Opens when you reach \(Int(percent.rounded()))%"
+        return "Opens when you reach \(Percent.reach(percent))%"
     }
 
     /// What the sender sees under a note they left: has the friend got there yet?
@@ -299,7 +300,7 @@ enum FriendNoteCopy {
         if !member.joined { return "Invited" }
         guard let percent = member.percent else { return "Not started" }
         if percent >= 100 { return member.rating.map { "Finished · \(stars($0))" } ?? "Finished" }
-        return "\(Int(percent.rounded(.down)))%"
+        return Percent.text(percent)
     }
 
     /// 9 → "4.5★", 8 → "4★" (ratings are half stars, 1-10).

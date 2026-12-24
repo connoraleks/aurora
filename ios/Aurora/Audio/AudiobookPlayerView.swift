@@ -230,7 +230,7 @@ struct AudiobookPlayerView: View {
 
     /// "42% · 6h 12m left", and the speed when it changes how long that takes.
     private var bookLine: String {
-        var line = "\(Int(player.percent.rounded(.down)))% · \(LogProgressSheet.hmWords(Int(player.timeLeft))) left"
+        var line = "\(Percent.whole(player.percent))% · \(LogProgressSheet.hmWords(Int(player.timeLeft))) left"
         if player.speed != 1 { line += " at \(PlaybackSpeed.label(player.speed))" }
         return line
     }
@@ -383,7 +383,7 @@ struct AudiobookPlayerView: View {
     }
 
     private func setPlace() {
-        let place = player.chapterTitle ?? "\(Int(player.percent.rounded(.down)))%"
+        let place = player.chapterTitle ?? Percent.text(player.percent)
         Task {
             do {
                 try await player.setPlaceHere()
