@@ -118,9 +118,17 @@ final class AppThemeTests: XCTestCase {
         for c in Self.cases {
             let theme = c.theme
             guard let r = AppTheme.resolveAccent(theme) else { continue }
-            let stops = AppTheme.pageStops(theme)
-            for s in AppTheme.accentSurfaces(.night, stops, AppTheme.cardFill(theme, .night)) { XCTAssertGreaterThanOrEqual(AppTheme.contrast(r.night, s), 4.5) }
-            for s in AppTheme.accentSurfaces(.paper, stops, AppTheme.cardFill(theme, .paper)) { XCTAssertGreaterThanOrEqual(AppTheme.contrast(r.paper, s), 4.5) }
+            for (place, tone) in [(AppTheme.Place.night, r.night), (.paper, r.paper), (.page, r.page ?? "")] {
+                let surfaces: [String]
+                if let (surface, _) = AppTheme.ground(theme, place) {
+                    surfaces = [surface]
+                } else if place != .page {
+                    surfaces = AppTheme.accentSurfaces(theme, place == .night ? .night : .paper)
+                } else {
+                    continue
+                }
+                for s in surfaces { XCTAssertGreaterThanOrEqual(AppTheme.contrast(tone, s), 4.5, "\(c.backdropColor ?? c.backdrop), \(place)") }
+            }
         }
     }
 
@@ -135,15 +143,21 @@ final class AppThemeTests: XCTestCase {
 
         for theme in Self.colorfulThemes {
             store.update(theme: theme, appWide: true)
+            // A color you picked is the page as it is, with text by that color alone.
+            let own = AppTheme.trueColor(theme)
+            XCTAssertEqual(store.shownSide, own.map { AppTheme.textMode($0).scheme })
             for (mode, scheme) in [(AppTheme.Mode.night, ColorScheme.dark), (.paper, .light)] {
-                let pages = AppTheme.pageStops(theme).map { AppTheme.washColors($0, mode) } ?? [AppTheme.ownPlain(mode).bg]
+                let pages = AppTheme.pageColors(theme, mode) ?? [AppTheme.ownPlain(mode).bg]
+                if let own { XCTAssertEqual(pages, [own, own]) }
                 let cards = AppTheme.cardFill(theme, mode).map { [$0] } ?? pages.map { Self.over($0, Theme.baseSurface, scheme) }
+                if let card = store.card { XCTAssertEqual(Self.over(pages[0], card, scheme), cards[0], "the pane comes out as the card's color") }
                 let tones = [("muted", Theme.inkMuted), ("faint", Theme.inkFaint), ("form", Theme.secondaryText), ("hint", Theme.hintText ?? .clear),
                              ("red", Theme.danger), ("red button", Theme.dangerText ?? .clear)]
                 for (name, tone) in tones {
                     for (place, surfaces) in [("page", pages), ("card", cards)] {
                         for surface in surfaces {
-                            let ratio = AppTheme.contrast(Self.over(surface, tone, scheme), surface)
+                            let onPage = own != nil && place == "page"
+                            let ratio = AppTheme.contrast(Self.over(surface, tone, onPage ? store.shownSide! : scheme, onPage: onPage), surface)
                             XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(name) text on the \(place) \(surface), \(theme.cards) cards, \(theme.backdropColor ?? "own page"), \(mode)")
                         }
                     }
@@ -226,9 +240,10 @@ final class AppThemeTests: XCTestCase {
     }
 
     /// `color` as drawn over `under` in Night or Paper.
-    private static func over(_ under: String, _ color: Color, _ scheme: ColorScheme) -> String {
+    private static func over(_ under: String, _ color: Color, _ scheme: ColorScheme, onPage: Bool = false) -> String {
         var environment = EnvironmentValues()
         environment.colorScheme = scheme
+        environment.isOnPage = onPage
         let c = color.resolve(in: environment)
         let top = AppTheme.toHex([c.red, c.green, c.blue].map { Double($0) * 255 })
         return AppTheme.mix(under, top, Double(c.opacity))
@@ -246,8 +261,10 @@ final class AppThemeTests: XCTestCase {
 
     func testCardsTakeALookOfTheirOwn() {
         var theme = PageTheme(backdrop: .custom, accent: .custom, accentColor: "#e8b86b", backdropColor: "#4f787c")
-        XCTAssertNil(AppTheme.cardFill(theme, .night))
-        XCTAssertNil(AppTheme.cardFill(theme, .paper))
+        // See-through: Night's or Paper's own card with some of your color in it.
+        XCTAssertEqual(AppTheme.cardFill(theme, .night), "#324749")
+        XCTAssertEqual(AppTheme.cardFill(theme, .paper), "#eaedea")
+        XCTAssertNil(AppTheme.cardFill(PageTheme(backdrop: .rain, accent: .sky), .night))
         theme.cards = .accent
         XCTAssertEqual(AppTheme.cardFill(theme, .night), "#4f4028")
         XCTAssertEqual(AppTheme.cardFill(theme, .paper), "#f0dab6")

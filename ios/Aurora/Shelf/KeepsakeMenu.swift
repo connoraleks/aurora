@@ -78,6 +78,7 @@ private struct KeepsakeMenuPreview: View {
         }
         .padding(14)
         .background(Theme.surfaceRaised)
+        .onCard()
     }
 }
 

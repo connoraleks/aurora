@@ -84,6 +84,7 @@ struct WishlistOverlapView: View {
                             .foregroundStyle(mine == nil ? Theme.primaryInk : Theme.ink)
                             .background(Capsule().fill(mine == nil ? AnyShapeStyle(Theme.primary) : AnyShapeStyle(Theme.surface)))
                             .overlay { if mine != nil { Capsule().stroke(Theme.line) } }
+                            .modifier(OnCardWhen(filled: mine != nil))
                     }
                     if mine != nil {
                         Button("Stop bringing it") { act { try await api.stopBringingWishlist(clubId: clubId) } }

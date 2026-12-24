@@ -164,6 +164,7 @@ struct BookPageHero: View {
                         .frame(width: 28, height: 28)
                         .background(Circle().fill(Theme.frost))
                         .overlay(Circle().stroke(Theme.lineStrong))
+                        .onCard()
                         .padding(6)
                 }
             }
@@ -209,6 +210,7 @@ struct BookPageHero: View {
             .padding(.vertical, 4)
             .background(Capsule().fill(Theme.surface))
             .overlay(Capsule().stroke(Theme.line))
+            .onCard()
     }
 
     /// "1895 · 118 pages · 19 chapters · 3h 31m audio"

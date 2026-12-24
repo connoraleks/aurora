@@ -177,7 +177,7 @@ private struct ColumnButtonTint: ViewModifier {
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *), let color = themed.color {
-            content.buttonStyle(.borderedProminent).tint(color)
+            content.buttonStyle(.borderedProminent).tint(color).onCard()
         } else {
             content
         }
@@ -217,11 +217,19 @@ extension View {
 
 private struct ColumnBackButton: ViewModifier {
     private let themed = ColumnButtonColor()
+    private let card = SchemeOnCard()
 
     func body(content: Content) -> some View {
         content.background {
             if #available(iOS 26.0, *) {
-                BackButtonTint(color: themed.color.map { UIColor($0) })
+                BackButtonTint(color: themed.color.map { color in
+                    // UIKit draws this one in the window's light or dark: on a color you picked
+                    // that is the page's, so hand it the cards' own.
+                    guard AppThemeStore.shared.shownSide != nil else { return UIColor(color) }
+                    var here = EnvironmentValues()
+                    here.colorScheme = card.value
+                    return UIColor(Color(color.resolve(in: here)))
+                })
                     .frame(width: 0, height: 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

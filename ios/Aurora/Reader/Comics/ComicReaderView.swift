@@ -126,7 +126,7 @@ struct ComicReaderView: View {
         // Book mode: the closed comic, over everything else.
         .overlay { bookCoverOverlay }
         .onChange(of: bookCover) { _, cover in model.isBookClosed = cover != nil && cover != .opening }
-        .environment(\.colorScheme, .dark)
+        .onReaderPage(isDark: true)
         .statusBarHidden(bookCover == nil ? !showsChrome : !coverControlsShown)
         .persistentSystemOverlays(showsChrome || bookCover != nil ? .automatic : .hidden)
         .task { await model.load() }

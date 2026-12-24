@@ -351,6 +351,7 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
                             // Tapping beside the card closes it, the same as its button (and as the website).
                             Rectangle().fill(.ultraThinMaterial)
                                 .overlay(AppThemeStore.shared.barTint?.opacity(0.6))
+                                .onCard()
                                 .ignoresSafeArea()
                                 .contentShape(Rectangle())
                                 .onTapGesture { center.dismiss() }
@@ -414,6 +415,7 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
         .glassPanel(padding: 0)
         // It floats over a blurred page, so on a themed one it needs a fill of its own.
         .background(AppThemeStore.shared.wash?.raised ?? .clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onCard()
         .sensoryFeedback(.success, trigger: queue.first?.id ?? (summary.isEmpty ? "" : "summary"))
         .onAppear { stampIn() }
         .onChange(of: queue.first?.id) { _, _ in stampIn() }

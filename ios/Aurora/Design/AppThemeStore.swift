@@ -40,6 +40,15 @@ final class AppThemeStore {
     /// What cards on screen are filled with, yours or a friend's; nil when they're see-through.
     var shownCard: Color? { shownTones.card }
 
+    /// Whether text straight on the page on screen is light or dark, when that page is a color
+    /// somebody picked: the windows wear this side, and cards go back to Night or Paper
+    /// (PageGround.swift). Nil otherwise.
+    var shownSide: ColorScheme? { shownTones.side }
+    /// Its text there; nil keeps Theme.Washed or the app's own.
+    var shownText: PageText? { shownTones.text }
+    /// The same for your app's own pages, whatever is on screen.
+    var side: ColorScheme? { tones.side }
+
     /// Your own theme, whatever page is on screen: it fills the app's page or its cards with a
     /// color, and that color needs the firmer text tones.
     var fillsForms: Bool { wash != nil || card != nil }
@@ -113,13 +122,19 @@ final class AppThemeStore {
         let washed = tones.washed
         accent = resolved.map(\.color)
         accentInk = resolved == nil ? nil : Theme.dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
+        // Straight on a color you picked, soft badges are only as strong as text on them allows.
+        let side = tones.side == .dark ? AppTheme.Mode.night : .paper
+        let pageSoft = shown.flatMap { AppTheme.textTones($0, .page)?.soft } ?? AppTheme.soft(side)
         accentSoft = resolved.map {
             // Over a color, Night's soft tint is a deep shade of the accent, so accent text reads on it.
-            Theme.dynamic(light: UIColor(hex: $0.paper, alpha: 0.14),
-                          dark: washed ? UIColor(hex: AppTheme.mix("#000000", $0.night, 0.3), alpha: 0.5) : UIColor(hex: $0.night, alpha: 0.16))
+            let night = washed ? UIColor(hex: AppTheme.softColor($0.night, .night), alpha: AppTheme.soft(.night)) : UIColor(hex: $0.night, alpha: 0.16)
+            let paper = UIColor(hex: $0.paper, alpha: AppTheme.soft(.paper))
+            return $0.placed(page: { UIColor(hex: AppTheme.softColor($0, side), alpha: pageSoft) }, night: { _ in night }, paper: { _ in paper })
         }
         accentHover = resolved.map {
-            Theme.dynamic(light: UIColor(hex: AppTheme.mix($0.paper, "#000000", 0.15)), dark: UIColor(hex: AppTheme.mix($0.night, "#ffffff", 0.18)))
+            let lighter: (String) -> UIColor = { UIColor(hex: AppTheme.mix($0, "#ffffff", 0.18)) }
+            let darker: (String) -> UIColor = { UIColor(hex: AppTheme.mix($0, "#000000", 0.15)) }
+            return $0.placed(page: side == .night ? lighter : darker, night: lighter, paper: darker)
         }
         headingDesign = shown?.font.design ?? .serif
     }
@@ -153,25 +168,45 @@ extension EnvironmentValues {
 /// Puts your theme's colors at the top of the app. Its body reads AppThemeStore, so a save
 /// re-runs it and the new colors flow to every screen and open sheet straight away.
 private struct CarriesAppThemeColors: ViewModifier {
+    @AppStorage(AppearancePrefs.themeKey) private var mode = "system"
+
     func body(content: Content) -> some View {
+        let side = AppThemeStore.shared.shownSide
+        let picked = AppearancePrefs.colorScheme(for: mode)
         // Theme.accent, .primary and .primaryInk read AppThemeStore; read here, in a view's
         // body, Observation re-runs this when they change.
         content
             .environment(\.appThemeColors, AppThemeColors(accent: Theme.accent, primary: Theme.primary, primaryInk: Theme.primaryInk))
             .tint(Theme.accent)
+            .environment(\.pageSide, side)
+            .environment(\.isOnPage, side != nil)
+            .environment(\.cardScheme, picked ?? DeviceScheme.shared.current)
+            // Customize your page > Theme (Night / Paper / Match device), synced with the website.
+            // On a color you picked, the page's own side; its cards go back to that choice.
+            .preferredColorScheme(side ?? picked)
+            // Open sheets follow too (see applyToWindows).
+            .onChange(of: [side, picked], initial: true) { AppearancePrefs.applyToWindows(side ?? picked) }
+            .onAppear { DeviceScheme.shared.watch() }
     }
 }
 
 extension View {
-    /// Your theme across the app, live: the accent as the tint and in the environment.
+    /// Your theme across the app, live: the accent as the tint and in the environment, and the
+    /// windows in Night or Paper, or in the side your page's own color needs.
     func carriesAppThemeColors() -> some View {
         modifier(CarriesAppThemeColors())
     }
 }
 
 extension AppTheme.ResolvedAccent {
-    /// The fitted Night and Paper tones as one color that follows Night / Paper.
-    var color: Color { Theme.dynamic(light: UIColor(hex: paper), dark: UIColor(hex: night)) }
+    /// The fitted tones as one color that follows Night / Paper, and knows when it is straight on
+    /// a page of a color you picked.
+    var color: Color { placed(page: { UIColor(hex: $0) }, night: { UIColor(hex: $0) }, paper: { UIColor(hex: $0) }) }
+
+    func placed(page onPage: (String) -> UIColor, night onNight: (String) -> UIColor, paper onPaper: (String) -> UIColor) -> Color {
+        guard let page else { return Theme.dynamic(light: onPaper(paper), dark: onNight(night)) }
+        return Color(Theme.placed(page: onPage(page), night: onNight(night), paper: onPaper(paper)))
+    }
 }
 
 extension PageFont {

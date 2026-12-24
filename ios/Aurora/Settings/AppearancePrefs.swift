@@ -61,10 +61,10 @@ enum AppearancePrefs {
     /// profile) switch at once. `preferredColorScheme` at the root only reached the main
     /// screen; open sheets kept the old theme until they were closed.
     @MainActor
-    static func applyToWindows(theme: String) {
-        let style: UIUserInterfaceStyle = switch theme {
-        case "night": .dark
-        case "paper": .light
+    static func applyToWindows(_ scheme: ColorScheme?) {
+        let style: UIUserInterfaceStyle = switch scheme {
+        case .dark: .dark
+        case .light: .light
         default: .unspecified
         }
         for scene in UIApplication.shared.connectedScenes {
@@ -80,15 +80,19 @@ enum AppearancePrefs {
 /// colour scheme is fixed when it is presented, so the root's `preferredColorScheme` (and
 /// the window override) never reached an open Settings sheet or the profile under it.
 /// "Match device" resolves to the screen's own style: a nil preference doesn't undo an
-/// earlier light or dark one inside a sheet.
+/// earlier light or dark one inside a sheet. On a color you picked the sheet wears that page's
+/// side, and its cards the theme (PageGround.swift).
 struct FollowsAppTheme: ViewModifier {
-    @AppStorage(AppearancePrefs.themeKey) private var theme = "system"
+    /// Night or Paper picked in this sheet but not saved yet (Customize your page).
+    var trying: String?
+    @AppStorage(AppearancePrefs.themeKey) private var saved = "system"
 
     func body(content: Content) -> some View {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-noSheetTheme") { return AnyView(content) }
         #endif
-        return AnyView(content.preferredColorScheme(AppearancePrefs.colorScheme(for: theme) ?? Self.deviceScheme))
+        let mode = AppearancePrefs.colorScheme(for: trying ?? saved) ?? DeviceScheme.shared.current
+        return AnyView(content.environment(\.cardScheme, mode).preferredColorScheme(AppThemeStore.shared.shownSide ?? mode))
     }
 
     @MainActor static var deviceScheme: ColorScheme {
