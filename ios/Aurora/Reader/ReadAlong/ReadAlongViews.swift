@@ -155,7 +155,7 @@ struct ReadAlongSheet: View {
                     if isListening, isHighlighting {
                         Stepper(value: glowDelay, in: ReadAlong.glowDelays, step: 0.1) {
                             LabeledContent("Highlight timing") {
-                                Text(Self.glowLabel(readAlong.glowDelay)).monospacedDigit()
+                                Text(Self.glowLabel(readAlong.glowDelay)).monospacedDigit().foregroundStyle(Theme.quietInk)
                             }
                         }
                     }
@@ -170,7 +170,7 @@ struct ReadAlongSheet: View {
                     Section {
                         Stepper(value: speed, in: NarrationClock.speeds, step: 0.05) {
                             LabeledContent("Speed in Audible") {
-                                Text(Self.speedLabel(readAlong.speed)).monospacedDigit()
+                                Text(Self.speedLabel(readAlong.speed)).monospacedDigit().foregroundStyle(Theme.quietInk)
                             }
                         }
                         Button("Start from the top of this page") {
