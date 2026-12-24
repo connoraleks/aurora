@@ -41,6 +41,18 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-24j",
+    liveAt: "2026-12-24T19:00:00Z",
+    items: [
+      {
+        title: "Your reading, day by day",
+        how: "A calendar of each month, shaded by how much you read. Tap a day to see its books and everything you logged, and delete an entry that was a mistake. It's behind History on your stats.",
+        icon: "chart",
+        action: { label: "Open your stats", to: "stats" },
+      },
+    ],
+  },
+  {
     id: "2026-12-24i",
     liveAt: "2026-12-24T15:55:05Z",
     items: [

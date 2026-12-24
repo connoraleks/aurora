@@ -13,6 +13,8 @@ the website and syncs your reading position to your Aurora shelf.
   "What friends thought" from clubmates and friends. Log progress for books read elsewhere.
 - **Stats:** streaks, last 7 days, yearly goal with on-track pace, books per month, a year
   heatmap and all-time totals, from `GET /api/v1/stats` so the numbers match the website.
+  "History" on the year of squares (or a day of the last seven) opens the reading history: a
+  month as a calendar and the picked day's books and log entries, from `GET /api/v1/history`.
 
 - **Settings** (Account menu → Settings): profile photo, name, username, bio and favorite
   genres; theme (Night / Paper / Match device) and background style and strength; reading

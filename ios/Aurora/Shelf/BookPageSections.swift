@@ -1126,7 +1126,8 @@ struct BookReadingLogRow: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, event in
-                        row(event, previous: index + 1 < events.count ? events[index + 1] : nil)
+                        LogEntryRow(event: event, previousPage: index + 1 < events.count ? events[index + 1].page : nil,
+                                    when: Timestamp.short(event.createdAt)) { undoing = event }
                         if index < visible.count - 1 { RowDivider() }
                     }
                 }
@@ -1142,11 +1143,21 @@ struct BookReadingLogRow: View {
         .asksFirst("Delete this entry?", about: $undoing, confirm: "Delete",
                    message: "It comes off your reading log, with its note.") { onUndo($0) }
     }
+}
+
+/// One entry of a reading log, with Delete: on a book's page (`when` is its date) and under a
+/// day of the reading history (`when` is its time of day). `previousPage` is the page of the
+/// entry before it in the same book. Delete only says so (`onDelete`): the list asks first.
+struct LogEntryRow: View {
+    let event: ProgressEvent
+    var previousPage: Int?
+    let when: String
+    var onDelete: () -> Void
 
     /// "+22 pages · 42%" for an entry, and what follows: its chapter and the time read.
-    private func detail(_ event: ProgressEvent, previous: ProgressEvent?) -> (numbers: String, rest: String?) {
+    private var detail: (numbers: String, rest: String?) {
         var parts: [String] = []
-        if let delta = BookPageCopy.pagesDelta(page: event.page, previousPage: previous?.page) { parts.append(delta) }
+        if let delta = BookPageCopy.pagesDelta(page: event.page, previousPage: previousPage) { parts.append(delta) }
         if event.page != nil || event.positionSeconds != nil { parts.append(Percent.text(event.percent)) }
         return (parts.joined(separator: " · "), BookPageCopy.logRest(chapter: event.chapterLabel, minutes: event.minutes))
     }
@@ -1157,10 +1168,10 @@ struct BookReadingLogRow: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func row(_ event: ProgressEvent, previous: ProgressEvent?) -> some View {
-        let extra = detail(event, previous: previous)
+    var body: some View {
+        let extra = detail
         let line = [extra.numbers, extra.rest ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-        // The date and Undo are smaller text: they share the first line's baseline, not its top.
+        // The date and Delete are smaller text: they share the first line's baseline, not its top.
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
@@ -1183,9 +1194,9 @@ struct BookReadingLogRow: View {
                 }
             }
             Spacer(minLength: 0)
-            Text(Timestamp.short(event.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+            Text(when).font(.caption).foregroundStyle(Theme.inkFaint)
             // "Delete", as its question and its confirm button say (it used to say "Undo").
-            Button("Delete") { undoing = event }
+            Button("Delete", action: onDelete)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.accent)
                 .accessibilityLabel("Delete this entry")

@@ -93,7 +93,7 @@ struct StatsView: View {
 
         VStack(alignment: .leading, spacing: 14) {
             Text("Last 7 days").font(Theme.display(20)).foregroundStyle(Theme.ink)
-            WeekBars(days: stats.lastSevenDays, today: stats.today)
+            WeekBars(days: stats.lastSevenDays, today: stats.today, opensDays: true)
         }
         .glassPanel()
     }
@@ -162,7 +162,12 @@ struct StatsView: View {
         .glassPanel()
 
         VStack(alignment: .leading, spacing: 14) {
-            Text("Every day").font(Theme.display(20)).foregroundStyle(Theme.ink)
+            headerRow {
+                Text("Every day").font(Theme.display(20)).foregroundStyle(Theme.ink)
+                if !typeSize.isAccessibilitySize { Spacer() }
+                // The year at a glance here; the days themselves, a month at a time, behind the link.
+                NavigationLink(value: HistoryRoute()) { MoreLabel("History") }
+            }
             ActivityHeatmap(weeks: stats.heatmap)
         }
         .glassPanel()
