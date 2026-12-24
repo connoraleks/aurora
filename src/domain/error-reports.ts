@@ -188,6 +188,8 @@ export interface ErrorReport {
   transaction: string;
   tags: Partial<Record<"screen" | "layout" | "route_type" | "code" | "digest", string>>;
   exception: { values: [{ type: string; value: string; mechanism: { type: string; handled: boolean }; stacktrace?: { frames: SentFrame[] } }] };
+  /** Which browser, from a fixed list, and its main version: some faults are only in Safari. Browser reports only. */
+  contexts?: { browser: { name: string; version: string } };
   /** Always empty: it stops Sentry from working out a city from the connection (see `report`). */
   user: { geo: Record<string, never> };
   sdk: { name: string; version: string; settings: { infer_ip: "never" } };
@@ -208,7 +210,7 @@ export function reportSettings(): ReportSettings {
 function report(
   error: unknown,
   settings: ReportSettings,
-  own: Pick<ErrorReport, "platform" | "transaction" | "tags"> & { frames: SentFrame[]; mechanism: string; handled: boolean },
+  own: Pick<ErrorReport, "platform" | "transaction" | "tags" | "contexts"> & { frames: SentFrame[]; mechanism: string; handled: boolean },
 ): ErrorReport {
   const { name, message, code } = parts(error);
   return {
@@ -232,12 +234,31 @@ function report(
         },
       ],
     },
+    ...(own.contexts ? { contexts: own.contexts } : {}),
     // An empty place, sent as one: without it Sentry looks up the city and country of the
     // connection, even when told not to keep its IP address (tried 2026-12-24).
     user: { geo: {} },
     // "never": Sentry otherwise takes a browser's IP address from the connection and keeps it.
     sdk: { name: "bookworms.web", version: "1.0.0", settings: { infer_ip: "never" } },
   };
+}
+
+/** In this order: Edge and Opera also call themselves Chrome, and all of them Safari. */
+const BROWSERS: [string, RegExp][] = [
+  ["Edge", /\bEdg(?:e|A|iOS)?\/(\d{1,4})/],
+  ["Opera", /\bOPR\/(\d{1,4})/],
+  ["Firefox", /\b(?:Firefox|FxiOS)\/(\d{1,4})/],
+  ["Chrome", /\b(?:Chrome|CriOS)\/(\d{1,4})/],
+  ["Safari", /\bVersion\/(\d{1,4})\S* (?:Mobile\/\S+ )?Safari\//],
+];
+
+/** The browser's name and main version. The rest of what it says about itself stays behind. */
+export function browserOf(userAgent: string): { name: string; version: string } | null {
+  for (const [name, pattern] of BROWSERS) {
+    const version = pattern.exec(userAgent)?.[1];
+    if (version) return { name, version };
+  }
+  return null;
 }
 
 /**
@@ -247,7 +268,7 @@ function report(
  */
 export function browserReport(
   error: unknown,
-  page: { origin: string; pathname: string; width: number; handled: boolean },
+  page: { origin: string; pathname: string; width: number; handled: boolean; userAgent: string },
   settings: ReportSettings,
 ): ErrorReport | null {
   if (isNotAFault(error) || errorDigest(error)) return null;
@@ -255,10 +276,12 @@ export function browserReport(
   if (!frames.some((frame) => frame.in_app)) return null;
   const screen: ScreenName = screenName(page.pathname);
   const layout: UsageLayout = layoutForWidth(page.width);
+  const browser = browserOf(page.userAgent);
   return report(error, settings, {
     platform: "javascript",
     transaction: screen,
     tags: { screen, layout },
+    ...(browser ? { contexts: { browser } } : {}),
     frames,
     mechanism: page.handled ? "error-page" : "uncaught",
     handled: page.handled,

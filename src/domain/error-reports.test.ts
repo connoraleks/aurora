@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  browserOf,
   browserReport,
   envelope,
   errorDigest,
@@ -15,7 +16,8 @@ import {
 import { SCREENS } from "./usage-stats";
 
 const live = { environment: "production", commit: "0123abc" };
-const page = { origin: "https://bookworms.live", pathname: "/people/dana_reads", width: 390, handled: false };
+const safari = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Mobile/15E148 Safari/604.1";
+const page = { origin: "https://bookworms.live", pathname: "/people/dana_reads", width: 390, handled: false, userAgent: safari };
 
 function thrown(message: string, stack: string[], extra: object = {}): Error {
   return Object.assign(new TypeError(message), { stack: [`TypeError: ${message}`, ...stack].join("\n") }, extra);
@@ -77,10 +79,20 @@ describe("what a report says", () => {
           },
         ],
       },
+      contexts: { browser: { name: "Safari", version: "27" } },
       user: { geo: {} },
       sdk: { name: "bookworms.web", version: "1.0.0", settings: { infer_ip: "never" } },
     } satisfies ErrorReport);
     expect(SCREENS).toContain(report.transaction);
+  });
+
+  it("says which browser it was, by a name from the list and nothing else", () => {
+    const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+    expect(browserOf(chrome)).toEqual({ name: "Chrome", version: "143" });
+    expect(browserOf(`${chrome} Edg/143.0.0.0`)).toEqual({ name: "Edge", version: "143" });
+    expect(browserOf(safari.replace("Version/27.1", "CriOS/143.0.7499.38"))).toEqual({ name: "Chrome", version: "143" });
+    expect(browserOf("Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0")).toEqual({ name: "Firefox", version: "146" });
+    expect(browserOf("The Night Circus/1.0")).toBeNull();
   });
 
   it("names a server route by its pattern and points at the source", () => {

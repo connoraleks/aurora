@@ -23,7 +23,8 @@ export function sendBrowserError(error: unknown, pathname: string, handled: bool
     if (seen.has(error)) return;
     seen.add(error);
   }
-  const report = browserReport(error, { origin: window.location.origin, pathname, width: window.innerWidth, handled }, settings);
+  const page = { origin: window.location.origin, pathname, width: window.innerWidth, handled, userAgent: navigator.userAgent };
+  const report = browserReport(error, page, settings);
   if (!report || !gate(report)) return;
   const { url, body } = envelope(report);
   // No cookies and no page address go with it.

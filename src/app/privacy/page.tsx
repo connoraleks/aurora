@@ -140,7 +140,7 @@ export default function PrivacyPage() {
       <Section title="Crash and error reports">
         When the app crashes or a page breaks, a short report goes to Sentry, the service that collects them, so we
         can find the fault and fix it. It says what kind of error it was, which part of our code was running, which
-        screen was open, the screen layout, the app version, and the device&rsquo;s model and system version (on the
+        screen was open, the screen layout, the app version, and the iPhone&rsquo;s model and system version (on the
         website, the browser and its version). Never your name, email, username, books, clubs or anything you type,
         and no code that stands in for your account: we can&rsquo;t tell whose report it is. Even the error&rsquo;s own
         message is left out unless it is one we know, because it could quote a title. We ask Sentry not to keep the
