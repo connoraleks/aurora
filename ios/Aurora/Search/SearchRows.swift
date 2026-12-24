@@ -41,7 +41,7 @@ struct LibraryResultRow: View {
             .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .zoomsFromCover(of: entry.bookId)
         // Before the hold menu, as on Home: see `alsoReading`.
         .bookSwipeActions(ifOwn: entry)
         .bookMenu(bookId: entry.bookId, title: entry.book.title, author: entry.book.authors.first,

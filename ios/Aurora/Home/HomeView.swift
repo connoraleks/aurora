@@ -87,7 +87,7 @@ struct HomeView: View {
                 }
             }
             .navigationDestination(for: ShelfEntry.self) { entry in
-                BookDetailView(api: api, entryId: entry.id)
+                BookDetailView(api: api, entryId: entry.id).growsFromCover(of: entry.bookId)
             }
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
@@ -801,7 +801,7 @@ struct HomeView: View {
                     NavigationLink(value: entry) {
                         ShelfRow(entry: entry, local: localBook(for: entry), estimate: shelf.stats?.estimate(for: entry.id), today: shelf.stats?.today)
                     }
-                    .buttonStyle(.plain)
+                    .zoomsFromCover(of: entry.bookId)
                     // The same swipe as a row in the Library: right to log, left to move or remove.
                     // Before the hold menu, so the menu wraps the row and its buttons as one: the
                     // other way round, a slow drag started the menu's lift and the row froze
@@ -845,7 +845,7 @@ struct HomeView: View {
                                 }
                             }
                         }
-                        .buttonStyle(.plain)
+                        .zoomsFromCover(of: entry.bookId)
                         .bookMenu(entry, image: library.entryCover(for: entry))
                     }
                 }
@@ -1171,7 +1171,8 @@ struct ContinueReadingCard: View {
         .glassPanel()
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { cardWidth = $0 }
         .contentShape(.rect(cornerRadius: 24))
-        .onTapGesture(perform: onOpen)
+        // The book's page grows from the card's cover (CoverZoom.swift).
+        .opensBookPage(of: entry.bookId, perform: onOpen)
         // Held, the same menu as every other cover (log, finish, move, shelves, remove…).
         .bookMenu(bookId: entry.bookId, title: entry.book.title, author: entry.book.authors.first,
                   coverURL: entry.coverUrl.flatMap(URL.init(string:)), image: library.entryCover(for: entry), known: entry)

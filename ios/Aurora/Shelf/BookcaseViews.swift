@@ -256,7 +256,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
             .accessibilityAddTraits(on ? .isSelected : [])
         } else {
             NavigationLink(value: route(item)) { label() }
-                .buttonStyle(.plain)
+                .zoomsFromCover(of: item.bookcaseBookId)
                 .bookSwipeActions(ifOwn: swipe)
                 .bookMenu(bookId: item.bookcaseBookId, title: item.bookcaseTitle, author: item.bookcaseAuthors.first,
                           coverURL: item.bookcaseCoverURL, image: localCover(item), known: ownEntry(item))
@@ -438,6 +438,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 return SpinePiece(id: item.id.uuidString, width: shelf * layout.width, content: AnyView(
                     bookLink(item, in: section, keepsakes: target) {
                         SpineView(layout: layout, palette: spineColors.palette(for: item), shelf: shelf)
+                            .coverZoomSource()
                             .contentShape(Rectangle())
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(label)
