@@ -1,0 +1,330 @@
+@testable import Aurora
+import ReaderKit
+import XCTest
+
+/// Keeping the pages with the narration: which page moves, when, and when it's left alone.
+@MainActor
+final class ReadAlongTests: XCTestCase {
+    /// A book of 100-character pages: chapter 0 has 1,000 characters, chapter 1 has 2,000.
+    private final class Pages: NarrationPages {
+        static let lengths = [1000, 2000]
+        weak var readAlong: ReadAlong?
+        var page = 0
+        var canMoveForNarration = true
+        var turns = 0
+        var jumps = 0
+        var mark: Position?
+
+        private func pageNumber(_ p: Position) -> Int { (p.index == 0 ? p.offset : 1000 + p.offset) / 100 }
+        var currentPosition: Position? { page < 10 ? Position(index: 0, offset: page * 100) : Position(index: 1, offset: page * 100 - 1000) }
+        func narrationDistance(to position: Position) -> NarrationDistance {
+            let away = pageNumber(position) - page
+            return away == 0 ? .onScreen : abs(away) <= 3 ? .turns(away) : .far
+        }
+        func turnForNarration(forward: Bool) { page += forward ? 1 : -1; turns += 1 }
+        func goForNarration(to position: Position) { page = pageNumber(position); jumps += 1 }
+        func markNarration(at position: Position?) { mark = position }
+        func readerGoes(to page: Int) {
+            self.page = page
+            readAlong?.readerMoved()
+        }
+    }
+
+    private final class Ear: NarrationEar {
+        var onEvent: ((NarrationEarEvent) -> Void)?
+        var isOn = false
+        func start() { isOn = true }
+        func stop() { isOn = false }
+    }
+
+    private var time = Date(timeIntervalSinceReferenceDate: 5000)
+    private var isPlaying = true
+    private var pages: Pages!
+    private var ear: Ear!
+    private var defaults: UserDefaults!
+    private var words: [String] = []
+
+    override func setUp() async throws {
+        let suite = "read-along-tests"
+        UserDefaults().removePersistentDomain(forName: suite)
+        defaults = UserDefaults(suiteName: suite)
+        defaults.removePersistentDomain(forName: suite)
+        pages = Pages()
+        ear = Ear()
+        isPlaying = true
+        // 500 different words of five letters and a space: 3,000 characters, 20 words a page
+        // (near enough: 100 / 6).
+        let letters = Array("abcdefghij").map(String.init)
+        words = (0 ..< 500).map { n in ["w", letters[n / 100], letters[(n / 10) % 10], letters[n % 10], "x"].joined() }
+    }
+
+    /// The narration takes 300 seconds: 10 characters a second.
+    private func make(_ version: ReadAlong.Version, audioSeconds: Int? = 300) -> ReadAlong {
+        let readAlong = ReadAlong(canListen: true, defaults: defaults, ticksItself: false, now: { [unowned self] in time })
+        let words = words
+        let ear = ear!
+        readAlong.book = ReadAlong.Book(
+            key: "book",
+            progress: { BookProgress(chapterLengths: Pages.lengths) },
+            words: {
+                let text = words.joined(separator: " ") + " "
+                let units = text as NSString
+                return BookWords(chapters: [
+                    (index: 0, words: SpokenText.words(in: units.substring(to: 1000))),
+                    (index: 1, words: SpokenText.words(in: units.substring(from: 1000))),
+                ])
+            },
+            times: { ([], audioSeconds) },
+            makeEar: { ear }
+        )
+        readAlong.isAudioPlaying = { [unowned self] in isPlaying }
+        readAlong.pages = pages
+        pages.readAlong = readAlong
+        readAlong.choose(version)
+        return readAlong
+    }
+
+    /// Lets the loading tasks finish.
+    private func settle() async {
+        for _ in 0 ..< 20 { await Task.yield() }
+        try? await Task.sleep(nanoseconds: 20_000_000)
+    }
+
+    private func pass(_ seconds: Double, _ readAlong: ReadAlong) {
+        for _ in 0 ..< Int(seconds * 4) {
+            time += 0.25
+            readAlong.tick()
+        }
+    }
+
+    // MARK: Follow along
+
+    func testFollowsFromTheTappedLine() async {
+        let along = make(.follow)
+        along.start()
+        XCTAssertEqual(along.phase, .needsLine)
+        XCTAssertTrue(along.takesLineTaps)
+        await settle()
+        XCTAssertEqual(along.timing, .length)
+        pass(30, along)
+        XCTAssertEqual(pages.page, 0, "nothing moves before a line is tapped")
+        XCTAssertTrue(along.tapped(line: Position(index: 0, offset: 50)))
+        XCTAssertEqual(along.phase, .running)
+        pass(4.5, along)
+        XCTAssertEqual(pages.page, 0)
+        XCTAssertNotNil(pages.mark)
+        pass(1, along)
+        XCTAssertEqual(pages.page, 1)
+        // Into the next chapter, one turn at a time.
+        pass(100, along)
+        XCTAssertEqual(pages.page, 11)
+        XCTAssertEqual(pages.jumps, 0)
+        XCTAssertEqual(pages.mark?.index, 1)
+        // Twice the speed.
+        along.setSpeed(2)
+        pass(20, along)
+        XCTAssertEqual(pages.page, 15)
+        // The end of the book ends it.
+        pass(200, along)
+        XCTAssertEqual(along.phase, .off)
+        XCTAssertNil(pages.mark)
+    }
+
+    func testALineTappedBeforeTheTimesLoadStillCounts() async {
+        let along = make(.follow)
+        along.start()
+        XCTAssertTrue(along.tapped(line: Position(index: 0, offset: 0)))
+        time += 15
+        await settle()
+        along.tick()
+        XCTAssertEqual(pages.page, 1)
+    }
+
+    func testPausesAndCarriesOnWithTheAudiobook() async {
+        let along = make(.follow)
+        along.start()
+        await settle()
+        _ = along.tapped(line: Position(index: 0, offset: 0))
+        pass(5, along)
+        isPlaying = false
+        pass(60, along)
+        XCTAssertEqual(along.phase, .paused)
+        XCTAssertEqual(pages.page, 0)
+        isPlaying = true
+        pass(4, along)
+        XCTAssertEqual(along.phase, .running)
+        XCTAssertEqual(pages.page, 0)
+        pass(3, along)
+        XCTAssertEqual(pages.page, 1)
+        // A pause asked for here isn't undone by the audiobook still playing.
+        along.pause()
+        pass(60, along)
+        XCTAssertEqual(along.phase, .paused)
+        XCTAssertEqual(pages.page, 1)
+        along.resume()
+        XCTAssertEqual(along.phase, .running)
+    }
+
+    /// The line is tapped while Audible is paused: it waits there until it plays.
+    func testALineTappedWhilePausedWaits() async {
+        let along = make(.follow)
+        along.start()
+        await settle()
+        _ = along.tapped(line: Position(index: 0, offset: 0))
+        pass(3, along)
+        isPlaying = false
+        pass(5, along)
+        _ = along.tapped(line: Position(index: 0, offset: 90))
+        XCTAssertEqual(along.phase, .paused)
+        pass(60, along)
+        XCTAssertEqual(pages.page, 0)
+        isPlaying = true
+        pass(3, along)
+        XCTAssertEqual(pages.page, 1)
+    }
+
+    // MARK: The reader's own turns
+
+    func testTheReadersOwnTurnsAreLeftAlone() async {
+        let along = make(.follow)
+        along.start()
+        await settle()
+        _ = along.tapped(line: Position(index: 0, offset: 0))
+        pages.readerGoes(to: 2)
+        XCTAssertTrue(along.isLookingAway)
+        pass(12, along)
+        XCTAssertEqual(pages.page, 2, "the narration is on page 1; the reader is ahead")
+        // It gets there: reading along again, and on to the next page.
+        pass(9, along)
+        XCTAssertFalse(along.isLookingAway)
+        pass(10, along)
+        XCTAssertEqual(pages.page, 3)
+        // Away, and back by asking.
+        pages.readerGoes(to: 25)
+        pass(5, along)
+        XCTAssertEqual(pages.page, 25)
+        along.backToNarration()
+        XCTAssertEqual(pages.page, 3)
+        XCTAssertFalse(along.isLookingAway)
+        // Away, and back by tapping a line there.
+        pages.readerGoes(to: 20)
+        _ = along.tapped(line: Position(index: 1, offset: 1010))
+        XCTAssertFalse(along.isLookingAway)
+        pass(10, along)
+        XCTAssertEqual(pages.page, 21)
+    }
+
+    func testNothingMovesWhileThePagesAreBusyOrTheBookIsClosed() async {
+        let along = make(.follow)
+        along.start()
+        await settle()
+        _ = along.tapped(line: Position(index: 0, offset: 0))
+        pages.canMoveForNarration = false
+        pass(60, along)
+        XCTAssertEqual(pages.page, 0)
+        pages.canMoveForNarration = true
+        along.isBookClosed = { true }
+        pass(1, along)
+        XCTAssertEqual(pages.page, 0)
+        along.isBookClosed = { false }
+        // Further on than a few turns by now: it goes straight there.
+        along.tick()
+        XCTAssertEqual(pages.page, 6)
+        XCTAssertEqual(pages.jumps, 1)
+    }
+
+    // MARK: Listening
+
+    private func say(_ range: Range<Int>) {
+        for n in range { ear.onEvent?(.heard(words[n], isFinal: true)) }
+    }
+
+    func testListeningFindsThePlaceAndTurnsThePage() async {
+        let along = make(.listen)
+        along.start()
+        XCTAssertEqual(along.phase, .starting)
+        XCTAssertFalse(along.takesLineTaps)
+        XCTAssertFalse(along.tapped(line: Position(index: 0, offset: 0)))
+        await settle()
+        ear.onEvent?(.started)
+        XCTAssertEqual(along.phase, .finding)
+        XCTAssertFalse(along.hasHeardWords)
+        // Word 200 is at character 1,200: page 12.
+        say(200 ..< 212)
+        XCTAssertEqual(along.phase, .running)
+        XCTAssertEqual(pages.page, 12)
+        XCTAssertEqual(pages.jumps, 1)
+        say(212 ..< 220)
+        XCTAssertEqual(pages.page, 13)
+        XCTAssertEqual(pages.turns, 1)
+        XCTAssertEqual(pages.mark?.index, 1)
+    }
+
+    /// Listening for a moment is one way to set the line for follow-along.
+    func testSwitchingToFollowAlongCarriesOnFromWhatWasHeard() async {
+        let along = make(.listen)
+        along.start()
+        await settle()
+        ear.onEvent?(.started)
+        say(200 ..< 212)
+        along.choose(.follow)
+        XCTAssertFalse(ear.isOn)
+        XCTAssertEqual(along.phase, .running)
+        await settle()
+        pass(10, along)
+        XCTAssertEqual(pages.page, 13)
+    }
+
+    func testWhenSharingEnds() async {
+        var active: [Bool] = []
+        let along = make(.listen)
+        along.onActiveChange = { active.append($0) }
+        along.start()
+        await settle()
+        ear.onEvent?(.started)
+        ear.onEvent?(.ended("Screen sharing ended."))
+        XCTAssertEqual(along.phase, .stopped("Screen sharing ended."))
+        XCTAssertFalse(along.isActive)
+        XCTAssertEqual(active, [true, false])
+        // Called off in iOS's own sheet: no message.
+        along.start()
+        ear.onEvent?(.ended(nil))
+        XCTAssertEqual(along.phase, .off)
+        // A long time later, follow-along asks for the line again.
+        time += 600
+        along.followInstead()
+        XCTAssertEqual(along.phase, .needsLine)
+    }
+
+    // MARK: Remembered
+
+    func testVersionSpeedAndLearnedPaceAreKept() async {
+        let along = make(.follow, audioSeconds: nil)
+        along.setSpeed(1.5)
+        along.start()
+        await settle()
+        XCTAssertEqual(along.timing, .estimate)
+        _ = along.tapped(line: Position(index: 0, offset: 0))
+        time += 60
+        _ = along.tapped(line: Position(index: 1, offset: 0))
+        along.stop()
+        let again = ReadAlong(canListen: true, defaults: defaults, ticksItself: false)
+        XCTAssertEqual(again.version, .follow)
+        XCTAssertEqual(again.speed, 1.5)
+        XCTAssertNotNil(defaults.data(forKey: "readAlong.pace.book"))
+        // Where listening isn't possible it's never offered.
+        defaults.set("listen", forKey: "readAlong.version")
+        let old = ReadAlong(canListen: false, defaults: defaults, ticksItself: false)
+        XCTAssertEqual(old.version, .follow)
+        old.choose(.listen)
+        XCTAssertEqual(old.version, .follow)
+    }
+
+    func testCharactersToPlaces() {
+        let progress = BookProgress(chapterLengths: [0, 100, 0, 50])
+        XCTAssertEqual(progress.position(atCharacter: 0), Position(index: 1, offset: 0))
+        XCTAssertEqual(progress.position(atCharacter: 99), Position(index: 1, offset: 99))
+        XCTAssertEqual(progress.position(atCharacter: 100), Position(index: 3, offset: 0))
+        XCTAssertEqual(progress.position(atCharacter: 900), Position(index: 3, offset: 50))
+    }
+}

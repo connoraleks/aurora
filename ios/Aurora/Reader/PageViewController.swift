@@ -234,6 +234,14 @@ final class PageViewController: UIViewController {
         )
     }
 
+    /// The place in the book of the text under a point in this page's view, when the point is
+    /// on a line of text (between words, or past the end of a short line, still counts).
+    func textPosition(at pointInView: CGPoint) -> Position? {
+        guard !isBlank, let pageView,
+              let rendered = pageView.characterOnLine(at: view.convert(pointInView, to: pageView)) else { return nil }
+        return Position(index: ref.chapter, offset: layout.text.offsetMap.canonical(fromRendered: rendered))
+    }
+
     /// The box of the line holding a canonical offset, in this page's view, when that line
     /// is on this page.
     func lineRect(atCanonical offset: Int) -> CGRect? {
@@ -464,6 +472,23 @@ final class PageTextView: UIView {
         highlights.last { highlight in
             textRects(forRendered: highlight.range).contains { $0.insetBy(dx: -3, dy: -4).contains(point) }
         }
+    }
+
+    /// The rendered offset of the character nearest a point, when the point is level with a
+    /// line of text on this page.
+    func characterOnLine(at point: CGPoint) -> Int? {
+        guard bounds.contains(point), let storage = manager.textStorage, storage.length > 0 else { return nil }
+        let range = glyphRange
+        guard range.length > 0 else { return nil }
+        let glyph = manager.glyphIndex(for: point, in: container, fractionOfDistanceThroughGlyph: nil)
+        guard NSLocationInRange(glyph, range) else { return nil }
+        // The whole line fragment, so taps between two lines land on one of them; the space
+        // after a paragraph and beside a picture doesn't count.
+        let used = manager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
+        guard used.width > 4, point.y >= used.minY - 3, point.y <= used.maxY + 3 else { return nil }
+        let index = manager.characterIndexForGlyph(at: glyph)
+        guard index < storage.length, storage.attribute(.attachment, at: index, effectiveRange: nil) == nil else { return nil }
+        return storageStart + index
     }
 
     /// The used box of the line holding a character (a rendered offset), if it's on this page.
