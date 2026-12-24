@@ -62,13 +62,13 @@ export function dailyAverage(days: ReadonlyMap<string, DayActivity>, today: stri
   return { pages: sum(dayEffort), minutes: sum((d) => d.minutes ?? 0) };
 }
 
-/** "January 10", with the year when it isn't this one. */
+/** "January 10", with the year only when it is far enough off to wonder which one. */
 export function planDate(date: string, today: string): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
     timeZone: "UTC",
     month: "long",
     day: "numeric",
-    ...(date.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }),
+    ...(Math.abs(daysBetween(today, date)) < 300 ? {} : { year: "numeric" }),
   });
 }
 

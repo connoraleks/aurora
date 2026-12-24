@@ -16,7 +16,7 @@ describe("finishPlan", () => {
 
   it("says when you'd get there at today's pace if the date is too soon", () => {
     const plan = finishPlan(paper, "2026-12-30", today, { pages: 10, minutes: 0 });
-    expect(plan).toMatchObject({ perDay: 33, fits: false, paceNote: "You read about 10 pages a day now. At that pace you'd finish by January 15, 2027." });
+    expect(plan).toMatchObject({ perDay: 33, fits: false, paceNote: "You read about 10 pages a day now. At that pace you'd finish by January 15." });
   });
 
   it("counts minutes for an audiobook and percent when the length isn't known", () => {
@@ -52,7 +52,8 @@ describe("dailyAverage", () => {
 describe("finishByLabel", () => {
   it("names the date, and the club when it is the club's", () => {
     expect(finishByLabel({ finishBy: "2026-12-30", club: null }, today)).toBe("By December 30");
-    expect(finishByLabel({ finishBy: "2027-01-14", club: { id: "c", name: "Early Birds" } }, today)).toBe("For Early Birds, January 14, 2027");
+    expect(finishByLabel({ finishBy: "2027-01-14", club: { id: "c", name: "Early Birds" } }, today)).toBe("For Early Birds, January 14");
+    expect(finishByLabel({ finishBy: "2027-12-01", club: null }, today)).toBe("By December 1, 2027");
   });
 });
 
