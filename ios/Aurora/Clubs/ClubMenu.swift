@@ -25,7 +25,8 @@ enum ClubMenu {
                                 destination: .club(.discussion(clubId: clubId, clubBookId: clubBookId))))
         }
         if let round = card?.openRound {
-            places.append(Place(label: ClubCardCopy.roundAction(voting: round.voting), icon: "checkmark.square",
+            // Not a checkmark: in a menu that says the choice is already picked, to VoiceOver too.
+            places.append(Place(label: ClubCardCopy.roundAction(voting: round.voting), icon: "hand.raised",
                                 destination: .club(.vote(clubId))))
         }
         if let meetingId = card?.meetingId {
