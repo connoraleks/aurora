@@ -126,7 +126,8 @@ Gutenberg, LibriVox) and its publishers, and saves them with `set_book_sources()
 (`books.gutenberg_id`, `standard_ebooks_id`, `librivox_id`, `publishers`,
 `sources_checked_at`). `getACopy()` in `src/domain/get-a-copy.ts` turns that into the card:
 free copies, store links (title-and-author searches, with a referral code where `src/domain/referrals.ts` has one) and an honest
-DRM label. No store publishes a per-book DRM flag, so only Libro.fm (always DRM-free) and
+DRM label. While Audible's link earns, its row also has a small "New to Audible?" sign-up line
+(`CopyLink.offer`, website only until Amazon approves the iPhone app). No store publishes a per-book DRM flag, so only Libro.fm (always DRM-free) and
 publishers known to sell without DRM get a good label; everything else says to check before
 buying. Kindle, Audible and Apple Books come last, marked "Has DRM": their books only open
 in their own apps, so readers log progress here by hand. Apple Books has no search page to

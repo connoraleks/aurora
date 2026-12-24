@@ -55,6 +55,20 @@ function StoreRow({ link }: { link: CopyLink }) {
         </svg>
         <span className="sr-only">Opens in a new tab</span>
       </StoreLink>
+      {link.offer && (
+        // Lined up under the store's name: part of its row, and quieter than it.
+        <StoreLink
+          store={fromList(STORE_NAMES, link.id, "other")}
+          href={link.offer.url}
+          target="_blank"
+          rel="noopener sponsored"
+          className="group -mt-2 flex min-h-11 flex-wrap items-center gap-x-1.5 pb-1 pl-12 text-xs text-ink-muted"
+        >
+          <span className="font-medium text-accent underline-offset-2 group-hover:underline">{link.offer.label}</span>
+          <span>{link.offer.detail}</span>
+          <span className="sr-only">Opens in a new tab</span>
+        </StoreLink>
+      )}
     </li>
   );
 }
