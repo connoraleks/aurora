@@ -79,11 +79,14 @@ struct StackView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button("Rename…", systemImage: "pencil") {
-                        newName = name
-                        renaming = true
+                    Group {
+                        Button("Rename…", systemImage: "pencil") {
+                            newName = name
+                            renaming = true
+                        }
+                        Button("Unstack all", systemImage: "square.stack.3d.up.slash", role: .destructive) { confirmUnstack = true }
                     }
-                    Button("Unstack all", systemImage: "square.stack.3d.up.slash", role: .destructive) { confirmUnstack = true }
+                    .columnMenuItems()
                 } label: {
                     Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
                 }

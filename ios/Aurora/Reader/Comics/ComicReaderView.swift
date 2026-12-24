@@ -629,6 +629,10 @@ struct ComicThumbnail: View {
     var width: CGFloat = 54
     @State private var image: UIImage?
 
+    /// White on every page: the pill is dark in Paper too, where the text around it is dark.
+    static let numberInk = Color.white
+    static let numberPill = Color.black.opacity(0.55)
+
     var body: some View {
         ZStack(alignment: .bottom) {
             if let image {
@@ -640,8 +644,9 @@ struct ComicThumbnail: View {
             }
             Text("\(page + 1)")
                 .font(.caption2.weight(.semibold).monospacedDigit())
+                .foregroundStyle(Self.numberInk)
                 .padding(.horizontal, 5)
-                .background(.black.opacity(0.55), in: Capsule())
+                .background(Self.numberPill, in: Capsule())
                 .padding(.bottom, 3)
         }
         .frame(width: width, height: (width * 1.48).rounded())

@@ -141,7 +141,7 @@ struct MeetingsView: View {
         .toolbar {
             if club?.myRole.isAdmin == true {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { scheduling = true } label: { Image(systemName: "plus") }
+                    Button { scheduling = true } label: { Image(systemName: "plus").columnGlyph() }
                         .accessibilityLabel("Schedule a meeting")
                         .columnToolbarMeasured("meetings-add")
                 }
@@ -216,13 +216,16 @@ struct MeetingDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 if meeting != nil {
                     Menu {
-                        Button("Add to calendar", systemImage: "calendar.badge.plus") { addingToCalendar = true }
-                        if club?.myRole.isAdmin == true {
-                            Button("Edit", systemImage: "pencil") { editing = true }
-                            Button("Delete meeting", systemImage: "trash", role: .destructive) { confirmDelete = true }
-                        } else {
-                            Button("Report", systemImage: "flag") { reporting = true }
+                        Group {
+                            Button("Add to calendar", systemImage: "calendar.badge.plus") { addingToCalendar = true }
+                            if club?.myRole.isAdmin == true {
+                                Button("Edit", systemImage: "pencil") { editing = true }
+                                Button("Delete meeting", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                            } else {
+                                Button("Report", systemImage: "flag") { reporting = true }
+                            }
                         }
+                        .columnMenuItems()
                     } label: {
                         Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
                     }
