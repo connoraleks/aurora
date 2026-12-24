@@ -52,7 +52,7 @@ export default async function LeaguePage({ searchParams }: PageProps<"/friends/l
                 {league.weekStart && <span className="text-sm text-ink-faint">{weekLabel(league.weekStart)}</span>}
               </div>
               {league.joined && (
-                <ButtonLink href={lastWeek ? "/friends/league" : "/friends/league?week=last"} variant="ghost" size="sm">
+                <ButtonLink href={lastWeek ? "/friends/league" : "/friends/league?week=last"} variant="ghost" edge="end" size="sm">
                   {lastWeek ? "This week" : "Last week"}
                 </ButtonLink>
               )}

@@ -5,6 +5,14 @@ import { PendingButton } from "./pending-button";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
+/**
+ * Which edge of its row or card a button without a fill sits on. A ghost button is words inside
+ * an invisible pill, so left alone its words start a pill's padding in from everything above
+ * them. `start` or `end` pulls the pill out by that padding: the words line up with the text,
+ * dividers and fields around them, and the hover pill and the touch area hang past the edge.
+ * Not for a ghost button beside a filled one in the middle of a row.
+ */
+type Edge = "start" | "end";
 
 const base =
   "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors select-none disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-busy:opacity-80";
@@ -23,18 +31,30 @@ const sizes: Record<Size, string> = {
   lg: "h-12 px-7 text-base",
 };
 
-export function buttonClasses({ variant = "primary", size = "md", className }: { variant?: Variant; size?: Size; className?: string } = {}) {
-  return cn(base, variants[variant], sizes[size], className);
+// The same numbers as the sideways padding in `sizes`.
+const edges: Record<Edge, Record<Size, string>> = {
+  start: { sm: "-ml-3.5", md: "-ml-5", lg: "-ml-7" },
+  end: { sm: "-mr-3.5", md: "-mr-5", lg: "-mr-7" },
+};
+
+export function buttonClasses({
+  variant = "primary",
+  size = "md",
+  edge,
+  className,
+}: { variant?: Variant; size?: Size; edge?: Edge; className?: string } = {}) {
+  return cn(base, variants[variant], sizes[size], edge && edges[edge][size], className);
 }
 
 export function Button({
   variant,
   size,
+  edge,
   className,
   type = "button",
   ...props
-}: ComponentProps<"button"> & { variant?: Variant; size?: Size }) {
-  const classes = buttonClasses({ variant, size, className });
+}: ComponentProps<"button"> & { variant?: Variant; size?: Size; edge?: Edge }) {
+  const classes = buttonClasses({ variant, size, edge, className });
   if (type === "submit") return <PendingButton type="submit" className={classes} {...props} />;
   return <button type={type} className={classes} {...props} />;
 }
@@ -42,8 +62,9 @@ export function Button({
 export function ButtonLink({
   variant,
   size,
+  edge,
   className,
   ...props
-}: ComponentProps<typeof Link> & { variant?: Variant; size?: Size }) {
-  return <Link className={buttonClasses({ variant, size, className })} {...props} />;
+}: ComponentProps<typeof Link> & { variant?: Variant; size?: Size; edge?: Edge }) {
+  return <Link className={buttonClasses({ variant, size, edge, className })} {...props} />;
 }

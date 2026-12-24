@@ -28,9 +28,10 @@ export default async function NotificationsPage() {
         </EmptyState>
       ) : (
         <Card>
-          <CardBody className="p-2 sm:p-3">
+          {/* Each row is padded 8px for its hover fill: the card gives the rest of the usual padding. */}
+          <div className="p-[calc(var(--spacing-card)-0.5rem)]">
             <NotificationList items={items} />
-          </CardBody>
+          </div>
         </Card>
       )}
       <p className="text-center text-sm text-ink-muted">

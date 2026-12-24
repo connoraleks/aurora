@@ -50,7 +50,7 @@ function FriendshipButton({ id, op, label, variant = "ghost" }: { id: string; op
     <form action={respondFriendAction}>
       <input type="hidden" name="friendshipId" value={id} />
       <input type="hidden" name="op" value={op} />
-      <Button type="submit" size="sm" variant={variant}>
+      <Button type="submit" size="sm" variant={variant} edge={variant === "ghost" ? "end" : undefined}>
         {label}
       </Button>
     </form>

@@ -5,7 +5,7 @@ import { saveTasteAction, type TasteState } from "@/app/(app)/shelf/discover/act
 import { Alert } from "@/components/ui/alert";
 import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink, buttonClasses } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { SectionCard } from "@/components/ui/section-card";
 import { Input } from "@/components/ui/field";
 import { PendingButton } from "@/components/ui/pending-button";
 import type { BookCandidate } from "@/domain/book-search";
@@ -137,12 +137,10 @@ export function TasteForm({ initial }: { initial: Taste }) {
   return (
     <form action={action} className="flex flex-col gap-6">
       {state.error && <Alert tone="danger">{state.error}</Alert>}
-      <Card className="flex flex-col gap-3">
-        <h2 className="font-display text-lg font-semibold text-ink">Genres you love</h2>
+      <SectionCard title="Genres you love">
         <GenreChips name="genres" picked={genres} onToggle={toggle(genres, setGenres, avoid, setAvoid)} tone="like" />
-      </Card>
-      <Card className="flex flex-col gap-3">
-        <h2 className="font-display text-lg font-semibold text-ink">Not for you</h2>
+      </SectionCard>
+      <SectionCard title="Not for you">
         <p className="text-sm text-ink-muted">We&apos;ll skip these genres everywhere in Discover.</p>
         <GenreChips
           name="avoidGenres"
@@ -150,9 +148,8 @@ export function TasteForm({ initial }: { initial: Taste }) {
           onToggle={toggle(avoid, setAvoid, genres, setGenres)}
           tone="avoid"
         />
-      </Card>
-      <Card className="flex flex-col gap-3">
-        <h2 className="font-display text-lg font-semibold text-ink">How long?</h2>
+      </SectionCard>
+      <SectionCard title="How long?">
         <select
           name="maxPages"
           defaultValue={initial.maxPages ? String(initial.maxPages) : ""}
@@ -168,9 +165,8 @@ export function TasteForm({ initial }: { initial: Taste }) {
             <option value={String(initial.maxPages)}>Up to {initial.maxPages} pages</option>
           )}
         </select>
-      </Card>
-      <Card className="flex flex-col gap-3">
-        <h2 className="font-display text-lg font-semibold text-ink">A few books you loved</h2>
+      </SectionCard>
+      <SectionCard title="A few books you loved">
         <p className="text-sm text-ink-muted">
           Used for &ldquo;Because you loved&rdquo;. They aren&apos;t added to your library, so they don&apos;t count
           toward stats or goals.
@@ -203,7 +199,7 @@ export function TasteForm({ initial }: { initial: Taste }) {
           />
         )}
         <input type="hidden" name="loved" value={JSON.stringify(loved)} />
-      </Card>
+      </SectionCard>
       <div className="flex gap-3">
         <PendingButton type="submit" className={buttonClasses()}>
           Save

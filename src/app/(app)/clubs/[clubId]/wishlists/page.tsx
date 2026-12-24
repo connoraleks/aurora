@@ -110,7 +110,7 @@ export default async function WishlistsPage({ params }: PageProps<"/clubs/[clubI
               </ol>
             )}
             {openRound && (
-              <ButtonLink href={`/clubs/${club.id}/vote`} size="sm" variant="ghost" className="self-start">
+              <ButtonLink href={`/clubs/${club.id}/vote`} size="sm" variant="ghost" edge="start" className="self-start">
                 {openRound.status === "voting" ? "Voting is open: rank the books" : `${openRound.title}: see nominations`}
               </ButtonLink>
             )}
@@ -137,7 +137,7 @@ export default async function WishlistsPage({ params }: PageProps<"/clubs/[clubI
               {mine && (
                 <form action={stopSharingWishlistAction}>
                   <input type="hidden" name="clubId" value={club.id} />
-                  <Button type="submit" size="sm" variant="ghost">
+                  <Button type="submit" size="sm" variant="ghost" edge="start">
                     Stop bringing it
                   </Button>
                 </form>

@@ -62,7 +62,7 @@ export function FavoritesPanel({
   const any = favorites.authors.length + favorites.series.length + genres.length > 0;
   if (!any && !isMe) return null;
   return (
-    <section aria-labelledby="favorites-title" className="glass flex flex-col gap-4 rounded-[28px] p-5">
+    <section aria-labelledby="favorites-title" className="glass flex flex-col gap-4 rounded-[28px] p-card">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="favorites-title" className="font-page text-xl font-semibold tracking-tight">
           Favorites
@@ -98,7 +98,7 @@ export function PromptsPanel({ prompts, filterProfanity }: { prompts: PromptAnsw
       </h2>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {prompts.map((p) => (
-          <li key={p.key} className="glass flex flex-col gap-2 rounded-2xl p-5">
+          <li key={p.key} className="glass flex flex-col gap-2 rounded-2xl p-card">
             <p className={eyebrow}>{promptLabel(p.key)}</p>
             <p className="font-page text-lg leading-snug text-ink">{displayText(p.answer, filterProfanity)}</p>
           </li>
@@ -123,7 +123,7 @@ export function FeaturedReviewPanel({
   const excerpt = reviewExcerpt(review.review);
   const words = <p className="whitespace-pre-line text-ink">{displayText(excerpt.text, filterProfanity)}</p>;
   return (
-    <section aria-labelledby="featured-review-title" className="glass grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 rounded-[28px] p-5">
+    <section aria-labelledby="featured-review-title" className="glass grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 rounded-[28px] p-card">
       {/* On a phone the cover and title lead and the words run the card's full width; wider, the words sit beside the cover. */}
       <BookMenu bookId={review.id} title={review.title} compact className="shrink-0 self-start sm:row-span-2">
         <Link href={`/books/${review.id}`} className="block rounded-[6px]">
@@ -160,7 +160,7 @@ export function FeaturedReviewPanel({
               Change
             </Link>
           ) : (
-            <div className="-ml-3">
+            <div className="-ml-3.5">
               <ReportButton subjectType="user" subjectId={ownerId} label="Report review" />
             </div>
           )}
@@ -202,7 +202,7 @@ export function FeaturedShelfPanel({
       </div>
       {shelf.description && <p className="text-ink-muted">{displayText(shelf.description, filterProfanity)}</p>}
       {shelf.books.length === 0 ? (
-        <p className="glass rounded-2xl p-5 text-sm text-ink-muted">{isMe ? "This shelf is empty. Add books to it in your Library." : "Nothing on this shelf yet."}</p>
+        <p className="glass rounded-2xl p-card text-sm text-ink-muted">{isMe ? "This shelf is empty. Add books to it in your Library." : "Nothing on this shelf yet."}</p>
       ) : (
         <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6">
           {shelf.books.map((b) => (

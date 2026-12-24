@@ -41,7 +41,7 @@ export function BuddyReadRow({ read, viewerId, showBook = true }: { read: BuddyR
           <form action={answerBuddyReadAction}>
             <input type="hidden" name="id" value={read.id} />
             <input type="hidden" name="join" value="false" />
-            <Button type="submit" size="sm" variant="ghost">
+            <Button type="submit" size="sm" variant="ghost" edge="end">
               Decline
             </Button>
           </form>

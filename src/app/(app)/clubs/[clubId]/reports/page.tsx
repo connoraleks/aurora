@@ -62,7 +62,7 @@ export default async function ReportsPage({ params }: PageProps<"/clubs/[clubId]
                       </Link>
                     ) : null}
                     {r.status === "open" && (
-                      <div className="-ml-3 flex flex-wrap">
+                      <div className="-ml-3.5 flex flex-wrap">
                         {comment && !comment.hidden_at && !comment.deleted_at && (
                           <form action={resolveReportAction}>
                             <input type="hidden" name="clubId" value={club.id} />

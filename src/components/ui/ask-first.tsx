@@ -70,17 +70,20 @@ export function AskFirstButton({
   label,
   ariaLabel,
   variant = "ghost",
+  edge,
   ...ask
 }: Omit<Parameters<typeof AskFirst>[0], "onCancel"> & {
   label: string;
   /** Starts with `label`, then says what it's for ("Remove Dune from Up next"). */
   ariaLabel?: string;
   variant?: "ghost" | "secondary";
+  /** For the ghost look at the edge of a row: see `Edge` in button.tsx. */
+  edge?: "start" | "end";
 }) {
   const [asking, setAsking] = useState(false);
   if (asking) return <AskFirst {...ask} onCancel={() => setAsking(false)} />;
   return (
-    <Button size="sm" variant={variant} aria-label={ariaLabel} onClick={() => setAsking(true)}>
+    <Button size="sm" variant={variant} edge={edge} aria-label={ariaLabel} onClick={() => setAsking(true)}>
       {label}
     </Button>
   );

@@ -102,7 +102,7 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
                     <form action={removeMemberAction}>
                       <input type="hidden" name="clubId" value={club.id} />
                       <input type="hidden" name="userId" value={m.user_id} />
-                      <Button type="submit" size="sm" variant="ghost" className="text-danger" aria-label={`Remove ${name} from the club`}>
+                      <Button type="submit" size="sm" variant="ghost" edge="end" className="text-danger" aria-label={`Remove ${name} from the club`}>
                         Remove
                       </Button>
                     </form>

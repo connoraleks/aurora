@@ -123,7 +123,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
                             <form action={withdrawNominationAction}>
                               <input type="hidden" name="clubId" value={club.id} />
                               <input type="hidden" name="nominationId" value={n.id} />
-                              <Button type="submit" size="sm" variant="ghost">
+                              <Button type="submit" size="sm" variant="ghost" edge="end">
                                 {n.nominated_by === viewer?.id ? "Withdraw" : "Remove"}
                               </Button>
                             </form>

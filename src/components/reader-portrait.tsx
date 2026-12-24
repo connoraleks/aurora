@@ -26,7 +26,7 @@ export function ReaderPortraitPanel({ portrait, isMe, timeZone }: { portrait: Re
   const facts = ready ? portraitFacts(portrait) : [];
   const shares = ready ? formatShares(portrait) : [];
   return (
-    <section aria-labelledby="portrait-title" className="glass flex flex-col gap-4 rounded-[28px] p-5">
+    <section aria-labelledby="portrait-title" className="glass flex flex-col gap-4 rounded-[28px] p-card">
       <div className="flex flex-col gap-1">
         <h2 id="portrait-title" className={eyebrow}>
           Reader portrait

@@ -250,6 +250,25 @@
   border-color: var(--ink-faint);
 }
 
+/*
+ * Drop-down fields. The browser's own arrow hugs the field's right border, far closer than the
+ * words sit to the left one. Ours is a small triangle in the text color, as far from the right
+ * edge as the words are from the left, in every field at once. The words stop short of it.
+ */
+select:not([multiple], [size]) {
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-repeat: no-repeat;
+  background-size:
+    0.3125rem 0.3125rem,
+    0.3125rem 0.3125rem;
+  background-position:
+    right 1.1875rem top 54%,
+    right 0.875rem top 54%;
+  padding-right: 2.25rem;
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -493,6 +512,15 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 
 @theme {
   --animate-dust: dust 14s ease-in-out infinite;
+  /*
+   * The padding inside every full-width card (p-card, px-card, pt-card): one number, so the text
+   * of cards stacked on a page starts on one line. 20px on phones, 24px from 640px (below).
+   * Card, CardHeader, CardBody and SectionCard use it; a card built by hand uses p-card too.
+   */
+  --spacing-card: 1.25rem;
+}
+@media (min-width: 40rem) {
+  :root { --spacing-card: 1.5rem; }
 }
 
 /* Frosted panel: translucent surface over the ambient glow */

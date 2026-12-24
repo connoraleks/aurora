@@ -179,7 +179,7 @@ export function LeaveClub({ clubId, clubName }: { clubId: string; clubName: stri
     return (
       <div className="flex flex-col gap-2">
         <p className="text-sm text-ink-muted">You can join again with a new invite. Your comments stay in the discussion.</p>
-        <Button type="button" variant="ghost" size="sm" className="self-start text-danger" onClick={() => setOpen(true)}>
+        <Button type="button" variant="ghost" edge="start" size="sm" className="self-start text-danger" onClick={() => setOpen(true)}>
           Leave {clubName}…
         </Button>
       </div>
@@ -212,7 +212,7 @@ export function DeleteClub({ clubId, clubName }: { clubId: string; clubName: str
         <p className="text-sm text-ink-muted">
           As the owner you can&apos;t leave; hand the club to someone else first. Or delete it for everyone.
         </p>
-        <Button type="button" variant="ghost" size="sm" className="self-start text-danger" onClick={() => setOpen(true)}>
+        <Button type="button" variant="ghost" edge="start" size="sm" className="self-start text-danger" onClick={() => setOpen(true)}>
           Delete {clubName}…
         </Button>
       </div>

@@ -322,7 +322,7 @@ async function Guestbook({
       <PageHeading id="guestbook-title">{guestbookTitle(firstName, isMe)}</PageHeading>
       {canSign && <SignGuestbook profileId={ownerId} firstName={firstName} />}
       {notes.length === 0 ? (
-        <p className="glass rounded-2xl p-5 text-sm text-ink-muted">
+        <p className="glass rounded-2xl p-card text-sm text-ink-muted">
           {isMe ? "Friends can leave you notes here: a rec, a hello, a \"you HAVE to read this\"." : "No notes yet. Be the first."}
         </p>
       ) : (
@@ -383,7 +383,7 @@ async function ProfileQuotes({ userId, firstName, isMe }: { userId: string; firs
               coveredText={COVERED_ON_PROFILE}
               filterProfanity={me?.filter_profanity ?? true}
               editHref={`/books/${q.book_id}#quotes`}
-              className="glass rounded-2xl p-5"
+              className="glass rounded-2xl p-card"
             />
           ))}
         </ul>

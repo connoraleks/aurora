@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardCloseButton } from "@/components/ui/card-close";
 import { GETTING_STARTED_COOKIE } from "@/domain/home-arrangement";
 
 // Where the card's close used to be remembered. Still read, so a card closed before the
@@ -64,11 +65,7 @@ export function GettingStarted({
     <Card>
       <CardHeader>
         <CardTitle>Getting started</CardTitle>
-        <button type="button" onClick={dismiss} aria-label="Hide getting started" className="rounded-full p-1 text-ink-faint hover:text-ink">
-          <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M4 4l8 8M12 4l-8 8" />
-          </svg>
-        </button>
+        <CardCloseButton label="Hide getting started" onClick={dismiss} />
       </CardHeader>
       <CardBody className="flex flex-col gap-4">
         <Step done={hasBook} title="Add a book you're reading" detail="Any format: paper, e-reader or audiobook." action="Add" href="/search?type=books" />

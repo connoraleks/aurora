@@ -89,7 +89,7 @@ export default async function OperatorReportsPage() {
                   </p>
                   {r.resolution_note && <p className="text-xs text-ink-faint">{r.resolution_note}</p>}
                   {r.status === "open" && (
-                    <div className="-ml-3 flex flex-wrap">
+                    <div className="-ml-3.5 flex flex-wrap">
                       {REMOVE[r.subject_type] && !r.content_gone && (
                         <Resolve id={r.id} action="remove" danger>
                           {REMOVE[r.subject_type]}
@@ -156,7 +156,7 @@ function FeedbackList({ notes }: { notes: OperatorFeedback[] }) {
                   </span>
                 </div>
                 <p className="whitespace-pre-wrap text-ink">{n.body}</p>
-                <form action={markFeedbackAction} className="-ml-3">
+                <form action={markFeedbackAction} className="-ml-3.5">
                   <input type="hidden" name="feedbackId" value={n.id} />
                   <input type="hidden" name="handled" value={n.handled_at ? "no" : "yes"} />
                   <Button type="submit" size="sm" variant="ghost">

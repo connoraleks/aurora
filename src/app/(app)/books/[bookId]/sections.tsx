@@ -324,7 +324,7 @@ function PersonRow({ userId, name, username, avatar, line, note, rating, review,
             <p className="text-sm whitespace-pre-line text-ink-muted">{displayText(review.review, filterProfanity)}</p>
           ))}
         {review?.review && (
-          <div className="-ml-3">
+          <div className="-ml-3.5">
             <ReportButton subjectType="user" subjectId={userId} label="Report review" />
           </div>
         )}
@@ -411,6 +411,7 @@ function LogRow({ event, previous, bookId }: { event: ProgressEventRow; previous
         <time dateTime={event.created_at}>{dateFmt.format(new Date(event.created_at))}</time>
         <AskFirstButton
           label="Undo"
+          edge="end"
           ariaLabel="Undo: delete this entry"
           question="Delete this entry?"
           detail="It comes off your reading log, with its note."
