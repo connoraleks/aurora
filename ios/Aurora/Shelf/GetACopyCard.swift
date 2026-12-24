@@ -267,7 +267,7 @@ private extension GetACopy.Tone {
 
     var wash: Color {
         switch self {
-        case .good: Theme.success.opacity(0.14)
+        case .good: Theme.successSoft
         case .warn: Theme.accentSoft
         case .plain: Theme.surfaceSunken
         }

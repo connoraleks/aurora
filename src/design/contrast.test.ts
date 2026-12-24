@@ -15,7 +15,10 @@ type Rgb = [number, number, number];
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 const css = read("../app/globals.css");
-const swift = read("../../ios/Aurora/Design/Theme.swift");
+const themeSwift = read("../../ios/Aurora/Design/Theme.swift");
+// The tones for a page filled with a theme's color, apart from the app's own.
+const swiftWashed = themeSwift.slice(themeSwift.indexOf("enum Washed {"), themeSwift.indexOf("}", themeSwift.indexOf("enum Washed {")));
+const swift = themeSwift.replace(swiftWashed, "");
 
 function parseColor(value: string): Rgba {
   const v = value.trim().toLowerCase();
@@ -140,7 +143,7 @@ describe("the three copies of the palette agree", () => {
     const web = { Light: rule('[data-theme="paper"]'), Dark: rule('[data-theme="night"]') };
     for (const name of ["line", "line-strong", "field-edge", "ink-muted", "ink-faint"]) {
       for (const mode of ["Light", "Dark"] as const) {
-        const m = swift.match(new RegExp(`static let ${camel(name)} = .*highContrast${mode}: \\.hex\\(0x([0-9A-Fa-f]{6})(?:,\\s*([\\d.]+))?\\)`));
+        const m = swift.match(new RegExp(`static let (?:${camel(name)}|base${camel(`-${name}`)}) = .*highContrast${mode}: \\.hex\\(0x([0-9A-Fa-f]{6})(?:,\\s*([\\d.]+))?\\)`));
         expect(m, `Theme.${camel(name)} highContrast${mode}`).not.toBeNull();
         expect([...parseColor(`#${m![1]}`).slice(0, 3), m![2] ? Number(m![2]) : 1], `${name} ${mode}`).toEqual(parseColor(web[mode][name]));
       }
@@ -150,12 +153,33 @@ describe("the three copies of the palette agree", () => {
     for (const name of ["line", "line-strong", "field-edge", "ink-muted", "ink-faint"]) expect(system).toContain(`--${name}: ${web.Light[name]};`);
   });
 
+  const swiftColor = (source: string): Rgba => {
+    const m = source.match(/\.hex\(0x([0-9A-Fa-f]{6})(?:,\s*([\d.]+))?\)/);
+    if (!m) throw new Error(`Not a colour: ${source}`);
+    return [...parseColor(`#${m[1]}`).slice(0, 3), m[2] ? Number(m[2]) : 1] as Rgba;
+  };
+
+  it("a page filled with a theme's color uses the same tones on the website and the iPhone app", () => {
+    // Night's come first, then Paper's, then Paper's again for the system theme.
+    const web = (name: string) => [...css.matchAll(new RegExp(`--washed-${name}: ([^;]+);`, "g"))].map((m) => m[1]);
+    for (const name of ["surface-sunken", "field-edge", "ink-muted", "ink-faint", "success", "danger"]) {
+      const [night, paper, system] = web(name);
+      expect(system, `${name} (system)`).toBe(paper);
+      const line = swiftWashed.match(new RegExp(`static let ${camel(name)} = dynamic\\(light: (.+?\\)), dark: (.+?\\))\\)`));
+      expect(line, `Theme.Washed.${camel(name)}`).not.toBeNull();
+      expect(swiftColor(line![1]), `${name} (Paper)`).toEqual(parseColor(paper));
+      expect(swiftColor(line![2]), `${name} (Night)`).toEqual(parseColor(night));
+    }
+  });
+
+  it("a cover glows over a theme's color as strongly on both", () => {
+    const pageTheming = read("../../ios/Aurora/Friends/PageTheming.swift");
+    expect(pageTheming).toContain(`static let coverStrength = ${css.match(/--cover-strength: ([\d.]+);/)![1]}`);
+    expect(pageTheming).toContain(`static let calmCover = ${css.match(/--calm-cover-on-color: ([\d.]+);/)![1]}`);
+    expect(swift).toContain(`static let calmCover = ${css.match(/--calm-cover: ([\d.]+);/)![1]}`);
+  });
+
   it("Theme.swift matches globals.css", () => {
-    const swiftColor = (source: string): Rgba => {
-      const m = source.match(/\.hex\(0x([0-9A-Fa-f]{6})(?:,\s*([\d.]+))?\)/);
-      if (!m) throw new Error(`Not a colour: ${source}`);
-      return [...parseColor(`#${m[1]}`).slice(0, 3), m[2] ? Number(m[2]) : 1] as Rgba;
-    };
     for (const name of ["bg", "surface", "surface-raised", "surface-sunken", "line", "line-strong", "field-edge", "ink", "ink-muted", "ink-faint", "primary", "primary-ink", "accent", "accent-ink", "accent-soft", "success", "danger"]) {
       // Colors a theme can replace (accent, primary) keep the app's own as `base…` (AppThemeStore).
       const base = `base${camel(name)[0].toUpperCase()}${camel(name).slice(1)}`;

@@ -2,10 +2,10 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { BookCover } from "@/components/ui/book-cover";
 import { displayText } from "@/domain/moderation";
-import { CoverBackdrop, WashLayers } from "@/components/cover-backdrop";
+import { CoverBackdrop, GlowLayers } from "@/components/cover-backdrop";
 import { backdropBooks, statusAge, type PageTheme, type ProfileSpace } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
-import { customBackdropCss, resolveAccent } from "@/domain/app-theme";
+import { OWN_PLAIN, cardFill, customBackdropCss, isWashed, pageStops, resolveAccent, washCss, washPlain, washStops } from "@/domain/app-theme";
 import { BookMenu } from "@/components/book-menu";
 
 /**
@@ -14,10 +14,10 @@ import { BookMenu } from "@/components/book-menu";
  */
 export function themeClasses(theme: PageTheme, scope: "page" | "app" = "page"): string {
   const accent = resolveAccent(theme) ? "custom" : "cream";
-  return `${scope}-themed page-backdrop-${theme.backdrop} page-accent-${accent} page-font-${theme.font}`;
+  return `${scope}-themed page-backdrop-${theme.backdrop} page-accent-${accent} page-font-${theme.font}${isWashed(theme) ? " washed" : ""}${washStops(theme) ? " color-filled" : ""}${theme.cards !== "match" ? " carded" : ""}`;
 }
 
-/** The theme's colors as CSS variables: the readable accent for each mode, a custom backdrop. */
+/** The theme's colors as CSS variables: the readable accent, the page's color and the cards' for each mode, a custom backdrop. */
 export function themeStyle(theme: PageTheme): CSSProperties {
   const accent = resolveAccent(theme);
   const style: Record<string, string> = {};
@@ -26,6 +26,17 @@ export function themeStyle(theme: PageTheme): CSSProperties {
     style["--pa-paper"] = accent.paper;
   }
   if (theme.backdrop === "custom" && theme.backdropColor) style["--page-backdrop"] = customBackdropCss(theme.backdropColor);
+  const stops = pageStops(theme);
+  for (const mode of ["night", "paper"] as const) {
+    if (isWashed(theme)) {
+      const plain = stops ? washPlain(stops, mode) : OWN_PLAIN[mode];
+      style[`--wash-bg-${mode}`] = plain.bg;
+      style[`--wash-raised-${mode}`] = plain.raised;
+    }
+    if (stops) style[`--wash-${mode}`] = washCss(stops, mode);
+    const card = cardFill(theme, mode);
+    if (card) style[`--card-${mode}`] = card;
+  }
   return style as CSSProperties;
 }
 
@@ -38,19 +49,19 @@ export function themeStyle(theme: PageTheme): CSSProperties {
 export function PageBackdrop({ space }: { space: ProfileSpace }) {
   const books = backdropBooks(space);
   if (books.length > 0) return <CoverBackdrop book={books[0]} shelf={books.slice(1)} className="-z-[9]" appWash={false} />;
-  return <ThemeWash className="-z-[9]" />;
+  return <ThemeWash className="-z-[9]" washed={washStops(space.theme) !== null} />;
 }
 
 /**
- * A theme's backdrop as a wash of color over the plain page (WashLayers), for screens with
- * no cover glow of their own. Also behind your whole app when your theme reaches it
+ * A theme's backdrop color filling the window, for screens with no cover glow of their own (a
+ * page in the app's own look, `washed` false, gets the soft brand glow instead). Also behind your whole app when your theme reaches it
  * (src/app/(app)/layout.tsx), underneath a page's cover glow, which carries the same wash
  * under its cover.
  */
-export function ThemeWash({ className = "-z-10", layer = "page" }: { className?: string; layer?: "app" | "page" }) {
+export function ThemeWash({ className = "-z-10", layer = "page", washed = true }: { className?: string; layer?: "app" | "page"; washed?: boolean }) {
   return (
     <div aria-hidden data-backdrop-layer={layer} className={cn("pointer-events-none fixed inset-0 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
-      <WashLayers />
+      {washed ? <div className="bg-page-wash absolute inset-0" /> : <GlowLayers />}
       <div className="absolute inset-0 bg-grain" />
     </div>
   );

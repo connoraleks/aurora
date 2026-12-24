@@ -1318,12 +1318,13 @@ struct ReviewSheet: View {
                 }
                 if hasSaved {
                     Section {
-                        Button("Remove rating and review", role: .destructive) { confirmClear = true }
+                        DestructiveButton("Remove rating and review") { confirmClear = true }
                             .disabled(isSaving)
                     }
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
+            .themedForm()
             .confirmationDialog("Remove your rating and review?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Remove rating and review", role: .destructive, action: clear)
                 if let onRemoveBook {

@@ -54,7 +54,7 @@ struct ReadingTimerBar: View {
             .padding(.leading, 10)
             .padding(.trailing, 4)
             .padding(.vertical, 8)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .floatingBar(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.line))
             .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)

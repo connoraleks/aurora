@@ -388,6 +388,8 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
         .padding(.horizontal, 24)
         .frame(maxWidth: 380)
         .glassPanel(padding: 0)
+        // It floats over a blurred page, so on a themed one it needs a fill of its own.
+        .background(AppThemeStore.shared.wash?.raised ?? .clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .sensoryFeedback(.success, trigger: queue.first?.id ?? (summary.isEmpty ? "" : "summary"))
         .onAppear { stampIn() }
         .onChange(of: queue.first?.id) { _, _ in stampIn() }

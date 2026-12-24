@@ -28,7 +28,7 @@ const ROOTS: Record<string, string> = {
  * a meeting you just made, back is the club, not the empty form.
  */
 const STEP =
-  /^\/(clubs\/new|clubs\/[^/]+\/meetings\/new|clubs\/[^/]+\/meetings\/[^/]+\/edit|books\/add|books\/[^/]+\/(share|cover)|shelf\/import|shelf\/discover\/tune|home\/arrange|profile\/customize(\/bookcase)?)$/;
+  /^\/(clubs\/new|clubs\/[^/]+\/meetings\/new|clubs\/[^/]+\/meetings\/[^/]+\/edit|books\/add|books\/[^/]+\/(share|cover)|shelf\/import|shelf\/discover\/tune|home\/arrange|profile\/customize(\/(bookcase|theme))?)$/;
 
 const LONGEST = 20;
 

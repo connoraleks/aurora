@@ -42,6 +42,17 @@ export interface UserSettings {
   weekly_picks: boolean;
 }
 
+/**
+ * How your own app looks, whoever's page you're on: picked with your page's theme (Customize
+ * your page > Theme) so there's one place for it, saved with your settings, seen only by you.
+ */
+export type AppLook = Pick<UserSettings, "theme" | "backdrop_style" | "backdrop_intensity">;
+
+export const appLook = ({ theme, backdrop_style, backdrop_intensity }: UserSettings): AppLook => ({ theme, backdrop_style, backdrop_intensity });
+
+export const sameLook = (a: AppLook, b: AppLook): boolean =>
+  a.theme === b.theme && a.backdrop_style === b.backdrop_style && a.backdrop_intensity === b.backdrop_intensity;
+
 export const DEFAULT_SETTINGS: UserSettings = {
   theme: "night",
   backdrop_style: "cover",
@@ -62,11 +73,11 @@ export const SETTINGS_COLUMNS =
 
 export const LABELS = {
   theme: { night: "Night", paper: "Paper", system: "Match device" },
-  backdrop_style: { cover: "Cover glow", calm: "Calm", plain: "Plain" },
+  backdrop_style: { cover: "Full", calm: "Calm", plain: "Off" },
   backdrop_style_hint: {
     cover: "Your current book's cover glows behind the page, with your other books glowing along the bottom.",
     calm: "Only the soft wash of your current book's cover at the top. Nothing along the bottom, nothing moving.",
-    plain: "A flat background.",
+    plain: "No covers behind the page, only your backdrop.",
   },
   icon_size: { standard: "Standard", large: "Large" },
   format: { physical: "Paper", ebook: "Ebook", audiobook: "Audiobook" },
@@ -79,6 +90,10 @@ export const LABELS = {
   },
   friend_requests_from: { everyone: "Anyone", clubmates: "People in my clubs", nobody: "Nobody" },
 } as const;
+
+/** Under Night or Paper and the cover glow (Customize your page > Theme). The iPhone app says the same. */
+export const MODE_HINT = "For your whole app, on the website and the iPhone app. Friends see your page in the one they use.";
+export const GLOW_HINT = "Only you see it.";
 
 /** Under "Icon size" (Settings → Appearance), on the website. The iPhone app says what changes there. */
 export const ICON_SIZE_HINT =

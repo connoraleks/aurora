@@ -1043,41 +1043,44 @@ struct BuddyScheduleSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    DatePicker("Start", selection: $startsOn, displayedComponents: .date)
-                    DatePicker("Finish by", selection: $endsOn, in: startsOn..., displayedComponents: .date)
-                } footer: {
-                    Text(splitHint)
-                }
-                Section {
-                    Button(weeks.isEmpty ? "Split it into weeks" : "Split it again", systemImage: "calendar.badge.plus") {
-                        weeks = BuddySchedule.split(startsOn: start, endsOn: end, chapters: source.chapters, pageCount: source.pageCount)
+                Group {
+                    Section {
+                        DatePicker("Start", selection: $startsOn, displayedComponents: .date)
+                        DatePicker("Finish by", selection: $endsOn, in: startsOn..., displayedComponents: .date)
+                    } footer: {
+                        Text(splitHint)
                     }
-                    .disabled(count == 0)
-                    if !fits {
-                        Text("The dates changed. Split it again to fit them, or save the dates without weeks.")
-                            .font(.footnote).foregroundStyle(Theme.inkMuted)
+                    Section {
+                        Button(weeks.isEmpty ? "Split it into weeks" : "Split it again", systemImage: "calendar.badge.plus") {
+                            weeks = BuddySchedule.split(startsOn: start, endsOn: end, chapters: source.chapters, pageCount: source.pageCount)
+                        }
+                        .disabled(count == 0)
+                        if !fits {
+                            Text("The dates changed. Split it again to fit them, or save the dates without weeks.")
+                                .font(.footnote).foregroundStyle(Theme.inkMuted)
+                        }
                     }
-                }
-                if fits, !weeks.isEmpty {
-                    Section("Weeks") {
-                        ForEach(weeks.indices, id: \.self) { i in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Week \(i + 1) · \(DateFormatting.monthDay(weeks[i].startsOn) ?? "") – \(DateFormatting.monthDay(weeks[i].endsOn) ?? "")")
-                                    .font(.caption).foregroundStyle(Theme.inkFaint)
-                                TextField("What week \(i + 1) covers", text: $weeks[i].label)
-                                    .onChange(of: weeks[i].label) { _, new in
-                                        if new.count > BuddySchedule.labelMax { weeks[i].label = String(new.prefix(BuddySchedule.labelMax)) }
-                                    }
+                    if fits, !weeks.isEmpty {
+                        Section("Weeks") {
+                            ForEach(weeks.indices, id: \.self) { i in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Week \(i + 1) · \(DateFormatting.monthDay(weeks[i].startsOn) ?? "") – \(DateFormatting.monthDay(weeks[i].endsOn) ?? "")")
+                                        .font(.caption).foregroundStyle(Theme.inkFaint)
+                                    TextField("What week \(i + 1) covers", text: $weeks[i].label)
+                                        .onChange(of: weeks[i].label) { _, new in
+                                            if new.count > BuddySchedule.labelMax { weeks[i].label = String(new.prefix(BuddySchedule.labelMax)) }
+                                        }
+                                }
                             }
                         }
                     }
-                }
-                if read.startsOn != nil || read.endsOn != nil || !read.weeks.isEmpty {
-                    Section {
-                        Button("Clear the schedule", role: .destructive) { confirmClear = true }
+                    if read.startsOn != nil || read.endsOn != nil || !read.weeks.isEmpty {
+                        Section {
+                            DestructiveButton("Clear the schedule") { confirmClear = true }
+                        }
                     }
                 }
+                .themedRows()
             }
             .scrollContentBackground(.hidden)
             .ambientBackground()

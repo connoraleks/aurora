@@ -37,21 +37,16 @@ const DUST = [
 const fadeDown = "linear-gradient(to bottom, #000 30%, transparent)";
 const fadeUp = "linear-gradient(to top, #000, transparent)";
 
-/**
- * How strongly a theme's backdrop color shows (WASH_OPACITY). Settings → Appearance's style and
- * glow strength don't touch it: "Plain" or a glow of 0 still shows your theme's color.
- */
+/** How strongly the brand glow shows behind a page in the app's own look. */
 const WASH = "var(--theme-wash)";
-/** How present the cover glow is, 0 ("Plain" or a glow of 0) to 1: your color makes room for it. */
-const COVER = "min(var(--backdrop-scale, 1), 1)";
 /** 1 when your theme's backdrop color reaches the whole app (set in src/app/(app)/layout.tsx), else 0. */
 const APP_WASH = "var(--app-wash, 0)";
 
 /**
- * A theme's backdrop color washing down from the top and faintly up from the bottom, over a
- * plain page. Reads --page-backdrop from the nearest theme.
+ * The brand's glow washing down from the top and faintly up from the bottom, behind a profile
+ * that keeps the app's own look. Reads --page-backdrop from the nearest theme.
  */
-export function WashLayers() {
+export function GlowLayers() {
   return (
     <>
       <div
@@ -70,10 +65,11 @@ export function WashLayers() {
  * Lore-style backdrop: the book you're reading, blown up and blurred behind the page, with
  * the rest of your shelf glowing in along the bottom, a few drifting dust specks and fine grain.
  * Sized to the viewport so a phone, a tablet and a big monitor all get the same wash of colour.
- * The reader's backdrop setting (Settings → Appearance) scales it through --backdrop-scale and
+ * The reader's cover glow setting (Customize your page > Theme) scales it through --backdrop-scale and
  * in "calm" softens the cover and hides the shelf glow and dust (see [data-backdrop] in globals.css).
- * When your theme has a backdrop color (`appWash`), the two share the page: the cover glows
- * from the top and your color rises from the bottom, with a faint wash of it under the cover.
+ * When your theme has a backdrop color (`appWash`), it fills the page as on every other screen
+ * and the cover tints it from the top, at the brightness your color already has. The cover glow
+ * setting never touches the color itself: "Off" or a glow of 0 looks like a page with no cover.
  * In "Cover glow" the shelf still glows along the bottom, over your color, so it never looks
  * the same as "Calm". With no other books, the shelf glow is the cover itself.
  * A friend's "Book cover" page turns the app wash off so your color stays out.
@@ -90,22 +86,19 @@ export function CoverBackdrop({
   appWash?: boolean;
 }) {
   // No other books: the cover glows along the bottom too, so "Cover glow" still differs from "Calm".
+  // Over your color a cover lends its hue, not its brightness, so text reads on any cover.
+  const mixBlendMode = (appWash ? "var(--cover-blend, normal)" : "normal") as CSSProperties["mixBlendMode"];
   const glow = (shelf.length > 0 ? shelf : [book]).slice(0, 6);
   return (
     <div aria-hidden data-backdrop-layer="page" className={cn("pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
       <div className="relative h-full">
-        {appWash && (
-          <div
-            className="bg-page-backdrop absolute inset-x-0 top-0 h-[max(46rem,85vh)]"
-            // Half strength under a full cover glow; with no glow, the same as a screen without a cover (WashLayers).
-            style={{ opacity: `calc(${APP_WASH} * ${WASH} * (1 - 0.5 * ${COVER}))`, maskImage: fadeDown, WebkitMaskImage: fadeDown }}
-          />
-        )}
+        {appWash && <div className="bg-page-wash absolute inset-0" style={{ opacity: APP_WASH }} />}
         <div
           className="absolute -top-[max(12rem,12vw)] left-1/2 h-[max(52rem,62vw)] w-[max(84rem,100vw)] -translate-x-[58%]"
           style={{
+            mixBlendMode,
             // --calm-cover: "Calm" keeps the cover softer than "Cover glow" (globals.css).
-            opacity: "calc(var(--backdrop-opacity) * var(--backdrop-scale, 1) * var(--calm-cover, 1))",
+            opacity: `calc(var(--backdrop-opacity) * var(--backdrop-scale, 1) * ${appWash ? "var(--calm-cover-on-color, var(--calm-cover, 1)) * var(--cover-strength, 1)" : "var(--calm-cover, 1)"})`,
             maskImage: "radial-gradient(closest-side, #000 35%, transparent)",
             WebkitMaskImage: "radial-gradient(closest-side, #000 35%, transparent)",
           }}
@@ -122,16 +115,8 @@ export function CoverBackdrop({
           }}
         />
 
-        {/* Your color rising from the bottom, under the shelf glow. */}
-        {appWash && (
-          <div
-            className="bg-page-backdrop absolute inset-x-0 bottom-0 h-[70vh]"
-            style={{ opacity: `calc(${APP_WASH} * ${WASH} * (0.45 + 0.55 * ${COVER}))`, maskImage: fadeUp, WebkitMaskImage: fadeUp }}
-          />
-        )}
-
         {/* Phones show the first three (see .backdrop-shelf in globals.css), spread across the width. */}
-        <div className="backdrop-extra backdrop-shelves absolute inset-0" style={{ "--glow-count": glow.length, "--glow-count-sm": Math.min(glow.length, 3) } as CSSProperties}>
+        <div className="backdrop-extra backdrop-shelves absolute inset-0" style={{ mixBlendMode, "--glow-count": glow.length, "--glow-count-sm": Math.min(glow.length, 3) } as CSSProperties}>
           {glow.map((b, i) => (
             <div
               key={`${b.title}-${i}`}
@@ -177,6 +162,8 @@ export function CoverTint({ book }: { book: BackdropBook }) {
         opacity: "calc(var(--card-tint-opacity) * var(--backdrop-scale, 1))",
         maskImage: "linear-gradient(90deg, #000, transparent 75%)",
         WebkitMaskImage: "linear-gradient(90deg, #000, transparent 75%)",
+        // On your theme's color a bright cover would wash out the card's small text.
+        filter: "brightness(var(--card-tint-brightness, 1))",
       }}
     >
       <CoverWash book={book} className="size-full scale-125 blur-2xl saturate-150" />

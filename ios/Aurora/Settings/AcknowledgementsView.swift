@@ -29,23 +29,26 @@ struct AcknowledgementsView: View {
 
     var body: some View {
         List {
-            if let notices {
-                Section {
-                    ForEach(notices.libraries) { row($0) }
-                } header: {
-                    Text("Libraries")
-                } footer: {
-                    Text("Book Worms is built with open-source software that other people made and shared. Tap one to read its license.")
-                }
-                if !notices.fonts.isEmpty {
-                    Section("Fonts and drawings") {
-                        ForEach(notices.fonts) { row($0) }
+            Group {
+                if let notices {
+                    Section {
+                        ForEach(notices.libraries) { row($0) }
+                    } header: {
+                        Text("Libraries")
+                    } footer: {
+                        Text("Book Worms is built with open-source software that other people made and shared. Tap one to read its license.")
+                    }
+                    if !notices.fonts.isEmpty {
+                        Section("Fonts and drawings") {
+                            ForEach(notices.fonts) { row($0) }
+                        }
                     }
                 }
+                Section {
+                    Link("Libraries the website uses", destination: AppConfig.webURL.appending(path: "acknowledgements"))
+                }
             }
-            Section {
-                Link("Libraries the website uses", destination: AppConfig.webURL.appending(path: "acknowledgements"))
-            }
+            .themedRows()
         }
         .scrollContentBackground(.hidden)
         .background(AmbientBackground())

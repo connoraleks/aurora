@@ -137,6 +137,7 @@ struct ComicReaderView: View {
         .onDisappear { model.flush() }
         .sheet(isPresented: $showsSettings) { ComicSettingsSheet(model: model) }
         .sheet(isPresented: $showsContents) { ComicContentsSheet(model: model, isPresented: $showsContents) }
+        .keepsReaderLook()
     }
 
     @ViewBuilder private var pages: some View {

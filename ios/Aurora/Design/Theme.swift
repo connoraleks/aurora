@@ -5,11 +5,19 @@ import UIKit
 /// "Night" (the default) is near-black with glass panels and cream pill buttons;
 /// "Paper" is the same layout in warm editorial light. Views use these names, never raw colours.
 enum Theme {
-    static let bg = Color(UI.bg)
-    /// Glass panel fill (translucent, sits over the glow).
-    static let surface = dynamic(light: .hex(0xFFFDF9, 0.72), dark: .hex(0xFFFFFF, 0.05))
-    static let surfaceRaised = dynamic(light: .hex(0xFFFDF9), dark: .hex(0x1B1816))
-    static let surfaceSunken = dynamic(light: .hex(0x211D18, 0.06), dark: .hex(0xFFFFFF, 0.07))
+    /// With your theme's color across the app (AppThemeStore.wash) the page and its raised panels
+    /// take that color, and text, fields and chips the tones in `Washed`. The `base` values are
+    /// the app's own.
+    static var bg: Color { AppThemeStore.shared.wash?.bg ?? baseBg }
+    static let baseBg = Color(UI.bg)
+    /// Glass panel fill (translucent, sits over the glow), or what the cards of the page on screen
+    /// are filled with (Customize your page > Theme > Cards).
+    static var surface: Color { AppThemeStore.shared.shownCard ?? baseSurface }
+    static let baseSurface = dynamic(light: .hex(0xFFFDF9, 0.72), dark: .hex(0xFFFFFF, 0.05))
+    static var surfaceRaised: Color { AppThemeStore.shared.wash?.raised ?? baseSurfaceRaised }
+    static let baseSurfaceRaised = dynamic(light: .hex(0xFFFDF9), dark: .hex(0x1B1816))
+    static var surfaceSunken: Color { AppThemeStore.shared.onWash ? Washed.surfaceSunken : baseSurfaceSunken }
+    static let baseSurfaceSunken = dynamic(light: .hex(0x211D18, 0.06), dark: .hex(0xFFFFFF, 0.07))
     // The `highContrast` values are used with Increase Contrast on (Settings > Accessibility >
     // Display & Text Size): firmer hairlines and darker secondary text. The website does the
     // same for `prefers-contrast: more` in globals.css; keep the two in step.
@@ -17,11 +25,31 @@ enum Theme {
     static let lineStrong = dynamic(light: .hex(0x211D18, 0.20), dark: .hex(0xFFFFFF, 0.20), highContrastLight: .hex(0x211D18, 0.70), highContrastDark: .hex(0xFFFFFF, 0.56))
     /// The edge of a text field. 3:1 against the page, a card and the field's own fill in both
     /// themes, so the box can be found by its outline (WCAG 1.4.11). `--field-edge` on the website.
-    static let fieldEdge = dynamic(light: .hex(0x211D18, 0.52), dark: .hex(0xFFFFFF, 0.34), highContrastLight: .hex(0x211D18, 0.70), highContrastDark: .hex(0xFFFFFF, 0.56))
+    static var fieldEdge: Color { AppThemeStore.shared.onWash ? Washed.fieldEdge : baseFieldEdge }
+    static let baseFieldEdge = dynamic(light: .hex(0x211D18, 0.52), dark: .hex(0xFFFFFF, 0.34), highContrastLight: .hex(0x211D18, 0.70), highContrastDark: .hex(0xFFFFFF, 0.56))
     static let ink = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
-    static let inkMuted = Color(UI.inkMuted)
+    static var inkMuted: Color { AppThemeStore.shared.onWash ? Washed.inkMuted : baseInkMuted }
+    static let baseInkMuted = Color(UI.inkMuted)
     /// Kept at 4.5:1 or better against the page in both themes: it carries dates and help text.
-    static let inkFaint = Color(UI.inkFaint)
+    static var inkFaint: Color { AppThemeStore.shared.onWash ? Washed.inkFaint : baseInkFaint }
+    static let baseInkFaint = Color(UI.inkFaint)
+    /// Stands in for `.secondary` on forms and empty screens: the system's gray, or with your
+    /// theme's color behind it the muted tone, which reads there (ThemedForm.swift).
+    static var secondaryText: Color {
+        let store = AppThemeStore.shared
+        guard store.fillsForms else { return .secondary }
+        return store.washesApp ? Washed.inkMuted : baseInkMuted
+    }
+    /// A text field's hint on your theme's color or a friend's; nil keeps the system's own.
+    static var hintText: Color? {
+        let store = AppThemeStore.shared
+        return store.fillsForms || store.onWash ? inkFaint : nil
+    }
+    /// The same for the system's search box, which UIKit draws (searchHint, in ThemedForm.swift).
+    static var searchHint: UIColor? {
+        let store = AppThemeStore.shared
+        return store.fillsForms || store.onWash ? Washed.searchHint : nil
+    }
     /// Primary actions: cream pills with dark text at night, ink pills on paper.
     /// With your theme across the app (AppThemeStore) the pills, the accent and its soft tint
     /// take your theme's color instead; the `base` values are the app's own look.
@@ -35,8 +63,33 @@ enum Theme {
     static let baseAccent = Color(UI.accent)
     static let baseAccentInk = dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
     static let baseAccentSoft = dynamic(light: .hex(0xF6E4D9), dark: .hex(0xF0B768, 0.14))
-    static let success = Color(UI.success)
-    static let danger = dynamic(light: .hex(0xB42318), dark: .hex(0xF28B7D))
+    static var success: Color { AppThemeStore.shared.onWash ? Washed.success : baseSuccess }
+    static var successSoft: Color { AppThemeStore.shared.onWash ? Washed.successSoft : baseSuccess.opacity(0.14) }
+    static var danger: Color { AppThemeStore.shared.onWash ? Washed.danger : baseDanger }
+    /// Red buttons on your theme's color or a friend's (DestructiveButton); nil keeps the system's red.
+    static var dangerText: Color? {
+        let store = AppThemeStore.shared
+        return store.fillsForms || store.onWash ? danger : nil
+    }
+    /// Words on a fill of `danger`, which is pale at night on a theme's color.
+    static var dangerInk: Color { AppThemeStore.shared.onWash ? Washed.dangerInk : .white }
+    static let baseSuccess = Color(UI.success)
+    static let baseDanger = dynamic(light: .hex(0xB42318), dark: .hex(0xF28B7D))
+
+    /// On a page filled with a theme's color: the --washed-* tokens in globals.css (contrast.test.ts
+    /// keeps the two in step, app-theme.test.ts checks they read on every backdrop).
+    enum Washed {
+        static let surfaceSunken = dynamic(light: .hex(0x211D18, 0.06), dark: .hex(0x000000, 0.18))
+        static let fieldEdge = dynamic(light: .hex(0x211D18, 0.70), dark: .hex(0xFFFFFF, 0.56))
+        static let inkMuted = dynamic(light: .hex(0x453D35), dark: .hex(0xF4EFE4, 0.84))
+        static let inkFaint = dynamic(light: .hex(0x514940), dark: .hex(0xF4EFE4, 0.76))
+        /// `inkFaint` for UIKit: a SwiftUI Color made into a UIColor loses its Night and Paper.
+        static let searchHint = dynamicColor(light: .hex(0x514940), dark: .hex(0xF4EFE4, 0.76))
+        static let success = dynamic(light: .hex(0x205336), dark: .hex(0x99DAB3))
+        static let successSoft = dynamic(light: .hex(0x205336, 0.10), dark: .hex(0x263E30, 0.5))
+        static let danger = dynamic(light: .hex(0x901C13), dark: .hex(0xF8C1B9))
+        static let dangerInk = dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
+    }
 
     /// Ambient glow colours behind every screen.
     static let glow = [
@@ -141,6 +194,25 @@ extension UIColor {
 
 // MARK: - Surfaces
 
+/// What a glass card is filled with: frosted glass, or on a page filled with a theme's color a
+/// clear pane that lets the color through (the frosting is gray, which hid it). Cards with a
+/// look of their own are that solid color, with no frosting.
+struct GlassFill<S: Shape>: View {
+    let shape: S
+    @Environment(\.pageTheme) private var pageTheme
+
+    var body: some View {
+        let store = AppThemeStore.shared
+        if let card = pageTheme.map(\.card) ?? store.card {
+            shape.fill(card)
+        } else if pageTheme.map({ $0.wash != nil }) ?? (store.wash != nil) {
+            shape.fill(Theme.baseSurface)
+        } else {
+            shape.fill(.ultraThinMaterial).overlay(shape.fill(Theme.baseSurface))
+        }
+    }
+}
+
 /// A frosted glass panel, the basic container of the Sleek Night look.
 struct GlassPanel: ViewModifier {
     var cornerRadius: CGFloat = 24
@@ -149,11 +221,7 @@ struct GlassPanel: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(Theme.surface))
-            }
+            .background { GlassFill(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)) }
             .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).stroke(Theme.line, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
@@ -174,15 +242,15 @@ struct AmbientBackground: View {
     var shelf: [UIImage] = []
     /// A friend's "Book cover" page shows their cover's glow even when your theme reaches the app.
     var ignoresAppTheme = false
-    /// Settings → Appearance: "cover", "calm" (no colour blobs) or "plain", and a 0–150 strength.
+    /// Customize your page > Theme > Cover glow: "cover", "calm" (no colour blobs) or "plain", and a 0–150 strength.
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
 
     var body: some View {
         // Your theme across the app: its color behind every screen in place of the app's own
         // glow. A screen's cover still glows from the top, and the color rises to meet it.
-        if !ignoresAppTheme, let wash = AppThemeStore.shared.washGradient {
-            ThemeWashView(gradient: wash, cover: cover, shelf: shelf)
+        if !ignoresAppTheme, let wash = AppThemeStore.shared.wash {
+            ThemeWashView(wash: wash, cover: cover, shelf: shelf)
         } else {
             glow
         }
@@ -191,7 +259,7 @@ struct AmbientBackground: View {
     private var glow: some View {
         let scale = style == "plain" ? 0 : Double(intensity) / 100
         return ZStack {
-            Theme.bg
+            Theme.baseBg
             GeometryReader { geo in
                 let w = geo.size.width
                 ZStack {
@@ -217,7 +285,7 @@ struct ShelfGlow: View {
     let covers: [UIImage]
     /// The screen's size.
     let size: CGSize
-    /// Settings → Appearance strength, 0–1.5.
+    /// Glow strength, 0–1.5.
     let scale: Double
     @Environment(\.colorScheme) private var scheme
 
@@ -261,15 +329,17 @@ struct CoverGlow: View {
     let cover: UIImage
     /// The screen's size.
     let size: CGSize
-    /// Settings → Appearance strength, 0–1.5.
+    /// Glow strength, 0–1.5.
     let scale: Double
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
 
     /// "Calm" washes the cover in softer than "Cover glow" (--calm-cover in globals.css).
     static let calmCover = 0.4
+    /// How strong "Calm" is here: more over a theme's color (ThemeWashView), which hides 0.4.
+    var calm = Self.calmCover
 
     var body: some View {
-        let strength = style == "calm" ? scale * Self.calmCover : scale
+        let strength = style == "calm" ? scale * calm : scale
         return Image(uiImage: cover)
             .resizable()
             .scaledToFill()

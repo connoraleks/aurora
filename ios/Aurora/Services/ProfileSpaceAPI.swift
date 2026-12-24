@@ -85,6 +85,11 @@ extension AuroraAPI {
         try await client.from("guestbook_entries").delete().eq("id", value: id.uuidString).execute()
     }
 
+    /// Your cards' look, read apart so a page keeps its theme until that migration is live.
+    private static let cardColumns = ", card_style, card_color"
+    /// Postgres: that column doesn't exist.
+    private static let undefinedColumn = "42703"
+
     /// Your page's settings for the editor.
     func myPageSettings() async throws -> MyPageSettings {
         let me = try await currentUserId()
@@ -97,6 +102,9 @@ extension AuroraAPI {
             let heading_font: String
             let accent_color: String?
             let backdrop_color: String?
+            // Your cards' look; absent before that migration is live.
+            let card_style: String?
+            let card_color: String?
             let app_wide: Bool?
             let theme_note: String?
             let theme_book: SpaceBook?
@@ -127,18 +135,29 @@ extension AuroraAPI {
         async let plate = bookplate(userId: me)
         // Throws before the shelf look migration is live: the editor then leaves that section out.
         async let shelfLook = myShelfLookSettings(userId: me)
+        // Night or Paper and the cover glow. No row yet: what this device shows.
+        async let account = accountSettings()
         // Before the showcase migration is live those columns don't exist: read the page as before.
         var showcaseReady = true
+        // The same for the cards migration, which came after it.
+        var cardsReady = true
         let page: PageRow?
         do {
-            page = try await pages(columns + showcase).first
+            do {
+                page = try await pages(columns + showcase + Self.cardColumns).first
+            } catch let error as PostgrestError where error.code == Self.undefinedColumn {
+                cardsReady = false
+                page = try await pages(columns + showcase).first
+            }
         } catch {
+            cardsReady = false
             showcaseReady = false
             page = try await pages(columns).first
         }
         let top = try await tops
         var settings = MyPageSettings()
         settings.showcaseReady = showcaseReady
+        settings.cardsReady = cardsReady
         if let page {
             settings.statusText = page.status_text ?? ""
             settings.statusSetAt = page.status_set_at
@@ -148,7 +167,9 @@ extension AuroraAPI {
                 rawAccent: page.accent,
                 rawFont: page.heading_font,
                 accentColor: page.accent_color,
-                backdropColor: page.backdrop_color
+                backdropColor: page.backdrop_color,
+                rawCards: page.card_style,
+                cardColor: page.card_color
             )
             settings.appWide = page.app_wide ?? true
             settings.themeBook = page.theme_book
@@ -174,6 +195,8 @@ extension AuroraAPI {
             settings.keepsakesEarned = found.earned
             settings.shelfLookReady = true
         }
+        // When it can't be read the editor leaves these out, so a save never resets them.
+        do { settings.look = try await account?.look ?? AppearancePrefs.deviceLook } catch { settings.look = nil }
         settings.topBooks = top.compactMap(\.book)
         return settings
     }
@@ -255,22 +278,32 @@ extension AuroraAPI {
             let heading_font: String
             let accent_color: String?
             let backdrop_color: String?
+            let card_style: String?
+            let card_color: String?
             let app_wide: Bool?
         }
-        let rows: [Row] = try await client
-            .from("profile_pages")
-            .select("backdrop, accent, heading_font, accent_color, backdrop_color, app_wide")
-            .eq("user_id", value: me.uuidString)
-            .limit(1)
-            .execute()
-            .value
+        let columns = "backdrop, accent, heading_font, accent_color, backdrop_color, app_wide"
+        let page = { [client] (select: String) in
+            client.from("profile_pages").select(select).eq("user_id", value: me.uuidString).limit(1)
+        }
+        let rows: [Row]
+        do {
+            rows = try await page(columns + Self.cardColumns).execute().value
+        } catch let error as PostgrestError where error.code == Self.undefinedColumn {
+            rows = try await page(columns).execute().value
+        }
         guard let row = rows.first else { return nil }
-        let theme = PageTheme(rawBackdrop: row.backdrop, rawAccent: row.accent, rawFont: row.heading_font, accentColor: row.accent_color, backdropColor: row.backdrop_color)
+        let theme = PageTheme(
+            rawBackdrop: row.backdrop, rawAccent: row.accent, rawFont: row.heading_font,
+            accentColor: row.accent_color, backdropColor: row.backdrop_color,
+            rawCards: row.card_style, cardColor: row.card_color
+        )
         return (theme, row.app_wide ?? true)
     }
 
-    /// Saves everything on Customize your page at once.
-    func saveMyPage(_ s: MyPageSettings) async throws {
+    /// Saves everything on Customize your page at once. `look` (Night or Paper and the cover glow)
+    /// only when it changed, so this phone never overwrites a change made on the website.
+    func saveMyPage(_ s: MyPageSettings, look: AppLook? = nil) async throws {
         let me = try await currentUserId()
         struct Row: Encodable {
             let user_id: UUID
@@ -284,8 +317,15 @@ extension AuroraAPI {
             let app_wide: Bool
             let theme_book_id: UUID?
             let theme_note: String?
+            /// Your cards' look: left out of the request before that migration is live.
+            var cards: Cards?
             /// Showcases and favorites: left out of the request before that migration is live.
             var showcase: Showcase?
+
+            struct Cards {
+                let card_style: String
+                let card_color: String?
+            }
 
             struct Showcase {
                 let panel_order: [String]
@@ -299,6 +339,7 @@ extension AuroraAPI {
 
             enum CodingKeys: String, CodingKey {
                 case user_id, status_text, status_pinned, backdrop, accent, heading_font, accent_color, backdrop_color, app_wide, theme_book_id, theme_note
+                case card_style, card_color
                 case panel_order, panels_hidden, favorite_authors, favorite_series, prompts, featured_review_id, featured_collection_id
             }
 
@@ -316,6 +357,10 @@ extension AuroraAPI {
                 try c.encode(app_wide, forKey: .app_wide)
                 try c.encode(theme_book_id, forKey: .theme_book_id)
                 try c.encode(theme_note, forKey: .theme_note)
+                if let cards {
+                    try c.encode(cards.card_style, forKey: .card_style)
+                    try c.encode(cards.card_color, forKey: .card_color)
+                }
                 guard let showcase else { return }
                 try c.encode(showcase.panel_order, forKey: .panel_order)
                 try c.encode(showcase.panels_hidden, forKey: .panels_hidden)
@@ -345,6 +390,9 @@ extension AuroraAPI {
             app_wide: s.appWide,
             theme_book_id: s.themeBook?.id,
             theme_note: s.themeBook == nil || note.isEmpty ? nil : note,
+            cards: s.cardsReady
+                ? Row.Cards(card_style: s.theme.cards.rawValue, card_color: s.theme.cards == .custom ? s.theme.cardColor : nil)
+                : nil,
             showcase: s.showcaseReady
                 ? Row.Showcase(
                     panel_order: panels.order,
@@ -366,5 +414,6 @@ extension AuroraAPI {
         if s.bookplateReady { try await setBookplate(s.bookplate) }
         // Your shelf style and keepsakes live with your other bookcase settings.
         if s.shelfLookReady { try await saveShelfLook(s.shelfLook, earned: s.keepsakesEarned) }
+        if let look { try await saveAppLook(look) }
     }
 }

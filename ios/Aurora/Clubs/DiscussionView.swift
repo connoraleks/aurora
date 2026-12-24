@@ -46,7 +46,7 @@ struct DiscussionView: View {
                     // Centred when flat; in one pane when the Duo is half open like a book.
                     .readableColumn(720)
             } else if loaded {
-                ContentUnavailableView("Discussion not found", systemImage: "bubble.left.and.bubble.right", description: Text("The book may have been removed from the club."))
+                ContentUnavailableView("Discussion not found", systemImage: "bubble.left.and.bubble.right", description: Text("The book may have been removed from the club.").foregroundStyle(Theme.secondaryText))
                     .padding(.top, 60)
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)

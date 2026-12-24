@@ -67,6 +67,7 @@ struct ReaderView: View {
 
     var body: some View {
         screenBody
+            .keepsReaderLook()
             .usageScreen("Reader")
             .onAppear {
                 UsageStats.readerOpened(.book)
