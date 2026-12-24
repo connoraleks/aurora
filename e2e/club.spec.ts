@@ -36,6 +36,8 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await robin.goto(`${club}/vote`);
   await robin.getByLabel("Round name").fill("Spring pick");
   await robin.getByRole("button", { name: "Open nominations" }).click();
+  // Leaving before the page answers can cancel the save.
+  await expect(robin.getByRole("link", { name: "Nominate a book" })).toBeVisible();
   for (const [page, title] of [[robin, "The Lantern Keeper"], [sage, "The Salt Road"]] as const) {
     await page.goto(`${club}/vote`);
     await page.getByRole("link", { name: "Nominate a book" }).click();
@@ -44,6 +46,7 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
     await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
   }
   await robin.getByRole("button", { name: "Open voting" }).click();
+  await expect(robin.getByRole("button", { name: "Cast my vote" })).toBeVisible();
 
   // Both put The Salt Road first, by leaving the other one out.
   for (const page of [robin, sage]) {

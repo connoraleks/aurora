@@ -23,6 +23,14 @@ async function openBrowser(browser: Browser, problems: string[]): Promise<Page> 
   // What's new pops up when a release goes live, which can be in the middle of a test.
   await context.addInitScript(() => localStorage.setItem("whatsNew.seen", "9999"));
   const page = await context.newPage();
+  // A new stamp ("Beginnings" comes with a first book) covers the page a moment after what earned
+  // it. Readers have to press its button before anything else, so the tests do too. With several
+  // waiting the card stays up and the button says Next.
+  await page.addLocatorHandler(
+    page.locator('[role="dialog"][aria-labelledby="unlock-title"]'),
+    (card) => card.getByRole("button", { name: /^(Nice|Next)$/ }).click(),
+    { noWaitAfter: true },
+  );
   const report = (text: string) => {
     const path = new URL(page.url()).pathname;
     if (!KNOWN.some((known) => known.page.test(path) && known.says.test(text))) problems.push(`${path}: ${text}`);

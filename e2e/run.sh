@@ -9,6 +9,8 @@ cd "$(dirname "$0")/.."
 
 # Only the parts the website talks to: database, API, sign-in, storage and the mail catcher.
 npx supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,postgres-meta,supavisor,realtime >/dev/null
+# A database kept from an earlier run doesn't have the migrations added since.
+npx supabase migration up >/dev/null
 # These are the same on every machine and open nothing but this local copy.
 eval "$(npx supabase status --output env 2>/dev/null | grep -E '^(API_URL|PUBLISHABLE_KEY|SECRET_KEY|MAILPIT_URL)=')"
 export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY"
