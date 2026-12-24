@@ -19,7 +19,7 @@ struct ReaderSettingsSheet: View {
                 Section {
                     Picker("Layout", selection: $model.preferences.layoutMode) {
                         Text("Publisher").tag(LayoutMode.publisher)
-                        Text("Aurora").tag(LayoutMode.aurora)
+                        Text("Custom").tag(LayoutMode.aurora)
                     }
                     .pickerStyle(.segmented)
                 } header: {

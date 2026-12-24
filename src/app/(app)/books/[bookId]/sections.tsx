@@ -406,13 +406,13 @@ function LogRow({ event, previous, bookId }: { event: ProgressEventRow; previous
         </span>
         {event.note && <p className="text-sm text-ink-muted">{event.note}</p>}
       </div>
-      {/* Undo asks first (the entry's pages, time and note go for good); the question takes the line below. */}
+      {/* Delete asks first (the entry's pages, time and note go for good); the question takes the line below. */}
       <span className="flex shrink-0 flex-wrap items-center gap-1 text-xs text-ink-faint has-[[role=alertdialog]]:basis-full">
         <time dateTime={event.created_at}>{dateFmt.format(new Date(event.created_at))}</time>
         <AskFirstButton
-          label="Undo"
+          label="Delete"
           edge="end"
-          ariaLabel="Undo: delete this entry"
+          ariaLabel="Delete this entry"
           question="Delete this entry?"
           detail="It comes off your reading log, with its note."
           confirmLabel="Delete"

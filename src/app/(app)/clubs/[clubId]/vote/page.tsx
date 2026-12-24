@@ -54,7 +54,7 @@ function Results({ detail }: { detail: RoundDetail }) {
       })}
       {detail.results[0] && (
         <p className="text-xs text-ink-faint">
-          {detail.results[0].ballots} {detail.results[0].ballots === 1 ? "ballot" : "ballots"}. Ranked-choice (Borda): with N books, a
+          {detail.results[0].ballots} {detail.results[0].ballots === 1 ? "ballot" : "ballots"}. Ranked choice: with N books, a
           1st place is worth N points, 2nd N−1, and so on.
         </p>
       )}

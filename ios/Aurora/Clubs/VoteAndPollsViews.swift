@@ -267,7 +267,7 @@ private struct RoundResults: View {
                 }
             }
             if let first = results.first {
-                Text("\(first.ballots) \(first.ballots == 1 ? "ballot" : "ballots"). Ranked choice (Borda): with N books, a 1st place is worth N points, 2nd N−1, and so on.")
+                Text("\(first.ballots) \(first.ballots == 1 ? "ballot" : "ballots"). Ranked choice: with N books, a 1st place is worth N points, 2nd N−1, and so on.")
                     .font(.caption2).foregroundStyle(Theme.inkFaint)
             }
         }
@@ -553,7 +553,7 @@ struct ClubReportsView: View {
                         HStack {
                             TagBadge(text: ReportReason(rawValue: r.reason)?.label ?? r.reason, accent: r.status == "open")
                             Spacer()
-                            Text(r.status == "open" ? "Open" : r.status == "actioned" ? "Actioned" : "Dismissed")
+                            Text(r.status == "open" ? "Open" : r.status == "actioned" ? "Handled" : "Dismissed")
                                 .font(.caption).foregroundStyle(Theme.inkFaint)
                         }
                         Text("\(r.reporter?.displayName ?? "Someone") reported a \(r.subjectType) · \(Timestamp.short(r.createdAt))")

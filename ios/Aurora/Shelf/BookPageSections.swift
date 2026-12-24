@@ -1160,10 +1160,11 @@ struct BookReadingLogRow: View {
             }
             Spacer(minLength: 0)
             Text(Timestamp.short(event.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
-            Button("Undo") { undoing = event }
+            // "Delete", as its question and its confirm button say (it used to say "Undo").
+            Button("Delete") { undoing = event }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.accent)
-                .accessibilityLabel("Undo: delete this entry")
+                .accessibilityLabel("Delete this entry")
         }
         .padding(.vertical, 9)
     }
