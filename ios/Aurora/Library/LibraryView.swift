@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Opens the list of EPUBs, comics and audiobooks on this phone.
-struct PhoneBooksRoute: Hashable {}
+struct PhoneBooksRoute: Hashable, Codable {}
 
 /// The files imported on this phone, pushed from the Library tab. Importing lives on the
 /// Library tab itself (its + menu, and files shared to the app).

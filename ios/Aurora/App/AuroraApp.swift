@@ -84,27 +84,65 @@ struct AppServices {
     }
 }
 
+/// What shows while the app finds out who is signed in: the launch screen's own color
+/// (`LaunchBackground`, named by `UILaunchScreen` in Info.plist; iOS draws that before any of
+/// our code runs, so it can't follow Night or Paper). Holding the same color here makes
+/// opening the app one fade into the first real screen, whatever its theme. The spinner only
+/// joins after most of a second, for the rare slow start; on a normal one it never shows.
+struct LaunchHold: View {
+    /// Right after signing in the reader is already looking at the app, so it waits on the
+    /// app's own background: the launch color there was a flash of near-black in Paper.
+    var afterSignIn = false
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var slow = false
+
+    var body: some View {
+        ZStack {
+            (afterSignIn ? Theme.bg : Color("LaunchBackground")).ignoresSafeArea()
+            // The launch color is dark in both appearances, so its spinner is always the light one.
+            ProgressView().environment(\.colorScheme, afterSignIn ? colorScheme : .dark).opacity(slow ? 1 : 0)
+        }
+        .task {
+            try? await Task.sleep(for: .milliseconds(700))
+            withAnimation(.easeIn(duration: 0.2)) { slow = true }
+        }
+    }
+}
+
 struct RootView: View {
     @Environment(AuthModel.self) private var auth
     @Environment(DeepLinks.self) private var links
     let api: AuroraAPI
     @State private var incomingFile: URL?
+    /// The sign-in screen has been up since the app opened, so the launch is long over.
+    @State private var showedSignIn = false
+
+    /// Which of the three screens is up, for the fade between them.
+    private var phase: Int {
+        switch auth.state {
+        case .loading: 0
+        case .signedOut: 1
+        case .signedIn: 2
+        }
+    }
 
     var body: some View {
         Group {
             switch auth.state {
             case .loading:
-                ZStack {
-                    Theme.bg.ignoresSafeArea()
-                    ProgressView()
-                }
+                LaunchHold().transition(.opacity)
             case .signedOut:
                 SignInView(api: api)
+                    .onAppear { showedSignIn = true }
+                    .transition(.opacity)
             case .signedIn(let userId, _):
-                SignedInRoot(api: api, userId: userId, incomingFile: $incomingFile)
+                SignedInRoot(api: api, userId: userId, afterSignIn: showedSignIn, incomingFile: $incomingFile)
                     .id(userId)
+                    .transition(.opacity)
             }
         }
+        // The app fades in over its own background instead of cutting from a spinner.
+        .animation(.easeOut(duration: 0.25), value: phase)
         .task { await auth.observe() }
         .sheet(isPresented: Binding(get: { auth.offersPasswordSetup }, set: { auth.offersPasswordSetup = $0 })) {
             SetPasswordView(isOffer: true)
@@ -132,8 +170,11 @@ struct RootView: View {
 private struct SignedInRoot: View {
     let api: AuroraAPI
     let userId: UUID
+    let afterSignIn: Bool
     @Binding var incomingFile: URL?
     @State private var needsWelcome: Bool?
+    /// The first real screen has drawn, so the hold over it can fade away.
+    @State private var drawn = false
     @Environment(\.scenePhase) private var scenePhase
 
     private var doneKey: String { "onboarded.\(userId.uuidString)" }
@@ -142,18 +183,27 @@ private struct SignedInRoot: View {
         Group {
             switch needsWelcome {
             case false?:
-                MainTabView(api: api, incomingFile: $incomingFile)
+                MainTabView(api: api, incomingFile: $incomingFile).transition(.opacity)
             case true?:
                 WelcomeView(api: api) {
                     UserDefaults.standard.set(true, forKey: doneKey)
                     needsWelcome = false
                 }
+                .transition(.opacity)
             case nil:
-                ZStack {
-                    Theme.bg.ignoresSafeArea()
-                    ProgressView()
-                }
+                Color.clear
             }
+        }
+        .animation(.easeOut(duration: 0.25), value: needsWelcome)
+        // The hold lies over the first screen and fades once that has drawn. Fading the
+        // tabs in instead ran the whole fade before they had anything to show, so they popped in.
+        .overlay {
+            if !drawn { LaunchHold(afterSignIn: afterSignIn).allowsHitTesting(false).transition(.opacity) }
+        }
+        .task(id: needsWelcome) {
+            guard needsWelcome != nil, !drawn else { return }
+            try? await Task.sleep(for: .milliseconds(50))
+            withAnimation(.easeOut(duration: 0.25)) { drawn = true }
         }
         // Highlights, notes, bookmarks and saved words follow this reader's account: in step on
         // sign-in, whenever the app comes forward, and before it goes away.

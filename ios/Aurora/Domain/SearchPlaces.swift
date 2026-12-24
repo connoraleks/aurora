@@ -2,7 +2,7 @@ import Foundation
 
 /// Places in the app that Search can take you to, under "Go to" (SEARCH_PLACES in
 /// src/domain/search.ts has the shared ones, with the same titles and keywords).
-enum SearchPlace: String, CaseIterable, Identifiable, Hashable {
+enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
     // Shared with the website.
     case importBooks, settings, theme, discover, notifications, whatsNew, startClub, stats, readingGoal, clubGoal
     // Only on iPhone and iPad.

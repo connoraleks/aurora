@@ -4,7 +4,7 @@ import SwiftUI
 // lead to it (Social's Friends half, Home on Mondays). Mirrors src/components/league.tsx.
 
 /// Navigation value for the league screen, so any stack can push it.
-struct LeagueRoute: Hashable {
+struct LeagueRoute: Hashable, Codable {
     var lastWeek = false
 }
 
