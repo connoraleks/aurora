@@ -90,14 +90,15 @@ enum Showcase {
     /// `-showcaseAppTheme <preset id | custom>`: your theme across the app, for screenshots
     /// (custom = a teal backdrop and a gold accent in the rounded font).
     static func applyAppTheme() {
-        let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: "-showcaseAppTheme"), i + 1 < args.count else { return }
-        let name = args[i + 1]
+        if let appTheme { AppThemeStore.shared.update(theme: appTheme, appWide: true) }
+    }
+
+    static var appTheme: PageTheme? {
+        guard let name = argument("-showcaseAppTheme") else { return nil }
         if name == "custom" {
-            AppThemeStore.shared.update(theme: PageTheme(backdrop: .custom, accent: .custom, font: .rounded, accentColor: "#e8b86b", backdropColor: "#4f787c"), appWide: true)
-        } else if let p = AppTheme.presets.first(where: { $0.id == name }) {
-            AppThemeStore.shared.update(theme: PageTheme(backdrop: p.backdrop, accent: p.accent, font: p.font), appWide: true)
+            return PageTheme(backdrop: .custom, accent: .custom, font: .rounded, accentColor: "#e8b86b", backdropColor: "#4f787c")
         }
+        return AppTheme.presets.first { $0.id == name }.map { PageTheme(backdrop: $0.backdrop, accent: $0.accent, font: $0.font) }
     }
 
     static func applyReaderOptions() {

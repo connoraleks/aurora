@@ -47,6 +47,9 @@ enum ShowcaseDriver {
         switch name {
         case "home":
             return [.wait(2), .scroll(1100, 3.2), .wait(1.2), .scroll(-1100, 2), .wait(1.5)]
+        // Settings, from the You tab (`showcase-you`).
+        case "settings":
+            return [.wait(2), .tap("Settings"), .wait(2)]
         case "log":
             return [.wait(2.2), .tap("Log"), .wait(1.3), .tap("Page"), .wait(0.8),
                     .tap("Add 10 pages"), .wait(0.7), .tap("Add 10 pages"), .wait(1), .tap("Save"), .wait(3)]
@@ -158,6 +161,9 @@ enum ShowcaseDriver {
             return [.wait(5), .mark("open log"), .tapFirst(["Log progress", "Log"]), .waitFor("Save", 5), .wait(1),
                     .tapFirst(["Page", "Pages"]), .wait(0.6), .tap("Add 10 pages"), .wait(0.6),
                     .mark("tap Save"), .tap("Save"), .waitSheetClosing(15), .wait(5), .mark("done")]
+        case "perf-home":
+            // Home, down and back three times, counting late frames (its backdrop glows with covers).
+            return [.wait(5), .mark("scroll")] + (0 ..< 3).flatMap { _ in [Step.scrollTimed(1600, 1.5), .wait(0.3), .scrollTimed(-1600, 1.5), .wait(0.3)] } + [.mark("done")]
         case "perf-library":
             // In the Library (use -showcaseBooks 250): scroll down and back, counting late frames.
             return [.wait(5), .mark("scroll"), .scrollTimed(6000, 3), .wait(0.5), .scrollTimed(-6000, 3), .wait(1), .mark("done")]
