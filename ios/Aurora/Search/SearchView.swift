@@ -253,7 +253,7 @@ struct SearchView: View {
                                     }
                                     .frame(width: 84, alignment: .leading)
                                 }
-                                .buttonStyle(.plain)
+                                .zoomsFromCover(of: item.book.id)
                                 .bookMenu(bookId: item.book.id, title: item.book.title, author: item.book.authors.first,
                                           coverURL: item.book.coverUrl.flatMap(URL.init(string:)))
                                 .accessibilityElement(children: .combine)

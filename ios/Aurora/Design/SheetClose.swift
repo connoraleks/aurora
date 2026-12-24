@@ -167,6 +167,9 @@ private struct SheetCloseColumn: ViewModifier {
             .keepsTypedText(unsaved, asking: $askingToDiscard, question: question, discard: closeNow)
             // The space a tab's pages keep for the audiobook bar (`miniPlayer`): no bar in a sheet.
             .contentMargins(.bottom, nil, for: .scrollContent)
+            // Nor the tab's cover zoom (CoverZoom.swift): a page that grows from a cover is put
+            // away with a swipe down, and in a sheet that swipe closes the sheet.
+            .environment(\.coverZoom, nil)
             .environment(\.sheetClose, SheetCloseConfiguration(title: title, look: look, disabled: disabled, action: close, inColumn: showsColumn))
             .onGeometryChange(for: [CGFloat].self) { proxy in
                 let i = proxy.safeAreaInsets

@@ -144,7 +144,7 @@ struct FriendStatusRowView: View {
                 NavigationLink(value: BookRoute(bookId: book.id)) {
                     BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 30)
                 }
-                .buttonStyle(.plain)
+                .zoomsFromCover(of: book.id)
                 .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverURL)
                 .accessibilityLabel(book.title)
             }

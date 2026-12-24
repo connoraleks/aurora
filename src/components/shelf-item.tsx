@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Stars } from "@/components/star-rating";
-import { BookCover } from "@/components/ui/book-cover";
+import { MorphCover } from "@/components/cover-morph";
 import { ProgressBar } from "@/components/ui/progress";
 import { describeProgress } from "@/domain/progress";
 import { describeFinish, type FinishEstimate } from "@/domain/stats";
@@ -24,7 +24,7 @@ export function ShelfItem({
   const { book } = entry;
   return (
     <Link href={`/books/${book.id}`} className="group flex gap-4 rounded-md py-3">
-      <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-12" />
+      <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-12" />
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="truncate font-medium group-hover:text-accent">{book.title}</span>
         <span className="truncate text-sm text-ink-muted">{book.authors.join(", ")}</span>

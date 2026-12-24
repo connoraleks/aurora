@@ -168,7 +168,7 @@ struct RecommendationRowView: View {
                 NavigationLink(value: BookRoute(bookId: book.id)) {
                     BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 48)
                 }
-                .buttonStyle(.plain)
+                .zoomsFromCover(of: book.id)
                 .accessibilityLabel(book.title)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
@@ -852,7 +852,7 @@ struct BuddyReadView: View {
 
     private func header(_ read: BuddyRead) -> some View {
         HStack(spacing: 16) {
-            BookPageLink(bookId: read.book.id) {
+            BookPageLink(bookId: read.book.id, fromCover: true) {
                 BookCoverView(title: read.book.title, author: read.book.authors.first, url: read.book.coverUrl.flatMap(URL.init(string:)), width: 76)
             }
             // The title beside it says the book and opens the same page.

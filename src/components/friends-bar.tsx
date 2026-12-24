@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PresenceAvatar } from "@/components/reading-now";
 import { BookCover } from "@/components/ui/book-cover";
+import { MorphCover } from "@/components/cover-morph";
 import { chipCaption, statusLine, statusOf, type FriendStatus } from "@/domain/friend-status";
 import { cn } from "@/lib/cn";
 import type { BookRow, PersonSummary } from "@/lib/data";
@@ -100,7 +101,7 @@ export function FriendStatusRow({ person, status, children }: { person: PersonSu
       {book && (
         <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
           <Link href={`/books/${book.id}`} className="block" aria-label={book.title}>
-            <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-8" />
+            <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-8" />
           </Link>
         </BookMenu>
       )}

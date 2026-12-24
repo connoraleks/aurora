@@ -269,7 +269,7 @@ struct FeaturedReviewView: View {
                     BookCoverView(title: review.book.title, author: review.book.authors.first,
                                   url: review.book.coverUrl.flatMap(URL.init(string:)), width: 64)
                 }
-                .buttonStyle(.plain)
+                .zoomsFromCover(of: review.book.id)
                 .bookMenu(bookId: review.book.id, title: review.book.title, author: review.book.authors.first,
                           coverURL: review.book.coverUrl.flatMap(URL.init(string:)))
                 .accessibilityLabel(review.book.title)
@@ -362,7 +362,7 @@ struct FeaturedShelfView: View {
                         NavigationLink(value: BookRoute(bookId: book.id)) {
                             BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)))
                         }
-                        .buttonStyle(.plain)
+                        .zoomsFromCover(of: book.id)
                         .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverUrl.flatMap(URL.init(string:)))
                         .accessibilityLabel(book.title)
                     }

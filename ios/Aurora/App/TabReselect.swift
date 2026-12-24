@@ -20,9 +20,10 @@ import UIKit
 
 extension View {
     /// The section's stack for its tab: tapped again, pages opened on it go back to the first
-    /// screen. The first screen's scrolling content says `.toTopOnTabTap()`.
+    /// screen. The first screen's scrolling content says `.toTopOnTabTap()`. A book's page
+    /// opened on it grows from the cover that was tapped (CoverZoom.swift).
     func popsToRoot(on tab: MainTabView.Tab, path: Binding<NavigationPath>) -> some View {
-        modifier(PopToRoot(tab: tab, path: path))
+        modifier(PopToRoot(tab: tab, path: path)).coverZoomScope()
     }
 
     /// On what scrolls inside a tab's first screen: a tap on the tab that's showing scrolls it

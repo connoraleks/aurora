@@ -1167,3 +1167,34 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 .spine-stack { display: flex; align-items: flex-end; gap: 1px; border-radius: 3px; }
 .spine-stack:hover > .spine { transform: translateY(-4px); }
 .spine-stack > .spine { transition: transform 200ms; }
+
+/*
+ * A tapped cover grows into its book's page (src/components/cover-morph.tsx). The cover
+ * glides and grows as one solid picture: the browser's own cross-fade would ghost the same
+ * art over itself. The newer picture sits on top, and where it hasn't loaded yet the tapped
+ * one shows through.
+ */
+::view-transition-group(.cover-morph) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(.cover-morph),
+::view-transition-new(.cover-morph) {
+  animation: none;
+  mix-blend-mode: normal;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* The page stays usable while the cover is on its way. */
+::view-transition {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

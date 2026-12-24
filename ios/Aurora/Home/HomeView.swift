@@ -87,7 +87,7 @@ struct HomeView: View {
                 }
             }
             .navigationDestination(for: ShelfEntry.self) { entry in
-                BookDetailView(api: api, entryId: entry.id)
+                BookDetailView(api: api, entryId: entry.id).growsFromCover(of: entry.bookId)
             }
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
@@ -181,23 +181,37 @@ struct HomeView: View {
         async let arranged = try? api.homeArrangement()
         // Monday's last-week league rides with the rest instead of waiting for it (as on the web).
         async let lastWeek = lastWeekLeagueIfMonday()
-        readingNow = (try? await r) ?? []
-        cheers = (try? await c) ?? []
-        // Left nil on failure, so the getting-started card doesn't nag about steps already done.
-        if let list = try? await cl { clubs = list }
-        if let o = try? await f { friendCount = o.friends.count + o.outgoing.count }
-        if let state = try? await invite { invitePrompt = state }
-        // Left as it was on failure (offline, or the columns aren't live yet).
-        if let home = await arranged, home.cached != arrangementCache { arrangementCache = home.cached }
-        clubCards = await cards
+        // The cards arrive in two steps, each settling into place: what friends and clubs are
+        // doing, then the slower rows further down. Each answer used to be shown as it came,
+        // so the page grew in eight jumps, every one pushing the cards below it down.
+        let newReading = (try? await r) ?? []
+        let newCheers = (try? await c) ?? []
+        let newClubs = try? await cl
+        let friends = try? await f
+        let newInvite = try? await invite
+        let home = await arranged
+        let newCards = await cards
+        Motion.run {
+            readingNow = newReading
+            cheers = newCheers
+            // Left nil on failure, so the getting-started card doesn't nag about steps already done.
+            if let newClubs { clubs = newClubs }
+            if let friends { friendCount = friends.friends.count + friends.outgoing.count }
+            if let newInvite { invitePrompt = newInvite }
+            // Left as it was on failure (offline, or the columns aren't live yet).
+            if let home, home.cached != arrangementCache { arrangementCache = home.cached }
+            clubCards = newCards
+        }
         // A failed load gets one more try, then keeps what was showing (as clubs do). It used
         // to clear the row, so "Almost there" went missing until the next refresh.
         var achievements = await board
         if achievements == nil { achievements = await myAchievements() }
-        if let achievements { almost = AlmostThereCard.pick(achievements) }
         let (you, league) = await lastWeek
-        me = you
-        lastWeekLeague = league
+        Motion.run {
+            if let achievements { almost = AlmostThereCard.pick(achievements) }
+            me = you
+            lastWeekLeague = league
+        }
     }
 
     /// How last week's friend league ended, on Mondays only (nil on other days or on failure).
@@ -801,7 +815,7 @@ struct HomeView: View {
                     NavigationLink(value: entry) {
                         ShelfRow(entry: entry, local: localBook(for: entry), estimate: shelf.stats?.estimate(for: entry.id), today: shelf.stats?.today)
                     }
-                    .buttonStyle(.plain)
+                    .zoomsFromCover(of: entry.bookId)
                     // The same swipe as a row in the Library: right to log, left to move or remove.
                     // Before the hold menu, so the menu wraps the row and its buttons as one: the
                     // other way round, a slow drag started the menu's lift and the row froze
@@ -845,7 +859,7 @@ struct HomeView: View {
                                 }
                             }
                         }
-                        .buttonStyle(.plain)
+                        .zoomsFromCover(of: entry.bookId)
                         .bookMenu(entry, image: library.entryCover(for: entry))
                     }
                 }
@@ -1171,7 +1185,8 @@ struct ContinueReadingCard: View {
         .glassPanel()
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { cardWidth = $0 }
         .contentShape(.rect(cornerRadius: 24))
-        .onTapGesture(perform: onOpen)
+        // The book's page grows from the card's cover (CoverZoom.swift).
+        .opensBookPage(of: entry.bookId, perform: onOpen)
         // Held, the same menu as every other cover (log, finish, move, shelves, remove…).
         .bookMenu(bookId: entry.bookId, title: entry.book.title, author: entry.book.authors.first,
                   coverURL: entry.coverUrl.flatMap(URL.init(string:)), image: library.entryCover(for: entry), known: entry)
