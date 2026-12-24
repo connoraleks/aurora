@@ -6,6 +6,7 @@
 enum Reads {
     static let activityColumns = "id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(id, username, display_name, avatar_url), book:shown_book(id, title, authors, cover_url), cheers(emoji, from_user)"
     static let bookCardColumns = "id, title, authors, cover_url:shown_cover"
+    static let bookFields = "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id"
     static let bookReviewColumns = "user_id, status, rating, review, review_has_spoilers, moods, pace, reviewed_at, profile:profiles(username, display_name, avatar_url)"
     static let cheerReceivedColumns = "id, emoji, created_at, from:profiles!cheers_from_user_fkey(id, username, display_name, avatar_url), event:progress_events(id, percent, book:shown_book(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)"
     static let clubBookColumns = "id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)"
@@ -19,6 +20,7 @@ enum Reads {
     static let friendshipColumns = "id, requester_id, addressee_id, status, created_at, requester:profiles!friendships_requester_id_fkey(id, username, display_name, avatar_url), addressee:profiles!friendships_addressee_id_fkey(id, username, display_name, avatar_url)"
     static let meetingColumns = "id, club_id, club_book_id, title, starts_at, ends_at, timezone, location, video_url, notes, updated_at, rsvps:meeting_rsvps(user_id, response, profile:profiles(username, display_name, avatar_url)), club_book:club_books(book:books(id, title))"
     static let myClubColumns = "role, clubs!inner(id, name, description, club_memberships(count))"
+    static let myShelfColumns = "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url, own_series_name, own_series_position, own_genre, library_position, read_position, stack_id, stack_position, last_active_at"
     static let notificationColumns = "id, kind, club_id, subject_id, data, created_at, updated_at, read_at"
     static let openRoundColumns = "id, club_id, title, club:clubs!inner(name)"
     static let person = "id, username, display_name, avatar_url"
@@ -31,5 +33,7 @@ enum Reads {
     static let roundColumns = "id, club_id, title, status, nominations_per_member, winner_book_id, created_at, closed_at"
     static let seriesBookColumns = "id, title, cover_url, series_name, series_position"
     static let settingsColumns = "theme, backdrop_style, backdrop_intensity, icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats, weekly_picks"
+    static let shelfBookColumns = "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id, cover_url, isbn13, comic_kind, subjects, subjects_checked_at"
+    static let shelfCopyColumns = "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url"
     static let topBookColumns = "position, book:shown_book(id, title, authors, cover_url)"
 }

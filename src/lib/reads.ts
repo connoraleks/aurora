@@ -31,6 +31,29 @@ export const TOP_BOOK_COLUMNS = `position, ${SHOWN_BOOK}`;
 /** A book on its own, wearing your cover when you have it: a duel's book, a book to add to a stack. */
 export const BOOK_CARD_COLUMNS = `id, title, authors, ${SHOWN_COVER}`;
 
+/** A book's own fields, without a cover: each read adds the cover it should show. */
+export const BOOK_FIELDS =
+  "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
+
+/**
+ * The book under a bookcase's row, with its comic kind (the Books / Comics filter) and genres
+ * (Group by Genre). The website asks for it through shown_book, so cover_url is the cover to
+ * show. The iPhone's own library asks the catalog (books) and picks between that cover and
+ * the copy's own (ShelfEntry.coverUrl), as it did before shown_book.
+ */
+export const SHELF_BOOK_COLUMNS = `${BOOK_FIELDS}, cover_url, isbn13, comic_kind, subjects, subjects_checked_at`;
+
+/** A copy on a reader's shelf: where they are in it and what they said about it. */
+export const SHELF_COPY_COLUMNS =
+  "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url";
+
+/**
+ * A row of your own Library: the copy, your fixes for it (series, genre) and where you put it
+ * (your order in a section and on the Read shelf, its stack and its place there). Everything
+ * the Library needs about a copy, in one request on both apps.
+ */
+export const MY_SHELF_COLUMNS = `${SHELF_COPY_COLUMNS}, own_series_name, own_series_position, own_genre, library_position, read_position, stack_id, stack_position, last_active_at`;
+
 /**
  * A book of a series you don't have yet (the gaps in a series row). The catalog's cover on
  * purpose: you have no copy of it to choose a cover for.

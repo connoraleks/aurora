@@ -26,6 +26,7 @@ import { isSuggestionReason, type SuggestionWhy } from "@/domain/friend-suggesti
 import { createClient, getViewer } from "@/lib/supabase/server";
 import {
   ACTIVITY_COLUMNS,
+  BOOK_FIELDS,
   BOOK_REVIEW_COLUMNS,
   CHEER_RECEIVED_COLUMNS,
   CLUB_BOOK_COLUMNS,
@@ -37,6 +38,7 @@ import {
   FRIENDSHIP_COLUMNS,
   MEETING_COLUMNS,
   MY_CLUB_COLUMNS,
+  MY_SHELF_COLUMNS,
   PERSON,
   PERSON_PAGE_COLUMNS,
   POLL_COLUMNS,
@@ -45,6 +47,8 @@ import {
   REPORT_COLUMNS,
   ROUND_COLUMNS,
   SERIES_BOOK_COLUMNS,
+  SHELF_BOOK_COLUMNS,
+  SHELF_COPY_COLUMNS,
 } from "@/lib/reads";
 import { SHOWN_COVER } from "@/lib/shown-book";
 import { loadYearGoal } from "@/lib/stats";
@@ -358,17 +362,12 @@ export interface ProgressEventRow {
   minutes?: number | null;
 }
 
-const BOOK_FIELDS =
-  "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
-
 /** A book's columns inside `book:shown_book(...)`, where the cover is already the one to show. */
 const BOOK_COLUMNS = `${BOOK_FIELDS}, cover_url`;
 
 /** The same for a book on its own (`from("books")`, `book:books(...)`): your cover when you have the book. */
 const LONE_BOOK_COLUMNS = `${BOOK_FIELDS}, ${SHOWN_COVER}`;
 
-/** A bookcase's books also carry their comic kind (the Books / Comics filter) and genres (Group by Genre). */
-const SHELF_BOOK_COLUMNS = `${BOOK_COLUMNS}, comic_kind, subjects, subjects_checked_at`;
 
 /**
  * Books of the reader's series that are in the catalog but not in their library, by series
@@ -399,19 +398,11 @@ export async function getMySeriesGaps(shelf: { book: BookRow }[]): Promise<Recor
   }
   return gaps;
 }
-const SHELF_COLUMNS =
-  "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url";
-
-/** The reader's own placement columns for a copy, read with the shelf row in one query. */
-const SHELF_OWN_COLUMNS = "own_series_name, own_series_position, own_genre, library_position, stack_id, stack_position, last_active_at";
-
 /**
  * A column list without own_genre, for the moment the site is live before the genre
  * migration (the query fails with 42703, "no such column").
  */
 const withoutOwnGenre = (columns: string) => columns.replace(" own_genre,", "");
-/** Your own Library only: your place for a book on the Read shelf of "Group by Status". */
-const READ_ORDER_COLUMN = "read_position";
 const NO_SUCH_COLUMN = "42703";
 
 interface ShelfOwnColumns {
@@ -458,18 +449,13 @@ export const getMyShelf = cache(async (): Promise<(ShelfEntry & { book: BookRow 
   const viewer = await getViewer();
   if (!viewer) return [];
   const supabase = await createClient();
-  // One round trip: the series fix, Library order and stack ride along with the row.
-  const load = (own: string) =>
-    supabase
-      .from("user_books")
-      .select(`${SHELF_COLUMNS}, ${own}, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`)
-      .eq("user_id", viewer.id)
-      .order("updated_at", { ascending: false });
-  let { data, error } = await load(`${SHELF_OWN_COLUMNS}, ${READ_ORDER_COLUMN}`);
-  // Before a new column exists (the site can go live a moment before its migration): the
-  // shelf without read_position, then without own_genre too.
-  if (error?.code === NO_SUCH_COLUMN) ({ data, error } = await load(SHELF_OWN_COLUMNS));
-  if (error?.code === NO_SUCH_COLUMN) ({ data, error } = await load(withoutOwnGenre(SHELF_OWN_COLUMNS)));
+  // One round trip: the series fix, Library order and stack ride along with the row. The
+  // iPhone reads the same list (MY_SHELF_COLUMNS in reads.ts).
+  const { data, error } = await supabase
+    .from("user_books")
+    .select(`${MY_SHELF_COLUMNS}, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`)
+    .eq("user_id", viewer.id)
+    .order("updated_at", { ascending: false });
   if (error) throw error;
   return withTitleSeries(
     ((data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((row) =>
@@ -582,7 +568,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows, addedByMe, collectsRow] = await Promise.all([
     supabase.from("books").select(`${LONE_BOOK_COLUMNS}, ${BOOK_PAGE_EXTRA_COLUMNS}`).eq("id", bookId).maybeSingle(),
     (async (): Promise<{ data: (ShelfEntry & ShelfOwnColumns) | null }> => {
-      const columns = `${SHELF_COLUMNS}, own_genre, own_series_name, own_series_position`;
+      const columns = `${SHELF_COPY_COLUMNS}, own_genre, own_series_name, own_series_position`;
       let found = await ownCopy(columns);
       // Before the genre migration is deployed: the copy without its genre.
       if (found.error?.code === NO_SUCH_COLUMN) found = await ownCopy(withoutOwnGenre(columns));
@@ -896,7 +882,7 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
       .order("created_at")
       .limit(500),
     supabase.rpc("discussion_summary", { p_club_book: clubBookId }),
-    supabase.from("user_books").select(SHELF_COLUMNS).eq("user_id", viewer.id).eq("book_id", book.id).maybeSingle(),
+    supabase.from("user_books").select(SHELF_COPY_COLUMNS).eq("user_id", viewer.id).eq("book_id", book.id).maybeSingle(),
   ]);
   if (comments.error) throw comments.error;
   const s = (summary.data as DiscussionSummary[] | null)?.[0];
@@ -1357,7 +1343,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
 
   const year = new Date().getUTCFullYear();
   const timeZone = await getViewerTimeZone();
-  const shelfColumns = `${SHELF_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, own_genre, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`;
+  const shelfColumns = `${SHELF_COPY_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, own_genre, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`;
   const [friendship, block, theirClubs, myClubs, shelf, goal, access, collections, summary, achievements, bookcase, stacks, portrait] = await Promise.all([
     supabase
       .from("friendships")
@@ -1383,7 +1369,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       // Before the migration is deployed the function doesn't exist: read the table as before.
       const direct = await supabase
         .from("user_books")
-        .select(`${SHELF_COLUMNS}, own_series_name, own_series_position, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`)
+        .select(`${SHELF_COPY_COLUMNS}, own_series_name, own_series_position, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`)
         .eq("user_id", person.id)
         .order("updated_at", { ascending: false })
         .limit(2000);

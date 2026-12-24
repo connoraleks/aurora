@@ -53,7 +53,6 @@ const KNOWN_COLUMNS: Known[] = [
     website: [
       "books.description",
       "books.open_library_id",
-      "books.published_year",
       "club_books.cover_chosen",
       "club_books.cover_url",
       "progress_events.minutes",
@@ -154,7 +153,7 @@ const KNOWN_FUNCTIONS: Known[] = [
 const ROLLOUT = "asks for the newest columns first and falls back while a migration is still rolling out, as the website's own helper does";
 const NOT_YET = "the website reads the same thing with a slightly different list; to be made one once the iPhone app can be built and tested with the change";
 const IPHONE_OWN_READS: { file: string; table: string; reads: number; why: string }[] = [
-  { file: "ios/Aurora/Services/AuroraAPI.swift", table: "user_books", reads: 2, why: `Your library keeps the catalog's cover and your pick apart (see shown-book.test.ts); otherwise ${NOT_YET}` },
+  { file: "ios/Aurora/Services/AuroraAPI.swift", table: "user_books", reads: 3, why: "Your library: the row and the book's fields are the shared lists (MY_SHELF_COLUMNS, SHELF_BOOK_COLUMNS); only the book under the row differs, the catalog's (books) where the website asks shown_book, so the catalog's cover and your pick stay apart (see shown-book.test.ts)" },
   { file: "ios/Aurora/Services/ShelvesAPI.swift", table: "user_books", reads: 1, why: "A friend's bookcase read straight from the table, only for the moment before the profile_shelf function is live; both apps read it through that function" },
   { file: "ios/Aurora/Services/ShelvesAPI.swift", table: "progress_events", reads: 1, why: "A book's log history, with each entry's page, time and note; the website's book page reads the whole row" },
   { file: "ios/Aurora/Services/QuotesAPI.swift", table: "quotes", reads: 1, why: "Your own quotes: the website reads them through a database function" },
