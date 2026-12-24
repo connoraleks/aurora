@@ -330,7 +330,7 @@ enum ShowcaseRouter {
             }
             // `-showcaseUnlockAfterCheer`: giving a cheer earns Cheerleader (the cheer-unlock script).
             if name == "sync_achievements", ProcessInfo.processInfo.arguments.contains("-showcaseUnlockAfterCheer") {
-                let given = lock.withLock { (store["cheers"] ?? []).contains { $0["progress_event_id"] != nil || $0["user_achievement_id"] != nil } }
+                let given = lock.withLock { !(store["cheers_given"] ?? []).isEmpty }
                 log("RPC \(name) -> \(given ? "cheerleader" : "nothing new")")
                 return (200, json(given ? [["key": "cheerleader", "level": 1, "backfilled": false]] : [[String: Any]]()), [:])
             }

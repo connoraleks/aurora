@@ -29,6 +29,14 @@ export function AchievementStamp({
     const a = (i / bumps) * Math.PI * 2;
     return { x: 50 + Math.cos(a) * 43, y: 50 + Math.sin(a) * 43 };
   });
+  const seal = (
+    <>
+      {rim.map((p, i) => (
+        <circle key={i} cx={p.x} cy={p.y} r="7" />
+      ))}
+      <circle cx="50" cy="50" r="43" />
+    </>
+  );
   return (
     <svg
       width={size}
@@ -49,6 +57,8 @@ export function AchievementStamp({
           <stop offset="0%" stopColor="white" stopOpacity="0.45" />
           <stop offset="60%" stopColor="white" stopOpacity="0" />
         </radialGradient>
+        {/* Keeps the shine on the seal, so none shows between the scallops. */}
+        <clipPath id={`${id}-seal`}>{seal}</clipPath>
       </defs>
       {locked ? (
         <>
@@ -59,12 +69,7 @@ export function AchievementStamp({
         </>
       ) : (
         <>
-          <g fill={fill}>
-            {rim.map((p, i) => (
-              <circle key={i} cx={p.x} cy={p.y} r="7" />
-            ))}
-            <circle cx="50" cy="50" r="43" />
-          </g>
+          <g fill={fill}>{seal}</g>
           <circle cx="50" cy="50" r="34" fill="none" stroke="var(--stamp-ink)" strokeOpacity="0.35" strokeWidth="1.5" />
           <circle cx="50" cy="50" r="30" fill="none" stroke="var(--stamp-ink)" strokeOpacity="0.2" strokeWidth="0.8" strokeDasharray="2 2.5" />
           <text
@@ -79,7 +84,7 @@ export function AchievementStamp({
           >
             {`${glyph}\uFE0E`}
           </text>
-          <circle cx="50" cy="50" r="48" fill={`url(#${id}-shine)`} />
+          <circle cx="50" cy="50" r="48" fill={`url(#${id}-shine)`} clipPath={`url(#${id}-seal)`} />
         </>
       )}
     </svg>

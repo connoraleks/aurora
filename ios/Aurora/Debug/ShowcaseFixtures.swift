@@ -1051,6 +1051,8 @@ enum ShowcaseFixtures {
             }
             return []
         }
+        // Cheers you give, kept apart from the ones you got: they have no sender or event to show.
+        if table == "cheers", method == "POST", let row = body as? [String: Any] { store["cheers_given", default: []].append(row) }
         if method == "PATCH" {
             let changes = body as? [String: Any] ?? [:]
             let ids = filters.filter { $0.name == "id" }.compactMap { $0.value?.replacingOccurrences(of: "eq.", with: "").lowercased() }

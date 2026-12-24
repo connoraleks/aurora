@@ -44,7 +44,8 @@ struct AchievementStamp: View {
                 Image(systemName: symbol)
                     .font(.system(size: size * 0.3, weight: .semibold))
                     .foregroundStyle(Self.ink.opacity(0.78))
-                Circle()
+                // The shine keeps to the seal, so none shows between the scallops.
+                ScallopedSeal(bumps: 18)
                     .fill(RadialGradient(colors: [.white.opacity(0.45), .white.opacity(0)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: size * 0.6))
                     .allowsHitTesting(false)
             }
