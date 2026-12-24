@@ -41,7 +41,7 @@ struct MonthWrapSheet: View {
             }
             .navigationTitle("My month in books")
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
         }
         .sheetClose("Done")
         .task { await load() }
