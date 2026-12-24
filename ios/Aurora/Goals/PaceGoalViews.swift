@@ -35,7 +35,7 @@ struct PaceGoalPanel: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
-                WeekBars(weeks: weeks, unit: unit, target: goal.target, today: stats.today)
+                PaceWeekBars(weeks: weeks, unit: unit, target: goal.target, today: stats.today)
             } else {
                 Text(start > 0
                     ? "You read about \(FinishPlan.amount(start, unit.plan)) on an average day now. Aim a little higher and watch it climb, week by week."
@@ -53,7 +53,7 @@ struct PaceGoalPanel: View {
 }
 
 /// One bar a week, this one in the accent color, with a line at the goal.
-private struct WeekBars: View {
+private struct PaceWeekBars: View {
     let weeks: [PaceGoal.Week]
     let unit: PaceGoal.Unit
     let target: Int
