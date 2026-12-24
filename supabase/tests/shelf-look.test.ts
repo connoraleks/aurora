@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "./harness";
 
@@ -43,11 +45,11 @@ describe("shelf look and keepsakes", () => {
   it("gives every keepsake a stamp of its own", async () => {
     const rows = await db.admin<{ keepsake: string; stamp: string | null }>(
       `select k as keepsake, app.keepsake_stamp(k) as stamp
-       from unnest(array['bookends','plant','candle','mug','hourglass','globe','inkwell','trophy','cat','tome']) as k`,
+       from unnest(array['bookend_left','bookends','plant','candle','mug','hourglass','globe','inkwell','trophy','cat','tome']) as k`,
     );
-    expect(rows).toHaveLength(10);
+    expect(rows).toHaveLength(11);
     expect(rows.filter((r) => !r.stamp)).toEqual([]);
-    expect(new Set(rows.map((r) => r.stamp)).size).toBe(10);
+    expect(new Set(rows.map((r) => r.stamp)).size).toBe(11);
     expect(await db.admin("select app.keepsake_stamp('sword') as stamp")).toEqual([{ stamp: null }]);
   });
 
@@ -100,15 +102,62 @@ describe("shelf look and keepsakes", () => {
     await expect(settings(reader, { bookcase_shelf: "marble" })).rejects.toThrow(/user_settings_bookcase_shelf/);
   });
 
-  it("refuses an unknown keepsake, a repeat, and more than six", async () => {
+  it("refuses an unknown keepsake, a repeat, and more than seven", async () => {
     await expect(settings(reader, { bookcase_keepsakes: ["sword"] })).rejects.toThrow(/user_settings_bookcase_keepsakes/);
     await expect(settings(reader, { bookcase_keepsakes: ["plant", "plant"] })).rejects.toThrow(/user_settings_bookcase_keepsakes/);
     await expect(
-      settings(reader, { bookcase_keepsakes: ["bookends", "plant", "candle", "mug", "hourglass", "globe", "inkwell"] }),
+      settings(reader, { bookcase_keepsakes: ["bookends", "plant", "candle", "mug", "hourglass", "globe", "inkwell", "cat"] }),
     ).rejects.toThrow(/user_settings_bookcase_keepsakes/);
-    await settings(reader, { bookcase_keepsakes: ["bookends", "plant", "candle", "mug", "hourglass", "globe"] });
+    await settings(reader, { bookcase_keepsakes: ["bookends", "plant", "candle", "mug", "hourglass", "globe", "bookend_left"] });
     await settings(reader, { bookcase_keepsakes: [] });
     expect(await lookAs(friend)).toEqual([{ shelf: "walnut", keepsakes: [] }]);
+  });
+
+  // The migration's own statements, run again on shelves as they were before it.
+  const split = async () => {
+    const sql = readFileSync(join(__dirname, "../migrations/20270321000900_bookend_pair.sql"), "utf8");
+    await db.admin(sql.slice(sql.indexOf("insert into public.user_achievements")).split(";\n")[0]);
+    await db.admin(sql.slice(sql.indexOf("update public.user_settings s")).split(";\n")[0]);
+  };
+  const stored = async () =>
+    (await db.admin<{ k: string[]; s: Record<string, unknown> }>("select bookcase_keepsakes as k, bookcase_keepsake_spots as s from public.user_settings where user_id = $1", [reader]))[0];
+
+  it("splits bookends already set out into a pair in the same place, putting nothing away", async () => {
+    const six = ["plant", "bookends", "candle", "mug", "hourglass", "globe"];
+    await settings(reader, { bookcase_keepsakes: six, bookcase_keepsake_spots: "{}" });
+    await split();
+    expect(await stored()).toEqual({ k: [...six, "bookend_left"], s: {} });
+
+    const spot = { section: "reading", before: "a-book" };
+    await settings(reader, { bookcase_keepsakes: six, bookcase_keepsake_spots: JSON.stringify({ bookends: { ...spot, order: 1.5 }, plant: spot }) });
+    await split();
+    expect((await stored()).s).toEqual({ bookends: { ...spot, order: 1.5 }, bookend_left: { ...spot, order: 1.499 }, plant: spot });
+
+    // Put away, but remembered where it stood: so is the left one.
+    await settings(reader, { bookcase_keepsakes: ["plant"], bookcase_keepsake_spots: JSON.stringify({ bookends: spot }) });
+    await split();
+    expect(await stored()).toEqual({ k: ["plant"], s: { bookends: spot, bookend_left: spot } });
+
+    // Shelves without bookends are left alone.
+    await settings(reader, { bookcase_keepsakes: ["plant"], bookcase_keepsake_spots: "{}" });
+    await split();
+    expect(await stored()).toEqual({ k: ["plant"], s: {} });
+  });
+
+  it("gives the left bookend's stamp to whoever has started a book, without announcing it", async () => {
+    const started = await db.createUser("shelf-started@example.com");
+    const wishing = await db.createUser("shelf-wishing@example.com");
+    const [{ id: book }] = await db.admin<{ id: string }>("insert into public.books (title) values ('First') returning id");
+    for (const user of [started, wishing]) await db.as(user, (q) => q("select * from public.sync_achievements('UTC')"));
+    await db.admin("insert into public.user_books (user_id, book_id, status) values ($1, $3, 'did_not_finish'), ($2, $3, 'want_to_read')", [started, wishing, book]);
+    await split();
+    const held = await db.admin("select user_id, level, backfilled, seen_at is not null as seen from public.user_achievements where key = 'beginnings' and user_id = any ($1)", [[started, wishing]]);
+    expect(held).toEqual([{ user_id: started, level: 1, backfilled: true, seen: true }]);
+
+    // From then on it comes with starting a first book.
+    await db.admin("update public.user_books set status = 'reading' where user_id = $1", [wishing]);
+    const unseen = await db.as(wishing, (q) => q<{ key: string }>("select key from public.sync_achievements('UTC')"));
+    expect(unseen.map((u) => u.key)).toContain("beginnings");
   });
 
   it("remembers where a keepsake stands, and shows only the spots of keepsakes set out", async () => {

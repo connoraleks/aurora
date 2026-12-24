@@ -1,13 +1,14 @@
 /**
  * Shelf look and keepsakes: the boards your bookcase stands on (oak, walnut, white or glass;
- * none keeps the plain look), what's behind them (the shelf back) and up to six small keepsakes
+ * none keeps the plain look), what's behind them (the shelf back) and up to seven small keepsakes
  * set out among your books. Each keepsake comes with a stamp, and can only be set out once that
  * stamp is earned.
  *
  * Stored in user_settings.bookcase_shelf, bookcase_back, bookcase_keepsakes and bookcase_keepsake_spots (where
  * each keepsake was moved to); other people get them from profile_bookcase(), which
  * leaves out any keepsake whose stamp isn't held. The lists here match the migrations
- * (20270216000100_shelf_look.sql, 20270309000100_keepsake_spots.sql, 20270321000700_shelf_back.sql) and
+ * (20270216000100_shelf_look.sql, 20270309000100_keepsake_spots.sql, 20270321000700_shelf_back.sql,
+ * 20270321000900_bookend_pair.sql) and
  * ios/Aurora/Domain/ShelfLook.swift; tests on both sides compare them. Pure TypeScript.
  */
 
@@ -62,12 +63,17 @@ export const SHELF_BACK_WOOD: Record<Exclude<ShelfStyle, "none">, { from: string
 /** How thick a board is drawn, in px or pt, and the lit line along its top. */
 export const SHELF_BOARD = { height: 11, top: 2, edge: 1 } as const;
 
-export const KEEPSAKES = ["bookends", "plant", "candle", "mug", "hourglass", "globe", "inkwell", "trophy", "cat", "tome"] as const;
+export const KEEPSAKES = ["bookend_left", "bookends", "plant", "candle", "mug", "hourglass", "globe", "inkwell", "trophy", "cat", "tome"] as const;
 export type Keepsake = (typeof KEEPSAKES)[number];
 
-/** What each keepsake is called, the stamp it comes with, and that stamp's first goal. */
+/**
+ * What each keepsake is called, the stamp it comes with, and that stamp's first goal. The bookends
+ * were one keepsake until they were split: `bookends` is the right one now, so apps that don't
+ * know the left one still show what they always did.
+ */
 export const KEEPSAKE_INFO: Record<Keepsake, { name: string; stamp: string; first: number }> = {
-  bookends: { name: "Bookends", stamp: "bookworm", first: 1 },
+  bookend_left: { name: "Left bookend", stamp: "beginnings", first: 1 },
+  bookends: { name: "Right bookend", stamp: "bookworm", first: 1 },
   plant: { name: "Plant", stamp: "on_a_roll", first: 7 },
   candle: { name: "Candle", stamp: "page_turner", first: 1000 },
   mug: { name: "Mug", stamp: "ready_for_book_club", first: 1 },
@@ -79,7 +85,7 @@ export const KEEPSAKE_INFO: Record<Keepsake, { name: string; stamp: string; firs
   tome: { name: "Tome", stamp: "doorstopper", first: 1 },
 };
 
-export const MAX_KEEPSAKES = 6;
+export const MAX_KEEPSAKES = 7;
 
 /** Where a keepsake was moved to. */
 export interface KeepsakeSpot {
@@ -116,7 +122,7 @@ export const MAX_SPOT_ORDER = 1000;
 
 const isKeepsake = (v: unknown): v is Keepsake => KEEPSAKES.includes(v as Keepsake);
 
-/** Keepsakes as they are stored: known ones, none twice, at most six. */
+/** Keepsakes as they are stored: known ones, none twice, at most seven. */
 export function cleanKeepsakes(list: readonly unknown[]): Keepsake[] {
   return [...new Set(list.filter(isKeepsake))].slice(0, MAX_KEEPSAKES);
 }
@@ -183,7 +189,7 @@ export function keepsakeStampName(keepsake: Keepsake): string {
   return ACHIEVEMENTS[KEEPSAKE_INFO[keepsake].stamp]?.name ?? "";
 }
 
-/** Set a keepsake out, or put it away. Only earned ones can be set out, six at most. */
+/** Set a keepsake out, or put it away. Only earned ones can be set out, seven at most. */
 export function toggleKeepsake(
   keepsakes: readonly Keepsake[],
   keepsake: Keepsake,
@@ -197,26 +203,37 @@ export function toggleKeepsake(
   return { keepsakes: [...rest, keepsake] };
 }
 
+/**
+ * A keepsake's place in the order they were set out in. The two bookends share the earlier of
+ * their places, so a pair nobody has moved is dealt to one section (keepsakeGaps stands it
+ * around the books there).
+ */
+function turn(k: Keepsake, keepsakes: readonly Keepsake[]): number {
+  if (k !== "bookend_left" && k !== "bookends") return keepsakes.indexOf(k);
+  const pair = [keepsakes.indexOf("bookend_left"), keepsakes.indexOf("bookends")].filter((i) => i >= 0);
+  return pair.length === 0 ? -1 : Math.min(...pair);
+}
+
 /** A keepsake's place among the others in a gap: its own order there, or the order it was set out in. */
 function rank(k: Keepsake, section: string, keepsakes: readonly Keepsake[], spots: KeepsakeSpots): number {
   const spot = spots[k];
-  return (spot?.section === section ? spot.order : undefined) ?? keepsakes.indexOf(k);
+  return (spot?.section === section ? spot.order : undefined) ?? turn(k, keepsakes) - (k === "bookend_left" ? 0.25 : 0);
 }
 
 /**
  * Which section each keepsake stands in, given the keys of the sections that have books (in
  * order). A keepsake moved to one of them stands there. The rest are dealt out by the order
  * they were set out in, the first in the first section and so on, coming back around, so
- * moving one keepsake never moves another. A spot whose section isn't shown (another
- * arrangement, an empty section) counts as no spot. Returns one list per section, in the
- * order they stand.
+ * moving one keepsake never moves another; two bookends that weren't moved share a section
+ * (see turn). A spot whose section isn't shown (another arrangement, an empty section) counts
+ * as no spot. Returns one list per section, in the order they stand.
  */
 export function keepsakeSpots(sections: readonly string[], keepsakes: readonly Keepsake[], chosen: KeepsakeSpots = {}): Keepsake[][] {
   const spots: Keepsake[][] = sections.map(() => []);
   if (spots.length === 0) return spots;
-  keepsakes.forEach((k, n) => {
+  keepsakes.forEach((k) => {
     const i = chosen[k] ? sections.indexOf(chosen[k]!.section) : -1;
-    spots[i >= 0 ? i : n % spots.length].push(k);
+    spots[i >= 0 ? i : turn(k, keepsakes) % spots.length].push(k);
   });
   return spots.map((list, i) => list.sort((a, b) => rank(a, sections[i], keepsakes, chosen) - rank(b, sections[i], keepsakes, chosen)));
 }
@@ -224,14 +241,17 @@ export function keepsakeSpots(sections: readonly string[], keepsakes: readonly K
 /**
  * Where a section's keepsakes stand among its tiles. `tiles` holds each tile's ids (a book's
  * one, every book's of a stack). Returns the keepsakes in front of each tile, and after the
- * last one those that stand at the end: the ones with no book to stand before.
+ * last one those that stand at the end: the ones with no book to stand before. A left bookend
+ * nobody moved stands in front of the first book, so a pair has the section's books between it.
  */
 export function keepsakeGaps(section: string, tiles: readonly (readonly string[])[], standing: readonly Keepsake[], spots: KeepsakeSpots = {}): Keepsake[][] {
   const gaps: Keepsake[][] = Array.from({ length: tiles.length + 1 }, () => []);
   for (const k of standing) {
     const spot = spots[k];
-    const i = spot?.section === section && spot.before ? tiles.findIndex((ids) => ids.includes(spot.before!)) : -1;
-    gaps[i >= 0 ? i : tiles.length].push(k);
+    const here = spot?.section === section;
+    const i = here && spot.before ? tiles.findIndex((ids) => ids.includes(spot.before!)) : -1;
+    const end = k === "bookend_left" && !here ? 0 : tiles.length;
+    gaps[i >= 0 ? i : end].push(k);
   }
   return gaps;
 }

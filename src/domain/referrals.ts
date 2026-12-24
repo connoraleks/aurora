@@ -119,8 +119,37 @@ export function referralUrl(
   }
 }
 
+/** A quiet line under one store's row: a way to join that store, for readers who don't use it yet. */
+export interface StoreOffer {
+  /** The words of the link itself. */
+  label: string;
+  /** What the reader should know before following it. */
+  detail: string;
+  url: string;
+}
+
+/**
+ * Audible's sign-up page on Amazon, which pays for a new membership far more than for a book.
+ * It has to be this address: Amazon pays only for sign-ups through the pages in its bounty
+ * table (Associates help, "Commission Income Statement"). The words promise no price, trial or
+ * offer: Amazon keeps changing them (a free trial, then $0.99 a month), and its rules want ended
+ * promotions taken down. Someone signed in who already has Audible sees an empty page there.
+ */
+export const AUDIBLE_SIGN_UP = "https://www.amazon.com/hz/audible/arya/mlp";
+
+/** The sign-up line for a store, only where its links earn. Null for every other store. */
+export function referralOffer(storeId: string, { ids, surface }: ReferralContext): StoreOffer | null {
+  if (storeId !== "audible" || !ids.amazon) return null;
+  if (surface !== "web" && !(surface === "app_us" && ids.amazonInApp)) return null;
+  return {
+    label: "New to Audible? See its plans",
+    detail: "Plans renew until you cancel",
+    url: `${AUDIBLE_SIGN_UP}?tag=${encodeURIComponent(ids.amazon)}`,
+  };
+}
+
 /** Shown under the shops whenever at least one of their links carries a code. */
-export const REFERRAL_DISCLOSURE = "Book Worms may earn a small commission if you buy through these links. The price is the same for you.";
+export const REFERRAL_DISCLOSURE = "Book Worms may earn a small commission if you buy or sign up through these links. The price is the same for you.";
 
 /** The sentence Amazon's Associates agreement (section 5) asks for, word for word. */
 export const AMAZON_DISCLOSURE = "As an Amazon Associate I earn from qualifying purchases.";
