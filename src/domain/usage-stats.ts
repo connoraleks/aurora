@@ -68,6 +68,7 @@ export const SCREENS = [
   "Author",
   "Book",
   "Discover",
+  "Help me pick",
   "Import",
   "Stats",
   "Goals",
@@ -320,7 +321,7 @@ export function screenName(pathname: string): ScreenName {
       return "Home";
     case "shelf":
       if (second === "import") return "Import";
-      if (second === "discover") return "Discover";
+      if (second === "discover") return third === "ask" ? "Help me pick" : "Discover";
       return "Library";
     case "books":
       if (!second) return "Find a book";
@@ -366,6 +367,9 @@ export function screenName(pathname: string): ScreenName {
       return "Sign in";
     case "join":
       return "Join a club";
+    // The page friends vote on.
+    case "pick":
+      return "Help me pick";
     case "goal":
       return "Club goal";
     case "whats-new":

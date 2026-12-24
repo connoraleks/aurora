@@ -6,6 +6,7 @@ import { ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PendingButton } from "@/components/ui/pending-button";
+import { PICK_VOTE_PATH } from "@/domain/pick-vote";
 import { loadDiscover } from "@/lib/discovery";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
@@ -81,9 +82,12 @@ export async function NextReadCard({ quiet = false }: { quiet?: boolean }) {
           })}
         </ul>
         {!quiet && (
-          <div className="border-t border-line pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line pt-3">
             <ButtonLink href="/search?type=books" size="sm" variant="ghost" edge="start">
               Add a book you&apos;re starting
+            </ButtonLink>
+            <ButtonLink href={PICK_VOTE_PATH} size="sm" variant="ghost" className="max-[359px]:-ml-3.5">
+              Let friends pick
             </ButtonLink>
           </div>
         )}

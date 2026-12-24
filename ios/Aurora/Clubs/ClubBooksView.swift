@@ -309,6 +309,16 @@ struct ClubBooksView: View {
                         }
                     }
                 }
+                // The latest one; every other finished book has the button on its discussion.
+                if let latest = pastBooks.first {
+                    Button {
+                        picture = ShareCard.Request(.clubFinish(clubBookId: latest.id, bookId: latest.bookId, clubName: club.name))
+                    } label: {
+                        Label("Share how we rated \(latest.book.title)", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.smallPill)
+                    .padding(.top, 6)
+                }
             }
         }
     }

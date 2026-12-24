@@ -98,14 +98,15 @@ struct StatsView: View {
         .glassPanel()
     }
 
-    /// Today's bookmark, the stack, the top shelf, the streak, the year and a month as pictures
-    /// to share (drawn by the website).
+    /// Today's bookmark, the stack, the top shelf, the streak, the year (its books, and its days in
+    /// color) and a month as pictures to share (drawn by the website).
     @ViewBuilder private func sharePanel(_ stats: ReadingStats) -> some View {
         let years = ShareCard.shareableYears(booksThisYear: stats.year.booksFinished)
+        let colorYears = YearColor.years(stats)
         // A month to wrap needs something logged or finished; which months have any is the sheet's to find out.
         let hasMonths = stats.hasActivity || stats.allTime.booksFinished > 0
         let pictures = ReadingPicture.offered(today: stats.lastSevenDays.last, finished: stats.allTime.booksFinished)
-        if !pictures.isEmpty || stats.streaks.current > 0 || !years.isEmpty || hasMonths {
+        if !pictures.isEmpty || stats.streaks.current > 0 || !years.isEmpty || !colorYears.isEmpty || hasMonths {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Share as a picture").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 FlowLayout(spacing: 8) {
@@ -124,6 +125,12 @@ struct StatsView: View {
                     ForEach(years, id: \.self) { year in
                         Button { picture = ShareCard.Request(.year(year)) } label: {
                             Label("My \(String(year)) in books", systemImage: "books.vertical")
+                        }
+                        .buttonStyle(.smallPill)
+                    }
+                    ForEach(colorYears, id: \.self) { year in
+                        Button { picture = ShareCard.Request(.yearColor(year)) } label: {
+                            Label(YearColor.title(year), systemImage: YearColor.symbol)
                         }
                         .buttonStyle(.smallPill)
                     }

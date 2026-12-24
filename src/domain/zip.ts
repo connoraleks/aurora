@@ -2,7 +2,8 @@
  * A small zip reader for export files (Amazon's Audible data comes as a zip): finds entries
  * through the central directory and inflates them with the platform's DecompressionStream,
  * which browsers, iOS Safari 16.4+ and Node 18+ all have. Stored and deflated entries only;
- * no encryption, no zip64. Enough for exports without a dependency.
+ * no encryption, no zip64. Enough for exports without a dependency. And a smaller writer, for
+ * the Apple Wallet card (src/lib/wallet-pass.ts).
  */
 
 export class ZipError extends Error {}
@@ -114,4 +115,59 @@ export function decodeText(bytes: Uint8Array): string {
   } catch {
     return new TextDecoder("latin1").decode(bytes);
   }
+}
+
+const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let bit = 0; bit < 8; bit++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c;
+});
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const byte of bytes) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** A zip of a few small files, stored as they are (pictures and signatures don't shrink). */
+export function writeZip(entries: readonly ZipEntry[]): Uint8Array {
+  const encoder = new TextEncoder();
+  const files = entries.map((e) => ({ name: encoder.encode(e.name), bytes: e.bytes, crc: crc32(e.bytes) }));
+  const total = files.reduce((sum, f) => sum + 30 + 46 + f.name.length * 2 + f.bytes.length, 22);
+  const out = new Uint8Array(total);
+  const view = new DataView(out.buffer);
+  // What the entry's own header and the directory at the end both say about it, from "version needed" on.
+  const describe = (at: number, f: (typeof files)[number]) => {
+    view.setUint16(at, 20, true);
+    view.setUint16(at + 2, 0x0800, true); // names are UTF-8
+    view.setUint16(at + 8, 0x21, true); // 1980-01-01: a zip can't say "no date"
+    view.setUint32(at + 10, f.crc, true);
+    view.setUint32(at + 14, f.bytes.length, true);
+    view.setUint32(at + 18, f.bytes.length, true);
+    view.setUint16(at + 22, f.name.length, true);
+  };
+  let at = 0;
+  const starts = files.map((f) => {
+    const start = at;
+    view.setUint32(at, LOCAL, true);
+    describe(at + 4, f);
+    out.set(f.name, at + 30);
+    out.set(f.bytes, at + 30 + f.name.length);
+    at += 30 + f.name.length + f.bytes.length;
+    return start;
+  });
+  const directory = at;
+  files.forEach((f, i) => {
+    view.setUint32(at, CENTRAL, true);
+    view.setUint16(at + 4, 20, true);
+    describe(at + 6, f);
+    view.setUint32(at + 42, starts[i], true);
+    out.set(f.name, at + 46);
+    at += 46 + f.name.length;
+  });
+  view.setUint32(at, EOCD, true);
+  view.setUint16(at + 8, files.length, true);
+  view.setUint16(at + 10, files.length, true);
+  view.setUint32(at + 12, at - directory, true);
+  view.setUint32(at + 16, directory, true);
+  return out;
 }

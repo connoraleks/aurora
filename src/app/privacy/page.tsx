@@ -94,6 +94,12 @@ export default function PrivacyPage() {
           closes yours again.
         </p>
         <p className="mt-2">
+          If you ask friends to help you pick your next book, anyone with that vote&rsquo;s link sees your name, the
+          books you put up and, once they&rsquo;ve voted, the count. You see how many votes each book gets, not who
+          voted for what. Someone voting without an account gets a random id in a cookie, so they have one vote and can
+          change it; we keep a scrambled copy of that id with the vote, and both votes and ids go when you delete the vote.
+        </p>
+        <p className="mt-2">
           Profile photos and cover photos you upload are kept at unlisted web addresses. The app shows them only to
           the people above, but anyone who has a picture&rsquo;s exact address can open it.
         </p>

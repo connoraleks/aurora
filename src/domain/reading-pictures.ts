@@ -143,9 +143,10 @@ export const bookInches = (pages: number) => pages / 444 + 0.06;
 /**
  * The latest finishes as a stack. Comic issues are left out: a stapled issue has no spine.
  * `palettes` are the colors kept for each cover; a cover not read yet gets a cloth color.
+ * `most`: a shelf holds more than a stack does (the Apple Wallet card).
  */
-export function stackCardData(rows: readonly FinishedCopy[], palettes: Readonly<Record<string, SpinePalette>> = {}): StackCardData | null {
-  const picked = stackRows(rows);
+export function stackCardData(rows: readonly FinishedCopy[], palettes: Readonly<Record<string, SpinePalette>> = {}, most = STACK_BOOKS): StackCardData | null {
+  const picked = stackRows(rows, most);
   if (!picked.length) return null;
   const books = picked.map((r): StackBook => ({
     title: spineText(r.title) || "Untitled",
@@ -165,11 +166,11 @@ export function stackCardData(rows: readonly FinishedCopy[], palettes: Readonly<
 }
 
 /** The rows a stack is made of, newest first (so their covers' colors can be fetched first). */
-export function stackRows(rows: readonly FinishedCopy[]): FinishedCopy[] {
+export function stackRows(rows: readonly FinishedCopy[], most = STACK_BOOKS): FinishedCopy[] {
   return rows
     .filter((r) => r.status === "finished" && r.finishedOn && !r.hidden && !r.isIssue)
     .sort((a, b) => (a.finishedOn! < b.finishedOn! ? 1 : a.finishedOn! > b.finishedOn! ? -1 : 0))
-    .slice(0, STACK_BOOKS);
+    .slice(0, most);
 }
 
 const COUNT_WORDS = ["", "", "two", "three", "four", "five", "six", "seven"];

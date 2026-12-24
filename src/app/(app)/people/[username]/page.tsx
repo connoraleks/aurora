@@ -23,9 +23,10 @@ import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEigh
 import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel } from "@/components/profile-showcase";
 import { guestbookTitle } from "@/domain/profile-space";
 import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
-import { LibraryCardSlot } from "@/components/library-card";
+import { HeaderPictureSlot } from "@/components/header-picture";
 import { PublicPageBooks } from "@/components/public-page";
 import { ReaderPortraitPanel } from "@/components/reader-portrait";
+import { ReadingMatchShare } from "@/components/reading-match-share";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { findPerson, getMyProfile, getMySettings, getPerson } from "@/lib/data";
 import { preload } from "@/lib/preload";
@@ -296,6 +297,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                 Challenge to a duel
               </ButtonLink>
             )}
+            {friendship?.status === "accepted" && canSeeShelf && <ReadingMatchShare friendId={person.id} />}
             {friendship && friendship.status !== "accepted" && (
               <form action={respondFriendAction}>
                 <input type="hidden" name="friendshipId" value={friendship.id} />
@@ -314,7 +316,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           </div>
         )}
       </div>
-      {isMe && <LibraryCardSlot />}
+      <HeaderPictureSlot underActions={isMe} />
       </ThemedHeader>
 
       {panels.map((key) => (

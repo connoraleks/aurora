@@ -9,6 +9,8 @@ const PUBLIC_PREFIXES = [
   "/join/",
   // A reader's public page and its picture (src/app/card).
   "/card/",
+  // "Help me pick": friends vote from a link, account or not (src/app/pick).
+  "/pick/",
   "/design",
   "/api/",
   "/.well-known/",

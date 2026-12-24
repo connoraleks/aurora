@@ -3,7 +3,9 @@ import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_SIZES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
 import { bookmarkCardData, stackCardData, topShelfCardData, type FinishedCopy } from "@/domain/reading-pictures";
+import { SPINE_CLOTHS } from "@/domain/spines";
 import type { DayActivity } from "@/domain/stats";
+import { yearColorData } from "@/domain/year-color";
 import type { ShareCardInput } from "./share-card";
 
 vi.mock("server-only", () => ({}));
@@ -43,7 +45,33 @@ const readingPictures: ShareCardInput[] = [
   { kind: "top_shelf", data: topShelfCardData(shelf.slice(0, 5), 9)! },
 ];
 
+/** A year of books one after another, and one with a single day in it. */
+const yearsInColor: ShareCardInput[] = [
+  Array.from({ length: 24 }, (_, i) => {
+    const at = `2026-${String(1 + Math.floor(i / 2)).padStart(2, "0")}`;
+    return { startedOn: `${at}-${i % 2 ? "17" : "02"}`, finishedOn: `${at}-${i % 2 ? "28" : "15"}` };
+  }),
+  [{ startedOn: null, finishedOn: "2026-02-14" }],
+].map((spans) => ({
+  kind: "year_color" as const,
+  data: yearColorData({
+    year: 2026,
+    today: "2026-12-24",
+    books: spans.length,
+    copies: spans.map((span, i) => ({ title: `The Left Hand of Darkness, Volume ${i}`, palette: SPINE_CLOTHS[i % SPINE_CLOTHS.length], hidden: i === 5, days: new Map(), ...span })),
+  })!,
+}));
+
+const choice = (title: string, votes: number | null, ahead = false) => ({ title, coverUrl: null, votes, ahead });
+/** A vote on what to read next: two to four books, open and over. */
+const pickVotes: ShareCardInput[] = [
+  { kind: "pick_vote", data: { eyebrow: "Help me pick", title: "What should I read next?", books: [choice("Dune", null), choice("Piranesi", null)], address: "bookworms.live/pick/k7mq2xwp" } },
+  { kind: "pick_vote", data: { eyebrow: "The votes are in", title: "My next read, picked by friends", books: [choice("Dune", 4, true), choice("The Left Hand of Darkness", 1), choice("Frankenstein; or, The Modern Prometheus", 0), choice("It", 4, true)], address: "bookworms.live/pick/k7mq2xwp" } },
+];
+
 const cards: ShareCardInput[] = [
+  ...yearsInColor,
+  ...pickVotes,
   {
     kind: "finished",
     data: { title: "Piranesi", author: "Susanna Clarke", coverUrl: null, format: "physical", startedOn: "2026-12-02", finishedOn: "2026-12-16", rating: 7, pages: 272, seconds: null, bookOfYear: 4, isIssue: false },
@@ -67,6 +95,14 @@ const cards: ShareCardInput[] = [
       look: { emblem: { frame: "seal", ink: "forest", motif: "moon", initials: "NO" }, motto: "We read slowly, argue kindly and always bring snacks to share" },
     },
   },
+  { kind: "checkout_card", named: true, data: { name: "Sam Reader", username: "sam_reader", books: 55, entries: [{ title: "Hyperion", finishedOn: "2026-12-21", rating: 10 }, { title: "Ten Thousand Leagues Under the Très Longue Sea of Łódź", finishedOn: "2025-12-01", rating: 7 }, { title: "Emma", finishedOn: "2025-11-01", rating: null }] } },
+  { kind: "checkout_card", named: false, data: { name: "Sam Reader", username: "sam_reader", books: 1, entries: [{ title: "Hyperion", finishedOn: "2026-12-21", rating: 1 }] } },
+  { kind: "reading_match", named: true, data: { me: "Bartholomew Finch", friend: "Maya Okafor", percent: 83, books: 12, loved: { title: "We both gave five stars to", books: ["Hyperion", "Piranesi", "Emma", "Dune"].map((title) => ({ title, coverUrl: null })) }, argument: { title: "The Shining", coverUrl: null, mine: 10, theirs: 3 } } },
+  { kind: "reading_match", named: false, data: { me: "Sam", friend: "Maya", percent: 100, books: 3, loved: null, argument: null } },
+  { kind: "reading_match", named: false, data: { me: "Sam", friend: "Maya", percent: 0, books: 3, loved: null, argument: { title: "The Left Hand of Darkness and Other Very Long Titles of Books", coverUrl: null, mine: 1, theirs: 10 } } },
+  { kind: "reading_match", named: false, data: { me: "Sam", friend: "Maya", percent: 96, books: 5, loved: { title: "We both loved", books: [{ title: "Emma", coverUrl: null }] }, argument: null } },
+  { kind: "club_finish", data: { clubName: "The Night Owls", title: "Hyperion", author: "Dan Simmons", coverUrl: null, ratings: [10, 10, 9, 8, 4, 9], next: { title: "Dungeon Crawler Carl", status: "upcoming" } } },
+  { kind: "club_finish", data: { clubName: "A club with a very long name that goes on", title: "The Left Hand of Darkness and Other Very Long Titles of Books", author: null, coverUrl: null, ratings: [1, 1, ...Array(14).fill(9)], next: null } },
   { kind: "year", data: { year: 2026, books: 23, issues: 2, pages: 7181, seconds: 198_000, covers: [], topRated: { title: "Piranesi", rating: 9 }, busiestMonth: { month: 2, books: 4 } } },
   {
     kind: "month",

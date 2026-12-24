@@ -30,15 +30,17 @@ import {
   type YearCardData,
 } from "@/domain/share-card";
 import { BOOKPLATE_PAPER, INK_COLORS, type Bookplate } from "@/domain/bookplate";
+import { clubFinishAverage, clubFinishEyebrow, clubFinishNext, clubFinishVerdict, dotSize, ratingDots, type ClubFinishCardData } from "@/domain/club-finish";
 import { clubInk } from "@/domain/club-look";
 import { WRAP_COVERS, WRAP_EYEBROW, wrapMonthTitle, wrapTile, type MonthWrapData, type WrapStat, type WrapTile } from "@/domain/month-wrap";
+import { votesLabel, type PickVoteCardData } from "@/domain/pick-vote";
 import { formatCount } from "@/domain/stats";
-import { CARD_LOOKS, CardBookplate, CardBrand, CoverTile, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
+import { CARD_LOOKS, CardBookplate, CardBrand, CoverTile, STAR_PATH, Star, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
 import { isReadingPicture, renderReadingPicture, type ReadingPictureInput } from "@/lib/reading-pictures";
 
 /**
  * Draws the reading-moment pictures (src/domain/share-card.ts holds their wording): a finished
- * book, a streak, a club's pick, a year in books, a month in books, a reader portrait and a library card, square or tall, Night
+ * book, a streak, a club's pick, a club's finish, a year in books, a month in books, a reader portrait, a library card and a vote on what to read next, square or tall, Night
  * or Paper. Each carries bookworms.live and never the reader's name; a reader with a bookplate
  * has it stamped beside the address. The library card is the exception: it is a picture of the
  * reader's own page, so it carries their name and their page's address unless they switch the
@@ -49,12 +51,15 @@ export type ShareCardInput =
   | { kind: "finished"; data: FinishedCardData }
   | { kind: "streak"; data: StreakCardData }
   | { kind: "club_pick"; data: ClubPickCardData }
+  | { kind: "club_finish"; data: ClubFinishCardData }
   | { kind: "year"; data: YearCardData }
   /** The monthly wrap: `show` is the numbers the reader picked, `covers` whether the month's covers go along the bottom. */
   | { kind: "month"; data: MonthWrapData; show: WrapStat[]; covers: boolean }
   | { kind: "portrait"; data: PortraitCardData }
   /** `named`: the reader's name, handle and page address are drawn. */
   | { kind: "library_card"; data: LibraryCardData; named: boolean }
+  /** Its address is the vote's, to be typed off the picture. */
+  | { kind: "pick_vote"; data: PickVoteCardData }
   /** Drawn as things, with their own walls and shelves: src/lib/reading-pictures.tsx. */
   | ReadingPictureInput;
 
@@ -108,25 +113,6 @@ function Facts({ frame, facts, center = false }: { frame: Frame; facts: string[]
           {fact}
         </div>
       ))}
-    </div>
-  );
-}
-
-/** A star, filled to a share (1, 0.5 or 0). Drawn, since the card's font has no star. */
-function Star({ size, fill, look }: { size: number; fill: number; look: CardLook }) {
-  const path = "M12 2.4l2.9 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.2l-6 3.3 1.3-6.6-4.9-4.6 6.7-.8z";
-  return (
-    <div style={{ display: "flex", position: "relative", width: size, height: size, marginRight: Math.round(size * 0.18) }}>
-      <svg width={size} height={size} viewBox="0 0 24 24" style={{ position: "absolute", left: 0, top: 0 }}>
-        <path d={path} fill={look.well} stroke={look.edge} strokeWidth={1} />
-      </svg>
-      {fill > 0 && (
-        <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: size * fill, height: size, overflow: "hidden" }}>
-          <svg width={size} height={size} viewBox="0 0 24 24">
-            <path d={path} fill={look.mark} />
-          </svg>
-        </div>
-      )}
     </div>
   );
 }
@@ -305,6 +291,76 @@ function ClubPick({ frame, data, cover }: { frame: Frame; data: ClubPickCardData
         ) : null}
       </div>
       <BookBlock frame={frame} title={data.title} author={data.author} cover={cover} facts={clubPickFacts(data)} />
+    </Body>
+  );
+}
+
+/** Low ratings cool, high ones warm, so a club that split shows it at a glance. */
+const DOT_COLORS = ["#6b7fb0", "#7b5ea7", "#a35d8b", "#d9645a", "#e08452", "#e8a44a"];
+
+/** The club's ratings over a line of five stars: a dot for each, the same rating piled up. */
+function RatingLine({ frame, ratings, width, height }: { frame: Frame; ratings: readonly number[]; width: number; height: number }) {
+  const dots = ratingDots(ratings);
+  const stars = 46;
+  const line = height - stars - 34;
+  const size = dotSize(dots, { most: frame.tall ? 84 : 72, height: line - 8 });
+  const edge = frame.tall ? 48 : 42;
+  // Half a star to five stars, so a half has a place of its own at the near end.
+  const at = (rating: number) => edge + ((rating - 1) / 9) * (width - edge * 2);
+  return (
+    <div style={{ display: "flex", position: "relative", width, height }}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", left: 0, top: 0 }}>
+        <rect x={0} y={line} width={width} height={6} rx={3} fill={frame.look.mark} opacity={0.55} />
+        {dots.map(({ rating, level }, i) => (
+          <circle key={i} cx={at(rating)} cy={line - 6 - size * (level + 0.5)} r={size / 2 - 3} fill={DOT_COLORS[Math.round(((rating - 1) / 9) * (DOT_COLORS.length - 1))]} />
+        ))}
+        {[1, 2, 3, 4, 5].map((n) => (
+          <path key={n} d={STAR_PATH} fill={frame.look.mark} transform={`translate(${at(n * 2) + 2} ${line + 26}) scale(${34 / 24})`} />
+        ))}
+      </svg>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <div key={n} style={{ display: "flex", position: "absolute", left: at(n * 2) - 34, top: line + 20, width: 30, justifyContent: "flex-end", fontSize: 34, fontWeight: 600, color: frame.look.ink }}>
+          {n}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ClubFinish({ frame, data, cover }: { frame: Frame; data: ClubFinishCardData; cover: string | null }) {
+  const { tall, look } = frame;
+  const inner = frame.width - 96 * 2;
+  const title = clip(data.title.trim(), 70);
+  const average = clubFinishAverage(data.ratings);
+  const words = (
+    <div style={{ display: "flex", flexDirection: "column", ...(tall ? { width: inner } : { flex: 1 }), alignItems: tall ? "center" : "flex-start" }}>
+      <div style={{ display: "flex", fontSize: tall ? 40 : 34, lineHeight: 1.2, fontWeight: 600, color: look.mark, textAlign: tall ? "center" : "left" }}>{clip(clubFinishEyebrow(data), 60)}</div>
+      <div style={{ display: "flex", marginTop: 10, fontSize: titleSize(title, tall), fontWeight: 600, lineHeight: 1.08, letterSpacing: "-0.01em", color: look.ink, textAlign: tall ? "center" : "left" }}>{title}</div>
+      {data.author && <div style={{ display: "flex", marginTop: 12, fontSize: tall ? 38 : 32, color: look.soft }}>{clip(data.author.trim(), 40)}</div>}
+    </div>
+  );
+  const picture = <Cover src={cover} title={data.title} width={tall ? 330 : 210} look={look} />;
+  return (
+    <Body frame={frame}>
+      {tall ? (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+          {words}
+          <div style={{ display: "flex", height: 44 }} />
+          {picture}
+        </div>
+      ) : (
+        <div style={{ display: "flex", alignItems: "center" }}>
+          {picture}
+          <div style={{ display: "flex", width: 48 }} />
+          {words}
+        </div>
+      )}
+      <RatingLine frame={frame} ratings={data.ratings} width={inner} height={tall ? 400 : 310} />
+      <div style={{ display: "flex", flexDirection: "column", alignItems: tall ? "center" : "flex-start" }}>
+        <div style={{ display: "flex", fontSize: tall ? 52 : 46, fontWeight: 600, letterSpacing: "-0.01em", color: look.ink }}>{clubFinishVerdict(data.ratings)}</div>
+        <div style={{ display: "flex", marginTop: 6, fontSize: tall ? 38 : 32, color: look.soft }}>{`${average.amount} ${average.label}`}</div>
+        {data.next && <div style={{ display: "flex", marginTop: 6, fontSize: tall ? 38 : 32, color: look.soft }}>{`${clubFinishNext(data.next)}: ${clip(data.next.title.trim(), 40)}`}</div>}
+      </div>
     </Body>
   );
 }
@@ -631,6 +687,54 @@ function LibraryCard({ frame, data, named, covers, plate }: { frame: Frame; data
   );
 }
 
+/**
+ * "Help me pick": the question, then the books side by side (two by two on a tall one when there
+ * are more than two). Once it's over each has its count and the ones that lost step back.
+ */
+function PickVoteCard({ frame, data, covers }: { frame: Frame; data: PickVoteCardData; covers: (string | null)[] }) {
+  const inner = frame.width - 96 * 2;
+  const gap = frame.tall ? 40 : 28;
+  const books = data.books.map((book, i) => ({ ...book, cover: covers[i] ?? null }));
+  const perRow = frame.tall ? 2 : books.length;
+  const width = Math.min(frame.tall ? (books.length > 2 ? 270 : 330) : 290, Math.floor((inner - gap * (perRow - 1)) / perRow));
+  const rows = Array.from({ length: Math.ceil(books.length / perRow) }, (_, r) => books.slice(r * perRow, r * perRow + perRow));
+  const title = clip(data.title, 64);
+  const size = title.length > 40 ? 64 : title.length > 26 ? 76 : 88;
+  const over = books.some((b) => b.votes != null);
+  return (
+    <Body frame={frame}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start", width: inner }}>
+        <Eyebrow frame={frame}>{data.eyebrow}</Eyebrow>
+        <div
+          style={{
+            ...gradientText(size, { marginTop: frame.tall ? 24 : 14 }),
+            lineHeight: 1.06,
+            letterSpacing: "-0.02em",
+            textAlign: frame.tall ? "center" : "left",
+          }}
+        >
+          {title}
+        </div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: inner }}>
+        {rows.map((row, r) => (
+          <div key={r} style={{ display: "flex", justifyContent: "center", marginTop: r ? gap : 0 }}>
+            {row.map((book, i) => (
+              <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", width, marginLeft: i ? gap : 0, opacity: over && !book.ahead ? 0.55 : 1 }}>
+                <CoverTile look={frame.look} src={book.cover} title={book.title} width={width} />
+                <div style={{ display: "flex", marginTop: 18, fontSize: books.length > 3 && !frame.tall ? 24 : 28, lineHeight: 1.2, fontWeight: 600, textAlign: "center", color: frame.look.ink }}>
+                  {clip(book.title, books.length > 3 ? 32 : 40)}
+                </div>
+                {book.votes != null && <div style={{ display: "flex", marginTop: 6, fontSize: 28, color: book.ahead ? frame.look.mark : frame.look.soft }}>{votesLabel(book.votes)}</div>}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </Body>
+  );
+}
+
 /** A cover as it goes on a card: the picture, or null when it wouldn't load. */
 interface DrawnCover {
   title: string;
@@ -664,11 +768,13 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
         ? input.covers
           ? loadCovers(input.data.covers, WRAP_COVERS[shape])
           : Promise.resolve([] as DrawnCover[])
-        : input.kind === "finished" || input.kind === "club_pick"
+        : input.kind === "finished" || input.kind === "club_pick" || input.kind === "club_finish"
         ? loadCover(input.data.coverUrl)
         : Promise.resolve(null);
   // A library card keeps every favorite in its place, so its covers are loaded one for one.
-  const shelfArt = input.kind === "library_card" ? Promise.all(input.data.favorites.slice(0, LIBRARY_CARD_COVERS).map((book) => loadCover(book.coverUrl))) : Promise.resolve([] as (string | null)[]);
+  // So does a vote: every book in it is one of the choices.
+  const placed = input.kind === "library_card" ? input.data.favorites.slice(0, LIBRARY_CARD_COVERS) : input.kind === "pick_vote" ? input.data.books : [];
+  const shelfArt = Promise.all(placed.map((book) => loadCover(book.coverUrl)));
   const [fonts, loaded, shelf] = await Promise.all([cardFonts(), art, shelfArt]);
   const cover = typeof loaded === "string" ? loaded : null;
 
@@ -677,12 +783,16 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
       <Finished frame={frame} data={input.data} cover={cover} />
     ) : input.kind === "club_pick" ? (
       <ClubPick frame={frame} data={input.data} cover={cover} />
+    ) : input.kind === "club_finish" ? (
+      <ClubFinish frame={frame} data={input.data} cover={cover} />
     ) : input.kind === "streak" ? (
       <Streak frame={frame} data={input.data} />
     ) : input.kind === "portrait" ? (
       <Portrait frame={frame} data={input.data} />
     ) : input.kind === "library_card" ? (
       <LibraryCard frame={frame} data={input.data} named={input.named} covers={shelf} plate={plate} />
+    ) : input.kind === "pick_vote" ? (
+      <PickVoteCard frame={frame} data={input.data} covers={shelf} />
     ) : input.kind === "month" ? (
       <Month frame={frame} data={input.data} show={input.show} covers={Array.isArray(loaded) ? loaded : []} />
     ) : (
@@ -714,6 +824,9 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
           {input.kind === "library_card" ? (
             // The bookplate sits at the card's head, so the foot carries only the address: the reader's page, or the site.
             <CardBrand look={frame.look} size={frame.tall ? 34 : 28} address={libraryCardAddress(input.data, input.named)} />
+          ) : input.kind === "pick_vote" ? (
+            // Larger than on other pictures: this address is the point of it.
+            <CardBrand look={{ ...frame.look, soft: frame.look.ink }} size={frame.tall ? 42 : 38} plate={plate} address={input.data.address} />
           ) : (
             <CardBrand look={frame.look} size={frame.tall ? 34 : 28} plate={plate} />
           )}

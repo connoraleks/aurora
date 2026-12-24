@@ -27,6 +27,7 @@ let club: string;
 let clubBook: string;
 let privName: string; // their usernames: the address of each one's public page
 let hidName: string;
+const voteCode = "canary22"; // the link of Priv's "Help me pick"
 let open: string; // Priv's open book: the control that shows the canary can see anything at all
 const hiddenBooks: Record<string, string> = {};
 const hiddenCopies: string[] = [];
@@ -117,6 +118,13 @@ beforeAll(async () => {
   await db.admin(
     "insert into public.profile_pages (user_id, theme_book_id) values ($1, $2) on conflict (user_id) do update set theme_book_id = excluded.theme_book_id",
     [priv, hiddenBooks["Private Finished"]],
+  );
+  // Priv asked friends to pick between two books, then made one of them private.
+  await db.admin(
+    `with vote as (insert into public.pick_votes (user_id, code, closes_at) values ($1, $2, now() + interval '1 day') returning id)
+     insert into public.pick_vote_books (vote_id, book_id, position)
+     select vote.id, b, n from vote, unnest($3::uuid[]) with ordinality as t(b, n)`,
+    [priv, voteCode, [open, hiddenBooks["Private Wanted"]]],
   );
   const names = await db.admin<{ id: string; username: string }>("select id, username from public.profiles where id in ($1, $2)", [priv, hid]);
   privName = names.find((n) => n.id === priv)!.username;
@@ -252,6 +260,7 @@ describe("every function that reads past the tables' rules", () => {
       "set_book_comic_kind",
       "set_my_book_cover",
       "set_reading_now",
+      "start_pick_vote", // refuses a private copy; pick_vote leaves off one made private later
       "start_reading_timer",
       "undo_import",
       "use_import_original",
@@ -350,6 +359,8 @@ describe("no read-only function shows a hidden book", () => {
     p_year: [new Date().getUTCFullYear()],
     p_weeks_ago: [0],
     p_query: ["canary", MARK.toLowerCase()],
+    p_code: [voteCode],
+    p_browser: [null],
   });
 
   /** Functions that are not called by argument name, and why that is all right. */
@@ -375,7 +386,7 @@ describe("no read-only function shows a hidden book", () => {
    * to get the privacy rule right. Kept as a list so the control test below fails when a new
    * one joins them, which is the moment to look at how it decides who may see.
    */
-  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "cover_for", "friends_loved", "people_signals", "profile_shelf", "profile_space", "public_page", "reader_quotes"];
+  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "cover_for", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes"];
 
   const call = async (viewer: string, name: string, args: { name: string; type: string }[], picked: unknown[]) => {
     const list = args.map((a, i) => `${a.name} => $${i + 1}::${a.type}`).join(", ");

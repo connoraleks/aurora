@@ -166,6 +166,7 @@ describe("file names", () => {
     expect(shareCardFileName("finished", "Piranesi")).toBe("piranesi-finished.png");
     expect(shareCardFileName("streak")).toBe("reading-streak.png");
     expect(shareCardFileName("club_pick", "The Night Owls!")).toBe("the-night-owls-pick.png");
+    expect(shareCardFileName("club_finish", "The Night Owls!")).toBe("the-night-owls-ratings.png");
     expect(shareCardFileName("year", 2026)).toBe("2026-in-books.png");
     expect(shareCardFileName("portrait")).toBe("reader-portrait.png");
     expect(shareCardFileName("library_card")).toBe("library-card.png");

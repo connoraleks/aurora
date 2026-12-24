@@ -79,6 +79,8 @@ struct SmallPillLook: ViewModifier {
             // Small pills sit in rows; past the second accessibility size one pill ("Discussion
             // 2 new") was wider than the screen.
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            // One still too wide shrinks a little before it is cut short.
+            .minimumScaleFactor(0.6)
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
             .foregroundStyle(selected ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(destructive ? Theme.danger : Theme.ink))

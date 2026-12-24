@@ -112,17 +112,17 @@ const MAX_EVENTS = 20_000;
 // .limit() asks for, so events are read in pages.
 const PAGE_SIZE = 1_000;
 
-export type EventRow = { user_book_id: string; format: string; percent: number | string; source: string; created_at: string };
+export type EventRow = { user_book_id: string; format: string; percent: number | string; source: string; created_at: string; minutes?: number | null };
 
 /**
  * Progress events, oldest first. Newest are read first, so a cap drops the oldest. With
  * `onlyReading`, just the events of the books being read now: the filter rides on the join
  * to the shelf row, so it needs no list of ids (and no earlier query to get one).
  */
-async function loadEvents(supabase: SupabaseClient, userId: string, onlyReading = false) {
+export async function loadEvents(supabase: SupabaseClient, userId: string, onlyReading = false) {
   const rows: EventRow[] = [];
   for (let from = 0; from < MAX_EVENTS; from += PAGE_SIZE) {
-    const columns = "user_book_id, format, percent, source, created_at";
+    const columns = "user_book_id, format, percent, source, created_at, minutes";
     let query = supabase
       .from("progress_events")
       .select(onlyReading ? `${columns}, user_book:user_books!inner(status)` : columns)
@@ -146,6 +146,7 @@ export function toStatEvents(rows: EventRow[]): StatEvent[] {
     percent: Number(e.percent),
     source: e.source as StatEvent["source"],
     createdAt: e.created_at,
+    minutes: e.minutes,
   }));
 }
 

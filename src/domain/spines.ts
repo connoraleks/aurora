@@ -256,7 +256,7 @@ export function contrast(a: RGB, b: RGB): number {
 }
 
 /** How colorful: 0 for grays, 1 for a pure hue. */
-function chroma([r, g, b]: RGB): number {
+export function chroma([r, g, b]: RGB): number {
   return (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
 }
 
@@ -329,7 +329,7 @@ export function coverColors(rgb: Uint8Array | readonly number[], count = 6): { c
 const CREAM = parseHex(SPINE_CREAM)!;
 const INK = parseHex(SPINE_INK)!;
 
-const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const mixColors = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /**
  * A spine's colors from its cover's pixels (RGB, 3 bytes each; the server reads a 48×72 copy).
@@ -352,7 +352,7 @@ export function spinePalette(rgb: Uint8Array | readonly number[]): SpinePalette 
   else {
     ink = contrast(CREAM, base) >= contrast(INK, base) ? CREAM : INK;
     for (let step = 1; contrast(ink, base) < SPINE_MIN_CONTRAST && step <= 20; step++) {
-      base = mix(base, ink === CREAM ? [0, 0, 0] : [255, 255, 255], 0.06).map(Math.round) as unknown as RGB;
+      base = mixColors(base, ink === CREAM ? [0, 0, 0] : [255, 255, 255], 0.06).map(Math.round) as unknown as RGB;
     }
   }
   return { base: toHex(base), accent: toHex(accent), ink: toHex(ink) };
