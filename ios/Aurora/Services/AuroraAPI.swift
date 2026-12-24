@@ -104,6 +104,58 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
     }
 }
 
+/// A row of your library as the database sends it: the shelf entry, and where you put it.
+struct PlacedShelfEntry: Decodable {
+    let entry: ShelfEntry
+    let libraryPosition: Int?
+    let readPosition: Int?
+    let stackId: UUID?
+    let stackPosition: Int?
+
+    private enum CodingKeys: String, CodingKey {
+        case libraryPosition = "library_position"
+        case readPosition = "read_position"
+        case stackId = "stack_id"
+        case stackPosition = "stack_position"
+    }
+
+    init(from decoder: Decoder) throws {
+        entry = try ShelfEntry(from: decoder)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        libraryPosition = try c.decodeIfPresent(Int.self, forKey: .libraryPosition)
+        readPosition = try c.decodeIfPresent(Int.self, forKey: .readPosition)
+        stackId = try c.decodeIfPresent(UUID.self, forKey: .stackId)
+        stackPosition = try c.decodeIfPresent(Int.self, forKey: .stackPosition)
+    }
+}
+
+/// Where you put your books, read with the library's rows (mirrors withOwnPlacement in
+/// src/lib/data.ts). Only placed and stacked books appear: a place of 0 means "not placed".
+struct ShelfPlacement: Equatable {
+    /// Entry id -> your place for it within its Library section.
+    var libraryOrder: [UUID: Int] = [:]
+    /// Entry id -> your place for it on the one Read shelf of "Group by Status".
+    var readOrder: [UUID: Int] = [:]
+    /// Entry id -> the stack it is in.
+    var stackOf: [UUID: UUID] = [:]
+    /// Entry id -> your place for it inside its stack.
+    var stackOrder: [UUID: Int] = [:]
+
+    init() {}
+
+    init(_ rows: [PlacedShelfEntry]) {
+        for row in rows {
+            let id = row.entry.id
+            if let place = row.libraryPosition, place > 0 { libraryOrder[id] = place }
+            if let place = row.readPosition, place > 0 { readOrder[id] = place }
+            if let stack = row.stackId {
+                stackOf[id] = stack
+                if let place = row.stackPosition, place > 0 { stackOrder[id] = place }
+            }
+        }
+    }
+}
+
 /// A friend's or clubmate's rating and review of a book.
 struct FriendReview: Decodable, Identifiable {
     let userId: UUID
@@ -180,8 +232,10 @@ struct ProfileSummary: Decodable {
 struct AuroraAPI {
     let client: SupabaseClient
 
-    private static let shelfColumns =
-        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, started_on, spoiler_shield, updated_at, last_active_at, cover_url, own_series_name, own_series_position, own_genre, book:books(id, title, authors, cover_url, isbn13, subtitle, series_name, series_position, series_count, hardcover_series_id, comic_kind, page_count, subjects, subjects_checked_at)"
+    /// A row of your library: the same lists the website's Library reads (src/lib/reads.ts).
+    /// The book under it is the catalog's (books, not shown_book), so the catalog's cover and
+    /// your own pick stay apart; ShelfEntry.coverUrl chooses.
+    private static let shelfColumns = "\(Reads.myShelfColumns), book:books(\(Reads.shelfBookColumns))"
 
     func currentUserId() async throws -> UUID {
         try await client.auth.session.user.id
@@ -218,7 +272,7 @@ struct AuroraAPI {
         let userId = try await currentUserId()
         return try await client
             .from("user_books")
-            .select("user_id, status, rating, review, review_has_spoilers, moods, pace, profile:profiles(username, display_name, avatar_url)")
+            .select(Reads.bookReviewColumns)
             .eq("book_id", value: bookId.uuidString)
             .neq("user_id", value: userId.uuidString)
             .not("reviewed_at", operator: .is, value: "null")
@@ -294,6 +348,20 @@ struct AuroraAPI {
             .order("updated_at", ascending: false)
             .execute()
             .value
+    }
+
+    /// The same shelf with where you put each book (your order in a section and on the Read
+    /// shelf, its stack and its place there): one request, as the website's getMyShelf.
+    func library() async throws -> (entries: [ShelfEntry], placement: ShelfPlacement) {
+        let userId = try await currentUserId()
+        let rows: [PlacedShelfEntry] = try await client
+            .from("user_books")
+            .select(Self.shelfColumns)
+            .eq("user_id", value: userId.uuidString)
+            .order("updated_at", ascending: false)
+            .execute()
+            .value
+        return (rows.map(\.entry), ShelfPlacement(rows))
     }
 
     /// Finds or creates the catalog row for a book (de-duplicated by ISBN server-side).

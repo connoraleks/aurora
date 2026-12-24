@@ -373,10 +373,11 @@ enum ShowcaseFixtures {
         t["achievements"] = []
         t["blocks"] = []
         // Sam's own log, for the book page. (Friends' feeds filter on user_id, so these stay out.)
-        func logged(_ n: Int, _ e: UUID, format: String, percent: Double, page: Int?, chapter: String? = nil, note: String? = nil, minutes: Double) -> [String: Any] {
+        func logged(_ n: Int, _ e: UUID, format: String, percent: Double, page: Int?, chapter: String? = nil, note: String? = nil, timeRead: Int? = nil, minutes: Double) -> [String: Any] {
             [
                 "id": n, "user_id": s(me), "user_book_id": s(e), "format": format, "percent": percent, "page": page ?? NSNull(),
                 "position_seconds": NSNull(), "chapter_label": chapter ?? NSNull(), "note": note ?? NSNull(), "created_at": ago(minutes: minutes),
+                "minutes": timeRead ?? NSNull(),
             ]
         }
         // What friends logged lately: Friends' timeline, and "2h ago" under Ana in the bar.
@@ -391,8 +392,8 @@ enum ShowcaseFixtures {
             friendLogged(9201, ana, id(213), lantern, format: "audiobook", percent: 71, minutes: 130),
             friendLogged(9202, priya, id(211), lantern, format: "ebook", percent: 55, minutes: 60 * 7),
             friendLogged(9203, leo, id(215), pines, format: "physical", percent: 100, minutes: 60 * 24 * 11),
-            logged(9101, eLantern, format: "ebook", percent: 42, page: 161, chapter: "Chapter 12", note: "The harbor master again.", minutes: 40),
-            logged(9102, eLantern, format: "ebook", percent: 36, page: 139, chapter: "Chapter 10", minutes: 60 * 26),
+            logged(9101, eLantern, format: "ebook", percent: 42, page: 161, chapter: "Chapter 12", note: "The harbor master again.", timeRead: 35, minutes: 40),
+            logged(9102, eLantern, format: "ebook", percent: 36, page: 139, chapter: "Chapter 10", timeRead: 65, minutes: 60 * 26),
             logged(9103, eLantern, format: "ebook", percent: 27, page: 104, chapter: "Chapter 8", minutes: 60 * 50),
             logged(9104, eLantern, format: "ebook", percent: 15, page: 58, chapter: "Chapter 4", minutes: 60 * 24 * 5),
             logged(9105, eLantern, format: "ebook", percent: 6, page: 23, chapter: "Chapter 2", minutes: 60 * 24 * 8),

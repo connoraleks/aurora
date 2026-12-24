@@ -65,7 +65,9 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var week: Int?
         var weeks: Int?
         var endsOn: String?
-        /// A book to finish by a date: the day, and what that takes a day now.
+        /// A book to finish by a date: the day, what that takes a day now, and false when the
+        /// book isn't started.
+        var started: Bool?
         var finishBy: String?
         var perDay: Int?
         var perDayUnit: String?
@@ -84,7 +86,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case profileUsername = "profile_username"
             case percent
             case label, week, weeks, endsOn = "ends_on"
-            case finishBy = "finish_by", perDay = "per_day", perDayUnit = "per_day_unit"
+            case finishBy = "finish_by", perDay = "per_day", perDayUnit = "per_day_unit", started
         }
     }
 
@@ -144,7 +146,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "finish_behind":
             let by = d.finishBy.map { FinishPlan.date(String($0.prefix(10)), today: String($0.prefix(10))) }
             let unit = d.perDayUnit.flatMap(FinishPlan.Unit.init(rawValue:)) ?? .pages
-            return Text(title: "You're a little behind in \(book)",
+            // "Behind" is wrong for a book that isn't started (a date on a Want to read book).
+            return Text(title: d.started == false ? "Time to start \(book)" : "You're a little behind in \(book)",
                         body: d.perDay.flatMap { n in by.map { "\(FinishPlan.amount(n, unit)) a day gets you there by \($0)." } })
         case "club_invite":
             return Text(title: "\(actor) invited you to join \(club)", body: "Accept or decline in Social.")

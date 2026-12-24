@@ -52,6 +52,7 @@ import {
 import { saveToCatalog } from "@/lib/catalog-writes";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
 import { loadPicks, schedulePicks, weeklyPicksOn } from "@/lib/picks";
+import { OPEN_ROUND_COLUMNS } from "@/lib/reads";
 
 const TIMEOUT_MS = 5000;
 const DAY = 86_400;
@@ -1096,7 +1097,7 @@ export interface OpenRound {
 export async function loadOpenRounds(supabase: SupabaseClient): Promise<OpenRound[]> {
   const { data } = await supabase
     .from("book_rounds")
-    .select("id, club_id, title, club:clubs!inner(name)")
+    .select(OPEN_ROUND_COLUMNS)
     .eq("status", "nominating")
     .order("created_at", { ascending: false })
     .limit(20);

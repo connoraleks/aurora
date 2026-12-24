@@ -109,8 +109,6 @@ struct AccountSettings: Codable, Equatable {
 
 extension AuroraAPI {
     private static let profileColumns = "username, display_name, bio, avatar_url, favorite_genres, filter_profanity"
-    private static let settingsColumns =
-        "theme, backdrop_style, backdrop_intensity, icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats, weekly_picks"
 
     func editableProfile() async throws -> EditableProfile {
         let userId = try await currentUserId()
@@ -281,7 +279,7 @@ extension AuroraAPI {
         let userId = try await currentUserId()
         let rows: [AccountSettings] = try await client
             .from("user_settings")
-            .select(Self.settingsColumns)
+            .select(Reads.settingsColumns)
             .eq("user_id", value: userId.uuidString)
             .limit(1)
             .execute()

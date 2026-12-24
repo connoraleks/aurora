@@ -26,4 +26,48 @@ final class WhatsNewDaysTests: XCTestCase {
         XCTAssertEqual(days.map(\.id), ["b", "a"])
         XCTAssertEqual(WhatsNewRelease.byDay([]).count, 0)
     }
+
+    // The same cases as src/domain/whats-new.test.ts.
+    private func at(_ iso: String) -> Date { try! Date.ISO8601FormatStyle().parse(iso) }
+
+    private func ids(_ releases: [WhatsNewRelease], seen: String? = nil, joined: String? = nil, built: String = "2027-06-01T00:00:00Z", now: String = "2026-12-21T00:00:00Z") -> [String] {
+        WhatsNew.releasesToShow(releases, seenId: seen, joinedAt: joined.map(at), builtAt: at(built), now: at(now)).map(\.id)
+    }
+
+    func testEveryReleaseSinceTheLastOneSeenShows() {
+        let releases = [release("2026-12-20", "2026-12-20", ["B"]), release("2026-12-12", "2026-12-12", ["A"])]
+        XCTAssertEqual(ids(releases, joined: "2026-12-01T00:00:00Z"), ["2026-12-20", "2026-12-12"])
+        XCTAssertEqual(ids(releases, seen: "2026-12-12"), ["2026-12-20"])
+        XCTAssertEqual(ids(releases, seen: "2026-12-20"), [])
+        XCTAssertEqual(ids(releases.reversed()), ["2026-12-20", "2026-12-12"])
+    }
+
+    func testAnUpdateThatSkipsSeveralTellsAboutAllOfThem() {
+        let releases = [
+            release("2026-12-24h", "2026-12-24", ["Pick"]),
+            release("2026-12-24g", "2026-12-23", ["Finish by"]),
+            release("2026-12-22", "2026-12-22", ["Themes"]),
+            release("2026-12-16", "2026-12-16", ["Old"]),
+        ]
+        let shown = WhatsNew.releasesToShow(releases, seenId: "2026-12-16", joinedAt: nil, builtAt: at("2026-12-25T00:00:00Z"), now: at("2026-12-26T00:00:00Z"))
+        XCTAssertEqual(shown.map(\.id), ["2026-12-24h", "2026-12-24g", "2026-12-22"])
+        let update = WhatsNewUpdate(shown)
+        XCTAssertEqual(update?.id, "2026-12-24h")
+        XCTAssertEqual(update?.items.map(\.title), ["Pick", "Finish by", "Themes"])
+        XCTAssertNil(WhatsNewUpdate([]))
+    }
+
+    func testOnlyWhatThisBuildHasAndWhatCameAfterJoining() {
+        let releases = [release("2026-12-20", "2026-12-20", ["B"]), release("2026-12-12", "2026-12-12", ["A"])]
+        XCTAssertEqual(ids(releases, built: "2026-12-15T00:00:00Z"), ["2026-12-12"])
+        XCTAssertEqual(ids(releases, seen: "2026-12-12", built: "2026-12-15T00:00:00Z"), [])
+        XCTAssertEqual(ids(releases, joined: "2026-12-20T18:00:00Z"), [])
+        XCTAssertEqual(ids(releases, joined: "2026-12-15T00:00:00Z"), ["2026-12-20"])
+        XCTAssertEqual(ids(releases, now: "2027-03-01T00:00:00Z"), [])
+        XCTAssertEqual(ids(releases, now: "2027-01-30T00:00:00Z"), ["2026-12-20"])
+    }
+
+    func testTheSheetListsSixAndOneOrTwoMoreRatherThanAButtonForThem() {
+        XCTAssertEqual([1, 6, 7, 8, 9, 33].map(WhatsNew.popupFirst), [1, 6, 7, 8, 6, 6])
+    }
 }

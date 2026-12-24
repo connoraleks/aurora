@@ -345,7 +345,7 @@ extension AuroraAPI {
         }
         let rows: [Row] = try await client
             .from("books")
-            .select("id, title, cover_url, series_name, series_position")
+            .select(Reads.seriesBookColumns)
             .in("hardcover_series_id", values: Array(ids))
             .order("series_position", ascending: true, nullsFirst: false)
             .limit(1000)

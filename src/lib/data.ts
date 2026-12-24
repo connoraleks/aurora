@@ -24,6 +24,35 @@ import { collectsProgress } from "@/lib/comics";
 import { friendStatuses } from "@/domain/friend-status";
 import { isSuggestionReason, type SuggestionWhy } from "@/domain/friend-suggestions";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import {
+  ACTIVITY_COLUMNS,
+  BOOK_PAGE_COLUMNS,
+  BOOK_REVIEW_COLUMNS,
+  CHEER_RECEIVED_COLUMNS,
+  CLUB_BOOK_COLUMNS,
+  CLUB_INVITE_COLUMNS,
+  CLUB_MEMBER_COLUMNS,
+  CLUB_READ_COLUMNS,
+  COLLECTION_COLUMNS,
+  COMMENT_COLUMNS,
+  DISCUSSION_BOOK_COLUMNS,
+  FRIENDSHIP_COLUMNS,
+  MEETING_COLUMNS,
+  MY_CLUB_COLUMNS,
+  MY_SHELF_COLUMNS,
+  NEXT_MEETING_COLUMNS,
+  NOMINATION_COLUMNS,
+  PERSON,
+  PERSON_PAGE_COLUMNS,
+  POLL_COLUMNS,
+  READING_NOW_COLUMNS,
+  REPORTED_COMMENT_COLUMNS,
+  REPORT_COLUMNS,
+  ROUND_COLUMNS,
+  SERIES_BOOK_COLUMNS,
+  SHELF_BOOK_COLUMNS,
+  SHELF_COPY_COLUMNS,
+} from "@/lib/reads";
 import { SHOWN_COVER } from "@/lib/shown-book";
 import { loadYearGoal } from "@/lib/stats";
 import type { GoalUnit } from "@/domain/stats";
@@ -83,7 +112,7 @@ export async function getMyClubs(): Promise<ClubSummary[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("club_memberships")
-    .select("role, clubs!inner(id, name, description, club_memberships(count))")
+    .select(MY_CLUB_COLUMNS)
     .eq("user_id", viewer.id)
     .order("joined_at", { ascending: true });
   if (error) throw error;
@@ -194,12 +223,12 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
     loadClubLook(supabase, clubId),
     supabase
       .from("club_memberships")
-      .select("user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)")
+      .select(CLUB_MEMBER_COLUMNS)
       .eq("club_id", clubId)
       .order("joined_at"),
     supabase
       .from("club_invites")
-      .select("id, code, role, expires_at, max_uses, use_count")
+      .select(CLUB_INVITE_COLUMNS)
       .eq("club_id", clubId)
       .is("revoked_at", null)
       .gt("expires_at", new Date().toISOString())
@@ -213,7 +242,7 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
       .limit(3),
     supabase
       .from("club_books")
-      .select("id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)")
+      .select(CLUB_BOOK_COLUMNS)
       .eq("club_id", clubId)
       .in("status", ["current", "upcoming"])
       .order("created_at", { ascending: false }),
@@ -308,7 +337,7 @@ export async function getFinishedClubBooks(clubId: string, limit = 20): Promise<
   const supabase = await createClient();
   const { data } = await supabase
     .from("club_books")
-    .select("id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)")
+    .select(CLUB_BOOK_COLUMNS)
     .eq("club_id", clubId)
     .eq("status", "finished")
     .order("created_at", { ascending: false })
@@ -336,18 +365,6 @@ export interface ProgressEventRow {
   minutes?: number | null;
 }
 
-const BOOK_FIELDS =
-  "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
-
-/** A book's columns inside `book:shown_book(...)`, where the cover is already the one to show. */
-const BOOK_COLUMNS = `${BOOK_FIELDS}, cover_url`;
-
-/** The same for a book on its own (`from("books")`, `book:books(...)`): your cover when you have the book. */
-const LONE_BOOK_COLUMNS = `${BOOK_FIELDS}, ${SHOWN_COVER}`;
-
-/** A bookcase's books also carry their comic kind (the Books / Comics filter) and genres (Group by Genre). */
-const SHELF_BOOK_COLUMNS = `${BOOK_COLUMNS}, comic_kind, subjects, subjects_checked_at`;
-
 /**
  * Books of the reader's series that are in the catalog but not in their library, by series
  * key, for the "+ Add" slots when sorting the Library by series.
@@ -358,7 +375,7 @@ export async function getMySeriesGaps(shelf: { book: BookRow }[]): Promise<Recor
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("books")
-    .select("id, title, cover_url, series_name, series_position")
+    .select(SERIES_BOOK_COLUMNS)
     .in("hardcover_series_id", ids.slice(0, 200))
     .order("series_position", { ascending: true, nullsFirst: false })
     .limit(1000);
@@ -377,19 +394,11 @@ export async function getMySeriesGaps(shelf: { book: BookRow }[]): Promise<Recor
   }
   return gaps;
 }
-const SHELF_COLUMNS =
-  "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url";
-
-/** The reader's own placement columns for a copy, read with the shelf row in one query. */
-const SHELF_OWN_COLUMNS = "own_series_name, own_series_position, own_genre, library_position, stack_id, stack_position, last_active_at";
-
 /**
  * A column list without own_genre, for the moment the site is live before the genre
  * migration (the query fails with 42703, "no such column").
  */
 const withoutOwnGenre = (columns: string) => columns.replace(" own_genre,", "");
-/** Your own Library only: your place for a book on the Read shelf of "Group by Status". */
-const READ_ORDER_COLUMN = "read_position";
 const NO_SUCH_COLUMN = "42703";
 
 interface ShelfOwnColumns {
@@ -436,18 +445,13 @@ export const getMyShelf = cache(async (): Promise<(ShelfEntry & { book: BookRow 
   const viewer = await getViewer();
   if (!viewer) return [];
   const supabase = await createClient();
-  // One round trip: the series fix, Library order and stack ride along with the row.
-  const load = (own: string) =>
-    supabase
-      .from("user_books")
-      .select(`${SHELF_COLUMNS}, ${own}, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`)
-      .eq("user_id", viewer.id)
-      .order("updated_at", { ascending: false });
-  let { data, error } = await load(`${SHELF_OWN_COLUMNS}, ${READ_ORDER_COLUMN}`);
-  // Before a new column exists (the site can go live a moment before its migration): the
-  // shelf without read_position, then without own_genre too.
-  if (error?.code === NO_SUCH_COLUMN) ({ data, error } = await load(SHELF_OWN_COLUMNS));
-  if (error?.code === NO_SUCH_COLUMN) ({ data, error } = await load(withoutOwnGenre(SHELF_OWN_COLUMNS)));
+  // One round trip: the series fix, Library order and stack ride along with the row. The
+  // iPhone reads the same list (MY_SHELF_COLUMNS in reads.ts).
+  const { data, error } = await supabase
+    .from("user_books")
+    .select(`${MY_SHELF_COLUMNS}, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`)
+    .eq("user_id", viewer.id)
+    .order("updated_at", { ascending: false });
   if (error) throw error;
   return withTitleSeries(
     ((data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((row) =>
@@ -475,7 +479,7 @@ export interface ShelfCollection {
 async function loadCollections(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<ShelfCollection[]> {
   const { data, error } = await supabase
     .from("collections")
-    .select("id, name, description, books:collection_books(user_book_id, added_at, position)")
+    .select(COLLECTION_COLUMNS)
     .eq("user_id", userId)
     .order("position")
     .order("created_at");
@@ -545,8 +549,6 @@ export interface BookReview {
   profile: Pick<Profile, "username" | "display_name" | "avatar_url"> | null;
 }
 
-/** books columns the book page needs beyond BOOK_COLUMNS (series link, comic kind). */
-const BOOK_PAGE_EXTRA_COLUMNS = "series_slug, comic_kind, issue_number, metron_series_id";
 
 export async function getBookPage(bookId: string): Promise<BookPage | null> {
   const viewer = await getViewer();
@@ -558,20 +560,20 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   const ownCopy = (columns: string) =>
     supabase.from("user_books").select(columns).eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle();
   const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows, addedByMe, collectsRow] = await Promise.all([
-    supabase.from("books").select(`${LONE_BOOK_COLUMNS}, ${BOOK_PAGE_EXTRA_COLUMNS}`).eq("id", bookId).maybeSingle(),
+    supabase.from("books").select(BOOK_PAGE_COLUMNS).eq("id", bookId).maybeSingle(),
     (async (): Promise<{ data: (ShelfEntry & ShelfOwnColumns) | null }> => {
-      const columns = `${SHELF_COLUMNS}, own_genre, own_series_name, own_series_position`;
+      const columns = `${SHELF_COPY_COLUMNS}, own_genre, own_series_name, own_series_position`;
       let found = await ownCopy(columns);
       // Before the genre migration is deployed: the copy without its genre.
       if (found.error?.code === NO_SUCH_COLUMN) found = await ownCopy(withoutOwnGenre(columns));
       return { data: found.data as unknown as (ShelfEntry & ShelfOwnColumns) | null };
     })(),
     // RLS limits club_books to clubs the viewer belongs to.
-    supabase.from("club_books").select("id, status, club:clubs!inner(id, name)").eq("book_id", bookId),
+    supabase.from("club_books").select(CLUB_READ_COLUMNS).eq("book_id", bookId),
     // The next meeting about this book in any of the viewer's clubs (RLS limits meetings too).
     supabase
       .from("meetings")
-      .select("id, title, starts_at, club_id, club_book:club_books!inner(book_id)")
+      .select(NEXT_MEETING_COLUMNS)
       .eq("club_book.book_id", bookId)
       .gt("starts_at", new Date().toISOString())
       .order("starts_at")
@@ -579,7 +581,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
       .maybeSingle(),
     supabase
       .from("user_books")
-      .select("user_id, status, rating, review, review_has_spoilers, moods, pace, reviewed_at, profile:profiles(username, display_name, avatar_url)")
+      .select(BOOK_REVIEW_COLUMNS)
       .eq("book_id", bookId)
       .neq("user_id", viewer.id)
       .not("reviewed_at", "is", null)
@@ -789,9 +791,6 @@ export interface MeetingRow {
   club_book: { book: { id: string; title: string } } | null;
 }
 
-const MEETING_COLUMNS =
-  "id, club_id, club_book_id, title, starts_at, ends_at, timezone, location, video_url, notes, updated_at, rsvps:meeting_rsvps(user_id, response, profile:profiles(username, display_name, avatar_url)), club_book:club_books(book:books(id, title))";
-
 /** Upcoming (including ones that started in the last 6 hours) and recent past meetings. */
 export async function getClubMeetings(clubId: string): Promise<{ upcoming: MeetingRow[]; past: MeetingRow[] }> {
   const supabase = await createClient();
@@ -860,7 +859,7 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
   const supabase = await createClient();
   const { data: clubBook } = await supabase
     .from("club_books")
-    .select(`id, club_id, status, book:shown_book!inner(${BOOK_COLUMNS})`)
+    .select(DISCUSSION_BOOK_COLUMNS)
     .eq("id", clubBookId)
     .maybeSingle();
   if (!clubBook) return null;
@@ -870,14 +869,14 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
     supabase
       .from("comments")
       .select(
-        "id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url), reactions:comment_reactions(kind, user_id)",
+        COMMENT_COLUMNS,
       )
       .eq("club_book_id", clubBookId)
       .order("anchor_percent")
       .order("created_at")
       .limit(500),
     supabase.rpc("discussion_summary", { p_club_book: clubBookId }),
-    supabase.from("user_books").select(SHELF_COLUMNS).eq("user_id", viewer.id).eq("book_id", book.id).maybeSingle(),
+    supabase.from("user_books").select(SHELF_COPY_COLUMNS).eq("user_id", viewer.id).eq("book_id", book.id).maybeSingle(),
   ]);
   if (comments.error) throw comments.error;
   const s = (summary.data as DiscussionSummary[] | null)?.[0];
@@ -951,8 +950,6 @@ export interface RoundDetail {
   results: RoundResult[];
 }
 
-const ROUND_COLUMNS = "id, club_id, title, status, nominations_per_member, winner_book_id, created_at, closed_at";
-
 export async function getRounds(clubId: string): Promise<RoundRow[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -974,7 +971,7 @@ export async function getRound(roundId: string): Promise<RoundDetail | null> {
   const [noms, ballot, results] = await Promise.all([
     supabase
       .from("round_nominations")
-      .select(`id, book_id, nominated_by, pitch, book:books!inner(${LONE_BOOK_COLUMNS}), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)`)
+      .select(NOMINATION_COLUMNS)
       .eq("round_id", roundId)
       .order("created_at"),
     supabase.from("round_ballots").select("ranking").eq("round_id", roundId).eq("user_id", viewer.id).maybeSingle(),
@@ -1011,7 +1008,7 @@ export async function getPolls(clubId: string, limit = 10): Promise<PollRow[]> {
   const { data, error } = await supabase
     .from("polls")
     .select(
-      "id, question, allow_multiple, closes_at, closed_at, created_by, created_at, creator:profiles!polls_created_by_fkey(username, display_name), options:poll_options(id, label, position), votes:poll_votes(option_id, user_id)",
+      POLL_COLUMNS,
     )
     .eq("club_id", clubId)
     .order("created_at", { ascending: false })
@@ -1043,8 +1040,6 @@ export interface FriendsOverview {
   blocked: PersonSummary[];
 }
 
-const PERSON = "id, username, display_name, avatar_url";
-
 export async function getFriendsOverview(): Promise<FriendsOverview> {
   const viewer = await getViewer();
   const empty = { friends: [], incoming: [], outgoing: [], blocked: [] };
@@ -1054,7 +1049,7 @@ export async function getFriendsOverview(): Promise<FriendsOverview> {
     supabase
       .from("friendships")
       .select(
-        `id, requester_id, addressee_id, status, created_at, requester:profiles!friendships_requester_id_fkey(${PERSON}), addressee:profiles!friendships_addressee_id_fkey(${PERSON})`,
+        FRIENDSHIP_COLUMNS,
       )
       .order("created_at", { ascending: false }),
     // Profiles RLS hides blocked people even from the blocker, so this goes through an RPC.
@@ -1129,7 +1124,7 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
   const { data } = await supabase
     .from("progress_events")
     .select(
-      `id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:shown_book(id, title, authors, cover_url), cheers(emoji, from_user)`,
+      ACTIVITY_COLUMNS,
     )
     .in("user_id", friendIds)
     .order("created_at", { ascending: false })
@@ -1195,7 +1190,7 @@ export async function getReadingNow(userIds?: string[]): Promise<ReadingNowRow[]
   const since = new Date(Date.now() - PRESENCE_LOG_FRESH_SECONDS * 1000).toISOString();
   let query = supabase
     .from("reading_presence")
-    .select(`started_at, updated_at, via, user:profiles(${PERSON}), book:shown_book(id, title, authors, cover_url)`)
+    .select(READING_NOW_COLUMNS)
     .neq("user_id", viewer.id)
     .gte("updated_at", since)
     .order("started_at", { ascending: false })
@@ -1235,8 +1230,6 @@ export interface CheerReceived {
   achievement: { id: number; key: string; level: number } | null;
 }
 
-const CHEER_RECEIVED = `id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(id, percent, book:shown_book(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)`;
-
 /** Cheers other people gave your progress lately, newest first: Home's line, until you clear it. */
 export async function getCheersForMe(days = 14, limit = 12): Promise<CheerReceived[]> {
   const viewer = await getViewer();
@@ -1266,7 +1259,7 @@ async function cheersReceived(userId: string, days: number, limit: number): Prom
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
   const { data } = await supabase
     .from("cheers")
-    .select(CHEER_RECEIVED)
+    .select(CHEER_RECEIVED_COLUMNS)
     .eq("to_user", userId)
     .gte("created_at", since)
     .order("created_at", { ascending: false })
@@ -1331,9 +1324,9 @@ export const findPerson = cache(async (username: string): Promise<PersonRow | nu
   if (!viewer) return null;
   const supabase = await createClient();
   const find = (columns: string) => supabase.from("profiles").select(columns).eq("username", username.toLowerCase()).maybeSingle();
-  let found = await find(`${PERSON}, bio, favorite_genres, bookplate`);
+  let found = await find(`${PERSON_PAGE_COLUMNS}, bookplate`);
   // Before the bookplate migration is live: the profile as it was.
-  if (found.error?.code === NO_SUCH_COLUMN) found = await find(`${PERSON}, bio, favorite_genres`);
+  if (found.error?.code === NO_SUCH_COLUMN) found = await find(PERSON_PAGE_COLUMNS);
   return found.data as unknown as PersonRow | null;
 });
 
@@ -1344,7 +1337,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
 
   const year = new Date().getUTCFullYear();
   const timeZone = await getViewerTimeZone();
-  const shelfColumns = `${SHELF_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, own_genre, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`;
+  const shelfColumns = `${SHELF_COPY_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, own_genre, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`;
   const [friendship, block, theirClubs, myClubs, shelf, goal, access, collections, summary, achievements, bookcase, stacks, portrait] = await Promise.all([
     supabase
       .from("friendships")
@@ -1370,7 +1363,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       // Before the migration is deployed the function doesn't exist: read the table as before.
       const direct = await supabase
         .from("user_books")
-        .select(`${SHELF_COLUMNS}, own_series_name, own_series_position, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`)
+        .select(`${SHELF_COPY_COLUMNS}, own_series_name, own_series_position, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`)
         .eq("user_id", person.id)
         .order("updated_at", { ascending: false })
         .limit(2000);
@@ -1455,7 +1448,7 @@ export async function getClubReports(clubId: string): Promise<{ reports: ReportR
   const supabase = await createClient();
   const { data } = await supabase
     .from("reports")
-    .select("id, subject_type, subject_id, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(display_name)")
+    .select(REPORT_COLUMNS)
     .eq("club_id", clubId)
     .order("status")
     .order("created_at", { ascending: false })
@@ -1468,7 +1461,7 @@ export async function getClubReports(clubId: string): Promise<{ reports: ReportR
     const { data: rows } = await supabase
       .from("comments")
       .select(
-        "id, club_book_id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)",
+        REPORTED_COMMENT_COLUMNS,
       )
       .in("id", commentIds);
     for (const c of (rows ?? []) as unknown as (CommentRow & { club_book_id: string })[]) comments.set(c.id, c);

@@ -65,7 +65,7 @@ final class ShelfModel {
     func entry(bookId: UUID) -> ShelfEntry? { entries.first { $0.bookId == bookId } }
 
     /// Loads everything. Your books show as soon as they are in: one round of requests
-    /// straight to the database. Stats and automatic stack names go through the website,
+    /// straight to the database, where your books come with where you put them. Stats and automatic stack names go through the website,
     /// which is slower, so they follow without holding up the shelf, a save or a sheet.
     func load(force: Bool = false) async {
         if !force, let loadedAt, Date().timeIntervalSince(loadedAt) < 60 { return }
@@ -76,28 +76,24 @@ final class ShelfModel {
         let api = self.api
         let lateStats = Task { try? await api.stats() }
         let lateNames = Task { try? await api.automaticStackNames() }
-        async let shelf = api.shelf()
+        async let library = api.library()
         async let profile = api.myProfile()
         async let collections = api.myCollections()
-        async let order = api.libraryOrder()
-        async let read = api.readOrder()
-        async let stacks = api.stacks()
+        async let names = api.stackNames()
         async let tags = api.myBookTags()
         async let privateCopies = api.privateCopies()
 
-        let loaded: (entries: [ShelfEntry], me: ProfileSummary?)?
+        let loaded: (library: (entries: [ShelfEntry], placement: ShelfPlacement), me: ProfileSummary?)?
         var failure: String?
         do {
-            loaded = (entries: try await shelf, me: try await profile)
+            loaded = (library: try await library, me: try await profile)
         } catch {
             loaded = nil
             failure = "Couldn't load your library. \(ErrorText.reason(error))"
         }
-        // Before the custom shelves, Library order or stacks migrations these fail; carry on without.
+        // If one of these fails, carry on with what was there.
         let freshCollections = try? await collections
-        let freshOrder = try? await order
-        let freshRead = try? await read
-        let freshStacks = try? await stacks
+        let freshNames = try? await names
         let freshTags = try? await tags
         let freshPrivate = try? await privateCopies
         // A newer load, or a change shown ahead of its save, is in charge now.
@@ -108,7 +104,12 @@ final class ShelfModel {
         }
         // Everything at once, so the Library draws the new state in one pass.
         if let loaded {
-            entries = SeriesShelf.withTitleSeries(loaded.entries)
+            entries = SeriesShelf.withTitleSeries(loaded.library.entries)
+            // Where you put them came with the same rows.
+            libraryOrder = loaded.library.placement.libraryOrder
+            readOrder = loaded.library.placement.readOrder
+            stackOf = loaded.library.placement.stackOf
+            stackOrder = loaded.library.placement.stackOrder
             if let name = loaded.me?.displayName.split(separator: " ").first { firstName = String(name) }
             username = loaded.me?.username
             displayName = loaded.me?.displayName
@@ -119,13 +120,7 @@ final class ShelfModel {
         error = failure
         self.collections = freshCollections ?? self.collections
         if freshCollections != nil { collectionsLoaded = true }
-        libraryOrder = freshOrder ?? libraryOrder
-        readOrder = freshRead ?? readOrder
-        if let freshStacks {
-            stackNames = freshStacks.names
-            stackOf = freshStacks.stackOf
-            stackOrder = freshStacks.positions
-        }
+        stackNames = freshNames ?? stackNames
         self.tags = freshTags ?? self.tags
         self.privateCopies = freshPrivate ?? self.privateCopies
         isLoading = false

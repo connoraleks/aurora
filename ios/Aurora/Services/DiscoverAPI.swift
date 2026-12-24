@@ -295,7 +295,7 @@ extension AuroraAPI {
     /// The reader's clubs that are taking nominations now.
     func openRounds() async throws -> [OpenRound] {
         try await client.from("book_rounds")
-            .select("id, club_id, title, club:clubs!inner(name)")
+            .select(Reads.openRoundColumns)
             .eq("status", value: "nominating")
             .order("created_at", ascending: false)
             .limit(20)

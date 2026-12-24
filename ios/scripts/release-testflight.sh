@@ -118,6 +118,17 @@ if [ -n "$UNCOVERED" ]; then
   echo "      ],"
   echo "    },"
 fi
+# An entry dated after this commit would never show in this build: the app only shows what
+# went live before its code was taken (AURORA_SOURCE_DATE below). That is a placeholder time
+# left in, so stop here rather than ship a build that hides its own features.
+BUILT_AT="$(TZ=UTC git -C "$REPO" log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$COMMIT")"
+AHEAD="$(git -C "$REPO" show "$COMMIT:$WHATS_NEW_FILE" 2>/dev/null | sed -n 's/.*liveAt: "\(.*\)".*/\1/p' | awk -v built="$BUILT_AT" '$0 > built' || true)"
+if [ -n "$AHEAD" ]; then
+  echo "==> $WHATS_NEW_FILE has entries dated after this commit ($BUILT_AT), so this build would never show them:"
+  echo "$AHEAD" | sed 's/^/      liveAt: /'
+  echo "    Set each liveAt to when its pull request merged, merge that, and run this again."
+  [ "$DRY_RUN" = 1 ] || [ "$WHATS_NEW_ONLY" = 1 ] || exit 1
+fi
 [ "$WHATS_NEW_ONLY" = 1 ] && exit 0
 
 if [ -n "$DISTRIBUTE_ONLY" ]; then
