@@ -411,7 +411,7 @@ struct ClubGoalView: View {
         do {
             row = try await goalTask
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorText.reason(error)
         }
         club = (try? await clubTask) ?? nil
         me = try? await meTask
@@ -510,7 +510,7 @@ struct ClubGoalEditor: View {
                 await onSaved()
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = ErrorText.reason(error)
             }
             isSaving = false
         }

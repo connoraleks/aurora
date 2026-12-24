@@ -156,7 +156,7 @@ struct BookDetailsSheet<CoverPicker: View>: View {
                 dismiss()
                 await onSaved(newKind != nil)
             } catch {
-                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't save that. \(error.localizedDescription)"
+                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't save that. \(ErrorText.reason(error))"
                 saving = false
             }
         }

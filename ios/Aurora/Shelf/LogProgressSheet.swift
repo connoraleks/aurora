@@ -492,7 +492,7 @@ struct LogProgressSheet: View {
                     dismiss()
                     await onSaved()
                 } catch {
-                    self.error = error.localizedDescription
+                    self.error = ErrorText.reason(error)
                 }
                 isSaving = false
             }
@@ -514,7 +514,7 @@ struct LogProgressSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = error.localizedDescription
+                self.error = ErrorText.reason(error)
             }
             isSaving = false
         }

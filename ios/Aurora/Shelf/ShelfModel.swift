@@ -87,7 +87,7 @@ final class ShelfModel {
             loaded = (entries: try await shelf, me: try await profile)
         } catch {
             loaded = nil
-            failure = "Couldn't load your library. \(error.localizedDescription)"
+            failure = "Couldn't load your library. \(ErrorText.reason(error))"
         }
         // Before the custom shelves, Library order or stacks migrations these fail; carry on without.
         let freshCollections = try? await collections

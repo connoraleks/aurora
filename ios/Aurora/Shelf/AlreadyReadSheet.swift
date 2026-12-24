@@ -65,7 +65,7 @@ struct AlreadyReadSheet: View {
                 // Once the shelf reloads, the book page replaces the preview.
                 await onSaved()
             } catch {
-                self.error = "Couldn't add \(title). \(error.localizedDescription)"
+                self.error = "Couldn't add \(title). \(ErrorText.reason(error))"
             }
             isSaving = false
         }

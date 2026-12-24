@@ -825,7 +825,7 @@ struct ShelfView: View {
                         openBook = book
                     }
                 } catch {
-                    importError = error.localizedDescription
+                    importError = ErrorText.reason(error)
                 }
             }
         }

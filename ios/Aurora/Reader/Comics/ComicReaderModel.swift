@@ -208,7 +208,7 @@ final class ComicReaderModel {
                 relayout()
             }
         } catch {
-            loadState = .failed(error.localizedDescription)
+            loadState = .failed(ErrorText.reason(error))
         }
     }
 

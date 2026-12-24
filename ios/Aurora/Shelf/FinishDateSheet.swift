@@ -64,7 +64,7 @@ struct FinishDateSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = "Couldn't save. \(error.localizedDescription)"
+                self.error = "Couldn't save. \(ErrorText.reason(error))"
             }
             isSaving = false
         }

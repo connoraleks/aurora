@@ -1361,7 +1361,7 @@ struct ReviewSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = "Couldn't remove your review. \(error.localizedDescription)"
+                self.error = "Couldn't remove your review. \(ErrorText.reason(error))"
             }
             isSaving = false
         }
@@ -1384,7 +1384,7 @@ struct ReviewSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = "Couldn't save your review. \(error.localizedDescription)"
+                self.error = "Couldn't save your review. \(ErrorText.reason(error))"
             }
             isSaving = false
         }

@@ -339,22 +339,38 @@ func perform(_ message: Binding<String?>, _ work: @escaping () async throws -> V
     do {
         try await work()
     } catch {
-        message.wrappedValue = (error as? SocialError)?.errorDescription ?? "Something went wrong. Try again."
+        message.wrappedValue = ErrorText.reason(error, unknown: "Something went wrong. Try again.")
     }
 }
 
 extension View {
     /// Shows `message` as an alert and clears it when dismissed.
     func errorAlert(_ message: Binding<String?>) -> some View {
-        alert("Couldn't do that", isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(message.wrappedValue ?? "")
-        }
-        // Counts that an error was shown, and on which screen. Never the message.
-        .onChange(of: message.wrappedValue != nil) { _, shown in
-            if shown { UsageStats.errorShown() }
-        }
+        modifier(ErrorAlert(message: message))
+    }
+}
+
+/// The message's first sentence is the alert's title ("Couldn't save the goal") and the rest
+/// the line under it: under a fixed "Couldn't do that" most alerts said "Couldn't" twice.
+private struct ErrorAlert: ViewModifier {
+    @Binding var message: String?
+    /// What the alert last said, so its words stay put while it closes (the message is nil by then).
+    @State private var last = ErrorText.alert("")
+
+    func body(content: Content) -> some View {
+        let text = message.map { ErrorText.alert($0) } ?? last
+        content
+            .alert(text.title, isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(text.message)
+            }
+            .onChange(of: message) { _, new in
+                guard let new else { return }
+                last = ErrorText.alert(new)
+                // Counts that an error was shown, and on which screen. Never the message.
+                UsageStats.errorShown()
+            }
     }
 }
 

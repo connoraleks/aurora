@@ -691,7 +691,7 @@ struct SettingsView: View {
                 Self.announceChange()
                 if thenDismiss { dismiss() }
             } catch {
-                profileError = error.localizedDescription
+                profileError = ErrorText.reason(error)
             }
             isSavingProfile = false
         }

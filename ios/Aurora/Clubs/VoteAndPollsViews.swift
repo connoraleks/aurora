@@ -428,7 +428,7 @@ struct PollsView: View {
                         poll: poll,
                         me: me,
                         canManage: poll.createdBy == me || club?.myRole.isAdmin == true,
-                        onVote: { option, on in act { try await api.vote(optionId: option, on: on) } },
+                        onVote: { option, on in vote(poll, option: option, on: on) },
                         onClose: { act { try await api.closePoll(poll.id) } },
                         onDelete: { act { try await api.deletePoll(poll.id) } }
                     )
@@ -461,6 +461,23 @@ struct PollsView: View {
         }
         club = (try? await clubTask) ?? club
         loaded = true
+    }
+
+    /// A vote shows at once, like a reaction; the reload after saving puts the truth back if
+    /// it didn't save.
+    private func vote(_ poll: Poll, option: UUID, on: Bool) {
+        if let me, let i = polls.firstIndex(where: { $0.id == poll.id }) {
+            var votes = polls[i].votes
+            if on {
+                if !poll.allowMultiple { votes.removeAll { $0.userId == me } }
+                votes.append(Poll.Vote(optionId: option, userId: me))
+            } else {
+                votes.removeAll { $0.userId == me && $0.optionId == option }
+            }
+            Haptics.tap()
+            Motion.run { polls[i].votes = votes }
+        }
+        act { try await api.vote(optionId: option, on: on) }
     }
 
     private func act(_ work: @escaping () async throws -> Void) {
