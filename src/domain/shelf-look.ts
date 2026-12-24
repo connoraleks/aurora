@@ -1,12 +1,13 @@
 /**
  * Shelf look and keepsakes: the boards your bookcase stands on (oak, walnut, white or glass;
- * none keeps the plain look) and up to six small keepsakes set out among your books. Each
- * keepsake comes with a stamp, and can only be set out once that stamp is earned.
+ * none keeps the plain look), what's behind them (the shelf back) and up to six small keepsakes
+ * set out among your books. Each keepsake comes with a stamp, and can only be set out once that
+ * stamp is earned.
  *
- * Stored in user_settings.bookcase_shelf, bookcase_keepsakes and bookcase_keepsake_spots (where
+ * Stored in user_settings.bookcase_shelf, bookcase_back, bookcase_keepsakes and bookcase_keepsake_spots (where
  * each keepsake was moved to); other people get them from profile_bookcase(), which
  * leaves out any keepsake whose stamp isn't held. The lists here match the migrations
- * (20270216000100_shelf_look.sql, 20270309000100_keepsake_spots.sql) and
+ * (20270216000100_shelf_look.sql, 20270309000100_keepsake_spots.sql, 20270321000700_shelf_back.sql) and
  * ios/Aurora/Domain/ShelfLook.swift; tests on both sides compare them. Pure TypeScript.
  */
 
@@ -32,6 +33,30 @@ export const SHELF_MATERIALS: Record<Exclude<ShelfStyle, "none">, ShelfMaterial>
   walnut: { top: "#8a5d3c", faceFrom: "#6f4729", faceTo: "#52331c", edge: "#3b2412" },
   white: { top: "#ffffff", faceFrom: "#f2efe8", faceTo: "#d8d3c6", edge: "#b9b3a4" },
   glass: { top: "rgba(255, 255, 255, 0.55)", faceFrom: "rgba(190, 215, 230, 0.30)", faceTo: "rgba(150, 180, 200, 0.16)", edge: "rgba(255, 255, 255, 0.18)" },
+};
+
+/**
+ * The shelf back: what's behind the books and keepsakes of each row, so pale ones stand out from
+ * the page. Blur is a soft haze in a deep shade of the page's color (shelfBackColor in
+ * app-theme.ts); Color is a panel in your cards' color, or the page's while cards are see-through
+ * (shelfColorBack); Wood is a panel in the shelf's own wood. It comes with a
+ * shelf style: with none there is no back.
+ */
+export const SHELF_BACKS = ["none", "blur", "wood", "color"] as const;
+export type ShelfBack = (typeof SHELF_BACKS)[number];
+
+export const SHELF_BACK_LABELS: Record<ShelfBack, string> = { none: "None", blur: "Blur", wood: "Wood", color: "Color" };
+
+/**
+ * The wooden back of each shelf, top to bottom: darker than its board, so the board and what
+ * stands on it come forward. White shelves get a gray-brown wood, as pale keepsakes fade into
+ * a white one; glass shelves hang on walnut.
+ */
+export const SHELF_BACK_WOOD: Record<Exclude<ShelfStyle, "none">, { from: string; to: string }> = {
+  oak: { from: "#5a3c1b", to: "#6a4923" },
+  walnut: { from: "#2b190d", to: "#3a2414" },
+  white: { from: "#544d44", to: "#5f574d" },
+  glass: { from: "#2b190d", to: "#3a2414" },
 };
 
 /** How thick a board is drawn, in px or pt, and the lit line along its top. */
@@ -73,13 +98,14 @@ export type KeepsakeSpots = Partial<Record<Keepsake, KeepsakeSpot>>;
 
 export interface ShelfLook {
   shelf: ShelfStyle;
+  back: ShelfBack;
   /** The keepsakes set out, in order. */
   keepsakes: Keepsake[];
   /** Where keepsakes were moved to; one without a spot finds its own (see keepsakeSpots). */
   spots: KeepsakeSpots;
 }
 
-export const DEFAULT_SHELF_LOOK: ShelfLook = { shelf: "none", keepsakes: [], spots: {} };
+export const DEFAULT_SHELF_LOOK: ShelfLook = { shelf: "none", back: "blur", keepsakes: [], spots: {} };
 
 /** The longest section key a spot can name (series and author keys come from names). */
 export const MAX_SPOT_LENGTH = 200;
@@ -119,15 +145,17 @@ export function cleanSpots(raw: unknown): KeepsakeSpots {
 
 /**
  * The profile_bookcase() row (shelf, keepsakes, keepsake_spots) or the user_settings columns
- * (bookcase_shelf, bookcase_keepsakes, bookcase_keepsake_spots) as a ShelfLook; anything
- * unreadable is the plain look.
+ * (bookcase_shelf, bookcase_back, bookcase_keepsakes, bookcase_keepsake_spots) as a ShelfLook;
+ * anything unreadable is the plain look.
  */
 export function parseShelfLook(row: Record<string, unknown> | null | undefined): ShelfLook {
   if (!row) return DEFAULT_SHELF_LOOK;
   const shelf = row.shelf ?? row.bookcase_shelf;
+  const back = row.back ?? row.bookcase_back;
   const keepsakes = row.keepsakes ?? row.bookcase_keepsakes;
   return {
     shelf: SHELF_STYLES.includes(shelf as ShelfStyle) ? (shelf as ShelfStyle) : "none",
+    back: SHELF_BACKS.includes(back as ShelfBack) ? (back as ShelfBack) : DEFAULT_SHELF_LOOK.back,
     keepsakes: cleanKeepsakes(Array.isArray(keepsakes) ? keepsakes : []),
     spots: cleanSpots(row.keepsake_spots ?? row.bookcase_keepsake_spots),
   };
@@ -304,16 +332,21 @@ export function keepsakeStand(keepsakes: readonly Keepsake[]): number {
   return Math.round(Math.min(1.5, Math.max(0.5, tallest * KEEPSAKE_WIDTH + 0.06)) * 100) / 100;
 }
 
-/** The editor's choice as the user_settings columns, or an error message. */
+/** The editor's choice as the user_settings columns, or an error message. Without a back (its migration isn't live yet) that column is left as it is. */
 export function shelfLookToStore(
-  input: { shelf: unknown; keepsakes: readonly unknown[] },
+  input: { shelf: unknown; back?: unknown; keepsakes: readonly unknown[] },
   stamps: Iterable<string>,
-): { bookcase_shelf: ShelfStyle; bookcase_keepsakes: Keepsake[] } | { error: string } {
+): { bookcase_shelf: ShelfStyle; bookcase_back?: ShelfBack; bookcase_keepsakes: Keepsake[] } | { error: string } {
   if (!SHELF_STYLES.includes(input.shelf as ShelfStyle)) return { error: "Choose a shelf style." };
+  if (input.back !== undefined && !SHELF_BACKS.includes(input.back as ShelfBack)) return { error: "Choose a shelf back." };
   if (input.keepsakes.some((k) => !isKeepsake(k))) return { error: "That keepsake isn't one we know." };
   if (new Set(input.keepsakes).size > MAX_KEEPSAKES) return { error: `You can set out ${MAX_KEEPSAKES} keepsakes.` };
   const earned = earnedKeepsakes(stamps);
   const locked = cleanKeepsakes(input.keepsakes).find((k) => !earned.includes(k));
   if (locked) return { error: `${KEEPSAKE_INFO[locked].name} comes with the ${keepsakeStampName(locked)} stamp. Earn it first.` };
-  return { bookcase_shelf: input.shelf as ShelfStyle, bookcase_keepsakes: cleanKeepsakes(input.keepsakes) };
+  return {
+    bookcase_shelf: input.shelf as ShelfStyle,
+    ...(input.back !== undefined && { bookcase_back: input.back as ShelfBack }),
+    bookcase_keepsakes: cleanKeepsakes(input.keepsakes),
+  };
 }

@@ -184,11 +184,14 @@ export function ReadingGoal({
   pace,
   upcoming = null,
   compact = false,
+  link,
 }: {
   year: number;
   pace: YearGoal | null;
   upcoming?: UpcomingGoal | null;
   compact?: boolean;
+  /** A way to the Goals page, at the end of the goal's own line (`order-last` puts it under the rest). */
+  link?: React.ReactNode;
 }) {
   // The year whose form is open, if one is.
   const [editing, setEditing] = useState<number | null>(null);
@@ -231,6 +234,7 @@ export function ReadingGoal({
             Set one for the rest of {year}
           </button>
         )}
+        {link && <p className="mt-3">{link}</p>}
       </div>
     );
   }
@@ -251,6 +255,7 @@ export function ReadingGoal({
             Set one for the rest of {year} instead
           </button>
         )}
+        {link && <p>{link}</p>}
       </div>
     );
   }
@@ -270,26 +275,29 @@ export function ReadingGoal({
           <span className="font-display text-xl leading-none font-semibold text-ink tabular-nums">{pace.percent}%</span>
         )}
       </GoalRing>
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="font-medium text-ink">
           {goalCount(pace)} in {year}
         </p>
+        {link}
         <p
           className={cn(
-            "text-sm",
+            "w-full text-sm",
             pace.status === "behind" ? "text-warning" : pace.status === "on_track" ? "text-ink-muted" : "text-success",
           )}
         >
           {describeGoalPace(pace)}
         </p>
-        <button type="button" onClick={() => setEditing(year)} className={quietLink}>
-          Change goal
-        </button>
-        {upcoming && (
-          <button type="button" onClick={() => setEditing(upcoming.year)} className={quietLink}>
-            {next ? `${upcoming.year} goal: ${goalTargetText(next)}. Change` : `Set your ${upcoming.year} goal`}
+        <div className={cn("flex w-full gap-y-1", compact ? "flex-wrap gap-x-4" : "flex-col")}>
+          <button type="button" onClick={() => setEditing(year)} className={quietLink}>
+            Change goal
           </button>
-        )}
+          {upcoming && (
+            <button type="button" onClick={() => setEditing(upcoming.year)} className={quietLink}>
+              {next ? `${upcoming.year} goal: ${goalTargetText(next)}. Change` : `Set your ${upcoming.year} goal`}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
