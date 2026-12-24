@@ -118,14 +118,22 @@ final class AudibleLogTests: XCTestCase {
     func testNudgeAsksAboutTheAudiobookWhileSomethingPlays() throws {
         let now = ISO8601.parse("2026-12-15T07:00:00Z")!
         let reading = try entries(lastActive: "2026-12-15T05:00:00Z")
-        XCTAssertEqual(ListeningNudge.entry(reading: reading, otherAudioPlaying: true, hiddenUntil: .distantPast, now: now)?.book.title, "Piranesi")
-        XCTAssertNil(ListeningNudge.entry(reading: reading, otherAudioPlaying: false, hiddenUntil: .distantPast, now: now))
-        XCTAssertNil(ListeningNudge.entry(reading: reading, otherAudioPlaying: true, hiddenUntil: now.addingTimeInterval(60), now: now))
+        XCTAssertEqual(ListeningNudge.entry(reading: reading, otherAudioPlaying: true, enabled: true, hiddenUntil: .distantPast, now: now)?.book.title, "Piranesi")
+        XCTAssertNil(ListeningNudge.entry(reading: reading, otherAudioPlaying: false, enabled: true, hiddenUntil: .distantPast, now: now))
+        XCTAssertNil(ListeningNudge.entry(reading: reading, otherAudioPlaying: true, enabled: true, hiddenUntil: now.addingTimeInterval(60), now: now))
+    }
+
+    func testNudgeStaysOffAfterDontShowAgain() throws {
+        // Months later, with the "Not now" pause long over.
+        let now = ISO8601.parse("2027-06-01T07:00:00Z")!
+        let reading = try entries(lastActive: "2026-12-15T05:00:00Z")
+        XCTAssertNil(ListeningNudge.entry(reading: reading, otherAudioPlaying: true, enabled: false, hiddenUntil: .distantPast, now: now))
+        XCTAssertNotNil(ListeningNudge.entry(reading: reading, otherAudioPlaying: true, enabled: true, hiddenUntil: .distantPast, now: now))
     }
 
     func testNudgeStaysQuietRightAfterALog() throws {
         let now = ISO8601.parse("2026-12-15T07:00:00Z")!
         let reading = try entries(lastActive: "2026-12-15T06:55:00Z")
-        XCTAssertNil(ListeningNudge.entry(reading: reading, otherAudioPlaying: true, hiddenUntil: .distantPast, now: now))
+        XCTAssertNil(ListeningNudge.entry(reading: reading, otherAudioPlaying: true, enabled: true, hiddenUntil: .distantPast, now: now))
     }
 }
