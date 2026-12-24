@@ -52,6 +52,12 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         action: { label: "Open Library", to: "library" },
         platforms: ["ios"],
       },
+      {
+        title: "Open downloads in Book Worms",
+        how: "In Files, tap a downloaded ebook, comic or audiobook, or hold it and choose Open With. Book Worms is now in the list, and a book you track gets its file without asking.",
+        icon: "book",
+        platforms: ["ios"],
+      },
     ],
   },
   {

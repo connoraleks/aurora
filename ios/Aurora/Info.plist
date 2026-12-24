@@ -77,8 +77,9 @@
 	<array>
 		<dict>
 			<key>UTTypeConformsTo</key>
+			<!-- Not public.zip-archive: tapping one in Files would unzip it into a folder. -->
 			<array>
-				<string>public.zip-archive</string>
+				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
 			<string>Comic book archive (CBZ)</string>
@@ -148,8 +149,11 @@
 	<string>$(AURORA_SOURCE_DATE)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- True, or Files leaves Book Worms out of "Open With" and shows no button to open a
+	     tapped book here (measured on iOS 27.2). The app then gets the reader's own file:
+	     copy it in, never move or delete it. -->
 	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<false/>
+	<true/>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Book Worms saves the pictures you make, like your library card, to your photo library.</string>
 	<key>UIAppFonts</key>

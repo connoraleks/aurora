@@ -127,6 +127,20 @@ final class FileMatchTests: XCTestCase {
         XCTAssertEqual(FileMatch.unlinked(for: tracked, in: [linked, epub, audio]).map(\.id), [audio.id])
     }
 
+    // MARK: The reader's own file is never deleted
+
+    func testOnlyTheAppsOwnInboxCopiesAreCleared() {
+        let home = URL(fileURLWithPath: "/var/mobile/Containers/Data/Application/ABC")
+        func cleared(_ path: String) -> Bool { BookImporter.isInboxCopy(URL(fileURLWithPath: path), home: home) }
+        XCTAssertTrue(cleared("/var/mobile/Containers/Data/Application/ABC/Documents/Inbox/Dune.epub"))
+        XCTAssertTrue(cleared("/var/mobile/Containers/Data/Application/ABC/tmp/com.connoraleks.aurora-Inbox/Dune.epub"))
+        // "Open With" in Files hands over the file itself.
+        XCTAssertFalse(cleared("/var/mobile/Library/Mobile Documents/com~apple~CloudDocs/Documents/Inbox/Dune.epub"))
+        XCTAssertFalse(cleared("/var/mobile/Containers/Shared/AppGroup/X/File Provider Storage/Downloads/Dune.epub"))
+        XCTAssertFalse(cleared("/var/mobile/Containers/Data/Application/XYZ/Documents/Inbox/Dune.epub"))
+        XCTAssertFalse(cleared("/var/mobile/Containers/Data/Application/ABC/Documents/Dune.epub"))
+    }
+
     // MARK: Tying the file to the book
 
     func testALinkedFileOpensWhereYouAre() throws {
