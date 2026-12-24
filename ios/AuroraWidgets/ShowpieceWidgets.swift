@@ -549,7 +549,7 @@ private struct GlassLedge: View {
 
 /// A wooden or painted board: walnut, or the colors it's given.
 private struct Plank: View {
-    var board: ShelfBoard?
+    var board: ShelfBoardColors?
     var onLight = false
 
     var body: some View {

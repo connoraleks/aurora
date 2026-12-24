@@ -24,16 +24,16 @@ struct ShelfWall: Equatable {
 
 /// A light wood or painted board, seen slightly from above: its lit top edge, its front from top to
 /// bottom, and its dark underside (as ShelfLook.Material in the app).
-struct ShelfBoard: Equatable {
+struct ShelfBoardColors: Equatable {
     let light: String
     let top: String
     let bottom: String
     let edge: String
 
     /// Oak and white are the Library's shelves of the same name.
-    static let oak = ShelfBoard(light: "#d9b077", top: "#c79a5b", bottom: "#a97c43", edge: "#8a6232")
-    static let white = ShelfBoard(light: "#ffffff", top: "#fbfaf6", bottom: "#e6e2d8", edge: "#aaa496")
-    static let black = ShelfBoard(light: "#5b5753", top: "#3d3a37", bottom: "#292725", edge: "#0a0909")
-    static let sage = ShelfBoard(light: "#92a892", top: "#7b927c", bottom: "#5f7561", edge: "#28362b")
-    static let blue = ShelfBoard(light: "#6d83b3", top: "#536a9b", bottom: "#3c4f7b", edge: "#0e1628")
+    static let oak = ShelfBoardColors(light: "#d9b077", top: "#c79a5b", bottom: "#a97c43", edge: "#8a6232")
+    static let white = ShelfBoardColors(light: "#ffffff", top: "#fbfaf6", bottom: "#e6e2d8", edge: "#aaa496")
+    static let black = ShelfBoardColors(light: "#5b5753", top: "#3d3a37", bottom: "#292725", edge: "#0a0909")
+    static let sage = ShelfBoardColors(light: "#92a892", top: "#7b927c", bottom: "#5f7561", edge: "#28362b")
+    static let blue = ShelfBoardColors(light: "#6d83b3", top: "#536a9b", bottom: "#3c4f7b", edge: "#0e1628")
 }

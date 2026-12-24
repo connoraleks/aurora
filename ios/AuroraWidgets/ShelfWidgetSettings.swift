@@ -44,7 +44,7 @@ enum ShelfStyle: String, AppEnum, CaseIterable {
     }
 
     /// The board's colors; nil for walnut, glass and no shelf, which are drawn their own way.
-    var board: ShelfBoard? {
+    var board: ShelfBoardColors? {
         switch self {
         case .oak: .oak
         case .white: .white
