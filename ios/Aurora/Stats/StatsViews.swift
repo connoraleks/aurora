@@ -36,6 +36,11 @@ struct WeekBars: View {
     let today: String
     /// On Stats each day opens in the reading history. Home's card is one link to Stats already.
     var opensDays = false
+    /// `nil` takes the height it's given (Home's compact card).
+    var height: CGFloat? = WeekBars.fullHeight
+
+    static let fullHeight: CGFloat = 140
+    static let compactHeight: CGFloat = 92
 
     private let barWidth: CGFloat = 28
     private let labelSpace: CGFloat = 18
@@ -59,7 +64,7 @@ struct WeekBars: View {
                 }
             }
         }
-        .frame(height: 140)
+        .frame(height: height)
         // A day's bar grows to its new height after a log instead of jumping there.
         .fills(days.map(\.effort))
     }
@@ -153,13 +158,14 @@ struct GoalRing: View {
 struct GoalSummary: View {
     let goal: ReadingStats.GoalPace
     let year: Int
+    var ring: CGFloat = 56
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         // At accessibility sizes the words go under the ring, not squeezed into a column
         // beside it.
         AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))) {
-            GoalRing(fraction: Double(goal.percent) / 100, text: "\(goal.percent)%")
+            GoalRing(fraction: Double(goal.percent) / 100, text: "\(goal.percent)%", size: ring)
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(goal.countText) in \(String(year))")
                     .font(Theme.display(17))
