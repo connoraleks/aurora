@@ -789,7 +789,8 @@ struct CustomizePageSheet: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             gridTitle(title)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
+            // The same columns as the ready-made themes, so names like "Match device" stay on one line.
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
                 ForEach(items) { item in
                     Button { pick(item) } label: {
                         VStack(spacing: 6) {
@@ -1085,7 +1086,8 @@ private struct ModeSwatch: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Capsule().fill(Theme.ink).frame(width: 24, height: 5)
+            // At most 24 wide: Match device puts two of these in one tile, which must still fit its column.
+            Capsule().fill(Theme.ink).frame(maxWidth: 24).frame(height: 5)
             Capsule().fill(Theme.inkFaint).frame(height: 5)
         }
         .padding(.horizontal, 10)
@@ -1118,7 +1120,7 @@ private struct GlowSwatch: View {
             }
             if style == "cover" {
                 HStack(spacing: 6) {
-                    ForEach(0 ..< 3, id: \.self) { _ in Circle().fill(theme.tint).frame(width: 22, height: 22) }
+                    ForEach(0 ..< 3, id: \.self) { _ in Circle().fill(theme.tint).frame(maxWidth: 22, maxHeight: 22) }
                 }
                 .blur(radius: 6)
                 .opacity(min(1, 0.6 * strength))

@@ -205,7 +205,11 @@ struct SettingsView: View {
             // (Customize your page > Theme). This opens that step alone and comes back here.
             Button { customizingTheme = true } label: {
                 HStack(spacing: 8) {
-                    LabeledContent("Theme and colors", value: settings.look.name(with: AppThemeStore.shared.theme))
+                    LabeledContent("Theme and colors") {
+                        Text(settings.look.name(with: AppThemeStore.shared.theme)).foregroundStyle(Theme.inkMuted)
+                    }
+                    // A long value goes under the title; the arrow still belongs at the edge.
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.inkFaint)
