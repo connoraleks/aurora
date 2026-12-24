@@ -121,7 +121,7 @@ export function Popover({
       if ((event.target as HTMLElement).closest("a, [data-menu-close]")) setOpen(false);
     },
   };
-  const panelLook = "glass flex max-h-[70dvh] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-surface-raised p-1.5 shadow-xl";
+  const panelLook = "glass flex max-h-[70dvh] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-surface-raised p-1.5 shadow-xl animate-pop-in";
 
   return (
     <div ref={root} className="relative">

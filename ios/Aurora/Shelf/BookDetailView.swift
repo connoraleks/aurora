@@ -529,6 +529,7 @@ struct BookDetailView: View {
                 // The number never breaks ("41" / "%"); the page line wraps instead.
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
+                .rollsNumber(Int(entry.progressPercent.rounded(.down)))
             Text(place(entry)).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
@@ -1360,7 +1361,7 @@ struct ReviewSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = "Couldn't remove your review. \(error.localizedDescription)"
+                self.error = "Couldn't remove your review. \(ErrorText.reason(error))"
             }
             isSaving = false
         }
@@ -1383,7 +1384,7 @@ struct ReviewSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = "Couldn't save your review. \(error.localizedDescription)"
+                self.error = "Couldn't save your review. \(ErrorText.reason(error))"
             }
             isSaving = false
         }

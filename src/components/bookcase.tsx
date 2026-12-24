@@ -237,12 +237,13 @@ export function Bookcase({
             shelves: collections.map((c) => ({ id: c.id, name: c.name, on: c.entryIds.includes(entry.id) })),
           }}
           compact={compact}
+          row={view === "list"}
         >
           {child}
         </BookMenu>
       </LibraryBook>
     ) : (
-      <BookMenu bookId={entry.book.id} title={entry.book.title} compact={compact}>
+      <BookMenu bookId={entry.book.id} title={entry.book.title} compact={compact} row={view === "list"}>
         {child}
       </BookMenu>
     );

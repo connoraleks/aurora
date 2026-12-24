@@ -53,7 +53,8 @@ function FriendPicker({ friends, chosen, onChange, max }: { friends: NotePerson[
     <fieldset className="flex flex-col gap-2">
       <legend className="pb-2 text-sm font-medium text-ink">To</legend>
       {friends.length > 8 && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your friends" aria-label="Search your friends" />}
-      <ul className="flex max-h-64 flex-col overflow-y-auto">
+      {/* -mx-2: each row is padded 8px for its hover fill, so the checkboxes start under "To". */}
+      <ul className="-mx-2 flex max-h-64 flex-col overflow-y-auto">
         {shown.map((f) => {
           const on = chosen.has(f.id);
           const full = !on && max != null && chosen.size >= max;
@@ -141,7 +142,7 @@ export function ShareWithFriends({
 
   if (friends.length === 0) {
     return (
-      <p className="glass rounded-2xl p-5 text-sm text-ink-muted">
+      <p className="glass rounded-2xl p-card text-sm text-ink-muted">
         Add a friend first, then you can recommend books, leave each other notes and read together.{" "}
         <Link href="/friends/people" className="font-medium text-ink underline-offset-2 hover:underline">
           Find friends
@@ -151,7 +152,7 @@ export function ShareWithFriends({
   }
 
   return (
-    <form action={mode === "buddy" ? start : send} className="glass flex flex-col gap-5 rounded-2xl p-5">
+    <form action={mode === "buddy" ? start : send} className="glass flex flex-col gap-5 rounded-2xl p-card">
       <input type="hidden" name="bookId" value={bookId} />
       <input type="hidden" name="kind" value={mode} />
       {!onlySpot && (
@@ -335,8 +336,8 @@ export function FriendNoteItem({ note, viewerId, filterProfanity, showBook = fal
         {mine && other && <p className="text-xs text-ink-faint">{sentStatus(note, first(other.display_name))}</p>}
         {error && <p className="text-sm text-danger">{error}</p>}
         {!mine && note.kind === "recommend" && note.outcome == null && (
-          <div className="-ml-3 flex">
-            <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => dismissRecommendationAction(note.id))}>
+          <div className="flex">
+            <Button size="sm" variant="ghost" edge="start" disabled={pending} onClick={() => run(() => dismissRecommendationAction(note.id))}>
               Not for me
             </Button>
           </div>
@@ -356,7 +357,7 @@ export function FriendNoteItem({ note, viewerId, filterProfanity, showBook = fal
       </div>
       {/* One thing to do is said in a word; removing or reporting is behind three dots. */}
       {mine || !note.body ? (
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => setRemoving(true)} className="-mt-1 -mr-1.5 shrink-0">
+        <Button size="sm" variant="ghost" edge="end" disabled={pending} onClick={() => setRemoving(true)} className="-mt-1 shrink-0">
           {mine ? "Take back" : "Remove"}
         </Button>
       ) : (
@@ -413,14 +414,17 @@ export function RecommendationCard({ note, filterProfanity }: { note: FriendNote
           >
             Not for me
           </Button>
-          {note.body && (
-            <Button size="sm" variant="ghost" onClick={() => setReporting(true)}>
-              Report
-            </Button>
-          )}
         </div>
         {reporting && <ReportForm subjectType="friend_note" subjectId={note.id} onCancel={() => setReporting(false)} />}
       </div>
+      {/* Reporting sits behind three dots, as on a note, so it never wraps under the buttons. */}
+      {note.body && (
+        <MoreMenu label="More for this recommendation" className="-mt-1 -mr-1.5">
+          <MoreMenuItem danger onSelect={() => setReporting(true)}>
+            Report
+          </MoreMenuItem>
+        </MoreMenu>
+      )}
     </li>
   );
 }

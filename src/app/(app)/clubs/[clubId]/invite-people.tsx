@@ -130,7 +130,7 @@ export function InvitePeople({
                 <form action={cancelClubInviteAction}>
                   <input type="hidden" name="inviteId" value={invite.id} />
                   <input type="hidden" name="clubId" value={clubId} />
-                  <Button size="sm" variant="ghost" type="submit">
+                  <Button size="sm" variant="ghost" edge="end" type="submit">
                     Cancel
                   </Button>
                 </form>

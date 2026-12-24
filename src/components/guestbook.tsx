@@ -35,7 +35,7 @@ export function SignGuestbook({ profileId, firstName }: { profileId: string; fir
     setBody("");
   }
   return (
-    <form action={action} className="glass flex flex-col gap-3 rounded-2xl p-4">
+    <form action={action} className="glass flex flex-col gap-3 rounded-2xl p-card">
       <input type="hidden" name="profileId" value={profileId} />
       <label htmlFor="guestbook-body" className="text-sm font-medium text-ink">
         Sign {firstName}&apos;s guestbook
@@ -85,7 +85,7 @@ export function GuestbookNoteItem({
   const name = note.author?.display_name ?? "Someone";
   const plate = note.author?.bookplate ?? null;
   return (
-    <li data-own-menu onContextMenu={openOwnMenu} className="glass flex gap-3 rounded-2xl p-4">
+    <li data-own-menu onContextMenu={openOwnMenu} className="glass flex gap-3 rounded-2xl p-card">
       {note.author ? (
         <Link href={`/people/${note.author.username}`} className="shrink-0">
           {plate && !note.author.avatar_url ? <BookplateMark plate={plate} size={36} owner={name} /> : <Avatar name={name} src={note.author.avatar_url} />}
@@ -120,10 +120,11 @@ export function GuestbookNoteItem({
             <Button
               size="sm"
               variant="ghost"
+              edge="end"
               disabled={pending}
               aria-label={mine ? "Remove your note" : `Report ${name}'s note`}
               onClick={() => (mine ? setRemoving(true) : setReporting(true))}
-              className="-my-1 -mr-2 ml-auto self-center"
+              className="-my-1 ml-auto self-center"
             >
               {mine ? "Remove" : "Report"}
             </Button>

@@ -476,8 +476,9 @@ struct PersonView: View {
                     : AnyLayout(HStackLayout(spacing: 14))
                 goalRow {
                     ZStack {
-                        Circle().stroke(Theme.surfaceSunken, lineWidth: 6)
+                        Circle().strokeBorder(Theme.surfaceSunken, lineWidth: 6)
                         Circle()
+                            .inset(by: 3)
                             .trim(from: 0, to: goal.fraction)
                             .stroke(space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                             .rotationEffect(.degrees(-90))

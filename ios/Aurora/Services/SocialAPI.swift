@@ -683,7 +683,8 @@ struct Poll: Decodable, Identifiable {
     let createdAt: String
     let creator: Creator?
     let options: [Option]
-    let votes: [Vote]
+    /// A `var` so a vote can show at once, before the server has answered.
+    var votes: [Vote]
 
     struct Creator: Decodable {
         var username: String?

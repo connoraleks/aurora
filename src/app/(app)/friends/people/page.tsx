@@ -30,7 +30,7 @@ function FriendshipButton({ id, op, label, variant = "ghost" }: { id: string; op
     <form action={respondFriendAction}>
       <input type="hidden" name="friendshipId" value={id} />
       <input type="hidden" name="op" value={op} />
-      <Button type="submit" size="sm" variant={variant}>
+      <Button type="submit" size="sm" variant={variant} edge={variant === "ghost" ? "end" : undefined}>
         {label}
       </Button>
     </form>
@@ -185,7 +185,7 @@ export default async function FriendsPeoplePage({ searchParams }: PageProps<"/fr
                     <form action={blockAction}>
                       <input type="hidden" name="userId" value={p.id} />
                       <input type="hidden" name="op" value="unblock" />
-                      <Button type="submit" size="sm" variant="ghost">
+                      <Button type="submit" size="sm" variant="ghost" edge="end">
                         Unblock
                       </Button>
                     </form>

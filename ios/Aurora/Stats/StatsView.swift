@@ -95,7 +95,7 @@ struct StatsView: View {
             StatTile(label: "Streak", value: "\(stats.streaks.current)", hint: "Longest \(stats.streaks.longest)")
             StatTile(label: "This week", value: stats.thisWeek.pages > 0 ? stats.thisWeek.pages.formatted() : DateFormatting.hours(stats.thisWeek.seconds),
                      hint: stats.thisWeek.pages > 0 ? "pages" : "listened")
-            StatTile(label: "In \(String(stats.year.year))", value: "\(stats.year.booksFinished)", hint: (stats.year.booksFinished == 1 ? "book" : "books") + ((stats.year.issuesFinished ?? 0) > 0 ? " + \(stats.year.issuesFinished!) issues" : ""))
+            StatTile(label: "In \(String(stats.year.year))", value: "\(stats.year.booksFinished)", hint: (stats.year.booksFinished == 1 ? "book" : "books") + ((stats.year.issuesFinished ?? 0) > 0 ? " + \(Competition.plural(stats.year.issuesFinished!, "issue"))" : ""))
         }
         // Equal-height tiles: each fills the row's tallest.
         .fixedSize(horizontal: false, vertical: true)
@@ -218,7 +218,7 @@ struct StatsView: View {
 
         VStack(alignment: .leading, spacing: 6) {
             Overline("All time")
-            Text("\(stats.allTime.booksFinished) books\((stats.allTime.issuesFinished ?? 0) > 0 ? " · \(stats.allTime.issuesFinished!) comic issues" : "") · \(DateFormatting.amount(pages: stats.allTime.pages, seconds: stats.allTime.seconds)) · \(stats.allTime.activeDays) days")
+            Text("\(Competition.plural(stats.allTime.booksFinished, "book"))\((stats.allTime.issuesFinished ?? 0) > 0 ? " · \(Competition.plural(stats.allTime.issuesFinished!, "comic issue"))" : "") · \(DateFormatting.amount(pages: stats.allTime.pages, seconds: stats.allTime.seconds)) · \(Competition.plural(stats.allTime.activeDays, "day"))")
                 .font(.footnote).foregroundStyle(Theme.inkMuted)
         }
         .padding(.horizontal, 4)

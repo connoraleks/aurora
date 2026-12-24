@@ -568,17 +568,21 @@ struct SectionHeaderRow<Title: View, Trailing: View>: View {
 struct Overline: View {
     let text: String
     var color: Color = Theme.inkFaint
+    /// 1 where labels sit side by side over numbers (stat tiles), so the numbers share a line.
+    /// A `.lineLimit` on the outside can't do it: the one in here is closer to the text and wins.
+    var lines = 2
 
-    init(_ text: String, color: Color = Theme.inkFaint) {
+    init(_ text: String, color: Color = Theme.inkFaint, lines: Int = 2) {
         self.text = text
         self.color = color
+        self.lines = lines
     }
 
     var body: some View {
         Text(text.uppercased())
             .font(.caption.weight(.semibold))
             .tracking(2.4)
-            .lineLimit(2)
+            .lineLimit(lines)
             .minimumScaleFactor(0.5)
             // Shrink only for width. Without this, a two-column layout measuring a tight height
             // shrank "CONTINUE READING" to half size on the unfolded Duo and iPad.
@@ -600,6 +604,7 @@ struct AuroraProgressBar: View {
                 Capsule()
                     .fill(Theme.aurora)
                     .frame(width: max(0, min(1, fraction)) * geo.size.width)
+                    .fills(fraction)
             }
         }
         .frame(height: height)

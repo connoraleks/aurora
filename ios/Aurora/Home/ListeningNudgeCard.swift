@@ -58,52 +58,18 @@ struct ListeningNudgeCard: View {
                         .foregroundStyle(Theme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 0)
-                Button(action: onHide) {
-                    Image(systemName: "xmark")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.inkFaint)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .padding(.top, -12)
-                .padding(.trailing, -12)
-                .accessibilityLabel("Not now")
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            // One row where it fits, two on a narrow phone, and a column with large text, where
-            // the words can wrap instead of running off the card.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 14) { updateButton; automateButton; turnOffButton }
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 14) { updateButton; automateButton }
-                    turnOffButton
-                }
-                VStack(alignment: .leading, spacing: 4) { updateButton; automateButton; turnOffButton }
-            }
+            // "Not now" is a word beside "Don't show again" rather than a ✕ in the corner: the
+            // two ways out sit together, each under a button.
+            CardChoices(
+                primary: .init(title: "Update my place", action: onUpdate),
+                secondary: .init(title: "Log it automatically", action: onAutomate),
+                dismissals: (.init(title: "Not now", action: onHide), .init(title: "Don't show again", action: onTurnOff))
+            )
         }
-        .glassPanel(padding: 16)
-    }
-
-    private var updateButton: some View {
-        Button("Update my place", action: onUpdate).buttonStyle(.smallPill)
-    }
-
-    private var automateButton: some View {
-        textButton("Log it automatically", color: Theme.accent, action: onAutomate)
-    }
-
-    private var turnOffButton: some View {
-        textButton("Don't show again", color: Theme.inkMuted, action: onTurnOff)
-    }
-
-    private func textButton(_ title: String, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(color)
-                .multilineTextAlignment(.leading)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
+        // The last row's 44pt tap areas already leave room under their words.
+        .padding(.bottom, -8)
+        .glassPanel()
     }
 }

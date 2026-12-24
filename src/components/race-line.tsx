@@ -43,8 +43,9 @@ export function RaceLine({
         role="group"
         aria-label="Everyone's place in the book"
       >
-        <div className="absolute inset-x-0 bottom-3 h-1.5 rounded-full bg-surface-sunken" />
-        <span className="absolute -right-8 bottom-0.5 text-base" aria-hidden>
+        {/* A photo is 28px tall and sits 6px up, so its middle is 20px up. The line and the flag share it. */}
+        <div className="absolute inset-x-0 bottom-[17px] h-1.5 rounded-full bg-surface-sunken" />
+        <span className="absolute -right-8 bottom-2 text-base leading-6" aria-hidden>
           🏁
         </span>
         {markers.map((m) => {

@@ -30,7 +30,7 @@ export function LeagueJoinButton({ joined, size = "md" }: { joined: boolean; siz
   return (
     <form action={setLeagueJoinedAction}>
       <input type="hidden" name="joined" value={joined ? "false" : "true"} />
-      <Button type="submit" size={size} variant={joined ? "ghost" : "primary"}>
+      <Button type="submit" size={size} variant={joined ? "ghost" : "primary"} edge={joined ? "start" : undefined}>
         {joined ? "Leave the league" : "Join the league"}
       </Button>
     </form>
@@ -136,12 +136,24 @@ export function Podium({ league, viewerId }: { league: League; viewerId: string 
   );
 }
 
-function DuelButton({ duelId, accept, label, variant }: { duelId: string; accept?: boolean; label: string; variant: "primary" | "ghost" }) {
+function DuelButton({
+  duelId,
+  accept,
+  label,
+  variant,
+  edge,
+}: {
+  duelId: string;
+  accept?: boolean;
+  label: string;
+  variant: "primary" | "ghost";
+  edge?: "start" | "end";
+}) {
   return (
     <form action={accept === undefined ? cancelDuelAction : respondDuelAction}>
       <input type="hidden" name="duelId" value={duelId} />
       {accept !== undefined && <input type="hidden" name="accept" value={String(accept)} />}
-      <Button type="submit" size="sm" variant={variant}>
+      <Button type="submit" size="sm" variant={variant} edge={edge}>
         {label}
       </Button>
     </form>
@@ -193,7 +205,7 @@ export function DuelCard({ duel, viewerId }: { duel: Duel; viewerId: string }) {
       )}
       {duel.status === "pending" && view.iChallenged && (
         <div className="flex">
-          <DuelButton duelId={duel.id} label="Take it back" variant="ghost" />
+          <DuelButton duelId={duel.id} label="Take it back" variant="ghost" edge="start" />
         </div>
       )}
       {duel.status === "active" && duel.metric === "finish" && (

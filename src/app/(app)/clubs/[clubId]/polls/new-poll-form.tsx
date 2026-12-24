@@ -25,7 +25,7 @@ export function NewPollForm({ clubId }: { clubId: string }) {
           <Input key={i} name="option" maxLength={120} aria-label={`Option ${i + 1}`} placeholder={`Option ${i + 1}`} required={i < 2} />
         ))}
         {count < 10 && (
-          <Button size="sm" variant="ghost" className="self-start" onClick={() => setCount((c) => c + 1)}>
+          <Button size="sm" variant="ghost" edge="start" className="self-start" onClick={() => setCount((c) => c + 1)}>
             + Add option
           </Button>
         )}

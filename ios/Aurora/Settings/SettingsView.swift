@@ -293,17 +293,19 @@ struct SettingsView: View {
 
     private var privacySection: some View {
         Section {
-            Picker("Who can see my reading", selection: setting(\.shelfVisibility)) {
-                Text("Anyone on Book Worms").tag("everyone")
-                Text("Friends and clubmates").tag("friends_and_clubs")
-                Text("Friends only").tag("friends")
-                Text("Only me").tag("only_me")
-            }
-            Picker("Friend requests and club invites from", selection: setting(\.friendRequestsFrom)) {
-                Text("Anyone").tag("everyone")
-                Text("People in my clubs").tag("clubmates")
-                Text("Nobody").tag("nobody")
-            }
+            // Long questions with long answers: the answer goes under the question, at the row's
+            // edge (the system's row dropped it to an indented second line).
+            StackedPicker(title: "Who can see my reading", selection: setting(\.shelfVisibility), options: [
+                ("everyone", "Anyone on Book Worms"),
+                ("friends_and_clubs", "Friends and clubmates"),
+                ("friends", "Friends only"),
+                ("only_me", "Only me"),
+            ])
+            StackedPicker(title: "Friend requests and club invites from", selection: setting(\.friendRequestsFrom), options: [
+                ("everyone", "Anyone"),
+                ("clubmates", "People in my clubs"),
+                ("nobody", "Nobody"),
+            ])
             Toggle("Show when I'm reading", isOn: setting(\.showReadingNow))
             if let leagueJoined {
                 Toggle("Join the weekly friend league", isOn: Binding(get: { leagueJoined }, set: { setLeagueJoined($0) }))
@@ -689,7 +691,7 @@ struct SettingsView: View {
                 Self.announceChange()
                 if thenDismiss { dismiss() }
             } catch {
-                profileError = error.localizedDescription
+                profileError = ErrorText.reason(error)
             }
             isSavingProfile = false
         }
@@ -883,7 +885,7 @@ struct DeleteAccountSheet: View {
             Form {
                 Section {
                     Label("Your profile, library, progress, reviews, goals and settings are erased. This can't be undone.", systemImage: "trash")
-                    Label("Clubs you own pass to the longest-standing admin or member. Clubs with nobody else are deleted.", systemImage: "person.3")
+                    Label("Clubs you own pass to the longest-standing admin or member. Clubs with nobody else are deleted.", systemImage: "person.2")
                     Label("Your discussion comments stay in their clubs, shown as from a deleted account.", systemImage: "text.bubble")
                     Label("Books on this \(DeviceName.model) stay on this \(DeviceName.model).", systemImage: DeviceName.symbol)
                     Label("If you signed in with Apple, Apple asks you to confirm, and Book Worms is removed from your Apple Account.", systemImage: "apple.logo")

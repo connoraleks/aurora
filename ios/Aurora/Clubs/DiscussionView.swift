@@ -224,7 +224,7 @@ struct DiscussionView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .glassPanel(padding: 16)
+                .glassPanel()
             }
         }
     }
@@ -265,7 +265,8 @@ struct DiscussionView: View {
             list.removeAll { $0.kind == kind && $0.userId == me }
             if on { list.append(DiscussionComment.Reaction(kind: kind, userId: me)) }
             d.comments[i].reactions = list
-            discussion = d
+            Haptics.tap()
+            Motion.run { discussion = d }
         }
         act { try await api.setReaction(commentId: comment.id, kind: kind, on: on) }
     }
@@ -368,7 +369,7 @@ private struct CommentRow: View {
                         ForEach(tally.filter { $0.count > 0 }) { t in
                             let label = DiscussionCopy.reactionLabels[t.kind] ?? t.kind
                             Button { onReact(t.kind, !t.mine) } label: {
-                                Text("\(label) \(t.count)").font(.caption.weight(.semibold))
+                                Text("\(label) \(t.count)").font(.caption.weight(.semibold)).rollsNumber(t.count)
                             }
                             .buttonStyle(.smallPill(selected: t.mine))
                             .accessibilityLabel("\(label), \(t.count)")
@@ -394,6 +395,9 @@ private struct CommentRow: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    // With no reaction pill in front, the row starts with a word, which has 4
+                    // points of tap room on its left: give them back so it starts under the comment.
+                    .padding(.leading, tally.contains { $0.count > 0 } ? 0 : -4)
                 }
             }
         }

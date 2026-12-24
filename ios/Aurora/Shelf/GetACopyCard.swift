@@ -126,7 +126,7 @@ struct GetACopyCard: View {
             do {
                 try await addFreeEbook(ebook)
             } catch {
-                self.error = error.localizedDescription
+                self.error = ErrorText.reason(error)
             }
             adding = false
         }

@@ -165,6 +165,8 @@ final class BookActions {
 enum Haptics {
     @MainActor static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     @MainActor static func pickUp() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+    /// A light tap for a small mark given or taken back (a cheer, a reaction).
+    @MainActor static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
 }
 
 /// The long-press menu for one book on the reader's own shelf.

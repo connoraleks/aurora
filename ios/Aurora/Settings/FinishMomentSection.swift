@@ -16,7 +16,9 @@ struct FinishMomentSection: View {
 
     var body: some View {
         Section {
-            Picker("When you finish a book", selection: style) {
+            // Short, so the choice stays on the label's line: a longer label pushed it underneath,
+            // indented. The section's heading already says "Finishing a book".
+            Picker("Celebrate with", selection: style) {
                 ForEach(FinishMomentStyle.allCases) { Text($0.label).tag($0) }
             }
             // Same words as the website (FINISH_MOMENT_HINTS in src/domain/finish-moment.ts).

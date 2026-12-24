@@ -51,7 +51,7 @@ export async function saveChapterListAction(_prev: ChapterFormState, formData: F
   });
   if (error) return { error: error.message.includes("shelf") ? "Add the book to your library first." : error.message };
   revalidatePath(`/books/${bookId}`);
-  return { ok: result.chapters.length ? `Saved ${result.chapters.length} chapters.` : "Cleared." };
+  return { ok: result.chapters.length ? `Saved ${result.chapters.length} ${result.chapters.length === 1 ? "chapter" : "chapters"}.` : "Cleared." };
 }
 
 /** Audible catalog matches for a book, to pick the right edition. */
@@ -83,5 +83,5 @@ export async function fetchAudibleChaptersAction(bookId: string, asinInput: stri
   });
   if (error) return { error: error.message.includes("shelf") ? "Add the book to your library first." : "Couldn't save the chapters." };
   revalidatePath(`/books/${bookId}`);
-  return { ok: `Added ${found.chapters.length} audiobook chapters.` };
+  return { ok: `Added ${found.chapters.length} audiobook ${found.chapters.length === 1 ? "chapter" : "chapters"}.` };
 }

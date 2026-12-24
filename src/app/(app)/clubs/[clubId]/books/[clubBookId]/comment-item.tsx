@@ -158,7 +158,7 @@ export function CommentItem({
         {mode === "view" && (
           // The everyday two, then a three-dot menu for the rest (as in the iPhone app):
           // Delete no longer sits a thumb's width from Reply.
-          <div className="-ml-3 flex flex-wrap items-center">
+          <div className="-ml-3.5 flex flex-wrap items-center">
             {!reacting && tallies.some((t) => t.count === 0) && (
               <Button size="sm" variant="ghost" onClick={() => setReacting(true)}>
                 React

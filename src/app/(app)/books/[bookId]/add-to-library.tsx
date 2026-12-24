@@ -15,20 +15,24 @@ export function AddToLibrary({ bookId }: { bookId: string }) {
   const [alreadyRead, setAlreadyRead] = useState(false);
   return (
     <div className="flex w-full max-w-sm flex-col items-center gap-4">
-      <div className="flex flex-wrap justify-center gap-2">
-        <form action={shelveBookAction}>
+      {/* The three never fit on one line in this card, and wrapped two and one, off-center. So: the
+          main one across the top, the other two sharing the line under it. */}
+      <div className="grid w-full grid-cols-2 gap-2">
+        <form action={shelveBookAction} className="col-span-2">
           <input type="hidden" name="bookId" value={bookId} />
           <input type="hidden" name="status" value="want_to_read" />
-          <Button type="submit">Want to read</Button>
+          <Button type="submit" className="w-full">
+            Want to read
+          </Button>
         </form>
         <form action={shelveBookAction}>
           <input type="hidden" name="bookId" value={bookId} />
           <input type="hidden" name="status" value="reading" />
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="secondary" className="w-full px-3">
             Reading now
           </Button>
         </form>
-        <Button type="button" variant="secondary" aria-expanded={alreadyRead} onClick={() => setAlreadyRead((v) => !v)}>
+        <Button type="button" variant="secondary" className="px-3" aria-expanded={alreadyRead} onClick={() => setAlreadyRead((v) => !v)}>
           Already read
         </Button>
       </div>

@@ -150,7 +150,8 @@ async function Toolbar({ filters }: { filters: DiscoverFilters }) {
         <Popover
           label={<InfoIcon />}
           ariaLabel="Where suggestions come from"
-          buttonClassName="grid size-9 place-items-center rounded-full text-ink-faint hover:text-ink"
+          // -mr: the blank ring around the drawing, so the circle itself ends on the page edge.
+          buttonClassName="-mr-2.5 grid size-9 place-items-center rounded-full text-ink-faint hover:text-ink"
           panelClassName="w-72"
         >
           <p className="p-2.5 text-xs leading-relaxed text-ink-muted">
