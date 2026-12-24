@@ -35,6 +35,8 @@ struct SmallAvatar: View {
     let name: String
     var size: CGFloat = 32
 
+    @Environment(\.pageSide) private var pageSide
+
     var body: some View {
         ZStack {
             // Solid underneath: the soft accent is see-through in Night, and stacked avatars
@@ -52,6 +54,8 @@ struct SmallAvatar: View {
                 }
             }
         }
+        // The disc is the page's color, on a card too, so the initial is the page's.
+        .onPage(side: pageSide)
         .frame(width: size, height: size)
         .clipShape(Circle())
         .overlay(Circle().stroke(Theme.line, lineWidth: 1))

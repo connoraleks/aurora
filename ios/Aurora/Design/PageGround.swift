@@ -28,6 +28,21 @@ private struct OnPageKey: UITraitBridgedEnvironmentKey {
     static func write(to traits: inout UIMutableTraits, value: Bool) { traits[OnPageTrait.self] = value }
 }
 
+/// Set by `onCard`. A form's rows need it: once the form itself says it is on the page, a row that
+/// takes that back is ignored when its colors are drawn (iOS 17 to 27, though the environment
+/// reads right), while a value nothing above the form has set gets through. So `onPage` clears
+/// this only where it is set, never above a form.
+struct OnCardTrait: UITraitDefinition {
+    static let defaultValue = false
+    static let affectsColorAppearance = true
+}
+
+private struct OnCardKey: UITraitBridgedEnvironmentKey {
+    static let defaultValue = false
+    static func read(from traits: UITraitCollection) -> Bool { traits[OnCardTrait.self] }
+    static func write(to traits: inout UIMutableTraits, value: Bool) { traits[OnCardTrait.self] = value }
+}
+
 private struct PageSideKey: EnvironmentKey {
     static let defaultValue: ColorScheme? = nil
 }
@@ -41,6 +56,11 @@ extension EnvironmentValues {
     var isOnPage: Bool {
         get { self[OnPageKey.self] }
         set { self[OnPageKey.self] = newValue }
+    }
+
+    fileprivate var isOnCard: Bool {
+        get { self[OnCardKey.self] }
+        set { self[OnCardKey.self] = newValue }
     }
 
     /// Whether text on that page is light (dark) or dark (light); nil on every other page.
@@ -63,6 +83,16 @@ struct SchemeOnCard: DynamicProperty {
     @Environment(\.colorScheme) private var colorScheme
 
     var value: ColorScheme { (pageSide == nil ? nil : cardScheme) ?? colorScheme }
+
+    /// `color` as it is on a card here, for what the system draws itself with the page's traits.
+    /// Says it is on a card outright: what an environment leaves out comes from the traits in use.
+    func fixed(_ color: Color) -> Color {
+        var here = EnvironmentValues()
+        here.colorScheme = value
+        here.isOnPage = false
+        here.isOnCard = true
+        return Color(color.resolve(in: here))
+    }
 }
 
 private struct OnPage: ViewModifier {
@@ -71,9 +101,19 @@ private struct OnPage: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .modifier(OffCard())
             .environment(\.colorScheme, side ?? card.value)
             .environment(\.pageSide, side)
             .environment(\.isOnPage, side != nil)
+    }
+}
+
+/// A page drawn on a card (the preview in Customize your page).
+private struct OffCard: ViewModifier {
+    @Environment(\.isOnCard) private var isOnCard
+
+    func body(content: Content) -> some View {
+        if isOnCard { content.environment(\.isOnCard, false) } else { content }
     }
 }
 
@@ -84,16 +124,22 @@ private struct OnCard: ViewModifier {
         content
             .environment(\.colorScheme, card.value)
             .environment(\.isOnPage, false)
+            .environment(\.isOnCard, true)
     }
 }
 
-/// The system's tab bar over a page of a color you picked: Night or Paper, like a card.
+/// The system's tab bar over a page of a color you picked: Night or Paper, like a card. Before
+/// iOS 26 its frosting keeps the page's side whatever it is told, so its icons do too.
 private struct TabBarOnCard: ViewModifier {
     @Environment(\.pageSide) private var pageSide
     @Environment(\.cardScheme) private var cardScheme
 
     func body(content: Content) -> some View {
-        content.toolbarColorScheme(pageSide == nil ? nil : cardScheme, for: .tabBar)
+        if #available(iOS 26.0, *) {
+            content.toolbarColorScheme(pageSide == nil ? nil : cardScheme, for: .tabBar)
+        } else {
+            content
+        }
     }
 }
 
@@ -104,11 +150,13 @@ struct OnCardWhen: ViewModifier {
     private let card = SchemeOnCard()
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isOnPage) private var isOnPage
+    @Environment(\.isOnCard) private var isOnCard
 
     func body(content: Content) -> some View {
         content
             .environment(\.colorScheme, filled ? card.value : scheme)
             .environment(\.isOnPage, filled ? false : isOnPage)
+            .environment(\.isOnCard, filled || isOnCard)
     }
 }
 
@@ -185,9 +233,23 @@ extension Theme {
     /// `page` straight on the page, and `night` or `paper` on a card.
     static func placed(page: UIColor, night: UIColor, paper: UIColor) -> UIColor {
         UIColor { traits in
-            if traits[OnPageTrait.self] { return page }
+            if traits[OnPageTrait.self], !traits[OnCardTrait.self] { return page }
             return traits.userInterfaceStyle == .dark ? night : paper
         }
+    }
+}
+
+extension View {
+    /// The icons of a form's rows in the cards' accent: the list draws them itself, in the page's.
+    func rowIconsOnCard() -> some View { modifier(RowIconsOnCard()) }
+}
+
+private struct RowIconsOnCard: ViewModifier {
+    @Environment(\.pageSide) private var pageSide
+    private let card = SchemeOnCard()
+
+    func body(content: Content) -> some View {
+        content.listItemTint(pageSide == nil ? nil : .fixed(card.fixed(Theme.accent)))
     }
 }
 

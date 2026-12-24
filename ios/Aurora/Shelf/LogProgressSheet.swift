@@ -186,7 +186,7 @@ struct LogProgressSheet: View {
                 }
                 }
                 // Rows sit on the app's glass, like Notifications, not iOS's grey cards.
-                .listRowBackground(Theme.surface)
+                .listRowBackground(Theme.surface.onCard())
             }
             // On iPad the sheet is page-size: keep the form's sliders and fields readable.
             .readableColumn()

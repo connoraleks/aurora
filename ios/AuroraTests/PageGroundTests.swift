@@ -26,6 +26,30 @@ final class PageGroundTests: XCTestCase {
         }
     }
 
+    /// What is drawn, not only what the environment says: a row's text has the cards' ink, and the
+    /// title over it the page's. It doesn't catch the fault OnCardTrait is there for, which shows
+    /// only in the running app: after a change there, look at Settings in Paper on a dark color.
+    func testFormRowsDrawTheCardsInk() throws {
+        for (color, mode) in [("#005871", ColorScheme.light), ("#005871", .dark), ("#f5e6c8", .dark)] {
+            let theme = PageTheme(backdrop: .custom, backdropColor: color)
+            AppThemeStore.shared.update(theme: theme, appWide: true)
+            var frames: [String: CGRect] = [:]
+            func swatch(_ name: String) -> some View {
+                Rectangle().fill(Theme.ink).frame(width: 60, height: 30)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames[name] = $0 }
+            }
+            let picture = try XCTUnwrap(show(NavigationStack {
+                Form {
+                    Section { swatch("row") } header: { swatch("title") }
+                }.themedForm()
+            }, mode: mode))
+            let card = try XCTUnwrap(AppTheme.textTones(theme, mode == .dark ? .night : .paper)).ink
+            let page = try XCTUnwrap(AppTheme.textTones(theme, .page)).ink
+            assertColor(picture, try XCTUnwrap(frames["row"]), card, "\(color) \(mode) row")
+            assertColor(picture, try XCTUnwrap(frames["title"]), page, "\(color) \(mode) title")
+        }
+    }
+
     /// Without a color of your own everything stays in Night or Paper.
     func testOtherPagesAreLeftAlone() {
         for mode in [ColorScheme.dark, .light] {
@@ -98,7 +122,25 @@ final class PageGroundTests: XCTestCase {
         return seen
     }
 
-    private func show(_ view: some View, mode: ColorScheme) {
+    private func assertColor(_ picture: UIImage, _ frame: CGRect, _ want: String, _ message: String) {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.preferredRange = .standard
+        let dot = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).image { _ in
+            picture.draw(at: CGPoint(x: -frame.midX.rounded(), y: -frame.midY.rounded()))
+        }
+        var rgba = [UInt8](repeating: 0, count: 4)
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        CGContext(data: &rgba, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            .draw(dot.cgImage!, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let value = UInt32(want.dropFirst(), radix: 16)!
+        for (got, shift) in zip(rgba, [16, 8, 0]) {
+            XCTAssertEqual(Double(got), Double((value >> UInt32(shift)) & 0xFF), accuracy: 6, "\(message): \(rgba), not \(want)")
+        }
+    }
+
+    @discardableResult
+    private func show(_ view: some View, mode: ColorScheme) -> UIImage? {
         let saved = UserDefaults.standard.string(forKey: AppearancePrefs.themeKey)
         UserDefaults.standard.set(mode == .dark ? "night" : "paper", forKey: AppearancePrefs.themeKey)
         defer { UserDefaults.standard.set(saved, forKey: AppearancePrefs.themeKey) }
@@ -112,7 +154,9 @@ final class PageGroundTests: XCTestCase {
             host.view.layoutIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         }
+        let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
         window.isHidden = true
+        return picture
     }
 
     private func hex(_ color: Color, _ environment: EnvironmentValues) -> String {
