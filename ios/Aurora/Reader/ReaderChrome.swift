@@ -2,7 +2,7 @@ import ReaderKit
 import SwiftUI
 
 /// A slider over the whole book: a thin track with a tick at each chapter, filled with the
-/// aurora gradient up to the reader's place. Dragging previews where it lands; letting go
+/// aurora gradient (or your theme's accent) up to the reader's place. Dragging previews where it lands; letting go
 /// jumps there.
 struct BookScrubber: View {
     /// 0...100.
@@ -25,18 +25,19 @@ struct BookScrubber: View {
     private var shown: Double { dragPercent ?? percent }
 
     var body: some View {
+        let store = AppThemeStore.shared
         GeometryReader { geo in
             let usable = max(1, geo.size.width - thumb)
             let drawn = reversed ? 100 - shown : shown
             let x = thumb / 2 + CGFloat(drawn / 100) * usable
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Theme.surfaceSunken)
+                    .fill(store.barTint == nil ? Theme.surfaceSunken : Theme.ink.opacity(0.22))
                     .frame(height: 4)
                     .padding(.horizontal, thumb / 2)
                 // Filled from the start of the run: the left, or the right when reversed.
                 Capsule()
-                    .fill(Theme.brandAurora)
+                    .fill(Theme.aurora)
                     .frame(width: max(0, reversed ? usable - (x - thumb / 2) : x - thumb / 2), height: 4)
                     .offset(x: reversed ? x : thumb / 2)
                 ForEach(Array(ticks.enumerated()), id: \.offset) { _, tick in
@@ -46,7 +47,7 @@ struct BookScrubber: View {
                         .offset(x: thumb / 2 + CGFloat(reversed ? 1 - tick : tick) * usable - 0.75)
                 }
                 Circle()
-                    .fill(Theme.baseSurfaceRaised)
+                    .fill(store.accent ?? Theme.baseSurfaceRaised)
                     .overlay(Circle().strokeBorder(Theme.lineStrong, lineWidth: 0.5))
                     .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
                     .frame(width: dragPercent == nil ? thumb : thumb + 6, height: dragPercent == nil ? thumb : thumb + 6)
@@ -118,13 +119,15 @@ struct ReaderBarButton: View {
 }
 
 extension View {
-    /// Liquid Glass on iOS 26 and later; a frosted material with a hairline before that.
+    /// Liquid Glass on iOS 26 and later; a frosted material with a hairline before that. In your
+    /// theme's color when it has one, with text that reads on it.
     @ViewBuilder
     func readerGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
+        let color = AppThemeStore.shared.barTint
         if #available(iOS 26.0, *) {
-            glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+            themedInk().glassEffect(.regular.tint(color).interactive(interactive), in: shape)
         } else {
-            background(.ultraThinMaterial, in: shape)
+            themedInk().background(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.ultraThinMaterial), in: shape)
                 .overlay(shape.stroke(Theme.line, lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
         }
@@ -437,6 +440,7 @@ struct ReaderContentsSheet: View {
                 case .words: words
                 }
             }
+            .themedForm()
             .navigationTitle(model.title)
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .top) {
@@ -446,7 +450,7 @@ struct ReaderContentsSheet: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
-                .background(.bar)
+                .themedBar()
             }
             .sheetCloseToolbarItem(placement: .confirmationAction)
             .task { await model.loadQuotes() }
@@ -482,8 +486,9 @@ struct ReaderContentsSheet: View {
                     contentsRow(item, fraction: progress.fractions[safe: index] ?? 0, isCurrent: progress.current == index)
                 }
                 .id(item.id)
+                .themedRows(edgeToEdge: true)
             }
-            .listStyle(.plain)
+            .themedList()
             .onAppear {
                 if let current = progress.current, items.indices.contains(current) {
                     proxy.scrollTo(items[current].id, anchor: .center)
@@ -511,6 +516,7 @@ struct ReaderContentsSheet: View {
                     .opacity(fraction >= 1 ? 0.45 : 1)
             }
         }
+        .themedInk()
         .padding(.leading, CGFloat(item.depth) * 16)
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
@@ -526,6 +532,7 @@ struct ReaderContentsSheet: View {
                 systemImage: "bookmark",
                 description: Text("Tap the bookmark button while reading to save a page.")
             )
+            .themedInk()
         } else {
             List {
                 ForEach(marks) { mark in
@@ -542,24 +549,26 @@ struct ReaderContentsSheet: View {
                                 Spacer()
                                 Text(mark.createdAt, format: .dateTime.month(.abbreviated).day())
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.quietInk)
                             }
                             if !mark.excerpt.isEmpty {
                                 Text(mark.excerpt)
                                     .font(.callout)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.quietInk)
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
                             }
                         }
+                        .themedInk()
                         .padding(.vertical, 2)
                     }
+                    .themedRows(edgeToEdge: true)
                 }
                 .onDelete { offsets in
                     model.remove(offsets.map { marks[$0] })
                 }
             }
-            .listStyle(.plain)
+            .themedList()
         }
     }
 }
@@ -577,6 +586,7 @@ extension ReaderContentsSheet {
                 systemImage: "highlighter",
                 description: Text("Hold a word on the page and drag to select a passage, then tap Highlight or Save Quote.")
             )
+            .themedInk()
         } else {
             List {
                 if !quotes.isEmpty {
@@ -625,7 +635,7 @@ extension ReaderContentsSheet {
                     }
                 }
             }
-            .listStyle(.plain)
+            .themedList()
         }
     }
 
@@ -668,6 +678,7 @@ extension ReaderContentsSheet {
                 }
                 .tint(Theme.accent)
             }
+            .themedRows(edgeToEdge: true)
         }
         .onDelete { offsets in
             model.remove(offsets.map { marks[$0] })
@@ -683,6 +694,7 @@ extension ReaderContentsSheet {
                 systemImage: "character.book.closed",
                 description: Text("Press and hold a word on the page to look it up and save it.")
             )
+            .themedInk()
         } else {
             List {
                 ForEach(saved) { word in
@@ -692,12 +704,13 @@ extension ReaderContentsSheet {
                     } label: {
                         SavedWordRow(word: word)
                     }
+                    .themedRows(edgeToEdge: true)
                 }
                 .onDelete { offsets in
                     model.remove(offsets.map { saved[$0] })
                 }
             }
-            .listStyle(.plain)
+            .themedList()
         }
     }
 }
@@ -723,7 +736,7 @@ struct SavedQuoteRow: View {
                 if let note = quote.note, !note.isEmpty {
                     Text(note)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.quietInk)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
@@ -734,9 +747,10 @@ struct SavedQuoteRow: View {
                     if quote.isPrivate { Text("Only me") }
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.quietInk)
             }
         }
+        .themedInk()
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Saved quote: \(quote.body)")
@@ -808,7 +822,7 @@ struct HighlightRow: View {
                 if let note = mark.note, !note.isEmpty {
                     Text(note)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.quietInk)
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
                 }
@@ -819,9 +833,10 @@ struct HighlightRow: View {
                     Text(mark.createdAt, format: .dateTime.month(.abbreviated).day())
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.quietInk)
             }
         }
+        .themedInk()
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(

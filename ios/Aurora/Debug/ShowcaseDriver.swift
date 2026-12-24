@@ -65,6 +65,25 @@ enum ShowcaseDriver {
         // first result, which closes the sheet, jumps there and selects the words.
         case "reader-search":
             return [.wait(3), .tap("Page…"), .wait(2.5)]
+        // The reader's sheets, from its controls (launch with `-readerChrome 1`).
+        case "reader-settings":
+            return [.wait(3), .tap("Themes and settings"), .wait(2)]
+        case "reader-settings-end":
+            return [.wait(3), .tap("Themes and settings"), .wait(1.5), .scroll(9000, 0.6), .wait(1)]
+        case "reader-story":
+            return [.wait(3), .tap("The Story So Far"), .wait(3)]
+        case "reader-contents":
+            return [.wait(3), .tap("Contents, bookmarks, highlights, quotes and words"), .wait(2)]
+        case "reader-bookmarks", "reader-highlights", "reader-words":
+            return [.wait(3), .tap("Bookmark this page"), .wait(0.5), .tap("Contents, bookmarks, highlights, quotes and words"), .wait(1.5),
+                    .tap(name.dropFirst("reader-".count).capitalized), .wait(2)]
+        // The comic reader's (`-layoutHarness comic`).
+        case "comic-settings":
+            return [.wait(3), .tap("Comic settings"), .wait(2)]
+        case "comic-pages":
+            return [.wait(3), .tap("Pages and bookmarks"), .wait(2)]
+        case "comic-bookmarks":
+            return [.wait(3), .tap("Bookmark this page"), .wait(0.5), .tap("Pages and bookmarks"), .wait(1.5), .tap("Bookmarks"), .wait(2)]
         // Home's invite card (`-showcaseHome invite,noclubs`), scrolled into view.
         case "home-invite":
             return [.wait(1.5), .scroll(300, 0.5)]

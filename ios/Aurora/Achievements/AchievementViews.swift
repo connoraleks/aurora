@@ -335,7 +335,9 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
                 if !summary.isEmpty || !queue.isEmpty {
                     ZStack {
                         // Tapping beside the card closes it, the same as its button (and as the website).
-                        Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                        Rectangle().fill(.ultraThinMaterial)
+                            .overlay(AppThemeStore.shared.barTint?.opacity(0.6))
+                            .ignoresSafeArea()
                             .contentShape(Rectangle())
                             .onTapGesture { dismiss() }
                             .accessibilityHidden(true)

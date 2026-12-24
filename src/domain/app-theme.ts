@@ -3,7 +3,8 @@
  *
  * The theme you pick for your profile (presets, or any accent and backdrop color you like)
  * also colors your own Home, Library, Social and You, unless you switch that off. Friends
- * still see it only on your profile. The reader keeps its own Paper and Night.
+ * still see it only on your profile. In the iPhone reader the controls and sheets take it too;
+ * the page itself keeps its own Paper, Sepia or Night.
  *
  * Readability: whatever accent you pick, the app keeps its hue and nudges its lightness
  * (lighter on Night, darker on Paper) until it reads at 4.5:1 on every surface it can sit

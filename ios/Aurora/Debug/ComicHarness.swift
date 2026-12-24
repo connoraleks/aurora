@@ -90,6 +90,7 @@ struct ComicHarnessView: View {
 
     private func start() async {
         ComicHarness.resetOutput()
+        Showcase.applyAppTheme()
         var prefs = ComicPreferences.load()
         prefs.panelView = ComicHarness.argument("-comicPanelView") != "0"
         prefs.cropBorders = ComicHarness.argument("-comicCrop") == "1"
@@ -123,6 +124,12 @@ struct ComicHarnessView: View {
     }
 
     private func drive() async {
+        // `-showcaseScript comic-settings` and the like: a sheet, instead of stepping through.
+        if let name = ShowcaseDriver.scriptName {
+            ShowcaseDriver.enableAccessibility()
+            await ShowcaseDriver.run(ShowcaseDriver.steps(named: name))
+            return
+        }
         let steps = Int(ComicHarness.argument("-comicSteps") ?? "") ?? 60
         let interval = max(0.5, Double(ComicHarness.argument("-comicInterval") ?? "") ?? 1.2)
         try? await Task.sleep(for: .seconds(3))

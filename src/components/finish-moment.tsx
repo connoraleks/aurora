@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { themeRoot } from "@/components/ui/theme-root";
 import { FINISH_MOMENT_MS, confettiPieces, playsFinishMoment, stampDate, type FinishMoment } from "@/domain/finish-moment";
 
 /** The four confetti colors, from the theme. */
@@ -84,7 +85,8 @@ export function FinishMomentPlayer({ play, style, date, title }: { play: { key: 
             <FinishStamp date={date} className="finish-stamp size-44 drop-shadow-[var(--shadow-md)] sm:size-52" />
           </div>
         </div>,
-        document.body,
+        // The app's themed layer, so the confetti is in your colors.
+        themeRoot(),
       )}
     </>
   );

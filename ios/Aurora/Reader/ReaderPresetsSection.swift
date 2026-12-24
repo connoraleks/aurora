@@ -30,7 +30,8 @@ struct ReaderPresetsSection: View {
                 if ReaderPresets.isFull(presets) {
                     Text("That's \(ReaderPresets.most) setups, the most you can keep. Remove one to save another.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.quietInk)
+                        .themedInk()
                 } else {
                     Button("Save this look as a setup…") {
                         if retry != .saving { draft = "" }
@@ -83,8 +84,9 @@ struct ReaderPresetsSection: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(preset.name).font(.body.weight(isCurrent ? .semibold : .regular)).foregroundStyle(.primary)
-                    Text(line).font(.footnote).foregroundStyle(.secondary)
+                    Text(line).font(.footnote).foregroundStyle(Theme.quietInk)
                 }
+                .themedInk()
                 Spacer(minLength: 8)
                 if isCurrent {
                     Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent)

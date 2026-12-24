@@ -651,7 +651,7 @@ struct CustomizePageSheet: View {
             Toggle(isOn: $settings.appWide) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Use these colors across the app")
-                    Text("Your Home, Library, Social and You take your backdrop, cards, accent and font too. Only you see them there; friends see them on your page. Books you read keep their own Paper or Night.")
+                    Text("Your Home, Library, Social and You take your backdrop, cards, accent and font too. Only you see them there; friends see them on your page. The reader's buttons and menus match too, and the page you read keeps its own Paper or Night.")
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
             }

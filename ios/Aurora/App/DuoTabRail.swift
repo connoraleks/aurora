@@ -243,14 +243,14 @@ struct DuoSearchButton: View {
 }
 
 /// The system tab bar's glass on iOS 26 and later, a thin material before that (also the
-/// sheets' close button in the Duo's column, SheetClose.swift).
+/// sheets' close button in the Duo's column, SheetClose.swift). In your theme's color when it has one.
 struct RailGlass: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: .capsule)
+            content.glassEffect(.regular.tint(AppThemeStore.shared.barTint).interactive(), in: .capsule)
         } else {
             content
-                .background(.ultraThinMaterial, in: Capsule())
+                .background(Theme.frost, in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.line))
         }
     }
