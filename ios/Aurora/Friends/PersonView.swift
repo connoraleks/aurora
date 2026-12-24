@@ -24,6 +24,8 @@ struct PersonView: View {
     @State private var sectionsOwner: UUID?
     @State private var loaded = false
     @State private var error: String?
+    /// Friend taps the server hasn't answered yet, so the buttons change at once.
+    @State private var taps = FriendTaps()
     @State private var reporting = false
     @State private var confirmBlock = false
     @State private var confirmUnfriend = false
@@ -680,9 +682,10 @@ struct PersonView: View {
 
     @ViewBuilder
     private func friendButtons(_ page: PersonPage) -> some View {
-        if let f = page.friendship {
+        // What a tap asked for shows at once; the server's answer follows (see `FriendTaps`).
+        if let f = taps.shown(page.friendship, of: page.person.id) {
             if f.status == "pending" && f.incoming {
-                Button("Accept request") { act { try await api.acceptFriend(friendshipId: f.id) } }
+                Button("Accept request") { act(showing: .accept(f.id)) { try await api.acceptFriend(friendshipId: f.id) } }
                     .buttonStyle(.pill)
             }
             if f.status == "accepted" {
@@ -692,12 +695,14 @@ struct PersonView: View {
             // Unfriend is in the ••• menu, as on the website, and asks first.
             if f.status != "accepted" {
                 Button(f.incoming ? "Decline" : "Cancel request") {
-                    act { try await api.removeFriendship(f.id) }
+                    act(showing: .remove(f.id)) { try await api.removeFriendship(f.id) }
                 }
                 .buttonStyle(.pillSecondary)
+                // A request still on its way has no friendship to cancel yet.
+                .disabled(f.id == FriendTaps.unsent)
             }
         } else if page.acceptsFriendRequests {
-            Button("Add friend") { act { try await api.addFriend(page.person.id) } }
+            Button("Add friend") { act(showing: .request(page.person.id)) { try await api.addFriend(page.person.id) } }
                 .buttonStyle(.pill)
         }
     }
@@ -790,10 +795,15 @@ struct PersonView: View {
         achievements = (try? await Perf.time("profile.achievements") { try await api.achievementBoard(userId: userId) }) ?? achievements
     }
 
-    private func act(_ work: @escaping () async throws -> Void) {
+    /// Runs a friend action. With `tap`, the buttons show it at once: a failure takes it
+    /// straight back, and a success keeps it until the fresh page is in.
+    private func act(showing tap: FriendTaps.Tap? = nil, _ work: @escaping () async throws -> Void) {
+        let key = tap.map { tap in Motion.run { taps.begin(tap) } }
         Task {
-            await perform($error, work)
+            let ok = await performed($error, work)
+            if !ok, let key { Motion.run { taps.end(key) } }
             await load()
+            if ok, let key { Motion.run { taps.end(key) } }
         }
     }
 

@@ -30,6 +30,10 @@ struct SearchView: View {
     // Loaded once, when the tab first opens.
     @State private var clubs: [ClubSummary] = []
     @State private var overview = FriendsOverview()
+    /// Accept and add taps the server hasn't answered yet (see `FriendTaps`).
+    @State private var taps = FriendTaps()
+    /// The friend lists as they show: what the server last said, with those taps counted.
+    private var shownOverview: FriendsOverview { taps.shown(overview) }
     @State private var friendBooks: [FriendBook] = []
     /// For "Invite a friend", once a search for someone finds nobody.
     @State private var myUsername: String?
@@ -314,8 +318,8 @@ struct SearchView: View {
 
     private var peopleMatches: [Person] {
         guard peopleQuery == trimmed else { return [] }
-        let friends = FriendStatus.match(overview.friends, query: trimmed).map(\.person)
-        let friendIds = Set(overview.friends.map(\.person.id))
+        let friends = FriendStatus.match(shownOverview.friends, query: trimmed).map(\.person)
+        let friendIds = Set(shownOverview.friends.map(\.person.id))
         return friends + people.filter { !friendIds.contains($0.id) }
     }
 
@@ -484,18 +488,18 @@ struct SearchView: View {
         }
     }
 
-    private func isFriend(_ person: Person) -> Bool { overview.friends.contains { $0.person.id == person.id } }
+    private func isFriend(_ person: Person) -> Bool { shownOverview.friends.contains { $0.person.id == person.id } }
 
     @ViewBuilder private func personAction(_ person: Person) -> some View {
         if isFriend(person) {
             EmptyView()
-        } else if let request = overview.incoming.first(where: { $0.person.id == person.id }) {
-            Button("Accept") { act { try await api.acceptFriend(friendshipId: request.friendshipId) } }
+        } else if let request = shownOverview.incoming.first(where: { $0.person.id == person.id }) {
+            Button("Accept") { act(showing: .accept(request.friendshipId)) { try await api.acceptFriend(friendshipId: request.friendshipId) } }
                 .buttonStyle(.smallPill(selected: true))
-        } else if overview.outgoing.contains(where: { $0.person.id == person.id }) {
+        } else if shownOverview.outgoing.contains(where: { $0.person.id == person.id }) || taps.isRequesting(person.id) {
             Text("Requested").font(.caption).foregroundStyle(Theme.inkFaint)
         } else {
-            Button("Add") { act { try await api.addFriend(person.id) } }
+            Button("Add") { act(showing: .request(person.id)) { try await api.addFriend(person.id) } }
                 .buttonStyle(.smallPill)
         }
     }
@@ -667,12 +671,14 @@ struct SearchView: View {
         comicSearch = ComicSearchRequest(query: trimmed, start: start)
     }
 
-    private func act(_ work: @escaping () async throws -> Void) {
+    /// Runs a friend action. With `tap`, the row shows it at once: a failure takes it straight
+    /// back, and a success keeps it until the fresh lists are in.
+    private func act(showing tap: FriendTaps.Tap? = nil, _ work: @escaping () async throws -> Void) {
+        let key = tap.map { tap in Motion.run { taps.begin(tap) } }
         Task {
-            await perform($error) {
-                try await work()
-                overview = (try? await api.friendsOverview()) ?? overview
-            }
+            let ok = await performed($error, work)
+            if ok { overview = (try? await api.friendsOverview()) ?? overview }
+            if let key { Motion.run { taps.end(key) } }
         }
     }
 }

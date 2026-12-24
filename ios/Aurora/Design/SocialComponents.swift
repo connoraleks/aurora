@@ -345,6 +345,19 @@ func perform(_ message: Binding<String?>, _ work: @escaping () async throws -> V
     }
 }
 
+/// Like `perform`, and says whether the work went through, for a tap that is shown before the
+/// server answers and has to be taken back when it fails.
+@MainActor
+func performed(_ message: Binding<String?>, _ work: @escaping () async throws -> Void) async -> Bool {
+    do {
+        try await work()
+        return true
+    } catch {
+        message.wrappedValue = ErrorText.reason(error, unknown: "Something went wrong. Try again.")
+        return false
+    }
+}
+
 extension View {
     /// Shows `message` as an alert and clears it when dismissed.
     func errorAlert(_ message: Binding<String?>) -> some View {

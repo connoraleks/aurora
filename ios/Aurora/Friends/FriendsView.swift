@@ -7,6 +7,10 @@ import SwiftUI
     var league = League()
     var duels: [Duel] = []
     var overview = FriendsOverview()
+    /// Accept, decline, cancel and add taps the server hasn't answered yet (see `FriendTaps`).
+    var taps = FriendTaps()
+    /// The friend lists as they show: what the server last said, with those taps counted.
+    var shownOverview: FriendsOverview { taps.shown(overview) }
     var activity: [FriendActivity] = []
     /// Friends' new achievements, shown in the same timeline as their progress.
     var achievements: [AchievementFeedItem] = []
@@ -61,7 +65,7 @@ struct FriendsView: View {
         nonmutating set { data.duels = newValue }
     }
     private var overview: FriendsOverview {
-        get { data.overview }
+        get { data.shownOverview }
         nonmutating set { data.overview = newValue }
     }
     private var activity: [FriendActivity] {
@@ -228,7 +232,7 @@ struct FriendsView: View {
         ForYouCard(
             api: api, requests: overview.incoming, inbox: data.inbox, me: me, filterProfanity: data.filterProfanity,
             answerRequest: { link, accept in
-                act {
+                act(showing: accept ? .accept(link.friendshipId) : .remove(link.friendshipId)) {
                     if accept { try await api.acceptFriend(friendshipId: link.friendshipId) } else { try await api.removeFriendship(link.friendshipId) }
                 }
             },
@@ -427,10 +431,16 @@ struct FriendsView: View {
         }
     }
 
-    private func act(_ work: @escaping () async throws -> Void) {
+    /// Runs a friend action. With `tap`, the lists show it at once: a failure takes it straight
+    /// back, and a success keeps it until the fresh lists are in, so the row can't return for
+    /// a moment in between.
+    private func act(showing tap: FriendTaps.Tap? = nil, _ work: @escaping () async throws -> Void) {
+        let key = tap.map { tap in Motion.run { data.taps.begin(tap) } }
         Task {
-            await perform($error, work)
+            let ok = await performed($error, work)
+            if !ok, let key { Motion.run { data.taps.end(key) } }
             await load()
+            if ok, let key { Motion.run { data.taps.end(key) } }
         }
     }
 }
