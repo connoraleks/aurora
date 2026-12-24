@@ -430,6 +430,15 @@ enum ShowcaseFixtures {
         ]
     }
 
+    /// What my_pick_vote answers: three books up for a vote.
+    static func pickVote(closed: Bool, votes: [Int]) -> [String: Any] {
+        [
+            "code": "k3m9x2ab", "name": "Sam", "closes_at": ahead(days: closed ? -1 : 2.6), "closed": closed, "mine": true,
+            "voted_for": NSNull(), "total": votes.reduce(0, +),
+            "books": zip([orchard, rivers, pines], votes).map { pick, count in book(pick).merging(["votes": count]) { $1 } },
+        ]
+    }
+
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
         switch name {
         case "my_blocks": return [Any]()
@@ -552,6 +561,12 @@ enum ShowcaseFixtures {
         case "profile_access":
             let mine = (params["p_user"] as? String)?.lowercased() == s(me).lowercased()
             return [["can_see_shelf": mine || !Showcase.stranger, "accepts_friend_requests": true]]
+        // `-showcaseVote open|closed` starts with a vote; without it you haven't asked yet.
+        case "my_pick_vote":
+            let args = ProcessInfo.processInfo.arguments
+            guard let i = args.firstIndex(of: "-showcaseVote"), i + 1 < args.count else { return NSNull() }
+            return pickVote(closed: args[i + 1] == "closed", votes: [4, 2, 1])
+        case "start_pick_vote": return pickVote(closed: false, votes: [0, 0, 0])
         case "public_page":
             let reading = book(tide).merging(["percent": 31]) { $1 }
             let finished = [(salt, 10), (pines, 9), (orchard, 7), (rivers, 8), (ember, 6)].map { pick, rating in

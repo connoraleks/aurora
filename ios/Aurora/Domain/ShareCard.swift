@@ -1,8 +1,8 @@
 import Foundation
 
 /// Reading moments as pictures to share: a finished book, a reading streak, a club's pick, a
-/// year in books, a month in books (MonthWrap), a reader portrait, a library card, and the bookmark,
-/// stack and top shelf (ReadingPicture). The website draws them (POST /api/v1/share-card) from the reader's own data,
+/// year in books, a month in books (MonthWrap), a reader portrait, a library card, the bookmark,
+/// stack and top shelf (ReadingPicture), and the books up for a vote (PickVote). The website draws them (POST /api/v1/share-card) from the reader's own data,
 /// square or tall, Night or Paper, the same shapes and looks as the quote card (QuoteCard), so
 /// a picture looks the same from the app and the site. Mirrors src/domain/share-card.ts.
 /// Each picture carries bookworms.live and never the reader's name. The one exception is the
@@ -23,6 +23,8 @@ enum ShareCard {
         case libraryCard(username: String, named: Bool)
         /// Today's bookmark, the stack or the top shelf.
         case reading(ReadingPicture)
+        /// The books up for your vote, with its address; once it's over, the count.
+        case pickVote(code: String)
     }
 
     /// One picture to ask for. Identifiable so a sheet can be shown for it.
@@ -45,6 +47,8 @@ enum ShareCard {
             case .portrait: ["kind": "portrait", "tz": TimeZone.current.identifier]
             case .libraryCard: ["kind": "library_card", "tz": TimeZone.current.identifier]
             case .reading(let picture): ["kind": picture.rawValue, "tz": TimeZone.current.identifier]
+            // The website draws your latest vote: the only one the app ever shows.
+            case .pickVote: ["kind": "pick_vote"]
             }
         }
 
@@ -60,18 +64,21 @@ enum ShareCard {
             case .portrait: "reader-portrait.png"
             case .libraryCard: "library-card.png"
             case .reading(let picture): picture.fileName
+            case .pickVote: PickVote.Picture.fileName
             }
         }
 
         /// A page sent along with the picture, so chats show a link people can tap (text inside
         /// a picture can't be tapped anywhere): the book's page, your own page for a library card
-        /// that names you, or the website for the rest.
+        /// that names you, the vote's page, or the website for the rest.
         var link: URL {
             switch moment {
             case .finished(let bookId, _), .clubPick(_, let bookId, _, _):
                 AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")
             case .libraryCard(let username, true):
                 AppConfig.webURL.appending(path: "people/\(username)")
+            case .pickVote(let code):
+                PickVote.link(code: code)
             case .streak, .year, .month, .portrait, .libraryCard, .reading:
                 AppConfig.webURL
             }
@@ -88,6 +95,7 @@ enum ShareCard {
             case .portrait: "Your reader portrait on a picture"
             case .libraryCard(_, let named): named ? "Your library card, with your name, on a picture" : "Your library card, without your name, on a picture"
             case .reading(let picture): picture.alt
+            case .pickVote: PickVote.Picture.alt
             }
         }
 
@@ -103,6 +111,7 @@ enum ShareCard {
             case .libraryCard(_, true): "The card shows your name, your @handle, your bookplate, your Top 8 and your reader portrait's headline. Switch off your name to share it without."
             case .libraryCard: "The card shows your bookplate, your Top 8 and your reader portrait's headline. It doesn't name you."
             case .reading(let picture): picture.note
+            case .pickVote: PickVote.Picture.note
             }
         }
 

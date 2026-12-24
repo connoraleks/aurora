@@ -1,5 +1,23 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parsePickVote, pickVoteCard, pickVoteCode, pickVoteLeaders, pickVoteProblem, pickVoteResult, pickVoteTimeLeft, showsCounts, votesLabel } from "./pick-vote";
+import {
+  PICK_VOTE_DEFAULT_HOURS,
+  PICK_VOTE_INVITE,
+  PICK_VOTE_LENGTHS,
+  PICK_VOTE_NOTE,
+  PICK_VOTE_PICTURE,
+  PICK_VOTE_TITLE,
+  parsePickVote,
+  pickVoteCard,
+  pickVoteCode,
+  pickVoteLeaders,
+  pickVoteProblem,
+  pickVoteResult,
+  pickVoteTimeLeft,
+  showsCounts,
+  votesLabel,
+} from "./pick-vote";
 
 const book = (n: number, votes: number | null) => ({ id: `00000000-0000-4000-8000-00000000000${n}`, title: `Book ${n}`, authors: ["A. Writer"], cover_url: null, votes });
 const sent = (over: object = {}) => ({ code: "k7mq2xwp", name: "Sam", closes_at: "2026-12-27T10:00:00Z", closed: false, mine: false, voted_for: null, total: 0, books: [book(1, null), book(2, null)], ...over });
@@ -61,5 +79,23 @@ describe("a vote on what to read next", () => {
   it("explains a refusal in words, and anything else as a failed try", () => {
     expect(pickVoteProblem("pick_vote_closed")).toBe("Voting has closed.");
     expect(pickVoteProblem("fetch failed")).toBe("That didn't work. Check your connection and try again.");
+  });
+});
+
+describe("the iPhone app's copy", () => {
+  const swift = readFileSync(join(__dirname, "../../ios/Aurora/Domain/PickVote.swift"), "utf8");
+  it("says the same things", () => {
+    for (const line of [PICK_VOTE_TITLE, PICK_VOTE_INVITE, PICK_VOTE_NOTE, PICK_VOTE_PICTURE.note, PICK_VOTE_PICTURE.alt]) expect(swift).toContain(`"${line}"`);
+  });
+
+  it("offers the same lengths", () => {
+    for (const { hours, label } of PICK_VOTE_LENGTHS) expect(swift).toContain(`Length(hours: ${hours}, label: "${label}")`);
+    expect(swift).toContain(`defaultHours = ${PICK_VOTE_DEFAULT_HOURS}`);
+  });
+
+  it("words the refusals an asker can meet the same way", () => {
+    const refusals = [...swift.matchAll(/"(pick_vote_[a-z_]+)": "([^"]+)"/g)];
+    expect(refusals.length).toBeGreaterThanOrEqual(5);
+    for (const [, code, words] of refusals) expect(words).toBe(pickVoteProblem(code));
   });
 });

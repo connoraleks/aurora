@@ -50,6 +50,7 @@ enum ShowcaseSheets {
         case "bookmark": ShareCardSheet(api: api, request: ShareCard.Request(.reading(.bookmark)))
         case "stack": ShareCardSheet(api: api, request: ShareCard.Request(.reading(.stack)))
         case "topshelf": ShareCardSheet(api: api, request: ShareCard.Request(.reading(.topShelf)))
+        case "pick": PickVoteSheet(api: api)
         case "librarycard": LibraryCardSheet(api: api, username: "wren")
         case "goal": GoalEditor(api: api, years: [GoalYear(year: 2026)]) {}
         case "goals": GoalEditor(api: api, years: [GoalYear(year: 2026, goal: YearGoalChoice(unit: .books, target: 30)), GoalYear(year: 2027, startsLater: true)]) {}

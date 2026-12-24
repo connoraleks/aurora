@@ -41,6 +41,19 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-24g",
+    // Help me pick: when its pull request merges.
+    liveAt: "2026-12-24T20:00:00Z",
+    items: [
+      {
+        title: "Let friends pick your next read",
+        how: "In Discover, tap Ask friends, choose two to four books and send the link. Anyone can vote, no account needed, and you watch the count.",
+        icon: "people",
+        action: { label: "Open Discover", to: "discover" },
+      },
+    ],
+  },
+  {
     id: "2026-12-24f",
     // A page anyone can open, the bookmark, the stack and the top shelf: when their pull request merges.
     liveAt: "2026-12-24T20:00:00Z",

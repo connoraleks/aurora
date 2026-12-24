@@ -55,7 +55,11 @@ struct DiscoverSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             if like == nil {
-                toolbar
+                VStack(alignment: .leading, spacing: 0) {
+                    toolbar
+                    // While looking around, not while narrowing down by genre or length.
+                    if genre == nil, length == nil { PickVoteCallout(api: api) }
+                }
             } else if !embedded {
                 Text("Books about the same things, then more by the same author.")
                     .font(.subheadline)
@@ -1014,6 +1018,7 @@ struct NextReadCard: View {
     @State private var busy: Set<String> = []
     @State private var error: String?
     @State private var opened: BookRoute?
+    @State private var asking = false
 
     var body: some View {
         Group {
@@ -1032,6 +1037,9 @@ struct NextReadCard: View {
                             if item.key != picks.last?.key { RowDivider() }
                         }
                     }
+                    RowDivider()
+                    Button("Let friends pick") { asking = true }
+                        .buttonStyle(.smallPill)
                 }
                 .glassPanel()
             }
@@ -1040,6 +1048,7 @@ struct NextReadCard: View {
         .navigationDestination(item: $opened) { route in
             BookRouteView(api: api, bookId: route.bookId)
         }
+        .sheet(isPresented: $asking) { PickVoteSheet(api: api) }
         .errorAlert($error)
     }
 
