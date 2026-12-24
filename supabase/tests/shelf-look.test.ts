@@ -78,8 +78,22 @@ describe("shelf look and keepsakes", () => {
         shelf: "walnut",
         keepsakes: ["plant", "bookends", "candle"],
         keepsake_spots: {},
+        back: "blur",
       },
     ]);
+  });
+
+  it("starts every shelf with the Blur back, and shows the one picked to whoever sees the bookcase", async () => {
+    const backAs = (viewer: string) => db.as(viewer, (q) => q<{ back: string }>("select back from public.profile_bookcase($1)", [reader]));
+    expect(await db.admin("select bookcase_back from public.user_settings where user_id = $1", [reader])).toEqual([{ bookcase_back: "blur" }]);
+    for (const back of ["none", "wood", "color", "blur"]) {
+      await settings(reader, { bookcase_back: back });
+      expect(await backAs(friend)).toEqual([{ back }]);
+      expect(await backAs(reader)).toEqual([{ back }]);
+    }
+    expect(await backAs(stranger)).toEqual([]);
+    await expect(settings(reader, { bookcase_back: "brick" })).rejects.toThrow(/user_settings_bookcase_back/);
+    expect(await backAs(friend)).toEqual([{ back: "blur" }]);
   });
 
   it("refuses a shelf it doesn't know", async () => {

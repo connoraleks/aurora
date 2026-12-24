@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { SPINE_BANDS, SPINE_TYPE, fallbackPalette, type SpineLayout, type SpinePalette } from "@/domain/spines";
+import type { ShelfLook } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
 import { SPINE_FONT_CLASS } from "@/lib/spine-fonts";
+import { shelfProps } from "./shelf-look";
 
 /** A size as a share of the shelf's height (--spine-h, set by .spine-shelf in globals.css). */
 const h = (share: number) => `calc(var(--spine-h) * ${share})`;
@@ -52,7 +54,7 @@ export function MissingSpine({ href, title, position, layout }: { href: string; 
       href={href}
       title={`Add ${title}`}
       aria-label={`${position != null ? `#${position} ` : ""}${title}, not in your library. Add it`}
-      className="spine-missing"
+      className="spine-missing shelf-empty"
       style={{ width: h(Math.max(layout.width, 0.16)), height: h(layout.height) }}
     >
       <span aria-hidden className="text-sm font-semibold">+</span>
@@ -62,9 +64,9 @@ export function MissingSpine({ href, title, position, layout }: { href: string; 
 }
 
 /** A row of spines standing on boards: every line of books gets its own board. */
-export function SpineShelf({ children, style, shelf }: { children: React.ReactNode; style?: React.CSSProperties; shelf?: string }) {
+export function SpineShelf({ children, look }: { children: React.ReactNode; look?: ShelfLook }) {
   return (
-    <ul className="spine-shelf" data-shelf-tiles style={style} data-shelf={shelf}>
+    <ul className="spine-shelf" data-shelf-tiles {...(look && shelfProps(look))}>
       {children}
     </ul>
   );

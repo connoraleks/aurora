@@ -64,6 +64,11 @@
   --aurora: linear-gradient(100deg, #e8a44a 0%, #d9645a 48%, #7b5ea7 100%);
   --base-aurora: linear-gradient(100deg, #e8a44a 0%, #d9645a 48%, #7b5ea7 100%);
   --focus: #b8a2e0;
+  /* Behind a shelf's books (.shelf-plank::before): the app's own back, the light text on any back, and
+     the dark half of a focus ring there (SHELF_BACK in app-theme.ts and AppTheme.swift). */
+  --shelf-back: #3d3731;
+  --shelf-back-ink: #f4efe4;
+  --shelf-back-ring: #1d1611;
 
   /* Ambient glow behind every screen */
   --glow-1: #7a3b2a;
@@ -127,6 +132,7 @@
   --aurora: linear-gradient(100deg, #b9781f 0%, #d9645a 48%, #7b5ea7 100%);
   --base-aurora: linear-gradient(100deg, #b9781f 0%, #d9645a 48%, #7b5ea7 100%);
   --focus: #7b5ea7;
+  --shelf-back: #4a3f35;
 
   --glow-1: #f2b48f;
   --glow-2: #c9b8e8;
@@ -188,6 +194,7 @@
     --aurora: linear-gradient(100deg, #b9781f 0%, #d9645a 48%, #7b5ea7 100%);
     --base-aurora: linear-gradient(100deg, #b9781f 0%, #d9645a 48%, #7b5ea7 100%);
     --focus: #7b5ea7;
+    --shelf-back: #4a3f35;
 
     --glow-1: #f2b48f;
     --glow-2: #c9b8e8;
@@ -772,6 +779,7 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --base-danger-soft: var(--danger-soft);
   --base-focus: var(--focus);
   --base-ring-streak: var(--ring-streak);
+  --base-shelf-back: var(--shelf-back);
 }
 
 .washed {
@@ -798,27 +806,27 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 [data-backdrop="calm"] .color-filled {
   --calm-cover-on-color: 0.55;
 }
-.washed { --page-wash: var(--wash-night); --bg: var(--wash-bg-night); --surface-raised: var(--wash-raised-night); }
+.washed { --page-wash: var(--wash-night); --bg: var(--wash-bg-night); --shelf-back: var(--shelf-back-night); --surface-raised: var(--wash-raised-night); }
 /* Night's soft badges are a deep shade of their color here, so the text on them still reads. */
 .washed {
   --success-soft: rgb(38 62 48 / 0.5);
   --warning-soft: rgb(72 55 31 / 0.5);
   --danger-soft: rgb(73 42 38 / 0.5);
 }
-[data-theme="paper"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --surface-raised: var(--wash-raised-paper); }
+[data-theme="paper"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --shelf-back: var(--shelf-back-paper); --surface-raised: var(--wash-raised-paper); }
 [data-theme="paper"] .washed { --card-tint-brightness: 1; --success-soft: var(--base-success-soft); --warning-soft: var(--base-warning-soft); --danger-soft: var(--base-danger-soft); }
 @media (prefers-color-scheme: light) {
-  [data-theme="system"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --surface-raised: var(--wash-raised-paper); }
+  [data-theme="system"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --shelf-back: var(--shelf-back-paper); --surface-raised: var(--wash-raised-paper); }
   [data-theme="system"] .washed { --card-tint-brightness: 1; --success-soft: var(--base-success-soft); --warning-soft: var(--base-warning-soft); --danger-soft: var(--base-danger-soft); }
 }
 /* Cards with a look of their own (Customize your page > Theme > Cards), cardFill() in app-theme.ts.
    A friend's page with see-through cards goes back to the app's own inside your carded app. */
-.carded { --surface: var(--card-night); }
-[data-theme="paper"] .carded { --surface: var(--card-paper); }
+.carded { --surface: var(--card-night); --shelf-color: var(--shelf-color-night); }
+[data-theme="paper"] .carded { --surface: var(--card-paper); --shelf-color: var(--shelf-color-paper); }
 @media (prefers-color-scheme: light) {
-  [data-theme="system"] .carded { --surface: var(--card-paper); }
+  [data-theme="system"] .carded { --surface: var(--card-paper); --shelf-color: var(--shelf-color-paper); }
 }
-.page-themed:not(.carded) { --surface: var(--base-surface); }
+.page-themed:not(.carded) { --surface: var(--base-surface); --shelf-color: initial; }
 .washed .page-themed:not(.washed) {
   --bg: var(--base-bg);
   --surface-raised: var(--base-surface-raised);
@@ -834,6 +842,7 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --danger-soft: var(--base-danger-soft);
   --focus: var(--base-focus);
   --ring-streak: var(--base-ring-streak);
+  --shelf-back: var(--base-shelf-back);
 }
 
 .page-backdrop-glow, .page-backdrop-cover { --page-backdrop: var(--base-aurora); }
@@ -1298,6 +1307,112 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 .spine-stack { display: flex; align-items: flex-end; gap: 1px; border-radius: 3px; }
 .spine-stack:hover > .spine { transform: translateY(-4px); }
 .spine-stack > .spine { transition: transform 200ms; }
+
+/*
+ * The shelf back (data-back, from shelfProps in src/components/shelf-look.tsx): what's behind the
+ * books and keepsakes of each row, from a little above them down to the board. Stars and
+ * progress bars stay on the page, under the board. Wood brings its own colors (--back-from,
+ * --back-to); Blur is drawn in --shelf-back, a deep shade of the page's color (shelfBackColor in
+ * app-theme.ts), and so is Color unless cards have a color of their own, which it then follows
+ * (--shelf-color, shelfColorBack). Each back is one ::before that comes first among positioned
+ * siblings, so the rest paints over it with no z-index, which would trap the tiles' menus.
+ */
+[data-back] {
+  --back-from: var(--shelf-back);
+  --back-to: color-mix(in srgb, var(--shelf-back) 92%, white);
+  --back-rise: 12px;
+  /* How far Blur takes to fade out at its top and sides, and how strong it is in the middle. */
+  --back-fade: 26px;
+  --back-haze: color-mix(in srgb, var(--shelf-back) 62%, transparent);
+}
+[data-back="blur"] { --back-rise: 18px; }
+[data-back="color"] {
+  --back-from: var(--shelf-color, var(--shelf-back));
+  --back-to: color-mix(in srgb, var(--shelf-color, var(--shelf-back)) 92%, white);
+}
+/* The editor's three spines are light on a back, whatever the page's own text color is. */
+.shelf-sample[data-back] {
+  --ink-muted: color-mix(in srgb, var(--shelf-back-ink) 88%, transparent);
+  --ink-faint: color-mix(in srgb, var(--shelf-back-ink) 60%, transparent);
+}
+.shelved[data-back],
+.spine-shelf[data-back] { margin-top: 0.75rem; }
+.shelved[data-back] { row-gap: 2.75rem; }
+.spine-shelf[data-back] { --spine-gap: 2.5rem; position: relative; }
+.spine-shelf[data-back] > li,
+.shelf-sample[data-back] > * { position: relative; }
+.shelf-sample[data-back] > .shelf-sample-board { position: absolute; }
+[data-back] > li > .shelf-plank::before,
+.spine-shelf[data-back]::before,
+.shelf-sample[data-back]::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background:
+    linear-gradient(rgb(0 0 0 / 0.36), transparent 28px),
+    linear-gradient(90deg, rgb(0 0 0 / 0.26), transparent 14px calc(100% - 14px), rgb(0 0 0 / 0.26)),
+    linear-gradient(var(--back-from), var(--back-to));
+}
+[data-back] > li > .shelf-plank::before {
+  top: calc(-1 * var(--back-rise));
+  bottom: 0;
+  left: calc(-1 * var(--shelf-pad));
+  width: calc(var(--shelf-cols) * 100% + (var(--shelf-cols) - 1) * var(--shelf-gap) + 2 * var(--shelf-pad));
+  border-radius: 6px 6px 0 0;
+}
+.shelf-sample[data-back]::before { inset: 0 0 11px; border-radius: 6px 6px 0 0; }
+/* Planks: a seam every 58px, and a little warm light where the books stand. */
+[data-back="wood"] > li > .shelf-plank::before,
+.spine-shelf[data-back="wood"]::before,
+.shelf-sample[data-back="wood"]::before {
+  background:
+    radial-gradient(75% 90% at 50% 70%, rgb(255 205 140 / 0.12), transparent 80%),
+    linear-gradient(rgb(0 0 0 / 0.42), transparent 26px),
+    linear-gradient(90deg, rgb(0 0 0 / 0.34), transparent 14px calc(100% - 14px), rgb(0 0 0 / 0.34)),
+    repeating-linear-gradient(90deg, transparent 0 57px, rgb(0 0 0 / 0.28) 57px 58px, rgb(255 255 255 / 0.04) 58px 59px),
+    linear-gradient(var(--back-from), var(--back-to));
+}
+/* Blur has no edges: it fades out at the top and sides, and ends at the board. */
+[data-back="blur"] > li > .shelf-plank::before,
+.spine-shelf[data-back="blur"]::before,
+.shelf-sample[data-back="blur"]::before {
+  --back-sides: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.5) calc(var(--back-fade) * 0.45), #000 var(--back-fade) calc(100% - var(--back-fade)), rgb(0 0 0 / 0.5) calc(100% - var(--back-fade) * 0.45), transparent);
+  border-radius: 0;
+  background: var(--back-haze);
+  mask: var(--back-sides), linear-gradient(transparent, rgb(0 0 0 / 0.5) calc(var(--back-fade) * 0.45), #000 var(--back-fade));
+  mask-composite: intersect;
+}
+/* Spines: one back for every row, its layers repeating like the boards do. The mask leaves out
+   the space between a board and the next row. */
+.spine-shelf[data-back]::before {
+  --back-row: calc(var(--spine-h) + var(--back-rise));
+  inset: calc(-1 * var(--back-rise)) 0 var(--back-rise);
+  background-size: 100% calc(var(--spine-h) + var(--spine-gap));
+  background-repeat: repeat-y;
+  mask: repeating-linear-gradient(#000 0 var(--back-row), transparent var(--back-row) calc(var(--spine-h) + var(--spine-gap)));
+}
+.spine-shelf[data-back="wood"]::before { background-repeat: repeat-y, repeat-y, repeat-y, repeat, repeat-y; }
+.spine-shelf[data-back="blur"]::before {
+  mask:
+    var(--back-sides),
+    repeating-linear-gradient(transparent, rgb(0 0 0 / 0.5) calc(var(--back-fade) * 0.45), #000 var(--back-fade) var(--back-row), transparent var(--back-row) calc(var(--spine-h) + var(--spine-gap)));
+  mask-composite: intersect;
+}
+/* The empty place of a series book you don't have: filled in with a back behind it, so its text
+   reads whatever the back is. */
+[data-back] .shelf-empty {
+  --ink: var(--shelf-back-ink);
+  --ink-muted: color-mix(in srgb, var(--shelf-back-ink) 88%, transparent);
+  --ink-faint: color-mix(in srgb, var(--shelf-back-ink) 80%, transparent);
+  --line-strong: color-mix(in srgb, var(--shelf-back-ink) 62%, transparent);
+  background: var(--back-from);
+}
+/* A dark ring inside a light one, so one of them shows on any back and on the page under it. */
+:is(.shelved, .spine-shelf)[data-back] > li :is(a, [role="button"]):not([role="menuitem"]):focus-visible {
+  outline: 2px solid var(--shelf-back-ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--shelf-back-ring);
+}
 
 /*
  * A tapped cover grows into its book's page (src/components/cover-morph.tsx). The cover

@@ -47,7 +47,7 @@ afterAll(async () => {
 
 describe("how others see your bookcase", () => {
   it("gives people who can see the reader the defaults until the reader chooses", async () => {
-    const defaults = { arrange: "status", stack_series: false, show_dates: true, pinned: [], shelf: "none", keepsakes: [], keepsake_spots: {} };
+    const defaults = { arrange: "status", stack_series: false, show_dates: true, pinned: [], shelf: "none", keepsakes: [], keepsake_spots: {}, back: "blur" };
     expect(await db.as(friend, (q) => q("select * from public.profile_bookcase($1)", [reader]))).toEqual([defaults]);
     expect(await db.as(reader, (q) => q("select * from public.profile_bookcase($1)", [reader]))).toEqual([defaults]);
     expect(await db.as(stranger, (q) => q("select * from public.profile_bookcase($1)", [reader]))).toEqual([]);
@@ -56,7 +56,7 @@ describe("how others see your bookcase", () => {
   it("shows the reader's choices to friends, and nothing to strangers", async () => {
     await settings({ bookcase_arrange: "series", bookcase_stack_series: true, bookcase_pinned: ["series-dune"] });
     expect(await db.as(friend, (q) => q("select * from public.profile_bookcase($1)", [reader]))).toEqual([
-      { arrange: "series", stack_series: true, show_dates: true, pinned: ["series-dune"], shelf: "none", keepsakes: [], keepsake_spots: {} },
+      { arrange: "series", stack_series: true, show_dates: true, pinned: ["series-dune"], shelf: "none", keepsakes: [], keepsake_spots: {}, back: "blur" },
     ]);
     expect(await db.as(stranger, (q) => q("select * from public.profile_bookcase($1)", [reader]))).toEqual([]);
     // The settings row itself stays the owner's.
