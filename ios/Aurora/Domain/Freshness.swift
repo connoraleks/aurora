@@ -21,4 +21,12 @@ enum Freshness {
         guard let previous, let next else { return false }
         return next > previous
     }
+
+    /// Your own profile shows a copy of your library, so it loads again when your library
+    /// changes under it. The mark is nil until the page is known to be yours. The page arriving
+    /// is not a change: reloading on it fetched your whole profile twice each time it opened.
+    static func markChanged(from previous: Int?, to next: Int?) -> Bool {
+        guard let previous, let next else { return false }
+        return previous != next
+    }
 }

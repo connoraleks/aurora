@@ -27,4 +27,13 @@ final class FreshnessTests: XCTestCase {
         XCTAssertFalse(Freshness.countRose(from: nil, to: 4))
         XCTAssertFalse(Freshness.countRose(from: 4, to: nil))
     }
+
+    func testYourProfileReloadsWhenYourLibraryChangesNotWhenThePageArrives() {
+        // nil is "not known to be your page yet": the first load, which is already fresh.
+        XCTAssertFalse(Freshness.markChanged(from: nil, to: 7))
+        XCTAssertFalse(Freshness.markChanged(from: 7, to: nil))
+        XCTAssertFalse(Freshness.markChanged(from: nil, to: nil))
+        XCTAssertFalse(Freshness.markChanged(from: 7, to: 7))
+        XCTAssertTrue(Freshness.markChanged(from: 7, to: 8))
+    }
 }

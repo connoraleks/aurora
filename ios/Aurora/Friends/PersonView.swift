@@ -153,9 +153,10 @@ struct PersonView: View {
             }.value
         }
         // A book moved, shelved or removed from its menu or by a drag on your own profile:
-        // the bookcase here is a copy of your library, so fetch it again.
-        .onChange(of: ownLibraryMark) { _, _ in
-            guard page?.isMe == true, preview == nil else { return }
+        // the bookcase here is a copy of your library, so fetch it again. Not when the mark
+        // first appears, which is the page arriving, already fresh.
+        .onChange(of: ownLibraryMark) { before, after in
+            guard Freshness.markChanged(from: before, to: after) else { return }
             Task { await load() }
         }
         // Settings saved a change to your profile: show it now, not when Settings closes.
