@@ -193,7 +193,7 @@ struct ThemeWashView: View {
     static let coverStrength = 0.75
     /// "Calm" over your color: with only the cover's hue showing, the app's own 0.4 looked the
     /// same as Off (--calm-cover-on-color).
-    static let calmCover = 0.7
+    static let calmCover = 0.55
     /// Customize your page > Theme > Cover glow: "cover", "calm" or "plain", and a 0–150 strength (as AmbientBackground).
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
