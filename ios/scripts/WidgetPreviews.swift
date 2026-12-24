@@ -241,7 +241,7 @@ struct ShelfSettingsSheet: View {
                 shelf("Show: Covers", ShelfSetup(faces: .covers))
                 shelf("Order: Color", ShelfSetup(order: .color))
                 shelf("Order: Series", ShelfSetup(order: .series))
-                shelf("Custom title", ShelfSetup(title: "Sean's 2026"))
+                shelf("Custom title", ShelfSetup(title: "My 2026 reads"))
                 shelf("No title, no count", ShelfSetup(faces: .covers, showsTitle: false, showsCount: false))
             }
             VStack(alignment: .leading, spacing: 24) {

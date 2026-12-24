@@ -330,7 +330,9 @@ struct YearShelfView: View {
                            palette: WidgetSpines.palette(book.spinePalette, tint: book.spineTint ?? book.tint, title: book.title),
                            width: width, isGlass: style.isGlass)
                     .overlay(alignment: .topTrailing) {
-                        ribbon.frame(width: 6, height: width * 0.36).padding(.trailing, width * 0.14)
+                        // Standing out of the top like a real one, and near the edge, so it
+                        // hides as little of the art as it can.
+                        ribbon.frame(width: 5, height: width * 0.32).offset(y: -5).padding(.trailing, width * 0.08)
                     }
                     .accessibilityElement()
                     .accessibilityLabel("Reading now: \(book.title)")

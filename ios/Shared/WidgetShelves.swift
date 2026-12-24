@@ -82,7 +82,7 @@ extension WidgetSnapshot {
 }
 
 /// How the bookshelf widget puts its books in order.
-enum WidgetShelfOrder: String, CaseIterable {
+enum WidgetShelfOrder: String, CaseIterable, Sendable {
     /// As the shelf has them: finished books by the day they were finished, the reader's own
     /// order on the others.
     case usual

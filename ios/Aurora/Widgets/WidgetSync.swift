@@ -11,7 +11,7 @@ enum WidgetSync {
     /// The Cover widget fills a whole tile with the art (the Duo's tall tile is ~329x544pt, so
     /// ~1600px tall at 3x), so covers are kept at up to 1100px wide. Each widget decodes them
     /// at the size it draws (`WidgetStore.coverImage(_:maxPixels:)`).
-    private static let coverWidth: CGFloat = 1100
+    private nonisolated static let coverWidth: CGFloat = 1100
     /// Longest side fetched for a widget cover (2:3 art at 1100 wide is 1650 tall).
     private static let fullPixels = 1700
 
