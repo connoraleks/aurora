@@ -4,13 +4,21 @@ import SwiftUI
 /// opens its book page. The website links the same things to /books/<id>.
 struct BookPageLink<Label: View>: View {
     let bookId: UUID
+    /// The label is the book's cover: its page grows from it (CoverZoom.swift).
+    var fromCover = false
     @ViewBuilder var label: () -> Label
 
     var body: some View {
-        NavigationLink(value: BookRoute(bookId: bookId)) {
+        let link = NavigationLink(value: BookRoute(bookId: bookId)) {
             label().contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        Group {
+            if fromCover {
+                link.zoomsFromCover(of: bookId)
+            } else {
+                link.buttonStyle(.plain)
+            }
+        }
         .accessibilityHint("Opens the book's page")
     }
 }
@@ -24,7 +32,7 @@ struct BookCoverLink: View {
     let width: CGFloat
 
     var body: some View {
-        BookPageLink(bookId: bookId) {
+        BookPageLink(bookId: bookId, fromCover: true) {
             BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: width)
         }
         .bookMenu(bookId: bookId, title: book.title, author: book.authors.first, coverURL: book.coverURL)

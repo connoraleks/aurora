@@ -33,6 +33,8 @@ struct BookCoverView: View {
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.line))
+            // In a link that opens the book's page, the page grows from here (CoverZoom.swift).
+            .coverZoomSource()
             .shadow(color: .black.opacity(0.35), radius: 16, y: 10)
             .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
     }

@@ -250,7 +250,7 @@ private struct RoundResults: View {
                 if let n = byId[r.nominationId] {
                     HStack(spacing: 10) {
                         Text("\(i + 1)").font(.footnote.monospacedDigit()).foregroundStyle(Theme.inkFaint).frame(width: 18)
-                        BookPageLink(bookId: n.bookId) {
+                        BookPageLink(bookId: n.bookId, fromCover: true) {
                             HStack(spacing: 10) {
                                 BookCoverView(title: n.book.title, author: n.book.authors.first, url: n.book.coverURL, width: 30)
                                 // The title has the row's whole width and two lines. The badge and

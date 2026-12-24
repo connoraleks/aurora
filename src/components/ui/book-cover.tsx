@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { storedCoverSrc } from "@/domain/stored-covers";
 import { cn } from "@/lib/cn";
 
@@ -30,6 +31,19 @@ export function toneFor(title: string) {
   return PLACEHOLDER_TONES[h % PLACEHOLDER_TONES.length];
 }
 
+export type BookCoverProps = {
+  title: string;
+  authors?: string[];
+  src?: string | null;
+  className?: string;
+  /** The page's main cover: load it straight away instead of lazily. */
+  priority?: boolean;
+  /** A bigger copy of the same art (src/lib/cover-art.ts), offered to sharp screens. */
+  large?: { url: string; width: number } | null;
+  /** The drawn width, for choosing between src and large, e.g. "128px". */
+  sizes?: string;
+};
+
 /**
  * Cover image, or a typographic placeholder when there isn't one.
  * Always has meaningful alt text (the old app used alt="" everywhere).
@@ -42,17 +56,10 @@ export function BookCover({
   priority = false,
   large,
   sizes,
-}: {
-  title: string;
-  authors?: string[];
-  src?: string | null;
-  className?: string;
-  /** The page's main cover: load it straight away instead of lazily. */
-  priority?: boolean;
-  /** A bigger copy of the same art (src/lib/cover-art.ts), offered to sharp screens. */
-  large?: { url: string; width: number } | null;
-  /** The drawn width, for choosing between src and large, e.g. "128px". */
-  sizes?: string;
+  frameRef,
+}: BookCoverProps & {
+  /** The drawn element, for a cover that grows into its book page (cover-morph.tsx). */
+  frameRef?: Ref<HTMLElement>;
 }) {
   const alt = `Cover of ${title}${authors?.length ? ` by ${authors.join(", ")}` : ""}`;
   // Callers size covers with a width class; only fall back to w-24 when they don't.
@@ -63,6 +70,7 @@ export function BookCover({
     return (
       // eslint-disable-next-line @next/next/no-img-element -- covers come from Google Books / Open Library
       <img
+        ref={frameRef as Ref<HTMLImageElement>}
         // Open Library covers load from our own copy (src/domain/stored-covers.ts).
         src={storedCoverSrc(small ? smallerCover(src) : src)}
         // Open Library's -L copies are about 330px wide; 3x screens get the large art.
@@ -80,6 +88,7 @@ export function BookCover({
   const [from, to] = toneFor(title);
   return (
     <div
+      ref={frameRef as Ref<HTMLDivElement>}
       role="img"
       aria-label={alt}
       className={cn(frame, "relative flex flex-col justify-end gap-1 p-2.5 text-white @container")}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookCover } from "@/components/ui/book-cover";
+import { MorphCover } from "@/components/cover-morph";
 import { cn } from "@/lib/cn";
 import { BookMenu } from "@/components/book-menu";
 
@@ -18,7 +18,7 @@ export function BookCoverLink({
     // Right-click or hold it for the book's menu, as on any cover.
     <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
       <Link href={`/books/${book.id}`} className="block" tabIndex={-1} aria-hidden>
-        <BookCover title={book.title} authors={book.authors} src={book.cover_url} className={className} />
+        <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className={className} />
       </Link>
     </BookMenu>
   );

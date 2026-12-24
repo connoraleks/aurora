@@ -19,6 +19,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { AuthorLinks } from "@/components/author-links";
 import { BookCover } from "@/components/ui/book-cover";
+import { BookPageCover } from "@/components/cover-morph";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
@@ -527,15 +528,18 @@ async function sharperArt(coverUrl: string | null) {
 async function Cover({ book, editable }: { book: BookRow; editable: boolean }) {
   const large = await sharperArt(book.cover_url);
   const cover = (
-    <BookCover
-      title={book.title}
-      authors={book.authors}
-      src={book.cover_url}
-      large={large}
-      sizes="(min-width: 640px) 128px, 112px"
-      className="w-28 sm:w-32"
-      priority
-    />
+    // Where a cover tapped on the page before lands (components/cover-morph.tsx).
+    <BookPageCover bookId={book.id}>
+      <BookCover
+        title={book.title}
+        authors={book.authors}
+        src={book.cover_url}
+        large={large}
+        sizes="(min-width: 640px) 128px, 112px"
+        className="w-28 sm:w-32"
+        priority
+      />
+    </BookPageCover>
   );
   if (!editable) return cover;
   return (

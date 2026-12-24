@@ -227,7 +227,7 @@ struct ClubBooksView: View {
 
     /// An up next or finished book: its cover, title and authors, all one tap to its page.
     private func bookLink(_ cb: ClubBook) -> some View {
-        BookPageLink(bookId: cb.bookId) {
+        BookPageLink(bookId: cb.bookId, fromCover: true) {
             HStack(spacing: 12) {
                 BookCoverView(title: cb.book.title, author: cb.book.authors.first, url: cb.book.coverURL, width: 36)
                 VStack(alignment: .leading, spacing: 2) {

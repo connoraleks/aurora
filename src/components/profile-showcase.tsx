@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageHeading } from "@/components/profile-space";
 import { ReportButton } from "@/components/report-button";
 import { Stars } from "@/components/star-rating";
-import { BookCover } from "@/components/ui/book-cover";
+import { MorphCover } from "@/components/cover-morph";
 import { authorHref } from "@/domain/author-search";
 import { displayText } from "@/domain/moderation";
 import { promptLabel, reviewExcerpt, type Favorites, type FeaturedReview, type FeaturedShelf, type PromptAnswer } from "@/domain/profile-showcase";
@@ -127,7 +127,7 @@ export function FeaturedReviewPanel({
       {/* On a phone the cover and title lead and the words run the card's full width; wider, the words sit beside the cover. */}
       <BookMenu bookId={review.id} title={review.title} compact className="shrink-0 self-start sm:row-span-2">
         <Link href={`/books/${review.id}`} className="block rounded-[6px]">
-          <BookCover title={review.title} authors={review.authors} src={review.cover_url} className="w-16 sm:w-24" />
+          <MorphCover bookId={review.id} title={review.title} authors={review.authors} src={review.cover_url} className="w-16 sm:w-24" />
         </Link>
       </BookMenu>
       <div className="flex min-w-0 flex-col gap-1.5 self-center sm:self-start">
@@ -209,7 +209,7 @@ export function FeaturedShelfPanel({
             <li key={b.id}>
               <BookMenu bookId={b.id} title={b.title} compact>
                 <Link href={`/books/${b.id}`} className="block rounded-[6px]" title={b.title}>
-                  <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
+                  <MorphCover bookId={b.id} title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
                 </Link>
               </BookMenu>
             </li>

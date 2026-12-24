@@ -17,6 +17,7 @@ import { SectionFold } from "@/components/section-fold";
 import { ShelfItem } from "@/components/shelf-item";
 import { Stars } from "@/components/star-rating";
 import { BookCover } from "@/components/ui/book-cover";
+import { MorphCover } from "@/components/cover-morph";
 import { ProgressBar } from "@/components/ui/progress";
 import {
   bookcaseHref,
@@ -724,7 +725,8 @@ function CoverTile({ entry, caption = null }: { entry: Entry; caption?: string |
       title={`${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`}
     >
       <span className="shelf-stand relative block">
-        <BookCover
+        <MorphCover
+          bookId={book.id}
           title={book.title}
           authors={book.authors}
           src={book.cover_url}

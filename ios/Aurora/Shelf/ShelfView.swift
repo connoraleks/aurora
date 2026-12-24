@@ -297,7 +297,9 @@ struct ShelfView: View {
                     break
                 }
             }
-            .navigationDestination(for: ShelfEntry.self) { entry in BookDetailView(api: api, entryId: entry.id) }
+            .navigationDestination(for: ShelfEntry.self) { entry in
+                BookDetailView(api: api, entryId: entry.id).growsFromCover(of: entry.bookId)
+            }
             .navigationDestination(for: PhoneBooksRoute.self) { _ in PhoneBooksView(api: api) }
             .navigationDestination(for: StackRoute.self) { route in
                 StackView(api: api, stackId: route.id, layout: layout, localCover: localCover, inApp: isInApp)

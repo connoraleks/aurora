@@ -574,7 +574,7 @@ extension View {
             PersonView(api: api, username: route.username, opensAt: route.section)
         }
         .navigationDestination(for: BookRoute.self) { route in
-            BookRouteView(api: api, bookId: route.bookId)
+            BookRouteView(api: api, bookId: route.bookId).growsFromCover(of: route.bookId)
         }
         .navigationDestination(for: AuthorRoute.self) { route in
             AuthorView(api: api, route: route)

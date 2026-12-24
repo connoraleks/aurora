@@ -116,7 +116,7 @@ struct TopEightView: View {
                                             .offset(x: -6, y: -6)
                                     }
                             }
-                            .buttonStyle(.plain)
+                            .zoomsFromCover(of: book.id)
                             .accessibilityLabel("Number \(index + 1): \(book.title)")
                         }
                     }
@@ -140,7 +140,7 @@ struct ThemeBookView: View {
                 BookCoverView(title: themeBook.book.title, author: themeBook.book.authors.first,
                               url: themeBook.book.coverUrl.flatMap(URL.init(string:)), width: 92)
             }
-            .buttonStyle(.plain)
+            .zoomsFromCover(of: themeBook.book.id)
             VStack(alignment: .leading, spacing: 6) {
                 Text("THEME BOOK").font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(theme.tint)
                 Text(themeBook.book.title).font(theme.font.font(22)).foregroundStyle(Theme.ink).lineLimit(3)

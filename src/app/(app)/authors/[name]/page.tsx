@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AuthorPhoto } from "@/components/author-photo";
-import { BookCover } from "@/components/ui/book-cover";
+import { MorphCover } from "@/components/cover-morph";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { authorPhotoUrl, booksByAuthor, isOpenLibraryAuthorKey } from "@/domain/author-search";
@@ -51,7 +51,7 @@ export default async function AuthorPage({ params, searchParams }: PageProps<"/a
               <li key={e.id}>
                 <BookMenu bookId={e.book_id} title={e.book.title} compact>
                   <Link href={`/books/${e.book_id}`} className="flex items-center gap-3 py-3 hover:text-accent">
-                    <BookCover title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-10" />
+                    <MorphCover bookId={e.book_id} title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-10" />
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate font-medium">{e.book.title}</span>
                       <span className="truncate text-sm text-ink-muted">{LIBRARY_STATUS_LABELS[e.status]}</span>
