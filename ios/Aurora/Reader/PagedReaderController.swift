@@ -651,7 +651,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         }()
         marker.backgroundColor = Self.placeMarkerColour(dark: theme.isDark)
         if marker.superview !== view { view.insertSubview(marker, aboveSubview: pager.view) }
-        glow(on: showsWord ? page.wordRects(atCanonical: position.offset).map { page.view.convert($0, to: view) } : [], above: pager.view)
+        glow(on: showsWord ? page.wordRects(atCanonical: position.offset) : [], in: page)
         guard marker.frame != frame || marker.isHidden else { return }
         // It slides down to the next line; anywhere else, it's just there.
         let isNextLine = !marker.isHidden && marker.frame.minX == frame.minX && abs(marker.frame.minY - frame.minY) < frame.height * 3
@@ -663,13 +663,13 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { marker.frame = frame }
     }
 
-    /// Glows on the word being spoken. It slips along the line from word to word, and is just
-    /// there on a new line.
-    private func glow(on words: [CGRect], above pagerView: UIView) {
-        while narrationGlows.count < words.count {
-            let glow = NarrationGlowView()
-            view.insertSubview(glow, aboveSubview: pagerView)
-            narrationGlows.append(glow)
+    /// Glows on the word being spoken, under the page's text so the letters stay as dark as
+    /// ever. It slips along the line from word to word, and is just there on a new line.
+    private func glow(on words: [CGRect], in page: PageViewController) {
+        while narrationGlows.count < words.count { narrationGlows.append(NarrationGlowView()) }
+        for glow in narrationGlows where glow.superview !== page.view {
+            glow.isHidden = true
+            page.view.insertSubview(glow, at: 0)
         }
         for (i, glow) in narrationGlows.enumerated() {
             guard i < words.count else {
@@ -686,7 +686,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
                 glow.frame = frame
                 continue
             }
-            UIView.animate(withDuration: 0.12, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) { glow.frame = frame }
+            glow.slide(to: frame)
         }
     }
 
@@ -1262,6 +1262,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             sink("picture of page \(page.ref.chapter).\(page.ref.page) made (\(why)), in window: \(page.viewIfLoaded?.window != nil)")
         }
         #endif
+        // The picture is kept, and the glow won't be on that word by the time it's used.
+        let glows = narrationGlows.filter { !$0.isHidden && $0.superview === page.view }
+        glows.forEach { $0.isHidden = true }
+        defer { glows.forEach { $0.isHidden = false } }
         guard let texture = curlView.texture(of: page, size: size) else { return nil }
         picturesMade += 1
         curlTextures[key] = CurlTexture(page: page, size: size, insets: page.insets, texture: texture)
@@ -1662,8 +1666,8 @@ enum ReadingSafeArea {
     }
 }
 
-/// A soft light on the word being spoken: a faint wash of the accent with a glow around it,
-/// light enough that the word, and the ones beside it, read as clearly as before.
+/// A soft light behind the word being spoken: a faint wash of the accent with a glow around
+/// it, light enough that the word, and the ones beside it, stay easy to read.
 private final class NarrationGlowView: UIView {
     init() {
         super.init(frame: .zero)
@@ -1679,9 +1683,21 @@ private final class NarrationGlowView: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func show(colour: UIColor, onDark: Bool) {
-        backgroundColor = colour.withAlphaComponent(onDark ? 0.16 : 0.14)
+        backgroundColor = colour.withAlphaComponent(onDark ? 0.16 : 0.11)
         layer.shadowColor = colour.cgColor
-        layer.shadowOpacity = onDark ? 0.24 : 0.2
+        layer.shadowOpacity = onDark ? 0.24 : 0.18
+    }
+
+    /// The glow around it changes size along with it: views don't animate their shadow's path.
+    func slide(to frame: CGRect) {
+        let duration = 0.12
+        let glow = CABasicAnimation(keyPath: "shadowPath")
+        glow.fromValue = layer.presentation()?.shadowPath ?? layer.shadowPath
+        glow.duration = duration
+        glow.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        UIView.animate(withDuration: duration, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) { self.frame = frame }
+        layoutIfNeeded()
+        layer.add(glow, forKey: "shadowPath")
     }
 
     override func layoutSubviews() {
