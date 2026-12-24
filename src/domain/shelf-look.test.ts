@@ -11,6 +11,9 @@ import {
   MAX_BEFORE_LENGTH,
   MAX_SPOT_LENGTH,
   MAX_SPOT_ORDER,
+  SHELF_BACKS,
+  SHELF_BACK_LABELS,
+  SHELF_BACK_WOOD,
   SHELF_BOARD,
   SHELF_LABELS,
   SHELF_MATERIALS,
@@ -40,15 +43,16 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
 describe("shelf look", () => {
   it("reads the row other people get and the reader's own settings", () => {
-    expect(parseShelfLook({ shelf: "oak", keepsakes: ["plant", "cat"] })).toEqual({ shelf: "oak", keepsakes: ["plant", "cat"], spots: {} });
-    expect(parseShelfLook({ bookcase_shelf: "glass", bookcase_keepsakes: ["tome"] })).toEqual({ shelf: "glass", keepsakes: ["tome"], spots: {} });
+    expect(parseShelfLook({ shelf: "oak", keepsakes: ["plant", "cat"] })).toEqual({ shelf: "oak", back: "blur", keepsakes: ["plant", "cat"], spots: {} });
+    expect(parseShelfLook({ shelf: "oak", back: "wood" }).back).toBe("wood");
+    expect(parseShelfLook({ bookcase_shelf: "glass", bookcase_back: "none", bookcase_keepsakes: ["tome"] })).toEqual({ shelf: "glass", back: "none", keepsakes: ["tome"], spots: {} });
     expect(parseShelfLook({ shelf: "oak", keepsakes: ["plant"], keepsake_spots: { plant: { section: "finished-2025" } } }).spots).toEqual({ plant: { section: "finished-2025" } });
     expect(parseShelfLook({ bookcase_shelf: "oak", bookcase_keepsakes: [], bookcase_keepsake_spots: { cat: { section: "reading" } } }).spots).toEqual({ cat: { section: "reading" } });
   });
 
   it("falls back to the plain look for anything it can't read", () => {
     for (const row of [null, undefined, {}, { shelf: "marble" }, { shelf: 3, keepsakes: "plant" }]) expect(parseShelfLook(row as never)).toEqual(DEFAULT_SHELF_LOOK);
-    expect(parseShelfLook({ shelf: "walnut", keepsakes: ["plant", "sword", "plant", 4] })).toEqual({ shelf: "walnut", keepsakes: ["plant"], spots: {} });
+    expect(parseShelfLook({ shelf: "walnut", back: "brick", keepsakes: ["plant", "sword", "plant", 4] })).toEqual({ shelf: "walnut", back: "blur", keepsakes: ["plant"], spots: {} });
     for (const raw of [null, "plant", ["plant"], 3]) expect(cleanSpots(raw)).toEqual({});
   });
 
@@ -210,15 +214,19 @@ describe("keepsakes", () => {
   });
 
   it("are saved only when earned", () => {
-    expect(shelfLookToStore({ shelf: "oak", keepsakes: ["plant", "cat"] }, ["on_a_roll", "regular"])).toEqual({
+    expect(shelfLookToStore({ shelf: "oak", back: "wood", keepsakes: ["plant", "cat"] }, ["on_a_roll", "regular"])).toEqual({
       bookcase_shelf: "oak",
+      bookcase_back: "wood",
       bookcase_keepsakes: ["plant", "cat"],
     });
-    expect(shelfLookToStore({ shelf: "none", keepsakes: [] }, [])).toEqual({ bookcase_shelf: "none", bookcase_keepsakes: [] });
-    expect(shelfLookToStore({ shelf: "oak", keepsakes: ["plant"] }, [])).toEqual({ error: "Plant comes with the On a roll stamp. Earn it first." });
-    expect(shelfLookToStore({ shelf: "marble", keepsakes: [] }, [])).toEqual({ error: "Choose a shelf style." });
-    expect(shelfLookToStore({ shelf: "oak", keepsakes: ["sword"] }, [])).toEqual({ error: "That keepsake isn't one we know." });
-    expect(shelfLookToStore({ shelf: "oak", keepsakes: [...KEEPSAKES] }, [])).toEqual({ error: "You can set out 6 keepsakes." });
+    expect(shelfLookToStore({ shelf: "none", back: "blur", keepsakes: [] }, [])).toEqual({ bookcase_shelf: "none", bookcase_back: "blur", bookcase_keepsakes: [] });
+    expect(shelfLookToStore({ shelf: "oak", back: "blur", keepsakes: ["plant"] }, [])).toEqual({ error: "Plant comes with the On a roll stamp. Earn it first." });
+    expect(shelfLookToStore({ shelf: "marble", back: "blur", keepsakes: [] }, [])).toEqual({ error: "Choose a shelf style." });
+    expect(shelfLookToStore({ shelf: "oak", back: "brick", keepsakes: [] }, [])).toEqual({ error: "Choose a shelf back." });
+    // Before the back's migration is live the editor sends none, and the column is left alone.
+    expect(shelfLookToStore({ shelf: "oak", keepsakes: [] }, [])).toEqual({ bookcase_shelf: "oak", bookcase_keepsakes: [] });
+    expect(shelfLookToStore({ shelf: "oak", back: "blur", keepsakes: ["sword"] }, [])).toEqual({ error: "That keepsake isn't one we know." });
+    expect(shelfLookToStore({ shelf: "oak", back: "blur", keepsakes: [...KEEPSAKES] }, [])).toEqual({ error: "You can set out 6 keepsakes." });
   });
 
   it("are drawn with move, line, curve and close only, inside their box", () => {
@@ -279,6 +287,20 @@ describe("keepsakes", () => {
       if (style === "none") continue;
       const m = SHELF_MATERIALS[style];
       expect(swift, style).toContain(`case .${style}: Material(top: ${tint(m.top)}, faceFrom: ${tint(m.faceFrom)}, faceTo: ${tint(m.faceTo)}, edge: ${tint(m.edge)})`);
+    }
+
+    // The shelf back: the database's list, the iPhone app's, and each shelf's wooden back.
+    const backSql = read("supabase/migrations/20270321000700_shelf_back.sql");
+    expect([...backSql.slice(backSql.indexOf("bookcase_back in (")).split(")")[0].matchAll(/'([a-z]+)'/g)].map((m) => m[1])).toEqual([...SHELF_BACKS]);
+    expect(backSql).toContain(`bookcase_back text not null default '${DEFAULT_SHELF_LOOK.back}'`);
+    expect(backSql).toContain(`coalesce(s.bookcase_back, '${DEFAULT_SHELF_LOOK.back}')`);
+    expect(swift).toContain(`case plain = "none"\n        case ${SHELF_BACKS.filter((x) => x !== "none").join(", ")}\n`);
+    expect(swift).toContain(`var back: Back = .${DEFAULT_SHELF_LOOK.back}`);
+    for (const back of SHELF_BACKS) expect(swift, back).toContain(`case .${back === "none" ? "plain" : back}: "${SHELF_BACK_LABELS[back]}"`);
+    for (const style of SHELF_STYLES) {
+      if (style === "none") continue;
+      const w = SHELF_BACK_WOOD[style];
+      expect(swift, style).toContain(`case .${style}: (Tint("${w.from}"), Tint("${w.to}"))`);
     }
 
     const art = read("ios/Aurora/Domain/KeepsakeArt.swift");

@@ -222,11 +222,83 @@ enum AppTheme {
         return (bg, mode == .night ? hardestSurface(bg, mode) : raisedPaper)
     }
 
+    /// The light text on a shelf's back (ShelfBackPaint.ink), in either mode.
+    static let shelfBackInk = "#f4efe4"
+    /// A shelf's back on the app's own page.
+    static let ownShelfBackNight = "#3d3731"
+    static let ownShelfBackPaper = "#4a3f35"
+
+    /// The faintest text on a shelf's back (a missing book's number), as a share of shelfBackInk.
+    static let shelfBackFaint = 0.8
+
+    /// What the Blur shelf back is drawn in (ShelfLook.Back): a deep shade of the page's
+    /// color, dark enough in either mode for pale keepsakes to stand out and for light text to
+    /// read. Paper's is a little softer. On a Night page nearly that dark already it's a
+    /// lighter shade instead, so the back still shows. The same as shelfBackColor in src/domain/app-theme.ts.
+    static func shelfBackColor(_ theme: PageTheme, _ mode: Mode) -> String {
+        let own = trueColor(theme)
+        guard let color = own ?? washStops(theme)?.first, let page = pageColors(theme, mode)?[1] else {
+            return mode == .night ? ownShelfBackNight : ownShelfBackPaper
+        }
+        // A color you picked fills the page as it is, so its own lightness counts, not Night or Paper.
+        let side = own.map(textMode) ?? mode
+        var back = "#000000"
+        for step in 50...100 {
+            back = mix(color, "#000000", Double(step) / 100)
+            if side == .paper { back = mix(back, "#ffffff", 0.15) }
+            if contrast(shelfBackInk, back) >= 7 { break }
+        }
+        guard side == .night, contrast(back, page) < 1.25 else { return back }
+        // As much lighter than the page as the faintest text on a back still reads at.
+        var lift = 14
+        repeat {
+            back = mix(page, "#ffffff", Double(lift) / 100)
+            lift -= 1
+        } while lift >= 0 && contrast(mix(back, shelfBackInk, shelfBackFaint), back) < minContrast
+        return back
+    }
+
+    /// What the Color shelf back is drawn in: tied to the Cards setting. Cards with a color of
+    /// their own lend it: the cards' own fill where that is dark enough (Night, mostly), and a
+    /// deeper shade of their color where cards are pale (Paper). See-through cards show the
+    /// page, so the back is the page's, as it is when the cards' color is the page's own,
+    /// which would hide the back. The same as shelfColorBack in src/domain/app-theme.ts.
+    static func shelfColorBack(_ theme: PageTheme, _ mode: Mode) -> String {
+        let fromPage = shelfBackColor(theme, mode)
+        guard let tone = cardTone(theme, mode), var back = cardFill(theme, mode) else { return fromPage }
+        var step = 0
+        while step <= 100, contrast(shelfBackInk, back) < 7 {
+            back = mix(tone, "#000000", Double(step) / 100)
+            step += 1
+        }
+        let page = pageColors(theme, mode)?[1] ?? ownPlain(mode).bg
+        return sameAtAGlance(back, page) ? fromPage : back
+    }
+
+    /// How far apart, on any of red, green and blue (0 to 255), two colors must be to tell them apart.
+    static let sameAtAGlance: Double = 28
+
+    /// True when two colors are too alike to tell a panel of one from a page of the other.
+    static func sameAtAGlance(_ a: String, _ b: String) -> Bool {
+        zip(rgb(a), rgb(b)).allSatisfy { abs($0 - $1) < sameAtAGlance }
+    }
+
     /// The accent before it's made readable: the picked color, or the preset's tone in this mode.
     static func accentTone(_ theme: PageTheme, _ mode: Mode) -> String {
         if theme.accent == .custom, let picked = theme.accentColor { return picked }
         let tones = presetAccents[theme.accent] ?? presetAccents[.cream]!
         return mode == .night ? tones.night : tones.paper
+    }
+
+    /// The color the Cards setting gives cards, before it's fitted to the page: the solid
+    /// panel's, your accent or a color of their own. Nil when they're see-through.
+    static func cardTone(_ theme: PageTheme, _ mode: Mode) -> String? {
+        switch theme.cards {
+        case .match: nil
+        case .plain: ownPlain(mode).raised
+        case .accent: accentTone(theme, mode)
+        case .custom: theme.cardColor
+        }
     }
 
     /// See-through cards over a color you picked: Night's or Paper's own, with up to this much of
@@ -254,14 +326,9 @@ enum AppTheme {
     /// picked, see-through cards come out as this color; PageLook draws them as a pane, so the
     /// cover glow shows too.
     static func cardFill(_ theme: PageTheme, _ mode: Mode) -> String? {
-        let color: String?
-        switch theme.cards {
-        case .match: return trueColor(theme).map { mix(cardBase(mode), $0, cardTint($0, mode)) }
-        case .plain: return ownPlain(mode).raised
-        case .accent: color = accentTone(theme, mode)
-        case .custom: color = theme.cardColor
-        }
-        return color.map { washColors([$0], mode)[0] }
+        if theme.cards == .match { return trueColor(theme).map { mix(cardBase(mode), $0, cardTint($0, mode)) } }
+        guard let tone = cardTone(theme, mode) else { return nil }
+        return theme.cards == .plain ? tone : washColors([tone], mode)[0]
     }
 
     /// True when text needs the firmer tones (Theme.Washed): the page or its cards are filled

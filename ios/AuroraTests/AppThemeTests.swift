@@ -50,6 +50,61 @@ final class AppThemeTests: XCTestCase {
     ]
     // app-theme cases: end
 
+    /// What the Blur and Color shelf backs are drawn in for one of the cases above.
+    struct ShelfBack {
+        let blurNight: String
+        let blurPaper: String
+        let colorNight: String
+        let colorPaper: String
+    }
+
+    // One per case above, in the same order; src/domain/app-theme.test.ts checks the website
+    // against the same list.
+    // shelf-back cases: start
+    static let shelfBacks: [ShelfBack] = [
+        ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4a3f35"),
+        ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4a3f35"),
+        ShelfBack(blurNight: "#4d3e33", blurPaper: "#5a4736", colorNight: "#4d3e33", colorPaper: "#5a4736"),
+        ShelfBack(blurNight: "#444f5a", blurPaper: "#475159", colorNight: "#444f5a", colorPaper: "#475159"),
+        ShelfBack(blurNight: "#383a56", blurPaper: "#403f54", colorNight: "#383a56", colorPaper: "#403f54"),
+        ShelfBack(blurNight: "#46604c", blurPaper: "#475442", colorNight: "#46604c", colorPaper: "#475442"),
+        ShelfBack(blurNight: "#7d4c48", blurPaper: "#5e4d3b", colorNight: "#7d4c48", colorPaper: "#5e4d3b"),
+        ShelfBack(blurNight: "#18383a", blurPaper: "#18383a", colorNight: "#18383a", colorPaper: "#18383a"),
+        ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4a3f35"),
+        ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4a3f35"),
+        ShelfBack(blurNight: "#7d4c48", blurPaper: "#5e4d3b", colorNight: "#7d4c48", colorPaper: "#5e4d3b"),
+        ShelfBack(blurNight: "#383a56", blurPaper: "#403f54", colorNight: "#383a56", colorPaper: "#403f54"),
+        ShelfBack(blurNight: "#4d3e33", blurPaper: "#5a4736", colorNight: "#4d3e33", colorPaper: "#5a4736"),
+        ShelfBack(blurNight: "#524f4a", blurPaper: "#524f4a", colorNight: "#524f4a", colorPaper: "#524f4a"),
+        ShelfBack(blurNight: "#283c3e", blurPaper: "#283c3e", colorNight: "#4f4028", colorPaper: "#614d2d"),
+        ShelfBack(blurNight: "#283c3e", blurPaper: "#283c3e", colorNight: "#533a5d", colorPaper: "#624470"),
+        ShelfBack(blurNight: "#283c3e", blurPaper: "#283c3e", colorNight: "#1b1816", colorPaper: "#4f4e4d"),
+        ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4f4e4d"),
+        ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#533a5d", colorPaper: "#624470"),
+        ShelfBack(blurNight: "#444f5a", blurPaper: "#475159", colorNight: "#444f5a", colorPaper: "#285378"),
+        ShelfBack(blurNight: "#7d4c48", blurPaper: "#5e4d3b", colorNight: "#4a4417", colorPaper: "#575014"),
+    ]
+    // shelf-back cases: end
+
+    func testShelfBacksMatchTheWebsiteAndKeepPaleThingsClear() {
+        XCTAssertEqual(Self.shelfBacks.count, Self.cases.count)
+        for (c, want) in zip(Self.cases, Self.shelfBacks) {
+            let got = [
+                AppTheme.shelfBackColor(c.theme, .night), AppTheme.shelfBackColor(c.theme, .paper),
+                AppTheme.shelfColorBack(c.theme, .night), AppTheme.shelfColorBack(c.theme, .paper),
+            ]
+            XCTAssertEqual(got, [want.blurNight, want.blurPaper, want.colorNight, want.colorPaper], "\(c.backdrop)/\(c.cards)/\(c.cardColor ?? "-")")
+            // The faintest text on a back (a missing book's number) reads.
+            for back in got {
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(AppTheme.mix(back, AppTheme.shelfBackInk, AppTheme.shelfBackFaint), back), AppTheme.minContrast, back)
+            }
+        }
+        // The app's own look has one tone for both.
+        let own = PageTheme(rawBackdrop: "glow", rawAccent: "cream", rawFont: "serif", accentColor: nil, backdropColor: nil, rawCards: "match", cardColor: nil)
+        XCTAssertEqual(AppTheme.shelfBackColor(own, .night), AppTheme.ownShelfBackNight)
+        XCTAssertEqual(AppTheme.shelfBackColor(own, .paper), AppTheme.ownShelfBackPaper)
+    }
+
     /// Text over a color you picked, on Night's cards, Paper's and the page itself: the card's fill
     /// (or which mode's text the page takes), then the tones in the order of `describe` below.
     struct ToneCase {

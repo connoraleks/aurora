@@ -69,6 +69,15 @@ export default function PrivacyPage() {
         sent to us or to anyone else. Screenshots you use to log audiobook progress are read on your device and are
         not uploaded. (On the website, the tool that reads them is downloaded once from a public code host; your
         screenshot is not sent to it.)
+        <p className="mt-2">
+          When you read along with an audiobook in the iPhone app, you can let Book Worms listen to it. iOS does this by
+          sharing your screen with the app, asks you each time, and shows that sharing is on until you stop. While it is
+          on, the app receives everything on the screen and all the sound your phone plays from other apps, not only the
+          audiobook. The pictures are thrown away without being looked at. The sound is turned into words on your device
+          with Apple&rsquo;s speech recognition, only to find your place in your own copy of the book. The pictures, the
+          sound and the words are never saved, and never sent to us or anyone else. Your device keeps the pace it worked
+          out for each book. You can read along without listening, too.
+        </p>
       </Section>
 
       <Section title="Sign in with Apple or Google">

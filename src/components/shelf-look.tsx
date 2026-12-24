@@ -1,12 +1,27 @@
 import { KEEPSAKE_ART, KEEPSAKE_BOX } from "@/domain/keepsake-art";
-import { SHELF_MATERIALS, type Keepsake, type ShelfStyle } from "@/domain/shelf-look";
+import { SHELF_BACK_WOOD, SHELF_MATERIALS, type Keepsake, type ShelfBack, type ShelfStyle } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
 
-/** A board's colors as the custom properties the shelf rules in globals.css read. */
-export function shelfVars(shelf: ShelfStyle): React.CSSProperties | undefined {
-  if (shelf === "none") return undefined;
+/**
+ * What the shelf rules in globals.css read from the element the boards belong to: the shelf
+ * style and its back, and their colors as custom properties. Nothing without a shelf style,
+ * which has no back either.
+ */
+export function shelfProps({ shelf, back }: { shelf: ShelfStyle; back: ShelfBack }): { "data-shelf"?: ShelfStyle; "data-back"?: ShelfBack; style?: React.CSSProperties } {
+  if (shelf === "none") return {};
   const m = SHELF_MATERIALS[shelf];
-  return { "--shelf-top": m.top, "--shelf-from": m.faceFrom, "--shelf-to": m.faceTo, "--shelf-edge": m.edge } as React.CSSProperties;
+  const wood = SHELF_BACK_WOOD[shelf];
+  return {
+    "data-shelf": shelf,
+    "data-back": back === "none" ? undefined : back,
+    style: {
+      "--shelf-top": m.top,
+      "--shelf-from": m.faceFrom,
+      "--shelf-to": m.faceTo,
+      "--shelf-edge": m.edge,
+      ...(back === "wood" && { "--back-from": wood.from, "--back-to": wood.to }),
+    } as React.CSSProperties,
+  };
 }
 
 /**
@@ -43,9 +58,9 @@ export function KeepsakeMark({ keepsake, className, title }: { keepsake: Keepsak
 }
 
 /** A short run of shelf for the editor: a board with whatever stands on it. */
-export function ShelfSample({ shelf, children, className }: { shelf: ShelfStyle; children?: React.ReactNode; className?: string }) {
+export function ShelfSample({ shelf, back = "none", children, className }: { shelf: ShelfStyle; back?: ShelfBack; children?: React.ReactNode; className?: string }) {
   return (
-    <span className={cn("shelf-sample relative flex items-end justify-center gap-1", className)} style={shelfVars(shelf)} data-shelf={shelf}>
+    <span className={cn("shelf-sample relative flex items-end justify-center gap-1", className)} {...shelfProps({ shelf, back })}>
       {children}
       {shelf !== "none" && <span aria-hidden className="shelf-sample-board" />}
     </span>
