@@ -65,6 +65,52 @@ final class ShareCardTests: XCTestCase {
         XCTAssertEqual(ShareCard.shareableYears(today: june, booksThisYear: 4, calendar: calendar), [2027])
     }
 
+    func testTheBookmarkTheStackAndTheTopShelf() {
+        let asked = ReadingPicture.allCases.map { ShareCard.Request(.reading($0)) }
+        XCTAssertEqual(asked.map(\.payload["kind"]), ["bookmark", "stack", "top_shelf"])
+        XCTAssertEqual(asked.map(\.fileName), ["bookmark.png", "book-stack.png", "top-shelf.png"])
+        XCTAssertEqual(asked.map(\.isCutOut), [true, false, false])
+        XCTAssertEqual(asked.first?.payload["tz"], TimeZone.current.identifier)
+        XCTAssertTrue(asked.allSatisfy { $0.link == AppConfig.webURL })
+        XCTAssertFalse(ShareCard.Request(.portrait).isCutOut)
+    }
+
+    /// Same cases as "offers each once there's something on it" in reading-pictures.test.ts.
+    func testEachPictureIsOfferedOnceThereIsSomethingOnIt() {
+        func day(pages: Int = 0, seconds: Int = 0, percent: Double = 0, minutes: Int? = nil) -> ReadingStats.DayActivity {
+            ReadingStats.DayActivity(date: "2026-12-24", pages: pages, seconds: seconds, percent: percent, minutes: minutes)
+        }
+        XCTAssertEqual(ReadingPicture.offered(today: nil, finished: 0), [])
+        XCTAssertEqual(ReadingPicture.offered(today: day(pages: 3), finished: 1), [.bookmark, .stack])
+        XCTAssertEqual(ReadingPicture.offered(today: day(), finished: 3), [.stack, .topShelf])
+        for read in [day(seconds: 60), day(percent: 1), day(minutes: 25)] {
+            XCTAssertEqual(ReadingPicture.offered(today: read, finished: 0), [.bookmark])
+        }
+        XCTAssertEqual(ReadingPicture.offered(today: day(seconds: 30, percent: 0.4), finished: 0), [])
+    }
+
+    func testAPublicPageReadsWhatTheDatabaseSends() throws {
+        let sent = """
+        {"username": "sam", "name": "Sam", "theme": {}, "portrait": null, "dates_hidden": true,
+         "top_books": [{"id": "6f9619ff-8b86-d011-b42d-00c04fc964ff", "title": "Dune", "authors": ["Frank Herbert"], "cover_url": null}],
+         "reading": [{"id": "6f9619ff-8b86-d011-b42d-00c04fc964ff", "title": "Dune", "authors": [], "cover_url": null, "percent": 31}],
+         "finished": [{"id": "6f9619ff-8b86-d011-b42d-00c04fc964ff", "title": "Dune", "authors": [], "cover_url": null, "rating": 9},
+                      {"id": "7f9619ff-8b86-d011-b42d-00c04fc964ff", "title": "Emma", "authors": [], "cover_url": null, "rating": null}]}
+        """
+        let page = try JSONDecoder().decode(PublicPage.self, from: Data(sent.utf8))
+        XCTAssertEqual(page.topBooks.map(\.title), ["Dune"])
+        XCTAssertEqual(page.reading.map(\.percent), [31])
+        XCTAssertEqual(page.finished.map(\.rating), [9, nil])
+        XCTAssertEqual(page.finishedHeading, "Books they rated highest")
+        // A closed page is a plain null.
+        XCTAssertNil(try JSONDecoder().decode(PublicPage?.self, from: Data("null".utf8)))
+    }
+
+    func testThePublicPageSwitchSaysWhyAnOnlyMePageStaysClosed() {
+        XCTAssertEqual(PublicPage.hint(shelfVisibility: "friends"), PublicPage.openHint)
+        XCTAssertEqual(PublicPage.hint(shelfVisibility: "only_me"), PublicPage.onlyMeHint)
+    }
+
     /// Without this key iOS leaves "Save Image" out of the share sheet and can't add to Photos.
     func testTheAppMaySavePicturesToPhotos() throws {
         let reason = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "NSPhotoLibraryAddUsageDescription") as? String)

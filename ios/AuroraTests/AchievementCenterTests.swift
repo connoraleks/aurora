@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Aurora
 
@@ -55,6 +56,28 @@ final class AchievementCenterTests: XCTestCase {
         try await settle()
         XCTAssertEqual(center.queue.map(\.key), ["cheerleader"])
         XCTAssertEqual(center.version, 1, "the trophy case reloads")
+    }
+
+    /// Both helpers behind the app's action buttons look for new ones, and only after a save.
+    func testEveryActionButtonChecksOnceItIsSaved() async throws {
+        let account = Account()
+        let center = AchievementCenter.shared
+        center.attach(source(account))
+        defer { center.reset() }
+        try await settle(600)
+        let before = account.checks
+        // Aurora. because a test case has a `perform` of its own (NSObject).
+        await Aurora.perform(.constant(nil)) {}
+        try await settle(600)
+        XCTAssertEqual(account.checks, before + 1)
+        let saved = await performed(.constant(nil)) {}
+        try await settle(600)
+        XCTAssertTrue(saved)
+        XCTAssertEqual(account.checks, before + 2)
+        let failed = await performed(.constant(nil)) { throw URLError(.notConnectedToInternet) }
+        try await settle(600)
+        XCTAssertFalse(failed)
+        XCTAssertEqual(account.checks, before + 2)
     }
 
     func testABurstOfSavesIsOneCheck() async throws {

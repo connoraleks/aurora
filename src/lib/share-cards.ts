@@ -15,12 +15,26 @@ import {
   type PortraitCardData,
   type StreakCardData,
   type YearCardData,
-  type YearShelfRow,
 } from "@/domain/share-card";
-import { dayKey, streaks } from "@/domain/stats";
+import { genreOf } from "@/domain/genres";
+import {
+  STACK_BOOKS,
+  TOP_SHELF_BOOKS,
+  bookmarkCardData,
+  stackCardData,
+  stackRows,
+  topShelfCardData,
+  type BookmarkCardData,
+  type CopyDay,
+  type FinishedCopy,
+  type StackCardData,
+  type TopShelfCardData,
+} from "@/domain/reading-pictures";
+import { dailyActivity, dayKey, streaks } from "@/domain/stats";
 import { loadClubLook } from "@/lib/club-look";
 import { loadPrivateBookIds } from "@/lib/private-books";
-import { loadDayMap, loadFixedDays, streakDays } from "@/lib/stats";
+import { fillPalettes, lookUpPalettes, paletteUrls } from "@/lib/spine-colors";
+import { loadDayMap, loadFixedDays, streakDays, toStatEvents, type EventRow } from "@/lib/stats";
 
 /**
  * What each reading-moment picture shows, read as the signed-in reader (RLS decides what they
@@ -141,18 +155,28 @@ export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: str
   };
 }
 
-/** Finished copies with a finish date in a range, newest first: what the year and month pictures count. */
-async function loadFinishedRows(supabase: SupabaseClient, userId: string, from: string, to: string): Promise<YearShelfRow[]> {
-  const hidden = await loadPrivateBookIds(supabase, userId);
-  const { data, error } = await supabase
+/** Which finished copies a picture is made from. */
+type FinishedPick =
+  /** Finished between two days, newest first: what the year and month pictures count. */
+  | { from: string; to: string }
+  /** The latest ones with a finish date, newest first. */
+  | { latest: number }
+  /** The best rated, dated or not. */
+  | { best: number };
+
+/** The reader's finished copies, each as it's shown to them: their cover, their page count, their genre. */
+async function loadFinishedRows(supabase: SupabaseClient, userId: string, pick: FinishedPick): Promise<FinishedCopy[]> {
+  let finished = supabase
     .from("user_books")
-    .select("book_id, status, format, total_pages, total_seconds, finished_on, rating, book:shown_book!inner(title, authors, cover_url, page_count, comic_kind)")
+    .select("book_id, status, format, total_pages, total_seconds, finished_on, rating, own_genre, book:shown_book!inner(title, authors, cover_url, page_count, comic_kind, subjects)")
     .eq("user_id", userId)
-    .eq("status", "finished")
-    .gte("finished_on", from)
-    .lte("finished_on", to)
-    .order("finished_on", { ascending: false })
-    .limit(1000);
+    .eq("status", "finished");
+  const newest = { ascending: false, nullsFirst: false };
+  if ("from" in pick) finished = finished.gte("finished_on", pick.from).lte("finished_on", pick.to);
+  else if ("latest" in pick) finished = finished.not("finished_on", "is", null);
+  else finished = finished.not("rating", "is", null).order("rating", newest);
+  const limit = "from" in pick ? 1000 : "latest" in pick ? pick.latest : pick.best;
+  const [hidden, { data, error }] = await Promise.all([loadPrivateBookIds(supabase, userId), finished.order("finished_on", newest).limit(limit)]);
   if (error) throw error;
   type Row = {
     book_id: string;
@@ -162,10 +186,14 @@ async function loadFinishedRows(supabase: SupabaseClient, userId: string, from: 
     total_seconds: number | null;
     finished_on: string | null;
     rating: number | null;
-    book: BookRef;
+    own_genre: string | null;
+    book: BookRef & { subjects: string[] | null };
   };
   return ((data ?? []) as unknown as Row[]).map((r) => ({
+    bookId: r.book_id,
     title: r.book.title,
+    author: r.book.authors?.[0] ?? null,
+    genre: genreOf({ genre: r.own_genre, book: r.book }),
     hidden: hidden.has(r.book_id),
     coverUrl: r.book.cover_url,
     status: r.status,
@@ -179,13 +207,13 @@ async function loadFinishedRows(supabase: SupabaseClient, userId: string, from: 
 }
 
 export async function loadYearCard(supabase: SupabaseClient, userId: string, year: number): Promise<YearCardData | null> {
-  return yearCardData(await loadFinishedRows(supabase, userId, `${year}-01-01`, `${year}-12-31`), year);
+  return yearCardData(await loadFinishedRows(supabase, userId, { from: `${year}-01-01`, to: `${year}-12-31` }), year);
 }
 
 /** One month for the monthly wrap: the books finished in it and what was logged on its days (in `timeZone`). */
 export async function loadMonthCard(supabase: SupabaseClient, userId: string, month: string, timeZone: string): Promise<MonthWrapData | null> {
   const [rows, days, fixed] = await Promise.all([
-    loadFinishedRows(supabase, userId, `${month}-01`, wrapMonthEnd(month)),
+    loadFinishedRows(supabase, userId, { from: `${month}-01`, to: wrapMonthEnd(month) }),
     loadDayMap(supabase, userId, timeZone),
     loadFixedDays(supabase, userId),
   ]);
@@ -199,7 +227,7 @@ export async function loadMonthCard(supabase: SupabaseClient, userId: string, mo
 export async function loadMonthWraps(supabase: SupabaseClient, userId: string, timeZone: string, now = new Date()): Promise<MonthWrapSummary[]> {
   const months = wrapMonths(dayKey(now, timeZone));
   const [rows, days, fixed] = await Promise.all([
-    loadFinishedRows(supabase, userId, `${months[months.length - 1]}-01`, wrapMonthEnd(months[0])),
+    loadFinishedRows(supabase, userId, { from: `${months[months.length - 1]}-01`, to: wrapMonthEnd(months[0]) }),
     loadDayMap(supabase, userId, timeZone),
     loadFixedDays(supabase, userId),
   ]);
@@ -207,6 +235,81 @@ export async function loadMonthWraps(supabase: SupabaseClient, userId: string, t
     const data = monthWrapData(rows, days, month, fixed);
     return data ? [monthWrapSummary(data)] : [];
   });
+}
+
+// Private books and comic issues are left off after the read, so a few more are asked for than are drawn.
+const SPARE = 60;
+
+/**
+ * The reader's latest finishes as a stack of spines, in the colors kept for their covers. A cover
+ * whose colors aren't known yet is read now: a picture is saved and posted, so it can't wait for
+ * the next visit as a bookcase does.
+ */
+export async function loadStackCard(supabase: SupabaseClient, userId: string): Promise<StackCardData | null> {
+  const rows = stackRows(await loadFinishedRows(supabase, userId, { latest: STACK_BOOKS + SPARE }));
+  if (!rows.length) return null;
+  const { palettes, missing } = await lookUpPalettes(supabase, paletteUrls(rows.map((r) => r.coverUrl)));
+  const read = missing.length ? await fillPalettes(missing).catch(() => ({})) : {};
+  return stackCardData(rows, { ...palettes, ...read });
+}
+
+/** The reader's best-rated books, out of all they've finished. */
+export async function loadTopShelfCard(supabase: SupabaseClient, userId: string, timeZone: string): Promise<TopShelfCardData | null> {
+  const [rows, finished] = await Promise.all([loadFinishedRows(supabase, userId, { best: TOP_SHELF_BOOKS + SPARE }), loadBooksFinished(supabase, userId, timeZone)]);
+  return topShelfCardData(rows, finished);
+}
+
+/** Books finished, all time: the same count the Reading panel on their page shows. 0 when it can't be read. */
+async function loadBooksFinished(supabase: SupabaseClient, userId: string, timeZone: string): Promise<number> {
+  const { data } = await supabase.rpc("reader_summary", { p_user: userId, p_tz: timeZone }).maybeSingle<{ books_all_time: number | null }>();
+  return Number(data?.books_all_time ?? 0) || 0;
+}
+
+/**
+ * What the reader read today (their day, in `timeZone`), and the book most of it was in. The
+ * amount is the Today ring's; how far each book moved comes from its own log by the same rules
+ * (dailyActivity), so the two can't disagree.
+ */
+export async function loadBookmarkCard(supabase: SupabaseClient, userId: string, timeZone: string, now = new Date()): Promise<BookmarkCardData | null> {
+  const today = dayKey(now, timeZone);
+  const [days, recent, hidden] = await Promise.all([
+    loadDayMap(supabase, userId, timeZone),
+    supabase
+      .from("progress_events")
+      .select("user_book_id, created_at")
+      .eq("user_id", userId)
+      // No day is longer than 25 hours; the days themselves are told apart below.
+      .gte("created_at", new Date(now.getTime() - 25 * 3_600_000).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(500),
+    loadPrivateBookIds(supabase, userId),
+  ]);
+  if (recent.error) throw recent.error;
+  const ids = [...new Set(((recent.data ?? []) as { user_book_id: string; created_at: string }[]).filter((e) => dayKey(e.created_at, timeZone) === today).map((e) => e.user_book_id))].slice(0, 10);
+  const copies = await Promise.all(ids.map((id) => loadCopyDay(supabase, id, today, timeZone, hidden)));
+  return bookmarkCardData(days.get(today), copies.flatMap((c) => (c ? [c] : [])));
+}
+
+/** One copy's day, from its own log. Null when it moved nowhere today. */
+async function loadCopyDay(supabase: SupabaseClient, id: string, today: string, timeZone: string, hidden: ReadonlySet<string>): Promise<CopyDay | null> {
+  const [copy, log] = await Promise.all([
+    supabase.from("user_books").select("book_id, total_pages, total_seconds, book:shown_book!inner(title, authors, cover_url, page_count, comic_kind)").eq("id", id).maybeSingle(),
+    supabase.from("progress_events").select("user_book_id, format, percent, source, created_at").eq("user_book_id", id).order("created_at", { ascending: false }).limit(1000),
+  ]);
+  if (copy.error) throw copy.error;
+  if (log.error) throw log.error;
+  const row = copy.data as unknown as { book_id: string; total_pages: number | null; total_seconds: number | null; book: BookRef } | null;
+  if (!row) return null;
+  const events = toStatEvents((log.data ?? []) as EventRow[]);
+  const day = dailyActivity(events, new Map([[id, { pages: row.total_pages ?? row.book.page_count, seconds: row.total_seconds }]]), timeZone).get(today);
+  if (!day || day.percent <= 0) return null;
+  return {
+    title: row.book.title,
+    coverUrl: row.book.cover_url,
+    hidden: hidden.has(row.book_id),
+    day,
+    to: Math.max(...events.filter((e) => dayKey(e.createdAt, timeZone) === today).map((e) => e.percent)),
+  };
 }
 
 /** The reader's own portrait: the same numbers and words as the panel on their profile. */
@@ -224,8 +327,8 @@ export async function loadPortraitCard(supabase: SupabaseClient, userId: string,
 export async function loadLibraryCard(supabase: SupabaseClient, userId: string, timeZone: string): Promise<LibraryCardData | null> {
   const [profile, finished, top, portrait, hidden] = await Promise.all([
     supabase.from("profiles").select("username, display_name, created_at").eq("id", userId).maybeSingle(),
-    // The same count the Reading panel on their page shows.
-    supabase.rpc("reader_summary", { p_user: userId, p_tz: timeZone }).maybeSingle<{ books_all_time: number | null }>(),
+    loadBooksFinished(supabase, userId, timeZone),
+    // The art they chose for their own copy, as on their page: shown_book answers that.
     supabase.from("top_books").select("position, book:shown_book(id, title, cover_url)").eq("user_id", userId).order("position"),
     loadPortraitCard(supabase, userId, timeZone).catch(() => null),
     loadPrivateBookIds(supabase, userId),
@@ -242,7 +345,7 @@ export async function loadLibraryCard(supabase: SupabaseClient, userId: string, 
     username: me.username,
     since: new Date(me.created_at).getUTCFullYear(),
     headline: portrait?.headline ?? null,
-    books: Number(finished.data?.books_all_time ?? 0) || 0,
+    books: finished,
     favorites: books.map((b) => ({ title: b.title, coverUrl: b.cover_url })),
   };
 }

@@ -366,7 +366,7 @@ enum ShowcaseFixtures {
         ]
         t["comment_reactions"] = []
         t["reading_goals"] = [["user_id": s(me), "year": Calendar.current.component(.year, from: Date()), "books": 30]]
-        t["user_settings"] = sociable ? [["user_id": s(me), "league_joined_at": ago(minutes: 60 * 24 * 30)]] : []
+        t["user_settings"] = sociable ? [["user_id": s(me), "league_joined_at": ago(minutes: 60 * 24 * 30), "public_page": false, "shelf_visibility": "friends_and_clubs"]] : []
         t["notifications"] = []
         t["achievements"] = []
         t["blocks"] = []
@@ -549,7 +549,15 @@ enum ShowcaseFixtures {
             return [(me, 6, 27, 12), (priya, 5, 31, 9), (leo, 4, 14, 3), (ana, 3, 22, 5)].map {
                 ["user_id": s($0.0), "days_this_week": $0.1, "books_this_year": $0.2, "streak": $0.3] as [String: Any]
             }
-        case "profile_access": return [["can_see_shelf": true, "accepts_friend_requests": true]]
+        case "profile_access":
+            let mine = (params["p_user"] as? String)?.lowercased() == s(me).lowercased()
+            return [["can_see_shelf": mine || !Showcase.stranger, "accepts_friend_requests": true]]
+        case "public_page":
+            let reading = book(tide).merging(["percent": 31]) { $1 }
+            let finished = [(salt, 10), (pines, 9), (orchard, 7), (rivers, 8), (ember, 6)].map { pick, rating in
+                book(pick).merging(["rating": rating]) { $1 }
+            }
+            return ["top_books": [salt, lantern, pines, orchard].map(book), "reading": [reading], "finished": finished, "dates_hidden": false] as [String: Any]
         case "profile_space":
             // Sam's own page, arranged for the App Store shot: a full Top 8, the reader portrait
             // right under it, then the bookcase; panels with nothing to show are hidden.
@@ -686,7 +694,7 @@ enum ShowcaseFixtures {
             "key": "audiobook", "title": "Audiobook", "purchase": true, "note": NSNull(),
             "links": [link("libro_fm", "Libro.fm", "L", "Every audiobook is DRM-free", "drm_free", "DRM-free")],
         ]
-        let footnote = "Bought a DRM‑free ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store."
+        let footnote = "Bought a DRM‑free ebook? Download the file on your iPhone, then import it with the + in your Library. Book Worms doesn't sell books; you buy from the store."
         switch args[i + 1] {
         case "free":
             let free: [String: Any] = [

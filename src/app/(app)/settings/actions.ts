@@ -119,6 +119,17 @@ export async function saveFinishMomentAction(value: string): Promise<FormState> 
   return { ok: true };
 }
 
+/** Whether anyone can open your page (the library card, and Settings → Privacy). Saved on its own, like the finish moment. */
+export async function savePublicPageAction(on: boolean): Promise<FormState> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in again." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("user_settings").upsert({ user_id: viewer.id, public_page: on === true }, { onConflict: "user_id" });
+  if (error) return { error: "Couldn't save that. Try again." };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 export async function saveProfanityFilterAction(on: boolean): Promise<FormState> {
   const viewer = await getViewer();
   if (!viewer) return { error: "Sign in again." };

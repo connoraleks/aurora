@@ -98,7 +98,7 @@ struct LinkBookSheet: View {
                         Text(book.isComic
                             ? "Adds it as a comic under this name, without the comic database's details."
                             : book.isAudio
-                            ? "Uses the title and author from the file. If the book is already in your library, link it to that one above instead, so reading and listening share one place."
+                            ? "Uses the title and author from the file. If the book is already in your library, link it to that one instead, so reading and listening share one place."
                             : "Uses the title, authors and ISBN from the file. If someone already added this book, it links to theirs.")
                     }
                     Section {
@@ -129,7 +129,8 @@ struct LinkBookSheet: View {
                 await searchComics()
             }
         }
-        .sheetClose("Not now")
+        // One short word: "Not now" was cut off in the folded Duo's side column.
+        .sheetClose("Later")
     }
 
     // MARK: - Comics
@@ -274,21 +275,7 @@ struct LinkBookSheet: View {
     }
 
     private func link(to entry: ShelfEntry) {
-        library.update(book.id) {
-            $0.shelfEntryId = entry.id
-            $0.auroraBookId = entry.bookId
-            // Start from the server's position so the first sync isn't a step backwards by accident.
-            $0.lastSyncedPercent = entry.progressPercent
-            $0.lastSyncedAt = Date()
-        }
-        if let audio = book.audio {
-            // The copy's length, so "3h 12m of 11h" shows on the book and listening time counts.
-            if entry.totalSeconds == nil {
-                let seconds = Int(audio.totalSeconds.rounded())
-                Task { try? await api.setListeningLength(entryId: entry.id, seconds: seconds) }
-            }
-            AudiobookPlayer.shared.linkChanged()
-        }
+        library.link(book.id, to: entry, api: api)
         dismiss()
     }
 

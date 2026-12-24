@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 /// Library page (/shelf).
 struct ShelfView: View {
     let api: AuroraAPI
-    @Binding var incomingFile: URL?
     @Environment(ShelfModel.self) private var shelf
     @Environment(LibraryStore.self) private var library
     @Environment(SessionLog.self) private var sessions
@@ -81,9 +80,8 @@ struct ShelfView: View {
         case discover = "Discover"
     }
 
-    init(api: AuroraAPI, incomingFile: Binding<URL?>) {
+    init(api: AuroraAPI) {
         self.api = api
-        _incomingFile = incomingFile
         _bookActions = State(initialValue: BookActions(api: api))
     }
 
@@ -364,11 +362,8 @@ struct ShelfView: View {
         .fileImporter(isPresented: $showsImporter, allowedContentTypes: BookImporter.contentTypes, allowsMultipleSelection: true) { result in
             if case .success(let urls) = result, !urls.isEmpty { importBooks(urls) }
         }
-        .onChange(of: incomingFile, initial: true) { _, url in
-            if let url {
-                incomingFile = nil
-                importBooks([url])
-            }
+        .onChange(of: IncomingFiles.shared.waiting.isEmpty, initial: true) { _, none in
+            if !none { addIncoming() }
         }
         .fullScreenCover(item: $openBook) { book in
             OpenBookView(book: book, library: library, sessions: sessions, api: api)
@@ -812,24 +807,82 @@ struct ShelfView: View {
         }
     }
 
-    /// Imports what was picked or shared. The last new book offers to be tracked; the
-    /// others wait under "Not tracked yet".
+    /// Files opened from another app, once they have all been handed over and a reader that
+    /// was open over the Library has slid away.
+    private func addIncoming() {
+        guard !isImporting else { return }
+        isImporting = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            await add(IncomingFiles.shared.take())
+            isImporting = false
+            // One that arrived in the meantime.
+            if !IncomingFiles.shared.waiting.isEmpty { addIncoming() }
+        }
+    }
+
+    /// Imports what was picked.
     private func importBooks(_ urls: [URL]) {
         isImporting = true
         Task {
-            defer { isImporting = false }
-            for sources in BookImporter.books(in: urls) {
-                do {
-                    switch try await BookImporter.importBook(from: sources, into: library) {
-                    case .added(let book):
-                        linkingBook = book
-                    case .alreadyInLibrary(let book):
-                        openBook = book
-                    }
-                } catch {
-                    importError = ErrorText.reason(error)
+            await add(urls)
+            isImporting = false
+            if !IncomingFiles.shared.waiting.isEmpty { addIncoming() }
+        }
+    }
+
+    /// Adds files to this phone. One that is surely a book you already track goes straight to
+    /// it, and its page opens. The last of the others offers to be tracked; the rest wait
+    /// under "Not tracked yet".
+    private func add(_ urls: [URL]) async {
+        var unmatched: LocalBook?
+        var matched: (file: LocalBook, entry: ShelfEntry)?
+        var known: LocalBook?
+        for sources in BookImporter.books(in: urls) {
+            do {
+                let file: LocalBook
+                switch try await BookImporter.importBook(from: sources, into: library) {
+                case .added(let new):
+                    file = new
+                case .alreadyInLibrary(let old):
+                    file = old
+                    known = old
                 }
+                guard !file.isLinked else { continue }
+                if let entry = await track(file) {
+                    matched = (file, entry)
+                } else if known?.id != file.id {
+                    unmatched = file
+                }
+            } catch {
+                importError = ErrorText.reason(error)
             }
         }
+        if let unmatched {
+            linkingBook = unmatched
+        } else if let matched {
+            show(matched.entry, for: matched.file)
+        } else if let known {
+            openBook = known
+        }
+    }
+
+    /// Ties a file to the book in your library it surely is (FileMatch), if there is one.
+    private func track(_ file: LocalBook) async -> ShelfEntry? {
+        // A book added a moment ago, or on the website, counts too.
+        await shelf.load()
+        guard let entry = FileMatch.entry(for: file, in: shelf.entries, taken: library.taken(like: file)) else { return nil }
+        library.link(file.id, to: entry, api: api)
+        return entry
+    }
+
+    /// The page of the book a file was just added to, ready to start.
+    private func show(_ entry: ShelfEntry, for file: LocalBook) {
+        Haptics.success()
+        selecting = nil
+        mode = .books
+        path = NavigationPath()
+        path.append(entry)
+        bookActions.show("Added your \(file.isAudio ? "audiobook" : "ebook") to “\(entry.book.title)”.")
     }
 }

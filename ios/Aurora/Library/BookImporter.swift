@@ -53,6 +53,7 @@ enum BookImporter {
     }
 
     static func importBook(from source: URL, into library: LibraryStore) async throws -> ImportResult {
+        defer { clearInbox([source]) }
         if AudiobookImporter.isAudiobook(source) { return try await AudiobookImporter.importAudiobook(from: [source], into: library) }
         if isFolder(source) { throw AudiobookImportError.noAudio }
         if isComic(source) { return try await importComic(from: source, into: library) }
@@ -63,9 +64,8 @@ enum BookImporter {
         // Files from the document picker or "Open in" are security-scoped.
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-        try FileManager.default.copyItem(at: source, to: destination)
-
         do {
+            try await Task.detached(priority: .userInitiated) { try AudiobookImporter.copy(source, to: destination) }.value
             let document = try await BookOpener.open(destination)
             let metadata = document.metadata
             let title = metadata.title?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
@@ -131,7 +131,29 @@ extension BookImporter {
     /// Imports one book: a single file or folder, or the audio files that make up an audiobook.
     static func importBook(from sources: [URL], into library: LibraryStore) async throws -> ImportResult {
         if sources.count == 1, let source = sources.first { return try await importBook(from: source, into: library) }
+        defer { clearInbox(sources) }
         return try await AudiobookImporter.importAudiobook(from: sources, into: library)
+    }
+
+    /// Book Worms in the share sheet is handed a copy of its own. The Library has its copy by
+    /// now, and nothing else would ever delete this one.
+    private static func clearInbox(_ sources: [URL]) {
+        for source in sources where isInboxCopy(source) {
+            try? FileManager.default.removeItem(at: source)
+        }
+    }
+
+    /// Whether a file is a copy iOS made for this app, in the app's own Inbox. Anything else
+    /// is the reader's own file, opened where it is ("Open With" in Files), even when it sits
+    /// in a folder of theirs called Inbox: that one is never touched.
+    nonisolated static func isInboxCopy(_ url: URL, home: URL = URL(fileURLWithPath: NSHomeDirectory())) -> Bool {
+        let own = home.resolvingSymlinksInPath().pathComponents
+        let path = url.resolvingSymlinksInPath().pathComponents
+        guard path.count > own.count + 2, Array(path.prefix(own.count)) == own else { return false }
+        let inside = path.dropFirst(own.count)
+        guard let top = inside.first, let folder = inside.dropFirst().first else { return false }
+        // Documents/Inbox, or tmp/<app id>-Inbox.
+        return (top == "Documents" && folder == "Inbox") || (top == "tmp" && folder.hasSuffix("-Inbox"))
     }
 
     static func isFolder(_ url: URL) -> Bool {
@@ -156,6 +178,11 @@ extension BookImporter {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
 
+        // A file still in iCloud is fetched before its first bytes are looked at.
+        await Task.detached(priority: .userInitiated) {
+            var failed: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &failed) { _ in }
+        }.value
         let format = ComicFormat.sniff(source)
         let fileName = "\(id.uuidString).\(format == .pdf ? "pdf" : "cbz")"
         let destination = LibraryStore.booksDirectory.appendingPathComponent(fileName)
@@ -163,7 +190,7 @@ extension BookImporter {
             let document: ComicDocument = try await Task.detached(priority: .userInitiated) {
                 switch format {
                 case .rar: try ComicRarConverter.convert(rar: source, to: destination)
-                case .zip, .pdf: try FileManager.default.copyItem(at: source, to: destination)
+                case .zip, .pdf: try AudiobookImporter.copy(source, to: destination)
                 case nil: throw ComicImportError.unreadable
                 }
                 return try ComicDocument.open(url: destination)

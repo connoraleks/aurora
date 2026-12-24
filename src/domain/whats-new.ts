@@ -41,6 +41,51 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-24f",
+    // A page anyone can open, the bookmark, the stack and the top shelf: when their pull request merges.
+    liveAt: "2026-12-24T20:00:00Z",
+    items: [
+      {
+        title: "A page your friends can open",
+        how: "On your profile, open Library card and switch on Let anyone open my page. Friends without an account can then see your Top 8, what you're reading and your latest books from its link.",
+        icon: "people",
+        action: { label: "Open Settings", to: "settings" },
+      },
+      {
+        title: "Today's bookmark for your story",
+        how: "In Stats, under Share as a picture, pick Today's bookmark. It has no background, so copy it and paste it over your own photo.",
+        icon: "sparkles",
+        action: { label: "Open Stats", to: "stats" },
+      },
+      {
+        title: "Share your stack and your top shelf",
+        how: "Also in Stats: your latest finishes as a stack of spines beside a ruler, and your best-rated books on a bookcase.",
+        icon: "book",
+        action: { label: "Open Stats", to: "stats" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-24e",
+    // Your own file from a book's page: when its pull request merges.
+    liveAt: "2026-12-24T19:00:00Z",
+    items: [
+      {
+        title: "Add your own file on a book's page",
+        how: "Downloaded the ebook, comic or audiobook? Open the book and tap Add your file. It joins the copy you're already tracking and opens where you are.",
+        icon: "download",
+        action: { label: "Open Library", to: "library" },
+        platforms: ["ios"],
+      },
+      {
+        title: "Open downloads in Book Worms",
+        how: "In Files, tap a downloaded ebook, comic or audiobook, or hold it and choose Open With. Book Worms is now in the list, and a book you track gets its file without asking.",
+        icon: "book",
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
     id: "2026-12-24d",
     // The Goals page: move this to when its pull request merges.
     liveAt: "2026-12-24T18:00:00Z",

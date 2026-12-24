@@ -331,7 +331,7 @@ const LOCKED_NOTE: CopyNote = {
 };
 
 export const PURCHASE_FOOTNOTE =
-  `Bought a ${DRM_FREE} ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store.`;
+  `Bought a ${DRM_FREE} ebook? Download the file on your iPhone, then import it with the + in your Library. Book Worms doesn't sell books; you buy from the store.`;
 
 /**
  * Everything the card shows for one book. Comics get no card: none of these stores sell

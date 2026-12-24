@@ -33,7 +33,8 @@ import { BOOKPLATE_PAPER, INK_COLORS, type Bookplate } from "@/domain/bookplate"
 import { clubInk } from "@/domain/club-look";
 import { WRAP_COVERS, WRAP_EYEBROW, wrapMonthTitle, wrapTile, type MonthWrapData, type WrapStat, type WrapTile } from "@/domain/month-wrap";
 import { formatCount } from "@/domain/stats";
-import { CARD_LOOKS, CardBookplate, CardBrand, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
+import { CARD_LOOKS, CardBookplate, CardBrand, CoverTile, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
+import { isReadingPicture, renderReadingPicture, type ReadingPictureInput } from "@/lib/reading-pictures";
 
 /**
  * Draws the reading-moment pictures (src/domain/share-card.ts holds their wording): a finished
@@ -53,7 +54,9 @@ export type ShareCardInput =
   | { kind: "month"; data: MonthWrapData; show: WrapStat[]; covers: boolean }
   | { kind: "portrait"; data: PortraitCardData }
   /** `named`: the reader's name, handle and page address are drawn. */
-  | { kind: "library_card"; data: LibraryCardData; named: boolean };
+  | { kind: "library_card"; data: LibraryCardData; named: boolean }
+  /** Drawn as things, with their own walls and shelves: src/lib/reading-pictures.tsx. */
+  | ReadingPictureInput;
 
 interface Frame {
   look: CardLook;
@@ -86,37 +89,6 @@ function gradientText(size: number, { marginTop = 0 }: { marginTop?: number } = 
     backgroundClip: "text",
     color: "transparent",
   } as const;
-}
-
-/** A cover on a card. One that is missing or wouldn't load is the book's title on a plain tile. */
-function CoverTile({ frame, src, title, width, marginLeft }: { frame: Frame; src: string | null; title: string; width: number; marginLeft: number }) {
-  const height = Math.round(width * 1.5);
-  const radius = Math.round(width / 16);
-  return src ? (
-    // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
-    <img src={src} alt="" width={width} height={height} style={{ objectFit: "cover", marginLeft, borderRadius: radius, border: `1px solid ${frame.look.edge}` }} />
-  ) : (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        width,
-        height,
-        marginLeft,
-        padding: Math.round(width / 12),
-        borderRadius: radius,
-        border: `1px solid ${frame.look.edge}`,
-        backgroundColor: frame.look.well,
-        color: frame.look.ink,
-        fontSize: Math.max(13, Math.round(width / 8.5)),
-        lineHeight: 1.2,
-        textAlign: "center",
-      }}
-    >
-      {clip(title, width < 120 ? 28 : 44)}
-    </div>
-  );
 }
 
 function Eyebrow({ frame, children }: { frame: Frame; children: ReactNode }) {
@@ -429,7 +401,7 @@ function Year({ frame, data, covers }: { frame: Frame; data: YearCardData; cover
           {rows.map((row, r) => (
             <div key={r} style={{ display: "flex", marginTop: r ? gap : 0 }}>
               {row.map((cover, i) => (
-                <CoverTile key={i} frame={frame} src={cover.src} title={cover.title} width={width} marginLeft={i ? gap : 0} />
+                <CoverTile key={i} look={frame.look} src={cover.src} title={cover.title} width={width} marginLeft={i ? gap : 0} />
               ))}
             </div>
           ))}
@@ -520,7 +492,7 @@ function Month({ frame, data, show, covers }: { frame: Frame; data: MonthWrapDat
       {covers.length > 0 && (
         <div style={{ display: "flex", justifyContent: frame.tall ? "center" : "flex-start", width: inner }}>
           {covers.map((cover, i) => (
-            <CoverTile key={i} frame={frame} src={cover.src} title={cover.title} width={coverWidth} marginLeft={i ? coverGap : 0} />
+            <CoverTile key={i} look={frame.look} src={cover.src} title={cover.title} width={coverWidth} marginLeft={i ? coverGap : 0} />
           ))}
         </div>
       )}
@@ -649,7 +621,7 @@ function LibraryCard({ frame, data, named, covers, plate }: { frame: Frame; data
           {rows.map((row, r) => (
             <div key={r} style={{ display: "flex", marginTop: r ? gap : 0 }}>
               {row.map((book, i) => (
-                <CoverTile key={i} frame={frame} src={book.cover} title={book.title} width={coverWidth} marginLeft={i ? gap : 0} />
+                <CoverTile key={i} look={frame.look} src={book.cover} title={book.title} width={coverWidth} marginLeft={i ? gap : 0} />
               ))}
             </div>
           ))}
@@ -680,6 +652,7 @@ async function loadCovers(books: BookCover[], count: number): Promise<DrawnCover
 
 /** The picture as a PNG response. */
 export async function renderShareCard(input: ShareCardInput, shape: QuoteCardShape, theme: QuoteCardTheme, plate: Bookplate | null = null): Promise<ImageResponse> {
+  if (isReadingPicture(input)) return renderReadingPicture(input, shape, theme, plate);
   const size = QUOTE_CARD_SIZES[shape];
   const frame: Frame = { look: CARD_LOOKS[theme], tall: shape === "tall", width: size.width };
   const art =
