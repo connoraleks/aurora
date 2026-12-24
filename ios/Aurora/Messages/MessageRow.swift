@@ -274,8 +274,9 @@ struct MessageBubble<Content: View>: View {
             .padding(.vertical, 9)
             .background {
                 switch look {
-                case .mine: shape.fill(Theme.surface).overlay(shape.fill(Theme.accentSoft))
-                case .theirs: shape.fill(Theme.surface)
+                case .mine: shape.fill(Theme.bg).overlay(shape.fill(Theme.surface)).overlay(shape.fill(Theme.accentSoft))
+                // Solid, or the messages under it show through while it's lifted with its menu.
+                case .theirs: shape.fill(Theme.bg).overlay(shape.fill(Theme.surface))
                 case .covered, .empty: Color.clear
                 }
             }

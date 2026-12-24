@@ -117,7 +117,7 @@ struct ClubSettingsView: View {
                             Button("Report club") { reporting = true }
                         }
                     } footer: {
-                        if myRole.isAdmin { Text("What members reported in this club's discussions and meetings.") }
+                        if myRole.isAdmin { Text("What members reported in this club's chat, discussions and meetings.") }
                     }
 
                     Section {
@@ -277,8 +277,7 @@ struct ClubSettingsView: View {
 
     private static let superlativesAnchor = "superlatives"
 
-    /// The switch for the club's superlatives. It saves as it's flipped and goes back if the
-    /// save fails.
+    /// The switch for the club's chat. It saves as it's flipped and goes back if the save fails.
     @ViewBuilder private var chatSection: some View {
         if let chatOn {
             Section {
@@ -308,6 +307,7 @@ struct ClubSettingsView: View {
         }
     }
 
+    /// The same for its superlatives.
     private var superlativesSection: some View {
         Section {
             Toggle("Hand out superlatives", isOn: Binding(get: { superlativesOn }, set: { saveSuperlatives($0) }))

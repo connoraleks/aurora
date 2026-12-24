@@ -3,6 +3,9 @@ import SwiftUI
 /// A club's chat, or your messages with a friend. Opens on the newest message; earlier ones load
 /// as you scroll up. Matches the website's /messages/<id>.
 struct ChatView: View {
+    /// From the screen's edge to the messages and the writing box: in line with the title.
+    static let margin: CGFloat = 20
+
     let api: AuroraAPI
     @State private var model: ChatModel
     @Environment(NotificationsModel.self) private var notifications: NotificationsModel?
@@ -79,12 +82,12 @@ struct ChatView: View {
             .bottomActionBar { foot }
             .coverBackdrop(model.conversation?.club?.book?.coverURL)
             .scrollContentBackground(.hidden)
-            .floatingNavigationBar()
+            .chatNavigationBar()
             .navigationTitle(model.name)
             .chatSubtitle(model.conversation.map(Chat.subtitle) ?? "")
             .navigationBarTitleDisplayMode(.inline)
             // The writing box takes the tab bar's place, as in Messages.
-            .toolbar(.hidden, for: .tabBar)
+            .withoutTabBar()
             .toolbar { ToolbarItem(placement: .topBarTrailing) { more } }
             .sheet(item: $editing) { message in EditMessageSheet(model: model, message: message).followsAppTheme() }
             .sheet(item: $reporting) { message in
@@ -169,14 +172,23 @@ private extension View {
     @ViewBuilder func chatSubtitle(_ text: String) -> some View {
         if #available(iOS 26.0, *) { navigationSubtitle(text) } else { self }
     }
+
+    /// Messages stop at the bar: the soft edge other pages have let them show through the line
+    /// under the chat's name.
+    @ViewBuilder func chatNavigationBar() -> some View {
+        if #available(iOS 26.0, *) { scrollEdgeEffectStyle(.hard, for: .top) } else { floatingNavigationBar() }
+    }
 }
 
 /// The messages themselves, oldest at the top.
 private struct MessageList: View {
     let model: ChatModel
     let perform: (MessageAction, ChatMessage) -> Void
-    /// The row at the foot of what's showing. Kept in place while earlier messages load in above.
+    /// The row at the foot of what's showing.
     @State private var place: String?
+    /// Where that row was as earlier messages came in above, so it can go back there: the list
+    /// itself would stay at its top, now somewhere else in the chat.
+    @State private var held: CGRect?
     @State private var height: CGFloat = 0
     /// Not in the first moment: until the chat has moved to its foot, its top is on screen.
     @State private var settled = false
@@ -188,46 +200,64 @@ private struct MessageList: View {
     }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                start
-                ForEach(model.items) { item in
-                    ChatItemView(item: item, model: model, perform: perform) { id in
-                        guard let row = model.row(of: id) else { return }
-                        Motion.run { place = row }
+        ScrollViewReader { list in
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    start
+                    ForEach(model.items) { item in
+                        ChatItemView(item: item, model: model, perform: perform) { id in
+                            guard let row = model.row(of: id) else { return }
+                            // In the middle: at the foot, "Latest messages" would cover it.
+                            Motion.run { list.scrollTo(row, anchor: .center) }
+                        }
+                        .onGeometryChange(for: CGRect?.self) { row in
+                            model.loadingOlder && item.id == place ? row.frame(in: .scrollView) : nil
+                        } action: { frame in
+                            if let frame { held = frame }
+                        }
                     }
                 }
+                .scrollTargetLayout()
+                .padding(.horizontal, ChatView.margin)
+                .padding(.vertical, 12)
+                .readableColumn(720)
+                // A short chat sits at the foot, by the box you write in.
+                .frame(minHeight: height, alignment: .bottom)
             }
-            .scrollTargetLayout()
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .readableColumn(720)
-            // A short chat sits at the foot, by the box you write in.
-            .frame(minHeight: height, alignment: .bottom)
-        }
-        .scrollPosition(id: $place, anchor: .bottom)
-        .defaultScrollAnchor(.bottom)
-        .scrollDismissesKeyboard(.interactively)
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
-        .overlay(alignment: .bottom) {
-            if behind(place) > 8 {
-                Button("Latest messages") { toNewest() }
-                    .buttonStyle(.pillSecondary)
-                    .padding(.bottom, 12)
-                    .transition(.opacity)
+            .scrollPosition(id: $place, anchor: .bottom)
+            .defaultScrollAnchor(.bottom)
+            .scrollDismissesKeyboard(.interactively)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
+            .overlay(alignment: .bottom) {
+                if behind(place) > 8 {
+                    Button("Latest messages") { toNewest() }
+                        .buttonStyle(.pillSecondary)
+                        // Messages pass behind it.
+                        .background(Theme.frost, in: Capsule())
+                        .padding(.bottom, 12)
+                        .transition(.opacity)
+                }
+            }
+            .settles(on: behind(place) > 8)
+            .onChange(of: model.items.last?.id) { old, _ in
+                // Someone reading further up stays there; whoever is at the foot follows along, and so
+                // does whoever just wrote.
+                let mine = if case .outgoing = model.items.last { true } else { false }
+                if mine || place == nil || place == old || behind(place) <= 2 { toNewest() }
+            }
+            .onChange(of: model.items.first?.id) { stay(in: list) }
+            .task {
+                try? await Task.sleep(for: .milliseconds(600))
+                settled = true
             }
         }
-        .settles(on: behind(place) > 8)
-        .onChange(of: model.items.last?.id) { old, _ in
-            // Someone reading further up stays there; whoever is at the foot follows along, and so
-            // does whoever just wrote.
-            let mine = if case .outgoing = model.items.last { true } else { false }
-            if mine || place == nil || place == old || behind(place) <= 2 { toNewest() }
-        }
-        .task {
-            try? await Task.sleep(for: .milliseconds(600))
-            settled = true
-        }
+    }
+
+    /// Puts the row at the foot back where it was, once earlier messages are in above it.
+    private func stay(in list: ScrollViewProxy) {
+        guard let place, let held, held.height < height else { return }
+        list.scrollTo(place, anchor: UnitPoint(x: 0, y: held.minY / (height - held.height)))
+        self.held = nil
     }
 
     private func toNewest() {
@@ -311,6 +341,68 @@ private struct EditMessageSheet: View {
                 self.error = FormError("Couldn't save that edit. Try again.")
             }
             saving = false
+        }
+    }
+}
+
+private extension View {
+    /// Hides the bottom tab bar, for a page that takes its place.
+    func withoutTabBar() -> some View {
+        toolbar(.hidden, for: .tabBar).background { TabBarStaysHidden() }
+    }
+}
+
+/// iOS brings a hidden tab bar back when a Duo with the page open goes from the side column to a
+/// bar at the bottom, just after SwiftUI has said `.hidden`, and saying it again changes nothing.
+/// So this hides it again as the page is laid out around it. SwiftUI doesn't know, and wouldn't
+/// show it for the page under this one, so this gives it back as the page leaves.
+private struct TabBarStaysHidden: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Keeper { Keeper() }
+
+    func updateUIViewController(_ keeper: Keeper, context: Context) {
+        keeper.railShowing = context.environment.usesSideColumn
+    }
+
+    final class Keeper: UIViewController {
+        /// The rail draws the tabs, so the bar stays hidden whatever page is showing.
+        var railShowing = false
+        private var pageShowing = false
+        private var hidByHand = false
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.backgroundColor = .clear
+            view.isUserInteractionEnabled = false
+        }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            pageShowing = true
+        }
+
+        /// Also after a swipe back that was let go of.
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            hideAgain()
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            hideAgain()
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            pageShowing = false
+            guard #available(iOS 18.0, *), hidByHand, !railShowing else { return }
+            hidByHand = false
+            tabBarController?.setTabBarHidden(false, animated: animated)
+        }
+
+        private func hideAgain() {
+            guard #available(iOS 18.0, *), pageShowing, let tabs = tabBarController, !tabs.isTabBarHidden else { return }
+            tabs.setTabBarHidden(true, animated: false)
+            hidByHand = true
         }
     }
 }

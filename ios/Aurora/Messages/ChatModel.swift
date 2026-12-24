@@ -152,20 +152,24 @@ import Supabase
         phase = .gone
     }
 
+    /// In a task of its own, like `refresh`: the page's task that asks for them ends as soon as
+    /// `loadingOlder` changes, which canceled every request it had just started.
     func loadOlder() async {
         guard let id, let start = chat.next, !loadingOlder else { return }
         loadingOlder = true
-        do {
-            let page = try await api.messages(in: id, before: start)
-            // The news may have started the chat over meanwhile.
-            if chat.next == start { chat.merge(older: page) }
-            olderFailed = false
-        } catch {
-            olderFailed = true
-            problem = "Couldn't load earlier messages. Try again."
-        }
-        loadingOlder = false
-        arrange()
+        await Task {
+            do {
+                let page = try await api.messages(in: id, before: start)
+                // The news may have started the chat over meanwhile.
+                if chat.next == start { chat.merge(older: page) }
+                olderFailed = false
+            } catch {
+                olderFailed = true
+                problem = "Couldn't load earlier messages. Try again."
+            }
+            loadingOlder = false
+            arrange()
+        }.value
     }
 
     /// What's on screen has been seen.

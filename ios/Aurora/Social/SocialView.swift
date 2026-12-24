@@ -90,7 +90,8 @@ struct SocialSwitch: View {
         // Full width on a phone; on an unfolded Duo or an iPad it stays a thumb's reach wide.
         .frame(maxWidth: 420)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        // Any larger and "Messages" is cut short beside its count on a folded Duo.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Social")
     }
@@ -105,9 +106,10 @@ struct SocialSwitch: View {
                 Text(item.title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.7)
                 if count > 0 { CountBadge(count: count).fixedSize() }
             }
+            .padding(.horizontal, 6)
             .foregroundStyle(selected ? Theme.primaryInk : Theme.inkMuted)
             // 40 here plus the 4pt rim: a 48pt target.
             .frame(maxWidth: .infinity, minHeight: 40)

@@ -29,7 +29,7 @@ struct ChatComposer: View {
                 sendButton
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, ChatView.margin)
         .padding(.vertical, 8)
         .settles(on: [reply?.id, picked])
         .onChange(of: reply?.id) { _, id in if id != nil { focused = true } }
@@ -45,6 +45,8 @@ struct ChatComposer: View {
             .padding(.vertical, 11)
             .frame(minHeight: 44)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.surface))
+            // Messages pass behind the box and its buttons.
+            .background(Theme.frost, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.fieldEdge))
             .onCard()
             .onChange(of: text) { _, now in
@@ -66,6 +68,7 @@ struct ChatComposer: View {
         } label: {
             Image(systemName: "arrow.up")
                 .font(.body.weight(.bold))
+                .staysInCircle()
                 .foregroundStyle(.pagePrimaryInk)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(.pagePrimary))
@@ -73,6 +76,7 @@ struct ChatComposer: View {
         .buttonStyle(.plain)
         .disabled(words.isEmpty)
         .opacity(words.isEmpty ? 0.4 : 1)
+        .background(Theme.frost, in: Circle())
         .accessibilityLabel("Send")
     }
 
@@ -89,9 +93,11 @@ struct ChatComposer: View {
             if picked != nil { Button("Not about a book") { picked = nil } }
         } label: {
             Image(systemName: picked == nil ? "book" : "book.fill")
+                .staysInCircle()
                 .foregroundStyle(picked == nil ? Theme.inkMuted : Theme.accent)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(picked == nil ? Theme.surface : Theme.accentSoft))
+                .background(Theme.frost, in: Circle())
                 .overlay { if picked == nil { Circle().strokeBorder(Theme.line) } }
                 .contentShape(Circle())
         }
@@ -111,7 +117,7 @@ struct ChatComposer: View {
                 KeyboardDismissal.keepOpen()
                 onClear()
             } label: {
-                Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Theme.inkMuted)
+                Image(systemName: "xmark").font(.caption.weight(.bold)).staysInCircle().foregroundStyle(Theme.inkMuted)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -120,6 +126,7 @@ struct ChatComposer: View {
         }
         .padding(.leading, 14)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
+        .background(Theme.frost, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.line))
         .onCard()
         .transition(.opacity)
@@ -132,4 +139,9 @@ struct ChatComposer: View {
         text = ""
         reply = nil
     }
+}
+
+private extension View {
+    /// A symbol in a 44-point circle stops growing before it leaves the circle.
+    func staysInCircle() -> some View { dynamicTypeSize(...DynamicTypeSize.xxLarge) }
 }

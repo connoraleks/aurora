@@ -179,26 +179,25 @@ struct ConversationRow: View {
         HStack(spacing: 12) {
             picture.frame(width: 40)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(conversation.name)
-                        .font(.subheadline.weight(conversation.unread > 0 ? .bold : .semibold))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                    Spacer(minLength: 0)
-                    if let last = conversation.last {
-                        Text(AppNotification.age(of: last.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+                if typeSize.isAccessibilitySize {
+                    // The whole width for the words; when and how many go on a line of their own.
+                    name.lineLimit(2)
+                    preview.lineLimit(2)
+                    HStack(spacing: 8) {
+                        age
+                        Spacer(minLength: 0)
+                        waiting
                     }
-                }
-                HStack(spacing: 8) {
-                    Text(Chat.preview(conversation, me: me, filter: filter))
-                        .font(.footnote)
-                        .foregroundStyle(isNew ? Theme.ink : Theme.inkMuted)
-                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                    Spacer(minLength: 0)
-                    if conversation.muted {
-                        Text("Muted").font(.caption).foregroundStyle(Theme.inkFaint)
-                    } else if isNew {
-                        CountBadge(count: conversation.unread).accessibilityLabel("\(conversation.unread) new")
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        name.lineLimit(1)
+                        Spacer(minLength: 0)
+                        age
+                    }
+                    HStack(spacing: 8) {
+                        preview.lineLimit(1)
+                        Spacer(minLength: 0)
+                        waiting
                     }
                 }
             }
@@ -208,6 +207,34 @@ struct ConversationRow: View {
         .frame(minHeight: 64)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View {
+        Text(conversation.name)
+            .font(.subheadline.weight(conversation.unread > 0 ? .bold : .semibold))
+            .foregroundStyle(Theme.ink)
+    }
+
+    private var preview: some View {
+        Text(Chat.preview(conversation, me: me, filter: filter))
+            .font(.footnote)
+            .foregroundStyle(isNew ? Theme.ink : Theme.inkMuted)
+    }
+
+    /// How long ago the last thing was said.
+    @ViewBuilder private var age: some View {
+        if let last = conversation.last {
+            Text(AppNotification.age(of: last.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+        }
+    }
+
+    /// How many new messages, or that it's muted.
+    @ViewBuilder private var waiting: some View {
+        if conversation.muted {
+            Text("Muted").font(.caption).foregroundStyle(Theme.inkFaint)
+        } else if isNew {
+            CountBadge(count: conversation.unread).accessibilityLabel("\(conversation.unread) new")
+        }
     }
 
     /// The friend's photo, or the book the club is reading.

@@ -60,14 +60,18 @@ enum ShowcaseChats {
             case "react_to_message":
                 change(message) { row in
                     let kind = params["p_kind"] as? String ?? "love", on = params["p_on"] as? Bool ?? true
-                    var all = (row["reactions"] as? [[String: Any]] ?? []).filter { !($0["kind"] as? String == kind && $0["mine"] as? Bool == true) }
-                    if on { all.append(reaction(kind, 1, mine: true)) }
-                    row["reactions"] = all
+                    // One line for each kind, like the real answer: how many, and whether you're one.
+                    var all = row["reactions"] as? [[String: Any]] ?? []
+                    let i = all.firstIndex { $0["kind"] as? String == kind }
+                    let had = i.map { all[$0]["mine"] as? Bool == true } ?? false
+                    let count = (i.map { all[$0]["count"] as? Int ?? 0 } ?? 0) + (on ? 1 : 0) - (had ? 1 : 0)
+                    if let i { all[i] = reaction(kind, count, mine: on) } else { all.append(reaction(kind, count, mine: on)) }
+                    row["reactions"] = all.filter { $0["count"] as? Int != 0 }
                 }
             case "edit_message":
                 change(message) { $0["body"] = params["p_body"]; $0["edited_at"] = F.ago(minutes: 0) }
             case "delete_message":
-                change(message) { $0["state"] = "deleted"; $0["body"] = NSNull() }
+                change(message) { $0["state"] = "deleted"; $0["body"] = NSNull(); $0["reactions"] = [[String: Any]]() }
             case "hide_message":
                 change(message) { $0["hidden"] = params["p_hidden"] }
             case "cover_message":
