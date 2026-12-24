@@ -313,6 +313,14 @@ final class ReaderModel {
                 return NarrationEars.make(language: document.metadata.language)
             }
         )
+        Task { await checkListening() }
+    }
+
+    /// Whether Listening is still switched on, asked when a book opens, when its panel does and
+    /// when the app comes back.
+    func checkListening() async {
+        guard NarrationEars.deviceCanListen else { return }
+        readAlong.setCanListen(await ListeningSwitch.refresh())
     }
 
     /// The audiobook's chapters lined up with this file's own, and its length, from the book's
@@ -369,7 +377,10 @@ final class ReaderModel {
 
     /// Resumes keep-awake when the app comes back to the foreground.
     func resume() {
-        if case .ready = loadState { keepAwakeIfNeeded() }
+        if case .ready = loadState {
+            keepAwakeIfNeeded()
+            Task { await checkListening() }
+        }
         pingPresence()
         prepareRecaps()
     }

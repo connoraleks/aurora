@@ -73,24 +73,27 @@ enum ShowcaseDriver {
         // first result, which closes the sheet, jumps there and selects the words.
         case "reader-search":
             return [.wait(3), .tap("Page…"), .wait(2.5)]
-        // Reading along with Audible: its button (with `-readerChrome 1`), the panel, follow
+        // Reading along with an audiobook: its button (with `-readerChrome 1`), the panel, follow
         // along waiting for a line, a line tapped, and pages turning by themselves (at 3.5×).
         // Listening needs `-readAlongEar words`, which reads the book out loud, in a way.
         case "readalong-sheet":
-            return [.wait(3), .tap("Read along with Audible"), .wait(2)]
+            return [.wait(3), .tap("Read along with your audiobook"), .wait(2)]
+        // What sharing covers, before iOS first asks (`-readAlong.knowsAboutSharing NO`).
+        case "readalong-explain":
+            return [.wait(3), .tap("Read along with your audiobook"), .wait(1.5), .tap("Start listening"), .wait(2)]
         case "readalong-wait":
-            return [.wait(3), .tap("Read along with Audible"), .wait(1.5), .tapFirst(["Start listening", "Start"]), .wait(2.5)]
+            return [.wait(3), .tap("Read along with your audiobook"), .wait(1.5), .tapFirst(["Start listening", "Start"]), .wait(1), .tapFirst(["Continue"]), .wait(2.5)]
         case "readalong-follow":
-            return [.wait(3), .tap("Read along with Audible"), .wait(1.5), .tap("Start"), .wait(2),
+            return [.wait(3), .tap("Read along with your audiobook"), .wait(1.5), .tap("Start"), .wait(2),
                     .tapPage(CGPoint(x: 0.42, y: 0.36)), .wait(3), .mark("following"), .wait(60)]
         case "readalong-away":
-            return [.wait(3), .tap("Read along with Audible"), .wait(1.5), .tap("Start"), .wait(2),
+            return [.wait(3), .tap("Read along with your audiobook"), .wait(1.5), .tap("Start"), .wait(2),
                     .tapPage(CGPoint(x: 0.42, y: 0.36)), .wait(2), .turn(true), .wait(2.5)]
         case "readalong-controls":
-            return [.wait(3), .tap("Read along with Audible"), .wait(1.5), .tap("Start"), .wait(2),
+            return [.wait(3), .tap("Read along with your audiobook"), .wait(1.5), .tap("Start"), .wait(2),
                     .tapPage(CGPoint(x: 0.42, y: 0.36)), .wait(2), .tap("Show reader controls"), .wait(2)]
         case "readalong-listen":
-            return [.wait(3), .tap("Read along with Audible"), .wait(1.5), .tap("Start listening"), .wait(9), .mark("listening"), .wait(45)]
+            return [.wait(3), .tap("Read along with your audiobook"), .wait(1.5), .tap("Start listening"), .wait(1), .tapFirst(["Continue"]), .wait(9), .mark("listening"), .wait(45)]
         // The reader's sheets, from its controls (launch with `-readerChrome 1`).
         case "reader-settings":
             return [.wait(3), .tap("Themes and settings"), .wait(2)]

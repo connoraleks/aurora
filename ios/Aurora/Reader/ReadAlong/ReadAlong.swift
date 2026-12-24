@@ -111,7 +111,10 @@ final class ReadAlong {
     private(set) var hasHeardWords = false
     /// What the follow-along timing rests on, once it's known.
     private(set) var timing: NarrationPace.Source?
-    let canListen: Bool
+    /// The device can listen, and Listening hasn't been switched off.
+    private(set) var canListen: Bool
+    /// The reader has seen what sharing covers (`SharingExplainer`), which comes before iOS asks.
+    private(set) var knowsAboutSharing: Bool
 
     @ObservationIgnored weak var pages: NarrationPages?
     @ObservationIgnored var book: Book?
@@ -136,7 +139,7 @@ final class ReadAlong {
     @ObservationIgnored private var waitingLine: (position: Position, at: Date)?
     @ObservationIgnored private var watch = PlaybackWatch()
     @ObservationIgnored private var lastWatched: Date?
-    /// The pause was noticed (Audible stopped), not asked for here.
+    /// The pause was noticed (the audiobook stopped), not asked for here.
     @ObservationIgnored private var pausedByAudio = false
 
     // Listening
@@ -155,6 +158,7 @@ final class ReadAlong {
     private static let highlightsWordKey = "readAlong.highlightsWord"
     private static let highlightsLineKey = "readAlong.highlightsLine"
     private static let glowDelayKey = "readAlong.glowDelay"
+    private static let knowsAboutSharingKey = "readAlong.knowsAboutSharing"
     static let glowDelays: ClosedRange<Double> = -1 ... 1
 
     init(canListen: Bool, defaults: UserDefaults = .standard, ticksItself: Bool = true, now: @escaping () -> Date = Date.init) {
@@ -162,13 +166,17 @@ final class ReadAlong {
         self.defaults = defaults
         self.ticksItself = ticksItself
         self.now = now
-        let saved = defaults.string(forKey: Self.versionKey).flatMap(Version.init)
-        version = canListen ? saved ?? .listen : .follow
+        version = canListen ? Self.savedVersion(defaults) : .follow
+        knowsAboutSharing = defaults.bool(forKey: Self.knowsAboutSharingKey)
         let savedSpeed = defaults.double(forKey: Self.speedKey)
         speed = savedSpeed > 0 ? NarrationClock.clamp(savedSpeed) : 1
         highlightsWord = defaults.object(forKey: Self.highlightsWordKey) as? Bool ?? true
         highlightsLine = defaults.bool(forKey: Self.highlightsLineKey)
         glowDelay = Self.clamp(glowDelay: defaults.double(forKey: Self.glowDelayKey))
+    }
+
+    private static func savedVersion(_ defaults: UserDefaults) -> Version {
+        defaults.string(forKey: versionKey).flatMap(Version.init) ?? .listen
     }
 
     var isActive: Bool {
@@ -218,6 +226,29 @@ final class ReadAlong {
         self.version = version
         defaults.set(version.rawValue, forKey: Self.versionKey)
         if isActive { start() }
+    }
+
+    /// Listening was switched off, or back on, while the book is open. Off ends it, and Follow
+    /// along can carry on from the same place. Their own choice of version isn't forgotten.
+    func setCanListen(_ canListen: Bool) {
+        guard canListen != self.canListen else { return }
+        self.canListen = canListen
+        if canListen {
+            if !isActive { version = Self.savedVersion(defaults) }
+        } else if version == .listen {
+            let wasActive = isActive
+            if wasActive {
+                endWork()
+                phase = .stopped("Listening is switched off for now.")
+            }
+            version = .follow
+            if wasActive { onActiveChange?(false) }
+        }
+    }
+
+    func sharingExplained() {
+        knowsAboutSharing = true
+        defaults.set(true, forKey: Self.knowsAboutSharingKey)
     }
 
     /// After listening stopped by itself: carry on without it.

@@ -43,7 +43,7 @@ struct ReadAlongPill: View {
                 .padding(.leading, 12)
                 iconButton("xmark", label: "Stop listening") { readAlong.stop() }
             case .finding:
-                textButton(readAlong.hasHeardWords ? "Finding your place…" : "Play your book in Audible", systemImage: "waveform", action: onOpen)
+                textButton(readAlong.hasHeardWords ? "Finding your place…" : "Play your audiobook", systemImage: "waveform", action: onOpen)
                     .accessibilityHint("Opens Read Along")
             case .running where readAlong.version == .listen:
                 iconButton("waveform", label: "Listening along", tint: Theme.accent, action: onOpen)
@@ -114,12 +114,14 @@ struct ReadAlongPill: View {
     }
 }
 
-/// Reading along with the audiobook in Audible: which way, how it works, and its settings.
+/// Reading along with an audiobook playing in another app: which way, how it works, and its settings.
 struct ReadAlongSheet: View {
     let model: ReaderModel
     /// Reading along began: the reader clears the controls off the page.
     let onStart: () -> Void
     @Environment(\.dismiss) private var dismiss
+    /// What sharing covers, shown once before iOS first asks.
+    @State private var explainsSharing = false
 
     private var readAlong: ReadAlong { model.readAlong }
     private var isListening: Bool { readAlong.version == .listen }
@@ -169,7 +171,7 @@ struct ReadAlongSheet: View {
                 if !isListening {
                     Section {
                         Stepper(value: speed, in: NarrationClock.speeds, step: 0.05) {
-                            LabeledContent("Speed in Audible") {
+                            LabeledContent("Audiobook speed") {
                                 Text(Self.speedLabel(readAlong.speed)).monospacedDigit().foregroundStyle(Theme.quietInk)
                             }
                         }
@@ -181,18 +183,34 @@ struct ReadAlongSheet: View {
                         if let note = timingNote { Text(note) }
                     }
                 }
+                Section {
+                    Text(Self.independence)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.quietInk)
+                }
             }
             .themedForm()
             .navigationTitle("Read along")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(.trailing)
+            .navigationDestination(isPresented: $explainsSharing) {
+                SharingExplainer {
+                    readAlong.sharingExplained()
+                    listen()
+                }
+            }
         }
+        .task { await model.checkListening() }
         .sheetClose("Done")
         // Half height hides the start button on the folded Duo and the smallest iPhones.
         .presentationDetents([.height(500), .large])
     }
 
     private func begin() {
+        if isListening, !readAlong.knowsAboutSharing {
+            explainsSharing = true
+            return
+        }
         readAlong.start()
         dismiss()
         onStart()
@@ -200,14 +218,18 @@ struct ReadAlongSheet: View {
 
     private var version: Binding<ReadAlong.Version> {
         Binding(get: { readAlong.version }, set: { new in
-            let wasActive = readAlong.isActive
-            readAlong.choose(new)
+            guard new == .listen, readAlong.isActive else { return readAlong.choose(new) }
             // Already reading along: iOS is about to ask about sharing, over the page.
-            if wasActive, new == .listen {
-                dismiss()
-                onStart()
-            }
+            if readAlong.knowsAboutSharing { listen() } else { explainsSharing = true }
         })
+    }
+
+    /// Starts listening, or takes over from Follow along where it is.
+    private func listen() {
+        guard readAlong.version == .follow else { return begin() }
+        readAlong.choose(.listen)
+        dismiss()
+        onStart()
     }
 
     private var speed: Binding<Double> {
@@ -242,15 +264,17 @@ struct ReadAlongSheet: View {
         isListening
             ? [
                 Step(systemImage: "rectangle.inset.filled.on.rectangle", text: "Share your whole screen when iOS asks. That's how the sound gets here."),
-                Step(systemImage: "headphones", text: "Play the book in Audible, then come back to this page."),
+                Step(systemImage: "headphones", text: "Play your audiobook in its own app, then come back to this page."),
                 Step(systemImage: "text.line.first.and.arrowtriangle.forward", text: "The page finds the narrator and turns with them."),
             ]
             : [
-                Step(systemImage: "headphones", text: "Play the book in Audible, then come back to this page."),
+                Step(systemImage: "headphones", text: "Play your audiobook in its own app, then come back to this page."),
                 Step(systemImage: "hand.tap", text: "Tap the line you hear. The page turns by itself from there."),
                 Step(systemImage: "arrow.triangle.2.circlepath", text: "If it drifts, tap the line you hear again."),
             ]
     }
+
+    static let independence = "Works with audiobook apps such as Audible. Book Worms isn't connected with or endorsed by Audible."
 
     static let listeningNote = "Sound is turned into words on this device. It's never saved or sent. iOS asks each time, and shows that sharing is on. Once the page has found the narrator you can switch to Follow along, which ends sharing."
 

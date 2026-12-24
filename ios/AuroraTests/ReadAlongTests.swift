@@ -395,4 +395,48 @@ final class ReadAlongTests: XCTestCase {
         XCTAssertEqual(progress.position(atCharacter: 100), Position(index: 3, offset: 0))
         XCTAssertEqual(progress.position(atCharacter: 900), Position(index: 3, offset: 50))
     }
+
+    // MARK: Switched off
+
+    func testSwitchingListeningOffEndsItAndFollowAlongCarriesOn() async {
+        let readAlong = make(.listen)
+        readAlong.start()
+        ear.onEvent?(.started)
+        await settle()
+        XCTAssertTrue(ear.isOn)
+
+        readAlong.setCanListen(false)
+        XCTAssertFalse(ear.isOn)
+        XCTAssertFalse(readAlong.isActive)
+        XCTAssertEqual(readAlong.version, .follow)
+        guard case .stopped = readAlong.phase else { return XCTFail("\(readAlong.phase)") }
+
+        readAlong.choose(.listen)
+        XCTAssertEqual(readAlong.version, .follow)
+        readAlong.followInstead()
+        XCTAssertTrue(readAlong.isActive)
+        XCTAssertFalse(ear.isOn)
+
+        // Back on: their own choice returns, but not under a Follow along that's running.
+        readAlong.setCanListen(true)
+        XCTAssertEqual(readAlong.version, .follow)
+        readAlong.stop()
+    }
+
+    func testListeningComesBackWhenItsSwitchedOnAgain() {
+        let readAlong = make(.listen)
+        readAlong.setCanListen(false)
+        XCTAssertEqual(readAlong.phase, .off)
+        XCTAssertEqual(readAlong.version, .follow)
+        readAlong.setCanListen(true)
+        XCTAssertEqual(readAlong.version, .listen)
+    }
+
+    func testSharingIsExplainedOnce() {
+        let readAlong = make(.listen)
+        XCTAssertFalse(readAlong.knowsAboutSharing)
+        readAlong.sharingExplained()
+        XCTAssertTrue(readAlong.knowsAboutSharing)
+        XCTAssertTrue(ReadAlong(canListen: true, defaults: defaults, ticksItself: false).knowsAboutSharing)
+    }
 }

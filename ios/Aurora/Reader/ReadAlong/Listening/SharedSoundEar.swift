@@ -8,7 +8,7 @@ import ScreenCaptureKit // Not in the simulator's SDK.
 enum NarrationEars {
     /// iOS 27 can share the phone's sound with an app the person picks (as part of sharing
     /// the screen), and Apple's speech-to-text turns it into words on the phone.
-    static var canListen: Bool {
+    static var deviceCanListen: Bool {
         #if DEBUG
         if RehearsalEar.isAsked { return true }
         #endif
@@ -19,6 +19,9 @@ enum NarrationEars {
         #endif
         return false
     }
+
+    /// The device can, and Listening hasn't been switched off (`ListeningSwitch`).
+    static var canListen: Bool { deviceCanListen && ListeningSwitch.isOn }
 
     static func make(language: String?) -> NarrationEar? {
         #if canImport(ScreenCaptureKit)
