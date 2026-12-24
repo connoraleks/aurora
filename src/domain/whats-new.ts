@@ -55,8 +55,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-24g",
-    // Finish a book by a date: move this to when its pull request merges.
-    liveAt: "2026-12-24T20:30:00Z",
+    liveAt: "2026-12-24T14:48:27Z",
     items: [
       {
         title: "Finish a book by a date",
@@ -68,8 +67,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-24f",
-    // A page anyone can open, the bookmark, the stack and the top shelf: when their pull request merges.
-    liveAt: "2026-12-24T20:00:00Z",
+    liveAt: "2026-12-24T14:33:33Z",
     items: [
       {
         title: "A page your friends can open",
@@ -93,8 +91,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-24e",
-    // Your own file from a book's page: when its pull request merges.
-    liveAt: "2026-12-24T19:00:00Z",
+    liveAt: "2026-12-24T14:01:33Z",
     items: [
       {
         title: "Add your own file on a book's page",
