@@ -39,6 +39,7 @@ struct HomeView: View {
     /// Another app is playing audio (Audible?), for the "Listening to …?" card.
     @State private var otherAudioPlaying = false
     @AppStorage("home.listeningNudge.hiddenUntil") private var nudgeHiddenUntil: Double = 0
+    @AppStorage(ListeningNudge.enabledKey) private var nudgeEnabled = true
     /// Arrange Home: your order and the cards you switched off, as last loaded from your
     /// account, so Home opens that way straight away.
     @AppStorage(HomeArrangement.storageKey) private var arrangementCache = ""
@@ -620,7 +621,7 @@ struct HomeView: View {
     /// "Listening to …?" while another app plays audio and an audiobook is on the go.
     @ViewBuilder private var listeningNudge: some View {
         if let entry = ListeningNudge.entry(
-            reading: shelf.reading, otherAudioPlaying: otherAudioPlaying,
+            reading: shelf.reading, otherAudioPlaying: otherAudioPlaying, enabled: nudgeEnabled,
             hiddenUntil: Date(timeIntervalSince1970: nudgeHiddenUntil)
         ) {
             ListeningNudgeCard(entry: entry) {
@@ -629,6 +630,11 @@ struct HomeView: View {
                 path.append(HomeRoute.audibleSetup)
             } onHide: {
                 nudgeHiddenUntil = Date().addingTimeInterval(ListeningNudge.hideFor).timeIntervalSince1970
+            } onTurnOff: {
+                withAnimation(.snappy) { nudgeEnabled = false }
+                bookActions.show("Won't ask again. You can turn it back on in Settings.") {
+                    withAnimation(.snappy) { nudgeEnabled = true }
+                }
             }
         }
     }
