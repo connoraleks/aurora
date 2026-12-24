@@ -41,9 +41,9 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
-    id: "2026-12-24q",
+    id: "2026-12-24s",
     // Messages and club chats: about when its pull request merges.
-    liveAt: "2026-12-25T06:00:00Z",
+    liveAt: "2026-12-24T23:45:00Z",
     items: [
       {
         title: "Message your friends",
