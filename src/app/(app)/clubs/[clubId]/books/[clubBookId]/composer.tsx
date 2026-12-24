@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/field";
 import type { Chapter } from "@/domain/chapters";
-import { anchorText, chapterChoices } from "@/domain/discussion";
+import { POST_OFFLINE, anchorText, chapterChoices } from "@/domain/discussion";
 import { postCommentAction, type CommentFormState } from "./actions";
 import { wholePercent } from "@/domain/progress";
 
@@ -75,13 +75,14 @@ export function Composer({
   const anchor = picked ? Math.max(floor, picked.anchor) : percent;
   const pickerId = `safe-after-${parentId ?? "new"}`;
   const [state, action, pending] = useActionState<CommentFormState, FormData>(async (prev, data) => {
-    const result = await postCommentAction(prev, data);
+    const result = await postCommentAction(prev, data).catch(() => ({ error: POST_OFFLINE }) as CommentFormState);
     if (result.posted) onDone?.();
     return result;
   }, {});
 
   return (
-    <form action={action} key={state.posted} className="flex flex-col gap-3">
+    // A failed post keeps what was typed (React would clear it); a posted one starts over with `key`.
+    <form action={action} key={state.posted} onReset={(e) => e.preventDefault()} className="flex flex-col gap-3">
       <input type="hidden" name="clubId" value={clubId} />
       <input type="hidden" name="clubBookId" value={clubBookId} />
       <input type="hidden" name="parentId" value={parentId ?? ""} />

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { postProblem } from "@/domain/discussion";
 import { NOTE_MAX, cleanQuote, quoteCommentBody, quoteProblem, resolvePlace } from "@/domain/quotes";
 import { getBookChapters } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -148,7 +149,7 @@ export async function postQuoteToClubAction(_prev: PostQuoteState, formData: For
     anchor_percent: Math.round(quote.percent * 100) / 100,
     anchor_label: quote.place_label,
   });
-  if (error) return { error: "Couldn't post that. Are you still in this club?" };
+  if (error) return { error: postProblem(error.code) };
   revalidatePath(`/clubs/${clubBook.club_id}/books/${clubBook.id}`);
   return { posted: { clubId: clubBook.club_id, clubBookId: clubBook.id } };
 }

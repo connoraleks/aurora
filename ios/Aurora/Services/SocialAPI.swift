@@ -970,6 +970,12 @@ enum Timestamp {
 
 /// Mirrors src/domain/discussion.ts and spoilers.ts.
 enum DiscussionCopy {
+    /// Why a comment wasn't posted. The database refuses it (42501) only when the writer isn't in
+    /// the club anymore, so nothing else asks about that. Mirrors postProblem in discussion.ts.
+    static func postProblem(_ error: Error, code: String?) -> String {
+        "Couldn't post that. " + (code == "42501" ? "Are you still in this club?" : ErrorText.reason(error, unknown: "Try again."))
+    }
+
     /// "Start", "34%", "The end", or "Ch. 12 · 34%".
     static func anchor(_ percent: Double, label: String?) -> String {
         let pct = percent <= 0 ? "Start" : percent >= 100 ? "The end" : Percent.text(percent)
@@ -1978,7 +1984,7 @@ extension AuroraAPI {
                 anchor_label: label?.isEmpty == false ? String(label!.prefix(200)) : nil
             ), returning: .minimal).execute()
         } catch {
-            throw SocialError.message("Couldn't post that. Are you still in this club?")
+            throw SocialError.message(DiscussionCopy.postProblem(error, code: (error as? PostgrestError)?.code))
         }
         UsageStats.discussionPosted(reply: parentId != nil)
     }
