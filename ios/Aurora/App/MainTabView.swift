@@ -8,9 +8,15 @@ struct MainTabView: View {
     @State private var notifications: NotificationsModel
     private var push = PushRegistration.shared
     private var quickActions = QuickActions.shared
-    @State private var selection: Tab = .home
+    /// The tab that shows. Kept with the scene, so the app reopens on it after iOS has closed
+    /// it in the background (LastPlace).
+    @SceneStorage(LastPlace.tabKey) private var selection: Tab = .home
     /// Which half of Social shows. It opens on Friends; links and notifications can pick Clubs.
-    @State private var socialSection: SocialSection = .friends
+    @SceneStorage(LastPlace.socialKey) private var socialSection: SocialSection = .friends
+    /// Whose place that is, and since which sign-in. Signing out, or another account signing
+    /// in, starts on Home with every tab on its first screen.
+    @SceneStorage(LastPlace.ownerKey) private var placeOwner = ""
+    @SceneStorage(LastPlace.stampKey) private var placeStamp = ""
     /// The window's safe area and size, to tell when the status bar is a side column (the
     /// iPhone Duo folded, or unfolded sideways) and our own tab rail replaces the system bar.
     @State private var insets = EdgeInsets()
@@ -36,7 +42,7 @@ struct MainTabView: View {
     /// page behind Home's "This week" card and your own profile. Search sits apart from the
     /// four (iOS draws it as its own round button at the end of the bar; the website has a
     /// box in its header and a round button by its phone tab bar).
-    enum Tab: Hashable { case home, shelf, social, you, search }
+    enum Tab: String, Hashable { case home, shelf, social, you, search }
 
     init(api: AuroraAPI, incomingFile: Binding<URL?>) {
         self.api = api
@@ -76,6 +82,17 @@ struct MainTabView: View {
             .environment(reselect)
             .environment(columnToolbar)
             .environment(\.usesSideColumn, usesRail)
+            // Nil until `onAppear` below has claimed the place for whoever is signed in now,
+            // so a tab that shows before then doesn't bring back someone else's pages.
+            .environment(\.lastPlaceOwner, LastPlace.owner(saved: placeOwner, stamp: placeStamp, signedIn: api.placeOwner))
+            .onAppear {
+                let owner = api.placeOwner ?? ""
+                guard placeOwner != owner else { return }
+                selection = .home
+                socialSection = .friends
+                placeOwner = owner
+                placeStamp = UUID().uuidString
+            }
         // Your name or photo changed in Settings: Home's greeting and the You tab show it right away.
         .onReceive(NotificationCenter.default.publisher(for: .auroraProfileChanged)) { _ in
             Task { await shelf.load(force: true) }
@@ -94,8 +111,11 @@ struct MainTabView: View {
         }
         // The reading timer lives on the account: read it now and whenever the app comes back.
         .task { await readingTimer.attach(api: api) }
-        // Signed out: no timer, and none left on the Lock Screen.
-        .onDisappear { readingTimer.reset() }
+        // Signed out: no timer, and none left on the Lock Screen; the next sign-in starts on Home.
+        .onDisappear {
+            readingTimer.reset()
+            placeOwner = ""
+        }
         // Notifications: the list and badges, this phone's push token, taps on a push.
         // Three tasks that run side by side: the badges used to wait for push setup (iOS's
         // notification settings, then a time-zone save) and the profanity setting, and on
@@ -145,7 +165,9 @@ struct MainTabView: View {
             library.noteSeries(shelf.entries)
         }
         .onChange(of: incomingFile) { _, url in
-            if url != nil { selection = .shelf }
+            guard url != nil else { return }
+            selection = .shelf
+            PlaceLinks.shared.followed(to: .shelf)
         }
         // Widgets: refresh their snapshot whenever the shelf reloads (once its stats are in
         // too: they show the streak and time left), and on the way out.
@@ -170,22 +192,24 @@ struct MainTabView: View {
                 // HomeView pushes the stats page and clears the link.
                 selection = .home
             case .home:
-                selection = .home
+                showFirstScreen(.home)
                 links.pending = nil
             case .shelf:
-                selection = .shelf
+                showFirstScreen(.shelf)
                 links.pending = nil
             case .discover, .importBooks, .importFile, .libraryTag:
                 // ShelfView switches to Discover, opens the sheet or narrows to the tag, and clears the link.
                 selection = .shelf
             case .clubs:
                 showSocial(.clubs)
+                showFirstScreen(.social)
                 links.pending = nil
             case .friends:
                 showSocial(.friends)
+                showFirstScreen(.social)
                 links.pending = nil
             case .you:
-                selection = .you
+                showFirstScreen(.you)
                 links.pending = nil
             case .search, .findBook, .author:
                 // SearchView puts the words in its box, gets ready to find a book or opens the
@@ -205,6 +229,7 @@ struct MainTabView: View {
                 let destination = AppNotification.destination(forPath: path)
                 if destination == .friends {
                     showSocial(.friends)
+                    showFirstScreen(.social)
                     links.pending = nil
                 } else if destination == .league {
                     links.pending = .league
@@ -212,6 +237,7 @@ struct MainTabView: View {
                     links.pending = .cheers
                 } else if destination == .clubs {
                     showSocial(.clubs)
+                    showFirstScreen(.social)
                     links.pending = nil
                 } else if case .some(.club(let route)) = destination {
                     // Club screens open under the Social tab.
@@ -223,6 +249,9 @@ struct MainTabView: View {
             case nil:
                 break
             }
+            // The tab a link leads to opens the way the link says, not on the pages it had
+            // open last time (LastPlace).
+            if route != nil { PlaceLinks.shared.followed(to: selection) }
         }
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
     }
@@ -419,6 +448,13 @@ struct MainTabView: View {
     /// comes forward, or, already showing, goes back and to its top as from the tab bar.
     private func open(_ tab: Tab) {
         if selection == tab { reselect.reselect(tab) } else { selection = tab }
+    }
+
+    /// A link to a tab itself (a widget's "Library", one of Home's steps): the tab comes forward
+    /// on its first screen, whatever page was left open on it, as a tap on the tab would.
+    private func showFirstScreen(_ tab: Tab) {
+        selection = tab
+        reselect.reselect(tab)
     }
 
     /// Opens the Social tab on one of its halves.

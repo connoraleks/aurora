@@ -54,9 +54,14 @@ final class QuickActions {
 }
 
 /// SwiftUI has no hook for a Home Screen shortcut; the scene's delegate hears about it, both
-/// when the shortcut starts the app and when the app was already running.
+/// when the shortcut starts the app and when the app was already running. It's also the first
+/// to know that the app was opened by a link of any kind (`PlaceLinks`).
 final class QuickActionSceneDelegate: NSObject, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        // Opened to go somewhere (a link, a widget, a notification, a shortcut): that wins over
+        // the place the app was left in, and is known here before the first screen is drawn.
+        PlaceLinks.shared.opened(byLink: !connectionOptions.urlContexts.isEmpty || !connectionOptions.userActivities.isEmpty
+            || connectionOptions.notificationResponse != nil || connectionOptions.shortcutItem != nil)
         if let item = connectionOptions.shortcutItem {
             QuickActions.shared.open(item)
         }

@@ -247,7 +247,7 @@ struct FriendInbox: Equatable {
 }
 
 /// Opens a buddy read's screen.
-struct BuddyReadRoute: Hashable {
+struct BuddyReadRoute: Hashable, Codable {
     let id: UUID
 }
 
