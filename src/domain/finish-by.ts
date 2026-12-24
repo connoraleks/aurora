@@ -1,7 +1,7 @@
 /**
  * "Finish a book by a date": what that takes a day, and whether it fits how much you read now.
  * The iPhone app mirrors this in ios/Aurora/Domain/FinishPlan.swift, and the reminder in
- * supabase/migrations/20270316000100_finish_by.sql does the same sum.
+ * supabase/migrations/20270315000200_finish_by.sql does the same sum.
  */
 import type { ReadingFormat } from "./progress";
 import { addDays, dayEffort, daysBetween, formatCount, type DayActivity } from "./stats";
