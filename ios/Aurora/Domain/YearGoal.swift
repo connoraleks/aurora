@@ -148,6 +148,13 @@ struct GoalDraft: Equatable {
 
     /// Whether it differs from what the year started with.
     var isChanged: Bool { self != GoalDraft(saved) }
+
+    /// The years Save writes: every one that was changed. With no change it is the one on screen,
+    /// which takes the suggested number; a year you only looked at never gets a goal.
+    static func yearsToSave(_ drafts: [Int: GoalDraft], shown: Int) -> [Int] {
+        let changed = drafts.filter(\.value.isChanged).keys.sorted()
+        return changed.isEmpty ? [shown] : changed
+    }
 }
 
 /// Someone's goal for a year and how far along it is, as `reader_goal` reports it.

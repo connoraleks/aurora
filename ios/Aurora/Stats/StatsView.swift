@@ -362,15 +362,15 @@ struct GoalEditor: View {
         .presentationDetents([.medium, .large])
     }
 
-    /// Saves the year on screen, and the other one too if its goal was changed.
+    /// Saves what was changed in either year (`GoalDraft.yearsToSave`), or removes the goal of the one on screen.
     private func save(removing: Bool = false) {
         isSaving = true
         Task {
             do {
-                for (other, draft) in drafts where other != year && draft.isChanged {
-                    try await api.setYearlyGoal(year: other, goal: draft.choice)
+                for changed in GoalDraft.yearsToSave(drafts, shown: year) where !(removing && changed == year) {
+                    try await api.setYearlyGoal(year: changed, goal: drafts[changed]?.choice)
                 }
-                try await api.setYearlyGoal(year: year, goal: removing ? nil : draft.choice)
+                if removing { try await api.setYearlyGoal(year: year, goal: nil) }
                 await onSaved()
                 dismiss()
             } catch {

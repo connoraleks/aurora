@@ -79,6 +79,17 @@ final class YearGoalTests: XCTestCase {
         XCTAssertEqual(GoalDraft(nil).choice, YearGoalChoice(unit: .books, target: GoalUnit.books.suggest))
     }
 
+    func testSavingWritesOnlyTheYearsThatChanged() {
+        var now = GoalDraft(YearGoalChoice(unit: .books, target: 30))
+        var next = GoalDraft(nil)
+        XCTAssertEqual(GoalDraft.yearsToSave([2026: now, 2027: next], shown: 2027), [2027])
+        // This year's goal changed, then a look at next year: next year still has no goal.
+        now.target = 31
+        XCTAssertEqual(GoalDraft.yearsToSave([2026: now, 2027: next], shown: 2027), [2026])
+        next.target = 40
+        XCTAssertEqual(GoalDraft.yearsToSave([2026: now, 2027: next], shown: 2026), [2026, 2027])
+    }
+
     func testAGoalWithoutAUnitCountsBooks() throws {
         // What servers from before goals had units send.
         let behind = try pace(#"{"target":24,"finished":9,"percent":37,"delta":-2,"status":"behind","perMonthNeeded":2.5,"daysLeft":183}"#)
