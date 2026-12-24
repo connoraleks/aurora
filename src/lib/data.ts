@@ -24,6 +24,26 @@ import { collectsProgress } from "@/lib/comics";
 import { friendStatuses } from "@/domain/friend-status";
 import { isSuggestionReason, type SuggestionWhy } from "@/domain/friend-suggestions";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import {
+  ACTIVITY_COLUMNS,
+  CHEER_RECEIVED_COLUMNS,
+  CLUB_BOOK_COLUMNS,
+  CLUB_INVITE_COLUMNS,
+  CLUB_MEMBER_COLUMNS,
+  CLUB_READ_COLUMNS,
+  COLLECTION_COLUMNS,
+  COMMENT_COLUMNS,
+  FRIENDSHIP_COLUMNS,
+  MEETING_COLUMNS,
+  MY_CLUB_COLUMNS,
+  PERSON,
+  POLL_COLUMNS,
+  READING_NOW_COLUMNS,
+  REPORTED_COMMENT_COLUMNS,
+  REPORT_COLUMNS,
+  ROUND_COLUMNS,
+  SERIES_BOOK_COLUMNS,
+} from "@/lib/reads";
 import { SHOWN_COVER } from "@/lib/shown-book";
 import { loadYearGoal } from "@/lib/stats";
 import type { GoalUnit } from "@/domain/stats";
@@ -83,7 +103,7 @@ export async function getMyClubs(): Promise<ClubSummary[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("club_memberships")
-    .select("role, clubs!inner(id, name, description, club_memberships(count))")
+    .select(MY_CLUB_COLUMNS)
     .eq("user_id", viewer.id)
     .order("joined_at", { ascending: true });
   if (error) throw error;
@@ -194,12 +214,12 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
     loadClubLook(supabase, clubId),
     supabase
       .from("club_memberships")
-      .select("user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)")
+      .select(CLUB_MEMBER_COLUMNS)
       .eq("club_id", clubId)
       .order("joined_at"),
     supabase
       .from("club_invites")
-      .select("id, code, role, expires_at, max_uses, use_count")
+      .select(CLUB_INVITE_COLUMNS)
       .eq("club_id", clubId)
       .is("revoked_at", null)
       .gt("expires_at", new Date().toISOString())
@@ -213,7 +233,7 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
       .limit(3),
     supabase
       .from("club_books")
-      .select("id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)")
+      .select(CLUB_BOOK_COLUMNS)
       .eq("club_id", clubId)
       .in("status", ["current", "upcoming"])
       .order("created_at", { ascending: false }),
@@ -308,7 +328,7 @@ export async function getFinishedClubBooks(clubId: string, limit = 20): Promise<
   const supabase = await createClient();
   const { data } = await supabase
     .from("club_books")
-    .select("id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)")
+    .select(CLUB_BOOK_COLUMNS)
     .eq("club_id", clubId)
     .eq("status", "finished")
     .order("created_at", { ascending: false })
@@ -358,7 +378,7 @@ export async function getMySeriesGaps(shelf: { book: BookRow }[]): Promise<Recor
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("books")
-    .select("id, title, cover_url, series_name, series_position")
+    .select(SERIES_BOOK_COLUMNS)
     .in("hardcover_series_id", ids.slice(0, 200))
     .order("series_position", { ascending: true, nullsFirst: false })
     .limit(1000);
@@ -475,7 +495,7 @@ export interface ShelfCollection {
 async function loadCollections(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<ShelfCollection[]> {
   const { data, error } = await supabase
     .from("collections")
-    .select("id, name, description, books:collection_books(user_book_id, added_at, position)")
+    .select(COLLECTION_COLUMNS)
     .eq("user_id", userId)
     .order("position")
     .order("created_at");
@@ -567,7 +587,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
       return { data: found.data as unknown as (ShelfEntry & ShelfOwnColumns) | null };
     })(),
     // RLS limits club_books to clubs the viewer belongs to.
-    supabase.from("club_books").select("id, status, club:clubs!inner(id, name)").eq("book_id", bookId),
+    supabase.from("club_books").select(CLUB_READ_COLUMNS).eq("book_id", bookId),
     // The next meeting about this book in any of the viewer's clubs (RLS limits meetings too).
     supabase
       .from("meetings")
@@ -789,9 +809,6 @@ export interface MeetingRow {
   club_book: { book: { id: string; title: string } } | null;
 }
 
-const MEETING_COLUMNS =
-  "id, club_id, club_book_id, title, starts_at, ends_at, timezone, location, video_url, notes, updated_at, rsvps:meeting_rsvps(user_id, response, profile:profiles(username, display_name, avatar_url)), club_book:club_books(book:books(id, title))";
-
 /** Upcoming (including ones that started in the last 6 hours) and recent past meetings. */
 export async function getClubMeetings(clubId: string): Promise<{ upcoming: MeetingRow[]; past: MeetingRow[] }> {
   const supabase = await createClient();
@@ -870,7 +887,7 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
     supabase
       .from("comments")
       .select(
-        "id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url), reactions:comment_reactions(kind, user_id)",
+        COMMENT_COLUMNS,
       )
       .eq("club_book_id", clubBookId)
       .order("anchor_percent")
@@ -951,8 +968,6 @@ export interface RoundDetail {
   results: RoundResult[];
 }
 
-const ROUND_COLUMNS = "id, club_id, title, status, nominations_per_member, winner_book_id, created_at, closed_at";
-
 export async function getRounds(clubId: string): Promise<RoundRow[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -1011,7 +1026,7 @@ export async function getPolls(clubId: string, limit = 10): Promise<PollRow[]> {
   const { data, error } = await supabase
     .from("polls")
     .select(
-      "id, question, allow_multiple, closes_at, closed_at, created_by, created_at, creator:profiles!polls_created_by_fkey(username, display_name), options:poll_options(id, label, position), votes:poll_votes(option_id, user_id)",
+      POLL_COLUMNS,
     )
     .eq("club_id", clubId)
     .order("created_at", { ascending: false })
@@ -1043,8 +1058,6 @@ export interface FriendsOverview {
   blocked: PersonSummary[];
 }
 
-const PERSON = "id, username, display_name, avatar_url";
-
 export async function getFriendsOverview(): Promise<FriendsOverview> {
   const viewer = await getViewer();
   const empty = { friends: [], incoming: [], outgoing: [], blocked: [] };
@@ -1054,7 +1067,7 @@ export async function getFriendsOverview(): Promise<FriendsOverview> {
     supabase
       .from("friendships")
       .select(
-        `id, requester_id, addressee_id, status, created_at, requester:profiles!friendships_requester_id_fkey(${PERSON}), addressee:profiles!friendships_addressee_id_fkey(${PERSON})`,
+        FRIENDSHIP_COLUMNS,
       )
       .order("created_at", { ascending: false }),
     // Profiles RLS hides blocked people even from the blocker, so this goes through an RPC.
@@ -1129,7 +1142,7 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
   const { data } = await supabase
     .from("progress_events")
     .select(
-      `id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:shown_book(id, title, authors, cover_url), cheers(emoji, from_user)`,
+      ACTIVITY_COLUMNS,
     )
     .in("user_id", friendIds)
     .order("created_at", { ascending: false })
@@ -1195,7 +1208,7 @@ export async function getReadingNow(userIds?: string[]): Promise<ReadingNowRow[]
   const since = new Date(Date.now() - PRESENCE_LOG_FRESH_SECONDS * 1000).toISOString();
   let query = supabase
     .from("reading_presence")
-    .select(`started_at, updated_at, via, user:profiles(${PERSON}), book:shown_book(id, title, authors, cover_url)`)
+    .select(READING_NOW_COLUMNS)
     .neq("user_id", viewer.id)
     .gte("updated_at", since)
     .order("started_at", { ascending: false })
@@ -1235,8 +1248,6 @@ export interface CheerReceived {
   achievement: { id: number; key: string; level: number } | null;
 }
 
-const CHEER_RECEIVED = `id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(id, percent, book:shown_book(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)`;
-
 /** Cheers other people gave your progress lately, newest first: Home's line, until you clear it. */
 export async function getCheersForMe(days = 14, limit = 12): Promise<CheerReceived[]> {
   const viewer = await getViewer();
@@ -1266,7 +1277,7 @@ async function cheersReceived(userId: string, days: number, limit: number): Prom
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
   const { data } = await supabase
     .from("cheers")
-    .select(CHEER_RECEIVED)
+    .select(CHEER_RECEIVED_COLUMNS)
     .eq("to_user", userId)
     .gte("created_at", since)
     .order("created_at", { ascending: false })
@@ -1455,7 +1466,7 @@ export async function getClubReports(clubId: string): Promise<{ reports: ReportR
   const supabase = await createClient();
   const { data } = await supabase
     .from("reports")
-    .select("id, subject_type, subject_id, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(display_name)")
+    .select(REPORT_COLUMNS)
     .eq("club_id", clubId)
     .order("status")
     .order("created_at", { ascending: false })
@@ -1468,7 +1479,7 @@ export async function getClubReports(clubId: string): Promise<{ reports: ReportR
     const { data: rows } = await supabase
       .from("comments")
       .select(
-        "id, club_book_id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)",
+        REPORTED_COMMENT_COLUMNS,
       )
       .in("id", commentIds);
     for (const c of (rows ?? []) as unknown as (CommentRow & { club_book_id: string })[]) comments.set(c.id, c);

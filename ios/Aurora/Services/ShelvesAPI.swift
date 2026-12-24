@@ -131,13 +131,11 @@ struct BookRoute: Hashable, Codable {
 }
 
 extension AuroraAPI {
-    private static let collectionColumns = "id, name, description, books:collection_books(user_book_id, added_at, position)"
-
     /// Someone's custom shelves. RLS returns none when their shelf is hidden from the reader.
     func collections(userId: UUID) async throws -> [ShelfCollection] {
         try await client
             .from("collections")
-            .select(Self.collectionColumns)
+            .select(Reads.collectionColumns)
             .eq("user_id", value: userId.uuidString)
             .order("position")
             .order("created_at")
@@ -515,7 +513,7 @@ extension AuroraAPI {
     func book(_ id: UUID) async throws -> BookSummary? {
         let rows: [BookSummary] = try await client
             .from("books")
-            .select("id, title, authors, cover_url:shown_cover")
+            .select(Reads.bookCardColumns)
             .eq("id", value: id.uuidString)
             .limit(1)
             .execute()

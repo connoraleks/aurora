@@ -1114,8 +1114,6 @@ extension AuroraAPI {
         return (try? await client.rpc("operator_open_report_count").execute().value) ?? 0
     }
 
-    private static let person = "id, username, display_name, avatar_url"
-
     // MARK: Friends
 
     func friendsOverview() async throws -> FriendsOverview {
@@ -1135,7 +1133,7 @@ extension AuroraAPI {
         }
         async let rowsTask: [Row] = client
             .from("friendships")
-            .select("id, requester_id, addressee_id, status, created_at, requester:profiles!friendships_requester_id_fkey(\(Self.person)), addressee:profiles!friendships_addressee_id_fkey(\(Self.person))")
+            .select(Reads.friendshipColumns)
             .order("created_at", ascending: false)
             .execute()
             .value
@@ -1164,7 +1162,7 @@ extension AuroraAPI {
         guard q.count >= 2 else { return [] }
         return try await client
             .from("profiles")
-            .select(Self.person)
+            .select(Reads.person)
             .or("username.ilike.\"\(q.replacingOccurrences(of: " ", with: "_"))%\",display_name.ilike.\"%\(q)%\"")
             .neq("id", value: me.uuidString)
             .not("onboarded_at", operator: .is, value: "null")
@@ -1186,7 +1184,7 @@ extension AuroraAPI {
         guard !friendIds.isEmpty else { return [] }
         var rows: [FriendActivity] = try await client
             .from("progress_events")
-            .select("id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(\(Self.person)), book:shown_book(id, title, authors, cover_url), cheers(emoji, from_user)")
+            .select(Reads.activityColumns)
             .in("user_id", values: friendIds.map(\.uuidString))
             .order("created_at", ascending: false)
             // The reader logs often; read enough raw logs to fill `limit` rows after collapsing.
@@ -1213,7 +1211,7 @@ extension AuroraAPI {
         let since = Timestamp.string(Date().addingTimeInterval(-ReadingNow.logFreshSeconds))
         var query = client
             .from("reading_presence")
-            .select("started_at, updated_at, via, user:profiles(\(Self.person)), book:shown_book(id, title, authors, cover_url)")
+            .select(Reads.readingNowColumns)
             .neq("user_id", value: me.uuidString)
             .gte("updated_at", value: since)
         if let userIds { query = query.in("user_id", values: userIds.map(\.uuidString)) }
@@ -1302,7 +1300,7 @@ extension AuroraAPI {
         // They cheered your reading, so the book shows your own cover art (the log is yours).
         let rows: [CheerReceived] = try await client
             .from("cheers")
-            .select("id, emoji, created_at, from:profiles!cheers_from_user_fkey(\(Self.person)), event:progress_events(id, percent, book:shown_book(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)")
+            .select(Reads.cheerReceivedColumns)
             .eq("to_user", value: me.uuidString)
             .gte("created_at", value: since)
             .order("created_at", ascending: false)
@@ -1382,7 +1380,7 @@ extension AuroraAPI {
         let me = try await Perf.time("profile.session") { try await currentUserId() }
         let found: [PersonPage.Detail] = try await Perf.time("profile.person") { try await client
             .from("profiles")
-            .select("\(Self.person), bio, favorite_genres")
+            .select("\(Reads.person), bio, favorite_genres")
             .eq("username", value: username.lowercased())
             .limit(1)
             .execute()
@@ -1487,7 +1485,7 @@ extension AuroraAPI {
         async let looks = clubLooks()
         let rows: [Row] = try await client
             .from("club_memberships")
-            .select("role, clubs!inner(id, name, description, club_memberships(count))")
+            .select(Reads.myClubColumns)
             .eq("user_id", value: me.uuidString)
             .order("joined_at", ascending: true)
             .execute()
@@ -1581,9 +1579,6 @@ extension AuroraAPI {
         func name(of userId: UUID) -> String { members.first { $0.userId == userId }?.name ?? "Member" }
     }
 
-    private static let meetingColumns =
-        "id, club_id, club_book_id, title, starts_at, ends_at, timezone, location, video_url, notes, updated_at, rsvps:meeting_rsvps(user_id, response, profile:profiles(username, display_name, avatar_url)), club_book:club_books(book:books(id, title))"
-
     func club(_ clubId: UUID) async throws -> ClubDetail? {
         let me = try await currentUserId()
         struct Club: Decodable {
@@ -1599,7 +1594,7 @@ extension AuroraAPI {
         async let look = clubLook(clubId)
         async let members: [ClubMember] = client
             .from("club_memberships")
-            .select("user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)")
+            .select(Reads.clubMemberColumns)
             .eq("club_id", value: cid)
             .order("joined_at")
             .execute()
@@ -1607,7 +1602,7 @@ extension AuroraAPI {
         // RLS returns invites only to admins; members get an empty list.
         async let invites: [ClubInvite] = client
             .from("club_invites")
-            .select("id, code, role, expires_at, max_uses, use_count")
+            .select(Reads.clubInviteColumns)
             .eq("club_id", value: cid)
             .is("revoked_at", value: nil)
             .gt("expires_at", value: Timestamp.string(Date()))
@@ -1616,7 +1611,7 @@ extension AuroraAPI {
             .value
         async let meetings: [Meeting] = client
             .from("meetings")
-            .select(Self.meetingColumns)
+            .select(Reads.meetingColumns)
             .eq("club_id", value: cid)
             .gte("starts_at", value: recent)
             .order("starts_at")
@@ -1625,7 +1620,7 @@ extension AuroraAPI {
             .value
         async let books: [ClubBook] = client
             .from("club_books")
-            .select("id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)")
+            .select(Reads.clubBookColumns)
             .eq("club_id", value: cid)
             .in("status", values: ["current", "upcoming"])
             .order("created_at", ascending: false)
@@ -1684,7 +1679,7 @@ extension AuroraAPI {
     func finishedClubBooks(clubId: UUID, limit: Int = 20) async throws -> [ClubBook] {
         try await client
             .from("club_books")
-            .select("id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)")
+            .select(Reads.clubBookColumns)
             .eq("club_id", value: clubId.uuidString)
             .eq("status", value: "finished")
             .order("created_at", ascending: false)
@@ -1912,7 +1907,7 @@ extension AuroraAPI {
         struct Params: Encodable { let p_club_book: UUID }
         async let comments: [DiscussionComment] = client
             .from("comments")
-            .select("id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url), reactions:comment_reactions(kind, user_id)")
+            .select(Reads.commentColumns)
             .eq("club_book_id", value: clubBookId.uuidString)
             .order("anchor_percent")
             .order("created_at")
@@ -2023,13 +2018,13 @@ extension AuroraAPI {
     func meetings(clubId: UUID) async throws -> (upcoming: [Meeting], past: [Meeting]) {
         let cutoff = Timestamp.string(Date().addingTimeInterval(-6 * 3600))
         let cid = clubId.uuidString
-        async let upcoming: [Meeting] = client.from("meetings").select(Self.meetingColumns).eq("club_id", value: cid).gte("starts_at", value: cutoff).order("starts_at").execute().value
-        async let past: [Meeting] = client.from("meetings").select(Self.meetingColumns).eq("club_id", value: cid).lt("starts_at", value: cutoff).order("starts_at", ascending: false).limit(20).execute().value
+        async let upcoming: [Meeting] = client.from("meetings").select(Reads.meetingColumns).eq("club_id", value: cid).gte("starts_at", value: cutoff).order("starts_at").execute().value
+        async let past: [Meeting] = client.from("meetings").select(Reads.meetingColumns).eq("club_id", value: cid).lt("starts_at", value: cutoff).order("starts_at", ascending: false).limit(20).execute().value
         return (try await upcoming, (try? await past) ?? [])
     }
 
     func meeting(_ id: UUID) async throws -> Meeting? {
-        let rows: [Meeting] = try await client.from("meetings").select(Self.meetingColumns).eq("id", value: id.uuidString).limit(1).execute().value
+        let rows: [Meeting] = try await client.from("meetings").select(Reads.meetingColumns).eq("id", value: id.uuidString).limit(1).execute().value
         return rows.first
     }
 
@@ -2099,16 +2094,14 @@ extension AuroraAPI {
 
     // MARK: Book rounds (ranked voting)
 
-    private static let roundColumns = "id, club_id, title, status, nominations_per_member, winner_book_id, created_at, closed_at"
-
     func rounds(clubId: UUID) async throws -> [BookRound] {
-        try await client.from("book_rounds").select(Self.roundColumns).eq("club_id", value: clubId.uuidString)
+        try await client.from("book_rounds").select(Reads.roundColumns).eq("club_id", value: clubId.uuidString)
             .order("created_at", ascending: false).limit(20).execute().value
     }
 
     func round(_ id: UUID) async throws -> RoundDetail? {
         let me = try await currentUserId()
-        let rows: [BookRound] = try await client.from("book_rounds").select(Self.roundColumns).eq("id", value: id.uuidString).limit(1).execute().value
+        let rows: [BookRound] = try await client.from("book_rounds").select(Reads.roundColumns).eq("id", value: id.uuidString).limit(1).execute().value
         guard let round = rows.first else { return nil }
         struct Ballot: Decodable { let ranking: [UUID] }
         struct Params: Encodable { let p_round: UUID }
@@ -2202,7 +2195,7 @@ extension AuroraAPI {
     func polls(clubId: UUID, limit: Int = 10) async throws -> [Poll] {
         try await client
             .from("polls")
-            .select("id, question, allow_multiple, closes_at, closed_at, created_by, created_at, creator:profiles!polls_created_by_fkey(username, display_name), options:poll_options(id, label, position), votes:poll_votes(option_id, user_id)")
+            .select(Reads.pollColumns)
             .eq("club_id", value: clubId.uuidString)
             .order("created_at", ascending: false)
             .limit(limit)
@@ -2252,7 +2245,7 @@ extension AuroraAPI {
     func clubReports(clubId: UUID) async throws -> (reports: [ClubReport], comments: [UUID: DiscussionComment]) {
         let reports: [ClubReport] = try await client
             .from("reports")
-            .select("id, subject_type, subject_id, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(display_name)")
+            .select(Reads.reportColumns)
             .eq("club_id", value: clubId.uuidString)
             .order("status")
             .order("created_at", ascending: false)
@@ -2264,7 +2257,7 @@ extension AuroraAPI {
         if !ids.isEmpty {
             let rows: [DiscussionComment] = (try? await client
                 .from("comments")
-                .select("id, club_book_id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)")
+                .select(Reads.reportedCommentColumns)
                 .in("id", values: ids)
                 .execute()
                 .value) ?? []

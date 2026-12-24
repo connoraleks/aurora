@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { differences, oneSidedFunctions, readsOf } from "./shared-reads";
+import * as reads from "./reads";
+import { differences, oneSidedFunctions, readsOf, sameOrder } from "./shared-reads";
 
 /**
  * The website and the iPhone app each write their own database queries, so the same screen is
@@ -8,7 +9,11 @@ import { differences, oneSidedFunctions, readsOf } from "./shared-reads";
  * calls. That is how a feature ends up on one app and not the other, or how one app shows a
  * value the other never loads.
  *
+ * And when both apps do ask for the same thing, the list is written once, in ./reads.ts
+ * (the iPhone's copy, ios/Shared/Reads.swift, is made from it), not typed out in each.
+ *
  * When this fails on your change:
+ *   - if both apps now type the same list, move it to ./reads.ts and run `npm run reads`;
  *   - if the other app shows the same thing, read it there too (every feature ships on both);
  *   - if only one app needs it, add it to the list below under the reason that fits, or under a
  *     new reason, in plain words;
@@ -182,6 +187,22 @@ describe("the website and the iPhone ask the database for the same things", () =
       expect(found[only].filter((f) => !known.includes(f)), `only the ${only} calls these`).toEqual([]);
       expect(known.filter((f) => !found[only].includes(f)), `listed as ${only}-only, but no longer so`).toEqual([]);
     }
+  });
+
+  it("writes a list both apps read once, in reads.ts", () => {
+    const shared = new Set((Object.values(reads) as string[]).map(sameOrder));
+    const byName = (written: string) => /^(Reads\.\w+|[A-Z][A-Z0-9_]*)$/.test(written);
+    const typedTwice: string[] = [];
+    for (const mine of iphone.sites) {
+      // Short lists ("id", "id, name") say too little to be worth a name.
+      if ((mine.list.match(/[a-z_0-9]+/g) ?? []).length < 5) continue;
+      const key = sameOrder(mine.list);
+      for (const theirs of website.sites) {
+        if (theirs.table !== mine.table || sameOrder(theirs.list) !== key) continue;
+        if (!shared.has(key) || !byName(mine.written) || !byName(theirs.written)) typedTwice.push(`${mine.where} and ${theirs.where}`);
+      }
+    }
+    expect(typedTwice, "the same list is typed in both apps: move it to src/lib/reads.ts").toEqual([]);
   });
 
   it("gives every listed difference one reason", () => {

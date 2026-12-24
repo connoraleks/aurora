@@ -64,7 +64,7 @@ extension AuroraAPI {
     func bookClubReads(bookId: UUID) async throws -> [BookClubRead] {
         try await client
             .from("club_books")
-            .select("id, status, club:clubs!inner(id, name)")
+            .select(Reads.clubReadColumns)
             .eq("book_id", value: bookId.uuidString)
             .execute()
             .value

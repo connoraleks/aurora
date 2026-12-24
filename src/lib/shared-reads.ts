@@ -20,6 +20,8 @@ export type Reads = {
   functions: Map<string, string>;
   /** Column lists this could not follow, as "file:line name". */
   unread: string[];
+  /** Every read, with its column list written out. */
+  sites: { where: string; table: string; list: string; written: string; path: string; start: number; end: number }[];
   /** All the source that was read, to look a name up in. */
   text: string;
 };
@@ -106,20 +108,26 @@ type File = { path: string; text: string };
 
 class Reader {
   /** Constants one file exports and another uses (`SHOWN_COVER`, `SocialAPI.person`). */
-  private shared = new Map<string, { file: File; at: number }>();
+  private shared = new Map<string, { file: File; at: number }[]>();
   unread: string[] = [];
 
   constructor(private files: File[]) {
     for (const file of files) {
       for (const m of file.text.matchAll(/\b(?:export const|static let)\s+(\w+)\b[^=\n]*=/g)) {
-        if (!this.shared.has(m[1])) this.shared.set(m[1], { file, at: m.index + m[0].length });
+        this.shared.set(m[1], [...(this.shared.get(m[1]) ?? []), { file, at: m.index + m[0].length }]);
       }
     }
   }
 
   /** What `name` stands for at `at`: the nearest thing above that gives it a value. */
-  private valueOf(file: File, name: string, at: number, depth: number): string | null {
+  private valueOf(file: File, name: string, at: number, depth: number, owner?: string): string | null {
     const { text } = file;
+    // `Reads.person` names the type that holds it: look there, not at a `person` of this file.
+    if (owner) {
+      const declared = this.shared.get(name) ?? [];
+      const theirs = declared.find((d) => new RegExp(`\\b(?:enum|struct|class|extension)\\s+${owner}\\b`).test(d.file.text)) ?? declared[0];
+      return theirs ? this.resolve(theirs.file, statement(theirs.file.text, theirs.at), theirs.at, depth + 1) : null;
+    }
     let best: { at: number; value: () => string | null } | null = null;
     const offer = (index: number, value: () => string | null) => {
       if (index < at && (!best || index > best.at)) best = { at: index, value };
@@ -159,7 +167,7 @@ class Reader {
 
     const found = best as { at: number; value: () => string | null } | null;
     if (found) return found.value();
-    const elsewhere = this.shared.get(name);
+    const elsewhere = this.shared.get(name)?.[0];
     if (elsewhere) return this.resolve(elsewhere.file, statement(elsewhere.file.text, elsewhere.at), elsewhere.at, depth + 1);
     return null;
   }
@@ -169,8 +177,10 @@ class Reader {
     if (depth > 8) return null;
     let followed = true;
     const named = (raw: string): string => {
-      const name = raw.trim().split(".").pop() ?? "";
-      const value = /^\w+$/.test(name) ? this.valueOf(file, name, at, depth) : null;
+      const parts = raw.trim().split(".");
+      const name = parts.pop() ?? "";
+      const owner = parts.length === 1 && /^[A-Z]\w*$/.test(parts[0]) && parts[0] !== "Self" ? parts[0] : undefined;
+      const value = /^\w+$/.test(name) ? this.valueOf(file, name, at, depth, owner) : null;
       if (value === null) followed = false;
       return value ?? "";
     };
@@ -186,7 +196,7 @@ class Reader {
       const before = outside.slice(0, m.index).trimEnd();
       const after = outside.slice(m.index + m[0].length).trimStart();
       if (/^(\?|===?|!==?|&&|\|\||\.)/.test(after) || /(===?|!==?|!|&&|\|\|)$/.test(before)) continue;
-      pieces.push(named(m[1]));
+      pieces.push(named(m[0]));
     }
     return followed ? pieces.filter(Boolean).join(", ") : null;
   }
@@ -217,13 +227,18 @@ export function readsOf(root: string, extensions: string[], skip: RegExp[] = [])
   const tables: Reads["tables"] = new Map();
   const functions: Reads["functions"] = new Map();
   const unread: string[] = [];
+  const sites: Reads["sites"] = [];
   for (const file of files) {
     for (const m of file.text.matchAll(/\.from\("(\w+)"\)\s*\.select\(/g)) {
       const where = `${file.path}:${file.text.slice(0, m.index).split("\n").length}`;
       const argument = topLevel(callArguments(file.text, m.index + m[0].length))[0] ?? "";
       const list = reader.resolve(file, argument, m.index);
       if (list === null) unread.push(`${where} ${argument.replace(/\s+/g, " ").slice(0, 60)}`);
-      else record(tables, m[1], list.replace(/\s+/g, " "), where);
+      else {
+        record(tables, m[1], list.replace(/\s+/g, " "), where);
+        const start = file.text.indexOf(argument, m.index + m[0].length);
+        sites.push({ where, table: m[1], list: list.replace(/\s+/g, " "), written: argument.replace(/\s+/g, " "), path: file.path, start, end: start + argument.length });
+      }
     }
     for (const m of file.text.matchAll(/\.rpc\(/g)) {
       // Every name typed in the call: `rpc("a", ...)`, `rpc(paused ? "a" : "b")`.
@@ -233,7 +248,7 @@ export function readsOf(root: string, extensions: string[], skip: RegExp[] = [])
       }
     }
   }
-  return { tables, functions, unread, text: files.map((f) => f.text).join("\n") };
+  return { tables, functions, unread, sites, text: files.map((f) => f.text).join("\n") };
 }
 
 export type Difference = { table: string; column: string; only: "website" | "iPhone"; where: string };
@@ -265,4 +280,15 @@ export function oneSidedFunctions(website: Reads, iphone: Reads): { website: str
     website: [...website.functions.keys()].filter(missingFrom(iphone)).sort(),
     iPhone: [...iphone.functions.keys()].filter(missingFrom(website)).sort(),
   };
+}
+
+/** A column list with its names in one fixed order at every level, so two lists compare whatever order they were typed in. */
+export function sameOrder(list: string): string {
+  return topLevel(list)
+    .map((part) => {
+      const embedded = /^([^()]*)\(([\s\S]*)\)$/.exec(part);
+      return embedded ? `${embedded[1].trim()}(${sameOrder(embedded[2])})` : part.trim();
+    })
+    .sort()
+    .join(", ");
 }
