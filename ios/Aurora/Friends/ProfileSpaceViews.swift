@@ -16,6 +16,85 @@ struct ThemedHeaderBackground: View {
     }
 }
 
+/// Your own page's two buttons, one slim row along the bottom of its header card: make it
+/// yours, and its library card (which also shares the page's link). One above the other at the
+/// largest text sizes, where half the card is too narrow for "Library card".
+struct ProfileHeaderActions: View {
+    let onCustomize: () -> Void
+    let onLibraryCard: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        VStack(spacing: 0) {
+            line(across: true)
+            if stacked {
+                customize
+                line(across: true)
+                libraryCard
+            } else {
+                HStack(spacing: 0) {
+                    customize
+                    line(across: false).padding(.vertical, 10)
+                    libraryCard
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        // A pressed half fills to the card's own corners.
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous))
+    }
+
+    private var customize: some View {
+        Button(action: onCustomize) { ProfileActionLabel(title: "Customize", symbol: "paintbrush") }
+            .buttonStyle(ProfileActionStyle())
+            .accessibilityLabel("Customize your page")
+    }
+
+    private var libraryCard: some View {
+        Button(action: onLibraryCard) { ProfileActionLabel(title: "Library card", symbol: "person.text.rectangle") }
+            .buttonStyle(ProfileActionStyle())
+    }
+
+    @ViewBuilder private func line(across: Bool) -> some View {
+        if across {
+            Rectangle().fill(Theme.line).frame(height: 1).accessibilityHidden(true)
+        } else {
+            Rectangle().fill(Theme.line).frame(width: 1).accessibilityHidden(true)
+        }
+    }
+}
+
+/// Its icon sits in a box of one size, so words beside different symbols line up. Not a Label:
+/// that lines the words up with each symbol's own baseline, which differs from symbol to symbol.
+private struct ProfileActionLabel: View {
+    let title: String
+    let symbol: String
+    /// Taller than either symbol, and grows with the text.
+    @ScaledMetric(relativeTo: .subheadline) private var iconBox: CGFloat = 22
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 7) {
+            Image(systemName: symbol).frame(width: iconBox, height: iconBox).accessibilityHidden(true)
+            Text(title).lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .font(.subheadline.weight(.semibold))
+    }
+}
+
+/// Half of the row (the whole of it at the largest text sizes), tappable edge to edge.
+private struct ProfileActionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(configuration.isPressed ? AnyShapeStyle(Theme.surfaceSunken) : AnyShapeStyle(.clear))
+            .contentShape(Rectangle())
+    }
+}
+
 /// The small preview in Customize: the chosen backdrop behind a sample of the page.
 struct ThemePreviewBackground: View {
     let theme: PageTheme

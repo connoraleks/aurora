@@ -23,6 +23,9 @@ struct SharePictureSheet: View {
     /// A sticker: one shape cut out of its background, to go over the reader's own photo. It
     /// starts on Paper, shows on a plain backing, and can be copied to paste into a story.
     var isCutOut = false
+    /// Your page's plain link, to send without the picture (the library card). Last on the
+    /// sheet, and there even when the picture can't be drawn.
+    var pageLink: URL? = nil
     let draw: (QuoteCard.Shape, QuoteCard.Look) async throws -> Data
     @Environment(\.dismiss) private var dismiss
     @AppStorage("quoteCard.shape") private var shapeName = QuoteCard.Shape.square.rawValue
@@ -101,6 +104,16 @@ struct SharePictureSheet: View {
                         .foregroundStyle(Theme.inkFaint)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let extra { extra.glassPanel() }
+                    if let pageLink {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(ShareCard.profileLinkPrompt).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                            ShareLink(item: pageLink) {
+                                Label(ShareCard.profileLinkLabel, systemImage: "link").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.pillSecondaryWide)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 .padding(20)
                 .readableColumn(520)
@@ -251,7 +264,8 @@ struct ShareCardSheet: View {
 }
 
 /// Your library card: one picture of your page to share. It is the one share picture that
-/// names its reader, so the switch to leave the name off sits right on it.
+/// names its reader, so the switch to leave the name off sits right on it. Your page's plain
+/// link is shared from here too.
 struct LibraryCardSheet: View {
     let api: AuroraAPI
     let username: String
@@ -277,7 +291,8 @@ struct LibraryCardSheet: View {
                     isOn: Binding(get: { publicPage?.isOn ?? false }, set: { publicPage?.isOn = $0 }),
                     shelfVisibility: choice.shelfVisibility
                 ))
-            }
+            },
+            pageLink: ShareCard.profileLink(username: username)
         ) { shape, look in
             try await api.shareCard(request, shape: shape, look: look)
         }
