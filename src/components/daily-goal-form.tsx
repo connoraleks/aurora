@@ -26,19 +26,26 @@ export function DailyGoalForm({
   weekDays,
   unit: savedUnit = "pages",
   minutes: savedMinutes = 30,
+  onDone,
 }: {
   current: number;
   weekDays: number;
   unit?: DailyGoalUnit;
   minutes?: number;
+  onDone?: () => void;
 }) {
-  const [state, action, pending] = useActionState<GoalState, FormData>(setDailyGoalAction, {});
+  const [state, action, pending] = useActionState<GoalState, FormData>(async (prev, form) => {
+    const next = await setDailyGoalAction(prev, form);
+    if (next.ok) onDone?.();
+    return next;
+  }, {});
   const [unit, setUnit] = useState<DailyGoalUnit>(savedUnit);
   const [pages, setPages] = useState(String(current));
   const [minutes, setMinutes] = useState(String(savedMinutes));
   const inMinutes = unit === "minutes";
   return (
-    <form action={action} className="flex flex-col gap-2">
+    // React resets a form once its action is done, which put the menus back to their first choice.
+    <form action={action} onReset={(e) => e.preventDefault()} className="flex flex-col gap-2">
       {/* The other unit's number rides along, so switching back keeps it. */}
       <input type="hidden" name={inMinutes ? "pages" : "minutes"} value={inMinutes ? pages : minutes} />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm whitespace-nowrap text-ink-muted">

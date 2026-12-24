@@ -140,8 +140,8 @@ enum AudiobookImporter {
             let name = String(format: "%04d.%@", index + 1, source.pathExtension.lowercased())
             let destination = folder.appendingPathComponent(name)
             try copy(source, to: destination)
-            // "Open in Book Worms" leaves its own copy in the app's Inbox: one copy is enough.
-            if source.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: source) }
+            // The share sheet leaves a copy of its own in the app's Inbox: one copy is enough.
+            if BookImporter.isInboxCopy(source) { try? FileManager.default.removeItem(at: source) }
             staged.bytes += (try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             staged.files.append((destination, source.lastPathComponent))
         }
@@ -149,7 +149,7 @@ enum AudiobookImporter {
     }
 
     /// Copies one file, waiting for iCloud to download it first if it has to.
-    private static func copy(_ source: URL, to destination: URL) throws {
+    static func copy(_ source: URL, to destination: URL) throws {
         var coordinationError: NSError?
         var copyError: Error?
         NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &coordinationError) { readable in

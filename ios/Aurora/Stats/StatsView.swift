@@ -4,8 +4,6 @@ struct StatsView: View {
     let api: AuroraAPI
     @Environment(ShelfModel.self) private var shelf
     @Environment(SessionLog.self) private var sessions
-    /// The year whose goal is being set, while the editor is open.
-    @State private var goalEditorYear: GoalEditor.Year?
     @State private var picture: ShareCard.Request?
     @State private var showsMonthWrap = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -42,23 +40,10 @@ struct StatsView: View {
         .task { await shelf.load() }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .sheet(isPresented: $showsMonthWrap) { MonthWrapSheet(api: api) }
-        .sheet(item: $goalEditorYear) { editing in
-            if let stats = shelf.stats {
-                let ahead = editing.year == stats.upcomingGoal?.year
-                GoalEditor(
-                    api: api,
-                    year: editing.year,
-                    current: ahead ? stats.upcomingGoal?.choice : stats.currentGoal.map { YearGoalChoice(unit: $0.goalUnit, target: $0.target) },
-                    startsLater: ahead
-                ) {
-                    await shelf.refreshEverything()
-                }
-            }
-        }
     }
 
-    /// One column when flat. Half open like a book: today, this week and the goal on the
-    /// left; the year, every day and the rest on the right.
+    /// One column when flat. Half open like a book: today and this week on the left;
+    /// the year, every day and the rest on the right.
     private func content(_ stats: ReadingStats) -> some View {
         PageColumns(flat: .stacked(spacing: 20)) {
             VStack(alignment: .leading, spacing: 20) { summary(stats) }
@@ -74,7 +59,7 @@ struct StatsView: View {
         Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.subheadline).foregroundStyle(Theme.inkMuted)
 
         if let rings = stats.rings, !rings.isEmpty {
-            DailyRingsPanel(api: api, rings: rings, dailyGoal: stats.dailyGoal ?? 20, dailyGoalUnit: stats.dailyGoalUnit, dailyGoalMinutes: stats.dailyGoalMinutes, weekDaysGoal: stats.weekDaysGoal) { await shelf.refreshEverything() }
+            DailyRingsPanel(rings: rings)
         }
 
         NavigationLink {
@@ -109,53 +94,6 @@ struct StatsView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Last 7 days").font(Theme.display(20)).foregroundStyle(Theme.ink)
             WeekBars(days: stats.lastSevenDays, today: stats.today)
-        }
-        .glassPanel()
-
-        VStack(alignment: .leading, spacing: 14) {
-            // In December with no goal this year, the card is about next year's.
-            let upcoming = stats.upcomingGoal
-            let ahead = stats.currentGoal == nil ? upcoming : nil
-            let goalYear = ahead?.year ?? stats.year.year
-            headerRow {
-                Text("Goal for \(String(goalYear))").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                if !typeSize.isAccessibilitySize { Spacer() }
-                Button(stats.currentGoal == nil && ahead?.choice == nil ? "Set a goal" : "Change") {
-                    goalEditorYear = GoalEditor.Year(year: goalYear)
-                }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.accent)
-            }
-            if let goal = stats.currentGoal {
-                GoalSummary(goal: goal, year: stats.year.year)
-                if let upcoming {
-                    Divider().overlay(Theme.line)
-                    headerRow {
-                        Text(upcoming.choice.map { "\(String(upcoming.year)) goal: \($0.text)" } ?? "Plan ahead for \(String(upcoming.year))")
-                            .font(.footnote).foregroundStyle(Theme.inkMuted)
-                        if !typeSize.isAccessibilitySize { Spacer() }
-                        Button(upcoming.choice == nil ? "Set your \(String(upcoming.year)) goal" : "Change") {
-                            goalEditorYear = GoalEditor.Year(year: upcoming.year)
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                        // Two lines at the largest text sizes: both start at the card's edge.
-                        .multilineTextAlignment(.leading)
-                        .accessibilityLabel(upcoming.choice == nil ? "Set your \(String(upcoming.year)) goal" : "Change your \(String(upcoming.year)) goal")
-                    }
-                }
-            } else if let ahead {
-                if let choice = ahead.choice {
-                    Text("\(choice.text) in \(String(ahead.year))").font(Theme.display(17)).foregroundStyle(Theme.ink)
-                    Text("Your goal is set. It starts January 1.").font(.footnote).foregroundStyle(Theme.inkMuted)
-                } else {
-                    Text("Pick a number of books, pages or hours for \(String(ahead.year)). It starts January 1, and we'll tell you if you're on pace.")
-                        .font(.footnote).foregroundStyle(Theme.inkMuted)
-                }
-            } else {
-                Text("Pick a number of books, pages or hours for the year and we'll tell you if you're on pace.")
-                    .font(.footnote).foregroundStyle(Theme.inkMuted)
-            }
         }
         .glassPanel()
     }
@@ -282,113 +220,5 @@ struct StatsView: View {
             Text(label).font(.caption).foregroundStyle(Theme.inkMuted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct GoalEditor: View {
-    /// Which year's goal the editor is open for.
-    struct Year: Identifiable {
-        let year: Int
-        var id: Int { year }
-    }
-
-    let api: AuroraAPI
-    let year: Int
-    let current: YearGoalChoice?
-    /// Next year's goal, set ahead in December: nothing counts toward it until January 1.
-    var startsLater = false
-    var onSaved: () async -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var unit: GoalUnit
-    @State private var target: Int
-    @State private var isSaving = false
-    @State private var error: String?
-
-    init(api: AuroraAPI, year: Int, current: YearGoalChoice?, startsLater: Bool = false, onSaved: @escaping () async -> Void) {
-        self.api = api
-        self.year = year
-        self.current = current
-        self.startsLater = startsLater
-        self.onSaved = onSaved
-        _unit = State(initialValue: current?.unit ?? .books)
-        _target = State(initialValue: current?.target ?? GoalUnit.books.suggest)
-    }
-
-    /// What was typed, kept inside what the unit allows.
-    private var clamped: Int { min(unit.max, max(1, target)) }
-
-    /// "About 2.5 a month." (whole pages for a pages goal; "1", not "1.0", for a round number).
-    private var perMonth: String {
-        let each = Double(clamped) / 12
-        if unit == .pages { return GoalUnit.grouped(Int(each.rounded())) }
-        let tenths = (each * 10).rounded() / 10
-        return tenths == tenths.rounded() ? String(Int(tenths)) : String(format: "%.1f", tenths)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Picker("Count the goal in", selection: $unit) {
-                        ForEach(GoalUnit.allCases) { unit in
-                            Text(unit.label).tag(unit)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    Stepper(value: $target, in: 1 ... unit.max, step: unit.step) {
-                        HStack {
-                            Text("\(unit.label) in \(String(year))")
-                            Spacer()
-                            SwiftUI.TextField("Goal", value: $target, format: .number.grouping(.never))
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(.trailing)
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.inkMuted)
-                                .frame(minWidth: 44, maxWidth: 96)
-                                .accessibilityLabel("\(unit.label) in \(String(year))")
-                        }
-                    }
-                } footer: {
-                    Text(startsLater ? "Starts January 1. About \(perMonth) a month." : "\(unit.hint) About \(perMonth) a month.")
-                }
-                if current != nil {
-                    Section {
-                        DestructiveButton("Remove goal") { save(nil) }
-                    }
-                }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
-            }
-            .themedForm()
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Reading goal")
-            .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem()
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save(YearGoalChoice(unit: unit, target: clamped)) }.disabled(isSaving)
-                }
-            }
-            // A number that suits books makes no sense for pages: each unit starts from its
-            // own suggestion, or from the goal already set in it.
-            .onChange(of: unit) { _, unit in
-                target = current?.unit == unit ? (current?.target ?? unit.suggest) : unit.suggest
-            }
-        }
-        .sheetClose("Cancel")
-        .presentationDetents([.medium, .large])
-    }
-
-    private func save(_ goal: YearGoalChoice?) {
-        isSaving = true
-        Task {
-            do {
-                try await api.setYearlyGoal(year: year, goal: goal)
-                await onSaved()
-                dismiss()
-            } catch {
-                self.error = "Couldn't save your goal. Check your connection and try again."
-            }
-            isSaving = false
-        }
     }
 }

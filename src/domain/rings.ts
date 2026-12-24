@@ -88,3 +88,16 @@ export function dailyRings(
     ring("streak", "Streak", streak.current, milestone, `${streak.current} of ${milestone} days`),
   ];
 }
+
+/** The line under today's goal: "8 more pages to go today." */
+export function describeToday(ring: Pick<Ring, "value" | "target" | "closed" | "unit">): string {
+  if (ring.closed) return "Today's goal is done.";
+  const left = ring.target - ring.value;
+  const unit = ring.unit === "minutes" ? "minute" : "page";
+  return `${left} more ${unit}${left === 1 ? "" : "s"} to go today.`;
+}
+
+/** "5 of 5 days this week": the past 7 days, like the week ring. */
+export function describeWeek(ring: Pick<Ring, "caption">): string {
+  return `${ring.caption} this week`;
+}

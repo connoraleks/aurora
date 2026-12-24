@@ -222,3 +222,17 @@ export function toUnlocks(
     };
   });
 }
+
+/**
+ * The unlocks not on screen yet or already closed. The database keeps returning an unlock until
+ * it's marked seen, and checks run while a card is up, so the same one comes back a few times.
+ * `announced` remembers what has been shown (it is added to here).
+ */
+export function newUnlocks(unseen: readonly Unlock[], announced: Set<string>): Unlock[] {
+  return unseen.filter((u) => {
+    const id = `${u.key}-${u.level}`;
+    if (announced.has(id)) return false;
+    announced.add(id);
+    return true;
+  });
+}

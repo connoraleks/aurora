@@ -26,7 +26,7 @@ struct ReadingGoalView: View {
                 small
             }
         }
-        .widgetURL(AuroraLink.stats)
+        .widgetURL(AuroraLink.goals)
     }
 
     @ViewBuilder private var circular: some View {
@@ -73,7 +73,7 @@ struct ReadingGoalView: View {
                 .frame(width: 86, height: 86)
                 footer(goal)
             } else if entry.isSetUp {
-                SetupNote(text: "Set a yearly goal in Book Worms' Stats tab.")
+                SetupNote(text: "Tap to set a yearly goal in Book Worms.")
             } else {
                 SetupNote()
             }

@@ -101,6 +101,62 @@ struct UpcomingGoal: Codable, Equatable {
     }
 }
 
+/// A year whose goal can be set, with the goal it has: this year, and in December next year too.
+struct GoalYear: Identifiable, Equatable {
+    let year: Int
+    var goal: YearGoalChoice?
+    /// Next year, set ahead: nothing counts toward it until January 1.
+    var startsLater = false
+
+    var id: Int { year }
+}
+
+extension [GoalYear] {
+    /// The one to show first: this year's goal, or next year's when it can be set and this year
+    /// has none. Mirrors `goalYearFirst` in src/domain/stats.ts.
+    var firstShown: GoalYear? { first { $0.goal != nil } ?? last }
+}
+
+/// What the goal editor holds for one year before it is saved.
+struct GoalDraft: Equatable {
+    private(set) var unit: GoalUnit
+    var target: Int
+    private let saved: YearGoalChoice?
+    /// The numbers left behind in the other units, so switching back finds them.
+    private var left: [GoalUnit: Int] = [:]
+
+    init(_ saved: YearGoalChoice?) {
+        self.saved = saved
+        unit = saved?.unit ?? .books
+        target = saved?.target ?? GoalUnit.books.suggest
+    }
+
+    /// A number that suits books makes no sense for pages: each unit starts from its own
+    /// suggestion, or from the goal already set in it, and keeps what you changed it to.
+    mutating func count(in unit: GoalUnit) {
+        guard unit != self.unit else { return }
+        left[self.unit] = target
+        self.unit = unit
+        target = left[unit] ?? (saved?.unit == unit ? saved?.target : nil) ?? unit.suggest
+    }
+
+    /// What was typed, kept inside what the unit allows.
+    var choice: YearGoalChoice { YearGoalChoice(unit: unit, target: Swift.min(unit.max, Swift.max(1, target))) }
+
+    /// Whether it differs from what the year started with.
+    var isChanged: Bool {
+        let start = GoalDraft(saved)
+        return unit != start.unit || target != start.target
+    }
+
+    /// The years Save writes: every one that was changed. With no change it is the one on screen,
+    /// which takes the suggested number; a year you only looked at never gets a goal.
+    static func yearsToSave(_ drafts: [Int: GoalDraft], shown: Int) -> [Int] {
+        let changed = drafts.filter(\.value.isChanged).keys.sorted()
+        return changed.isEmpty ? [shown] : changed
+    }
+}
+
 /// Someone's goal for a year and how far along it is, as `reader_goal` reports it.
 struct YearGoalProgress: Equatable {
     var year: Int

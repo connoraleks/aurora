@@ -3,7 +3,6 @@ import SwiftUI
 
 struct MainTabView: View {
     let api: AuroraAPI
-    @Binding var incomingFile: URL?
     @State private var shelf: ShelfModel
     @State private var notifications: NotificationsModel
     private var push = PushRegistration.shared
@@ -44,9 +43,8 @@ struct MainTabView: View {
     /// box in its header and a round button by its phone tab bar).
     enum Tab: String, Hashable { case home, shelf, social, you, search }
 
-    init(api: AuroraAPI, incomingFile: Binding<URL?>) {
+    init(api: AuroraAPI) {
         self.api = api
-        _incomingFile = incomingFile
         _shelf = State(initialValue: ShelfModel(api: api))
         _notifications = State(initialValue: NotificationsModel(api: api))
     }
@@ -88,7 +86,8 @@ struct MainTabView: View {
             .onAppear {
                 let owner = api.placeOwner ?? ""
                 guard placeOwner != owner else { return }
-                selection = .home
+                // Started by a book file: the Library stays up to add it.
+                selection = IncomingFiles.shared.waiting.isEmpty ? .home : .shelf
                 socialSection = .friends
                 placeOwner = owner
                 placeStamp = UUID().uuidString
@@ -151,8 +150,8 @@ struct MainTabView: View {
             links.pending = action.route
         }
         .environment(\.auroraAPI, api)
-        // New achievements are stamped on screen when the app opens or comes back.
-        .achievementUnlocks(api: api, trigger: shelf.version)
+        // New achievements are stamped on screen moments after what earned them (AchievementCenter).
+        .achievementUnlocks(api: api, trigger: shelf.version, unread: notifications.badges.unread)
         // Once after an update with new features (the list comes from the website).
         .whatsNewOnUpdate(api: api)
         // "A newer version is out" on Home and in Settings (checked again when the app comes back).
@@ -164,8 +163,10 @@ struct MainTabView: View {
             library.noteShelfProgress(shelf.entries)
             library.noteSeries(shelf.entries)
         }
-        .onChange(of: incomingFile) { _, url in
-            guard url != nil else { return }
+        // From the start too: a file can be what opened the app, and the Library, which adds it,
+        // isn't there until its tab first shows.
+        .onChange(of: IncomingFiles.shared.waiting.isEmpty, initial: true) { _, none in
+            guard !none else { return }
             selection = .shelf
             PlaceLinks.shared.followed(to: .shelf)
         }
@@ -188,8 +189,8 @@ struct MainTabView: View {
         }
         .onChange(of: links.pending, initial: true) { _, route in
             switch route {
-            case .stats:
-                // HomeView pushes the stats page and clears the link.
+            case .stats, .goals:
+                // HomeView pushes the page and clears the link.
                 selection = .home
             case .home:
                 showFirstScreen(.home)
@@ -266,7 +267,7 @@ struct MainTabView: View {
                         .miniPlayer(api: api)
                 }
                 SwiftUI.Tab("Library", systemImage: "books.vertical", value: Tab.shelf) {
-                    ShelfView(api: api, incomingFile: $incomingFile)
+                    ShelfView(api: api)
                         .miniPlayer(api: api)
                 }
                 SwiftUI.Tab("Social", systemImage: "person.2", value: Tab.social) {
@@ -306,7 +307,7 @@ struct MainTabView: View {
                         .toolbar(barVisibility, for: .tabBar)
                 }
                 SwiftUI.Tab("Library", systemImage: "books.vertical", value: Tab.shelf) {
-                    ShelfView(api: api, incomingFile: $incomingFile)
+                    ShelfView(api: api)
                         .miniPlayer(api: api)
                         .environment(\.columnToolbarTab, .shelf)
                         .toolbar(barVisibility, for: .tabBar)
@@ -343,7 +344,7 @@ struct MainTabView: View {
                     .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("Home", systemImage: "house") }
                     .tag(Tab.home)
-                ShelfView(api: api, incomingFile: $incomingFile)
+                ShelfView(api: api)
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .shelf)
                     .toolbar(barVisibility, for: .tabBar)

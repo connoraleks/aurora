@@ -39,8 +39,6 @@ struct SettingsView: View {
     @State private var profile: EditableProfile?
     @State private var savedProfile: EditableProfile?
     @State private var settings = AccountSettings.defaults
-    @State private var goal: YearGoalChoice?
-    @State private var nextGoal: YearGoalChoice?
     /// The weekly friend league is opt in; nil until it has loaded.
     @State private var leagueJoined: Bool?
     /// "Let anyone open my page"; nil until it's read, and then its switch is left out.
@@ -51,8 +49,6 @@ struct SettingsView: View {
     @State private var isSavingProfile = false
     @State private var photoItem: PhotosPickerItem?
     @State private var isUploadingPhoto = false
-    /// The year whose goal is being set, while the editor is open.
-    @State private var goalEditorYear: GoalEditor.Year?
     @State private var exportURL: URL?
     @State private var isExporting = false
     @State private var goodreadsURL: URL?
@@ -70,10 +66,6 @@ struct SettingsView: View {
     @State private var profanityFilterFailed = false
     @State private var genreSaveTask: Task<Void, Never>?
     @State private var profileSaveTask: Task<Void, Never>?
-
-    private let year = Calendar.current.component(.year, from: Date())
-    /// Next year, in December: its goal can be set ahead.
-    private let nextYear = UpcomingGoal.year(on: FinishDateSheet.localDay.string(from: Date()))
 
     var body: some View {
         NavigationStack {
@@ -122,16 +114,6 @@ struct SettingsView: View {
             .onChange(of: links.pending) { _, route in if route != nil { dismiss() } }
             .onChange(of: photoItem) { _, item in if let item { upload(item) } }
             .onChange(of: profile) { _, _ in scheduleProfileSave() }
-            .sheet(item: $goalEditorYear) { editing in
-                let ahead = editing.year == nextYear
-                GoalEditor(api: api, year: editing.year, current: ahead ? nextGoal : goal, startsLater: ahead) {
-                    if ahead {
-                        nextGoal = try? await api.yearlyGoal(year: editing.year)
-                    } else {
-                        goal = try? await api.yearlyGoal(year: year)
-                    }
-                }
-            }
             .sheet(isPresented: $showsPassword) { SetPasswordView() }
             .sheet(isPresented: $customizingTheme) {
                 CustomizePageSheet(api: api, onSaved: { saved in
@@ -257,20 +239,6 @@ struct SettingsView: View {
                     get: { profile?.filterProfanity ?? true },
                     set: { setProfanityFilter($0) }
                 ))
-            }
-            Button {
-                goalEditorYear = GoalEditor.Year(year: year)
-            } label: {
-                LabeledContent("\(String(year)) reading goal", value: goal?.text ?? "Not set")
-            }
-            .foregroundStyle(Theme.ink)
-            if let nextYear {
-                Button {
-                    goalEditorYear = GoalEditor.Year(year: nextYear)
-                } label: {
-                    LabeledContent("\(String(nextYear)) reading goal", value: nextGoal?.text ?? "Not set")
-                }
-                .foregroundStyle(Theme.ink)
             }
             Toggle("Sync highlights and bookmarks", isOn: $syncMarks)
                 .onChange(of: syncMarks) { _, on in
@@ -587,20 +555,11 @@ struct SettingsView: View {
 
     // MARK: Actions
 
-    /// Next year's goal in December (nothing to ask for the rest of the year).
-    private func nextGoalIfOffered() async -> YearGoalChoice? {
-        guard let nextYear else { return nil }
-        return try? await api.yearlyGoal(year: nextYear)
-    }
-
     private func load() async {
         do {
             async let p = api.editableProfile()
             async let s = api.accountSettings()
-            async let g = api.yearlyGoal(year: year)
-            async let n = nextGoalIfOffered()
-            let (loadedProfile, loadedSettings, loadedGoal) = try await (p, s, g)
-            nextGoal = await n
+            let (loadedProfile, loadedSettings) = try await (p, s)
             profile = loadedProfile
             savedProfile = loadedProfile
             if let loadedSettings {
@@ -611,7 +570,6 @@ struct SettingsView: View {
                 settings.look = AppearancePrefs.deviceLook
                 settings.iconSize = UserDefaults.standard.string(forKey: IconSize.storageKey) ?? IconSize.standard.rawValue
             }
-            goal = loadedGoal
             async let choice = try? api.publicPageChoice()
             leagueJoined = try? await api.leagueJoined()
             publicPage = await choice?.isOn

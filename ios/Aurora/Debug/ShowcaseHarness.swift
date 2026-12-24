@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Debug-only: runs the real app, signed in as a fictional reader, against fixture data
 /// served in-process, for the website's showcase screenshots and clips. Launch with
-/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, profile, library, social, friends, you, search, author, reader, book, book-finished, book-new,
+/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, goals, profile, library, social, friends, you, search, author, reader, book, book-finished, book-new,
 /// friend, league, club-books, club-people, club-polls, club-goal, club-wishlists)
 /// and `-showcaseScript <name>` to play a scripted interaction (ShowcaseDriver).
 /// and optionally `-showcaseTheme paper` (Night is the default) and `-showcaseReader sepia`
@@ -67,7 +67,7 @@ enum Showcase {
     /// shows it (KeepsakeSheet), for screenshots of the sheet.
     static let openKeepsake = argument("-showcaseKeepsake").flatMap(Keepsake.init(rawValue:))
     /// `-showcaseGoal pages` (or `hours`): the year's goal counts that instead of books, on
-    /// Home, Stats, Settings and your profile.
+    /// Home, Goals and your profile.
     static let goalUnit = argument("-showcaseGoal").flatMap(GoalUnit.init(rawValue:)) ?? .books
 
     /// `-showcaseStranger`: nobody's library is shared with you, so their pages show what anyone
@@ -204,6 +204,12 @@ struct ShowcaseRoot: View {
             defaults.set(true, forKey: "aurora.push.promptDismissed")
             defaults.set(true, forKey: "home.gettingStarted.dismissed")
             ShowcaseBook.install(in: library, entryId: ShowcaseFixtures.eLantern, bookId: ShowcaseFixtures.lantern, percent: 42)
+            // `-showcaseFile none|loose|incoming|launch`: no file for the book, one not linked to
+            // it, or none until it's opened from another app: a few seconds in, or as what
+            // started the app.
+            let file = ShowcaseBook.fileState
+            if file != nil { ShowcaseBook.unlink(in: library, keeping: file == "loose") }
+            if file == "launch", let url = try? ShowcaseBook.download() { IncomingFiles.shared.arrived(url) }
             _ = try? await client.auth.setSession(accessToken: Showcase.accessToken, refreshToken: "showcase")
             auth = AuthModel(client: client)
             try? await Task.sleep(for: .milliseconds(900))
@@ -227,6 +233,10 @@ struct ShowcaseRoot: View {
             if ShowcaseSheets.name != nil {
                 try? await Task.sleep(for: .milliseconds(600))
                 showsSheet = true
+            }
+            if file == "incoming" {
+                try? await Task.sleep(for: .seconds(3))
+                if let url = try? ShowcaseBook.download() { IncomingFiles.shared.arrived(url) }
             }
             if let name = ShowcaseDriver.scriptName { await ShowcaseDriver.run(ShowcaseDriver.steps(named: name)) }
         }
@@ -334,6 +344,12 @@ enum ShowcaseRouter {
                 }
                 log("RPC \(name) -> \(byEntry.count)")
                 return (200, json(byEntry), [:])
+            }
+            // `-showcaseUnlockAfterCheer`: giving a cheer earns Cheerleader (the cheer-unlock script).
+            if name == "sync_achievements", ProcessInfo.processInfo.arguments.contains("-showcaseUnlockAfterCheer") {
+                let given = lock.withLock { !(store["cheers_given"] ?? []).isEmpty }
+                log("RPC \(name) -> \(given ? "cheerleader" : "nothing new")")
+                return (200, json(given ? [["key": "cheerleader", "level": 1, "backfilled": false]] : [[String: Any]]()), [:])
             }
             // The club's titles, following the switch on the club's row.
             if name == "club_superlatives" {

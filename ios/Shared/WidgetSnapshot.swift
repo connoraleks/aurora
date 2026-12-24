@@ -368,6 +368,7 @@ struct WidgetSnapshot: Codable, Equatable {
 enum AuroraLink {
     static func book(_ bookId: UUID) -> URL { URL(string: "aurora://book/\(bookId.uuidString.lowercased())")! }
     static let stats = URL(string: "aurora://stats")!
+    static let goals = URL(string: "aurora://goals")!
     static let home = URL(string: "aurora://home")!
     /// The Library tab (the Bookshelf widget).
     static let library = URL(string: "aurora://library")!

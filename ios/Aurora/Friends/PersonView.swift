@@ -24,6 +24,8 @@ struct PersonView: View {
     @State private var sectionsOwner: UUID?
     @State private var loaded = false
     @State private var error: String?
+    /// Friend taps the server hasn't answered yet, so the buttons change at once.
+    @State private var taps = FriendTaps()
     @State private var reporting = false
     @State private var confirmBlock = false
     @State private var confirmUnfriend = false
@@ -140,6 +142,11 @@ struct PersonView: View {
             }
         }
         .task { await load() }
+        // You just earned a stamp: your trophy case has it when its card closes.
+        .onChange(of: AchievementCenter.shared.version) {
+            guard let page, page.isMe else { return }
+            Task { await loadAchievements(page.person.id) }
+        }
         // Your own profile arranged by genre: books the catalog was never asked about get
         // looked up (as in your Library), then the shelves redraw.
         .task(id: page?.isMe == true && page?.bookcase.arrangeBy == .genre) { await findGenres() }
@@ -464,23 +471,16 @@ struct PersonView: View {
     }
 
     /// Goal ring plus this year, streak, this week and all time. Friends see it when they can
-    /// see the library; your own adds a link to the full stats page.
+    /// see the library; your own adds links to your goals and the full stats page.
     private func readingPanel(_ page: PersonPage) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeaderRow {
                 Text("Reading").pageHeading(22).foregroundStyle(Theme.ink)
             } trailing: {
                 if page.isMe {
-                    NavigationLink {
-                        StatsView(api: api)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("See all stats")
-                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.pageAccent)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    HStack(spacing: 16) {
+                        NavigationLink(value: ReadingRoute.goals) { MoreLabel("Goals", color: .pageAccent) }
+                        NavigationLink(value: ReadingRoute.stats) { MoreLabel("All stats", color: .pageAccent) }
                     }
                 }
             }
@@ -489,20 +489,9 @@ struct PersonView: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                     : AnyLayout(HStackLayout(spacing: 14))
                 goalRow {
-                    ZStack {
-                        Circle().strokeBorder(Theme.surfaceSunken, lineWidth: 6)
-                        Circle()
-                            .inset(by: 3)
-                            .trim(from: 0, to: goal.fraction)
-                            .stroke(space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                        // A count of books fits the ring; pages and hours show how far along they are.
-                        Text(goal.ringText).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .padding(.horizontal, 8)
-                    }
-                    .frame(width: 52, height: 52)
+                    // A count of books fits the ring; pages and hours show how far along they are.
+                    GoalRing(fraction: goal.fraction, text: goal.ringText, size: 52, font: .subheadline,
+                             style: space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora))
                     Text("\(goal.countText) toward \(page.isMe ? "your" : "their") \(String(goal.year)) goal")
                         .font(.subheadline)
                         .foregroundStyle(Theme.ink)
@@ -686,9 +675,10 @@ struct PersonView: View {
 
     @ViewBuilder
     private func friendButtons(_ page: PersonPage) -> some View {
-        if let f = page.friendship {
+        // What a tap asked for shows at once; the server's answer follows (see `FriendTaps`).
+        if let f = taps.shown(page.friendship, of: page.person.id) {
             if f.status == "pending" && f.incoming {
-                Button("Accept request") { act { try await api.acceptFriend(friendshipId: f.id) } }
+                Button("Accept request") { act(showing: .accept(f.id)) { try await api.acceptFriend(friendshipId: f.id) } }
                     .buttonStyle(.pill)
             }
             if f.status == "accepted" {
@@ -698,12 +688,14 @@ struct PersonView: View {
             // Unfriend is in the ••• menu, as on the website, and asks first.
             if f.status != "accepted" {
                 Button(f.incoming ? "Decline" : "Cancel request") {
-                    act { try await api.removeFriendship(f.id) }
+                    act(showing: .remove(f.id)) { try await api.removeFriendship(f.id) }
                 }
                 .buttonStyle(.pillSecondary)
+                // A request still on its way has no friendship to cancel yet.
+                .disabled(f.id == FriendTaps.unsent)
             }
         } else if page.acceptsFriendRequests {
-            Button("Add friend") { act { try await api.addFriend(page.person.id) } }
+            Button("Add friend") { act(showing: .request(page.person.id)) { try await api.addFriend(page.person.id) } }
                 .buttonStyle(.pill)
         }
     }
@@ -793,13 +785,18 @@ struct PersonView: View {
     }
 
     private func loadAchievements(_ userId: UUID) async {
-        achievements = (try? await Perf.time("profile.achievements") { try await api.achievementBoard(userId: userId) }) ?? []
+        achievements = (try? await Perf.time("profile.achievements") { try await api.achievementBoard(userId: userId) }) ?? achievements
     }
 
-    private func act(_ work: @escaping () async throws -> Void) {
+    /// Runs a friend action. With `tap`, the buttons show it at once: a failure takes it
+    /// straight back, and a success keeps it until the fresh page is in.
+    private func act(showing tap: FriendTaps.Tap? = nil, _ work: @escaping () async throws -> Void) {
+        let key = tap.map { tap in Motion.run { taps.begin(tap) } }
         Task {
-            await perform($error, work)
+            let ok = await performed($error, work)
+            if !ok, let key { Motion.run { taps.end(key) } }
             await load()
+            if ok, let key { Motion.run { taps.end(key) } }
         }
     }
 

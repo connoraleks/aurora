@@ -241,7 +241,40 @@ final class LibraryStore {
             return match
         }
         guard matchTitle else { return nil }
-        return books.first { !$0.isComic && !$0.isAudio && TitleMatch.matches($0.title, title) }
+        // The whole title: by the part before the colon alone, "Mistborn: The Well of Ascension"
+        // was taken for "Mistborn: The Final Empire" and never added.
+        return books.first { !$0.isComic && !$0.isAudio && FileMatch.sameTitle($0.title, title) }
+    }
+
+    // MARK: - Tying a file to a book
+
+    /// Ties a file to a book in the library, so reading or listening here moves its progress.
+    func link(_ id: UUID, to entry: ShelfEntry, api: AuroraAPI? = nil) {
+        update(id) { Self.tie(&$0, to: entry) }
+        guard let audio = book(id: id)?.audio else { return }
+        // The copy's length, so "3h 12m of 11h" shows on the book and listening time counts.
+        if let api, entry.totalSeconds == nil {
+            let seconds = Int(audio.totalSeconds.rounded())
+            Task { try? await api.setListeningLength(entryId: entry.id, seconds: seconds) }
+        }
+        AudiobookPlayer.shared.linkChanged()
+    }
+
+    nonisolated static func tie(_ file: inout LocalBook, to entry: ShelfEntry) {
+        file.shelfEntryId = entry.id
+        file.auroraBookId = entry.bookId
+        // Start from the server's position so the first sync isn't a step backwards by accident.
+        file.lastSyncedPercent = entry.progressPercent
+        file.lastSyncedAt = Date()
+        file.lastNotedShelfPercent = entry.progressPercent
+        // Already some way into it (a paper copy, another phone): the file opens there.
+        let underway = entry.status == "reading" || entry.status == "want_to_read"
+        file.pendingShelfPercent = underway && entry.progressPercent > file.percent + 1 ? entry.progressPercent : nil
+    }
+
+    /// Entries that already have a file like this one: the EPUB (or comic), or the audiobook.
+    func taken(like file: LocalBook) -> Set<UUID> {
+        Set(books.filter { $0.id != file.id && $0.isAudio == file.isAudio }.compactMap(\.shelfEntryId))
     }
 
     private func load() {

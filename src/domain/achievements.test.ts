@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from "vitest";
-import { ACHIEVEMENTS, describe, nearest, showcase, tone, unlockTitle, type BoardEntry } from "./achievements";
+import { ACHIEVEMENTS, describe, nearest, newUnlocks, showcase, tone, toUnlocks, unlockTitle, type BoardEntry } from "./achievements";
 
 const entry = (over: Partial<BoardEntry>): BoardEntry => ({
   key: "bookworm",
@@ -76,5 +76,23 @@ group("friends and clubs", () => {
     const half = describe(entry({ key: "cheerleader", category: "social", thresholds: [10, 100, 500], value: 4 }));
     expect(nearest([half], 0.5)).toBeNull();
     expect(nearest([half])?.key).toBe("cheerleader");
+  });
+});
+
+group("new unlocks", () => {
+  const unlock = (key: string, level = 1) => toUnlocks([{ key, level, backfilled: false }], [])[0];
+
+  it("announces each unlock once, however often the database returns it", () => {
+    const announced = new Set<string>();
+    expect(newUnlocks([unlock("cheerleader")], announced).map((u) => u.key)).toEqual(["cheerleader"]);
+    // Checked again while the card is still up, with one more earned in between.
+    expect(newUnlocks([unlock("cheerleader"), unlock("critic")], announced).map((u) => u.key)).toEqual(["critic"]);
+    expect(newUnlocks([unlock("cheerleader")], announced)).toEqual([]);
+  });
+
+  it("announces the next level of one already shown", () => {
+    const announced = new Set<string>();
+    newUnlocks([unlock("bookworm")], announced);
+    expect(newUnlocks([unlock("bookworm", 2)], announced)).toHaveLength(1);
   });
 });

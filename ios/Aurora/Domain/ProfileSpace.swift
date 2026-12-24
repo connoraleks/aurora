@@ -280,6 +280,13 @@ struct SpaceBook: Codable, Hashable, Identifiable {
         authors = (try? c.decodeIfPresent([String].self, forKey: .authors)) ?? []
         coverUrl = try? c.decodeIfPresent(String.self, forKey: .coverUrl)
     }
+
+    /// Your own copy of a book, with the cover it shows everywhere else (ShelfEntry.coverUrl:
+    /// the cover you chose, else the book's). Build your own books this way, never from the
+    /// shared book alone, whose cover is the standard one.
+    init(_ entry: ShelfEntry) {
+        self.init(id: entry.book.id, title: entry.book.title, authors: entry.book.authors, coverUrl: entry.coverUrl)
+    }
 }
 
 /// What profile_space() returns for someone's page.
@@ -494,6 +501,16 @@ struct MyPageSettings: Equatable {
     var shelfLook = ShelfLook()
     /// The keepsakes your stamps have earned.
     var keepsakesEarned: [Keepsake] = []
+
+    /// Shows your theme book and Top 8 as your library shows those books. The page's own rows
+    /// name the shared book, whose cover is the standard one, while your copy may wear a cover
+    /// you chose (which is what your page shows everyone). A book that has left your library
+    /// keeps the standard cover, as it does on your page.
+    mutating func showCovers(of library: [SpaceBook]) {
+        let mine = Dictionary(library.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        themeBook = themeBook.map { mine[$0.id] ?? $0 }
+        topBooks = topBooks.map { mine[$0.id] ?? $0 }
+    }
 }
 
 extension Array {
