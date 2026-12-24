@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { KEEPSAKE_INFO, KEEPSAKE_WIDTH, keepsakeGoal, keepsakeHeight, keepsakeStampName, type Keepsake, type ShelfStyle } from "@/domain/shelf-look";
+import { KEEPSAKE_INFO, KEEPSAKE_WIDTH, keepsakeGoal, keepsakeHeight, keepsakeStampName, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
 import { MoreDots, menuHeadingClass, menuItemClass } from "./ui/hold-menu";
 import { useKeepsakeChanges, useKeepsakeDrag } from "./keepsake-dnd";
@@ -25,15 +25,15 @@ export interface KeepsakeShelf {
  */
 export function KeepsakeButton({
   keepsake,
-  shelf,
+  look,
   standsOn,
   chosen,
   shelves,
   spines = false,
 }: {
   keepsake: Keepsake;
-  /** The board style, for the card's own bit of shelf. */
-  shelf: ShelfStyle;
+  /** The shelf style and its back, for the card's own bit of shelf. */
+  look: Pick<ShelfLook, "shelf" | "back">;
   /** The key of the section it stands in now. */
   standsOn: string;
   /** The section it was moved to, if any (and if that section shows here). */
@@ -175,7 +175,7 @@ export function KeepsakeButton({
       {looking && (
         <KeepsakeCard
           keepsake={keepsake}
-          shelf={shelf}
+          look={look}
           onClose={() => {
             setLooking(false);
             opener.current?.focus();
@@ -189,7 +189,7 @@ export function KeepsakeButton({
 const MENU_WIDTH = 260;
 
 /** A keepsake up close: what it is and how it was earned. */
-function KeepsakeCard({ keepsake, shelf, onClose }: { keepsake: Keepsake; shelf: ShelfStyle; onClose: () => void }) {
+function KeepsakeCard({ keepsake, look, onClose }: { keepsake: Keepsake; look: Pick<ShelfLook, "shelf" | "back">; onClose: () => void }) {
   const dialog = useRef<HTMLDivElement>(null);
   useDialogFocus(dialog, true);
 
@@ -228,7 +228,7 @@ function KeepsakeCard({ keepsake, shelf, onClose }: { keepsake: Keepsake; shelf:
           </button>
         </div>
         <div className="-mt-6 flex flex-col items-center gap-1 text-center">
-          <ShelfSample shelf={shelf} className="w-44 px-6 pt-2">
+          <ShelfSample shelf={look.shelf} back={look.back} className="w-44 px-6 pt-4">
             <KeepsakeMark keepsake={keepsake} className="w-24" />
           </ShelfSample>
           <h2 id="keepsake-title" className="mt-3 font-display text-2xl font-semibold text-ink">

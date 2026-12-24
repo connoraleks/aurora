@@ -142,6 +142,40 @@ struct ShelfLook: Equatable {
             case .glass: Material(top: Tint("#ffffff", 0.55), faceFrom: Tint("#bed7e6", 0.30), faceTo: Tint("#96b4c8", 0.16), edge: Tint("#ffffff", 0.18))
             }
         }
+
+        /// This shelf's wooden back, top to bottom, or nil for the plain look: darker than its
+        /// board, so the board and what stands on it come forward. White shelves get a
+        /// gray-brown wood, as pale keepsakes fade into a white one; glass shelves hang on walnut.
+        var backWood: (from: Tint, to: Tint)? {
+            switch self {
+            case .plain: nil
+            case .oak: (Tint("#5a3c1b"), Tint("#6a4923"))
+            case .walnut: (Tint("#2b190d"), Tint("#3a2414"))
+            case .white: (Tint("#544d44"), Tint("#5f574d"))
+            case .glass: (Tint("#2b190d"), Tint("#3a2414"))
+            }
+        }
+    }
+
+    /// The shelf back: what's behind the books and keepsakes of each row, so pale ones stand
+    /// out from the page. Blur is a soft haze and Color a panel, both in a deep shade of the
+    /// page's color (AppTheme.shelfBackColor); Wood is a panel in the shelf's own wood
+    /// (Style.backWood). It comes with a shelf style: with none there is no back.
+    enum Back: String, CaseIterable, Identifiable {
+        /// Nothing behind the shelves: stored as "none".
+        case plain = "none"
+        case blur, wood, color
+
+        var id: String { rawValue }
+
+        var label: String {
+            switch self {
+            case .plain: "None"
+            case .blur: "Blur"
+            case .wood: "Wood"
+            case .color: "Color"
+            }
+        }
     }
 
     /// A color with how see-through it is.
@@ -165,6 +199,7 @@ struct ShelfLook: Equatable {
     }
 
     var shelf: Style = .plain
+    var back: Back = .blur
     /// The keepsakes set out, in order.
     var keepsakes: [Keepsake] = []
     /// Where keepsakes were moved to. One without a spot finds its own (see
@@ -389,14 +424,15 @@ extension Keepsake {
     static func comingWith(stamp: String) -> Keepsake? { allCases.first { $0.stamp == stamp } }
 }
 
-/// The profile_bookcase() row (shelf, keepsakes, keepsake_spots), or the user_settings
-/// columns (bookcase_shelf, bookcase_keepsakes, bookcase_keepsake_spots). Anything unreadable
-/// is the plain look.
+/// The profile_bookcase() row (shelf, back, keepsakes, keepsake_spots), or the user_settings
+/// columns (bookcase_shelf, bookcase_back, bookcase_keepsakes, bookcase_keepsake_spots).
+/// Anything unreadable is the plain look.
 extension ShelfLook: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case shelf, keepsakes
+        case shelf, back, keepsakes
         case keepsakeSpots = "keepsake_spots"
         case bookcaseShelf = "bookcase_shelf"
+        case bookcaseBack = "bookcase_back"
         case bookcaseKeepsakes = "bookcase_keepsakes"
         case bookcaseKeepsakeSpots = "bookcase_keepsake_spots"
     }
@@ -404,9 +440,11 @@ extension ShelfLook: Decodable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let style = (try? c.decode(String.self, forKey: .shelf)) ?? (try? c.decode(String.self, forKey: .bookcaseShelf))
+        let back = (try? c.decode(String.self, forKey: .back)) ?? (try? c.decode(String.self, forKey: .bookcaseBack))
         let list = (try? c.decode([String].self, forKey: .keepsakes)) ?? (try? c.decode([String].self, forKey: .bookcaseKeepsakes))
         let spots = (try? c.decode([String: Lenient].self, forKey: .keepsakeSpots)) ?? (try? c.decode([String: Lenient].self, forKey: .bookcaseKeepsakeSpots))
-        self.init(shelf: style.flatMap(Style.init(rawValue:)) ?? .plain, keepsakes: Self.clean(list ?? []), spots: spots.map(Self.cleanSpots) ?? [:])
+        self.init(shelf: style.flatMap(Style.init(rawValue:)) ?? .plain, back: back.flatMap(Back.init(rawValue:)) ?? .blur,
+                  keepsakes: Self.clean(list ?? []), spots: spots.map(Self.cleanSpots) ?? [:])
     }
 }
 
@@ -416,8 +454,9 @@ extension ShelfLook {
 
     /// "oak|plant,cat": the look as one line, for remembering it on this phone between launches.
     /// Spots follow as JSON after a second bar: "oak|plant,cat|{"cat":{"section":"reading"}}".
+    /// A back other than Blur, the one everyone starts with, follows the shelf: "oak:wood|plant".
     var stored: String {
-        let line = "\(shelf.rawValue)|\(keepsakes.map(\.rawValue).joined(separator: ","))"
+        let line = "\(shelf.rawValue)\(back == .blur ? "" : ":\(back.rawValue)")|\(keepsakes.map(\.rawValue).joined(separator: ","))"
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         guard !spots.isEmpty,
@@ -428,9 +467,11 @@ extension ShelfLook {
 
     init(stored: String) {
         let parts = stored.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
-        let style = parts.first.flatMap { Style(rawValue: String($0)) } ?? .plain
+        let first = (parts.first ?? "").split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        let style = first.first.flatMap(Style.init(rawValue:)) ?? .plain
+        let back = first.count > 1 ? Back(rawValue: first[1]) ?? .blur : .blur
         let list = parts.count > 1 ? parts[1].split(separator: ",").map(String.init) : []
         let spots = parts.count > 2 ? (try? JSONDecoder().decode([String: Lenient].self, from: Data(parts[2].utf8))) : nil
-        self.init(shelf: style, keepsakes: Self.clean(list), spots: spots.map(Self.cleanSpots) ?? [:])
+        self.init(shelf: style, back: back, keepsakes: Self.clean(list), spots: spots.map(Self.cleanSpots) ?? [:])
     }
 }

@@ -387,18 +387,21 @@ extension AuroraAPI {
 struct MissingSeriesTile: View {
     let book: MissingSeriesBook
     @Environment(\.shelfGap) private var shelfGap
+    /// On a shelf with a back it's filled in, with light text, so it reads whatever the back is.
+    @Environment(\.shelfBackPaint) private var back
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(spacing: 4) {
-                if let p = book.position { Text("#\(seriesNumber(p))").font(.caption2).foregroundStyle(Theme.inkFaint) }
-                Text(book.title).font(.caption).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center).lineLimit(3)
-                Text("+ Add").font(.caption.weight(.semibold)).foregroundStyle(Theme.ink)
+                if let p = book.position { Text("#\(seriesNumber(p))").font(.caption2).foregroundStyle(back == nil ? Theme.inkFaint : ShelfBackPaint.ink(AppTheme.shelfBackFaint)) }
+                Text(book.title).font(.caption).foregroundStyle(back == nil ? Theme.inkMuted : ShelfBackPaint.ink(0.88)).multilineTextAlignment(.center).lineLimit(3)
+                Text("+ Add").font(.caption.weight(.semibold)).foregroundStyle(back == nil ? Theme.ink : ShelfBackPaint.ink)
             }
             .padding(6)
             .frame(maxWidth: .infinity)
             .aspectRatio(2 / 3, contentMode: .fit)
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+            .background { if let back { RoundedRectangle(cornerRadius: 6).fill(back.from) } }
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(back == nil ? Theme.line : ShelfBackPaint.ink(0.62), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
             .padding(.bottom, shelfGap)
             Text("Not in your library").font(.caption2).foregroundStyle(Theme.inkFaint)
         }

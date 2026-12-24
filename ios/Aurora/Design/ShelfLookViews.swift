@@ -72,32 +72,180 @@ struct ShelfBoard: View {
 }
 
 /// A short run of shelf for the editor: whatever stands on it, with the board under it (no
-/// board for the plain look).
+/// board for the plain look) and the shelf's back behind it, if it has one.
 struct ShelfSample<Content: View>: View {
     let style: ShelfLook.Style
+    var back: ShelfLook.Back = .plain
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: 3) { content }
+                // With a back the sample is as wide as its board. The little room above what stands
+                // there is kept without one too, so samples side by side line up.
+                .frame(maxWidth: back == .plain || style == .plain ? nil : .infinity)
+                .padding(.top, 6)
+                .background { ShelfBackHere() }
             if let material = style.material {
                 ShelfBoard(material: material)
             } else {
                 Color.clear.frame(height: ShelfLook.boardHeight)
             }
         }
+        .shelfBack(ShelfLook(shelf: style, back: back))
     }
 }
 
 /// Three book spines, to show a board with something on it.
 struct ShelfSpines: View {
+    @Environment(\.shelfBackPaint) private var back
+
     var body: some View {
         HStack(alignment: .bottom, spacing: 3) {
-            RoundedRectangle(cornerRadius: 2).fill(Theme.inkMuted).frame(width: 9, height: 32)
+            // Light on a shelf's back, whatever the page's own text color is.
+            RoundedRectangle(cornerRadius: 2).fill(back == nil ? Theme.inkMuted : ShelfBackPaint.ink(0.88)).frame(width: 9, height: 32)
             RoundedRectangle(cornerRadius: 2).fill(Theme.accent).frame(width: 11, height: 40)
-            RoundedRectangle(cornerRadius: 2).fill(Theme.inkFaint).frame(width: 9, height: 28)
+            RoundedRectangle(cornerRadius: 2).fill(back == nil ? Theme.inkFaint : ShelfBackPaint.ink(0.6)).frame(width: 9, height: 28)
         }
         .accessibilityHidden(true)
+    }
+}
+
+// MARK: The shelf back
+
+/// What a shelf's back is drawn with (ShelfLook.Back): a soft haze or a panel in a deep shade
+/// of the page's color, or a panel in the shelf's own wood. The website draws the same from
+/// `data-back` (the shelf back rules in globals.css).
+struct ShelfBackPaint: Equatable {
+    enum Kind: Equatable { case haze, panel, planks }
+
+    let kind: Kind
+    /// Top to bottom. `from` also fills the empty place of a series book you don't have.
+    let from: Color
+    let to: Color
+
+    /// How far a back rises above what stands on the shelf.
+    var rise: CGFloat { kind == .haze ? 18 : 12 }
+    /// Rows stand a little further apart with a back, so it never touches the stars above it.
+    static let rowSpacing: CGFloat = 30
+
+    /// Light text on any back, in either mode (the website's --shelf-back-ink).
+    static let ink = Color(UIColor(hex: AppTheme.shelfBackInk))
+    static func ink(_ strength: Double) -> Color { ink.opacity(strength) }
+
+    /// Nil without a shelf style, or with no back. `theme` is the page's (nil: the app's own look).
+    init?(_ look: ShelfLook, on theme: PageTheme?) {
+        guard look.shelf != .plain, look.back != .plain else { return nil }
+        if look.back == .wood, let wood = look.shelf.backWood {
+            kind = .planks
+            from = wood.from.color
+            to = wood.to.color
+        } else {
+            // Blur follows the page's color and Color the cards'; the app's own look has one tone for both.
+            let tone = (look.back == .color ? theme?.shelfColor : theme?.shelfBack)
+                ?? (night: AppTheme.ownShelfBackNight, paper: AppTheme.ownShelfBackPaper)
+            kind = look.back == .blur ? .haze : .panel
+            from = Theme.dynamic(light: UIColor(hex: tone.paper), dark: UIColor(hex: tone.night))
+            to = Theme.dynamic(light: UIColor(hex: AppTheme.mix(tone.paper, "#ffffff", 0.08)), dark: UIColor(hex: AppTheme.mix(tone.night, "#ffffff", 0.08)))
+        }
+    }
+}
+
+private struct ShelfBackPaintKey: EnvironmentKey {
+    static let defaultValue: ShelfBackPaint? = nil
+}
+
+extension EnvironmentValues {
+    /// The back of the shelves this view stands on, or nil when they have none. Set by
+    /// `shelfBack(_:)`; the rows draw it, and what stands on them reads it to stay readable.
+    var shelfBackPaint: ShelfBackPaint? {
+        get { self[ShelfBackPaintKey.self] }
+        set { self[ShelfBackPaintKey.self] = newValue }
+    }
+}
+
+private struct ShelfBacked: ViewModifier {
+    let look: ShelfLook
+    @Environment(\.pageTheme) private var pageTheme
+
+    func body(content: Content) -> some View {
+        // On a profile the back follows that page's theme; anywhere else your app's (read
+        // here, in a body, so changing your theme redraws it).
+        content.environment(\.shelfBackPaint, ShelfBackPaint(look, on: pageTheme ?? AppThemeStore.shared.theme))
+    }
+}
+
+extension View {
+    /// Gives the shelves inside (cover grids, rows of spines, samples) the back of this look.
+    func shelfBack(_ look: ShelfLook) -> some View { modifier(ShelfBacked(look: look)) }
+}
+
+/// A shelf's back behind one row. Give it the row's space: from a little above what stands
+/// there (`ShelfBackPaint.rise`) down to the board.
+struct ShelfBackView: View {
+    let paint: ShelfBackPaint
+    /// How far the haze takes to fade out at its top and sides.
+    private static let fade: CGFloat = 26
+
+    var body: some View {
+        Group {
+            if paint.kind == .haze { haze } else { panel }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var panel: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 6, topTrailingRadius: 6, style: .continuous)
+        let planks = paint.kind == .planks
+        let side = Color.black.opacity(planks ? 0.34 : 0.26)
+        return shape.fill(LinearGradient(colors: [paint.from, paint.to], startPoint: .top, endPoint: .bottom))
+            .overlay {
+                if planks {
+                    // Planks: a seam every 58 points, and a little warm light where the books stand.
+                    Canvas { context, size in
+                        var x: CGFloat = 57
+                        while x < size.width {
+                            context.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)), with: .color(.black.opacity(0.28)))
+                            context.fill(Path(CGRect(x: x + 1, y: 0, width: 1, height: size.height)), with: .color(.white.opacity(0.04)))
+                            x += 58
+                        }
+                    }
+                    EllipticalGradient(colors: [Color(UIColor(hex: "#ffcd8c")).opacity(0.12), .clear], center: UnitPoint(x: 0.5, y: 0.7), endRadiusFraction: 0.75)
+                }
+            }
+            // The shadow the shelf above and the sides cast on it.
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [.black.opacity(planks ? 0.42 : 0.36), .clear], startPoint: .top, endPoint: .bottom).frame(height: 28)
+            }
+            .overlay(alignment: .leading) { LinearGradient(colors: [side, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 14) }
+            .overlay(alignment: .trailing) { LinearGradient(colors: [.clear, side], startPoint: .leading, endPoint: .trailing).frame(width: 14) }
+            .clipShape(shape)
+    }
+
+    /// No edges: it fades out at the top and sides, and ends at the board.
+    private var haze: some View {
+        GeometryReader { proxy in
+            let side = min(Self.fade / max(proxy.size.width, 1), 0.5)
+            let top = min(Self.fade / max(proxy.size.height, 1), 1)
+            Rectangle().fill(paint.from.opacity(0.62))
+                .mask(LinearGradient(stops: [
+                    .init(color: .clear, location: 0), .init(color: .black.opacity(0.5), location: side * 0.45), .init(color: .black, location: side),
+                    .init(color: .black, location: 1 - side), .init(color: .black.opacity(0.5), location: 1 - side * 0.45), .init(color: .clear, location: 1),
+                ], startPoint: .leading, endPoint: .trailing))
+                .mask(LinearGradient(stops: [
+                    .init(color: .clear, location: 0), .init(color: .black.opacity(0.5), location: top * 0.45), .init(color: .black, location: top),
+                ], startPoint: .top, endPoint: .bottom))
+        }
+    }
+}
+
+/// The back of the shelves around it, filling the space it's given; nothing when they have none.
+struct ShelfBackHere: View {
+    @Environment(\.shelfBackPaint) private var paint
+
+    var body: some View {
+        if let paint { ShelfBackView(paint: paint) }
     }
 }
 
@@ -149,19 +297,29 @@ extension View {
 }
 
 /// The boards under a cover grid: one per row, right under what stands there, running the
-/// grid's whole width and a little past it.
+/// grid's whole width and a little past it. With a back, each row has it behind what stands
+/// there, from a little above the row's tallest tile down to its board.
 struct ShelfBoards: View {
     let material: ShelfLook.Material
     let tiles: [ShelfTileKey.Tile]
+    var back: ShelfBackPaint? = nil
     /// How far a board reaches past the grid on each side.
     var bleed: CGFloat = 6
 
     var body: some View {
         GeometryReader { proxy in
-            ForEach(Self.rows(tiles.map { tile in
+            let standing = tiles.map { tile in
                 let rect = proxy[tile.bounds]
-                return rect.minY + rect.width * tile.stand
-            }), id: \.self) { y in
+                return Standing(top: rect.minY, line: rect.minY + rect.width * tile.stand)
+            }
+            if let back {
+                ForEach(Self.backs(standing, rise: back.rise), id: \.line) { row in
+                    ShelfBackView(paint: back)
+                        .frame(width: proxy.size.width + bleed * 2, height: row.line - row.top)
+                        .offset(x: -bleed, y: row.top)
+                }
+            }
+            ForEach(Self.rows(standing.map(\.line)), id: \.self) { y in
                 ShelfBoard(material: material)
                     .frame(width: proxy.size.width + bleed * 2)
                     .offset(x: -bleed, y: y)
@@ -170,9 +328,35 @@ struct ShelfBoards: View {
         .allowsHitTesting(false)
     }
 
-    /// One board per row: the tiles' standing lines, to the nearest point, without repeats.
+    /// Where one tile stands: its top, and the line its board is drawn at.
+    struct Standing: Equatable {
+        let top: CGFloat
+        let line: CGFloat
+    }
+
+    /// One back per row: from `rise` above the row's tallest tile down to its board.
+    static func backs(_ tiles: [Standing], rise: CGFloat) -> [Standing] {
+        grouped(tiles, by: \.line).map { row in
+            let line = row[0].line.rounded()
+            return Standing(top: min((row.map(\.top).min() ?? line) - rise, line), line: line)
+        }
+    }
+
+    /// One board per row: the highest line something stands at in it, to the nearest point.
     static func rows(_ lines: [CGFloat]) -> [CGFloat] {
-        Array(Set(lines.map { $0.rounded() })).sorted()
+        grouped(lines, by: \.self).map { $0[0].rounded() }
+    }
+
+    /// The tiles of each row, top to bottom. A book and a keepsake side by side can stand a
+    /// fraction of a point apart, on either side of a rounding: lines this close are one shelf.
+    private static func grouped<T>(_ tiles: [T], by line: (T) -> CGFloat) -> [[T]] {
+        tiles.sorted { line($0) < line($1) }.reduce(into: []) { rows, tile in
+            if let first = rows.last?.first, line(tile) - line(first) <= 2 {
+                rows[rows.count - 1].append(tile)
+            } else {
+                rows.append([tile])
+            }
+        }
     }
 }
 

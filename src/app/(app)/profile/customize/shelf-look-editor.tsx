@@ -6,6 +6,8 @@ import {
   KEEPSAKES,
   KEEPSAKE_INFO,
   MAX_KEEPSAKES,
+  SHELF_BACKS,
+  SHELF_BACK_LABELS,
   SHELF_LABELS,
   SHELF_STYLES,
   keepsakeGoal,
@@ -18,7 +20,7 @@ import { cn } from "@/lib/cn";
 import { Section } from "./editor-parts";
 
 const HINT =
-  "The boards your books stand on, and small keepsakes set out among them. They show on your profile and in your own Library. Each keepsake comes with a stamp.";
+  "The boards your books stand on, what's behind them, and small keepsakes set out among them. They show on your profile and in your own Library. Each keepsake comes with a stamp.";
 
 /** Three book spines, to show a board with something on it. */
 function Spines() {
@@ -32,7 +34,18 @@ function Spines() {
 }
 
 /** Choose the shelf style and set keepsakes out. `earned` are the keepsakes your stamps came with. */
-export function ShelfLookSection({ value, earned, onChange }: { value: ShelfLook; earned: readonly Keepsake[]; onChange: (next: ShelfLook) => void }) {
+export function ShelfLookSection({
+  value,
+  earned,
+  backReady = true,
+  onChange,
+}: {
+  value: ShelfLook;
+  earned: readonly Keepsake[];
+  /** False until the shelf back can be saved: the choice is left out. */
+  backReady?: boolean;
+  onChange: (next: ShelfLook) => void;
+}) {
   // Why the last tap did nothing (a keepsake not earned yet, or six already out).
   const [note, setNote] = useState<string | null>(null);
   const toggle = (keepsake: Keepsake) => {
@@ -48,7 +61,7 @@ export function ShelfLookSection({ value, earned, onChange }: { value: ShelfLook
       value={`${SHELF_LABELS[value.shelf]}${value.keepsakes.length > 0 ? `, ${value.keepsakes.length} ${value.keepsakes.length === 1 ? "keepsake" : "keepsakes"}` : ""}`}
       hint={HINT}
     >
-      <ShelfSample shelf={value.shelf} className="min-h-24 self-stretch rounded-2xl border border-line px-6 pt-4">
+      <ShelfSample shelf={value.shelf} back={value.back} className="min-h-24 self-stretch rounded-2xl border border-line px-6 pt-4">
         <span className="flex items-end gap-1">
           <Spines />
         </span>
@@ -79,6 +92,33 @@ export function ShelfLookSection({ value, earned, onChange }: { value: ShelfLook
           ))}
         </div>
       </fieldset>
+
+      {backReady && value.shelf !== "none" && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="pb-2 text-sm font-medium text-ink">Shelf back</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {SHELF_BACKS.map((back) => (
+              <button
+                key={back}
+                type="button"
+                aria-pressed={value.back === back}
+                onClick={() => onChange({ ...value, back })}
+                className={cn(
+                  "flex min-h-11 flex-col items-center gap-2 rounded-xl border px-2 pb-2 pt-2 text-xs transition-colors",
+                  value.back === back ? "border-ink bg-surface text-ink" : "border-line text-ink-muted hover:border-line-strong",
+                )}
+              >
+                <ShelfSample shelf={value.shelf} back={back} className="w-full px-2 pt-2">
+                  <Spines />
+                  <KeepsakeMark keepsake="hourglass" className="w-9" />
+                </ShelfSample>
+                {SHELF_BACK_LABELS[back]}
+              </button>
+            ))}
+          </div>
+          <p className="text-sm text-ink-muted">What&rsquo;s behind your books and keepsakes, so pale ones stand out. Blur follows your background color, and Color your cards.</p>
+        </fieldset>
+      )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="pb-2 text-sm font-medium text-ink">

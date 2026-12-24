@@ -22,7 +22,20 @@ export interface AppVersionInfo {
   };
   /** The commit the live website was built from (null when not deployed, e.g. local dev). */
   web: string | null;
+  /** Parts of the iPhone app that can be switched off without a new version. */
+  features: AppFeatures;
 }
+
+export interface AppFeatures {
+  /**
+   * Listening in the iPhone reader: following an audiobook by the sound the phone is playing.
+   * False hides it and offers Follow along instead, on each phone the next time it is online.
+   */
+  listening: boolean;
+}
+
+/** To switch one off, set it to false here and merge; phones hear about it within minutes of the deploy. */
+export const APP_FEATURES: AppFeatures = { listening: true };
 
 export const IOS_APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
 /** Opens Book Worms in Apple's TestFlight app. */
@@ -36,6 +49,7 @@ export function versionInfoFrom(state: unknown, webBuild: string | null | undefi
   return {
     ios: { version, testflightBuild: build, appStoreUrl: IOS_APP_STORE_URL, testflightUrl: IOS_TESTFLIGHT_URL },
     web: webBuild?.trim() || null,
+    features: APP_FEATURES,
   };
 }
 
