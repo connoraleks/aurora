@@ -202,7 +202,7 @@ struct PaceGoalSheet: View {
                 await onSaved()
                 dismiss()
             } catch {
-                self.error = "Couldn't \(removing ? "remove" : "save") the goal. Check your connection and try again."
+                self.error = "Couldn't \(removing ? "remove" : "save") the goal. \(ErrorText.reason(error))"
             }
             isSaving = false
         }

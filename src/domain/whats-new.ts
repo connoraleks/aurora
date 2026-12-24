@@ -42,8 +42,8 @@ export type WhatsNewRelease = {
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-24j",
-    // Read a little more: move this to when its pull request merges.
-    liveAt: "2026-12-24T22:00:00Z",
+    // Read a little more: about when its pull request merges.
+    liveAt: "2026-12-24T17:00:00Z",
     items: [
       {
         title: "Read a little more",
@@ -55,8 +55,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-24i",
-    // Read certain books: move this to when its pull request merges.
-    liveAt: "2026-12-24T21:00:00Z",
+    liveAt: "2026-12-24T15:55:05Z",
     items: [
       {
         title: "Goals for the books you want to read",
