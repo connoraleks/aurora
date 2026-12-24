@@ -131,8 +131,9 @@ export interface StoreOffer {
 /**
  * Audible's sign-up page on Amazon, which pays for a new membership far more than for a book.
  * It has to be this address: Amazon pays only for sign-ups through the pages in its bounty
- * table (Associates help, "Commission Income Statement"). The words name no price or trial
- * length, because Amazon changes both and its rules want ended promotions taken down.
+ * table (Associates help, "Commission Income Statement"). The words promise no price, trial or
+ * offer: Amazon keeps changing them (a free trial, then $0.99 a month), and its rules want ended
+ * promotions taken down. Someone signed in who already has Audible sees an empty page there.
  */
 export const AUDIBLE_SIGN_UP = "https://www.amazon.com/hz/audible/arya/mlp";
 
@@ -141,8 +142,8 @@ export function referralOffer(storeId: string, { ids, surface }: ReferralContext
   if (storeId !== "audible" || !ids.amazon) return null;
   if (surface !== "web" && !(surface === "app_us" && ids.amazonInApp)) return null;
   return {
-    label: "New to Audible? Try it free",
-    detail: "Renews monthly unless you cancel",
+    label: "New to Audible? See its plans",
+    detail: "Plans renew until you cancel",
     url: `${AUDIBLE_SIGN_UP}?tag=${encodeURIComponent(ids.amazon)}`,
   };
 }
