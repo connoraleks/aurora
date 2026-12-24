@@ -29,6 +29,7 @@ import {
   type YearSummary,
 } from "@/domain/stats";
 import { dailyAverage, mergeFinishGoals, type DailyAverage, type FinishGoal } from "@/domain/finish-by";
+import type { ShelfGoal } from "@/domain/shelf-goals";
 import { streakFix, type StreakFix } from "@/domain/streak-fix";
 import {
   DEFAULT_DAILY_GOAL,
@@ -63,6 +64,8 @@ export interface ReadingStats {
   upcomingGoal: UpcomingGoal | null;
   /** Books with a day to finish them by, soonest first: the reader's own dates and their clubs'. */
   finishGoals: FinishGoal[];
+  /** Shelves whose books the reader wants to read, in the order the goals were set. */
+  shelfGoals: ShelfGoal[];
   /** Pages and minutes on an average day lately, for whether a goal fits. */
   dailyAverage: DailyAverage;
   /** Time left and finish estimate for each book being read, by shelf entry id. */
@@ -208,6 +211,12 @@ async function loadFinishDates(supabase: SupabaseClient, userId: string, today: 
   };
 }
 
+/** The shelves the reader wants to read, with their days. Empty before the migration is deployed. */
+async function loadShelfGoals(supabase: SupabaseClient, userId: string): Promise<ShelfGoal[]> {
+  const { data } = await supabase.from("shelf_goals").select("collection_id, finish_by").eq("user_id", userId).order("created_at");
+  return (data ?? []).map((g) => ({ shelfId: g.collection_id as string, finishBy: g.finish_by as string | null }));
+}
+
 type RingGoals = { dailyGoal: number; weekDaysGoal: number; dailyGoalUnit: DailyGoalUnit; dailyGoalMinutes: number };
 
 /**
@@ -276,7 +285,7 @@ export async function loadReadingStats(
   const year = Number(today.slice(0, 4));
   const nextYear = upcomingGoalYear(today);
   // One round trip: nothing here needs another query's answer first.
-  const [shelfRes, goalRow, nextGoalRow, ringGoals, daysRes, readingEvents, fixed, finishDates] = await Promise.all([
+  const [shelfRes, goalRow, nextGoalRow, ringGoals, daysRes, readingEvents, fixed, finishDates, shelfGoals] = await Promise.all([
     supabase
       .from("user_books")
       .select(
@@ -293,6 +302,7 @@ export async function loadReadingStats(
     loadEvents(supabase, userId, true).then(toStatEvents),
     loadFixedDays(supabase, userId),
     loadFinishDates(supabase, userId, today),
+    loadShelfGoals(supabase, userId),
   ]);
   const { dailyGoal, weekDaysGoal, dailyGoalUnit, dailyGoalMinutes } = ringGoals;
   if (shelfRes.error) throw shelfRes.error;
@@ -373,6 +383,7 @@ export async function loadReadingStats(
       ? { year: nextYear, goal: nextGoalRow ? { unit: nextGoalRow.unit, target: nextGoalRow.target } : null }
       : null,
     finishGoals: mergeFinishGoals(shelf, finishDates.own, finishDates.clubs),
+    shelfGoals,
     dailyAverage: dailyAverage(days, today),
     estimates: Object.fromEntries(
       shelf

@@ -41,6 +41,19 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-24h",
+    // Read certain books: move this to when its pull request merges.
+    liveAt: "2026-12-24T21:00:00Z",
+    items: [
+      {
+        title: "Goals for the books you want to read",
+        how: "Pick the books, or use one of your shelves, and see how many you've finished. Add a day if you like, and we'll tell you how often to finish one. It's under Books to read on the Goals page.",
+        icon: "list",
+        action: { label: "Pick your books", to: "goals" },
+      },
+    ],
+  },
+  {
     id: "2026-12-24g",
     // Finish a book by a date: move this to when its pull request merges.
     liveAt: "2026-12-24T20:30:00Z",

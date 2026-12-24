@@ -59,6 +59,7 @@ enum ShowcaseSheets {
                 goal: FinishGoal(userBookId: entry.id, bookId: entry.bookId, finishBy: ShowcaseFixtures.day(17), remind: true, club: nil),
                 today: ShowcaseFixtures.day(0), average: DailyAverage(pages: 21, minutes: 25)
             ) {}
+        case "shelfgoal": NewShelfGoal(api: api)
         case "delete": DeleteAccountSheet(api: api, username: "wren")
         case "picker": LibraryBookPicker(books: LayoutHarness.shelfBooks, exclude: [], title: "Pick a book") { _ in }
         case "report": ReportSheet(api: api, subject: .user, subjectId: UUID(), title: "Report Ana")
@@ -72,6 +73,23 @@ enum ShowcaseSheets {
             NavigationStack { SavedWordsView() }
         default: Text("No sheet named \(name)")
         }
+    }
+}
+
+/// The goal's sheet with a library of its own: these sheets open outside the tabs, which own the real one.
+private struct NewShelfGoal: View {
+    let api: AuroraAPI
+    @State private var shelf: ShelfModel
+
+    init(api: AuroraAPI) {
+        self.api = api
+        _shelf = State(initialValue: ShelfModel(api: api))
+    }
+
+    var body: some View {
+        ShelfGoalSheet(api: api, goal: nil, today: ShowcaseFixtures.day(0)) {}
+            .environment(shelf)
+            .task { await shelf.load() }
     }
 }
 #endif

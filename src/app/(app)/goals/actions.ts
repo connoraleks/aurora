@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { validateShelfName } from "@/domain/bookcase";
+import { getMyCollections } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface FinishState {
@@ -38,5 +40,43 @@ export async function setFinishByAction(_prev: FinishState, form: FormData): Pro
 
   revalidatePath("/goals");
   revalidatePath(`/books/${bookId}`);
+  return { ok: true };
+}
+
+const shelfGoalSchema = z.object({
+  /** None: make a new shelf called `name`. */
+  shelfId: z.uuid().nullable(),
+  name: z.string(),
+  /** What goes on the shelf (shelf entry ids); null leaves its books as they are. */
+  books: z.array(z.uuid()).min(1, "Pick at least one book.").max(500, "That's a lot of books. Pick 500 or fewer.").nullable(),
+  finishBy: z.iso.date("Pick a day.").nullable(),
+});
+
+/** Set or change a goal to read the books on a shelf, making the shelf if it's new. */
+export async function saveShelfGoalAction(input: z.infer<typeof shelfGoalSchema>): Promise<FinishState> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in again to set a goal." };
+  const parsed = shelfGoalSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Pick at least one book." };
+  const { shelfId, books, finishBy } = parsed.data;
+  const named = shelfId ? { name: null } : validateShelfName(parsed.data.name, (await getMyCollections()).map((c) => c.name));
+  if ("error" in named) return { error: named.error };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_shelf_goal", { p_shelf: shelfId, p_name: named.name, p_books: books, p_finish_by: finishBy });
+  if (error) return { error: error.message.includes("up to 100") ? "You can have up to 100 shelves." : "Couldn't save the goal. Try again." };
+  revalidatePath("/goals");
+  revalidatePath("/shelf");
+  return { ok: true };
+}
+
+/** Take the goal away. The shelf and its books stay. */
+export async function removeShelfGoalAction(shelfId: string): Promise<FinishState> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in again to change your goals." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("shelf_goals").delete().eq("collection_id", z.uuid().parse(shelfId));
+  if (error) return { error: "Couldn't remove the goal. Try again." };
+  revalidatePath("/goals");
   return { ok: true };
 }

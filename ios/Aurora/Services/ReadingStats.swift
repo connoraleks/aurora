@@ -163,6 +163,8 @@ struct ReadingStats: Codable {
 
     /// Books with a day to finish them by, soonest first (older servers send none).
     var finishGoals: [FinishGoal]?
+    /// Shelves whose books the reader wants to read, in the order they were set (older servers send none).
+    var shelfGoals: [ShelfGoal]?
     /// What the reader gets through on an average day lately (older servers send none).
     var dailyAverage: DailyAverage?
 
