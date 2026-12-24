@@ -178,8 +178,8 @@ export default function PrivacyPage() {
           <li>
             When you open a store from a book&rsquo;s &ldquo;Get a copy&rdquo; card, you leave Book Worms. Some of
             those links go through the store&rsquo;s referral program (Bookshop.org, Kobo through Rakuten, Libro.fm
-            through Awin, Apple, Amazon), which may set its own cookie to credit the sale. The link says nothing
-            about who you are, and we aren&rsquo;t told what you buy.
+            through Awin, Apple, Amazon), which may set its own cookie to credit the sale. The store can see that
+            you came from Book Worms, but the link says nothing about who you are, and we aren&rsquo;t told what you buy.
           </li>
         </ul>
         These services process data only to provide their part of the app.

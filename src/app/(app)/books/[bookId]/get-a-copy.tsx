@@ -35,7 +35,9 @@ function StoreRow({ link }: { link: CopyLink }) {
         store={fromList(STORE_NAMES, link.id, "other")}
         href={link.url}
         target="_blank"
-        rel="noopener noreferrer"
+        // The referral programs must be able to see which site a click came from. The site's
+        // Referrer-Policy sends them our address only, never the page.
+        rel={link.referral ? "noopener sponsored" : "noopener noreferrer"}
         className="group flex items-center gap-3 py-2.5"
       >
         <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-surface-sunken text-sm font-bold text-ink">

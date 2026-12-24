@@ -121,3 +121,13 @@ export function referralUrl(
 
 /** Shown under the shops whenever at least one of their links carries a code. */
 export const REFERRAL_DISCLOSURE = "Book Worms may earn a small commission if you buy through these links. The price is the same for you.";
+
+/** The sentence Amazon's Associates agreement (section 5) asks for, word for word. */
+export const AMAZON_DISCLOSURE = "As an Amazon Associate I earn from qualifying purchases.";
+
+/** The note for a card whose links to these stores carry codes, or null when none do. */
+export function referralDisclosure(storeIds: readonly string[]): string | null {
+  if (storeIds.length === 0) return null;
+  const amazon = storeIds.includes("kindle") || storeIds.includes("audible");
+  return amazon ? `${REFERRAL_DISCLOSURE} ${AMAZON_DISCLOSURE}` : REFERRAL_DISCLOSURE;
+}
