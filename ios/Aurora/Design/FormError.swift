@@ -26,8 +26,21 @@ struct FormErrorSection: View {
     fileprivate static let anchor = "formError"
 }
 
+/// The same reason on a page built of cards instead of a form's sections, like a new comment.
+struct FormErrorText: View {
+    let error: FormError?
+
+    init(_ error: FormError?) { self.error = error }
+
+    var body: some View {
+        if let error {
+            Text(error.message).font(.footnote).foregroundStyle(Theme.danger).id(FormErrorSection.anchor)
+        }
+    }
+}
+
 extension View {
-    /// Scrolls a form to its `FormErrorSection` each time a save fails.
+    /// Scrolls a form to its `FormErrorSection` (or `FormErrorText`) each time a save fails.
     func showsFormError(_ error: FormError?) -> some View { modifier(ShowsFormError(error: error)) }
 }
 
@@ -41,7 +54,7 @@ private struct ShowsFormError: ViewModifier {
                 Task {
                     // Once the reason has its row, or there is nothing to scroll to.
                     try? await Task.sleep(for: .milliseconds(100))
-                    withAnimation { proxy.scrollTo(FormErrorSection.anchor, anchor: .center) }
+                    Motion.run { proxy.scrollTo(FormErrorSection.anchor, anchor: .center) }
                 }
             }
         }

@@ -21,6 +21,8 @@ struct PersonView: View {
     /// What the quotes and guestbook sections show; loaded here (see `loadSections`).
     @State private var quotesData: ReaderQuotes?
     @State private var guestbookNotes: [GuestbookNote]?
+    /// Both of them have been asked for once, so nothing above the guestbook is still to come.
+    @State private var sectionsLoaded = false
     @State private var sectionsOwner: UUID?
     @State private var loaded = false
     @State private var error: String?
@@ -72,8 +74,19 @@ struct PersonView: View {
     @State private var scrollToBookcase = 0
     private static let bookcaseAnchor = "profile-bookcase"
     private static let achievementsAnchor = "profile-achievements"
+    private static let guestbookAnchor = "profile-guestbook"
     /// `opensAt` has been followed; a reload doesn't jump there again.
     @State private var landed = false
+
+    /// Where `opensAt` lands, once that part of the page is there to land on.
+    private var landing: String? {
+        guard page != nil else { return nil }
+        switch opensAt {
+        case .achievements: return achievements.isEmpty ? nil : Self.achievementsAnchor
+        case .guestbook: return sectionsLoaded ? Self.guestbookAnchor : nil
+        case nil: return nil
+        }
+    }
 
     var body: some View {
         screenBody
@@ -106,16 +119,16 @@ struct PersonView: View {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                 }
             }
-            .task(id: opensAt == .achievements && page != nil && !achievements.isEmpty) {
-                guard opensAt == .achievements, page != nil, !achievements.isEmpty, !landed else { return }
+            .task(id: landing) {
+                guard let landing, !landed else { return }
                 // Let the page lay out first, or the section isn't there to scroll to yet.
                 try? await Task.sleep(for: .milliseconds(150))
                 guard !Task.isCancelled else { return }
                 landed = true
-                withAnimation { proxy.scrollTo(Self.achievementsAnchor, anchor: .top) }
+                Motion.run { proxy.scrollTo(landing, anchor: .top) }
             }
             .onChange(of: scrollToBookcase) {
-                withAnimation { proxy.scrollTo(Self.bookcaseAnchor, anchor: .top) }
+                Motion.run { proxy.scrollTo(Self.bookcaseAnchor, anchor: .top) }
             }
         }
         .overlay(alignment: .bottom) {
@@ -126,7 +139,7 @@ struct PersonView: View {
                     .task(id: note.id) {
                         try? await Task.sleep(for: .seconds(2.5))
                         guard !Task.isCancelled else { return }
-                        withAnimation(.snappy) { keepsakeNote = nil }
+                        Motion.run { keepsakeNote = nil }
                     }
             }
         }
@@ -372,6 +385,7 @@ struct PersonView: View {
             guestbookNotes = (try? await api.guestbook(profileId: id)) ?? guestbookNotes ?? []
         }
         if let fresh = try? await quotes { quotesData = fresh }
+        if !Task.isCancelled { sectionsLoaded = true }
     }
 
     /// One panel of the page. The owner's order and hidden list (space.panels) decide which
@@ -437,6 +451,7 @@ struct PersonView: View {
                     canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme,
                     notes: $guestbookNotes
                 )
+                .id(Self.guestbookAnchor)
             }
         }
     }
@@ -580,7 +595,7 @@ struct PersonView: View {
                                      keepsakeActions: page.isMe && preview == nil ? KeepsakeActions(api: api) { update in
                                          if let look = self.page?.bookcase.look { self.page?.bookcase.look = update(look) }
                                      } said: { note in
-                                         withAnimation(.snappy) { keepsakeNote = BookActions.Toast(text: note) }
+                                         Motion.run { keepsakeNote = BookActions.Toast(text: note) }
                                      } : nil)
             }
         }

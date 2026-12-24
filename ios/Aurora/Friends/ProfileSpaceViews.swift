@@ -524,8 +524,9 @@ struct CustomizePageSheet: View {
             }
         }
         .errorAlert($error)
-        // A back arrow, like the one on each step's page, not a Cancel somewhere else.
-        .sheetClose("Back", look: .back, disabled: saving, unsaved: loaded && settings != original, question: .changes(save: save))
+        // The sheet's ✕, like every other sheet's; each step's page goes back with iOS's arrow.
+        // Leaving with changes asks whether to save them.
+        .sheetClose("Close", disabled: saving, unsaved: loaded && settings != original, question: .changes(save: save))
         .wearsMode(shownMode)
         .usageScreen("Customize page")
     }
@@ -579,7 +580,7 @@ struct CustomizePageSheet: View {
                 guard loaded, startsAtThemeBook else { return }
                 // Once the form has laid out, or the jump lands short.
                 try? await Task.sleep(for: .milliseconds(350))
-                withAnimation { proxy.scrollTo(Self.themeBookAnchor, anchor: .center) }
+                Motion.run { proxy.scrollTo(Self.themeBookAnchor, anchor: .center) }
             }
         }
         .scrollContentBackground(.hidden)
@@ -992,7 +993,7 @@ struct CustomizePageSheet: View {
                     // The list's own minus asks "Delete", which sounds like the book itself.
                     // This only takes it off the Top 8, and nothing is saved until Save.
                     Button {
-                        withAnimation { settings.topBooks.removeAll { $0.id == book.id } }
+                        Motion.run { settings.topBooks.removeAll { $0.id == book.id } }
                     } label: {
                         Image(systemName: "minus.circle.fill")
                             .font(.title3)

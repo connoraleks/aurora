@@ -151,7 +151,7 @@ struct HomeView: View {
             // Reading the cheer notification (New for you, the list, Clear all) clears the cheers
             // line too, as it does on the server.
             .onChange(of: notifications.unreadItems.contains { $0.kind == "cheer" }) { had, has in
-                if had && !has { withAnimation(.snappy) { cheers = [] } }
+                if had && !has { Motion.run { cheers = [] } }
             }
             .sheet(isPresented: $startingClub) {
                 NewClubSheet(api: api) { id in
@@ -161,7 +161,7 @@ struct HomeView: View {
             }
             .sheet(isPresented: $arranging) {
                 ArrangeHomeSheet(api: api, current: arrangement) { saved in
-                    withAnimation(.snappy) { arrangementCache = saved.cached }
+                    Motion.run { arrangementCache = saved.cached }
                 }
             }
             .sheet(isPresented: $importingBooks) {
@@ -247,13 +247,13 @@ struct HomeView: View {
             // Puts the cheers away for good, on the website too; new ones show up again.
             CardCloseButton(label: "Clear cheers") {
                 let cleared = cheers
-                withAnimation(.snappy) { cheers = [] }
+                Motion.run { cheers = [] }
                 Task {
                     do {
                         try await api.clearMyCheers()
                         notifications.cheersCleared()
                     } catch {
-                        withAnimation(.snappy) { cheers = cleared }
+                        Motion.run { cheers = cleared }
                     }
                 }
             }
@@ -544,7 +544,7 @@ struct HomeView: View {
                     case .start: startingClub = true
                     }
                 } onClose: {
-                    withAnimation(.snappy) { self.invitePrompt = (invitePrompt.hasLogged, true) }
+                    Motion.run { self.invitePrompt = (invitePrompt.hasLogged, true) }
                     Task { try? await api.dismissInvitePrompt() }
                 }
             } else {
@@ -652,9 +652,9 @@ struct HomeView: View {
             } onHide: {
                 Motion.run { nudgeHiddenUntil = Date().addingTimeInterval(ListeningNudge.hideFor).timeIntervalSince1970 }
             } onTurnOff: {
-                withAnimation(.snappy) { nudgeEnabled = false }
+                Motion.run { nudgeEnabled = false }
                 bookActions.show("Won't ask again. You can turn it back on in Settings.") {
-                    withAnimation(.snappy) { nudgeEnabled = true }
+                    Motion.run { nudgeEnabled = true }
                 }
             }
         }
@@ -806,7 +806,7 @@ struct HomeView: View {
                 }
             }
             ForEach(clubs.prefix(HomeLayout.clubCards)) { club in
-                ClubCardView(club: club, card: clubCards[club.id]) { route in path.append(route) }
+                ClubCardView(club: club, card: clubCards[club.id], path: $path)
             }
         }
     }

@@ -45,7 +45,7 @@ struct QuoteRowView: View {
                 bylineView
                 Text(coveredText).font(.footnote).foregroundStyle(Theme.inkMuted)
             }
-            Button("Tap to reveal") { withAnimation(.easeInOut(duration: 0.2)) { revealed = true } }
+            Button("Tap to reveal") { Motion.run { revealed = true } }
                 .buttonStyle(.smallPill)
         }
         .padding(12)
@@ -190,7 +190,7 @@ struct QuoteEditorSheet: View {
     /// The place as it came (from the reader, or a saved quote) is kept until something here changes it.
     @State private var placeTouched = false
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     init(api: AuroraAPI, draft: QuoteDraft, onSaved: @escaping (SavedQuote) -> Void = { _ in }) {
         self.api = api
@@ -302,10 +302,11 @@ struct QuoteEditorSheet: View {
                     Text(onlyMe ? "Nobody else sees this quote." : "People who can see your library see it.")
                 }
 
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .readableColumn()
             .themedForm(plain: Color(.systemGroupedBackground))
+            .showsFormError(error)
             .navigationTitle(isNew ? "Save a quote" : "Edit quote")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -390,7 +391,7 @@ struct QuoteEditorSheet: View {
     private func save() {
         let place = self.place
         if let problem = QuoteCopy.problem(body: cleaned, percent: place.percent, onlyMe: onlyMe) {
-            error = problem
+            error = FormError(problem)
             return
         }
         var changed = draft
@@ -409,7 +410,7 @@ struct QuoteEditorSheet: View {
                 onSaved(saved)
                 dismiss()
             } catch {
-                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't save the quote. Check your connection and try again."
+                self.error = FormError((error as? SocialError)?.errorDescription ?? "Couldn't save the quote. Check your connection and try again.")
             }
         }
     }

@@ -167,7 +167,7 @@ struct VoteView: View {
     private func move(_ index: Int, by delta: Int) {
         let target = index + delta
         guard ranking.indices.contains(target) else { return }
-        withAnimation(.snappy) { ranking.swapAt(index, target) }
+        Motion.run { ranking.swapAt(index, target) }
         ballotMessage = nil
     }
 
@@ -288,7 +288,7 @@ private struct StartRoundSheet: View {
     @State private var title = ""
     @State private var perMember = 2
     @State private var saving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     var body: some View {
         NavigationStack {
@@ -296,12 +296,13 @@ private struct StartRoundSheet: View {
                 Group {
                     TextField("Round name, e.g. January pick", text: $title)
                     Stepper("\(perMember) \(perMember == 1 ? "nomination" : "nominations") each", value: $perMember, in: 1 ... 10)
-                    if let error { Text(error).foregroundStyle(Theme.danger) }
+                    FormErrorSection(error)
                 }
                 .themedRows()
             }
             .scrollContentBackground(.hidden)
             .ambientBackground()
+            .showsFormError(error)
             .navigationTitle("Start a round")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -315,7 +316,7 @@ private struct StartRoundSheet: View {
                                 await onStarted()
                                 dismiss()
                             } catch {
-                                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't start the round."
+                                self.error = FormError((error as? SocialError)?.errorDescription ?? "Couldn't start the round.")
                             }
                             saving = false
                         }
@@ -523,7 +524,7 @@ struct NewPollSheet: View {
     @State private var options = ["", "", ""]
     @State private var allowMultiple = false
     @State private var saving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     var body: some View {
         NavigationStack {
@@ -539,12 +540,13 @@ struct NewPollSheet: View {
                         }
                     }
                     Section { Toggle("Allow picking more than one", isOn: $allowMultiple) }
-                    if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                    FormErrorSection(error)
                 }
                 .themedRows()
             }
             .scrollContentBackground(.hidden)
             .ambientBackground()
+            .showsFormError(error)
             .navigationTitle("New poll")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -558,7 +560,7 @@ struct NewPollSheet: View {
                                 await onCreated()
                                 dismiss()
                             } catch {
-                                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't create the poll."
+                                self.error = FormError((error as? SocialError)?.errorDescription ?? "Couldn't create the poll.")
                             }
                             saving = false
                         }

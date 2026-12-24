@@ -75,7 +75,7 @@ struct LogProgressSheet: View {
     /// A screenshot filled the fields in, so the log counts as made that way.
     @State private var filledFromScreenshot = false
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     init(api: AuroraAPI, entry: ShelfEntry, via: UsageStats.ProgressVia, timing: Bool = false, timedMinutes: Int? = nil, onSaved: @escaping () async -> Void) {
         self.api = api
@@ -169,7 +169,7 @@ struct LogProgressSheet: View {
                 } footer: {
                     Text("Your clubs see discussion up to this point.")
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
                 if entry.status != "finished" {
                     Section {
                         Button("I finished the book", systemImage: "checkmark.circle", action: finish)
@@ -187,6 +187,7 @@ struct LogProgressSheet: View {
             // The app's Paper / Night backdrop, like every other screen and Settings.
             .scrollContentBackground(.hidden)
             .ambientBackground()
+            .showsFormError(error)
             .navigationTitle("Log progress")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -468,12 +469,12 @@ struct LogProgressSheet: View {
     private func save() {
         let (minutes, minutesError) = minutesRead()
         if let minutesError {
-            error = minutesError
+            error = FormError(minutesError)
             return
         }
         switch compute() {
         case .failure(let message):
-            error = message
+            error = FormError(message)
         case .success(let r):
             isSaving = true
             error = nil
@@ -492,7 +493,7 @@ struct LogProgressSheet: View {
                     dismiss()
                     await onSaved()
                 } catch {
-                    self.error = ErrorText.reason(error)
+                    self.error = FormError(ErrorText.reason(error))
                 }
                 isSaving = false
             }
@@ -502,7 +503,7 @@ struct LogProgressSheet: View {
     private func finish() {
         let (minutes, minutesError) = minutesRead()
         if let minutesError {
-            error = minutesError
+            error = FormError(minutesError)
             return
         }
         isSaving = true
@@ -514,7 +515,7 @@ struct LogProgressSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = ErrorText.reason(error)
+                self.error = FormError(ErrorText.reason(error))
             }
             isSaving = false
         }

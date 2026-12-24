@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { KEEPSAKE_INFO, KEEPSAKE_WIDTH, keepsakeGoal, keepsakeHeight, keepsakeStampName, type Keepsake, type ShelfStyle } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
-import { MoreDots, menuHeadingClass, menuItemClass } from "./book-menu";
+import { MoreDots, menuHeadingClass, menuItemClass } from "./ui/hold-menu";
 import { useKeepsakeChanges, useKeepsakeDrag } from "./keepsake-dnd";
 import { KeepsakeMark, ShelfSample } from "./shelf-look";
 import { useDialogFocus } from "./ui/use-dialog-focus";

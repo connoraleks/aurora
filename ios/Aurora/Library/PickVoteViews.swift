@@ -27,7 +27,8 @@ struct PickVoteSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     switch phase {
                     case .loading:
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+                        // The vote that is running, or the form that asks for one.
+                        LoadingPanels(heights: [220, 110])
                     case .failed:
                         EmptyNote("Votes aren't available right now", detail: "Check your connection, or try again in a few minutes.").glassPanel()
                     case .ready:
@@ -41,13 +42,15 @@ struct PickVoteSheet: View {
                         }
                     }
                 }
+                // The loading cards fade into the page; they don't cut to it.
+                .settles(on: phase)
                 .padding(20)
                 .readableColumn(560)
             }
             .ambientBackground()
             .navigationTitle(PickVote.title)
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
             .refreshable { await load() }
         }
         .sheetClose("Done")

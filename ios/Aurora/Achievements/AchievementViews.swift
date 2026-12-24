@@ -134,7 +134,7 @@ struct TrophyCaseView: View {
             }
             if listed.count > front.count {
                 Button(showAll ? "Hide" : (isMe ? "See all achievements" : "See all")) {
-                    withAnimation(.snappy) { showAll.toggle() }
+                    Motion.run { showAll.toggle() }
                 }
                 .buttonStyle(.smallPill)
                 if showAll {
@@ -207,7 +207,7 @@ struct AchievementDetailSheet: View {
         NavigationStack {
             details
                 .navigationBarTitleDisplayMode(.inline)
-                .sheetCloseToolbarItem(placement: .confirmationAction)
+                .sheetCloseToolbarItem(.trailing)
         }
         .sheetClose("Done")
     }
