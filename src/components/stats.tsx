@@ -96,10 +96,20 @@ function barStyle(fraction: number): CSSProperties {
  * amount. Today's column is highlighted. With `dayHref`, each day is a link (on Stats, to
  * that day in the reading history).
  */
-export function WeekBars({ days, today, dayHref }: { days: DayActivity[]; today: string; dayHref?: (date: string) => string }) {
+export function WeekBars({
+  days,
+  today,
+  dayHref,
+  className,
+}: {
+  days: DayActivity[];
+  today: string;
+  dayHref?: (date: string) => string;
+  className?: string;
+}) {
   const max = Math.max(1, ...days.map((d) => dayEffort(d)));
   return (
-    <ul className="grid h-36 grid-cols-7 gap-1.5" aria-label="Reading over the last 7 days">
+    <ul className={cn("grid h-36 grid-cols-7 gap-1.5", className)} aria-label="Reading over the last 7 days">
       {days.map((d) => {
         const effort = dayEffort(d);
         const isToday = d.date === today;

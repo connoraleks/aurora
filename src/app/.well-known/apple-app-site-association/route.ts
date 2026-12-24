@@ -16,7 +16,7 @@ export function GET() {
             { "/": "/join/*", comment: "Club invites" },
             { "/": "/books/*", comment: "Book pages" },
             { "/": "/people/*", comment: "A reader's page, the address on their library card" },
-            { "/": "/goal", comment: "Your club's reading goal (the App Store event's link)" },
+            { "/": "/goal", comment: "The year's reading goal, your club's or your own (the App Store event's link)" },
             { "/": "/clubs/*/goal", comment: "A club's reading goal" },
             { "/": "/audible", comment: "How to log Audible from a screenshot (opens the steps in the app)" },
           ],

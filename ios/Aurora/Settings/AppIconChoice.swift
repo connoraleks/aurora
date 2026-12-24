@@ -7,13 +7,17 @@ import SwiftUI
 /// and ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES in the Xcode project name the same
 /// icons (src/domain/app-icons.test.ts checks).
 enum AppIconChoice: String, CaseIterable, Identifiable {
-    case shelf, night, paper, aurora, bookplate, bookworm, winter, autumn
+    case shelf, springShelf, summerShelf, autumnShelf, winterShelf, night, paper, aurora, bookplate, bookworm, winter, autumn
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
         case .shelf: "Shelf"
+        case .springShelf: "Spring Shelf"
+        case .summerShelf: "Summer Shelf"
+        case .autumnShelf: "Autumn Shelf"
+        case .winterShelf: "Winter Shelf"
         case .night: "Night"
         case .paper: "Paper"
         case .aurora: "Aurora"
@@ -24,12 +28,15 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Its name in the asset catalog, where names have no spaces ("WinterShelf").
+    private var assetName: String { name.replacingOccurrences(of: " ", with: "") }
+
     /// What iOS calls it: nil for the app's own icon, else the alternate icon set's name.
-    var iconName: String? { self == .shelf ? nil : "AppIcon-\(name)" }
+    var iconName: String? { self == .shelf ? nil : "AppIcon-\(assetName)" }
 
     /// A small picture of it in the asset catalog, for the picker (an icon set can't be
     /// loaded as an image).
-    var previewName: String { "AppIconPreview-\(name)" }
+    var previewName: String { "AppIconPreview-\(assetName)" }
 
     /// The choice iOS reports (`UIApplication.alternateIconName`); the app's own icon for
     /// nil or a name this version doesn't know (such as "AppIcon-Shelf", from before Shelf

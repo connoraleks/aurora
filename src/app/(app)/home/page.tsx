@@ -206,21 +206,33 @@ export default async function HomePage() {
             Stats →
           </Link>
         </CardHeader>
-        <CardBody className="flex flex-col gap-5 pt-4">
+        {/* Beside Continue reading on a wide screen the card is lower, so it doesn't run far past it. */}
+        <CardBody className="flex flex-col gap-5 pt-4 min-[800px]:gap-3 min-[800px]:pt-1">
           <p className="text-sm text-ink-muted">
             {streakText(stats.streaks.current, stats.streaks.atRisk, stats.lastSevenDays)}
           </p>
-          <WeekBars days={stats.lastSevenDays} today={stats.today} />
-          <div className="border-t border-line pt-5">
-            <ReadingGoal year={stats.year.year} pace={stats.yearGoal} upcoming={stats.upcomingGoal} compact />
-            <Link href="/goals" className="tap-target mt-4 inline-block text-sm text-ink-muted hover:text-ink">
-              Your goals →
-            </Link>
+          <WeekBars days={stats.lastSevenDays} today={stats.today} className="min-[800px]:h-26" />
+          <div className="border-t border-line pt-5 min-[800px]:pt-3">
+            <ReadingGoal
+              year={stats.year.year}
+              pace={stats.yearGoal}
+              upcoming={stats.upcomingGoal}
+              compact
+              link={
+                // Under the goal in the narrow column beside the book, where the line has no room for it.
+                <Link
+                  href="/goals"
+                  className="tap-target text-sm whitespace-nowrap text-ink-muted hover:text-ink min-[600px]:max-[799px]:order-last"
+                >
+                  Your goals →
+                </Link>
+              }
+            />
           </div>
           {almost?.next && profile && (
             <Link
               href={`/people/${profile.username}#achievements`}
-              className="-mx-2 flex items-center gap-3 rounded-xl border-t border-line px-2 pt-5 hover:bg-surface-sunken"
+              className="-mx-2 flex items-center gap-3 rounded-xl border-t border-line px-2 pt-5 hover:bg-surface-sunken min-[800px]:pt-3"
             >
               <AchievementStamp glyph={almost.glyph} tone="locked" size={40} />
               <span className="flex min-w-0 flex-1 flex-col gap-1.5">

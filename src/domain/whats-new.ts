@@ -41,7 +41,7 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
-    id: "2026-12-24n",
+    id: "2026-12-24o",
     // Messages and club chats: about when its pull request merges.
     liveAt: "2026-12-25T06:00:00Z",
     items: [
@@ -62,6 +62,20 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         how: "Tap the book beside the message box to say what you're writing about. Friends and members see the message once they've read as far as you had.",
         icon: "book",
         action: { label: "Open Messages", to: "messages" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-24n",
+    // Seasonal Shelf icons: about when their pull request merges.
+    liveAt: "2026-12-24T21:00:00Z",
+    items: [
+      {
+        title: "App icons for every season",
+        how: "The Shelf icon now comes in spring, summer, autumn and winter, snow and all. Pick yours in Settings, under Appearance.",
+        icon: "sparkles",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
       },
     ],
   },
