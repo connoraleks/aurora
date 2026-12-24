@@ -30,6 +30,28 @@ final class ProfileSpaceTests: XCTestCase {
         XCTAssertFalse(s.showsBooks)
     }
 
+    func testNamesWhatYourAppIsWearing() {
+        // Same cases as themeName in src/domain/app-theme.test.ts.
+        XCTAssertEqual(AppLook(theme: "night").name(with: nil), "Night")
+        XCTAssertEqual(AppLook(theme: "system").name(with: PageTheme(backdrop: .library, accent: .amber, font: .serif)), "Match device, Old library")
+        XCTAssertEqual(AppLook(theme: "paper").name(with: PageTheme(backdrop: .library, accent: .sky, font: .serif)), "Paper, Your own")
+        // A value a newer app saved reads as the default instead of nothing.
+        XCTAssertEqual(AppLook(theme: "neon", backdropStyle: "disco").mode.label, "Night")
+        XCTAssertEqual(AppLook(theme: "neon", backdropStyle: "disco").glow.label, "Full")
+    }
+
+    /// Settings saves all its settings at once, so it has to take the look Customize just saved.
+    func testSettingsTakesTheLookPickedOnYourProfile() {
+        var settings = AccountSettings.defaults
+        settings.iconSize = "large"
+        settings.look = AppLook(theme: "paper", backdropStyle: "calm", backdropIntensity: 60)
+        XCTAssertEqual(settings.theme, "paper")
+        XCTAssertEqual(settings.backdropStyle, "calm")
+        XCTAssertEqual(settings.backdropIntensity, 60)
+        XCTAssertEqual(settings.iconSize, "large")
+        XCTAssertEqual(settings.look, AppLook(theme: "paper", backdropStyle: "calm", backdropIntensity: 60))
+    }
+
     func testPicksTheBooksABookCoverBackdropGlowsWith() throws {
         let books = #"[{"id":"00000000-0000-0000-0000-00000000000a","title":"Piranesi","authors":[],"cover_url":null},{"id":"00000000-0000-0000-0000-00000000000b","title":"Dune","authors":[],"cover_url":null}]"#
         let plain = try decode(#"{"theme":{"backdrop":"cover"},"shows_books":true,"top_books":\#(books)}"#)

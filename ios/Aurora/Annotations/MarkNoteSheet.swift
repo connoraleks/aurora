@@ -61,7 +61,7 @@ struct MarkNoteSheet: View {
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
             .readableColumn()
-            .background(Color(.systemGroupedBackground))
+            .themedForm(plain: Color(.systemGroupedBackground))
             .navigationTitle(note?.isEmpty == false ? "Edit note" : "Add a note")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -72,7 +72,7 @@ struct MarkNoteSheet: View {
             }
             .onAppear { focused = true }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: TypedText.changed(text, from: note ?? ""))
         .presentationDetents([.medium, .large])
     }
 

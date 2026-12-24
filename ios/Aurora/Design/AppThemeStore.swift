@@ -2,7 +2,7 @@ import Observation
 import SwiftUI
 
 /// Your theme across the app: the theme on your profile also colors your own Home, Library,
-/// Social and You, unless you switched "Use it across the app" off. Only you see it there.
+/// Social and You, unless you switched "Use these colors across the app" off. Only you see it there.
 ///
 /// Theme.accent, .primary, .aurora and .display read this store, and SwiftUI's observation
 /// redraws every view that read them when it changes, so a save shows everywhere at once.
@@ -19,12 +19,43 @@ final class AppThemeStore {
     private(set) var accentInk: Color?
     private(set) var accentSoft: Color?
     private(set) var accentHover: Color?
-    /// The wash behind every screen, or nil for the app's own glow (Aurora, Book cover).
-    private(set) var washGradient: LinearGradient?
+    /// Your color behind every screen, or nil for the app's own glow (Aurora, Book cover).
+    private(set) var wash: PageWash?
+    /// What your cards are filled with, or nil when they're see-through (Theme > Cards).
+    private(set) var card: Color?
     private(set) var headingDesign: Font.Design = .serif
     /// Your page's theme as last saved on this device, shown across the app or not: your
     /// profile opens in it before the network answers (PersonView).
     private(set) var savedTheme: PageTheme?
+
+    /// The profiles on screen and what each draws with (nil: it shows your app's look).
+    private var pages: [(id: UUID, tones: PageTones?)] = []
+    /// Your app's own.
+    private var tones = PageTones(washed: false, card: nil)
+    private var shownTones: PageTones { pages.last?.tones ?? tones }
+
+    /// True while what's on screen, or its cards, is filled with a theme's color, yours or a
+    /// friend's: text, fields and chips then use the tones that read on it (Theme.Washed).
+    var onWash: Bool { shownTones.washed }
+    /// What cards on screen are filled with, yours or a friend's; nil when they're see-through.
+    var shownCard: Color? { shownTones.card }
+
+    /// Your own theme, whatever page is on screen: it fills the app's page or its cards with a
+    /// color, and that color needs the firmer text tones.
+    var fillsForms: Bool { wash != nil || card != nil }
+    var washesApp: Bool { tones.washed }
+
+    /// True while a profile is on screen, so the tones above may be a friend's.
+    var showsPage: Bool { !pages.isEmpty }
+
+    func showPage(_ id: UUID, tones: PageTones?) {
+        if let i = pages.firstIndex(where: { $0.id == id }) { pages[i].tones = tones } else { pages.append((id, tones)) }
+    }
+
+    func hidePage(_ id: UUID) {
+        guard pages.contains(where: { $0.id == id }) else { return }
+        pages.removeAll { $0.id == id }
+    }
 
     private var userId: UUID?
 
@@ -71,14 +102,21 @@ final class AppThemeStore {
         WidgetThemeSync.store(shown)
         guard shown != theme else { return }
         theme = shown
-        let resolved = shown.flatMap(AppTheme.resolveAccent)
+        let resolved = shown?.resolvedAccent
+        wash = shown?.wash
+        card = shown?.card
+        tones = shown?.tones ?? PageTones(washed: false, card: nil)
+        let washed = tones.washed
         accent = resolved.map(\.color)
         accentInk = resolved == nil ? nil : Theme.dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
-        accentSoft = resolved.map { Theme.dynamic(light: UIColor(hex: $0.paper, alpha: 0.14), dark: UIColor(hex: $0.night, alpha: 0.16)) }
+        accentSoft = resolved.map {
+            // Over a color, Night's soft tint is a deep shade of the accent, so accent text reads on it.
+            Theme.dynamic(light: UIColor(hex: $0.paper, alpha: 0.14),
+                          dark: washed ? UIColor(hex: AppTheme.mix("#000000", $0.night, 0.3), alpha: 0.5) : UIColor(hex: $0.night, alpha: 0.16))
+        }
         accentHover = resolved.map {
             Theme.dynamic(light: UIColor(hex: AppTheme.mix($0.paper, "#000000", 0.15)), dark: UIColor(hex: AppTheme.mix($0.night, "#ffffff", 0.18)))
         }
-        washGradient = shown.flatMap(AppTheme.washStops).map(Self.gradient)
         headingDesign = shown?.font.design ?? .serif
     }
 

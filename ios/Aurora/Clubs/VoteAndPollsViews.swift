@@ -284,9 +284,12 @@ private struct StartRoundSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Round name, e.g. January pick", text: $title)
-                Stepper("\(perMember) \(perMember == 1 ? "nomination" : "nominations") each", value: $perMember, in: 1 ... 10)
-                if let error { Text(error).foregroundStyle(Theme.danger) }
+                Group {
+                    TextField("Round name, e.g. January pick", text: $title)
+                    Stepper("\(perMember) \(perMember == 1 ? "nomination" : "nominations") each", value: $perMember, in: 1 ... 10)
+                    if let error { Text(error).foregroundStyle(Theme.danger) }
+                }
+                .themedRows()
             }
             .scrollContentBackground(.hidden)
             .ambientBackground()
@@ -480,17 +483,20 @@ struct NewPollSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("Question", text: $question, axis: .vertical) }
-                Section("Options") {
-                    ForEach(options.indices, id: \.self) { i in
-                        TextField("Option \(i + 1)", text: $options[i])
+                Group {
+                    Section { TextField("Question", text: $question, axis: .vertical) }
+                    Section("Options") {
+                        ForEach(options.indices, id: \.self) { i in
+                            TextField("Option \(i + 1)", text: $options[i])
+                        }
+                        if options.count < 10 {
+                            Button("Add option") { options.append("") }
+                        }
                     }
-                    if options.count < 10 {
-                        Button("Add option") { options.append("") }
-                    }
+                    Section { Toggle("Allow picking more than one", isOn: $allowMultiple) }
+                    if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
                 }
-                Section { Toggle("Allow picking more than one", isOn: $allowMultiple) }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                .themedRows()
             }
             .scrollContentBackground(.hidden)
             .ambientBackground()
@@ -516,7 +522,7 @@ struct NewPollSheet: View {
                 }
             }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: TypedText.changed(question) || options.contains { TypedText.changed($0) })
     }
 }
 

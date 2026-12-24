@@ -79,7 +79,7 @@ struct PersonView: View {
     /// backdrop and accent, so the page doesn't draw them again (website: people/[username]).
     /// "Book cover" themes keep the app's own glow, so their page still draws its cover glow.
     private var appShowsMyTheme: Bool {
-        page?.isMe == true && preview == nil && AppThemeStore.shared.washGradient != nil
+        page?.isMe == true && preview == nil && AppThemeStore.shared.wash != nil
     }
 
     @ViewBuilder private var screenBody: some View {
@@ -92,8 +92,10 @@ struct PersonView: View {
                         .padding(.bottom, 32)
                         .frame(maxWidth: 900)
                         .frame(maxWidth: .infinity)
+                        // On the You tab, where this is the first screen.
+                        .toTopOnTabTap()
                 } else if loaded {
-                    ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username."))
+                    ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username.").foregroundStyle(Theme.secondaryText))
                         .padding(.top, 60)
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 80)

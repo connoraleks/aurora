@@ -36,11 +36,10 @@ struct YouView: View {
                             Button { showsPassword = true } label: {
                                 Label(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key").foregroundStyle(Theme.ink)
                             }
-                            Button(role: .destructive) { confirmSignOut = true } label: {
-                                Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                            }
+                            DestructiveButton("Sign out", systemImage: "rectangle.portrait.and.arrow.right") { confirmSignOut = true }
                         }
                     }
+                    .themedForm()
                     .navigationTitle("You")
                 }
             }

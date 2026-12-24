@@ -202,6 +202,7 @@ struct AudibleSearchSheet: View {
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
+            .themedForm()
             .navigationTitle("Audiobook chapters")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -312,6 +313,7 @@ struct ChapterListEditor: View {
                 if let message { Section { Text(message).foregroundStyle(Theme.inkMuted) } }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
+            .themedForm()
             .navigationTitle("Chapter lists")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()

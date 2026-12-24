@@ -334,7 +334,7 @@ struct ClubGoalView: View {
                 Text(ClubGoal.rules).font(.footnote).foregroundStyle(Theme.inkFaint)
                     .fixedSize(horizontal: false, vertical: true)
             } else if loaded {
-                ContentUnavailableView("Goal not found", systemImage: "target", description: Text("You may have left this club."))
+                ContentUnavailableView("Goal not found", systemImage: "target", description: Text("You may have left this club.").foregroundStyle(Theme.secondaryText))
                     .padding(.top, 60)
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
@@ -460,7 +460,7 @@ struct ClubGoalEditor: View {
                         HStack {
                             Text(kind == "pages" ? "Pages in \(String(year))" : "Books in \(String(year))")
                             Spacer()
-                            TextField("", value: $target, format: .number.locale(Locale(identifier: "en_US")))
+                            SwiftUI.TextField("", value: $target, format: .number.locale(Locale(identifier: "en_US")))
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .monospacedDigit()
@@ -476,11 +476,12 @@ struct ClubGoalEditor: View {
                 }
                 if current != nil {
                     Section {
-                        Button("Remove the goal", role: .destructive) { save(nil) }
+                        DestructiveButton("Remove the goal") { save(nil) }
                     }
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
+            .themedForm()
             .navigationTitle("\(String(year)) club goal")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()

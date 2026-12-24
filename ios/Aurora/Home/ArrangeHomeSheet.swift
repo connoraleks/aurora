@@ -31,6 +31,7 @@ struct ArrangeHomeSheet: View {
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
             .environment(\.editMode, .constant(.active))
+            .themedForm()
             .navigationTitle("Arrange Home")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()

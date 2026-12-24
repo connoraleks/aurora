@@ -38,6 +38,7 @@ struct FinishDateSheet: View {
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
+            .themedForm()
             .navigationTitle(entry.status == "finished" ? "Finish date" : "Read it before")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()

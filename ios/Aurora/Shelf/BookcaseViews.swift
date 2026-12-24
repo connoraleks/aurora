@@ -1019,6 +1019,7 @@ struct ArrangeShelvesSheet: View {
                 }
             }
             .environment(\.editMode, .constant(.active))
+            .themedForm()
             .navigationTitle("Reorder shelves")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -1075,6 +1076,7 @@ struct ShelfNameSheet: View {
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
+            .themedForm()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -1086,7 +1088,7 @@ struct ShelfNameSheet: View {
                 description = initialDescription
             }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: TypedText.changed(description, from: initialDescription))
         .presentationDetents([.medium])
     }
 

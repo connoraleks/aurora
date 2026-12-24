@@ -95,6 +95,10 @@ struct WordSheet: View {
 struct SavedWordRow: View {
     let word: Annotation
     var showsBook = false
+    @Environment(\.readerLook) private var readerLook
+
+    /// From Stats it sits on your theme's color; in the reader the grays stay.
+    private var themed: Bool { !readerLook && AppThemeStore.shared.fillsForms }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -102,17 +106,17 @@ struct SavedWordRow: View {
                 Text(word.excerpt).font(.headline).foregroundStyle(.primary)
                 Spacer()
                 Text(word.createdAt, format: .dateTime.month(.abbreviated).day())
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(themed ? AnyShapeStyle(Theme.secondaryText) : AnyShapeStyle(.secondary))
             }
             if let context = word.context, !context.isEmpty {
                 sentenceText(context, word: word.excerpt)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(themed ? AnyShapeStyle(Theme.secondaryText) : AnyShapeStyle(.secondary))
                     .lineLimit(3)
             }
             let source = [showsBook ? word.bookTitle : nil, word.chapterTitle].compactMap { $0 }.joined(separator: " · ")
             if !source.isEmpty {
-                Text(source).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+                Text(source).font(.caption).foregroundStyle(themed ? AnyShapeStyle(Theme.inkFaint) : AnyShapeStyle(.tertiary)).lineLimit(1)
             }
         }
         .padding(.vertical, 2)
@@ -137,12 +141,13 @@ struct SavedWordsView: View {
                 ContentUnavailableView(
                     "No saved words yet",
                     systemImage: "character.book.closed",
-                    description: Text("While reading, press and hold a word to look it up and save it.")
+                    description: Text("While reading, press and hold a word to look it up and save it.").foregroundStyle(Theme.secondaryText)
                 )
             } else {
                 List {
                     ForEach(shown) { word in
                         Button { lookingUp = word.excerpt } label: { SavedWordRow(word: word, showsBook: true) }
+                            .listRowBackground(AppThemeStore.shared.fillsForms ? Color.clear : nil)
                     }
                     .onDelete { offsets in
                         let gone = offsets.map { shown[$0] }
@@ -152,8 +157,10 @@ struct SavedWordsView: View {
                 }
                 .listStyle(.plain)
                 .searchable(text: $query, prompt: "Search words")
+                .searchHint("Search words", typed: query)
             }
         }
+        .themedForm()
         .navigationTitle("Saved words")
         .onAppear { words = AnnotationStore.allWords() }
         .sheet(item: Binding(get: { lookingUp.map(LookupTerm.init) }, set: { lookingUp = $0?.term })) { item in

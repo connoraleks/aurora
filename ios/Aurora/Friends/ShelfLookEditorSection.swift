@@ -83,7 +83,7 @@ struct ShelfLookEditorSection: View {
                             if let at {
                                 Text("\(at + 1)")
                                     .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(Theme.bg)
+                                    .foregroundStyle(Theme.baseBg)
                                     .frame(width: 20, height: 20)
                                     .background(Circle().fill(Theme.ink))
                                     .accessibilityHidden(true)

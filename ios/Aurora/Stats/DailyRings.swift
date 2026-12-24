@@ -167,35 +167,39 @@ private struct RingGoalsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if originalUnit != nil {
-                    Picker("Today ring counts", selection: $unit) {
-                        Text("Pages").tag(DailyGoalUnit.pages)
-                        Text("Minutes").tag(DailyGoalUnit.minutes)
+                Group {
+                    if originalUnit != nil {
+                        Picker("Today ring counts", selection: $unit) {
+                            Text("Pages").tag(DailyGoalUnit.pages)
+                            Text("Minutes").tag(DailyGoalUnit.minutes)
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityLabel("Today ring counts")
                     }
-                    .pickerStyle(.segmented)
-                    .accessibilityLabel("Today ring counts")
-                }
-                if unit == .minutes {
-                    Stepper(value: $minutesDraft, in: DailyGoalUnit.minutesRange, step: 5) {
-                        Text("\(minutesDraft) minutes a day")
+                    if unit == .minutes {
+                        Stepper(value: $minutesDraft, in: DailyGoalUnit.minutesRange, step: 5) {
+                            Text("\(minutesDraft) minutes a day")
+                        }
+                        Text("Counts the time you log with the reading timer or by hand, and audiobook listening.").font(.footnote).foregroundStyle(Theme.secondaryText)
+                    } else {
+                        Stepper(value: $draft, in: 1...500, step: 5) {
+                            Text("\(draft) pages a day")
+                        }
+                        Text("Listening counts as the pages you heard: half of a 400-page audiobook is 200 pages.").font(.footnote).foregroundStyle(Theme.secondaryText)
                     }
-                    Text("Counts the time you log with the reading timer or by hand, and audiobook listening.").font(.footnote).foregroundStyle(.secondary)
-                } else {
-                    Stepper(value: $draft, in: 1...500, step: 5) {
-                        Text("\(draft) pages a day")
+                    if weekDaysGoal != nil {
+                        Stepper(value: $weekDraft, in: WeekDaysGoal.range) {
+                            Text("\(weekDraft) reading \(weekDraft == 1 ? "day" : "days") a week")
+                        }
+                        Text("The week ring closes when you read on that many days.").font(.footnote).foregroundStyle(Theme.secondaryText)
                     }
-                    Text("Listening counts as the pages you heard: half of a 400-page audiobook is 200 pages.").font(.footnote).foregroundStyle(.secondary)
-                }
-                if weekDaysGoal != nil {
-                    Stepper(value: $weekDraft, in: WeekDaysGoal.range) {
-                        Text("\(weekDraft) reading \(weekDraft == 1 ? "day" : "days") a week")
+                    if saveFailed {
+                        Text("Couldn't save that. Check your connection and try again.").font(.footnote).foregroundStyle(Theme.danger)
                     }
-                    Text("The week ring closes when you read on that many days.").font(.footnote).foregroundStyle(.secondary)
                 }
-                if saveFailed {
-                    Text("Couldn't save that. Check your connection and try again.").font(.footnote).foregroundStyle(Theme.danger)
-                }
+                .themedRows()
             }
+            .themedForm()
             .navigationTitle(weekDaysGoal == nil ? "Daily goal" : "Ring goals")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()

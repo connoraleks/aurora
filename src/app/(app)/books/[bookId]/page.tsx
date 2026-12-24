@@ -107,7 +107,8 @@ async function FriendsCard({ bookId, viewerId, filterProfanity }: { bookId: stri
  */
 export default async function BookPage({ params, searchParams }: PageProps<"/books/[bookId]">) {
   const { bookId } = await params;
-  const { was, rate } = await searchParams;
+  // `timer=start`: the app icon's "Start timer" shortcut (shortcutTarget).
+  const { was, rate, timer: startTimer } = await searchParams;
   const [page, timeZone, me, settings, chapterData, collections, myTags, finishMoment, timer, isPrivate] = await Promise.all([
     getBookPage(bookId),
     getViewerTimeZone(),
@@ -261,6 +262,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               audioSeconds={audioSeconds}
               reviewOpen={rate != null}
               timer={timingThis ? "this" : timer ? "other" : "none"}
+              // The app icon's "Start timer" shortcut; a timer already running is left alone.
+              startsTimer={startTimer === "start" && !timer}
               isPrivate={isPrivate}
             >
               <ProgressLogger
@@ -558,11 +561,14 @@ function StateCard({
   audioSeconds,
   reviewOpen,
   timer,
+  startsTimer,
   isPrivate,
   children,
 }: {
   /** Whether the reading timer is timing this book, another one, or nothing. */
   timer: "this" | "other" | "none";
+  /** Start the timer as the page opens (the app icon's shortcut). */
+  startsTimer: boolean;
   shelf: ShelfEntry;
   book: BookRow;
   comic: BookComic | null;
@@ -685,7 +691,7 @@ function StateCard({
         actions={
           status === "reading" ? (
             <>
-              {timer !== "this" && comic?.kind !== "issue" && <StartTimerButton shelfId={shelf.id} replacing={timer === "other"} />}
+              {timer !== "this" && comic?.kind !== "issue" && <StartTimerButton shelfId={shelf.id} replacing={timer === "other"} auto={startsTimer} />}
               <form action={updateShelfAction}>
                 {ids}
                 <input type="hidden" name="status" value="finished" />

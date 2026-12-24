@@ -465,11 +465,13 @@ struct AudiobookChaptersSheet: View {
                         .accessibilityLabel("\(chapter.title), \(LogProgressSheet.hmWords(Int(range.upperBound - range.lowerBound)))")
                         .accessibilityAddTraits(isCurrent ? .isSelected : [])
                     }
+                    .themedRows()
                 }
                 .onAppear {
                     if let index = player.chapterIndex { proxy.scrollTo(index, anchor: .center) }
                 }
             }
+            .themedForm()
             .navigationTitle("Chapters")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(placement: .confirmationAction)
@@ -533,7 +535,7 @@ struct MiniPlayerBar: View {
         .padding(.leading, 10)
         .padding(.trailing, 4)
         .padding(.vertical, 8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .floatingBar(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(alignment: .bottom) {
             MiniPlayerProgress()
                 .padding(.horizontal, 16)

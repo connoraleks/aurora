@@ -15,7 +15,9 @@ import { loadFinishMoment } from "@/lib/finish-moment";
 import { getNotifySettings } from "@/lib/notifications";
 import { loadYearGoal } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { getMyAppTheme } from "@/lib/profile-space";
 import { usageStatsAppId } from "@/lib/usage-stats";
+import { themeName } from "@/domain/app-theme";
 import { DeleteAccount } from "./delete-account";
 import { FeedbackForm, UsageStatsSetting } from "./feedback";
 import { AppearanceSettings, LeagueSetting, PrivacySettings, ReadingSettings } from "./preferences";
@@ -38,7 +40,7 @@ const SECTIONS = [
 ] as const;
 
 export default async function SettingsPage() {
-  const [profile, settings, viewer, notify, operator, openReports, leagueJoined] = await Promise.all([
+  const [profile, settings, viewer, notify, operator, openReports, leagueJoined, appTheme] = await Promise.all([
     getMyProfile(),
     getMySettings(),
     getViewer(),
@@ -46,6 +48,7 @@ export default async function SettingsPage() {
     isOperator(),
     countOperatorOpenReports(),
     getLeagueJoined(),
+    getMyAppTheme(),
   ]);
   if (!profile || !viewer) return null;
 
@@ -84,7 +87,7 @@ export default async function SettingsPage() {
           <CardTitle>Appearance</CardTitle>
         </CardHeader>
         <CardBody>
-          <AppearanceSettings initial={settings} finishMoment={finishMoment} />
+          <AppearanceSettings initial={settings} theme={themeName(settings.theme, appTheme)} finishMoment={finishMoment} />
         </CardBody>
       </Card>
 

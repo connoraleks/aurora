@@ -1,0 +1,66 @@
+#if DEBUG
+import ReaderKit
+import SwiftUI
+
+/// Debug-only: `-showcaseSheet <name>` opens one of the app's sheets over the showcase screen, and
+/// `-showcaseTimer` starts the reading timer, so their colors can be looked at without tapping.
+enum ShowcaseSheets {
+    static let name: String? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-showcaseSheet"), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }()
+
+    static let startsTimer = ProcessInfo.processInfo.arguments.contains("-showcaseTimer")
+
+    /// Two saved words to list, once.
+    @MainActor
+    private static func saveWords() {
+        let store = AnnotationStore.open(bookKey: "showcase-words")
+        guard store.words.isEmpty else { return }
+        let words = [("paraffin", "At the top the lamp room smelled of brass polish and paraffin."), ("rounded", "Wren held her breath until it rounded the point.")]
+        for (i, word) in words.enumerated() {
+            store.add(Annotation(
+                id: UUID(), kind: .word, position: Position(index: 0, offset: i * 100), length: word.0.count, colour: nil,
+                excerpt: word.0, note: nil, chapterTitle: "The Light at Gull Point", createdAt: Date(), updatedAt: Date(),
+                context: word.1, bookTitle: ShowcaseFixtures.lanternTitle
+            ))
+        }
+    }
+
+    @MainActor @ViewBuilder
+    static func sheet(_ name: String, api: AuroraAPI) -> some View {
+        let entry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern)!
+        let title = entry.book.title
+        switch name {
+        case "finish": FinishDateSheet(api: api, entry: entry) {}
+        case "already": AlreadyReadSheet(api: api, bookId: entry.bookId, title: title) {}
+        case "review": ReviewSheet(api: api, entry: entry) {}
+        case "details":
+            BookDetailsSheet(api: api, entry: entry, comic: nil, canSetComicKind: true, deviceCover: nil) { EmptyView() } onSaved: { _ in }
+        case "quote": QuoteEditorSheet(api: api, draft: .new(bookId: entry.bookId, title: title, startPercent: 42, totalPages: 320))
+        case "note": MarkNoteSheet(excerpt: "The light went out at the stroke of nine.", colour: .yellow, note: nil) { _ in }
+        case "shelf": ShelfNameSheet(title: "New shelf", showsDescription: true, existing: []) { _, _ in }
+        case "arrange": ArrangeHomeSheet(api: api, current: .usual) { _ in }
+        case "clubgoal": ClubGoalEditor(api: api, clubId: UUID(), year: 2026, members: 5, current: nil) {}
+        case "taste": TastePickerView(api: api, initial: ReaderTaste()) { _ in }
+        case "audible": AudibleSearchSheet(api: api, bookId: entry.bookId, initialQuery: title) {}
+        case "chapters": ChapterListEditor(api: api, bookId: entry.bookId, lists: Chapters.Lists(), totalPages: 320) {}
+        case "wrap": MonthWrapSheet(api: api)
+        case "goal": GoalEditor(api: api, year: 2026, current: nil) {}
+        case "delete": DeleteAccountSheet(api: api, username: "wren")
+        case "picker": LibraryBookPicker(books: LayoutHarness.shelfBooks, exclude: [], title: "Pick a book") { _ in }
+        case "report": ReportSheet(api: api, subject: .user, subjectId: UUID(), title: "Report Ana")
+        case "log": LogProgressSheet(api: api, entry: entry, via: .other) {}
+        case "search": BookSearchSheet(api: api, purpose: .shelf) {}
+        case "poll": NewPollSheet(api: api, clubId: UUID()) {}
+        case "password": SetPasswordView()
+        case "friends": FindFriendsSheet(api: api)
+        case "words":
+            let _ = saveWords()
+            NavigationStack { SavedWordsView() }
+        default: Text("No sheet named \(name)")
+        }
+    }
+}
+#endif

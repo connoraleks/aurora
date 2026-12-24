@@ -57,6 +57,7 @@ struct SettingsView: View {
     @State private var isExportingGoodreads = false
     @State private var showsDelete = false
     @State private var showsPassword = false
+    @State private var customizingTheme = false
     @State private var importingBooks = false
     @State private var confirmSignOut = false
     /// Open reports, when this account runs Book Worms; nil for everyone else.
@@ -76,18 +77,21 @@ struct SettingsView: View {
         NavigationStack {
           ScrollViewReader { proxy in
             Form {
-                if let loadError {
-                    Section { Text(loadError).foregroundStyle(Theme.danger) }
+                Group {
+                    if let loadError {
+                        Section { Text(loadError).foregroundStyle(Theme.danger) }
+                    }
+                    if profile != nil { profileSection }
+                    appearanceSection
+                    FinishMomentSection(api: api)
+                    readingSection
+                    NotificationSettingsSection(api: api)
+                    privacySection.id(Self.privacyAnchor)
+                    accountSection
+                    helpSection
+                    aboutSection
                 }
-                if profile != nil { profileSection }
-                appearanceSection
-                FinishMomentSection(api: api)
-                readingSection
-                NotificationSettingsSection(api: api)
-                privacySection.id(Self.privacyAnchor)
-                accountSection
-                helpSection
-                aboutSection
+                .themedRows()
             }
             .scrollContentBackground(.hidden)
             .ambientBackground()
@@ -127,6 +131,12 @@ struct SettingsView: View {
                 }
             }
             .sheet(isPresented: $showsPassword) { SetPasswordView() }
+            .sheet(isPresented: $customizingTheme) {
+                CustomizePageSheet(api: api, onSaved: { saved in
+                    // Keep this sheet's copy in step, or its next save would put the old look back.
+                    if let look = saved.look { settings.look = look }
+                }, startStep: .theme)
+            }
             .sheet(isPresented: $importingBooks) {
                 ImportBooksView(api: api) { await shelf.refresh() }
             }
@@ -159,7 +169,7 @@ struct SettingsView: View {
                     }
                     .disabled(isUploadingPhoto)
                     if profile?.avatarUrl != nil {
-                        Button("Remove photo", role: .destructive) { removePhoto() }
+                        DestructiveButton("Remove photo") { removePhoto() }
                             .disabled(isUploadingPhoto)
                     }
                 }
@@ -196,35 +206,22 @@ struct SettingsView: View {
 
     private var appearanceSection: some View {
         Section {
-            Picker("Theme", selection: setting(\.theme)) {
-                Text("Night").tag("night")
-                Text("Paper").tag("paper")
-                Text("Match device").tag("system")
-            }
-            Picker("Background", selection: setting(\.backdropStyle)) {
-                Text("Cover glow").tag("cover")
-                Text("Calm").tag("calm")
-                Text("Plain").tag("plain")
-            }
-            // Same words as the website (LABELS.backdrop_style_hint in src/domain/settings.ts).
-            Text(Self.backdropHint(settings.backdropStyle))
-                .font(.footnote)
-                .foregroundStyle(Theme.inkMuted)
-            if settings.backdropStyle != "plain" {
-                VStack(alignment: .leading) {
-                    LabeledContent("Glow strength", value: "\(settings.backdropIntensity)%")
-                    Slider(
-                        value: Binding(
-                            get: { Double(settings.backdropIntensity) },
-                            set: { settings.backdropIntensity = Int($0); AppearancePrefs.store(settings) }
-                        ),
-                        in: 0 ... 150,
-                        step: 10
-                    ) { editing in
-                        if !editing { scheduleSave() }
+            // Night or Paper, the cover glow and your colors are all picked on your page
+            // (Customize your page > Theme). This opens that step alone and comes back here.
+            Button { customizingTheme = true } label: {
+                HStack(spacing: 8) {
+                    LabeledContent("Theme and colors") {
+                        Text(settings.look.name(with: AppThemeStore.shared.theme)).foregroundStyle(Theme.inkMuted)
                     }
+                    // A long value goes under the title; the arrow still belongs at the edge.
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.inkFaint)
+                        .accessibilityHidden(true)
                 }
             }
+            .foregroundStyle(Theme.ink)
             Picker("Icon size", selection: setting(\.iconSize)) {
                 ForEach(IconSize.allCases) { Text($0.label).tag($0.rawValue) }
             }
@@ -233,15 +230,7 @@ struct SettingsView: View {
         } header: {
             Text("Appearance")
         } footer: {
-            Text("Saved to your account, so the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo. The app icon is for this device only.")
-        }
-    }
-
-    static func backdropHint(_ style: String) -> String {
-        switch style {
-        case "calm": "Only the soft wash of your current book's cover at the top. Nothing along the bottom, nothing moving."
-        case "plain": "A flat background."
-        default: "Your current book's cover glows behind the page, with your other books glowing along the bottom."
+            Text("Night or Paper, your colors and the glow are all picked on your profile, and the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo. The app icon is for this device only.")
         }
     }
 
@@ -401,7 +390,7 @@ struct SettingsView: View {
                     .confirmationDialog("Sign out of Book Worms?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                         Button("Sign out", role: .destructive) { Task { await auth.signOut() } }
                     }
-                Button("Delete account…", role: .destructive) { showsDelete = true }
+                DestructiveButton("Delete account…") { showsDelete = true }
             }
         }
     }
@@ -463,13 +452,16 @@ struct SettingsView: View {
             Link("Privacy Policy", destination: AppConfig.webURL.appending(path: "privacy"))
             NavigationLink("Book data credits") {
                 List {
-                    Section {
-                        ForEach(AppConfig.dataCredits, id: \.name) { credit in
-                            Link(credit.name, destination: credit.url)
+                    Group {
+                        Section {
+                            ForEach(AppConfig.dataCredits, id: \.name) { credit in
+                                Link(credit.name, destination: credit.url)
+                            }
+                        } footer: {
+                            Text("Book Worms doesn't have its own catalog. Book details, covers, comic issues and audiobook chapter times come from these services. Covers and descriptions belong to their publishers and authors. Lists of the issues a collected edition reprints come from the Grand Comics Database under CC BY-SA 4.0.")
                         }
-                    } footer: {
-                        Text("Book Worms doesn't have its own catalog. Book details, covers, comic issues and audiobook chapter times come from these services. Covers and descriptions belong to their publishers and authors. Lists of the issues a collected edition reprints come from the Grand Comics Database under CC BY-SA 4.0.")
                     }
+                    .themedRows()
                 }
                 .scrollContentBackground(.hidden)
                 .background(AmbientBackground())
@@ -609,7 +601,7 @@ struct SettingsView: View {
                 AppearancePrefs.store(loadedSettings)
             } else {
                 // Never saved: start from what this phone shows today.
-                settings.theme = UserDefaults.standard.string(forKey: AppearancePrefs.themeKey) ?? "system"
+                settings.look = AppearancePrefs.deviceLook
                 settings.iconSize = UserDefaults.standard.string(forKey: IconSize.storageKey) ?? IconSize.standard.rawValue
             }
             goal = loadedGoal
@@ -832,29 +824,32 @@ struct GenrePicker: View {
     var body: some View {
         let custom = genres.filter { g in !Self.suggested.contains { $0.caseInsensitiveCompare(g) == .orderedSame } }
         Form {
-            Section {
-                ForEach(Self.suggested + custom, id: \.self) { g in
-                    Button {
-                        toggle(g)
-                    } label: {
-                        HStack {
-                            Text(g).foregroundStyle(Theme.ink)
-                            Spacer()
-                            if has(g) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+            Group {
+                Section {
+                    ForEach(Self.suggested + custom, id: \.self) { g in
+                        Button {
+                            toggle(g)
+                        } label: {
+                            HStack {
+                                Text(g).foregroundStyle(Theme.ink)
+                                Spacer()
+                                if has(g) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+                            }
                         }
                     }
+                } footer: {
+                    Text("Pick up to 12. They show on your profile.")
                 }
-            } footer: {
-                Text("Pick up to 12. They show on your profile.")
-            }
-            Section("Add your own") {
-                HStack {
-                    TextField("Cozy fantasy, manga…", text: $draft)
-                        .onSubmit(addDraft)
-                    Button("Add", action: addDraft)
-                        .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || genres.count >= 12)
+                Section("Add your own") {
+                    HStack {
+                        TextField("Cozy fantasy, manga…", text: $draft)
+                            .onSubmit(addDraft)
+                        Button("Add", action: addDraft)
+                            .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || genres.count >= 12)
+                    }
                 }
             }
+            .themedRows()
         }
         .scrollContentBackground(.hidden)
         .ambientBackground()
@@ -904,10 +899,11 @@ struct DeleteAccountSheet: View {
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
                 Section {
-                    Button(isDeleting ? "Deleting…" : "Delete my account", role: .destructive) { delete() }
+                    DestructiveButton(isDeleting ? "Deleting…" : "Delete my account") { delete() }
                         .disabled(!confirmed || isDeleting)
                 }
             }
+            .themedForm()
             .navigationTitle("Delete account")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()

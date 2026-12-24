@@ -18,12 +18,20 @@ function subscribe(fn: () => void) {
 }
 const read = (): Theme => (document.documentElement.dataset.theme as Theme) ?? "night";
 
-export function setTheme(theme: Theme) {
+/** What this page is wearing now. */
+export const currentTheme = read;
+
+/** Shows a theme without remembering it: Customize your page tries it on before you save. */
+export function previewTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
+  listeners.forEach((fn) => fn());
+}
+
+export function setTheme(theme: Theme) {
+  previewTheme(theme);
   try {
     localStorage.setItem(KEY, theme);
   } catch {}
-  listeners.forEach((fn) => fn());
 }
 
 /** Night / Paper / Match device. `onChange` lets signed-in pages save the choice to the account. */

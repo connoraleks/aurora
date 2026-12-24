@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { ACCENTS, BACKDROPS, HEADING_FONTS, STATUS_MAX, THEME_NOTE_MAX, TOP_BOOKS_MAX, cleanLine } from "@/domain/profile-space";
+import { ACCENTS, BACKDROPS, CARD_STYLES, HEADING_FONTS, STATUS_MAX, THEME_NOTE_MAX, TOP_BOOKS_MAX, cleanLine } from "@/domain/profile-space";
 import { FAVORITES_MAX, PANELS, PROMPTS, PROMPTS_MAX, cleanNames, panelsToStore, parsePrompts, resolvePanels } from "@/domain/profile-showcase";
 import { BOOKPLATE_FRAMES, BOOKPLATE_INKS, BOOKPLATE_MOTIFS, bookplateProblem, bookplateToStore, type Bookplate } from "@/domain/bookplate";
 import { MAX_GENRES, parseGenres } from "@/domain/settings";
+import { appLookSchema } from "@/domain/settings-schema";
 import { KEEPSAKES, SHELF_STYLES, shelfLookToStore } from "@/domain/shelf-look";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
@@ -28,7 +29,11 @@ const pageSchema = z.object({
   font: z.enum(HEADING_FONTS),
   accentColor: hex,
   backdropColor: hex,
+  /** Your cards; left out before that migration is live. */
+  cards: z.object({ style: z.enum(CARD_STYLES), color: hex }).optional(),
   appWide: z.boolean(),
+  /** Night or Paper and the cover glow (your account's settings); left out when they didn't change. */
+  look: appLookSchema.optional(),
   themeBookId: z.union([z.literal(""), z.uuid()]),
   themeNote: z.string().max(1000),
   topBooks: z.array(z.uuid()).max(TOP_BOOKS_MAX, `Pick up to ${TOP_BOOKS_MAX} books.`),
@@ -70,14 +75,14 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
   const parsed = pageSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Couldn't save your page." };
   const p = parsed.data;
-  if ((p.accent === "custom" && !p.accentColor) || (p.backdrop === "custom" && !p.backdropColor)) return { error: "Pick a color." };
+  if ((p.accent === "custom" && !p.accentColor) || (p.backdrop === "custom" && !p.backdropColor) || (p.cards?.style === "custom" && !p.cards.color)) return { error: "Pick a color." };
   const bookplate = p.bookplate as Bookplate | null | undefined;
   const problem = bookplateProblem(bookplate ?? null);
   if (problem) return { error: problem };
   const status = cleanLine(p.status, STATUS_MAX);
   const supabase = await createClient();
   // Keepsakes come with stamps: only ones you've earned can be set out.
-  let look: { bookcase_shelf: string; bookcase_keepsakes: string[] } | null = null;
+  let shelfLook: { bookcase_shelf: string; bookcase_keepsakes: string[] } | null = null;
   if (p.shelfLook) {
     const stamps = p.shelfLook.keepsakes.length
       ? await supabase.from("user_achievements").select("key").eq("user_id", viewer.id)
@@ -85,7 +90,7 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
     if (stamps.error) return { error: "Couldn't save your page. Try again." };
     const parsedLook = shelfLookToStore(p.shelfLook, ((stamps.data ?? []) as { key: string }[]).map((r) => r.key));
     if ("error" in parsedLook) return { error: parsedLook.error };
-    look = parsedLook;
+    shelfLook = parsedLook;
   }
   const panels = p.showcase ? panelsToStore(resolvePanels(p.showcase.panelOrder, p.showcase.panelsHidden)) : null;
   const showcase = p.showcase && panels
@@ -104,7 +109,9 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
     ...(p.showcase ? { favorite_genres: parseGenres(p.showcase.favoriteGenres) } : {}),
     ...(bookplate !== undefined ? { bookplate: bookplateToStore(bookplate) } : {}),
   };
-  const [page, top, mine, shelf] = await Promise.all([
+  // One write: both live on your settings row.
+  const settings = { ...shelfLook, ...p.look };
+  const [page, top, mine, saved] = await Promise.all([
     supabase.from("profile_pages").upsert(
       {
         user_id: viewer.id,
@@ -116,6 +123,7 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
         heading_font: p.font,
         accent_color: p.accent === "custom" ? p.accentColor : null,
         backdrop_color: p.backdrop === "custom" ? p.backdropColor : null,
+        ...(p.cards ? { card_style: p.cards.style, card_color: p.cards.style === "custom" ? p.cards.color : null } : {}),
         app_wide: p.appWide,
         theme_book_id: p.themeBookId || null,
         theme_note: p.themeBookId ? cleanLine(p.themeNote, THEME_NOTE_MAX) || null : null,
@@ -124,9 +132,9 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
     ),
     supabase.rpc("set_top_books", { p_books: p.topBooks }),
     Object.keys(profile).length ? supabase.from("profiles").update(profile).eq("id", viewer.id) : null,
-    look ? supabase.from("user_settings").upsert({ user_id: viewer.id, ...look }, { onConflict: "user_id" }) : null,
+    Object.keys(settings).length ? supabase.from("user_settings").upsert({ user_id: viewer.id, ...settings }, { onConflict: "user_id" }) : null,
   ]);
-  if (page.error || top.error || mine?.error || shelf?.error) return { error: "Couldn't save your page. Try again." };
+  if (page.error || top.error || mine?.error || saved?.error) return { error: "Couldn't save your page. Try again." };
   // Your theme can color every screen of your app, so refresh them all.
   revalidatePath("/", "layout");
   return { saved: Date.now() };

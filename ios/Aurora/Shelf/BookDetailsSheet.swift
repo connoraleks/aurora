@@ -38,6 +38,7 @@ struct BookDetailsSheet<CoverPicker: View>: View {
                 if canSetComicKind { kindSection }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
+            .themedForm()
             .navigationTitle("Edit details")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()

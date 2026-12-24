@@ -10,31 +10,34 @@ import SwiftUI
 struct AudibleAutoLogView: View {
     var body: some View {
         Form {
-            Section {
-                Text("Save your place in an Audible audiobook by sharing a screenshot of its player to Book Worms. The screenshot is read on your \(DeviceName.model), and only your place is saved.")
-                    .foregroundStyle(Theme.inkMuted)
-            }
+            Group {
+                Section {
+                    Text("Save your place in an Audible audiobook by sharing a screenshot of its player to Book Worms. The screenshot is read on your \(DeviceName.model), and only your place is saved.")
+                        .foregroundStyle(Theme.inkMuted)
+                }
 
-            Section {
-                step(1, "In Audible, open the player: the screen with the chapter and time left.")
-                step(2, "Take a screenshot. If Audible opens its own Share sheet, close it.")
-                step(3, "Tap the screenshot's preview in the corner, then tap Share.")
-                step(4, "Pick Book Worms. If it's not in the row of apps, swipe to the end and tap More.")
-                step(5, "Book Worms shows the chapter and percent it saved. Then tap Done and Delete Screenshot, so it doesn't stay in Photos.")
-            } header: {
-                Text("How")
-            } footer: {
-                Text("A screenshot you already took works too: share it from Photos.")
-            }
+                Section {
+                    step(1, "In Audible, open the player: the screen with the chapter and time left.")
+                    step(2, "Take a screenshot. If Audible opens its own Share sheet, close it.")
+                    step(3, "Tap the screenshot's preview in the corner, then tap Share.")
+                    step(4, "Pick Book Worms. If it's not in the row of apps, swipe to the end and tap More.")
+                    step(5, "Book Worms shows the chapter and percent it saved. Then tap Done and Delete Screenshot, so it doesn't stay in Photos.")
+                } header: {
+                    Text("How")
+                } footer: {
+                    Text("A screenshot you already took works too: share it from Photos.")
+                }
 
-            troubleshooting
+                troubleshooting
 
-            Section {
-                ShareLink(item: AppConfig.webURL.appending(path: AudibleGuide.path),
-                          message: Text("Log Audible listening in Book Worms from a screenshot")) {
-                    Label("Send these steps to a friend", systemImage: "square.and.arrow.up")
+                Section {
+                    ShareLink(item: AppConfig.webURL.appending(path: AudibleGuide.path),
+                              message: Text("Log Audible listening in Book Worms from a screenshot")) {
+                        Label("Send these steps to a friend", systemImage: "square.and.arrow.up")
+                    }
                 }
             }
+            .themedRows()
         }
         .scrollContentBackground(.hidden)
         .ambientBackground()

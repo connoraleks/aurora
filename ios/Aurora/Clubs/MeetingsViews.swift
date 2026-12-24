@@ -184,7 +184,7 @@ struct MeetingDetailView: View {
                     .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
             } else if loaded {
-                ContentUnavailableView("Meeting not found", systemImage: "calendar", description: Text("It may have been canceled."))
+                ContentUnavailableView("Meeting not found", systemImage: "calendar", description: Text("It may have been canceled.").foregroundStyle(Theme.secondaryText))
                     .padding(.top, 60)
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
@@ -373,38 +373,41 @@ struct MeetingFormSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Title", text: $title)
-                    DatePicker("Starts", selection: $start)
-                    Picker("Length", selection: $minutes) {
-                        Text("30 min").tag(30)
-                        Text("1 hour").tag(60)
-                        Text("1½ hours").tag(90)
-                        Text("2 hours").tag(120)
-                        Text("3 hours").tag(180)
-                    }
-                }
-                Section {
-                    TextField("Where (optional)", text: $location)
-                    TextField("Video link, https://… (optional)", text: $videoUrl)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                }
-                if !books.isEmpty {
+                Group {
                     Section {
-                        Picker("Book", selection: $clubBookId) {
-                            Text("None").tag(UUID?.none)
-                            ForEach(books) { b in Text(b.book.title).tag(UUID?.some(b.id)) }
+                        TextField("Title", text: $title)
+                        DatePicker("Starts", selection: $start)
+                        Picker("Length", selection: $minutes) {
+                            Text("30 min").tag(30)
+                            Text("1 hour").tag(60)
+                            Text("1½ hours").tag(90)
+                            Text("2 hours").tag(120)
+                            Text("3 hours").tag(180)
                         }
                     }
+                    Section {
+                        TextField("Where (optional)", text: $location)
+                        TextField("Video link, https://… (optional)", text: $videoUrl)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                    if !books.isEmpty {
+                        Section {
+                            Picker("Book", selection: $clubBookId) {
+                                Text("None").tag(UUID?.none)
+                                ForEach(books) { b in Text(b.book.title).tag(UUID?.some(b.id)) }
+                            }
+                        }
+                    }
+                    Section("Notes") {
+                        TextField("Chapters to cover, what to bring…", text: $notes, axis: .vertical).lineLimit(3 ... 8)
+                    }
+                    if let error {
+                        Section { Text(error).foregroundStyle(Theme.danger) }
+                    }
                 }
-                Section("Notes") {
-                    TextField("Chapters to cover, what to bring…", text: $notes, axis: .vertical).lineLimit(3 ... 8)
-                }
-                if let error {
-                    Section { Text(error).foregroundStyle(Theme.danger) }
-                }
+                .themedRows()
             }
             .scrollContentBackground(.hidden)
             .ambientBackground()
@@ -418,7 +421,14 @@ struct MeetingFormSheet: View {
                 }
             }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: hasTyped)
+    }
+
+    /// Words typed here that closing would lose (the date and length are quick to set again).
+    private var hasTyped: Bool {
+        TypedText.changed(title, from: meeting?.title ?? "Book club")
+            || TypedText.changed(location, from: meeting?.location ?? "")
+            || TypedText.changed(notes, from: meeting?.notes ?? "")
     }
 
     private func save() {

@@ -116,6 +116,7 @@ struct ProfileBookcaseSheet: View {
                     Text("Pinned first")
                 }
             }
+            .themedForm()
             .navigationTitle("How others see your bookcase")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(placement: .confirmationAction)

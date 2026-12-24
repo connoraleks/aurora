@@ -41,7 +41,7 @@ struct AuroraApp: App {
             .dismissesKeyboardOnTapOutside()
             // iPhone Duo part-way open: book or laptop posture, for screens that use the crease.
             .tracksFoldPosture()
-            // Settings → Appearance (Night / Paper / Match device), synced with the website.
+            // Customize your page > Theme (Night / Paper / Match device), synced with the website.
             .preferredColorScheme(AppearancePrefs.colorScheme(for: theme))
             // Open sheets follow too (see applyToWindows).
             .onChange(of: theme, initial: true) { _, new in AppearancePrefs.applyToWindows(theme: new) }
