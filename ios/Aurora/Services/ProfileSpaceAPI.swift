@@ -196,6 +196,7 @@ extension AuroraAPI {
             settings.shelfLook = found.look
             settings.keepsakesEarned = found.earned
             settings.shelfLookReady = true
+            settings.shelfBackReady = found.backReady
         }
         // When it can't be read the editor leaves these out, so a save never resets them.
         do { settings.look = try await account?.look ?? AppearancePrefs.deviceLook } catch { settings.look = nil }
@@ -203,11 +204,21 @@ extension AuroraAPI {
         return settings
     }
 
-    /// Your shelf style and the keepsakes set out, with the keepsakes your stamps have earned.
-    /// Throws before the shelf look migration is live.
-    func myShelfLookSettings(userId: UUID) async throws -> (look: ShelfLook, earned: [Keepsake]) {
+    /// Your shelf style, its back and the keepsakes set out, with the keepsakes your stamps have
+    /// earned. Throws before the shelf look migration is live; `backReady` is false before the
+    /// shelf back one is.
+    func myShelfLookSettings(userId: UUID) async throws -> (look: ShelfLook, earned: [Keepsake], backReady: Bool) {
         struct Stamp: Decodable { let key: String }
-        async let rows: [ShelfLook] = client
+        struct Row: Decodable {
+            let look: ShelfLook
+            let hasBack: Bool
+            private enum Key: String, CodingKey { case back = "bookcase_back" }
+            init(from decoder: Decoder) throws {
+                look = try ShelfLook(from: decoder)
+                hasBack = (try? decoder.container(keyedBy: Key.self))?.contains(.back) ?? false
+            }
+        }
+        async let rows: [Row] = client
             .from("user_settings")
             // Every column: the keepsakes' spots too once that migration is live, without
             // failing before it is.
@@ -218,22 +229,34 @@ extension AuroraAPI {
             .value
         async let stamps: [Stamp] = client.from("user_achievements").select("key").eq("user_id", value: userId.uuidString).execute().value
         let earned = ShelfLook.earned(stamps: ((try? await stamps) ?? []).map(\.key))
-        var look = try await rows.first ?? ShelfLook()
+        let row = try await rows.first
+        var look = row?.look ?? ShelfLook()
         // A keepsake only stands while its stamp is held.
         look.keepsakes = look.keepsakes.filter { earned.contains($0) }
-        return (look, earned)
+        var backReady = row?.hasBack ?? false
+        if row == nil {
+            // No settings saved yet, so no row to look at: ask for the column itself.
+            backReady = (try? await client.from("user_settings").select("bookcase_back").limit(1).execute()) != nil
+        }
+        return (look, earned, backReady)
     }
 
     /// Saves your shelf style and keepsakes. Keepsakes must be earned (the profile leaves out
     /// any that aren't, whatever is stored).
-    func saveShelfLook(_ look: ShelfLook, earned: [Keepsake]) async throws {
+    /// The back is written only once its migration is live (`backReady`).
+    func saveShelfLook(_ look: ShelfLook, earned: [Keepsake], backReady: Bool) async throws {
         if let problem = look.problem(earned: earned) { throw SocialError.message(problem) }
         struct Row: Encodable {
             let user_id: UUID
             let bookcase_shelf: String
+            /// Left out of the row when nil.
+            let bookcase_back: String?
             let bookcase_keepsakes: [String]
         }
-        let row = Row(user_id: try await currentUserId(), bookcase_shelf: look.shelf.rawValue, bookcase_keepsakes: look.keepsakes.map(\.rawValue))
+        let row = Row(
+            user_id: try await currentUserId(), bookcase_shelf: look.shelf.rawValue,
+            bookcase_back: backReady ? look.back.rawValue : nil, bookcase_keepsakes: look.keepsakes.map(\.rawValue)
+        )
         try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
     }
 
@@ -257,7 +280,7 @@ extension AuroraAPI {
     /// Sets one of your keepsakes out on your shelf, or puts it away, keeping the rest as they
     /// are. Only earned ones, six at most. Matches the website's setKeepsakeAction.
     func setKeepsake(_ keepsake: Keepsake, on: Bool) async throws {
-        let (look, earned) = try await myShelfLookSettings(userId: try await currentUserId())
+        let (look, earned, _) = try await myShelfLookSettings(userId: try await currentUserId())
         switch look.toggling(keepsake, on: on, earned: earned) {
         case .failure(let why): throw SocialError.message(why.message)
         case .success(let next):
@@ -415,7 +438,7 @@ extension AuroraAPI {
         // So does your bookplate.
         if s.bookplateReady { try await setBookplate(s.bookplate) }
         // Your shelf style and keepsakes live with your other bookcase settings.
-        if s.shelfLookReady { try await saveShelfLook(s.shelfLook, earned: s.keepsakesEarned) }
+        if s.shelfLookReady { try await saveShelfLook(s.shelfLook, earned: s.keepsakesEarned, backReady: s.shelfBackReady) }
         if let look { try await saveAppLook(look) }
     }
 }

@@ -177,19 +177,23 @@ struct MissingSpineView: View {
     let title: String
     let layout: Spines.Layout
     let shelf: CGFloat
+    /// On a shelf with a back it's filled in, with light text, so it reads whatever the back is.
+    @Environment(\.shelfBackPaint) private var back
 
     var body: some View {
+        let ink = back == nil ? Theme.inkMuted : ShelfBackPaint.ink(0.88)
         VStack(spacing: 4) {
             Text("+").font(.system(size: 14, weight: .semibold))
-            VerticalLines(lines: [title], font: .system(size: 11), size: 11, tracking: 0, upper: false, color: Theme.inkMuted)
+            VerticalLines(lines: [title], font: .system(size: 11), size: 11, tracking: 0, upper: false, color: ink)
                 .frame(maxHeight: .infinity)
         }
-        .foregroundStyle(Theme.inkMuted)
+        .foregroundStyle(ink)
         .padding(.vertical, 8)
         .frame(width: shelf * max(layout.width, 0.16), height: shelf * layout.height)
+        .background { if let back { RoundedRectangle(cornerRadius: 2, style: .continuous).fill(back.from) } }
         .overlay {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .strokeBorder(Theme.lineStrong, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                .strokeBorder(back == nil ? Theme.lineStrong : ShelfBackPaint.ink(0.62), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
         }
     }
 }
@@ -209,10 +213,13 @@ struct SpineShelf: View {
     let shelf: CGFloat
     let board: ShelfLook.Material?
     let pieces: [SpinePiece]
+    /// Shelf back: behind every row that has a board.
+    @Environment(\.shelfBackPaint) private var shelfBack
     @State private var width: CGFloat = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        let back = board == nil ? nil : shelfBack
+        VStack(alignment: .leading, spacing: back == nil ? 22 : ShelfBackPaint.rowSpacing) {
             ForEach(Array(Self.rows(pieces.map(\.width), width: width > 0 ? width : 340, gap: 2).enumerated()), id: \.offset) { _, row in
                 VStack(spacing: 0) {
                     HStack(alignment: .bottom, spacing: 2) {
@@ -222,6 +229,10 @@ struct SpineShelf: View {
                     // minWidth 0: when the window narrows (Split View, folding the Duo) the rows reflow
                     // instead of holding the page at its old width.
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: shelf, maxHeight: shelf, alignment: .bottomLeading)
+                    .background {
+                        // As wide as the board, from a little above the tallest spine down to it.
+                        if let back { ShelfBackView(paint: back).padding(.top, -back.rise).padding(.horizontal, -6) }
+                    }
                     if let board {
                         ShelfBoard(material: board).padding(.horizontal, -6)
                     } else {
@@ -230,6 +241,8 @@ struct SpineShelf: View {
                 }
             }
         }
+        // Room above the first row for its back.
+        .padding(.top, back?.rise ?? 0)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
     }
 

@@ -497,7 +497,10 @@ struct MyPageSettings: Equatable {
     var displayName = ""
     /// False until the shelf look migration is live: the editor leaves that section out.
     var shelfLookReady = false
-    /// Your shelf style and the keepsakes set out; saved with the page.
+    /// False until the shelf back migration is live: the editor leaves that choice out, and a
+    /// save doesn't write it.
+    var shelfBackReady = false
+    /// Your shelf style, its back and the keepsakes set out; saved with the page.
     var shelfLook = ShelfLook()
     /// The keepsakes your stamps have earned.
     var keepsakesEarned: [Keepsake] = []

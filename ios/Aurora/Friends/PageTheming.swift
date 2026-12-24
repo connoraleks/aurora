@@ -31,6 +31,12 @@ extension PageTheme {
     /// What cards are filled with, or nil when they're see-through.
     var card: Color? { look.card }
 
+    /// What the Blur shelf back is drawn in on this page, in Night and in Paper.
+    var shelfBack: (night: String, paper: String) { look.shelfBack }
+
+    /// What the Color shelf back is drawn in: it follows the cards (AppTheme.shelfColorBack).
+    var shelfColor: (night: String, paper: String) { look.shelfColor }
+
     /// True when the page or its cards are filled with a color, so text needs the firmer tones.
     var isWashed: Bool { AppTheme.isWashed(self) }
 
@@ -99,6 +105,8 @@ private struct PageLook {
     let accent: AppTheme.ResolvedAccent?
     let wash: PageWash?
     let card: Color?
+    let shelfBack: (night: String, paper: String)
+    let shelfColor: (night: String, paper: String)
 
     @MainActor private static var kept: [String: PageLook] = [:]
 
@@ -106,10 +114,13 @@ private struct PageLook {
         let make = {
             let night = AppTheme.cardFill(theme, .night)
             let paper = AppTheme.cardFill(theme, .paper)
+            let stops = AppTheme.pageStops(theme)
             return PageLook(
                 accent: AppTheme.resolveAccent(theme),
-                wash: AppTheme.pageStops(theme).map(PageWash.init),
-                card: night.flatMap { n in paper.map { PageWash.color(n, $0) } }
+                wash: stops.map(PageWash.init),
+                card: night.flatMap { n in paper.map { PageWash.color(n, $0) } },
+                shelfBack: (AppTheme.shelfBackColor(stops, .night), AppTheme.shelfBackColor(stops, .paper)),
+                shelfColor: (AppTheme.shelfColorBack(theme, .night), AppTheme.shelfColorBack(theme, .paper))
             )
         }
         guard Thread.isMainThread else { return make() }

@@ -7,7 +7,7 @@ import { FAVORITES_MAX, PANELS, PROMPTS, PROMPTS_MAX, cleanNames, panelsToStore,
 import { BOOKPLATE_FRAMES, BOOKPLATE_INKS, BOOKPLATE_MOTIFS, bookplateProblem, bookplateToStore, type Bookplate } from "@/domain/bookplate";
 import { MAX_GENRES, parseGenres } from "@/domain/settings";
 import { appLookSchema } from "@/domain/settings-schema";
-import { KEEPSAKES, SHELF_STYLES, shelfLookToStore } from "@/domain/shelf-look";
+import { KEEPSAKES, SHELF_BACKS, SHELF_STYLES, shelfLookToStore } from "@/domain/shelf-look";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface PageFormState {
@@ -47,8 +47,8 @@ const pageSchema = z.object({
     })
     .nullable()
     .optional(),
-  /** Shelf style and keepsakes; left out before that migration is live. */
-  shelfLook: z.object({ shelf: z.enum(SHELF_STYLES), keepsakes: z.array(z.enum(KEEPSAKES)).max(KEEPSAKES.length) }).optional(),
+  /** Shelf style, its back and keepsakes; left out before that migration is live (the back before its own is). */
+  shelfLook: z.object({ shelf: z.enum(SHELF_STYLES), back: z.enum(SHELF_BACKS).optional(), keepsakes: z.array(z.enum(KEEPSAKES)).max(KEEPSAKES.length) }).optional(),
   /** Showcases and favorites; left out before that migration is live. */
   showcase: z
     .object({
@@ -82,7 +82,7 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
   const status = cleanLine(p.status, STATUS_MAX);
   const supabase = await createClient();
   // Keepsakes come with stamps: only ones you've earned can be set out.
-  let shelfLook: { bookcase_shelf: string; bookcase_keepsakes: string[] } | null = null;
+  let shelfLook: { bookcase_shelf: string; bookcase_back?: string; bookcase_keepsakes: string[] } | null = null;
   if (p.shelfLook) {
     const stamps = p.shelfLook.keepsakes.length
       ? await supabase.from("user_achievements").select("key").eq("user_id", viewer.id)

@@ -184,7 +184,7 @@ export function PageEditor({
         themeNote: note,
         topBooks: top.map((b) => b.id),
         bookplate: page.bookplateReady ? bookplate : undefined,
-        shelfLook: page.shelfLookReady ? shelfLook : undefined,
+        shelfLook: page.shelfLookReady ? { ...shelfLook, back: page.shelfBackReady ? shelfLook.back : undefined } : undefined,
         showcase: page.showcaseReady
           ? {
               panelOrder: panels.order,
@@ -366,7 +366,7 @@ export function PageEditor({
     return (
       <div className="flex flex-col gap-6">
         <SingleStep>
-          {only === "theme" ? themeStep : <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} onChange={setShelfLook} />}
+          {only === "theme" ? themeStep : <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} backReady={page.shelfBackReady} onChange={setShelfLook} />}
         </SingleStep>
         {result.error && <Alert tone="danger">{result.error}</Alert>}
         <div className={saveBar}>
@@ -410,7 +410,7 @@ export function PageEditor({
 
         {themeStep}
 
-        {page.shelfLookReady && <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} onChange={setShelfLook} />}
+        {page.shelfLookReady && <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} backReady={page.shelfBackReady} onChange={setShelfLook} />}
 
         <Section id="top8" title="Top 8" value={top.length > 0 ? `${top.length} of ${TOP_BOOKS_MAX}` : "None"} hint={`Up to ${TOP_BOOKS_MAX} all-time favorites, in your order. Friends who can see your library see them.`}>
           {top.length > 0 && (

@@ -48,6 +48,59 @@ final class AppThemeTests: XCTestCase {
     ]
     // app-theme cases: end
 
+    /// What the Blur and Color shelf backs are drawn in for one of the cases above.
+    struct ShelfBack {
+        let blurNight: String
+        let blurPaper: String
+        let colorNight: String
+        let colorPaper: String
+    }
+
+    // One per case above, in the same order; src/domain/app-theme.test.ts checks the website
+    // against the same list.
+    // shelf-back cases: start
+    static let shelfBacks: [ShelfBack] = [
+        ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4a3f35"),
+        ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4a3f35"),
+        ShelfBack(blurNight: "#4d3e33", blurPaper: "#5a4736", colorNight: "#4d3e33", colorPaper: "#5a4736"),
+        ShelfBack(blurNight: "#444f5a", blurPaper: "#475159", colorNight: "#444f5a", colorPaper: "#475159"),
+        ShelfBack(blurNight: "#383a56", blurPaper: "#403f54", colorNight: "#383a56", colorPaper: "#403f54"),
+        ShelfBack(blurNight: "#46604c", blurPaper: "#475442", colorNight: "#46604c", colorPaper: "#475442"),
+        ShelfBack(blurNight: "#7d4c48", blurPaper: "#5e4d3b", colorNight: "#7d4c48", colorPaper: "#5e4d3b"),
+        ShelfBack(blurNight: "#18383a", blurPaper: "#3a5456", colorNight: "#18383a", colorPaper: "#3a5456"),
+        ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4a3f35"),
+        ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4a3f35"),
+        ShelfBack(blurNight: "#7d4c48", blurPaper: "#5e4d3b", colorNight: "#7d4c48", colorPaper: "#5e4d3b"),
+        ShelfBack(blurNight: "#383a56", blurPaper: "#403f54", colorNight: "#383a56", colorPaper: "#403f54"),
+        ShelfBack(blurNight: "#4d3e33", blurPaper: "#5a4736", colorNight: "#4d3e33", colorPaper: "#5a4736"),
+        ShelfBack(blurNight: "#5d5851", blurPaper: "#524f4a", colorNight: "#5d5851", colorPaper: "#524f4a"),
+        ShelfBack(blurNight: "#4a5d5f", blurPaper: "#445355", colorNight: "#4f4028", colorPaper: "#614d2d"),
+        ShelfBack(blurNight: "#4a5d5f", blurPaper: "#445355", colorNight: "#533a5d", colorPaper: "#624470"),
+        ShelfBack(blurNight: "#4a5d5f", blurPaper: "#445355", colorNight: "#1b1816", colorPaper: "#4f4e4d"),
+        ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4f4e4d"),
+        ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#533a5d", colorPaper: "#624470"),
+        ShelfBack(blurNight: "#444f5a", blurPaper: "#475159", colorNight: "#444f5a", colorPaper: "#285378"),
+        ShelfBack(blurNight: "#7d4c48", blurPaper: "#5e4d3b", colorNight: "#4a4417", colorPaper: "#575014"),
+    ]
+    // shelf-back cases: end
+
+    func testShelfBacksMatchTheWebsiteAndKeepPaleThingsClear() {
+        XCTAssertEqual(Self.shelfBacks.count, Self.cases.count)
+        for (c, want) in zip(Self.cases, Self.shelfBacks) {
+            let stops = AppTheme.pageStops(c.theme)
+            let got = [
+                AppTheme.shelfBackColor(stops, .night), AppTheme.shelfBackColor(stops, .paper),
+                AppTheme.shelfColorBack(c.theme, .night), AppTheme.shelfColorBack(c.theme, .paper),
+            ]
+            XCTAssertEqual(got, [want.blurNight, want.blurPaper, want.colorNight, want.colorPaper], "\(c.backdrop)/\(c.cards)/\(c.cardColor ?? "-")")
+            // Light text on a back (a missing book's title) reads at 7:1, well past the 4.5 it needs.
+            for back in got { XCTAssertGreaterThanOrEqual(AppTheme.contrast(AppTheme.shelfBackInk, back), 7, back) }
+        }
+        // The app's own look has one tone for both.
+        XCTAssertEqual(AppTheme.shelfBackColor(nil, .night), AppTheme.ownShelfBackNight)
+        XCTAssertEqual(AppTheme.shelfBackColor(nil, .paper), AppTheme.ownShelfBackPaper)
+    }
+
     func testPicksTheSameColorsAsTheWebsite() {
         for c in Self.cases {
             let r = AppTheme.resolveAccent(c.theme)

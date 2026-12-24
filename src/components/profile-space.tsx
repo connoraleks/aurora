@@ -5,7 +5,7 @@ import { displayText } from "@/domain/moderation";
 import { CoverBackdrop, GlowLayers } from "@/components/cover-backdrop";
 import { backdropBooks, statusAge, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
-import { OWN_PLAIN, cardFill, customBackdropCss, isWashed, pageStops, resolveAccent, washCss, washPlain, washStops } from "@/domain/app-theme";
+import { OWN_PLAIN, cardFill, customBackdropCss, isWashed, pageStops, resolveAccent, shelfBackColor, shelfColorBack, washCss, washPlain, washStops } from "@/domain/app-theme";
 import { BookMenu } from "@/components/book-menu";
 
 /**
@@ -32,10 +32,15 @@ export function themeStyle(theme: PageTheme): CSSProperties {
       const plain = stops ? washPlain(stops, mode) : OWN_PLAIN[mode];
       style[`--wash-bg-${mode}`] = plain.bg;
       style[`--wash-raised-${mode}`] = plain.raised;
+      style[`--shelf-back-${mode}`] = shelfBackColor(stops, mode);
     }
     if (stops) style[`--wash-${mode}`] = washCss(stops, mode);
     const card = cardFill(theme, mode);
-    if (card) style[`--card-${mode}`] = card;
+    if (card) {
+      style[`--card-${mode}`] = card;
+      // The Color shelf back follows the cards (shelfColorBack).
+      style[`--shelf-color-${mode}`] = shelfColorBack(theme, mode);
+    }
   }
   return style as CSSProperties;
 }

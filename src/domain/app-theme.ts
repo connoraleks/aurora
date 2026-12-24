@@ -215,6 +215,65 @@ export function washPlain(stops: string[], mode: Mode): { bg: string; raised: st
   return { bg, raised: mode === "night" ? hardestSurface(bg, mode) : RAISED.paper };
 }
 
+/** The light text on a shelf's back (.shelf-empty in globals.css), in either mode. */
+export const SHELF_BACK_INK = "#f4efe4";
+
+/** A shelf's back on the app's own page (--shelf-back in globals.css). */
+export const OWN_SHELF_BACK: Record<Mode, string> = { night: "#3d3731", paper: "#4a3f35" };
+
+/** The faintest text on a shelf's back (a missing book's number), as a share of SHELF_BACK_INK. */
+export const SHELF_BACK_FAINT = 0.8;
+
+/** How far apart, on any of red, green and blue (0 to 255), two colors must be to tell them apart. */
+export const SAME_AT_A_GLANCE = 28;
+
+/**
+ * What the Blur shelf back is drawn in (shelf-look.ts): a deep shade of the page's color, dark
+ * enough in either mode for pale keepsakes to stand out and for light text to read.
+ * Paper's is a little softer. On a Night page nearly that dark already it's a lighter shade
+ * instead, so the back still shows.
+ */
+export function shelfBackColor(stops: string[] | null, mode: Mode): string {
+  // Blur, on any page; Color too while cards are see-through (shelfColorBack).
+  if (!stops) return OWN_SHELF_BACK[mode];
+  let back = "#000000";
+  for (let step = 50; step <= 100; step++) {
+    back = mix(stops[0], "#000000", step / 100);
+    if (mode === "paper") back = mix(back, "#ffffff", 0.15);
+    if (contrast(SHELF_BACK_INK, back) >= 7) break;
+  }
+  const page = washColors(stops, mode)[1];
+  if (mode !== "night" || contrast(back, page) >= 1.25) return back;
+  // As much lighter than the page as the faintest text on a back still reads at.
+  let lift = 14;
+  do back = mix(page, "#ffffff", lift / 100);
+  while (--lift >= 0 && contrast(mix(back, SHELF_BACK_INK, SHELF_BACK_FAINT), back) < MIN_CONTRAST);
+  return back;
+}
+
+/**
+ * What the Color shelf back is drawn in: tied to the Cards setting, so there is no extra color
+ * to pick. Cards with a color of their own lend it: the cards' own fill where that is dark
+ * enough for pale keepsakes and light text (Night, mostly), and a deeper shade of their color
+ * where cards are pale (Paper). See-through cards show the page, so the back is the page's
+ * (shelfBackColor), as it is when the cards' color is the page's own, which would hide the back.
+ */
+export function shelfColorBack(theme: ThemeColors, mode: Mode): string {
+  const stops = pageStops(theme);
+  const fromPage = shelfBackColor(stops, mode);
+  const tone = cardTone(theme, mode);
+  let back = cardFill(theme, mode);
+  if (!tone || !back) return fromPage;
+  for (let step = 0; step <= 100 && contrast(SHELF_BACK_INK, back) < 7; step++) back = mix(tone, "#000000", step / 100);
+  return sameAtAGlance(back, stops ? washColors(stops, mode)[1] : BG[mode]) ? fromPage : back;
+}
+
+/** True when two colors are too alike to tell a panel of one from a page of the other. */
+function sameAtAGlance(a: string, b: string): boolean {
+  const [x, y] = [rgb(a), rgb(b)];
+  return x.every((v, i) => Math.abs(v - y[i]) < SAME_AT_A_GLANCE);
+}
+
 type ThemeColors = Pick<PageTheme, "backdrop" | "accent" | "accentColor" | "backdropColor" | "cards" | "cardColor">;
 
 /** The accent before it's made readable: the picked color, or the preset's tone in this mode. */
@@ -222,11 +281,19 @@ function accentTone(theme: Pick<PageTheme, "accent" | "accentColor">, mode: Mode
   return (theme.accent === "custom" ? theme.accentColor : PRESET_ACCENTS[theme.accent][mode]) ?? PRESET_ACCENTS.cream[mode];
 }
 
+/**
+ * The color the Cards setting gives cards, before it's fitted to the page: the solid panel's,
+ * your accent or a color of their own. Null when they're see-through.
+ */
+export function cardTone(theme: ThemeColors, mode: Mode): string | null {
+  if (theme.cards === "plain") return RAISED[mode];
+  return (theme.cards === "accent" ? accentTone(theme, mode) : theme.cards === "custom" ? theme.cardColor : null) ?? null;
+}
+
 /** The color cards are filled with in this mode, as strong as text allows, or null when they're see-through. */
 export function cardFill(theme: ThemeColors, mode: Mode): string | null {
-  if (theme.cards === "plain") return RAISED[mode];
-  const color = theme.cards === "accent" ? accentTone(theme, mode) : theme.cards === "custom" ? theme.cardColor : null;
-  return color ? washColors([color], mode)[0] : null;
+  const tone = cardTone(theme, mode);
+  return tone && theme.cards !== "plain" ? washColors([tone], mode)[0] : tone;
 }
 
 /** True when text needs the firmer tones (.washed): the page or its cards are filled with a color. */

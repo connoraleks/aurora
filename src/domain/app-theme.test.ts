@@ -5,8 +5,12 @@ import {
   ACCENT_INK,
   BACKDROP_STOPS,
   MIN_CONTRAST,
+  OWN_SHELF_BACK,
   PRESETS,
   PRESET_ACCENTS,
+  SAME_AT_A_GLANCE,
+  SHELF_BACK_FAINT,
+  SHELF_BACK_INK,
   WASH_MAX,
   accentSurfaces,
   cardFill,
@@ -17,11 +21,14 @@ import {
   pageStops,
   presetFor,
   resolveAccent,
+  shelfBackColor,
+  shelfColorBack,
   themeName,
   washColors,
   washPlain,
 } from "./app-theme";
 import { CARD_STYLES, DEFAULT_THEME, type PageTheme } from "./profile-space";
+import { SHELF_BACK_WOOD } from "./shelf-look";
 
 const read = (path: string) => readFileSync(join(__dirname, path), "utf8");
 const swiftTheme = read("../../ios/Aurora/Domain/AppTheme.swift");
@@ -113,6 +120,77 @@ describe("app theme", () => {
     expect(isCustomized({ ...DEFAULT_THEME, cards: "plain" })).toBe(true);
     // Presets leave your cards alone, so they still match with any cards.
     expect(presetFor({ ...DEFAULT_THEME, backdrop: "meadow", accent: "sage", font: "rounded", cards: "accent" })).toBe("meadow");
+  });
+
+  it("draws the same shelf backs as the iPhone app", () => {
+    const cases = swiftCases();
+    const block = swiftTests.split("// shelf-back cases: start")[1].split("// shelf-back cases: end")[0];
+    const backs = [...block.matchAll(/ShelfBack\(blurNight: "(.*?)", blurPaper: "(.*?)", colorNight: "(.*?)", colorPaper: "(.*?)"\)/g)].map((m) => m.slice(1, 5));
+    expect(backs.length).toBe(cases.length);
+    cases.forEach(({ theme }, i) => {
+      const stops = pageStops(theme);
+      expect(
+        [shelfBackColor(stops, "night"), shelfBackColor(stops, "paper"), shelfColorBack(theme, "night"), shelfColorBack(theme, "paper")],
+        `${theme.backdrop}/${theme.cards}/${theme.cardColor}`,
+      ).toEqual(backs[i]);
+    });
+    // The stylesheet's own look comes Night first, then Paper twice (picked, and following the device).
+    const css = read("../app/globals.css");
+    expect(swiftTheme).toContain(`static let shelfBackInk = "${SHELF_BACK_INK}"`);
+    expect(swiftTheme).toContain(`static let ownShelfBackNight = "${OWN_SHELF_BACK.night}"`);
+    expect(swiftTheme).toContain(`static let ownShelfBackPaper = "${OWN_SHELF_BACK.paper}"`);
+    expect(swiftTheme).toContain(`static let sameAtAGlance: Double = ${SAME_AT_A_GLANCE}`);
+    expect(swiftTheme).toContain(`static let shelfBackFaint = ${SHELF_BACK_FAINT}`);
+    expect(css).toContain(`--ink-faint: color-mix(in srgb, var(--shelf-back-ink) ${SHELF_BACK_FAINT * 100}%, transparent);`);
+    expect([...css.matchAll(/^\s*--shelf-back: (#[0-9a-f]{6});/gm)].map((m) => m[1])).toEqual([OWN_SHELF_BACK.night, OWN_SHELF_BACK.paper, OWN_SHELF_BACK.paper]);
+    expect(css).toContain(`--shelf-back-ink: ${SHELF_BACK_INK};`);
+  });
+
+  it("keeps every shelf back dark enough for pale keepsakes and light text", () => {
+    const backdrops = [...Object.keys(BACKDROP_STOPS), "glow", "cover", "custom"] as PageTheme["backdrop"][];
+    const colors = ["#5b8def", "#ffeb3b", "#1a1a1a", "#ffffff", "#000000", "#ff00ff", "#00ff88", "#7f7f7f", "#005871", "#f5e6c8"];
+    // The faintest text on a back: a missing book's number, at 80% of the ink (globals.css, SeriesShelf.swift).
+    const faint = (back: string) => contrast(mix(back, SHELF_BACK_INK, SHELF_BACK_FAINT), back);
+    const seen = new Set<string>(Object.values(OWN_SHELF_BACK));
+    for (const backdrop of backdrops)
+      for (const backdropColor of colors)
+        for (const cards of CARD_STYLES)
+          for (const cardColor of colors.slice(0, 5)) {
+            const theme: PageTheme = { ...DEFAULT_THEME, backdrop, backdropColor, accent: "custom", accentColor: cardColor, cards, cardColor };
+            for (const mode of ["night", "paper"] as const) {
+              seen.add(shelfBackColor(pageStops(theme), mode));
+              seen.add(shelfColorBack(theme, mode));
+            }
+          }
+    for (const wood of Object.values(SHELF_BACK_WOOD)) if (wood) seen.add(wood.from).add(wood.to);
+    expect(seen.size).toBeGreaterThan(40);
+    for (const back of seen) {
+      expect(contrast(SHELF_BACK_INK, back), back).toBeGreaterThanOrEqual(5.9);
+      expect(faint(back), `faint text on ${back}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    }
+  });
+
+  it("ties the Color shelf back to your cards", () => {
+    const teal: PageTheme = { ...DEFAULT_THEME, backdrop: "custom", backdropColor: "#4f787c", accent: "custom", accentColor: "#e8b86b" };
+    for (const mode of ["night", "paper"] as const) {
+      // See-through cards show the page, so the back is the page's.
+      expect(shelfColorBack(teal, mode)).toBe(shelfBackColor(pageStops(teal), mode));
+      // The app's own look has one tone.
+      expect(shelfColorBack(DEFAULT_THEME, mode)).toBe(OWN_SHELF_BACK[mode]);
+    }
+    // Night cards the color of the page would hide the back, so it's the page's own shade for
+    // backs; in Paper the deeper shade of the same color already stands apart.
+    const same: PageTheme = { ...teal, cards: "custom", cardColor: "#4f787c" };
+    expect(shelfColorBack(same, "night")).toBe(shelfBackColor(pageStops(same), "night"));
+    expect(contrast(shelfColorBack(same, "paper"), washColors(pageStops(same)!, "paper")[1])).toBeGreaterThan(3);
+    // Night cards are dark enough as they are; pale Paper cards lend a deeper shade of their color.
+    const plum: PageTheme = { ...teal, cards: "custom", cardColor: "#6b4a7a" };
+    expect(shelfColorBack(plum, "night")).toBe(cardFill(plum, "night"));
+    expect(shelfColorBack(plum, "paper")).toBe("#624470");
+    expect(shelfColorBack({ ...teal, cards: "accent" }, "night")).toBe(cardFill({ ...teal, cards: "accent" }, "night"));
+    // Solid cards: the dark panel in Night, a deep gray of the light one in Paper.
+    expect(shelfColorBack({ ...teal, cards: "plain" }, "night")).toBe("#1b1816");
+    expect(shelfColorBack({ ...teal, cards: "plain" }, "paper")).toBe("#4f4e4d");
   });
 
   it("fills the page with your color instead of nearly black", () => {

@@ -642,7 +642,7 @@ struct CustomizePageSheet: View {
         case .theme:
             themeSection
             themeBookSection
-        case .shelfLook: ShelfLookEditorSection(look: $settings.shelfLook, earned: settings.keepsakesEarned, showsTitle: false)
+        case .shelfLook: ShelfLookEditorSection(look: $settings.shelfLook, earned: settings.keepsakesEarned, showsTitle: false, backReady: settings.shelfBackReady)
         case .topEight: topEightSection
         case .favorites: favoritesSection
         case .questions: promptsSection
