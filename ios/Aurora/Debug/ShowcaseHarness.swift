@@ -197,10 +197,12 @@ struct ShowcaseRoot: View {
             defaults.set(true, forKey: "aurora.push.promptDismissed")
             defaults.set(true, forKey: "home.gettingStarted.dismissed")
             ShowcaseBook.install(in: library, entryId: ShowcaseFixtures.eLantern, bookId: ShowcaseFixtures.lantern, percent: 42)
-            // `-showcaseFile none|loose|incoming`: no file for the book, one not linked to it, or
-            // none until it's opened from another app a few seconds in.
+            // `-showcaseFile none|loose|incoming|launch`: no file for the book, one not linked to
+            // it, or none until it's opened from another app: a few seconds in, or as what
+            // started the app.
             let file = ShowcaseBook.fileState
             if file != nil { ShowcaseBook.unlink(in: library, keeping: file == "loose") }
+            if file == "launch", let url = try? ShowcaseBook.download() { IncomingFiles.shared.arrived(url) }
             _ = try? await client.auth.setSession(accessToken: Showcase.accessToken, refreshToken: "showcase")
             auth = AuthModel(client: client)
             try? await Task.sleep(for: .milliseconds(900))
