@@ -82,7 +82,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
         // What's behind each row of books and keepsakes (Bookcase look > Shelf back).
         .shelfBack(shelfLook)
         .sheet(item: $inspecting) { keepsake in
-            KeepsakeSheet(keepsake: keepsake, style: shelfLook.shelf, back: shelfLook.back)
+            KeepsakeSheet(keepsake: keepsake, style: shelfLook.shelf)
                 .presentationDetents([.medium])
         }
         .sheet(isPresented: $customizing) {
