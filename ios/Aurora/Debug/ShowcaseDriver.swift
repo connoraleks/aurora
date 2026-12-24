@@ -101,9 +101,9 @@ enum ShowcaseDriver {
         case "listening-off":
             return [.wait(3), .tap("Don't show again"), .wait(2)]
         case "listening-undo":
-            return [.wait(3), .tap("Don't show again"), .wait(1.5), .tap("Undo"), .wait(2)]
+            return [.wait(3), .tap("Don't show again"), .wait(1.5), .tap("Won't ask again…"), .wait(2)]
         case "listening-settings":
-            return [.wait(3), .tap("Settings"), .wait(2), .scroll(1100, 0.6), .wait(1)]
+            return [.wait(3), .tap("Settings"), .wait(2), .scroll(1700, 0.6), .wait(1)]
         // A genre on the book page, opening Discover on it.
         case "book-genre":
             return [.wait(2.5), .tap("Fantasy"), .wait(3)]

@@ -52,9 +52,11 @@ struct ListeningNudgeCard: View {
                     Text("Listening to \(entry.book.title)?")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text("Something's playing. Update your place while it's on screen in your player.")
                         .font(.footnote)
                         .foregroundStyle(Theme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Button(action: onHide) {
@@ -68,21 +70,40 @@ struct ListeningNudgeCard: View {
                 .padding(.trailing, -12)
                 .accessibilityLabel("Not now")
             }
-            // Wraps to a second line on a narrow phone or with large text.
-            FlowLayout(spacing: 10) {
-                Button("Update my place", action: onUpdate).buttonStyle(.smallPill)
-                Button("Log it automatically", action: onAutomate)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(Theme.accent)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                Button("Don't show again", action: onTurnOff)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(Theme.inkMuted)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+            // One row where it fits, two on a narrow phone, and a column with large text, where
+            // the words can wrap instead of running off the card.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { updateButton; automateButton; turnOffButton }
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 14) { updateButton; automateButton }
+                    turnOffButton
+                }
+                VStack(alignment: .leading, spacing: 4) { updateButton; automateButton; turnOffButton }
             }
         }
         .glassPanel(padding: 16)
+    }
+
+    private var updateButton: some View {
+        Button("Update my place", action: onUpdate).buttonStyle(.smallPill)
+    }
+
+    private var automateButton: some View {
+        textButton("Log it automatically", color: Theme.accent, action: onAutomate)
+    }
+
+    private var turnOffButton: some View {
+        textButton("Don't show again", color: Theme.inkMuted, action: onTurnOff)
+    }
+
+    private func textButton(_ title: String, color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(color)
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
     }
 }
