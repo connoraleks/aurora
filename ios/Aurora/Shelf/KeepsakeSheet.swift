@@ -6,6 +6,7 @@ import SwiftUI
 struct KeepsakeSheet: View {
     let keepsake: Keepsake
     let style: ShelfLook.Style
+    var back: ShelfLook.Back = .plain
 
     var body: some View {
         NavigationStack {
@@ -26,7 +27,7 @@ struct KeepsakeSheet: View {
 
     private var header: some View {
         VStack(spacing: 6) {
-            ShelfSample(style: style) {
+            ShelfSample(style: style, back: back) {
                 // The drawing stands on the bottom of its 72 by 108 box; only its own height
                 // takes room, so the picture sits just under the bar.
                 KeepsakeView(keepsake: keepsake, decorative: true).frame(width: 72, height: 108)

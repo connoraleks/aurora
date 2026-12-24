@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Bookcase } from "@/components/bookcase";
 import { parseView } from "@/domain/bookcase";
 import { DEFAULT_ARRANGEMENT } from "@/domain/arrangement";
-import { SHELF_STYLES, type ShelfStyle } from "@/domain/shelf-look";
+import { SHELF_BACKS, SHELF_STYLES, type ShelfBack, type ShelfStyle } from "@/domain/shelf-look";
 import type { SpinePalette } from "@/domain/spines";
 import type { BookRow, ShelfEntry, ShelfStatus } from "@/lib/data";
 import { SPINE_SAMPLE } from "./sample";
@@ -11,11 +11,12 @@ export const metadata: Metadata = { title: "Spines view", robots: { index: false
 
 /**
  * A showcase of the bookcase's Spines view with sample books, for screenshots and design
- * checks without signing in: /design/spines?shelf=walnut&view=covers.
+ * checks without signing in: /design/spines?shelf=walnut&back=wood&view=covers.
  */
 export default async function SpinesShowcase({ searchParams }: PageProps<"/design/spines">) {
   const params = await searchParams;
   const shelf = (SHELF_STYLES as readonly string[]).includes(String(params.shelf)) ? (params.shelf as ShelfStyle) : "walnut";
+  const back = (SHELF_BACKS as readonly string[]).includes(String(params.back)) ? (params.back as ShelfBack) : "blur";
   const view = params.view ? parseView(params.view) : "spines";
   const palettes: Record<string, SpinePalette> = {};
   const entries = SPINE_SAMPLE.map(([status, cover, title, author, pages, genre, base, accent, ink], i) => {
@@ -55,7 +56,7 @@ export default async function SpinesShowcase({ searchParams }: PageProps<"/desig
         sort="recent"
         shelfId={null}
         arrangement={{ ...DEFAULT_ARRANGEMENT, by: "year" }}
-        shelfLook={{ shelf, keepsakes: ["plant", "mug"], spots: {} }}
+        shelfLook={{ shelf, back, keepsakes: ["plant", "mug"], spots: {} }}
         palettes={palettes}
       />
     </main>

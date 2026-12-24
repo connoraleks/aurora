@@ -455,7 +455,7 @@ enum ShowcaseFixtures {
             guard let look = Showcase.shelfLook else { return nil }
             return [[
                 "arrange": "status", "stack_series": false, "show_dates": true, "pinned": [String](),
-                "shelf": look.shelf.rawValue, "keepsakes": look.keepsakes.map(\.rawValue),
+                "shelf": look.shelf.rawValue, "back": look.back.rawValue, "keepsakes": look.keepsakes.map(\.rawValue),
                 "keepsake_spots": Dictionary(uniqueKeysWithValues: look.spots.map { keepsake, spot in
                     var fields: [String: Any] = ["section": spot.section]
                     fields["before"] = spot.before

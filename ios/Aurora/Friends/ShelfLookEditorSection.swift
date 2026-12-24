@@ -9,16 +9,19 @@ struct ShelfLookEditorSection: View {
     let earned: [Keepsake]
     /// False where the screen's own title already says "Bookcase look" (a step of Customize your page).
     var showsTitle = true
+    /// False until the shelf back migration is live: the choice is left out.
+    var backReady = true
     /// Why the last tap did nothing (a keepsake not earned yet, or six already out).
     @State private var note: String?
 
-    private static let hint = "The boards your books stand on, and small keepsakes set out among them. They show on your profile and in your own Library. Each keepsake comes with a stamp."
+    private static let hint = "The boards your books stand on, what's behind them, and small keepsakes set out among them. They show on your profile and in your own Library. Each keepsake comes with a stamp."
     private static let how = "Tap a keepsake to set it out, and again to put it away. Each finds a shelf of its own at the end of a section; tap one on your bookcase to see it up close or move it to another shelf."
 
     var body: some View {
         Section {
             preview
             styles
+            if backReady, look.shelf != .plain { backs }
             keepsakes
         } header: {
             if showsTitle { Text("Bookcase look") }
@@ -29,7 +32,7 @@ struct ShelfLookEditorSection: View {
 
     /// A run of shelf with what you've set out standing on it.
     private var preview: some View {
-        ShelfSample(style: look.shelf) {
+        ShelfSample(style: look.shelf, back: backReady ? look.back : .plain) {
             ShelfSpines()
             ForEach(look.keepsakes) { keepsake in
                 KeepsakeView(keepsake: keepsake).frame(width: 34, height: 51)
@@ -57,6 +60,31 @@ struct ShelfLookEditorSection: View {
                     }
                 }
             }
+        }
+    }
+
+    /// What's behind the shelves: only with a shelf style, since a back needs a board to end on.
+    private var backs: some View {
+        choices("Shelf back") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+                ForEach(ShelfLook.Back.allCases) { back in
+                    pick(back.label, selected: look.back == back) { look.back = back } label: {
+                        VStack(spacing: 6) {
+                            ShelfSample(style: look.shelf, back: back) {
+                                ShelfSpines()
+                                KeepsakeView(keepsake: .hourglass, decorative: true).frame(width: 22, height: 33)
+                            }
+                            .padding(.horizontal, 8)
+                            Text(back.label).font(.caption).foregroundStyle(look.back == back ? Theme.ink : Theme.inkMuted)
+                        }
+                        .padding(.top, 4)
+                    }
+                }
+            }
+            Text("What's behind your books and keepsakes, so pale ones stand out. Blur follows your background color, and Color your cards.")
+                .font(.footnote)
+                .foregroundStyle(Theme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

@@ -220,6 +220,64 @@ final class ShelfLookTests: XCTestCase {
         XCTAssertEqual(ShelfLook(stored: "oak|plant|not json"), ShelfLook(shelf: .oak, keepsakes: [.plant]))
     }
 
+    func testReadsTheShelfBack() throws {
+        // Blur until one is picked, and for anything it can't read.
+        XCTAssertEqual(try decode(#"{"shelf":"oak"}"#).back, .blur)
+        XCTAssertEqual(try decode(#"{"shelf":"oak","back":"brick"}"#).back, .blur)
+        XCTAssertEqual(try decode(#"{"shelf":"oak","back":"wood"}"#), ShelfLook(shelf: .oak, back: .wood))
+        XCTAssertEqual(try decode(#"{"bookcase_shelf":"glass","bookcase_back":"none"}"#), ShelfLook(shelf: .glass, back: .plain))
+        let row = #"{"arrange":"series","shelf":"walnut","back":"color","keepsakes":["mug"]}"#
+        XCTAssertEqual(try JSONDecoder().decode(ProfileBookcase.self, from: Data(row.utf8)).look, ShelfLook(shelf: .walnut, back: .color, keepsakes: [.mug]))
+        XCTAssertEqual(ShelfLook.Back.allCases.map(\.rawValue), ["none", "blur", "wood", "color"])
+        XCTAssertEqual(ShelfLook.Back.allCases.map(\.label), ["None", "Blur", "Wood", "Color"])
+    }
+
+    func testRemembersTheShelfBackInTheSameLine() {
+        // Blur leaves the line as it was before backs, so a line saved by an older build reads the same.
+        XCTAssertEqual(ShelfLook(shelf: .oak, back: .blur, keepsakes: [.plant]).stored, "oak|plant")
+        for back in ShelfLook.Back.allCases {
+            let look = ShelfLook(shelf: .walnut, back: back, keepsakes: [.plant, .cat], spots: [.cat: .init(section: "a:b|c")])
+            XCTAssertEqual(ShelfLook(stored: look.stored), look, back.rawValue)
+        }
+        XCTAssertEqual(ShelfLook(shelf: .oak, back: .wood, keepsakes: [.plant]).stored, "oak:wood|plant")
+        XCTAssertEqual(ShelfLook(stored: "oak:brick|plant"), ShelfLook(shelf: .oak, keepsakes: [.plant]))
+        XCTAssertEqual(ShelfLook(stored: "glass:none"), ShelfLook(shelf: .glass, back: .plain))
+    }
+
+    func testABackNeedsAShelfAndAChoice() {
+        let teal = PageTheme(rawBackdrop: "custom", rawAccent: "custom", rawFont: "serif", accentColor: "#e8b86b", backdropColor: "#4f787c", rawCards: "custom", cardColor: "#6b4a7a")
+        for style in ShelfLook.Style.allCases {
+            XCTAssertEqual(style.backWood == nil, style == .plain, style.rawValue)
+            for back in ShelfLook.Back.allCases {
+                let paint = ShelfBackPaint(ShelfLook(shelf: style, back: back), on: teal)
+                XCTAssertEqual(paint == nil, style == .plain || back == .plain, "\(style.rawValue)/\(back.rawValue)")
+                if let paint { XCTAssertEqual(paint.kind, back == .blur ? .haze : back == .wood ? .planks : .panel) }
+            }
+        }
+        // Blur follows the page and Color the cards; without a theme they share the app's own tone.
+        // Compared as they are drawn: two colors that change with Night and Paper never count as equal.
+        func drawn(_ back: ShelfLook.Back, on theme: PageTheme?, _ scheme: ColorScheme) -> Color.Resolved? {
+            var here = EnvironmentValues()
+            here.colorScheme = scheme
+            return ShelfBackPaint(ShelfLook(shelf: .oak, back: back), on: theme)?.from.resolve(in: here)
+        }
+        for scheme in [ColorScheme.dark, .light] {
+            XCTAssertNotNil(drawn(.color, on: teal, scheme))
+            XCTAssertNotEqual(drawn(.color, on: teal, scheme), drawn(.blur, on: teal, scheme))
+            XCTAssertEqual(drawn(.color, on: nil, scheme), drawn(.blur, on: nil, scheme))
+        }
+    }
+
+    func testOneBackPerRowFromAboveItsTallestTileToItsBoard() {
+        let tiles: [ShelfBoards.Standing] = [.init(top: 10, line: 150.2), .init(top: 60, line: 149.8), .init(top: 200, line: 322)]
+        XCTAssertEqual(ShelfBoards.backs(tiles, rise: 12), [.init(top: -2, line: 150), .init(top: 188, line: 322)])
+        XCTAssertEqual(ShelfBoards.backs([], rise: 12), [])
+        // A book and a keepsake a hair apart, on either side of a rounding: one shelf, not two.
+        let split: [ShelfBoards.Standing] = [.init(top: 10, line: 150.6), .init(top: 30, line: 150.4)]
+        XCTAssertEqual(ShelfBoards.backs(split, rise: 12), [.init(top: -2, line: 150)])
+        XCTAssertEqual(ShelfBoards.rows([150.6, 150.4, 320]), [150, 320])
+    }
+
     func testOnlyThePlainLookHasNoBoard() {
         for style in ShelfLook.Style.allCases {
             XCTAssertEqual(style.material == nil, style == .plain, style.rawValue)
