@@ -18,18 +18,18 @@ final class AppThemeTests: XCTestCase {
     static let cases: [Case] = [
         Case(backdrop: "glow", accent: "cream", accentColor: nil, backdropColor: nil, night: nil, paper: nil),
         Case(backdrop: "cover", accent: "cream", accentColor: nil, backdropColor: nil, night: nil, paper: nil),
-        Case(backdrop: "library", accent: "amber", accentColor: nil, backdropColor: nil, night: "#edb055", paper: "#814f0f"),
-        Case(backdrop: "rain", accent: "sky", accentColor: nil, backdropColor: nil, night: "#8abae3", paper: "#2c5c85"),
-        Case(backdrop: "night", accent: "lilac", accentColor: nil, backdropColor: nil, night: "#b7a2e3", paper: "#5c4791"),
-        Case(backdrop: "meadow", accent: "sage", accentColor: nil, backdropColor: nil, night: "#9ac8a6", paper: "#3b6849"),
-        Case(backdrop: "sunset", accent: "rose", accentColor: nil, backdropColor: nil, night: "#f1ada5", paper: "#a23e36"),
-        Case(backdrop: "custom", accent: "custom", accentColor: "#5b8def", backdropColor: "#2f6f73", night: "#89adf4", paper: "#1454d0"),
+        Case(backdrop: "library", accent: "amber", accentColor: nil, backdropColor: nil, night: "#f1c37f", paper: "#6a410c"),
+        Case(backdrop: "rain", accent: "sky", accentColor: nil, backdropColor: nil, night: "#afd0ec", paper: "#244c6e"),
+        Case(backdrop: "night", accent: "lilac", accentColor: nil, backdropColor: nil, night: "#c0aee7", paper: "#513f80"),
+        Case(backdrop: "meadow", accent: "sage", accentColor: nil, backdropColor: nil, night: "#b1d4ba", paper: "#2e5139"),
+        Case(backdrop: "sunset", accent: "rose", accentColor: nil, backdropColor: nil, night: "#f4bdb7", paper: "#80302a"),
+        Case(backdrop: "custom", accent: "custom", accentColor: "#5b8def", backdropColor: "#2f6f73", night: "#b8cef8", paper: "#1043a6"),
         Case(backdrop: "glow", accent: "custom", accentColor: "#ffeb3b", backdropColor: nil, night: "#ffeb3b", paper: "#827500"),
         Case(backdrop: "glow", accent: "custom", accentColor: "#1a1a1a", backdropColor: nil, night: "#838383", paper: "#1a1a1a"),
-        Case(backdrop: "sunset", accent: "custom", accentColor: "#ff0000", backdropColor: nil, night: "#ffa8a8", paper: "#c20000"),
-        Case(backdrop: "night", accent: "custom", accentColor: "#808080", backdropColor: nil, night: "#929292", paper: "#575757"),
-        Case(backdrop: "library", accent: "cream", accentColor: nil, backdropColor: nil, night: "#f0b768", paper: "#914322"),
-        Case(backdrop: "custom", accent: "sky", accentColor: nil, backdropColor: "#f5e6c8", night: "#bbd7ef", paper: "#2c5c85"),
+        Case(backdrop: "sunset", accent: "custom", accentColor: "#ff0000", backdropColor: nil, night: "#ffb8b8", paper: "#990000"),
+        Case(backdrop: "night", accent: "custom", accentColor: "#808080", backdropColor: nil, night: "#b6b6b6", paper: "#4a4a4a"),
+        Case(backdrop: "library", accent: "cream", accentColor: nil, backdropColor: nil, night: "#f2c27f", paper: "#79381c"),
+        Case(backdrop: "custom", accent: "sky", accentColor: nil, backdropColor: "#f5e6c8", night: "#afd0ec", paper: "#275176"),
     ]
     // app-theme cases: end
 
@@ -46,7 +46,7 @@ final class AppThemeTests: XCTestCase {
         for c in Self.cases {
             let theme = PageTheme(rawBackdrop: c.backdrop, rawAccent: c.accent, rawFont: "serif", accentColor: c.accentColor, backdropColor: c.backdropColor)
             guard let r = AppTheme.resolveAccent(theme) else { continue }
-            let stops = AppTheme.washStops(theme)
+            let stops = AppTheme.pageStops(theme)
             for s in AppTheme.accentSurfaces(.night, stops) { XCTAssertGreaterThanOrEqual(AppTheme.contrast(r.night, s), 4.5) }
             for s in AppTheme.accentSurfaces(.paper, stops) { XCTAssertGreaterThanOrEqual(AppTheme.contrast(r.paper, s), 4.5) }
         }
@@ -77,7 +77,7 @@ final class AppThemeTests: XCTestCase {
         XCTAssertNil(store.theme, "switched off: profile only")
         store.update(theme: PageTheme(backdrop: .rain, accent: .sky, font: .sans), appWide: true)
         XCTAssertNotNil(store.accent)
-        XCTAssertNotNil(store.washGradient)
+        XCTAssertNotNil(store.wash)
         XCTAssertEqual(store.headingDesign, .default)
     }
 

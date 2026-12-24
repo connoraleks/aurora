@@ -75,18 +75,21 @@ struct SettingsView: View {
         NavigationStack {
           ScrollViewReader { proxy in
             Form {
-                if let loadError {
-                    Section { Text(loadError).foregroundStyle(Theme.danger) }
+                Group {
+                    if let loadError {
+                        Section { Text(loadError).foregroundStyle(Theme.danger) }
+                    }
+                    if profile != nil { profileSection }
+                    appearanceSection
+                    FinishMomentSection(api: api)
+                    readingSection
+                    NotificationSettingsSection(api: api)
+                    privacySection.id(Self.privacyAnchor)
+                    accountSection
+                    helpSection
+                    aboutSection
                 }
-                if profile != nil { profileSection }
-                appearanceSection
-                FinishMomentSection(api: api)
-                readingSection
-                NotificationSettingsSection(api: api)
-                privacySection.id(Self.privacyAnchor)
-                accountSection
-                helpSection
-                aboutSection
+                .themedRows()
             }
             .scrollContentBackground(.hidden)
             .ambientBackground()
@@ -441,13 +444,16 @@ struct SettingsView: View {
             Link("Privacy Policy", destination: AppConfig.webURL.appending(path: "privacy"))
             NavigationLink("Book data credits") {
                 List {
-                    Section {
-                        ForEach(AppConfig.dataCredits, id: \.name) { credit in
-                            Link(credit.name, destination: credit.url)
+                    Group {
+                        Section {
+                            ForEach(AppConfig.dataCredits, id: \.name) { credit in
+                                Link(credit.name, destination: credit.url)
+                            }
+                        } footer: {
+                            Text("Book Worms doesn't have its own catalog. Book details, covers, comic issues and audiobook chapter times come from these services. Covers and descriptions belong to their publishers and authors. Lists of the issues a collected edition reprints come from the Grand Comics Database under CC BY-SA 4.0.")
                         }
-                    } footer: {
-                        Text("Book Worms doesn't have its own catalog. Book details, covers, comic issues and audiobook chapter times come from these services. Covers and descriptions belong to their publishers and authors. Lists of the issues a collected edition reprints come from the Grand Comics Database under CC BY-SA 4.0.")
                     }
+                    .themedRows()
                 }
                 .scrollContentBackground(.hidden)
                 .background(AmbientBackground())
@@ -810,29 +816,32 @@ struct GenrePicker: View {
     var body: some View {
         let custom = genres.filter { g in !Self.suggested.contains { $0.caseInsensitiveCompare(g) == .orderedSame } }
         Form {
-            Section {
-                ForEach(Self.suggested + custom, id: \.self) { g in
-                    Button {
-                        toggle(g)
-                    } label: {
-                        HStack {
-                            Text(g).foregroundStyle(Theme.ink)
-                            Spacer()
-                            if has(g) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+            Group {
+                Section {
+                    ForEach(Self.suggested + custom, id: \.self) { g in
+                        Button {
+                            toggle(g)
+                        } label: {
+                            HStack {
+                                Text(g).foregroundStyle(Theme.ink)
+                                Spacer()
+                                if has(g) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+                            }
                         }
                     }
+                } footer: {
+                    Text("Pick up to 12. They show on your profile.")
                 }
-            } footer: {
-                Text("Pick up to 12. They show on your profile.")
-            }
-            Section("Add your own") {
-                HStack {
-                    TextField("Cozy fantasy, manga…", text: $draft)
-                        .onSubmit(addDraft)
-                    Button("Add", action: addDraft)
-                        .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || genres.count >= 12)
+                Section("Add your own") {
+                    HStack {
+                        TextField("Cozy fantasy, manga…", text: $draft)
+                            .onSubmit(addDraft)
+                        Button("Add", action: addDraft)
+                            .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || genres.count >= 12)
+                    }
                 }
             }
+            .themedRows()
         }
         .scrollContentBackground(.hidden)
         .ambientBackground()

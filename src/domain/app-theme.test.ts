@@ -7,14 +7,18 @@ import {
   MIN_CONTRAST,
   PRESETS,
   PRESET_ACCENTS,
-  WASH_OPACITY,
+  WASH_MAX,
   accentSurfaces,
   contrast,
+  hardestSurface,
   isCustomized,
+  mix,
+  pageStops,
   presetFor,
   resolveAccent,
   themeName,
-  washStops,
+  washColors,
+  washPlain,
 } from "./app-theme";
 import { DEFAULT_THEME, type PageTheme } from "./profile-space";
 
@@ -58,10 +62,45 @@ describe("app theme", () => {
           const theme: PageTheme = { ...DEFAULT_THEME, accent, backdrop, accentColor: color, backdropColor: color };
           const r = resolveAccent(theme);
           if (!r) continue;
-          const stops = washStops(theme);
+          const stops = pageStops(theme);
           for (const s of accentSurfaces("night", stops)) expect(contrast(r.night, s), `${accent}/${backdrop}/${color} Night on ${s}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
           for (const s of accentSurfaces("paper", stops)) expect(contrast(r.paper, s), `${accent}/${backdrop}/${color} Paper on ${s}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
         }
+  });
+
+  // Any backdrop color fills the page (2026-12-24): these read the tokens a washed page draws with.
+  it("keeps every washed text color readable on every backdrop", () => {
+    const css = read("../app/globals.css");
+    const start = css.indexOf("--washed-surface-sunken");
+    const night = css.slice(start, css.indexOf("}", start));
+    const paperStart = css.indexOf("--washed-surface-sunken", start + 10);
+    const paper = css.slice(paperStart, css.indexOf("}", paperStart));
+    const token = (body: string, name: string): { color: string; alpha: number } => {
+      const v = body.match(new RegExp(`--washed-${name}: ([^;]+);`))![1];
+      const rgb = v.match(/^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/);
+      return rgb ? { color: `#${[1, 2, 3].map((i) => Number(rgb[i]).toString(16).padStart(2, "0")).join("")}`, alpha: Number(rgb[4]) } : { color: v, alpha: 1 };
+    };
+    const colors = ["#4f787c", "#ffeb3b", "#1a1a1a", "#ffffff", "#000000", "#ff00ff", "#00ff88", "#0000ff", "#ff0000", "#f5e6c8"];
+    const themes = [...Object.keys(BACKDROP_STOPS).map((b) => ({ backdrop: b, backdropColor: null })), ...colors.map((c) => ({ backdrop: "custom", backdropColor: c }))];
+    for (const theme of themes as Pick<PageTheme, "backdrop" | "backdropColor">[])
+      for (const [mode, body] of [["night", night], ["paper", paper]] as const) {
+        const stops = pageStops(theme)!;
+        for (const page of [...washColors(stops, mode), washPlain(stops, mode).raised]) {
+          const surfaces = page === washPlain(stops, mode).raised ? [page] : [page, hardestSurface(page, mode)];
+          for (const surface of surfaces) {
+            const at = `${theme.backdrop} ${theme.backdropColor} ${mode} on ${surface}`;
+            const on = (name: string) => { const t = token(body, name); return contrast(mix(surface, t.color, t.alpha), surface); };
+            for (const name of ["ink-muted", "ink-faint", "success", "warning", "danger"]) expect(on(name), `${name}, ${at}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+            for (const name of ["field-edge", "focus", "ring-streak"]) expect(on(name), `${name}, ${at}`).toBeGreaterThanOrEqual(3);
+          }
+        }
+      }
+  });
+
+  it("fills the page with your color instead of nearly black", () => {
+    // Connor's teal: the shelf widget draws it as is; the page used to end up near #1c2526.
+    const [top] = washColors(pageStops({ backdrop: "custom", backdropColor: "#4f787c" })!, "night");
+    expect(contrast(top, "#0e0c0b")).toBeGreaterThan(1.8);
   });
 
   it("uses a color exactly as picked when it already reads well", () => {
@@ -84,8 +123,8 @@ describe("app theme", () => {
   });
 
   it("AppTheme.swift carries the same presets and numbers", () => {
-    expect(swiftTheme).toContain(`static let washNight = ${WASH_OPACITY.night}`);
-    expect(swiftTheme).toContain(`static let washPaper = ${WASH_OPACITY.paper}`);
+    expect(swiftTheme).toContain(`static let washMaxNight = ${WASH_MAX.night}`);
+    expect(swiftTheme).toContain(`static let washMaxPaper = ${WASH_MAX.paper}`);
     expect(swiftTheme).toContain(`static let accentInkNight = "${ACCENT_INK.night}"`);
     expect(swiftTheme).toContain(`static let accentInkPaper = "${ACCENT_INK.paper}"`);
     for (const [name, tones] of Object.entries(PRESET_ACCENTS)) expect(swiftTheme).toContain(`.${name}: ("${tones.night}", "${tones.paper}")`);

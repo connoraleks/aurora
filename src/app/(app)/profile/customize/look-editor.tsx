@@ -83,7 +83,7 @@ function GlowSwatch({ style, strength, washes }: { style: BackdropStyle; strengt
   const top = style === "calm" ? 0.45 : 0.9;
   return (
     <span aria-hidden className="relative block h-12 w-full overflow-hidden rounded-lg border border-line bg-bg">
-      {(washes || style === "cover") && <span className="bg-page-backdrop absolute inset-0" style={{ opacity: "var(--theme-wash)" }} />}
+      {(washes || style === "cover") && <span className={cn("absolute inset-0", washes ? "bg-page-wash" : "bg-page-backdrop opacity-(--theme-wash)")} />}
       {style !== "plain" && (
         <span className="absolute -top-5 left-1/2 h-9 w-4/5 -translate-x-1/2 rounded-full bg-page-accent blur-md" style={{ opacity: Math.min(1, top * strength) }} />
       )}

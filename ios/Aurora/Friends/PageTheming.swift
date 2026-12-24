@@ -21,9 +21,14 @@ extension EnvironmentValues {
 }
 
 extension PageTheme {
-    /// The accent fitted to read at 4.5:1 on Night and Paper and over the backdrop's wash;
+    /// The accent fitted to read at 4.5:1 on Night and Paper and over the backdrop's color;
     /// nil when the page keeps the app's own colors (Cream on the app's own backdrop).
-    var resolvedAccent: AppTheme.ResolvedAccent? { AppTheme.resolveAccent(self) }
+    var resolvedAccent: AppTheme.ResolvedAccent? { look.accent }
+
+    /// The page's color under this theme, or nil when its backdrop is the app's own glow or a cover.
+    var wash: PageWash? { look.wash }
+
+    private var look: PageLook { PageLook.of(self) }
 
     /// False keeps the app's own colors, so an unthemed profile looks like the rest of the app.
     var recolors: Bool { resolvedAccent != nil }
@@ -39,6 +44,50 @@ extension PageTheme {
     var backdropGradient: LinearGradient {
         if backdrop == .custom, let stops = AppTheme.washStops(self) { return AppThemeStore.gradient(stops) }
         return backdrop.gradient
+    }
+}
+
+/// A theme's color as the page itself: every stop as strong as text allows on Night and Paper
+/// (AppTheme.washColors). The website's --page-wash, --bg and --surface-raised inside `.washed`.
+struct PageWash {
+    let gradient: LinearGradient
+    let bg: Color
+    let raised: Color
+
+    init(stops: [String]) {
+        let night = AppTheme.washColors(stops, .night)
+        let paper = AppTheme.washColors(stops, .paper)
+        gradient = LinearGradient(colors: zip(night, paper).map { Self.color($0, $1) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+        let plainNight = AppTheme.washPlain(stops, .night)
+        let plainPaper = AppTheme.washPlain(stops, .paper)
+        bg = Self.color(plainNight.bg, plainPaper.bg)
+        raised = Self.color(plainNight.raised, plainPaper.raised)
+    }
+
+    private static func color(_ night: String, _ paper: String) -> Color {
+        Theme.dynamic(light: UIColor(hex: paper), dark: UIColor(hex: night))
+    }
+}
+
+/// What a theme works out to. Kept once computed: finding how strong each color can be takes
+/// hundreds of contrast checks, and views ask for a page's tint on every redraw.
+private struct PageLook {
+    let accent: AppTheme.ResolvedAccent?
+    let wash: PageWash?
+
+    @MainActor private static var kept: [String: PageLook] = [:]
+
+    static func of(_ theme: PageTheme) -> PageLook {
+        let make = { PageLook(accent: AppTheme.resolveAccent(theme), wash: AppTheme.pageStops(theme).map(PageWash.init)) }
+        guard Thread.isMainThread else { return make() }
+        return MainActor.assumeIsolated {
+            let key = "\(theme.backdrop) \(theme.accent) \(theme.accentColor ?? "") \(theme.backdropColor ?? "")"
+            if let look = kept[key] { return look }
+            if kept.count > 60 { kept.removeAll() } // dragging a color picker
+            let look = make()
+            kept[key] = look
+            return look
+        }
     }
 }
 
@@ -97,50 +146,35 @@ extension View {
     }
 }
 
-/// A theme's backdrop behind a whole screen: its colors washing down from the top and faintly
-/// up from the bottom, fading into the page so text stays readable all the way down. Used
-/// behind a themed profile and, with your theme across the app, behind every screen
-/// (AmbientBackground). Strength is AppTheme's wash (the website's --theme-wash).
+/// A theme's color behind a whole screen, filling it: a themed profile and, with your theme
+/// across the app, every screen (AmbientBackground). It keeps its strength whatever the cover
+/// glow is set to, so "Off" or a glow of 0 still shows it.
 ///
-/// With a `cover` (a screen that glows with a book's art), the two share the screen: the cover
-/// glows from the top over a fainter wash, and the color rises from the bottom at full
-/// strength. Same split as the website's CoverBackdrop.
+/// With a `cover` (a screen that glows with a book's art), the cover glows over the color from
+/// the top, where the color dims to make room. Same as the website's CoverBackdrop.
 struct ThemeWashView: View {
-    let gradient: LinearGradient
+    let wash: PageWash
     var cover: UIImage?
-    /// "Cover glow": the shelf glowing along the bottom, over the rising color (AmbientBackground).
+    /// "Cover glow": the shelf glowing along the bottom, over the color (AmbientBackground).
     var shelf: [UIImage] = []
     /// Customize your page > Theme > Cover glow: "cover", "calm" or "plain", and a 0–150 strength (as AmbientBackground).
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let setting = style == "plain" ? 0 : Double(intensity) / 100
-        // Your theme's color at its own strength whatever the style or glow strength, so "Off"
-        // or a glow of 0 still shows it (the accent is fitted to read over exactly this much wash).
-        let strength = AppTheme.washOpacity(scheme == .dark ? .night : .paper)
-        // How present the cover glow is, 0 to 1: the color makes room for it. With no glow the
-        // screen looks the same as one without a cover (the website's COVER in cover-backdrop.tsx).
-        let shared = cover != nil ? min(1, setting) : 0
-        // How far up the color rises from the bottom, and how strong it is there.
-        let rise = 0.5 + 0.2 * shared
         ZStack {
-            Theme.bg
-            GeometryReader { geo in
-                gradient
-                    .frame(height: geo.size.height * 0.85)
-                    .opacity(strength * (1 - 0.5 * shared))
-                    .mask(LinearGradient(colors: [.black, .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
-                if let cover { CoverGlow(cover: cover, size: geo.size, scale: setting) }
-                gradient
-                    .frame(height: geo.size.height * rise)
-                    .opacity(strength * (0.45 + 0.55 * shared))
-                    .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom))
-                    .offset(y: geo.size.height * (1 - rise))
-                // Only on screens with a cover: a profile's own backdrop has no books to glow.
-                if style == "cover", cover != nil {
-                    ShelfGlow(covers: ShelfGlow.covers(cover: cover, shelf: shelf), size: geo.size, scale: setting)
+            wash.gradient
+            if let cover, setting > 0 {
+                GeometryReader { geo in
+                    Theme.baseBg
+                        .frame(height: geo.size.height * 0.85)
+                        .opacity(0.5 * min(1, setting))
+                        .mask(LinearGradient(colors: [.black, .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
+                    CoverGlow(cover: cover, size: geo.size, scale: setting)
+                    if style == "cover" {
+                        ShelfGlow(covers: ShelfGlow.covers(cover: cover, shelf: shelf), size: geo.size, scale: setting)
+                    }
                 }
             }
         }
@@ -149,12 +183,34 @@ struct ThemeWashView: View {
     }
 }
 
-/// The backdrop behind a whole profile (presets and custom colors).
+/// The backdrop behind a whole profile: its color, or a soft wash of the brand's glow for a page
+/// in the app's own look (the website's GlowLayers).
 struct PageBackdropView: View {
     let theme: PageTheme
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ThemeWashView(gradient: theme.backdropGradient)
+        if let wash = theme.wash {
+            ThemeWashView(wash: wash)
+        } else {
+            let strength = AppTheme.glowOpacity(scheme == .dark ? .night : .paper)
+            ZStack {
+                Theme.baseBg
+                GeometryReader { geo in
+                    theme.backdropGradient
+                        .frame(height: geo.size.height * 0.85)
+                        .opacity(strength)
+                        .mask(LinearGradient(colors: [.black, .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
+                    theme.backdropGradient
+                        .frame(height: geo.size.height * 0.5)
+                        .opacity(strength * 0.45)
+                        .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom))
+                        .offset(y: geo.size.height * 0.5)
+                }
+            }
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+        }
     }
 }
 
@@ -164,13 +220,20 @@ private struct PageThemed: ViewModifier {
     /// over it: while the page's theme hasn't loaded (it would draw the default theme), and on
     /// your own page when your theme already colors the app (it would draw the same one twice).
     var shown = true
+    @State private var id = UUID()
 
     func body(content: Content) -> some View {
-        if !shown {
-            content.ambientBackground()
-        } else {
-            themedBody(content)
+        Group {
+            if !shown {
+                content.ambientBackground()
+            } else {
+                themedBody(content)
+            }
         }
+        // Text, fields and chips follow the page on screen, not only your app's theme.
+        .onAppear { AppThemeStore.shared.showPage(id, washes: shown ? space.theme.wash != nil : nil) }
+        .onChange(of: shown ? space.theme : nil) { _, theme in AppThemeStore.shared.showPage(id, washes: theme.map { $0.wash != nil }) }
+        .onDisappear { AppThemeStore.shared.hidePage(id) }
     }
 
     @ViewBuilder private func themedBody(_ content: Content) -> some View {

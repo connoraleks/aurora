@@ -200,7 +200,7 @@ export function PageEditor({
           // eslint-disable-next-line @next/next/no-img-element -- a blurred wash of a catalog cover, like CoverBackdrop
           <img src={storedCoverSrc(coverBook.cover_url)} alt="" aria-hidden className="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-60 blur-2xl saturate-150" />
         ) : (
-          <div aria-hidden className="bg-page-backdrop absolute inset-0 -z-10" style={{ opacity: "var(--theme-wash)" }} />
+          <div aria-hidden className={cn("absolute inset-0 -z-10", washStops(shownTheme) ? "bg-page-wash" : "bg-page-backdrop opacity-(--theme-wash)")} />
         )}
         <p className="font-page text-2xl font-semibold text-ink">How your page looks</p>
         <p className="flex items-center gap-2 pt-1 text-sm italic text-ink">

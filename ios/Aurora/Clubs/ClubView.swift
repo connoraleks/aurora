@@ -390,7 +390,7 @@ struct HubRowView: View {
             .font(.caption2.weight(.bold))
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
-            .foregroundStyle(Theme.bg)
+            .foregroundStyle(Theme.accentInk)
             .background(Capsule().fill(Theme.accent))
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
@@ -408,7 +408,7 @@ struct DiscussionLabel: View {
                     .font(.caption2.weight(.bold).monospacedDigit())
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
-                    .foregroundStyle(Theme.bg)
+                    .foregroundStyle(Theme.accentInk)
                     .background(Capsule().fill(Theme.accent))
             }
         }

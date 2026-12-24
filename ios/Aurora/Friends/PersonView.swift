@@ -79,7 +79,7 @@ struct PersonView: View {
     /// backdrop and accent, so the page doesn't draw them again (website: people/[username]).
     /// "Book cover" themes keep the app's own glow, so their page still draws its cover glow.
     private var appShowsMyTheme: Bool {
-        page?.isMe == true && preview == nil && AppThemeStore.shared.washGradient != nil
+        page?.isMe == true && preview == nil && AppThemeStore.shared.wash != nil
     }
 
     @ViewBuilder private var screenBody: some View {

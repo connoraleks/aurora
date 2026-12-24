@@ -612,15 +612,115 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
  * theme on top, and one that keeps the app's look resets to it (.page-accent-cream,
  * .page-font-serif below), so your theme never leaks onto their page.
  * The accent comes from resolveAccent() (src/domain/app-theme.ts) as --pa-night / --pa-paper,
- * already nudged so it reads at 4.5:1 on Night and Paper and over the backdrop's wash; the
+ * already nudged so it reads at 4.5:1 on Night and Paper and over the backdrop's color; the
  * preset classes below only paint the swatches in the editor. Custom backdrops come inline
- * as --page-backdrop. --theme-wash is how strongly a backdrop washes the page (WASH_OPACITY).
+ * as --page-backdrop.
+ *
+ * A backdrop with colors of its own also makes the page `.washed`: the color fills the whole
+ * window (--page-wash) as strongly as text allows (washColors() in app-theme.ts, inline as
+ * --wash-*), and the --washed-* tokens below keep text, fields and chips readable on it. A page
+ * without one, inside your washed app, goes back to the app's own (--base-*).
+ * --theme-wash is only for the soft glow behind a page in the app's own look.
  * Mirrored in ios/Aurora/Friends/PageTheming.swift.
  */
-:root { --theme-wash: 0.3; }
-[data-theme="paper"] { --theme-wash: 0.15; }
+:root,
+[data-theme="night"] {
+  --theme-wash: 0.3;
+  --washed-surface-sunken: rgb(0 0 0 / 0.18);
+  --washed-field-edge: rgb(255 255 255 / 0.56);
+  --washed-ink-muted: rgb(244 239 228 / 0.84);
+  --washed-ink-faint: rgb(244 239 228 / 0.76);
+  --washed-success: #99dab3;
+  --washed-warning: #f3c484;
+  --washed-danger: #f8c1b9;
+  --washed-focus: #d5c8ed;
+  --washed-ring-streak: #f28b7d;
+}
+[data-theme="paper"] {
+  --theme-wash: 0.15;
+  --washed-surface-sunken: rgb(33 29 24 / 0.06);
+  --washed-field-edge: rgb(33 29 24 / 0.7);
+  --washed-ink-muted: #453d35;
+  --washed-ink-faint: #514940;
+  --washed-success: #205336;
+  --washed-warning: #663f09;
+  --washed-danger: #901c13;
+  --washed-focus: #513f80;
+  --washed-ring-streak: #8a540c;
+}
 @media (prefers-color-scheme: light) {
-  [data-theme="system"] { --theme-wash: 0.15; }
+  [data-theme="system"] {
+    --theme-wash: 0.15;
+    --washed-surface-sunken: rgb(33 29 24 / 0.06);
+    --washed-field-edge: rgb(33 29 24 / 0.7);
+    --washed-ink-muted: #453d35;
+    --washed-ink-faint: #514940;
+    --washed-success: #205336;
+    --washed-warning: #663f09;
+    --washed-danger: #901c13;
+    --washed-focus: #513f80;
+    --washed-ring-streak: #8a540c;
+  }
+}
+/* The app's own values, worked out once where Night or Paper is set, for a page that keeps the
+   app's look inside your washed app. */
+:root,
+[data-theme] {
+  --base-bg: var(--bg);
+  --base-surface-raised: var(--surface-raised);
+  --base-surface-sunken: var(--surface-sunken);
+  --base-field-edge: var(--field-edge);
+  --base-ink-muted: var(--ink-muted);
+  --base-ink-faint: var(--ink-faint);
+  --base-success: var(--success);
+  --base-success-soft: var(--success-soft);
+  --base-warning: var(--warning);
+  --base-warning-soft: var(--warning-soft);
+  --base-danger: var(--danger);
+  --base-danger-soft: var(--danger-soft);
+  --base-focus: var(--focus);
+  --base-ring-streak: var(--ring-streak);
+}
+
+.washed {
+  --surface-sunken: var(--washed-surface-sunken);
+  --field-edge: var(--washed-field-edge);
+  --ink-muted: var(--washed-ink-muted);
+  --ink-faint: var(--washed-ink-faint);
+  --success: var(--washed-success);
+  --warning: var(--washed-warning);
+  --danger: var(--washed-danger);
+  --focus: var(--washed-focus);
+  --ring-streak: var(--washed-ring-streak);
+}
+.washed { --page-wash: var(--wash-night); --bg: var(--wash-bg-night); --surface-raised: var(--wash-raised-night); }
+/* Night's soft badges are a deep shade of their color here, so the text on them still reads. */
+.washed {
+  --success-soft: rgb(38 62 48 / 0.5);
+  --warning-soft: rgb(72 55 31 / 0.5);
+  --danger-soft: rgb(73 42 38 / 0.5);
+}
+[data-theme="paper"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --surface-raised: var(--wash-raised-paper); }
+[data-theme="paper"] .washed { --success-soft: var(--base-success-soft); --warning-soft: var(--base-warning-soft); --danger-soft: var(--base-danger-soft); }
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --surface-raised: var(--wash-raised-paper); }
+  [data-theme="system"] .washed { --success-soft: var(--base-success-soft); --warning-soft: var(--base-warning-soft); --danger-soft: var(--base-danger-soft); }
+}
+.washed .page-themed:not(.washed) {
+  --bg: var(--base-bg);
+  --surface-raised: var(--base-surface-raised);
+  --surface-sunken: var(--base-surface-sunken);
+  --field-edge: var(--base-field-edge);
+  --ink-muted: var(--base-ink-muted);
+  --ink-faint: var(--base-ink-faint);
+  --success: var(--base-success);
+  --success-soft: var(--base-success-soft);
+  --warning: var(--base-warning);
+  --warning-soft: var(--base-warning-soft);
+  --danger: var(--base-danger);
+  --danger-soft: var(--base-danger-soft);
+  --focus: var(--base-focus);
+  --ring-streak: var(--base-ring-streak);
 }
 
 .page-backdrop-glow, .page-backdrop-cover { --page-backdrop: var(--base-aurora); }
@@ -656,6 +756,12 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
     --page-accent-ink: #fffaf5;
     --page-accent-soft: color-mix(in srgb, var(--pa-paper) 14%, transparent);
   }
+}
+/* On a washed Night page the soft tint is a deep shade of the accent, so accent text reads on it. */
+.washed[class*="page-accent-"]:not(.page-accent-cream) { --page-accent-soft: color-mix(in srgb, color-mix(in srgb, var(--pa-night) 30%, black) 50%, transparent); }
+[data-theme="paper"] .washed[class*="page-accent-"]:not(.page-accent-cream) { --page-accent-soft: color-mix(in srgb, var(--pa-paper) 14%, transparent); }
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] .washed[class*="page-accent-"]:not(.page-accent-cream) { --page-accent-soft: color-mix(in srgb, var(--pa-paper) 14%, transparent); }
 }
 /* Everything on the page (or your whole app) that used the app's accent or primary color now uses the theme's. */
 :is(.page-themed, .app-themed):not(.page-accent-cream) {
@@ -700,6 +806,10 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 
 @utility bg-page-backdrop {
   background-image: var(--page-backdrop);
+}
+/* The page's own color under a theme, as strong as text allows (.washed). */
+@utility bg-page-wash {
+  background-image: var(--page-wash);
 }
 @utility font-page {
   font-family: var(--page-font);

@@ -19,12 +19,27 @@ final class AppThemeStore {
     private(set) var accentInk: Color?
     private(set) var accentSoft: Color?
     private(set) var accentHover: Color?
-    /// The wash behind every screen, or nil for the app's own glow (Aurora, Book cover).
-    private(set) var washGradient: LinearGradient?
+    /// Your color behind every screen, or nil for the app's own glow (Aurora, Book cover).
+    private(set) var wash: PageWash?
     private(set) var headingDesign: Font.Design = .serif
     /// Your page's theme as last saved on this device, shown across the app or not: your
     /// profile opens in it before the network answers (PersonView).
     private(set) var savedTheme: PageTheme?
+
+    /// The profiles on screen and whether each is filled with a color (nil: it shows your app's look).
+    private var pages: [(id: UUID, washes: Bool?)] = []
+
+    /// True while what's on screen is filled with a theme's color, yours or a friend's: text,
+    /// fields and chips then use the tones that read on it (Theme.Washed).
+    var onWash: Bool { pages.last?.washes ?? (wash != nil) }
+
+    func showPage(_ id: UUID, washes: Bool?) {
+        if let i = pages.firstIndex(where: { $0.id == id }) { pages[i].washes = washes } else { pages.append((id, washes)) }
+    }
+
+    func hidePage(_ id: UUID) {
+        pages.removeAll { $0.id == id }
+    }
 
     private var userId: UUID?
 
@@ -71,14 +86,19 @@ final class AppThemeStore {
         WidgetThemeSync.store(shown)
         guard shown != theme else { return }
         theme = shown
-        let resolved = shown.flatMap(AppTheme.resolveAccent)
+        let resolved = shown?.resolvedAccent
+        wash = shown?.wash
+        let washed = wash != nil
         accent = resolved.map(\.color)
         accentInk = resolved == nil ? nil : Theme.dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
-        accentSoft = resolved.map { Theme.dynamic(light: UIColor(hex: $0.paper, alpha: 0.14), dark: UIColor(hex: $0.night, alpha: 0.16)) }
+        accentSoft = resolved.map {
+            // Over a color, Night's soft tint is a deep shade of the accent, so accent text reads on it.
+            Theme.dynamic(light: UIColor(hex: $0.paper, alpha: 0.14),
+                          dark: washed ? UIColor(hex: AppTheme.mix("#000000", $0.night, 0.3), alpha: 0.5) : UIColor(hex: $0.night, alpha: 0.16))
+        }
         accentHover = resolved.map {
             Theme.dynamic(light: UIColor(hex: AppTheme.mix($0.paper, "#000000", 0.15)), dark: UIColor(hex: AppTheme.mix($0.night, "#ffffff", 0.18)))
         }
-        washGradient = shown.flatMap(AppTheme.washStops).map(Self.gradient)
         headingDesign = shown?.font.design ?? .serif
     }
 

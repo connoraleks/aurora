@@ -7,7 +7,7 @@
  *
  * Readability: whatever accent you pick, the app keeps its hue and nudges its lightness
  * (lighter on Night, darker on Paper) until it reads at 4.5:1 on every surface it can sit
- * on, including the backdrop's wash. Colors that already pass are used exactly as picked.
+ * on, including the backdrop's color. Colors that already pass are used exactly as picked.
  *
  * Mirrored on iPhone in ios/Aurora/Domain/AppTheme.swift; both are checked against
  * ios/AuroraTests/Fixtures/app-theme-cases.json so the two always pick the same colors.
@@ -19,16 +19,30 @@ export { normalizeHex };
 
 export type Mode = "night" | "paper";
 
-/** How strongly a backdrop's colors wash over the page, whatever the cover glow is set to. */
-export const WASH_OPACITY: Record<Mode, number> = { night: 0.3, paper: 0.15 };
+/**
+ * How strongly a backdrop's colors fill the page, whatever the cover glow is set to: as much
+ * of each color as the faintest text can still be read on (washStrength), up to this.
+ * Before 2026-12-24 it was a flat 0.3 / 0.15, which looked nearly black beside the widgets.
+ */
+export const WASH_MAX: Record<Mode, number> = { night: 0.75, paper: 0.4 };
 
 /** The page, and what text and buttons sit on, in each mode (same as globals.css / Theme.swift). */
 const BG: Record<Mode, string> = { night: "#0e0c0b", paper: "#f5f0e8" };
 const RAISED: Record<Mode, string> = { night: "#1b1816", paper: "#fffdf9" };
 /** Text on a button filled with the accent. */
 export const ACCENT_INK: Record<Mode, string> = { night: "#1d1611", paper: "#fffaf5" };
-/** Night's sunken fill (chips, fields), the lightest thing accent text sits on. */
-const NIGHT_SUNKEN = { color: "#ffffff", alpha: 0.07 };
+/**
+ * What a washed page draws with instead of the app's own (.washed in globals.css, Theme.swift):
+ * text and fields in the Increase Contrast tones, and Night's chips and fields sunk darker,
+ * not lighter, so the card is the lightest thing text sits on.
+ */
+const INK_FAINT: Record<Mode, { color: string; alpha: number }> = {
+  night: { color: "#f4efe4", alpha: 0.76 },
+  paper: { color: "#514940", alpha: 1 },
+};
+/** Night: a glass card, and glass again on top of it. Paper: the sunken fill on the page. */
+const NIGHT_GLASS = { color: "#ffffff", alpha: 0.05 };
+const PAPER_SUNKEN = { color: "#211d18", alpha: 0.06 };
 
 export const MIN_CONTRAST = 4.5;
 
@@ -145,20 +159,57 @@ export function washStops(theme: Pick<PageTheme, "backdrop" | "backdropColor">):
   return BACKDROP_STOPS[theme.backdrop] ?? null;
 }
 
+/**
+ * The colors the page itself is drawn from: a custom backdrop skips the lighter tint, which
+ * turns gray once it's dark enough to read on.
+ */
+export function pageStops(theme: Pick<PageTheme, "backdrop" | "backdropColor">): string[] | null {
+  if (theme.backdrop !== "custom") return washStops(theme);
+  return theme.backdropColor ? [theme.backdropColor, mix(theme.backdropColor, "#000000", 0.12), mix(theme.backdropColor, "#000000", 0.35)] : null;
+}
+
 /** The custom backdrop as CSS, the same shape as the presets' (.page-backdrop-* in globals.css). */
 export function customBackdropCss(color: string): string {
   const [light, mid, deep] = customStops(color);
   return `linear-gradient(140deg, ${light} 0%, ${mid} 50%, ${deep} 100%)`;
 }
 
+/** The hardest thing to read on over a page of this color: Night's lightest, Paper's darkest. */
+export function hardestSurface(page: string, mode: Mode): string {
+  if (mode === "paper") return mix(page, PAPER_SUNKEN.color, PAPER_SUNKEN.alpha);
+  return mix(mix(page, NIGHT_GLASS.color, NIGHT_GLASS.alpha), NIGHT_GLASS.color, NIGHT_GLASS.alpha);
+}
+
+/** The most of `stop` the page can take with its faintest text still at 4.5:1, in steps of 0.01. */
+export function washStrength(stop: string, mode: Mode): number {
+  const ink = INK_FAINT[mode];
+  let step = Math.round(WASH_MAX[mode] * 100);
+  for (; step > 0; step--) {
+    const surface = hardestSurface(mix(BG[mode], stop, step / 100), mode);
+    if (contrast(mix(surface, ink.color, ink.alpha), surface) >= MIN_CONTRAST) break;
+  }
+  return step / 100;
+}
+
+/** The page's own colors under a theme: each backdrop color as strong as text allows. */
+export function washColors(stops: string[], mode: Mode): string[] {
+  return stops.map((stop) => mix(BG[mode], stop, washStrength(stop, mode)));
+}
+
+/** The page's gradient under a theme, corner to corner, as CSS. */
+export function washCss(stops: string[], mode: Mode): string {
+  return `linear-gradient(140deg, ${washColors(stops, mode).join(", ")})`;
+}
+
+/** A washed page's plain background and raised panels (menus), where the gradient doesn't reach. */
+export function washPlain(stops: string[], mode: Mode): { bg: string; raised: string } {
+  const bg = washColors(stops, mode)[1];
+  return { bg, raised: mode === "night" ? hardestSurface(bg, mode) : RAISED.paper };
+}
+
 /** Everything accent-colored text or an accent button can sit on, in this mode. */
 export function accentSurfaces(mode: Mode, stops: string[] | null): string[] {
-  const out = [RAISED[mode], ACCENT_INK[mode]];
-  for (const stop of stops ?? []) {
-    const washed = mix(BG[mode], stop, WASH_OPACITY[mode]);
-    out.push(mode === "night" ? mix(washed, NIGHT_SUNKEN.color, NIGHT_SUNKEN.alpha) : washed);
-  }
-  return out;
+  return [RAISED[mode], ACCENT_INK[mode], ...(stops ? washColors(stops, mode) : []).map((page) => hardestSurface(page, mode))];
 }
 
 /**
@@ -189,7 +240,7 @@ export interface ResolvedAccent {
  * changes). Presets keep their tones unless the backdrop's wash would make them hard to read.
  */
 export function resolveAccent(theme: Pick<PageTheme, "backdrop" | "accent" | "accentColor" | "backdropColor">): ResolvedAccent | null {
-  const stops = washStops(theme);
+  const stops = pageStops(theme);
   const custom = theme.accent === "custom" ? theme.accentColor : null;
   if (!custom && theme.accent === "custom") return null;
   if (theme.accent === "cream" && !stops) return null;

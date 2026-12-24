@@ -8,9 +8,7 @@ struct ThemedHeaderBackground: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        shape
-            .fill(.ultraThinMaterial)
-            .overlay(shape.fill(Theme.surface))
+        GlassFill(shape: shape)
             .overlay(alignment: .top) { theme.tint.frame(height: 4) }
             .clipShape(shape)
             .overlay(shape.stroke(theme.tint.opacity(0.45), lineWidth: 1))
@@ -27,7 +25,11 @@ struct ThemePreviewBackground: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         ZStack {
-            shape.fill(theme.backdropGradient).opacity(AppTheme.washOpacity(scheme == .dark ? .night : .paper))
+            if let wash = theme.wash {
+                shape.fill(wash.gradient)
+            } else {
+                shape.fill(theme.backdropGradient).opacity(AppTheme.glowOpacity(scheme == .dark ? .night : .paper))
+            }
             if theme.backdrop == .cover, let cover {
                 AsyncImage(url: cover) { image in
                     image.resizable().scaledToFill().blur(radius: 30).opacity(0.6)
@@ -471,6 +473,7 @@ struct CustomizePageSheet: View {
                 } footer: {
                     Text("Everything is saved together when you tap Save.")
                 }
+                .themedRows()
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
@@ -487,7 +490,7 @@ struct CustomizePageSheet: View {
     private func stepPage(_ step: Step) -> some View {
         ScrollViewReader { proxy in
             Form {
-                if loaded { stepSections(step) } else { ProgressView().frame(maxWidth: .infinity) }
+                if loaded { Group { stepSections(step) }.themedRows() } else { ProgressView().frame(maxWidth: .infinity) }
             }
             .task(id: loaded) {
                 guard loaded, startsAtThemeBook else { return }
@@ -1088,11 +1091,11 @@ private struct ModeSwatch: View {
         VStack(alignment: .leading, spacing: 6) {
             // At most 24 wide: Match device puts two of these in one tile, which must still fit its column.
             Capsule().fill(Theme.ink).frame(maxWidth: 24).frame(height: 5)
-            Capsule().fill(Theme.inkFaint).frame(height: 5)
+            Capsule().fill(Theme.baseInkFaint).frame(height: 5)
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(Theme.bg)
+        .background(Theme.baseBg)
         .environment(\.colorScheme, scheme)
     }
 }
@@ -1106,10 +1109,12 @@ private struct GlowSwatch: View {
 
     var body: some View {
         ZStack {
-            Theme.bg
+            Theme.baseBg
             // A backdrop with colors of its own stays whatever is picked here; the Book Worms look is all glow.
-            if style == "cover" || AppTheme.washStops(theme) != nil {
-                theme.backdropGradient.opacity(AppTheme.washOpacity(scheme == .dark ? .night : .paper))
+            if let wash = theme.wash {
+                wash.gradient
+            } else if style == "cover" {
+                theme.backdropGradient.opacity(AppTheme.glowOpacity(scheme == .dark ? .night : .paper))
             }
             if style != "plain" {
                 Ellipse().fill(theme.tint)

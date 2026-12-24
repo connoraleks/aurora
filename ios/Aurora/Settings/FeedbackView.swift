@@ -20,25 +20,28 @@ struct FeedbackView: View {
 
     var body: some View {
         Form {
-            Section {
-                TextEditor(text: $text)
-                    .frame(minHeight: 160)
-                    .focused($focused)
-                    .onChange(of: text) { _, new in
-                        if new.count > Self.maxLength { text = String(new.prefix(Self.maxLength)) }
-                    }
-                    .accessibilityLabel("Your feedback")
-            } header: {
-                Text("What were you trying to do, and what happened?")
-            } footer: {
-                Text("Something confusing, broken, or missing? It goes straight to the people who make Book Worms, with your app version and iPhone model so we can find the problem.")
+            Group {
+                Section {
+                    TextEditor(text: $text)
+                        .frame(minHeight: 160)
+                        .focused($focused)
+                        .onChange(of: text) { _, new in
+                            if new.count > Self.maxLength { text = String(new.prefix(Self.maxLength)) }
+                        }
+                        .accessibilityLabel("Your feedback")
+                } header: {
+                    Text("What were you trying to do, and what happened?")
+                } footer: {
+                    Text("Something confusing, broken, or missing? It goes straight to the people who make Book Worms, with your app version and iPhone model so we can find the problem.")
+                }
+                if let error {
+                    Section { Text(error).foregroundStyle(Theme.danger) }
+                }
+                if sent {
+                    Section { Text("Thanks! We read every note.").foregroundStyle(Theme.success) }
+                }
             }
-            if let error {
-                Section { Text(error).foregroundStyle(Theme.danger) }
-            }
-            if sent {
-                Section { Text("Thanks! We read every note.").foregroundStyle(Theme.success) }
-            }
+            .themedRows()
         }
         .scrollContentBackground(.hidden)
         .ambientBackground()
