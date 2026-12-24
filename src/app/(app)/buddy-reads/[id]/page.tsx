@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { answerBuddyReadAction, leaveBuddyReadAction } from "@/app/(app)/books/friend-note-actions";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { BuddyStandings, FriendNoteItem, InviteBuddies, ShareWithFriends, WaitingNoteRow } from "@/components/friend-notes";
-import { BookCover } from "@/components/ui/book-cover";
+import { MorphCover } from "@/components/cover-morph";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
 import { BuddySchedule } from "@/components/buddy-schedule";
@@ -54,7 +54,7 @@ export default async function BuddyReadPage({ params }: PageProps<"/buddy-reads/
       <header className="flex items-center gap-4">
         <BookMenu bookId={read.book.id} title={read.book.title} compact className="shrink-0">
           <Link href={`/books/${read.book.id}`} className="block">
-            <BookCover title={read.book.title} authors={read.book.authors} src={read.book.cover_url} className="w-20" />
+            <MorphCover bookId={read.book.id} title={read.book.title} authors={read.book.authors} src={read.book.cover_url} className="w-20" />
           </Link>
         </BookMenu>
         <div className="flex min-w-0 flex-col gap-1">

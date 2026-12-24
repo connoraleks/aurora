@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { BookCover } from "@/components/ui/book-cover";
+import { MorphCover } from "@/components/cover-morph";
 import { displayText } from "@/domain/moderation";
 import { CoverBackdrop, GlowLayers } from "@/components/cover-backdrop";
 import { backdropBooks, statusAge, type PageTheme, type ProfileSpace } from "@/domain/profile-space";
@@ -125,7 +125,7 @@ export function TopEight({ books, isMe, firstName }: { books: ProfileSpace["top_
             <li key={b.id} className="relative">
               <BookMenu bookId={b.id} title={b.title} compact>
                 <Link href={`/books/${b.id}`} className="block rounded-[6px]" title={b.title}>
-                  <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
+                  <MorphCover bookId={b.id} title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
                 </Link>
               </BookMenu>
               <span
@@ -157,7 +157,7 @@ export function ThemeBook({
     <section aria-labelledby="theme-book-title" className="glass flex items-center gap-5 rounded-[28px] p-card">
       <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
         <Link href={`/books/${book.id}`} className="block rounded-[6px]">
-          <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-24 sm:w-28" />
+          <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-24 sm:w-28" />
         </Link>
       </BookMenu>
       <div className="flex min-w-0 flex-col gap-1.5">
