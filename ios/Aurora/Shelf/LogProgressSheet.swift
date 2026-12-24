@@ -151,7 +151,9 @@ struct LogProgressSheet: View {
                             TextField(timing ? "0" : "Optional", text: $minutesText)
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(stacks ? .leading : .trailing)
-                                .frame(maxWidth: stacks ? .infinity : 110)
+                                // Under the words the box is as wide as its number, so "min" follows it.
+                                .fixedSize(horizontal: stacks, vertical: false)
+                                .frame(maxWidth: stacks ? nil : 110)
                                 .accessibilityLabel("Time read, in minutes")
                             Text("min").foregroundStyle(Theme.inkMuted)
                         }
