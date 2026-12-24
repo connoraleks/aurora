@@ -245,6 +245,14 @@ enum BookPageCopy {
         return delta > 0 ? "+\(delta) \(delta == 1 ? "page" : "pages")" : nil
     }
 
+    /// What follows the numbers on a log entry: its chapter and the time read
+    /// ("Chapter 12 · 25 min"), in the website's order. Nil when the entry has neither.
+    static func logRest(chapter: String?, minutes: Int?) -> String? {
+        let time = minutes.flatMap { $0 > 0 ? ReadingTimer.minutesText($0) : nil }
+        let parts = [chapter ?? "", time ?? ""].filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     /// "Dec 13", with the year only when it isn't this one. Both are YYYY-MM-DD.
     static func shortDay(_ day: String, today: String) -> String {
         guard let date = DateFormatting.day.date(from: day) else { return day }

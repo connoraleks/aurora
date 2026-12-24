@@ -5,7 +5,7 @@ import { releaseLabel, releasesFor } from "@/domain/whats-new";
 
 export const metadata: Metadata = { title: "What's new" };
 
-/** Every update's highlights, newest first (the popup shows only the latest, once). */
+/** Every update's highlights, newest first (the pop-up shows what is new to you, once). */
 export default function WhatsNewPage() {
   const releases = releasesFor("web");
   return (
