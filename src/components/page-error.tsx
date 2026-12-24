@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { reportBrowserError } from "@/lib/report-error";
 
 /** What Next.js hands an error page: the thrown value (its `digest` matches the server log) and a way to try again. */
 export type PageErrorProps = { error: unknown; retry: () => void };
@@ -14,6 +15,7 @@ export type PageErrorProps = { error: unknown; retry: () => void };
 export function PageError({ error, retry, home = "/home" }: PageErrorProps & { home?: string }) {
   useEffect(() => {
     console.error(error);
+    reportBrowserError(error, { handled: true });
   }, [error]);
   const digest = typeof error === "object" && error !== null && "digest" in error && typeof error.digest === "string" ? error.digest : null;
   return (

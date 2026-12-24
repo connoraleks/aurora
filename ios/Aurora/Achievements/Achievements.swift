@@ -34,6 +34,7 @@ enum Achievements {
     }
 
     static let all: [String: AchievementCopy] = [
+        "beginnings": .init(name: "Beginnings", symbol: "book.fill") { _ in "Start your first book" },
         "bookworm": .init(name: "Bookworm", symbol: "books.vertical.fill") { $0 == 1 ? "Finish your first book" : "Finish \(Achievements.plural($0, "book"))" },
         "page_turner": .init(name: "Page turner", symbol: "book.pages.fill") { "Read \(Achievements.n($0)) pages, in any format" },
         "on_a_roll": .init(name: "On a roll", symbol: "flame.fill") { "Read \(Achievements.n($0)) days in a row" },

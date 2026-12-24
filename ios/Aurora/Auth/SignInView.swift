@@ -82,6 +82,8 @@ struct SignInView: View {
         // Dragging the page down pulls the keyboard with it; tapping off the field puts it
         // away too (KeyboardDismissal, app-wide), so it can't sit on top of Continue.
         .scrollDismissesKeyboard(.interactively)
+        // Usage stats count nobody who is signed out: this is only for crash reports.
+        .usageScreen("Sign in")
         .task { await auth.loadProviders() }
         .pendingInvitePreview(api: api, preview: $invite)
         .watchesClipboardForLink($clipboardHasLink)

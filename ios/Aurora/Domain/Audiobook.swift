@@ -148,12 +148,15 @@ struct AudioPlace: Codable, Hashable {
     /// True when chapters pin the audio to the text (not just plain time).
     var followsChapters: Bool { anchors.count > 2 }
 
-    func percent(at seconds: Double) -> Double {
+    func percent(at seconds: Double) -> Double { Chapters.clamp(exactPercent(at: seconds)) }
+
+    /// The same, not rounded to the hundredth a saved percent has: that is several words.
+    func exactPercent(at seconds: Double) -> Double {
         let t = min(max(0, seconds), total)
         for (a, b) in zip(anchors, anchors.dropFirst()) where t <= b.seconds {
             let span = b.seconds - a.seconds
-            guard span > 0 else { return Chapters.clamp(b.percent) }
-            return Chapters.clamp(a.percent + (t - a.seconds) / span * (b.percent - a.percent))
+            guard span > 0 else { return b.percent }
+            return a.percent + (t - a.seconds) / span * (b.percent - a.percent)
         }
         return 100
     }

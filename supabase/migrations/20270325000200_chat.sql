@@ -620,6 +620,10 @@ begin
   if btrim(coalesce(p_body, '')) = '' then
     raise exception 'write something first' using errcode = '23514';
   end if;
+  -- Checked here because the table's own check would copy the start of the words to the server's log.
+  if char_length(btrim(p_body)) > 2000 then
+    raise exception 'keep it under 2,000 characters' using errcode = '23514';
+  end if;
 
   -- One at a time per person, so the limit below can't be raced past.
   perform pg_advisory_xact_lock(hashtextextended('chat:' || me::text, 0));
@@ -672,6 +676,10 @@ begin
   end if;
   if btrim(coalesce(p_body, '')) = '' then
     raise exception 'write something first' using errcode = '23514';
+  end if;
+  -- Checked here because the table's own check would copy the start of the words to the server's log.
+  if char_length(btrim(p_body)) > 2000 then
+    raise exception 'keep it under 2,000 characters' using errcode = '23514';
   end if;
   update public.messages set body = btrim(p_body), edited_at = now() where id = m.id and body is distinct from btrim(p_body);
 end;

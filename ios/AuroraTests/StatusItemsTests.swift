@@ -99,6 +99,19 @@ final class StatusItemsTests: XCTestCase {
         XCTAssertLessThan(fit(678, 300, cover: true).toolRows, 5)
     }
 
+    // MARK: The tools across the bottom (every other iPhone)
+
+    /// Six tools have a button each beside the light/dark switch on the narrowest iPhone;
+    /// zoomed to 320 the last ones share a menu.
+    func testBottomToolsFitTheNarrowestIPhone() {
+        func across(_ width: CGFloat) -> CGFloat { width - 28 - 10 - 44 }
+        XCTAssertEqual(ReaderToolCapsule.rows(tools: 6, across: across(375)), 6)
+        XCTAssertEqual(ReaderToolCapsule.rows(tools: 5, across: across(375)), 5)
+        let zoomed = ReaderToolCapsule.rows(tools: 6, across: across(320))
+        XCTAssertLessThan(zoomed, 6)
+        XCTAssertLessThanOrEqual(CGFloat(zoomed) * 44 + CGFloat(zoomed - 1) * 2 + 12, across(320))
+    }
+
     // MARK: The front camera at the column's foot (folded, turned right)
 
     private let turnedRight = CGSize(width: 678, height: 466)

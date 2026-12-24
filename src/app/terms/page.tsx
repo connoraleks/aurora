@@ -73,7 +73,7 @@ export default function TermsPage() {
 
       <Section title="Stores we link to">
         A book&rsquo;s &ldquo;Get a copy&rdquo; card links to stores and libraries run by other people. What you
-        buy or borrow there is between you and them. Some of those links earn us a commission:{" "}
+        buy or borrow there is between you and them. Some of those links may earn us a commission:{" "}
         <Link href="/support#paid-for" className="underline underline-offset-4">how Book Worms is paid for</Link>.
       </Section>
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getACopy, NO_SOURCES, PURCHASE_FOOTNOTE } from "./get-a-copy";
-import { NO_REFERRALS, REFERRAL_DISCLOSURE, referralIdsFrom, referralUrl, type ReferralContext } from "./referrals";
+import { AMAZON_DISCLOSURE, AUDIBLE_SIGN_UP, NO_REFERRALS, REFERRAL_DISCLOSURE, referralIdsFrom, referralUrl, type ReferralContext } from "./referrals";
 
 const IDS = referralIdsFrom({
   REFERRAL_BOOKSHOP_ID: "12345",
@@ -57,7 +57,31 @@ describe("referral links", () => {
     expect(u.kindle).toBe(`https://www.amazon.com/s?k=${q}&i=digital-text&tag=bookworms-20`);
     expect(u.audible).toBe(`https://www.amazon.com/s?k=${q}&i=audible&tag=bookworms-20`);
     expect(u.ebooks_com).toBe(`https://www.ebooks.com/en-us/searchapp/searchresults.net?term=${q}`);
-    expect(card.purchaseFootnote).toBe(`${PURCHASE_FOOTNOTE} ${REFERRAL_DISCLOSURE}`);
+    expect(card.purchaseFootnote).toBe(`${PURCHASE_FOOTNOTE} ${REFERRAL_DISCLOSURE} ${AMAZON_DISCLOSURE}`);
+  });
+
+  it("adds Amazon's own sentence only when an Amazon link carries a code", () => {
+    expect(getACopy(BOOK, APPLE, appUS)!.purchaseFootnote).toBe(`${PURCHASE_FOOTNOTE} ${REFERRAL_DISCLOSURE}`);
+    const amazonOnly = getACopy(BOOK, APPLE, { ids: { ...NO_REFERRALS, amazon: "bookworms-20" }, surface: "web" })!;
+    expect(amazonOnly.purchaseFootnote).toContain(AMAZON_DISCLOSURE);
+  });
+
+  it("marks exactly the links that carry a code", () => {
+    const marked = (c: ReturnType<typeof getACopy>) => c!.groups.flatMap((g) => g.links.filter((l) => l.referral).map((l) => l.id)).sort();
+    expect(marked(getACopy(BOOK, APPLE, web))).toEqual(["apple_books", "audible", "bookshop", "kindle", "kobo", "libro_fm"]);
+    expect(marked(getACopy(BOOK, APPLE, appUS))).toEqual(["apple_books", "bookshop", "kobo", "libro_fm"]);
+    expect(marked(getACopy(BOOK, APPLE))).toEqual([]);
+  });
+
+  it("offers an Audible sign-up under Audible's row only, and only where Amazon pays", () => {
+    const offers = (c: ReturnType<typeof getACopy>) => c!.groups.flatMap((g) => g.links.flatMap((l) => (l.offer ? [[l.id, l.offer.url]] : [])));
+    const signUp = [["audible", `${AUDIBLE_SIGN_UP}?tag=bookworms-20`]];
+    expect(offers(getACopy(BOOK, APPLE, web))).toEqual(signUp);
+    expect(offers(getACopy(BOOK, APPLE, appUS))).toEqual([]);
+    expect(offers(getACopy(BOOK, APPLE, appElsewhere))).toEqual([]);
+    expect(offers(getACopy(BOOK, APPLE))).toEqual([]);
+    expect(offers(getACopy(BOOK, APPLE, { ids: { ...IDS, amazon: null }, surface: "web" }))).toEqual([]);
+    expect(offers(getACopy(BOOK, APPLE, { ids: { ...IDS, amazonInApp: true }, surface: "app_us" }))).toEqual(signUp);
   });
 
   it("never changes the order or the labels", () => {

@@ -15,7 +15,7 @@ enum PageTurn: String, Codable, CaseIterable, Identifiable {
 /// The engine only knows pages. A spread is two consecutive pages of one chapter; a chapter
 /// with an odd page count gets a blank page at its end, so every chapter opens on a left page.
 @MainActor
-final class PagedReaderController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate, PageAccessibilityHost {
+final class PagedReaderController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate, PageAccessibilityHost, NarrationPages {
     let session: BookSession
     private(set) var style: TextStyle
     private(set) var theme: ReaderTheme
@@ -38,6 +38,20 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     var quoteSource: (() -> (title: String, author: String?))?
     /// Whether a selection can be shared as a picture (needs the website, so a signed-in reader).
     var canShareCard: (() -> Bool)?
+    /// Reading along with an audiobook: a tap on a line of text goes here first. Answers
+    /// whether it was taken (see `ReadAlong`).
+    var onTapLine: ((Position) -> Bool)?
+    /// Reading along is waiting for a line to be tapped, wherever on the page it is. The
+    /// margins still turn the page.
+    var wantsLine = false
+    /// The reader turned or jumped somewhere themselves (not the narration, not a re-layout).
+    var onReaderMoved: (() -> Void)?
+    var hidesPageNumbers = false {
+        didSet {
+            guard hidesPageNumbers != oldValue else { return }
+            for page in pages.values { page.hidesFooter = hidesPageNumbers }
+        }
+    }
     /// Where the reader is: the start of the first page shown, or the exact place they jumped to.
     private(set) var currentPosition: Position?
 
@@ -93,6 +107,14 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private var marksPlaceAfterRelayout = false
     /// The "you were here" marker on screen, if any.
     private var placeMarker: UIView?
+    /// The page turn or jump under way is the narration's (see `NarrationPages`).
+    private var isNarrationMove = false
+    /// The mark beside the line being narrated.
+    private var narrationMarker: UIView?
+    /// The glow on the word being spoken: one box, or two for a word split across lines.
+    private var narrationGlows: [NarrationGlowView] = []
+    /// The wash over the whole line being read.
+    private var narrationLine: NarrationGlowView?
 
     /// Draws curl turns (nil where Metal isn't available: UIKit's curl is used instead).
     private var curlView: PageCurlView?
@@ -346,6 +368,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     /// Jumps to a position from the contents, the scrubber, a bookmark or a link.
     func go(to position: Position, animated: Bool) {
+        isNarrationMove = false
+        jump(to: position, animated: animated)
+    }
+
+    private func jump(to position: Position, animated: Bool) {
         onWillJump?()
         target = position
         show(position, animated: animated, isJump: true)
@@ -377,8 +404,15 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         relayoutIfNeeded(force: true)
     }
 
-    func goForward() { turn(forward: true) }
-    func goBackward() { turn(forward: false) }
+    func goForward() { readerTurns(forward: true) }
+    func goBackward() { readerTurns(forward: false) }
+
+    private func readerTurns(forward: Bool) {
+        // A turn the narration started lands first, as its own.
+        finishAnimatedCurl()
+        isNarrationMove = false
+        turn(forward: forward)
+    }
 
     // MARK: - Hardware keyboard (iPad, or a keyboard paired with a phone)
 
@@ -498,7 +532,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             textSelection.clear()
             pager.setViewControllers(controllers, direction: backwards ? .reverse : .forward, animated: animated)
             if pager.delegate == nil { pager.delegate = self }
+            let isNarration = isNarrationMove
+            isNarrationMove = false
             settle(chapter: position.index, firstPage: first, layout: layout, exact: position, isJump: isJump)
+            if isJump, !isNarration { onReaderMoved?() }
             if marksPlaceAfterRelayout, !animated, !isJump {
                 marksPlaceAfterRelayout = false
                 markPlace(position)
@@ -545,6 +582,146 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         UIAccessibility.post(notification: .layoutChanged, argument: page.pageView)
     }
 
+    // MARK: - Reading along (NarrationPages)
+
+    var canMoveForNarration: Bool {
+        isViewLoaded && view.window != nil && UIApplication.shared.applicationState == .active
+            && !isTransitioning && !isShowing && deferredShow == nil
+            && !textSelection.isActive && presentedViewController == nil
+    }
+
+    /// Looks a few turns either way of what's showing for the page with a place on it.
+    func narrationDistance(to position: Position) -> NarrationDistance {
+        guard let shown = visiblePages() else { return .unknown }
+        let isSpread = mode?.spread ?? false
+        func holds(_ chapter: Int, _ first: Int, _ layout: ChapterLayout) -> Bool {
+            guard chapter == position.index else { return false }
+            return (first ... first + (isSpread ? 1 : 0)).contains(layout.page(containingCanonical: position.offset))
+        }
+        let start = shown.first
+        if holds(start.ref.chapter, start.ref.page, start.layout) { return .onScreen }
+        let forward = (position.index, position.offset) > (start.ref.chapter, start.layout.canonicalStart(ofPage: start.ref.page))
+        let edge = forward ? shown.last : shown.first
+        var at = (chapter: edge.ref.chapter, page: edge.ref.page, layout: edge.layout)
+        for turns in 1 ... 3 {
+            guard let next = page(from: at.chapter, page: at.page, layout: at.layout, step: forward ? 1 : -1) else {
+                // The edge of the book, or a chapter still being laid out (asking starts it).
+                let other = at.chapter + (forward ? 1 : -1)
+                let isComing = session.document.readingOrder.indices.contains(other)
+                return isComing && abs(position.index - other) <= 1 ? .unknown : .far
+            }
+            let first = isSpread ? next.page - next.page % 2 : next.page
+            if holds(next.chapter, first, next.layout) { return .turns(forward ? turns : -turns) }
+            at = (next.chapter, forward && isSpread ? first + 1 : first, next.layout)
+        }
+        return .far
+    }
+
+    func turnForNarration(forward: Bool) {
+        isNarrationMove = true
+        turn(forward: forward)
+        // Nothing to turn to after all, or it has landed already (Reduce Motion).
+        if !isTransitioning { isNarrationMove = false }
+    }
+
+    func goForNarration(to position: Position) {
+        isNarrationMove = true
+        jump(to: position, animated: false)
+        if !isShowing { isNarrationMove = false }
+    }
+
+    /// A thin bar in the margin beside the line being read, sliding from line to line. Over
+    /// the pager like the "you were here" marker, so the curl's pictures never include it.
+    func markNarration(at position: Position?, showsWord: Bool, showsLine: Bool) {
+        guard let position, let pager, !isTransitioning, !isShowing,
+              let page = shownPages.first(where: { page in
+                  !page.isBlank && page.ref.chapter == position.index
+                      && page.layout.page(containingCanonical: position.offset) == page.ref.page
+              }),
+              let line = page.lineRect(atCanonical: position.offset), let text = page.textFrame
+        else {
+            hideNarrationMarks()
+            return
+        }
+        // Always the same distance from the text, whatever this line's own indent.
+        let box = page.view.convert(CGRect(x: text.minX, y: line.minY, width: text.width, height: line.height), to: view)
+        let frame = CGRect(x: max(4, box.minX - 13), y: box.minY + 1, width: 4, height: max(8, box.height - 2))
+        let marker = narrationMarker ?? {
+            let marker = UIView()
+            marker.isUserInteractionEnabled = false
+            marker.layer.cornerRadius = 2
+            marker.isHidden = true
+            narrationMarker = marker
+            return marker
+        }()
+        marker.backgroundColor = Self.placeMarkerColour(dark: theme.isDark)
+        if marker.superview !== view { view.insertSubview(marker, aboveSubview: pager.view) }
+        wash(over: showsLine ? page.lineTextRect(atCanonical: position.offset) : nil, in: page, isUnderWord: showsWord)
+        glow(on: showsWord ? page.wordRects(atCanonical: position.offset) : [], in: page)
+        guard marker.frame != frame || marker.isHidden else { return }
+        // It slides down to the next line; anywhere else, it's just there.
+        let isNextLine = !marker.isHidden && marker.frame.minX == frame.minX && abs(marker.frame.minY - frame.minY) < frame.height * 3
+        marker.isHidden = false
+        guard isNextLine, !UIAccessibility.isReduceMotionEnabled else {
+            marker.frame = frame
+            return
+        }
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { marker.frame = frame }
+    }
+
+    /// Lights up the whole line, under its text. It moves down with the mark beside it.
+    private func wash(over line: CGRect?, in page: PageViewController, isUnderWord: Bool) {
+        guard let line else {
+            narrationLine?.isHidden = true
+            return
+        }
+        let wash = narrationLine ?? NarrationGlowView()
+        narrationLine = wash
+        if wash.superview !== page.view {
+            wash.isHidden = true
+            page.view.insertSubview(wash, at: 0)
+        }
+        // Fainter with the word lit as well, so the word still stands out.
+        wash.show(colour: Self.placeMarkerColour(dark: theme.isDark), onDark: theme.isDark, as: isUnderWord ? .lineUnderWord : .line)
+        let frame = line.insetBy(dx: -5, dy: -1)
+        guard wash.isHidden || wash.frame != frame else { return }
+        let isNextLine = !wash.isHidden && frame.minY > wash.frame.minY && frame.minY - wash.frame.minY < frame.height * 3
+        wash.isHidden = false
+        wash.move(to: frame, over: isNextLine && !UIAccessibility.isReduceMotionEnabled ? 0.25 : 0)
+    }
+
+    /// Glows on the word being spoken, under the page's text so the letters stay as dark as
+    /// ever. It slips along the line from word to word, and is just there on a new line.
+    private func glow(on words: [CGRect], in page: PageViewController) {
+        while narrationGlows.count < words.count { narrationGlows.append(NarrationGlowView()) }
+        for glow in narrationGlows where glow.superview !== page.view {
+            glow.isHidden = true
+            if let line = narrationLine, line.superview === page.view {
+                page.view.insertSubview(glow, aboveSubview: line)
+            } else {
+                page.view.insertSubview(glow, at: 0)
+            }
+        }
+        for (i, glow) in narrationGlows.enumerated() {
+            guard i < words.count else {
+                glow.isHidden = true
+                continue
+            }
+            let frame = words[i].insetBy(dx: -3, dy: -1)
+            glow.show(colour: Self.placeMarkerColour(dark: theme.isDark), onDark: theme.isDark, as: .word)
+            guard glow.isHidden || glow.frame != frame else { continue }
+            let isAlongTheLine = !glow.isHidden && abs(glow.frame.midY - frame.midY) < frame.height / 2 && frame.minX > glow.frame.minX
+            glow.isHidden = false
+            glow.move(to: frame, over: isAlongTheLine && !UIAccessibility.isReduceMotionEnabled ? 0.12 : 0)
+        }
+    }
+
+    private func hideNarrationMarks() {
+        narrationMarker?.isHidden = true
+        narrationLine?.isHidden = true
+        narrationGlows.forEach { $0.isHidden = true }
+    }
+
     // MARK: - VoiceOver page turns (PageAccessibilityHost)
 
     /// A turn VoiceOver asked for is under way: when it lands, VoiceOver moves to the new page.
@@ -557,7 +734,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
               neighbours(of: shown, forward: forward) != nil || edgeChapter(of: shown, forward: forward) != nil
         else { return false }
         movesVoiceOverOnLanding = true
-        turn(forward: forward)
+        readerTurns(forward: forward)
         return true
     }
 
@@ -568,6 +745,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private func clearPlaceMarker() {
         placeMarker?.removeFromSuperview()
         placeMarker = nil
+        hideNarrationMarks()
     }
 
     /// The app's accent for the page colour: amber on dark pages, terracotta on light ones.
@@ -579,8 +757,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private func didLand() {
         clearPlaceMarker()
         target = nil
+        let isNarration = isNarrationMove
+        isNarrationMove = false
         guard let shown = visiblePages() else { return }
         settle(chapter: shown.first.ref.chapter, firstPage: shown.first.ref.page, layout: shown.first.layout, exact: nil, isJump: false)
+        if !isNarration { onReaderMoved?() }
         if movesVoiceOverOnLanding {
             // The page VoiceOver was on has left the screen: put it on the new one, which it reads.
             movesVoiceOverOnLanding = false
@@ -824,6 +1005,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             cached.insets = pageInsets
             cached.titleInset = titleInset
             cached.accessibilityHost = self
+            cached.hidesFooter = hidesPageNumbers
             return cached
         }
         let footer = page < layout.pageCount && layout.pageCount > 1 ? "\(page + 1) of \(layout.pageCount)" : ""
@@ -838,6 +1020,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         )
         controller.setHighlights(highlightsProvider?(chapter) ?? [])
         controller.accessibilityHost = self
+        controller.hidesFooter = hidesPageNumbers
         pages[key] = controller
         return controller
     }
@@ -1075,6 +1258,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
         isTransitioning = true
+        isNarrationMove = false
+        hideNarrationMarks()
         textSelection.clear()
     }
 
@@ -1104,6 +1289,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             sink("picture of page \(page.ref.chapter).\(page.ref.page) made (\(why)), in window: \(page.viewIfLoaded?.window != nil)")
         }
         #endif
+        // The picture is kept, and the glow won't be on that word by the time it's used.
+        let glows = (narrationGlows + [narrationLine].compactMap { $0 }).filter { !$0.isHidden && $0.superview === page.view }
+        glows.forEach { $0.isHidden = true }
+        defer { glows.forEach { $0.isHidden = false } }
         guard let texture = curlView.texture(of: page, size: size) else { return nil }
         picturesMade += 1
         curlTextures[key] = CurlTexture(page: page, size: size, insets: page.insets, texture: texture)
@@ -1239,6 +1428,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         curlView?.scene = nil
         isTransitioning = false
         if completed { didLand() }
+        isNarrationMove = false
         timing.end(completed: completed, landingMs: (CACurrentMediaTime() - landingStart) * 1000)
         // The selection's own turn was put back: it stays where it was.
         if isSelectionTurn {
@@ -1280,6 +1470,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private func dragBegan(at location: CGPoint, translation: CGPoint, velocity: CGPoint) {
         let began = CACurrentMediaTime()
         finishAnimatedCurl()
+        isNarrationMove = false
         clearPlaceMarker()
         textSelection.clear()
         guard activeTurn == nil, let pager, let shown = pager.viewControllers, !shown.isEmpty else { return }
@@ -1357,6 +1548,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         dragEnded(velocity: CGPoint(x: release ?? 0, y: 0), cancelled: release == nil)
     }
 
+    /// A tap at a point in the view's unit square.
+    func debugTap(at point: CGPoint) {
+        tapped(at: CGPoint(x: point.x * view.bounds.width, y: point.y * view.bounds.height))
+    }
+
     /// Whether a page turn is under way.
     var debugIsTurning: Bool { activeTurn != nil }
     #endif
@@ -1385,27 +1581,37 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     }
 
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
+        tapped(at: gesture.location(in: view))
+    }
+
+    private func tapped(at point: CGPoint) {
         // With text selected, a tap is about the selection: it never turns the page.
         if textSelection.isActive {
-            textSelection.tapped(at: gesture.location(in: view))
+            textSelection.tapped(at: point)
             return
         }
         for page in shownPages where page.isViewLoaded && page.view.window != nil {
-            if let link = page.link(at: gesture.location(in: page.view)) {
+            if let link = page.link(at: view.convert(point, to: page.view)) {
                 follow(link)
                 return
             }
         }
+        let x = point.x / max(view.bounds.width, 1)
+        // On a spread the outer fifths turn pages, leaving the text of both pages tappable.
+        let edge: CGFloat = (mode?.spread ?? false) ? 0.2 : 0.25
+        // Reading along: a tap on a line says that's the line being heard.
+        if let onTapLine, wantsLine || (x >= edge && x <= 1 - edge) {
+            for page in shownPages where page.isViewLoaded && page.view.window != nil {
+                if let line = page.textPosition(at: view.convert(point, to: page.view)), onTapLine(line) { return }
+            }
+        }
         // A tap on a highlight selects it, to recolour, share or remove it.
         for page in shownPages where page.isViewLoaded && page.view.window != nil {
-            if let highlight = page.highlight(at: gesture.location(in: page.view)) {
+            if let highlight = page.highlight(at: view.convert(point, to: page.view)) {
                 textSelection.select(highlight, on: page)
                 return
             }
         }
-        let x = gesture.location(in: view).x / max(view.bounds.width, 1)
-        // On a spread the outer fifths turn pages, leaving the text of both pages tappable.
-        let edge: CGFloat = (mode?.spread ?? false) ? 0.2 : 0.25
         if x < edge {
             goBackward()
         } else if x > 1 - edge {
@@ -1484,5 +1690,57 @@ enum ReadingSafeArea {
         if all[sizeKey] == nil, all.count >= maxSizes { all = [:] }
         all[sizeKey] = value
         defaults.set(all, forKey: key)
+    }
+}
+
+/// A soft light behind the word being spoken, or its line: a faint wash of the accent with a glow around
+/// it, light enough that the word, and the ones beside it, stay easy to read.
+private final class NarrationGlowView: UIView {
+    init() {
+        super.init(frame: .zero)
+        isHidden = true
+        isUserInteractionEnabled = false
+        layer.cornerRadius = 5
+        layer.cornerCurve = .continuous
+        layer.shadowOffset = .zero
+        layer.shadowRadius = 6
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    enum Kind { case word, line, lineUnderWord }
+
+    func show(colour: UIColor, onDark: Bool, as kind: Kind) {
+        let strength: CGFloat = switch kind {
+        case .word: onDark ? 0.16 : 0.11
+        case .line: onDark ? 0.17 : 0.12
+        case .lineUnderWord: onDark ? 0.1 : 0.07
+        }
+        backgroundColor = colour.withAlphaComponent(strength)
+        layer.shadowColor = colour.cgColor
+        // Around a whole line it would spill onto the lines above and below.
+        layer.shadowOpacity = kind == .word ? onDark ? 0.24 : 0.18 : 0
+    }
+
+    /// The glow around it changes size along with it: views don't animate their shadow's path.
+    func move(to frame: CGRect, over duration: TimeInterval) {
+        guard duration > 0 else {
+            layer.removeAllAnimations()
+            self.frame = frame
+            return
+        }
+        let glow = CABasicAnimation(keyPath: "shadowPath")
+        glow.fromValue = layer.presentation()?.shadowPath ?? layer.shadowPath
+        glow.duration = duration
+        glow.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        UIView.animate(withDuration: duration, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) { self.frame = frame }
+        layoutIfNeeded()
+        layer.add(glow, forKey: "shadowPath")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
     }
 }
