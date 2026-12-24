@@ -692,6 +692,11 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --danger: var(--washed-danger);
   --focus: var(--washed-focus);
   --ring-streak: var(--washed-ring-streak);
+  /* A cover glowing over your color lends its hue, a little softer, and keeps your brightness
+     (ThemeWashView.coverStrength on iPhone), so text reads on any cover. */
+  --cover-blend: color;
+  --cover-strength: 0.75;
+  --card-tint-brightness: 0.4;
 }
 .washed { --page-wash: var(--wash-night); --bg: var(--wash-bg-night); --surface-raised: var(--wash-raised-night); }
 /* Night's soft badges are a deep shade of their color here, so the text on them still reads. */
@@ -701,10 +706,10 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --danger-soft: rgb(73 42 38 / 0.5);
 }
 [data-theme="paper"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --surface-raised: var(--wash-raised-paper); }
-[data-theme="paper"] .washed { --success-soft: var(--base-success-soft); --warning-soft: var(--base-warning-soft); --danger-soft: var(--base-danger-soft); }
+[data-theme="paper"] .washed { --card-tint-brightness: 1; --success-soft: var(--base-success-soft); --warning-soft: var(--base-warning-soft); --danger-soft: var(--base-danger-soft); }
 @media (prefers-color-scheme: light) {
   [data-theme="system"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --surface-raised: var(--wash-raised-paper); }
-  [data-theme="system"] .washed { --success-soft: var(--base-success-soft); --warning-soft: var(--base-warning-soft); --danger-soft: var(--base-danger-soft); }
+  [data-theme="system"] .washed { --card-tint-brightness: 1; --success-soft: var(--base-success-soft); --warning-soft: var(--base-warning-soft); --danger-soft: var(--base-danger-soft); }
 }
 .washed .page-themed:not(.washed) {
   --bg: var(--base-bg);

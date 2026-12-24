@@ -39,8 +39,6 @@ const fadeUp = "linear-gradient(to top, #000, transparent)";
 
 /** How strongly the brand glow shows behind a page in the app's own look. */
 const WASH = "var(--theme-wash)";
-/** How present the cover glow is, 0 ("Off" or a glow of 0) to 1: your color makes room for it. */
-const COVER = "min(var(--backdrop-scale, 1), 1)";
 /** 1 when your theme's backdrop color reaches the whole app (set in src/app/(app)/layout.tsx), else 0. */
 const APP_WASH = "var(--app-wash, 0)";
 
@@ -70,7 +68,7 @@ export function GlowLayers() {
  * The reader's cover glow setting (Customize your page > Theme) scales it through --backdrop-scale and
  * in "calm" softens the cover and hides the shelf glow and dust (see [data-backdrop] in globals.css).
  * When your theme has a backdrop color (`appWash`), it fills the page as on every other screen
- * and the cover glows over it from the top, where the color dims to make room. The cover glow
+ * and the cover tints it from the top, at the brightness your color already has. The cover glow
  * setting never touches the color itself: "Off" or a glow of 0 looks like a page with no cover.
  * In "Cover glow" the shelf still glows along the bottom, over your color, so it never looks
  * the same as "Calm". With no other books, the shelf glow is the cover itself.
@@ -88,24 +86,19 @@ export function CoverBackdrop({
   appWash?: boolean;
 }) {
   // No other books: the cover glows along the bottom too, so "Cover glow" still differs from "Calm".
+  // Over your color a cover lends its hue, not its brightness, so text reads on any cover.
+  const mixBlendMode = (appWash ? "var(--cover-blend, normal)" : "normal") as CSSProperties["mixBlendMode"];
   const glow = (shelf.length > 0 ? shelf : [book]).slice(0, 6);
   return (
     <div aria-hidden data-backdrop-layer="page" className={cn("pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
       <div className="relative h-full">
-        {appWash && (
-          <>
-            <div className="bg-page-wash absolute inset-0" style={{ opacity: APP_WASH }} />
-            <div
-              className="absolute inset-x-0 top-0 h-[max(46rem,85vh)] bg-[var(--base-bg)]"
-              style={{ opacity: `calc(${APP_WASH} * 0.5 * ${COVER})`, maskImage: fadeDown, WebkitMaskImage: fadeDown }}
-            />
-          </>
-        )}
+        {appWash && <div className="bg-page-wash absolute inset-0" style={{ opacity: APP_WASH }} />}
         <div
           className="absolute -top-[max(12rem,12vw)] left-1/2 h-[max(52rem,62vw)] w-[max(84rem,100vw)] -translate-x-[58%]"
           style={{
+            mixBlendMode,
             // --calm-cover: "Calm" keeps the cover softer than "Cover glow" (globals.css).
-            opacity: "calc(var(--backdrop-opacity) * var(--backdrop-scale, 1) * var(--calm-cover, 1))",
+            opacity: `calc(var(--backdrop-opacity) * var(--backdrop-scale, 1) * var(--calm-cover, 1)${appWash ? " * var(--cover-strength, 1)" : ""})`,
             maskImage: "radial-gradient(closest-side, #000 35%, transparent)",
             WebkitMaskImage: "radial-gradient(closest-side, #000 35%, transparent)",
           }}
@@ -123,7 +116,7 @@ export function CoverBackdrop({
         />
 
         {/* Phones show the first three (see .backdrop-shelf in globals.css), spread across the width. */}
-        <div className="backdrop-extra backdrop-shelves absolute inset-0" style={{ "--glow-count": glow.length, "--glow-count-sm": Math.min(glow.length, 3) } as CSSProperties}>
+        <div className="backdrop-extra backdrop-shelves absolute inset-0" style={{ mixBlendMode, "--glow-count": glow.length, "--glow-count-sm": Math.min(glow.length, 3) } as CSSProperties}>
           {glow.map((b, i) => (
             <div
               key={`${b.title}-${i}`}
@@ -169,6 +162,8 @@ export function CoverTint({ book }: { book: BackdropBook }) {
         opacity: "calc(var(--card-tint-opacity) * var(--backdrop-scale, 1))",
         maskImage: "linear-gradient(90deg, #000, transparent 75%)",
         WebkitMaskImage: "linear-gradient(90deg, #000, transparent 75%)",
+        // On your theme's color a bright cover would wash out the card's small text.
+        filter: "brightness(var(--card-tint-brightness, 1))",
       }}
     >
       <CoverWash book={book} className="size-full scale-125 blur-2xl saturate-150" />

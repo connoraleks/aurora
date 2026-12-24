@@ -172,6 +172,11 @@ describe("the three copies of the palette agree", () => {
     }
   });
 
+  it("a cover glows over a theme's color as strongly on both", () => {
+    const pageTheming = read("../../ios/Aurora/Friends/PageTheming.swift");
+    expect(pageTheming).toContain(`static let coverStrength = ${css.match(/--cover-strength: ([\d.]+);/)![1]}`);
+  });
+
   it("Theme.swift matches globals.css", () => {
     for (const name of ["bg", "surface", "surface-raised", "surface-sunken", "line", "line-strong", "field-edge", "ink", "ink-muted", "ink-faint", "primary", "primary-ink", "accent", "accent-ink", "accent-soft", "success", "danger"]) {
       // Colors a theme can replace (accent, primary) keep the app's own as `base…` (AppThemeStore).

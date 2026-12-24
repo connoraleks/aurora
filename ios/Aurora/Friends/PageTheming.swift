@@ -150,13 +150,16 @@ extension View {
 /// across the app, every screen (AmbientBackground). It keeps its strength whatever the cover
 /// glow is set to, so "Off" or a glow of 0 still shows it.
 ///
-/// With a `cover` (a screen that glows with a book's art), the cover glows over the color from
-/// the top, where the color dims to make room. Same as the website's CoverBackdrop.
+/// With a `cover` (a screen that glows with a book's art), the cover tints the color from the
+/// top: it lends its hue and keeps the color's own brightness, so text reads on any cover.
+/// Same as the website's CoverBackdrop.
 struct ThemeWashView: View {
     let wash: PageWash
     var cover: UIImage?
     /// "Cover glow": the shelf glowing along the bottom, over the color (AmbientBackground).
     var shelf: [UIImage] = []
+    /// A cover is a little softer over your color than over the app's own look (--cover-strength).
+    static let coverStrength = 0.75
     /// Customize your page > Theme > Cover glow: "cover", "calm" or "plain", and a 0–150 strength (as AmbientBackground).
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
@@ -167,17 +170,16 @@ struct ThemeWashView: View {
             wash.gradient
             if let cover, setting > 0 {
                 GeometryReader { geo in
-                    Theme.baseBg
-                        .frame(height: geo.size.height * 0.85)
-                        .opacity(0.5 * min(1, setting))
-                        .mask(LinearGradient(colors: [.black, .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
-                    CoverGlow(cover: cover, size: geo.size, scale: setting)
+                    CoverGlow(cover: cover, size: geo.size, scale: setting * Self.coverStrength)
+                        .blendMode(.color)
                     if style == "cover" {
                         ShelfGlow(covers: ShelfGlow.covers(cover: cover, shelf: shelf), size: geo.size, scale: setting)
+                            .blendMode(.color)
                     }
                 }
             }
         }
+        .compositingGroup() // the covers mix with the color only, not what's behind the screen
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
