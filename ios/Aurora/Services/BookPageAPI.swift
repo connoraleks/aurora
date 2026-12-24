@@ -75,7 +75,7 @@ extension AuroraAPI {
         guard !clubBookIds.isEmpty else { return [] }
         return try await client
             .from("meetings")
-            .select("id, club_id, club_book_id, title, starts_at")
+            .select(Reads.nextMeetingColumns)
             .in("club_book_id", values: clubBookIds.map(\.uuidString))
             .gt("starts_at", value: Timestamp.string(Date()))
             .order("starts_at")

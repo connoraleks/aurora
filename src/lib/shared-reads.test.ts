@@ -147,22 +147,17 @@ const KNOWN_FUNCTIONS: Known[] = [
 
 /**
  * The iPhone's longer reads (five names or more) that are not one of the shared lists, by
- * file and table. Each is either different on purpose or still waiting to be made one with
- * the website's. A new long read on the iPhone belongs in ./reads.ts unless it has a reason here.
+ * file and table. Each is different on purpose and says why. A new long read on the iPhone
+ * belongs in ./reads.ts unless it has a reason here.
  */
 const ROLLOUT = "asks for the newest columns first and falls back while a migration is still rolling out, as the website's own helper does";
-const NOT_YET = "the website reads the same thing with a slightly different list; to be made one once the iPhone app can be built and tested with the change";
 const IPHONE_OWN_READS: { file: string; table: string; reads: number; why: string }[] = [
   { file: "ios/Aurora/Services/AuroraAPI.swift", table: "user_books", reads: 3, why: "Your library: the row and the book's fields are the shared lists (MY_SHELF_COLUMNS, SHELF_BOOK_COLUMNS); only the book under the row differs, the catalog's (books) where the website asks shown_book, so the catalog's cover and your pick stay apart (see shown-book.test.ts)" },
   { file: "ios/Aurora/Services/ShelvesAPI.swift", table: "user_books", reads: 1, why: "A friend's bookcase read straight from the table, only for the moment before the profile_shelf function is live; both apps read it through that function" },
   { file: "ios/Aurora/Services/ShelvesAPI.swift", table: "progress_events", reads: 1, why: "A book's log history, with each entry's page, time and note; the website's book page reads the whole row" },
   { file: "ios/Aurora/Services/QuotesAPI.swift", table: "quotes", reads: 1, why: "Your own quotes: the website reads them through a database function" },
   { file: "ios/Aurora/Services/AccountAPI.swift", table: "profiles", reads: 1, why: "The profile editor: only the fields you can change" },
-  { file: "ios/Aurora/Services/BookPageAPI.swift", table: "meetings", reads: 1, why: `The next meeting on a book's page: ${NOT_YET}` },
-  { file: "ios/Aurora/Services/SocialAPI.swift", table: "club_books", reads: 1, why: `The book at the top of a club's discussion: ${NOT_YET}` },
-  { file: "ios/Aurora/Services/SocialAPI.swift", table: "round_nominations", reads: 1, why: `A vote's nominations: ${NOT_YET}` },
-  { file: "ios/Aurora/Services/ComicsAPI.swift", table: "books", reads: 2, why: `What a comic collects ${ROLLOUT}; a comic's series fields: ${NOT_YET}` },
-  { file: "ios/Aurora/Shelf/BookSeries.swift", table: "books", reads: 1, why: `A book's series fields: ${NOT_YET}` },
+  { file: "ios/Aurora/Services/ComicsAPI.swift", table: "books", reads: 1, why: `What a comic collects ${ROLLOUT}` },
   { file: "ios/Aurora/Services/ProfileSpaceAPI.swift", table: "guestbook_entries", reads: 1, why: `The guestbook ${ROLLOUT}` },
   { file: "ios/Aurora/Services/ProfileSpaceAPI.swift", table: "profile_pages", reads: 2, why: `Your page and your theme: each ${ROLLOUT}` },
 ];

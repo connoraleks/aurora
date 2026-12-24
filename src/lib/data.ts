@@ -26,7 +26,7 @@ import { isSuggestionReason, type SuggestionWhy } from "@/domain/friend-suggesti
 import { createClient, getViewer } from "@/lib/supabase/server";
 import {
   ACTIVITY_COLUMNS,
-  BOOK_FIELDS,
+  BOOK_PAGE_COLUMNS,
   BOOK_REVIEW_COLUMNS,
   CHEER_RECEIVED_COLUMNS,
   CLUB_BOOK_COLUMNS,
@@ -35,10 +35,13 @@ import {
   CLUB_READ_COLUMNS,
   COLLECTION_COLUMNS,
   COMMENT_COLUMNS,
+  DISCUSSION_BOOK_COLUMNS,
   FRIENDSHIP_COLUMNS,
   MEETING_COLUMNS,
   MY_CLUB_COLUMNS,
   MY_SHELF_COLUMNS,
+  NEXT_MEETING_COLUMNS,
+  NOMINATION_COLUMNS,
   PERSON,
   PERSON_PAGE_COLUMNS,
   POLL_COLUMNS,
@@ -362,13 +365,6 @@ export interface ProgressEventRow {
   minutes?: number | null;
 }
 
-/** A book's columns inside `book:shown_book(...)`, where the cover is already the one to show. */
-const BOOK_COLUMNS = `${BOOK_FIELDS}, cover_url`;
-
-/** The same for a book on its own (`from("books")`, `book:books(...)`): your cover when you have the book. */
-const LONE_BOOK_COLUMNS = `${BOOK_FIELDS}, ${SHOWN_COVER}`;
-
-
 /**
  * Books of the reader's series that are in the catalog but not in their library, by series
  * key, for the "+ Add" slots when sorting the Library by series.
@@ -553,8 +549,6 @@ export interface BookReview {
   profile: Pick<Profile, "username" | "display_name" | "avatar_url"> | null;
 }
 
-/** books columns the book page needs beyond BOOK_COLUMNS (series link, comic kind). */
-const BOOK_PAGE_EXTRA_COLUMNS = "series_slug, comic_kind, issue_number, metron_series_id";
 
 export async function getBookPage(bookId: string): Promise<BookPage | null> {
   const viewer = await getViewer();
@@ -566,7 +560,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   const ownCopy = (columns: string) =>
     supabase.from("user_books").select(columns).eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle();
   const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows, addedByMe, collectsRow] = await Promise.all([
-    supabase.from("books").select(`${LONE_BOOK_COLUMNS}, ${BOOK_PAGE_EXTRA_COLUMNS}`).eq("id", bookId).maybeSingle(),
+    supabase.from("books").select(BOOK_PAGE_COLUMNS).eq("id", bookId).maybeSingle(),
     (async (): Promise<{ data: (ShelfEntry & ShelfOwnColumns) | null }> => {
       const columns = `${SHELF_COPY_COLUMNS}, own_genre, own_series_name, own_series_position`;
       let found = await ownCopy(columns);
@@ -579,7 +573,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     // The next meeting about this book in any of the viewer's clubs (RLS limits meetings too).
     supabase
       .from("meetings")
-      .select("id, title, starts_at, club_id, club_book:club_books!inner(book_id)")
+      .select(NEXT_MEETING_COLUMNS)
       .eq("club_book.book_id", bookId)
       .gt("starts_at", new Date().toISOString())
       .order("starts_at")
@@ -865,7 +859,7 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
   const supabase = await createClient();
   const { data: clubBook } = await supabase
     .from("club_books")
-    .select(`id, club_id, status, book:shown_book!inner(${BOOK_COLUMNS})`)
+    .select(DISCUSSION_BOOK_COLUMNS)
     .eq("id", clubBookId)
     .maybeSingle();
   if (!clubBook) return null;
@@ -977,7 +971,7 @@ export async function getRound(roundId: string): Promise<RoundDetail | null> {
   const [noms, ballot, results] = await Promise.all([
     supabase
       .from("round_nominations")
-      .select(`id, book_id, nominated_by, pitch, book:books!inner(${LONE_BOOK_COLUMNS}), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)`)
+      .select(NOMINATION_COLUMNS)
       .eq("round_id", roundId)
       .order("created_at"),
     supabase.from("round_ballots").select("ranking").eq("round_id", roundId).eq("user_id", viewer.id).maybeSingle(),

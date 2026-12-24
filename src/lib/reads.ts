@@ -36,6 +36,13 @@ export const BOOK_FIELDS =
   "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
 
 /**
+ * A book for its own page: its fields, your cover when you have it, its series link and what
+ * kind of comic it is. The iPhone gets the rest of the page from the website and reads this
+ * row for the series line and the comic details.
+ */
+export const BOOK_PAGE_COLUMNS = `${BOOK_FIELDS}, ${SHOWN_COVER}, series_slug, comic_kind, issue_number, metron_series_id`;
+
+/**
  * The book under a bookcase's row, with its comic kind (the Books / Comics filter) and genres
  * (Group by Genre). The website asks for it through shown_book, so cover_url is the cover to
  * show. The iPhone's own library asks the catalog (books) and picks between that cover and
@@ -110,6 +117,18 @@ export const CLUB_BOOK_COLUMNS = `id, status, book_id, finish_by, ${SHOWN_BOOK}`
 
 /** Which of your clubs read a book: the line on the book's page. */
 export const CLUB_READ_COLUMNS = "id, status, club:clubs!inner(id, name)";
+
+/** The book a club's discussion is about, wearing the club's cover, with the day to finish it by. */
+export const DISCUSSION_BOOK_COLUMNS = `id, club_id, status, book_id, finish_by, book:shown_book!inner(${BOOK_FIELDS}, cover_url)`;
+
+/**
+ * A coming meeting about a book, for the book's page. The website finds it by the book
+ * (through club_book); the iPhone by the club reads it already loaded (club_book_id).
+ */
+export const NEXT_MEETING_COLUMNS = "id, club_id, club_book_id, title, starts_at, club_book:club_books!inner(book_id)";
+
+/** A book put forward in a vote, wearing your cover when you have it, with who nominated it. */
+export const NOMINATION_COLUMNS = `id, book_id, nominated_by, pitch, book:books!inner(${BOOK_FIELDS}, ${SHOWN_COVER}), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)`;
 
 /** A meeting, with who is coming and the book it is about. */
 export const MEETING_COLUMNS =
