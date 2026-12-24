@@ -171,12 +171,13 @@ struct PaceGoalSheet: View {
                         ? fresh ? "You read about \(GoalUnit.grouped(start)) a day now." : "You started at \(GoalUnit.grouped(start)) a day."
                         : target > unit.max ? "Pick \(GoalUnit.grouped(unit.max)) or fewer." : "Pick more than the \(GoalUnit.grouped(start)) you read \(fresh ? "now" : "when you started").")
                 }
+                // Above the red button: under it, the sheet at half height hides it.
+                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
                 if goal != nil {
                     Section {
                         DestructiveButton("Remove the goal") { save(removing: true) }
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
             .themedForm()
             .disabled(isSaving)
