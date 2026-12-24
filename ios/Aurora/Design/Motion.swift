@@ -6,7 +6,7 @@ import SwiftUI
 /// - `settle`: something arrives, leaves or changes place (a card closing, a row going away).
 /// - `fill`: an amount grows or shrinks (a progress bar, a ring).
 /// - a number rolls to its new value (`rollsNumber`).
-/// - an icon changes into another in place (`swapsSymbol`): play into pause, plus into a check.
+/// - an icon changes into another in place (`swapsSymbol`): play into pause.
 /// - `pulse`: a page's loading shapes breathe until the page arrives (`LoadingPanels`).
 ///
 /// All of them stand still with Reduce Motion on: the new state just shows.

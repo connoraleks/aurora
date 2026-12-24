@@ -628,18 +628,19 @@ private struct QuickAddButton: View {
     let added: Bool
     let action: () -> Void
 
-    private var symbol: String { added ? "checkmark" : item.onShelf ? "play.fill" : "plus" }
-
     var body: some View {
         Button(action: action) {
-            // The icon stays in place under the spinner, so the plus can turn into the check.
+            // The plus shrinks away under the spinner, and the check grows in where it was.
             ZStack {
-                Image(systemName: symbol)
-                    .swapsSymbol(symbol)
-                    .font(.system(size: 13, weight: .bold))
-                    .opacity(busy ? 0 : 1)
-                if busy { ProgressView().controlSize(.small).tint(Theme.primaryInk) }
+                if busy {
+                    ProgressView().controlSize(.small).tint(Theme.primaryInk)
+                } else {
+                    Image(systemName: added ? "checkmark" : item.onShelf ? "play.fill" : "plus")
+                        .font(.system(size: 13, weight: .bold))
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                }
             }
+            .settles(on: busy)
             .foregroundStyle(added ? Theme.accentInk : Theme.primaryInk)
             .frame(width: 30, height: 30)
             .background(Circle().fill(added ? Theme.accent : Theme.primary))
