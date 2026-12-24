@@ -148,7 +148,7 @@ struct BookDetailView: View {
                         .columnToolbarMeasured("book-more")
                 } else if bookId != nil {
                     Menu {
-                        shareItems
+                        Group { shareItems }.columnMenuItems()
                     } label: {
                         Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
                     }
@@ -387,19 +387,22 @@ struct BookDetailView: View {
         // The status is changed from the pill on the page (statusMenu), not here as well:
         // with both, this menu ran past the bottom of a folded Duo.
         return Menu {
-            Section {
-                if done {
-                    Button("Log progress", systemImage: "plus") { sheet = .log }
+            Group {
+                Section {
+                    if done {
+                        Button("Log progress", systemImage: "plus") { sheet = .log }
+                    }
+                    if !showsReview(entry) {
+                        Button("Rate or review", systemImage: "star") { sheet = .review }
+                    }
+                    Button("Edit details", systemImage: "pencil") { sheet = .details }
                 }
-                if !showsReview(entry) {
-                    Button("Rate or review", systemImage: "star") { sheet = .review }
+                Section {
+                    shareItems
+                    Button("Remove from library", systemImage: "trash", role: .destructive) { confirmRemove = true }
                 }
-                Button("Edit details", systemImage: "pencil") { sheet = .details }
             }
-            Section {
-                shareItems
-                Button("Remove from library", systemImage: "trash", role: .destructive) { confirmRemove = true }
-            }
+            .columnMenuItems()
         } label: {
             Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
         }

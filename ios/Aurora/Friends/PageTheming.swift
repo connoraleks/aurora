@@ -289,6 +289,7 @@ private struct PageThemed: ViewModifier {
             themed
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(PageBackdropView(theme: space.theme))
+                .columnBackButton()
         }
     }
 }

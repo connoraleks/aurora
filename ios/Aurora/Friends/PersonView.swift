@@ -242,13 +242,16 @@ struct PersonView: View {
             }
         } else {
             Menu {
-                if page.friendship?.status == "accepted" {
-                    Section {
-                        Button("Unfriend", systemImage: "person.badge.minus") { confirmUnfriend = true }
+                Group {
+                    if page.friendship?.status == "accepted" {
+                        Section {
+                            Button("Unfriend", systemImage: "person.badge.minus") { confirmUnfriend = true }
+                        }
                     }
+                    Button("Report", systemImage: "flag") { reporting = true }
+                    Button("Block", systemImage: "hand.raised", role: .destructive) { confirmBlock = true }
                 }
-                Button("Report", systemImage: "flag") { reporting = true }
-                Button("Block", systemImage: "hand.raised", role: .destructive) { confirmBlock = true }
+                .columnMenuItems()
             } label: {
                 Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink).toolbarGlyph()
             }

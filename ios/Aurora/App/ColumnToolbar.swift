@@ -39,10 +39,9 @@ struct TabRootToolbar<TabButtons: ToolbarContent, Gear: View>: ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             NotificationBell(inToolbar: true, action: bell)
                 .columnToolbarMeasured("bell")
-                .modifier(ColumnButtonTint(column: column))
         }
         ToolbarItem(placement: .topBarTrailing) {
-            gear().columnToolbarMeasured("gear").modifier(ColumnButtonTint(column: column))
+            gear().columnToolbarMeasured("gear")
         }
     }
 }
@@ -60,21 +59,6 @@ extension TabRootToolbar where TabButtons == EmptyToolbarContent, Gear == Settin
     init(column: Bool, bell: @escaping () -> Void, settings: @escaping () -> Void) {
         let none: () -> EmptyToolbarContent = { EmptyToolbarContent() }
         self.init(column: column, bell: bell, gear: { SettingsToolbarGear(action: settings) }, tabButtons: none)
-    }
-}
-
-/// The bell and the gear in the Duo's side column, in the same color as the tab rail under them.
-/// iOS draws a toolbar button's glass itself, so the color goes in through the button's style;
-/// without a theme they keep the glass iOS gives them.
-private struct ColumnButtonTint: ViewModifier {
-    let column: Bool
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), column, let color = AppThemeStore.shared.barTint {
-            content.buttonStyle(.glassProminent).tint(color)
-        } else {
-            content
-        }
     }
 }
 
@@ -143,10 +127,12 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Reports where this toolbar button ends in the Duo's side column, so the tab rail can
-    /// keep clear of it. Does nothing where there's no column.
+    /// For every toolbar button that can sit in the Duo's side column: gives it your theme's
+    /// color, like the tab rail under it, and reports where it ends, so the rail can keep clear
+    /// of it. Does nothing where there's no column.
     func columnToolbarMeasured(_ id: String) -> some View {
-        modifier(ColumnToolbarMeasured(id: id))
+        // The color goes outside: inside, iOS sometimes joined the bell and gear into one pill.
+        modifier(ColumnToolbarMeasured(id: id)).modifier(ColumnButtonTint())
     }
 }
 
@@ -168,6 +154,143 @@ private struct ColumnToolbarMeasured: ViewModifier {
                 .onDisappear { metrics.remove(id, tab: tab) }
         } else {
             content
+        }
+    }
+}
+
+// MARK: The column's buttons in your theme's color
+
+/// The color of the Duo's side column buttons: the tab rail's (`RailGlass`). Nil leaves them
+/// iOS's own glass: without a theme, where there's no column, and in a sheet, whose bar
+/// buttons stay in its top bar.
+private struct ColumnButtonColor: DynamicProperty {
+    @Environment(\.usesSideColumn) private var column
+    @Environment(\.sheetClose) private var sheet
+
+    var color: Color? { column && sheet == nil ? AppThemeStore.shared.barTint : nil }
+}
+
+/// iOS draws a toolbar button's glass itself, so the color goes in through the button's style.
+/// `.borderedProminent` there is still that glass, tinted; `.glassProminent` skips menus.
+private struct ColumnButtonTint: ViewModifier {
+    private let themed = ColumnButtonColor()
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), let color = themed.color {
+            content.buttonStyle(.borderedProminent).tint(color)
+        } else {
+            content
+        }
+    }
+}
+
+/// For a column button's symbol that is otherwise the accent color: ink on the theme's color,
+/// like the symbols of the buttons around it.
+private struct ColumnGlyphInk: ViewModifier {
+    private let themed = ColumnButtonColor()
+
+    func body(content: Content) -> some View {
+        if themed.color != nil { content.foregroundStyle(Theme.ink) } else { content }
+    }
+}
+
+/// For what's in a column button's menu: the button's color reaches its symbols too, where it's
+/// too dark to read, so they take the accent color back.
+private struct ColumnMenuItems: ViewModifier {
+    private let themed = ColumnButtonColor()
+    @Environment(\.pageTheme) private var pageTheme
+
+    func body(content: Content) -> some View {
+        if themed.color != nil { content.tint(pageTheme?.tint ?? Theme.accent) } else { content }
+    }
+}
+
+extension View {
+    func columnMenuItems() -> some View { modifier(ColumnMenuItems()) }
+
+    func columnGlyph() -> some View { modifier(ColumnGlyphInk()) }
+
+    /// The Back button of this page, in the same color as the column's other buttons.
+    /// `ambientBackground` and `pageThemed` add it, so pages don't have to.
+    func columnBackButton() -> some View { modifier(ColumnBackButton()) }
+}
+
+private struct ColumnBackButton: ViewModifier {
+    private let themed = ColumnButtonColor()
+
+    func body(content: Content) -> some View {
+        content.background {
+            if #available(iOS 26.0, *) {
+                BackButtonTint(color: themed.color.map { UIColor($0) })
+                    .frame(width: 0, height: 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/// iOS makes the Back button itself, from the page underneath: this finds that page and gives
+/// it a tinted one. It's still iOS's own button, so the swipe back and the long press stay.
+@available(iOS 26.0, *)
+private struct BackButtonTint: UIViewControllerRepresentable {
+    let color: UIColor?
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.color = color
+        controller.apply()
+    }
+
+    /// Ours, so it can be told from one the page underneath set itself.
+    final class TintedBack: UIBarButtonItem {}
+
+    final class Controller: UIViewController {
+        var color: UIColor?
+        private var watch: (item: UINavigationItem, token: NSKeyValueObservation)?
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            apply()
+        }
+
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            watch = nil
+        }
+
+        /// The page this one was pushed from, or nil on a tab's first screen.
+        private var pageUnder: UINavigationItem? {
+            guard let pages = navigationController?.viewControllers else { return nil }
+            var page: UIViewController = self
+            while let parent = page.parent, parent !== navigationController { page = parent }
+            guard let at = pages.firstIndex(of: page), at > 0 else { return nil }
+            return pages[at - 1].navigationItem
+        }
+
+        func apply() {
+            guard let item = pageUnder else { return }
+            guard let color else {
+                watch = nil
+                if item.backBarButtonItem is TintedBack { item.backBarButtonItem = nil }
+                return
+            }
+            if let ours = item.backBarButtonItem as? TintedBack {
+                if ours.tintColor != color { ours.tintColor = color }
+            } else {
+                let back = TintedBack(title: item.title, style: .prominent, target: nil, action: nil)
+                back.tintColor = color
+                item.backBarButtonItem = back
+            }
+            // SwiftUI clears it when the page underneath updates (Social, on its first load).
+            if watch?.item !== item {
+                watch = (item, item.observe(\.backBarButtonItem) { [weak self] item, _ in
+                    MainActor.assumeIsolated {
+                        if item.backBarButtonItem == nil { self?.apply() }
+                    }
+                })
+            }
         }
     }
 }
