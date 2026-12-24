@@ -50,7 +50,7 @@ export function UpdateReady() {
   return (
     <div
       role="status"
-      className="fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+5rem)] z-20 mx-auto flex max-w-md flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-line bg-surface-raised py-2.5 pr-2.5 pl-4 shadow-md sm:bottom-6"
+      className="fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+5rem)] z-20 mx-auto flex max-w-md animate-rise-in flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-line bg-surface-raised py-2.5 pr-2.5 pl-4 shadow-md sm:bottom-6"
     >
       {/* Narrow phones: the words get their own line and the buttons sit under them on the right. */}
       <p className="min-w-0 basis-full text-sm text-ink min-[400px]:flex-1 min-[400px]:basis-0">

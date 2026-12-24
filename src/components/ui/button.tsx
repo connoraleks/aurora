@@ -15,7 +15,7 @@ type Size = "sm" | "md" | "lg";
 type Edge = "start" | "end";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors select-none disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-busy:opacity-80";
+  "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[color,background-color,border-color,opacity,scale] duration-150 select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-busy:opacity-80";
 
 const variants: Record<Variant, string> = {
   primary: "bg-primary text-primary-ink hover:bg-primary-hover shadow-sm",

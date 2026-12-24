@@ -618,12 +618,12 @@ function FinishDateDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="finish-date-title"
-      className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 grid animate-fade-in place-items-center bg-bg/70 p-4 backdrop-blur-sm"
       onClick={(e) => e.target === e.currentTarget && onClose()}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
     >
       <form
-        className="glass flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-line p-5"
+        className="glass flex w-full max-w-sm animate-rise-in flex-col gap-4 rounded-2xl border border-line p-5 shadow-[var(--shadow-md)]"
         onSubmit={(e) => {
           e.preventDefault();
           if (day) save(day);

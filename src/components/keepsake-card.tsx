@@ -124,7 +124,7 @@ export function KeepsakeButton({
           role="menu"
           aria-label={name}
           style={{ width: MENU_WIDTH }}
-          className="glass fixed z-50 flex bg-surface-raised max-h-[calc(100dvh-16px)] flex-col overflow-y-auto rounded-2xl p-1.5 shadow-xl"
+          className="glass fixed z-50 flex bg-surface-raised max-h-[calc(100dvh-16px)] flex-col overflow-y-auto rounded-2xl p-1.5 shadow-xl animate-pop-in"
         >
           <p className="truncate px-3 pt-1.5 pb-1 font-display text-base font-semibold text-ink">{name}</p>
           <p id={`${menuId}-move`} className={menuHeadingClass}>
@@ -201,7 +201,7 @@ function KeepsakeCard({ keepsake, shelf, onClose }: { keepsake: Keepsake; shelf:
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-bg/70 backdrop-blur-sm sm:items-center sm:p-6"
+      className="fixed inset-0 z-40 flex animate-fade-in items-end justify-center bg-bg/70 backdrop-blur-sm sm:items-center sm:p-6"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -213,7 +213,7 @@ function KeepsakeCard({ keepsake, shelf, onClose }: { keepsake: Keepsake; shelf:
         aria-labelledby="keepsake-title"
         tabIndex={-1}
         data-autofocus
-        className="glass flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-3xl px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-md)] sm:rounded-3xl sm:px-7 sm:pt-6 sm:pb-6"
+        className="glass flex max-h-[92dvh] w-full max-w-md animate-rise-in flex-col rounded-t-3xl px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-md)] sm:rounded-3xl sm:px-7 sm:pt-6 sm:pb-6"
       >
         <div className="flex justify-end">
           <button

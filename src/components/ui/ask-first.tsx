@@ -40,7 +40,7 @@ export function AskFirst({
       role="alertdialog"
       aria-label={question}
       onKeyDown={(e) => e.key === "Escape" && onCancel()}
-      className="flex basis-full scroll-mt-24 scroll-mb-28 flex-col gap-3 rounded-xl border border-line bg-surface-sunken p-4 sm:scroll-mb-6"
+      className="flex basis-full animate-settle-in scroll-mt-24 scroll-mb-28 flex-col gap-3 rounded-xl border border-line bg-surface-sunken p-4 sm:scroll-mb-6"
     >
       <p className="text-sm text-ink-muted">
         <span className="font-medium text-ink">{question}</span>

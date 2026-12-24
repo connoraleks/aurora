@@ -337,6 +337,19 @@ select:not([multiple], [size]) {
     font-feature-settings: "cv11", "ss01";
   }
 
+  /* Headings break into even lines, and a paragraph never leaves one word alone on its last
+     line. Browsers without it lay text out as before. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li,
+  figcaption {
+    text-wrap: pretty;
+  }
+
   /* No double-tap-to-zoom delay on links and buttons; pinch zoom still works. */
   a,
   button,
@@ -599,6 +612,49 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-stamp-in { animation: none; }
+}
+
+/*
+ * How things arrive. Four moves, so everything that appears does it the same way:
+ *   pop     a menu or pop-up, from just under its button (animate-pop-in)
+ *   rise    a dialog, or a bar at the foot of the window (animate-rise-in)
+ *   fade    the dimmed page behind a dialog (animate-fade-in)
+ *   settle  a question, error or form that opens inside the page (animate-settle-in)
+ * All under a quarter of a second, and never the only sign that something happened. Reduce
+ * Motion (the rule above) makes each a plain appearance.
+ */
+/* No scale on a menu: the Popover measures its panel as it opens to keep it inside the window. */
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes settle-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+/* A folded part of a page (<details>) fades as it opens and closes, where the browser can. A
+   transition, not an animation, so one that loads open doesn't fade in with the page. */
+@supports selector(::details-content) {
+  details::details-content {
+    opacity: 0;
+    transition: opacity 180ms ease-out, content-visibility 180ms allow-discrete;
+  }
+  details[open]::details-content {
+    opacity: 1;
+  }
+}
+
+@theme {
+  --ease-arrive: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --animate-pop-in: pop-in 140ms var(--ease-arrive);
+  --animate-rise-in: rise-in 240ms var(--ease-arrive);
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-settle-in: settle-in 180ms var(--ease-arrive);
 }
 
 /* The finish moment (src/components/finish-moment.tsx): a stamp pressed onto the page, and
