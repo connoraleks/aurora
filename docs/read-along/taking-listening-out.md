@@ -12,7 +12,8 @@ needs iOS screen sharing and speech-to-text, and Apple may turn it down (App Rev
 4. `ios/Aurora/Reader/ReadAlong/ReadAlongViews.swift`: delete the `navigationDestination` with
    `SharingExplainer`, the `.task` that checks the switch, and `explainsSharing`.
 5. `ios/Aurora/Debug/ShowcaseDriver.swift`: delete `readalong-listen` and `readalong-explain`.
-6. Take Listening out of What's new, the privacy policy and the App Store answers and notes.
+6. Take Listening out of the entry in `src/domain/whats-new.ts`, the read-along paragraph in
+   `src/app/privacy/page.tsx`, and the App Store answers and notes for the reviewer.
 
 With `canListen` false the panel shows no choice of version and starts in Follow along. The rest
 of Listening's code (matching heard words to the book) is plain text work with no permission,
@@ -20,7 +21,8 @@ and its tests keep passing.
 
 ## Switching it off without a new version
 
-`"features": { "listening": false }` in `api/v1/app-version` hides Listening and ends one that's
+Set `listening` to false in `APP_FEATURES` (`src/domain/app-update.ts`) and merge. The website then says
+so in `api/v1/app-version`, which hides Listening and ends one that's
 running, the next time the phone asks (a book opens, its panel opens, the app comes back) and is
 online. The code and both permissions stay in the app, so this is no substitute for the steps
 above if Apple asks for it to be removed.
