@@ -1,0 +1,16 @@
+// Laid over every target by the iPhone check (ios/scripts/check.sh, `xcodebuild -xcconfig`).
+// Xcode and TestFlight builds never read it.
+//
+// An iPhone's main thread has 1008 KB of stack and a simulator's has 8 MB, so a page that crashes
+// every phone passes every simulator: the book page did, on 2026-12-24. This gives the app the
+// phone's amount. Only a program can set it, so the setting is looked up by target name and is
+// empty for the widgets, the share extension, the tests and the packages.
+PHONE_STACK_Aurora = -Wl,-stack_size,0xFC000
+OTHER_LDFLAGS = $(inherited) $(PHONE_STACK_$(TARGET_NAME))
+
+// Otherwise Debug puts the app in a library that a small starter program loads.
+ENABLE_DEBUG_DYLIB = NO
+
+// No real server and no real key: the app opens on its sign-in screen and reaches nothing.
+AURORA_SUPABASE_HOST = check.invalid
+AURORA_SUPABASE_PUBLISHABLE_KEY = check_placeholder

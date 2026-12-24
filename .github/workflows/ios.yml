@@ -1,0 +1,76 @@
+name: iPhone
+
+# Builds the iPhone app and runs its tests on every pull request that touches it, with an
+# iPhone's stack size (ios/Config/PhoneStack.xcconfig). The repository is public: this uses no
+# secrets, and its Macs are free.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  # A pull request that leaves the app alone skips the Mac, and a skipped job counts as passed.
+  touched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: diff
+        run: |
+          # The checkout is the merge with main, so its first parent is what the change adds to.
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git diff --quiet HEAD^1 HEAD -- ios .github/workflows/ios.yml; then
+            echo "ios=true" >>"$GITHUB_OUTPUT"
+          fi
+
+  iphone:
+    needs: touched
+    if: needs.touched.outputs.ios == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      OUT: ${{ github.workspace }}/ios/build/check
+    steps:
+      - uses: actions/checkout@v4
+      - name: What this Mac has
+        run: |
+          xcodebuild -version
+          sysctl -n hw.ncpu hw.memsize
+          df -h / | tail -1
+          xcrun simctl list devices available | grep -A3 "iOS 27"
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - uses: actions/cache@v4
+        with:
+          path: ios/build/check/SourcePackages
+          key: ios-packages-${{ hashFiles('ios/Aurora.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Build
+        run: ios/scripts/check.sh build
+      - name: Tests
+        run: ios/scripts/check.sh test
+      - name: Reading engine tests
+        if: success() || failure()
+        run: ios/scripts/check.sh reader
+      - name: Totals
+        if: always()
+        run: cat "$OUT/summary.json" || true
+      - name: Keep the logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-check
+          path: |
+            ios/build/check/*.log
+            ios/build/check/Tests.xcresult
+          retention-days: 7
