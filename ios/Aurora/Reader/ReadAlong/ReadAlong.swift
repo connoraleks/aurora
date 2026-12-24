@@ -16,8 +16,10 @@ enum NarrationDistance: Equatable {
 /// What reading along needs from the pages (`PagedReaderController`).
 @MainActor
 protocol NarrationPages: AnyObject {
-    /// The start of what's on screen.
+    /// Where the reader is: a place on the page showing, or the book's end once its last page is.
     var currentPosition: Position? { get }
+    /// The first place on the page (or spread) showing.
+    var pageStart: Position? { get }
     /// False while a page is turning, text is selected, a sheet is up or the app is away.
     var canMoveForNarration: Bool { get }
     func narrationDistance(to position: Position) -> NarrationDistance
@@ -489,7 +491,7 @@ final class ReadAlong {
                 waitingLine = nil
                 read(from: line, resting: Self.settlingIn)
             } else {
-                read(from: pages?.currentPosition ?? Position(index: 0, offset: 0), isPageTop: true, resting: Self.settlingIn)
+                read(from: pages?.pageStart ?? Position(index: 0, offset: 0), isPageTop: true, resting: Self.settlingIn)
             }
         }
     }
@@ -689,7 +691,7 @@ final class ReadAlong {
         guard isActive else { return }
         if version == .pace {
             // There's no narrator to go back to: it goes where the reader went.
-            guard pacer != nil, let place = narration(at: now()), let pages, let here = pages.currentPosition else { return }
+            guard pacer != nil, let place = narration(at: now()), let pages, let here = pages.pageStart else { return }
             touched()
             guard pages.narrationDistance(to: place) != .onScreen else { return }
             let isPaused = phase == .paused

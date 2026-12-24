@@ -18,7 +18,13 @@ final class ReadAlongTests: XCTestCase {
         var marksLine = false
 
         private func pageNumber(_ p: Position) -> Int { (p.index == 0 ? p.offset : 1000 + p.offset) / 100 }
-        var currentPosition: Position? { page < 10 ? Position(index: 0, offset: page * 100) : Position(index: 1, offset: page * 100 - 1000) }
+        /// How far down the page the reader's saved place is.
+        var placeOnPage = 0
+        private func place(_ character: Int) -> Position {
+            character < 1000 ? Position(index: 0, offset: character) : Position(index: 1, offset: character - 1000)
+        }
+        var pageStart: Position? { place(page * 100) }
+        var currentPosition: Position? { place(page * 100 + placeOnPage) }
         func narrationDistance(to position: Position) -> NarrationDistance {
             let away = pageNumber(position) - page
             return away == 0 ? .onScreen : abs(away) <= 3 ? .turns(away) : .far
@@ -397,6 +403,17 @@ final class ReadAlongTests: XCTestCase {
         XCTAssertEqual(along.phase, .off)
         XCTAssertNil(pages.mark)
         XCTAssertTrue(along.training.recent.isEmpty, "under two minutes of reading says little")
+    }
+
+    /// The saved place can be anywhere on the page (after folding, or a new text size), and it's
+    /// the book's end on the last page: reading still starts at the top.
+    func testPacingStartsAtTheTopOfThePageNotTheSavedPlace() async {
+        pages.placeOnPage = 60
+        let along = await startPacing(from: 3)
+        XCTAssertEqual(pages.mark?.offset ?? 0, 300, accuracy: 6)
+        pages.readerGoes(to: 7)
+        XCTAssertEqual(pages.mark?.offset ?? 0, 700, accuracy: 6)
+        along.stop()
     }
 
     /// Whatever holds the page holds the pacer: nothing is read behind a menu or a closed cover.

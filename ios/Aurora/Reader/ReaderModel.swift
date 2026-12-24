@@ -338,7 +338,7 @@ final class ReaderModel {
 
     /// Reads along from the top of the page on screen (for anyone who can't tap a line).
     func readAlongFromHere() {
-        guard let position = controller?.currentPosition else { return }
+        guard let position = controller?.pageStart else { return }
         _ = readAlong.tapped(line: position)
     }
 
