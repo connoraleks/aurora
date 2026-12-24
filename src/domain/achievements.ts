@@ -19,6 +19,7 @@ const plural = (count: number, one: string, many = `${one}s`) => `${n(count)} ${
 
 // Glyphs are drawn as text (font-display), never as colour emoji: the stamp appends U+FE0E.
 export const ACHIEVEMENTS: Record<string, AchievementCopy> = {
+  beginnings: { name: "Beginnings", glyph: "❧", goal: () => "Start your first book" },
   bookworm: { name: "Bookworm", glyph: "❦", goal: (t) => (t === 1 ? "Finish your first book" : `Finish ${plural(t, "book")}`) },
   page_turner: { name: "Page turner", glyph: "¶", goal: (t) => `Read ${n(t)} pages, in any format` },
   on_a_roll: { name: "On a roll", glyph: "✦", goal: (t) => `Read ${n(t)} days in a row` },
