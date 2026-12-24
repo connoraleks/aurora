@@ -47,7 +47,8 @@ enum ShowcaseSheets {
         case "audible": AudibleSearchSheet(api: api, bookId: entry.bookId, initialQuery: title) {}
         case "chapters": ChapterListEditor(api: api, bookId: entry.bookId, lists: Chapters.Lists(), totalPages: 320) {}
         case "wrap": MonthWrapSheet(api: api)
-        case "goal": GoalEditor(api: api, year: 2026, current: nil) {}
+        case "goal": GoalEditor(api: api, years: [GoalYear(year: 2026)]) {}
+        case "goals": GoalEditor(api: api, years: [GoalYear(year: 2026, goal: YearGoalChoice(unit: .books, target: 30)), GoalYear(year: 2027, startsLater: true)]) {}
         case "delete": DeleteAccountSheet(api: api, username: "wren")
         case "picker": LibraryBookPicker(books: LayoutHarness.shelfBooks, exclude: [], title: "Pick a book") { _ in }
         case "report": ReportSheet(api: api, subject: .user, subjectId: UUID(), title: "Report Ana")

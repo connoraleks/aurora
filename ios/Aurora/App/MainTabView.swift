@@ -150,8 +150,8 @@ struct MainTabView: View {
             links.pending = action.route
         }
         .environment(\.auroraAPI, api)
-        // New achievements are stamped on screen when the app opens or comes back.
-        .achievementUnlocks(api: api, trigger: shelf.version)
+        // New achievements are stamped on screen moments after what earned them (AchievementCenter).
+        .achievementUnlocks(api: api, trigger: shelf.version, unread: notifications.badges.unread)
         // Once after an update with new features (the list comes from the website).
         .whatsNewOnUpdate(api: api)
         // "A newer version is out" on Home and in Settings (checked again when the app comes back).
@@ -189,8 +189,8 @@ struct MainTabView: View {
         }
         .onChange(of: links.pending, initial: true) { _, route in
             switch route {
-            case .stats:
-                // HomeView pushes the stats page and clears the link.
+            case .stats, .goals:
+                // HomeView pushes the page and clears the link.
                 selection = .home
             case .home:
                 showFirstScreen(.home)

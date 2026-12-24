@@ -51,20 +51,27 @@ struct WeekBars: View {
                         let height = Swift.max(minBar, usable * fraction)
                         VStack(spacing: 4) {
                             Spacer(minLength: 0)
-                            if day.effort > 0 {
-                                Text(StatsCopy.shortAmount(day))
-                                    .font(.system(size: 11, weight: isToday ? .semibold : .regular).monospacedDigit())
-                                    .foregroundStyle(isToday ? Theme.ink : Theme.inkMuted)
-                                    .lineLimit(1)
-                                    .fixedSize()
-                                UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 3, bottomTrailingRadius: 3, topTrailingRadius: 6)
-                                    .fill(LinearGradient(colors: Theme.auroraColors.reversed(),
-                                                         startPoint: .bottom,
-                                                         endPoint: UnitPoint(x: 0.5, y: 1 - 1 / Swift.max(fraction, 0.01))))
-                                    .frame(width: barWidth, height: height)
-                            } else {
-                                Capsule().fill(Theme.surfaceSunken).frame(width: barWidth, height: 4)
-                            }
+                            // The amount and the bar are there on an empty day too, unseen, so
+                            // the day's first log grows the bar from the line with its amount
+                            // riding on top. The digits roll in place, and the group keeps them
+                            // on the moving bar: without the two, the old amount rides up while
+                            // the new one fades in above it.
+                            Text(StatsCopy.shortAmount(day))
+                                .font(.system(size: 11, weight: isToday ? .semibold : .regular).monospacedDigit())
+                                .foregroundStyle(isToday ? Theme.ink : Theme.inkMuted)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .contentTransition(.numericText())
+                                .geometryGroup()
+                                .opacity(day.effort > 0 ? 1 : 0)
+                            LinearGradient(colors: Theme.auroraColors.reversed(), startPoint: .bottom, endPoint: .top)
+                                .frame(width: barWidth, height: usable)
+                                .frame(height: day.effort > 0 ? height : 0, alignment: .bottom)
+                                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 3, bottomTrailingRadius: 3, topTrailingRadius: 6))
+                                .background(alignment: .bottom) {
+                                    Capsule().fill(Theme.surfaceSunken).frame(width: barWidth, height: 4)
+                                        .opacity(day.effort > 0 ? 0 : 1)
+                                }
                         }
                         // Every bar stands on the same line. A column taller than the space
                         // (the week's biggest day: its full-height bar plus the amount above
@@ -87,6 +94,41 @@ struct WeekBars: View {
             }
         }
         .frame(height: 140)
+        // A day's bar grows to its new height after a log instead of jumping there.
+        .fills(days.map(\.effort))
+    }
+}
+
+/// A ring that fills toward a goal, with a few characters in the middle: every goal in the app
+/// (the year's, today's, a club's, a profile's) is drawn with this one.
+struct GoalRing: View {
+    let fraction: Double
+    let text: String
+    var size: CGFloat = 56
+    var lineWidth: CGFloat = 6
+    var font: Font = .caption
+    var style: AnyShapeStyle = AnyShapeStyle(Theme.aurora)
+
+    var body: some View {
+        ZStack {
+            // Drawn inside the frame: a plain stroke sticks out half its width, which put
+            // the ring 3 points left of the text above and below it.
+            Circle().strokeBorder(Theme.surfaceSunken, lineWidth: lineWidth)
+            Circle()
+                .inset(by: lineWidth / 2)
+                .trim(from: 0, to: max(0, min(1, fraction)))
+                .stroke(style, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .fills(fraction)
+            // The ring has a fixed size, so the label stops growing at xxLarge and shrinks to
+            // fit rather than truncating to "8…".
+            Text(text).font(font.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .padding(.horizontal, 8)
+        }
+        .frame(width: size, height: size)
     }
 }
 
@@ -100,25 +142,7 @@ struct GoalSummary: View {
         // At accessibility sizes the words go under the ring, not squeezed into a column
         // beside it.
         AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))) {
-            ZStack {
-                // Drawn inside the frame: a plain stroke sticks out half its width, which put
-                // the ring 3 points left of the text above and below it.
-                Circle().strokeBorder(Theme.surfaceSunken, lineWidth: 6)
-                Circle()
-                    .inset(by: 3)
-                    .trim(from: 0, to: Double(goal.percent) / 100)
-                    .stroke(Theme.aurora, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .fills(goal.percent)
-                // The ring is a fixed 56 pt, so the label stops growing at xxLarge and
-                // shrinks to fit rather than truncating to "8…".
-                Text("\(goal.percent)%").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .padding(.horizontal, 8)
-            }
-            .frame(width: 56, height: 56)
+            GoalRing(fraction: Double(goal.percent) / 100, text: "\(goal.percent)%")
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(goal.countText) in \(String(year))")
                     .font(Theme.display(17))

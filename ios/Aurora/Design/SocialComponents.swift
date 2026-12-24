@@ -333,13 +333,28 @@ struct ReportSheet: View {
     }
 }
 
-/// Runs an action, showing a failure as an alert-friendly message.
+/// Runs an action, showing a failure as an alert-friendly message. Once it's saved, anything it
+/// earned is stamped on screen (AchievementCenter), so a new button needs nothing for that.
 @MainActor
 func perform(_ message: Binding<String?>, _ work: @escaping () async throws -> Void) async {
     do {
         try await work()
+        AchievementCenter.shared.somethingSaved()
     } catch {
         message.wrappedValue = ErrorText.reason(error, unknown: "Something went wrong. Try again.")
+    }
+}
+
+/// Like `perform`, and says whether the work went through, for a tap that is shown before the
+/// server answers and has to be taken back when it fails.
+@MainActor
+func performed(_ message: Binding<String?>, _ work: @escaping () async throws -> Void) async -> Bool {
+    do {
+        try await work()
+        return true
+    } catch {
+        message.wrappedValue = ErrorText.reason(error, unknown: "Something went wrong. Try again.")
+        return false
     }
 }
 

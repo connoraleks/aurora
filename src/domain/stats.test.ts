@@ -14,6 +14,7 @@ import {
   goalPace,
   goalCount,
   goalTargetText,
+  goalYearFirst,
   upcomingGoalYear,
   goalUnitName,
   isGoalUnit,
@@ -347,6 +348,17 @@ describe("next year's goal", () => {
     expect(upcomingGoalYear("2026-12-01")).toBe(2027);
     expect(upcomingGoalYear("2026-12-31")).toBe(2027);
     expect(upcomingGoalYear("2027-01-01")).toBeNull();
+  });
+
+  // The same cases as testSettingsShowsOneGoalForBothYears in YearGoalTests.swift.
+  it("comes first only when this year has none", () => {
+    const books = { unit: "books", target: 30 } as const;
+    const pages = { unit: "pages", target: 5000 } as const;
+    expect(goalYearFirst(2026, books, { year: 2027, goal: pages })).toBe(2026);
+    expect(goalYearFirst(2026, books, { year: 2027, goal: null })).toBe(2026);
+    expect(goalYearFirst(2026, null, { year: 2027, goal: pages })).toBe(2027);
+    expect(goalYearFirst(2026, null, { year: 2027, goal: null })).toBe(2027);
+    expect(goalYearFirst(2027, null, null)).toBe(2027);
   });
 
   it("is named by its number and unit", () => {

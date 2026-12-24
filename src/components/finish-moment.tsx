@@ -1,9 +1,26 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { themeRoot } from "@/components/ui/theme-root";
 import { FINISH_MOMENT_MS, confettiPieces, playsFinishMoment, stampDate, type FinishMoment } from "@/domain/finish-moment";
+
+// How many moments are on screen (one at most in practice), for whatever waits its turn.
+let playing = 0;
+const waiting = new Set<() => void>();
+function setPlaying(change: 1 | -1) {
+  playing += change;
+  waiting.forEach((tell) => tell());
+}
+function subscribePlaying(tell: () => void) {
+  waiting.add(tell);
+  return () => void waiting.delete(tell);
+}
+
+/** True while the finish moment plays: a new achievement waits for it instead of covering it. */
+export function useFinishMomentPlaying(): boolean {
+  return useSyncExternalStore(subscribePlaying, () => playing > 0, () => false);
+}
 
 /** The four confetti colors, from the theme. */
 const TONES = ["bg-accent", "bg-primary", "bg-success", "bg-ink-muted"];
@@ -48,11 +65,21 @@ export function FinishMomentPlayer({ play, style, date, title }: { play: { key: 
   const key = play?.key ?? null;
   useEffect(() => {
     if (key === null || style === "none") return;
+    let done = false;
+    const finish = () => {
+      if (!done) setPlaying(-1);
+      done = true;
+    };
+    setPlaying(1);
     const start = setTimeout(() => setShown(key), 0);
-    const end = setTimeout(() => setShown((s) => (s === key ? null : s)), FINISH_MOMENT_MS[style] + 100);
+    const end = setTimeout(() => {
+      setShown((s) => (s === key ? null : s));
+      finish();
+    }, FINISH_MOMENT_MS[style] + 100);
     return () => {
       clearTimeout(start);
       clearTimeout(end);
+      finish();
     };
   }, [key, style]);
 

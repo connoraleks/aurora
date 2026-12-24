@@ -58,7 +58,7 @@ export async function setGoalAction(_prev: GoalState, form: FormData): Promise<G
 
   revalidatePath("/home");
   revalidatePath("/stats");
-  revalidatePath("/settings");
+  revalidatePath("/goals");
   return { ok: true };
 }
 
@@ -126,6 +126,7 @@ export async function setDailyGoalAction(_prev: GoalState, form: FormData): Prom
 
   revalidatePath("/home");
   revalidatePath("/stats");
+  revalidatePath("/goals");
   return { ok: true };
 }
 

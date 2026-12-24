@@ -13,6 +13,14 @@ struct DailyRing: Codable, Identifiable, Equatable {
     var unit: String? = nil
     var id: String { key }
 
+    /// The line under today's goal: "8 more pages to go today." Mirrors `describeToday` in src/domain/rings.ts.
+    var toGo: String {
+        if closed { return "Today's goal is done." }
+        let left = target - value
+        let word = unit == "minutes" ? "minute" : "page"
+        return "\(left) more \(word)\(left == 1 ? "" : "s") to go today."
+    }
+
     var color: Color {
         switch key {
         case "today": return Theme.accent
@@ -88,28 +96,17 @@ struct RingStackView: View {
     }
 }
 
-/// The rings with a legend, and a way to change the daily goal.
+/// The rings with a legend, and the way to Goals, where what they fill toward is set.
 struct DailyRingsPanel: View {
-    let api: AuroraAPI
     let rings: [DailyRing]
-    let dailyGoal: Int
-    /// What the Today ring counts, and its minutes a day; nil from a server that can't count time.
-    var dailyGoalUnit: String? = nil
-    var dailyGoalMinutes: Int? = nil
-    /// Reading days a week that close the week ring; nil from a server that can't change it.
-    var weekDaysGoal: Int? = nil
-    let onChange: () async -> Void
-    @State private var editing = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())) {
+            SectionHeaderRow {
                 Text("Daily rings").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                if !typeSize.isAccessibilitySize { Spacer() }
-                Button(weekDaysGoal == nil ? "Daily goal" : "Ring goals") { editing = true }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+            } trailing: {
+                NavigationLink(value: ReadingRoute.goals) { MoreLabel("Goals") }
             }
             // At the largest text sizes the legend goes under the rings, so its words have the full width.
             AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 18))) {
@@ -129,16 +126,13 @@ struct DailyRingsPanel: View {
             }
         }
         .glassPanel()
-        .sheet(isPresented: $editing) {
-            RingGoalsSheet(api: api, dailyGoal: dailyGoal, unit: dailyGoalUnit, minutes: dailyGoalMinutes, weekDaysGoal: weekDaysGoal, onChange: onChange)
-        }
     }
 }
 
-/// The sheet behind "Ring goals": pages or minutes a day, and reading days a week. A view of its
+/// Your daily goal: pages or minutes a day, and reading days a week. A view of its
 /// own so its steppers start from the goals as they are now each time it opens (state set by the
 /// button that opened it used to reach the sheet one redraw late, so it showed the default).
-private struct RingGoalsSheet: View {
+struct RingGoalsSheet: View {
     let api: AuroraAPI
     let weekDaysGoal: Int?
     /// Nil from a server that can't count time: pages only.
@@ -201,7 +195,7 @@ private struct RingGoalsSheet: View {
                 .themedRows()
             }
             .themedForm()
-            .navigationTitle(weekDaysGoal == nil ? "Daily goal" : "Ring goals")
+            .navigationTitle("Daily goal")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
             .toolbar {

@@ -35,6 +35,7 @@ describe("activeTab", () => {
     expect(activeTab("/settings", "sam")).toBe("you");
     expect(activeTab("/profile/customize", "sam")).toBe("you");
     expect(activeTab("/whats-new", "sam")).toBe("you");
+    expect(activeTab("/goals", "sam")).toBe("you");
   });
 
   it("doesn't mistake a longer username for yours", () => {

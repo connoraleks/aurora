@@ -12,7 +12,7 @@
  */
 
 /** Where an entry's button goes. Each platform maps these to its own screens. */
-export const WHATS_NEW_TARGETS = ["home", "library", "discover", "import", "find-book", "search", "clubs", "friends", "league", "stats", "settings"] as const;
+export const WHATS_NEW_TARGETS = ["home", "library", "discover", "import", "find-book", "search", "clubs", "friends", "league", "stats", "goals", "settings"] as const;
 export type WhatsNewTarget = (typeof WHATS_NEW_TARGETS)[number];
 
 /** Icons both platforms can draw (SF Symbols on iPhone, line icons on the web). */
@@ -41,9 +41,9 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
-    id: "2026-12-24d",
+    id: "2026-12-24e",
     // Your own file from a book's page: when its pull request merges.
-    liveAt: "2026-12-24T14:00:00Z",
+    liveAt: "2026-12-24T19:00:00Z",
     items: [
       {
         title: "Add your own file on a book's page",
@@ -57,6 +57,19 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         how: "In Files, tap a downloaded ebook, comic or audiobook, or hold it and choose Open With. Book Worms is now in the list, and a book you track gets its file without asking.",
         icon: "book",
         platforms: ["ios"],
+      },
+    ],
+  },
+  {
+    id: "2026-12-24d",
+    // The Goals page: move this to when its pull request merges.
+    liveAt: "2026-12-24T18:00:00Z",
+    items: [
+      {
+        title: "All your goals in one place",
+        how: "Your yearly, daily and club goals now have their own page. Open Goals from Home or the You tab to see how you're doing and change them.",
+        icon: "star",
+        action: { label: "See your goals", to: "goals" },
       },
     ],
   },

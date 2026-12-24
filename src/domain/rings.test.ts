@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyRings, nextMilestone } from "./rings";
+import { dailyRings, describeToday, describeWeek, nextMilestone } from "./rings";
 
 const day = (date: string, pages = 0, seconds = 0, listenedPages = 0) => ({ date, pages, seconds, listenedPages, percent: 0 });
 
@@ -71,5 +71,18 @@ describe("dailyRings", () => {
     expect(dailyRings([], today, { current: 0, longest: 0, atRisk: false }, 0)[0].target).toBe(20);
     expect(dailyRings([], today, { current: 0, longest: 0, atRisk: false }, -5)[0].target).toBe(1);
     expect(dailyRings([], today, { current: 0, longest: 0, atRisk: false }, 9000)[0].target).toBe(500);
+  });
+});
+
+describe("the lines under your daily goal", () => {
+  it("says how much is left today, or that it's done", () => {
+    expect(describeToday({ value: 12, target: 20, closed: false, unit: "pages" })).toBe("8 more pages to go today.");
+    expect(describeToday({ value: 19, target: 20, closed: false, unit: "pages" })).toBe("1 more page to go today.");
+    expect(describeToday({ value: 0, target: 30, closed: false, unit: "minutes" })).toBe("30 more minutes to go today.");
+    expect(describeToday({ value: 25, target: 20, closed: true, unit: "pages" })).toBe("Today's goal is done.");
+  });
+
+  it("counts the days of the week", () => {
+    expect(describeWeek({ caption: "4 of 5 days" })).toBe("4 of 5 days this week");
   });
 });
