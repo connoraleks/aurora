@@ -135,7 +135,8 @@ struct DailyGoalPanel: View {
                     .accessibilityLabel("Change your daily goal")
             }
             if let today = rings.first(where: { $0.key == "today" }) {
-                AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))) {
+                let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
+                row {
                     GoalRing(fraction: today.fraction, text: "\(today.value)")
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(today.caption) today").font(Theme.display(17)).foregroundStyle(Theme.ink)

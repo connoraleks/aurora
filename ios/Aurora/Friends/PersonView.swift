@@ -453,17 +453,16 @@ struct PersonView: View {
     }
 
     /// Goal ring plus this year, streak, this week and all time. Friends see it when they can
-    /// see the library; your own adds a link to the full stats page.
+    /// see the library; your own adds links to your goals and the full stats page.
     private func readingPanel(_ page: PersonPage) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeaderRow {
                 Text("Reading").pageHeading(22).foregroundStyle(Theme.ink)
             } trailing: {
                 if page.isMe {
-                    NavigationLink {
-                        StatsView(api: api)
-                    } label: {
-                        MoreLabel("See all stats", color: .pageAccent)
+                    HStack(spacing: 16) {
+                        NavigationLink { GoalsView(api: api) } label: { MoreLabel("Goals", color: .pageAccent) }
+                        NavigationLink { StatsView(api: api) } label: { MoreLabel("All stats", color: .pageAccent) }
                     }
                 }
             }
@@ -475,14 +474,9 @@ struct PersonView: View {
                     // A count of books fits the ring; pages and hours show how far along they are.
                     GoalRing(fraction: goal.fraction, text: goal.ringText, size: 52, font: .subheadline,
                              style: space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(goal.countText) toward \(page.isMe ? "your" : "their") \(String(goal.year)) goal")
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.ink)
-                        if page.isMe {
-                            NavigationLink { GoalsView(api: api) } label: { MoreLabel("See your goals", color: .pageAccent) }
-                        }
-                    }
+                    Text("\(goal.countText) toward \(page.isMe ? "your" : "their") \(String(goal.year)) goal")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
                 }
             }
             if let s = page.summary {

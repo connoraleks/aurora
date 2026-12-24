@@ -204,8 +204,9 @@ export function ReadingGoal({
           key={editing}
           year={editing}
           current={ahead ? next : own}
-          // This year's form can switch to next year's in December; next year's own link opens that year alone.
-          upcoming={ahead ? null : upcoming}
+          // Changing this year's goal can switch to next year's in December. A link that names its year opens that
+          // year alone: with no goal this year, the switch would start on next year's.
+          upcoming={ahead || !pace ? null : upcoming}
           onDone={() => setEditing(null)}
         />
         <button type="button" onClick={() => setEditing(null)} className={quietLink}>
@@ -225,6 +226,11 @@ export function ReadingGoal({
         <button type="button" onClick={() => setEditing(upcoming.year)} className={quietLink}>
           Change goal
         </button>
+        {!compact && (
+          <button type="button" onClick={() => setEditing(year)} className={quietLink}>
+            Set one for the rest of {year}
+          </button>
+        )}
       </div>
     );
   }

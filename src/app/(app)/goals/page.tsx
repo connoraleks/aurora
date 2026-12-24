@@ -37,14 +37,14 @@ export default async function GoalsPage() {
         <Card>
           <CardHeader>
             {/* In December with no goal this year, the card is about next year's. */}
-            <CardTitle>{!stats.yearGoal && stats.upcomingGoal ? `Next year` : "This year"}</CardTitle>
+            <CardTitle>{!stats.yearGoal && stats.upcomingGoal ? "Next year" : "This year"}</CardTitle>
           </CardHeader>
           <CardBody>
             <ReadingGoal year={stats.year.year} pace={stats.yearGoal} upcoming={stats.upcomingGoal} />
           </CardBody>
         </Card>
 
-        <Card>
+        <Card className="lg:row-span-2">
           <CardHeader>
             <CardTitle>Every day</CardTitle>
           </CardHeader>

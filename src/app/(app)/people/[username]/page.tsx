@@ -90,9 +90,14 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                   Reading
                 </h2>
                 {isMe && (
-                  <Link href="/stats" className="tap-target text-sm font-medium text-ink underline-offset-2 hover:underline">
-                    See all stats
-                  </Link>
+                  <div className="flex gap-5 text-sm font-medium text-ink">
+                    <Link href="/goals" className="tap-target underline-offset-2 hover:underline">
+                      Goals
+                    </Link>
+                    <Link href="/stats" className="tap-target underline-offset-2 hover:underline">
+                      All stats
+                    </Link>
+                  </div>
                 )}
               </div>
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -108,11 +113,6 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                     </GoalRing>
                     <p className="text-sm text-ink">
                       {goalCount(page.goal)} toward {isMe ? "your" : "their"} {page.goal.year} goal
-                      {isMe && (
-                        <Link href="/goals" className="tap-target mt-1 block w-fit font-medium underline-offset-2 hover:underline">
-                          See your goals
-                        </Link>
-                      )}
                     </p>
                   </div>
                 )}

@@ -168,7 +168,7 @@ export function ClubGoalSummary({ club: { name, goal } }: { club: ClubWithGoal }
     goal?.kind && goal.target ? { kind: goal.kind, target: goal.target, year: goal.year, progress: goal.progress } : null;
   return (
     <span className="flex flex-col gap-2">
-      <span className="font-display text-xl font-semibold text-ink">{name}</span>
+      <span className="font-display text-lg font-semibold text-ink">{name}</span>
       {set ? (
         <>
           <span className="text-sm text-ink-muted">{clubGoalTitle(set)}</span>
