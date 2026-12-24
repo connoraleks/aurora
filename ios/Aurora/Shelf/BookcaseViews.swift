@@ -90,11 +90,12 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
         }
         .errorAlert($keepsakeError)
         #if DEBUG
-        .task {
+        // The shelf can take a moment to load, so this looks again when its keepsakes change.
+        .task(id: shelfLook.keepsakes) {
             // Showcase harness: `-showcaseKeepsake <name>` opens its sheet.
             guard let k = Showcase.openKeepsake, keepsakes, shelfLook.keepsakes.contains(k) else { return }
             try? await Task.sleep(for: .seconds(1.5))
-            inspecting = k
+            if !Task.isCancelled { inspecting = k }
         }
         #endif
     }

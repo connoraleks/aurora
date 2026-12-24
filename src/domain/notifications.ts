@@ -30,6 +30,7 @@ export const NOTIFICATION_KINDS = [
   "cheer",
   "report",
   "club_invite",
+  "club_owner",
   "duel_challenge",
   "duel_accepted",
   "duel_result",
@@ -61,7 +62,7 @@ export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: stri
   replies: { label: "Replies to you", hint: "When someone answers your comment." },
   discussion: { label: "Club discussions", hint: "New posts you can read without spoilers. Several posts fold into one." },
   meetings: { label: "Meetings", hint: "New, moved and canceled meetings, and a reminder the day before." },
-  clubs: { label: "Club news", hint: "Votes, polls, the next club read, finished quests, club goals, and new members (for admins)." },
+  clubs: { label: "Club news", hint: "Votes, polls, the next club read, finished quests, club goals, being made a club's owner, and new members (for admins)." },
   friends: { label: "Friends and invites", hint: "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, and when someone accepts your request." },
   cheers: { label: "Cheers", hint: "When friends cheer your reading." },
   goals: { label: "Your goals", hint: "When you fall behind on a book you want to finish by a date." },
@@ -287,6 +288,13 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
     }
     case "club_invite":
       return { title: `${actor} invited you to join ${club}`, body: "Accept or decline in Social.", href: "/clubs" };
+    case "club_owner":
+      return {
+        // No name when it came from someone who deleted their account.
+        title: d.actor_name ? `${actor} made you the owner of ${club}` : `You're now the owner of ${club}`,
+        body: "You can choose its admins and change anything in Club settings.",
+        href: clubPath,
+      };
     case "reply":
       return { title: `${actor} replied to you about ${book}`, body: snippet, href: commentPath };
     case "discussion": {

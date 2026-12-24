@@ -313,7 +313,7 @@ describe("keepsakes", () => {
     }
 
     // The shelf back: the database's list, the iPhone app's, and each shelf's wooden back.
-    const backSql = read("supabase/migrations/20270321000100_shelf_back.sql");
+    const backSql = read("supabase/migrations/20270321000700_shelf_back.sql");
     expect([...backSql.slice(backSql.indexOf("bookcase_back in (")).split(")")[0].matchAll(/'([a-z]+)'/g)].map((m) => m[1])).toEqual([...SHELF_BACKS]);
     expect(backSql).toContain(`bookcase_back text not null default '${DEFAULT_SHELF_LOOK.back}'`);
     expect(backSql).toContain(`coalesce(s.bookcase_back, '${DEFAULT_SHELF_LOOK.back}')`);

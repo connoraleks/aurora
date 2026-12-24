@@ -81,9 +81,10 @@ struct ShelfSample<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: 3) { content }
-                // With a back the sample is as wide as its board, with a little room above what stands there.
+                // With a back the sample is as wide as its board. The little room above what stands
+                // there is kept without one too, so samples side by side line up.
                 .frame(maxWidth: back == .plain || style == .plain ? nil : .infinity)
-                .padding(.top, back == .plain || style == .plain ? 0 : 6)
+                .padding(.top, 6)
                 .background { ShelfBackHere() }
             if let material = style.material {
                 ShelfBoard(material: material)
@@ -335,15 +336,27 @@ struct ShelfBoards: View {
 
     /// One back per row: from `rise` above the row's tallest tile down to its board.
     static func backs(_ tiles: [Standing], rise: CGFloat) -> [Standing] {
-        rows(tiles.map(\.line)).map { line in
-            let top = tiles.filter { $0.line.rounded() == line }.map(\.top).min() ?? line
-            return Standing(top: min(top - rise, line), line: line)
+        grouped(tiles, by: \.line).map { row in
+            let line = row[0].line.rounded()
+            return Standing(top: min((row.map(\.top).min() ?? line) - rise, line), line: line)
         }
     }
 
-    /// One board per row: the tiles' standing lines, to the nearest point, without repeats.
+    /// One board per row: the highest line something stands at in it, to the nearest point.
     static func rows(_ lines: [CGFloat]) -> [CGFloat] {
-        Array(Set(lines.map { $0.rounded() })).sorted()
+        grouped(lines, by: \.self).map { $0[0].rounded() }
+    }
+
+    /// The tiles of each row, top to bottom. A book and a keepsake side by side can stand a
+    /// fraction of a point apart, on either side of a rounding: lines this close are one shelf.
+    private static func grouped<T>(_ tiles: [T], by line: (T) -> CGFloat) -> [[T]] {
+        tiles.sorted { line($0) < line($1) }.reduce(into: []) { rows, tile in
+            if let first = rows.last?.first, line(tile) - line(first) <= 2 {
+                rows[rows.count - 1].append(tile)
+            } else {
+                rows.append([tile])
+            }
+        }
     }
 }
 
