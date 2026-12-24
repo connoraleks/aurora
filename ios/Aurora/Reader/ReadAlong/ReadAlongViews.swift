@@ -152,18 +152,18 @@ struct ReadAlongSheet: View {
                 Section {
                     Toggle("Highlight the whole line", isOn: highlightsLine)
                     Toggle("Highlight each word", isOn: highlightsWord)
-                    if isListening, readAlong.highlightsWord {
+                    if isListening, isHighlighting {
                         Stepper(value: glowDelay, in: ReadAlong.glowDelays, step: 0.1) {
-                            LabeledContent("Glow timing") {
+                            LabeledContent("Highlight timing") {
                                 Text(Self.glowLabel(readAlong.glowDelay)).monospacedDigit()
                             }
                         }
                     }
                 } footer: {
                     if !isListening {
-                        Text("The glow goes by the audiobook's times here, so it can be a few words off. The mark beside the line is always there.")
-                    } else if readAlong.highlightsWord {
-                        Text("If the glow runs ahead of the narrator, make it later. If it lags, make it earlier.")
+                        Text("The highlight goes by the audiobook's times here, so it can be a few words off. The mark beside the line is always there.")
+                    } else if isHighlighting {
+                        Text("If the highlight runs ahead of the narrator, make it later. If it lags, make it earlier.")
                     }
                 }
                 if !isListening {
@@ -221,6 +221,8 @@ struct ReadAlongSheet: View {
     private var highlightsLine: Binding<Bool> {
         Binding(get: { readAlong.highlightsLine }, set: { readAlong.setHighlightsLine($0) })
     }
+
+    private var isHighlighting: Bool { readAlong.highlightsWord || readAlong.highlightsLine }
 
     private var glowDelay: Binding<Double> {
         Binding(get: { readAlong.glowDelay }, set: { readAlong.setGlowDelay($0) })
