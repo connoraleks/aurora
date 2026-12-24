@@ -84,7 +84,7 @@ export function AchievementStamp({
           >
             {`${glyph}\uFE0E`}
           </text>
-          <circle cx="50" cy="50" r="48" fill={`url(#${id}-shine)`} clipPath={`url(#${id}-seal)`} />
+          <circle cx="50" cy="50" r="50" fill={`url(#${id}-shine)`} clipPath={`url(#${id}-seal)`} />
         </>
       )}
     </svg>
