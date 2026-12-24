@@ -233,7 +233,7 @@ struct ShelfView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(.snappy, value: selecting == nil)
+            .settles(on: selecting == nil)
             .ambientBackground()
             .navigationTitle(mode == .discover ? "Library" : selecting.map { $0.isEmpty ? "Select books" : "\($0.count) selected" } ?? "Library")
             .wideTitleInline()
@@ -756,7 +756,7 @@ struct ShelfView: View {
         guard current.contains(moved.id) else { return }
         let ids = Self.moving(moved.id, onto: target.id, after: after, in: current)
         if let c = collection {
-            withAnimation(.snappy) { shelf.setOrder(of: c.id, entryIds: ids) }
+            Motion.run { shelf.setOrder(of: c.id, entryIds: ids) }
             Haptics.success()
             Task {
                 await perform($error) { try await api.reorderCollectionBooks(c.id, entryIds: ids) }
@@ -764,14 +764,14 @@ struct ShelfView: View {
             }
         } else if section.id == "finished" {
             // The one Read shelf of "Group by Status" keeps its own order, apart from the year shelves'.
-            withAnimation(.snappy) { shelf.setReadOrder(ids) }
+            Motion.run { shelf.setReadOrder(ids) }
             Haptics.success()
             Task {
                 await perform($error) { try await api.reorderReadShelf(entryIds: ids) }
                 if error != nil { await shelf.refresh() }
             }
         } else {
-            withAnimation(.snappy) { shelf.setLibraryOrder(ids) }
+            Motion.run { shelf.setLibraryOrder(ids) }
             Haptics.success()
             Task {
                 await perform($error) { try await api.reorderLibrary(entryIds: ids) }

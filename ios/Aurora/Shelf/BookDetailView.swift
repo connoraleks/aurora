@@ -354,9 +354,9 @@ struct BookDetailView: View {
             onCover: book.entry == nil ? nil : { sheet = .cover },
             onRating: {
                 readersOpen = true
-                withAnimation { proxy.scrollTo("readers", anchor: .top) }
+                Motion.run { proxy.scrollTo("readers", anchor: .top) }
             },
-            onPeople: { withAnimation { proxy.scrollTo("people", anchor: .top) } },
+            onPeople: { Motion.run { proxy.scrollTo("people", anchor: .top) } },
             tags: book.entry.map { shelf.tags.tags(on: $0.id) } ?? [],
             onTag: openTag,
             isPrivate: book.entry.map { shelf.privateCopies.contains($0.id) } ?? false
@@ -387,6 +387,7 @@ struct BookDetailView: View {
         let store = ReadingTimerStore.shared
         if store.timer?.userBookId != entry.id {
             Button {
+                Haptics.tap()
                 Task { await store.start(entry) }
             } label: {
                 Label(ReadingTimer.Words.start, systemImage: "timer")

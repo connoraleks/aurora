@@ -73,7 +73,7 @@ struct NewForYouCard: View {
                         .foregroundStyle(Theme.inkMuted)
                         // Labels on the heading's line stop growing at the first accessibility size.
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    Button("Clear all") { withAnimation(.snappy) { model.markAllRead() } }
+                    Button("Clear all") { Motion.run { model.markAllRead() } }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.accent)
                         .padding(.leading, 8)
@@ -83,7 +83,7 @@ struct NewForYouCard: View {
                     SwipeToClearRow {
                         open(n)
                     } clear: {
-                        withAnimation(.snappy) { model.markRead(n) }
+                        Motion.run { model.markRead(n) }
                     } content: {
                         NotificationRow(notification: n, filterProfanity: model.filterProfanity)
                     }
@@ -94,7 +94,7 @@ struct NewForYouCard: View {
                     // spacing), with the mark at the edge, under "Clear all".
                     .overlay(alignment: .topTrailing) {
                         Button {
-                            withAnimation(.snappy) { model.markRead(n) }
+                            Motion.run { model.markRead(n) }
                         } label: {
                             Image(systemName: "xmark")
                                 .font(.caption.weight(.semibold))
@@ -139,6 +139,9 @@ private struct SwipeToClearRow<Content: View>: View {
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 320
 
+    /// Far enough that letting go marks it read: the check darkens and the phone taps once.
+    private var armed: Bool { abs(offset) > width / 3 }
+
     var body: some View {
         content
             .offset(x: offset)
@@ -148,12 +151,12 @@ private struct SwipeToClearRow<Content: View>: View {
                     Label("Mark read", systemImage: "checkmark")
                         .labelStyle(.iconOnly)
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.inkMuted)
+                        .foregroundStyle(armed ? Theme.ink : Theme.inkMuted)
                         .padding(.horizontal, 12)
                 }
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
-            .modifier(SidewaysSwipe(changed: { dx in offset = dx }, ended: ended))
+            .modifier(SidewaysSwipe(changed: dragged, ended: ended))
             .contentShape(Rectangle())
             .onTapGesture { if offset == 0 { open() } }
             .accessibilityElement(children: .combine)
@@ -162,13 +165,21 @@ private struct SwipeToClearRow<Content: View>: View {
             .accessibilityAction(named: "Mark read", clear)
     }
 
+    private func dragged(_ dx: CGFloat) {
+        let wasArmed = armed
+        offset = dx
+        if armed && !wasArmed { Haptics.tap() }
+    }
+
     private func ended(_ dx: CGFloat, predicted: CGFloat) {
         let flick = abs(predicted) > width * 0.6
-        if offset != 0 && (abs(offset) > width / 3 || flick) {
-            withAnimation(.snappy) { offset = offset < 0 ? -width : width }
+        if offset != 0 && (armed || flick) {
+            // A quick flick never crossed the line, so it has not tapped yet.
+            if !armed { Haptics.tap() }
+            Motion.run { offset = offset < 0 ? -width : width }
             clear()
         } else {
-            withAnimation(.snappy) { offset = 0 }
+            Motion.run { offset = 0 }
         }
     }
 }

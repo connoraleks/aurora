@@ -345,7 +345,7 @@ struct DiscoverSection: View {
             } trailing: {
                 if row.items.count > Self.preview {
                     Button(all ? "Show less" : "See all \(row.items.count)") {
-                        withAnimation {
+                        Motion.run {
                             if all { expanded.remove(row.rowKey) } else { expanded.insert(row.rowKey) }
                         }
                     }
@@ -404,6 +404,7 @@ struct DiscoverSection: View {
             await perform($error) {
                 try await api.wantToRead(item)
                 added.insert(item.key)
+                Haptics.success()
             }
             busy.remove(item.key)
             await shelf.refresh()
@@ -415,7 +416,7 @@ struct DiscoverSection: View {
         Task {
             await perform($error) {
                 try await api.startReading(item)
-                withAnimation { remove(item) }
+                Motion.run { remove(item) }
                 show("Moved \(item.candidate.title) to Reading.")
             }
             busy.remove(item.key)
@@ -427,7 +428,7 @@ struct DiscoverSection: View {
         Task {
             await perform($error) {
                 try await api.alreadyRead(item, rating: value)
-                withAnimation { remove(item) }
+                Motion.run { remove(item) }
                 show("Added \(item.candidate.title) to your read books.")
             }
             await shelf.refresh()
@@ -444,15 +445,15 @@ struct DiscoverSection: View {
     }
 
     private func dismiss(_ item: Suggestion, as choice: DismissChoice) {
-        withAnimation { remove(item) }
+        Motion.run { remove(item) }
         Task { await perform($error) { try await api.dismissSuggestion(item, as: choice) } }
     }
 
     private func show(_ text: String) {
-        withAnimation { notice = text }
+        Motion.run { notice = text }
         Task {
             try? await Task.sleep(for: .seconds(4))
-            withAnimation { if notice == text { notice = nil } }
+            Motion.run { if notice == text { notice = nil } }
         }
     }
 
@@ -627,15 +628,17 @@ private struct QuickAddButton: View {
     let added: Bool
     let action: () -> Void
 
+    private var symbol: String { added ? "checkmark" : item.onShelf ? "play.fill" : "plus" }
+
     var body: some View {
         Button(action: action) {
-            Group {
-                if busy {
-                    ProgressView().controlSize(.small).tint(Theme.primaryInk)
-                } else {
-                    Image(systemName: added ? "checkmark" : item.onShelf ? "play.fill" : "plus")
-                        .font(.system(size: 13, weight: .bold))
-                }
+            // The icon stays in place under the spinner, so the plus can turn into the check.
+            ZStack {
+                Image(systemName: symbol)
+                    .swapsSymbol(symbol)
+                    .font(.system(size: 13, weight: .bold))
+                    .opacity(busy ? 0 : 1)
+                if busy { ProgressView().controlSize(.small).tint(Theme.primaryInk) }
             }
             .foregroundStyle(added ? Theme.accentInk : Theme.primaryInk)
             .frame(width: 30, height: 30)
@@ -1082,7 +1085,7 @@ struct NextReadCard: View {
                 Task {
                     await perform($error) { try await api.wantToRead(item) }
                     busy.remove(item.key)
-                    withAnimation { picks.removeAll { $0.key == item.key } }
+                    Motion.run { picks.removeAll { $0.key == item.key } }
                     await shelf.refresh()
                 }
             } label: {

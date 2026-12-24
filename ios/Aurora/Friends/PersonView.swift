@@ -112,10 +112,10 @@ struct PersonView: View {
                 try? await Task.sleep(for: .milliseconds(150))
                 guard !Task.isCancelled else { return }
                 landed = true
-                withAnimation { proxy.scrollTo(Self.achievementsAnchor, anchor: .top) }
+                Motion.run { proxy.scrollTo(Self.achievementsAnchor, anchor: .top) }
             }
             .onChange(of: scrollToBookcase) {
-                withAnimation { proxy.scrollTo(Self.bookcaseAnchor, anchor: .top) }
+                Motion.run { proxy.scrollTo(Self.bookcaseAnchor, anchor: .top) }
             }
         }
         .overlay(alignment: .bottom) {
@@ -126,7 +126,7 @@ struct PersonView: View {
                     .task(id: note.id) {
                         try? await Task.sleep(for: .seconds(2.5))
                         guard !Task.isCancelled else { return }
-                        withAnimation(.snappy) { keepsakeNote = nil }
+                        Motion.run { keepsakeNote = nil }
                     }
             }
         }
@@ -580,7 +580,7 @@ struct PersonView: View {
                                      keepsakeActions: page.isMe && preview == nil ? KeepsakeActions(api: api) { update in
                                          if let look = self.page?.bookcase.look { self.page?.bookcase.look = update(look) }
                                      } said: { note in
-                                         withAnimation(.snappy) { keepsakeNote = BookActions.Toast(text: note) }
+                                         Motion.run { keepsakeNote = BookActions.Toast(text: note) }
                                      } : nil)
             }
         }

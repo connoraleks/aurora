@@ -120,7 +120,7 @@ struct StackView: View {
         let current = section.entries.map(\.id)
         guard current.contains(moved.id) else { return }
         let ids = ShelfView.moving(moved.id, onto: target.id, after: intent == .after, in: current)
-        withAnimation(.snappy) { shelf.setStackOrder(ids) }
+        Motion.run { shelf.setStackOrder(ids) }
         Haptics.success()
         Task {
             await perform($error) { try await api.reorderStack(stackId, entryIds: ids) }

@@ -157,8 +157,8 @@ struct AudiobookPlayerView: View {
                 ProgressView().padding(.vertical, 40)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: player.jumpBack)
-        .animation(.easeInOut(duration: 0.2), value: notice)
+        .settles(on: player.jumpBack)
+        .settles(on: notice)
     }
 
     private var byline: String {
@@ -241,8 +241,12 @@ struct AudiobookPlayerView: View {
                 transportButton("backward.end.fill", size: 20, label: "Previous chapter") { player.previousChapter() }
             }
             transportButton("gobackward.15", size: 28, label: "Back 15 seconds") { player.skip(by: -AudiobookPlayer.skipBackSeconds) }
-            Button { player.togglePlay() } label: {
+            Button {
+                Haptics.tap()
+                player.togglePlay()
+            } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                    .swapsSymbol(player.isPlaying)
                     .font(.system(size: 30, weight: .semibold))
                     .foregroundStyle(Theme.primaryInk)
                     .frame(width: 76, height: 76)
@@ -530,7 +534,10 @@ struct MiniPlayerBar: View {
             .accessibilityHint("Opens the player")
 
             barButton("gobackward.15", label: "Back 15 seconds") { player.skip(by: -AudiobookPlayer.skipBackSeconds) }
-            barButton(player.isPlaying ? "pause.fill" : "play.fill", label: player.isPlaying ? "Pause" : "Play") { player.togglePlay() }
+            barButton(player.isPlaying ? "pause.fill" : "play.fill", label: player.isPlaying ? "Pause" : "Play") {
+                Haptics.tap()
+                player.togglePlay()
+            }
         }
         .padding(.leading, 10)
         .padding(.trailing, 4)
@@ -548,6 +555,7 @@ struct MiniPlayerBar: View {
     private func barButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
+                .swapsSymbol(symbol)
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(Theme.ink)
                 .frame(width: 44, height: 44)
@@ -610,8 +618,8 @@ private struct MiniPlayerInset: ViewModifier {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: player.bookId)
-            .animation(.easeInOut(duration: 0.2), value: timer.timer?.userBookId)
+            .settles(on: player.bookId)
+            .settles(on: timer.timer?.userBookId)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShowing = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShowing = false }
             // A sheet on iPhone. On iPad a sheet is a phone-sized card in the middle of the

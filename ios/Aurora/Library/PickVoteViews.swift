@@ -27,7 +27,8 @@ struct PickVoteSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     switch phase {
                     case .loading:
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+                        // The vote that is running, or the form that asks for one.
+                        LoadingPanels(heights: [220, 110])
                     case .failed:
                         EmptyNote("Votes aren't available right now", detail: "Check your connection, or try again in a few minutes.").glassPanel()
                     case .ready:

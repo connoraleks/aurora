@@ -45,7 +45,7 @@ struct QuoteRowView: View {
                 bylineView
                 Text(coveredText).font(.footnote).foregroundStyle(Theme.inkMuted)
             }
-            Button("Tap to reveal") { withAnimation(.easeInOut(duration: 0.2)) { revealed = true } }
+            Button("Tap to reveal") { Motion.run { revealed = true } }
                 .buttonStyle(.smallPill)
         }
         .padding(12)

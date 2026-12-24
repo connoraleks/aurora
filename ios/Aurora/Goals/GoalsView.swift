@@ -49,7 +49,8 @@ struct GoalsView: View {
                 ShelfGoalsPanel(api: api, stats: stats) { await shelf.refreshEverything() }
             }
         } else if shelf.isLoading || shelf.loadedAt == nil {
-            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 60)
+            // The year's goal, today's goals, and the books with a date.
+            LoadingPanels(heights: [170, 130, 130])
         } else {
             EmptyNote("Your goals couldn't load", detail: "Check your connection, then pull down to try again.")
         }

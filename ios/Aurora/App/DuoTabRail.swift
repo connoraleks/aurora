@@ -115,7 +115,6 @@ struct DuoTabRail: View {
     var onReselect: (MainTabView.Tab) -> Void = { _ in }
     /// The slim rail's size, made smaller when the column's toolbar needs the room.
     var fit = DuoTabRailLayout.Fit.slim
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.iconMetrics) private var metrics
 
     private let style = DuoTabRailLayout.style
@@ -141,7 +140,7 @@ struct DuoTabRail: View {
         .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tab bar")
-        .animation(reduceMotion ? nil : .snappy, value: fit)
+        .settles(on: fit)
     }
 
     private func button(_ item: Item, index: Int, height: CGFloat) -> some View {

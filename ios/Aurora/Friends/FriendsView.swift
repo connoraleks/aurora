@@ -140,7 +140,7 @@ struct FriendsView: View {
                 if target?.needsMore == true { showAllFeed = true }
                 // Let the page lay out first, or the row isn't there to scroll to yet.
                 try? await Task.sleep(for: .milliseconds(150))
-                withAnimation(.snappy) {
+                Motion.run {
                     if let target { proxy.scrollTo(Self.rowAnchor(target.id), anchor: .center) } else { proxy.scrollTo(Self.activityAnchor, anchor: .top) }
                 }
                 // Clearing the request ends this task, so the light goes out from its own.
@@ -267,7 +267,7 @@ struct FriendsView: View {
                     if feed.count > Self.feedShown {
                         RowDivider()
                         Button(showAllFeed ? "Show less" : "Show \(feed.count - Self.feedShown) more") {
-                            withAnimation(.snappy) { showAllFeed.toggle() }
+                            Motion.run { showAllFeed.toggle() }
                         }
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Theme.inkMuted)

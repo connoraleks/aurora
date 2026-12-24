@@ -247,7 +247,7 @@ struct ShelfGoalSheet: View {
                     Task {
                         // Once the reason has a row, or there is nothing to scroll to.
                         try? await Task.sleep(for: .milliseconds(100))
-                        withAnimation { proxy.scrollTo(Self.errorAnchor, anchor: .center) }
+                        Motion.run { proxy.scrollTo(Self.errorAnchor, anchor: .center) }
                     }
                 }
             }
