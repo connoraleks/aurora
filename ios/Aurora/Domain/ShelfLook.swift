@@ -284,8 +284,8 @@ struct ShelfLook: Equatable {
     }
 
     /// A keepsake's place in the order they were set out in. The two bookends share the earlier
-    /// of their places, the left one just before the right, so a pair nobody has moved stands
-    /// together.
+    /// of their places, so a pair nobody has moved is dealt to one section (`gaps` stands it
+    /// around the books there).
     private static func turn(_ k: Keepsake, keepsakes: [Keepsake]) -> Int {
         guard k == .bookend_left || k == .bookends else { return keepsakes.firstIndex(of: k) ?? -1 }
         return [Keepsake.bookend_left, .bookends].compactMap(keepsakes.firstIndex(of:)).min() ?? -1
@@ -300,8 +300,9 @@ struct ShelfLook: Equatable {
     /// Which section each keepsake stands in, given the ids of the sections that have books
     /// (in order). A keepsake moved to one of them stands there. The rest are dealt out by the
     /// order they were set out in, the first in the first section and so on, coming back
-    /// around, so moving one keepsake never moves another; two bookends that weren't moved stand
-    /// side by side. A spot whose section isn't shown counts as no spot. One list per section, in the order they stand.
+    /// around, so moving one keepsake never moves another; two bookends that weren't moved share
+    /// a section. A spot whose section isn't shown counts as no spot. One list per section, in
+    /// the order they stand.
     static func spots(sections: [String], keepsakes: [Keepsake], chosen: [Keepsake: Spot] = [:]) -> [[Keepsake]] {
         guard !sections.isEmpty else { return [] }
         var spots = Array(repeating: [Keepsake](), count: sections.count)
@@ -321,15 +322,15 @@ struct ShelfLook: Equatable {
 
     /// Where a section's keepsakes stand among its tiles. `tiles` holds each tile's ids (a
     /// book's one, every book's of a stack), in lowercase. The keepsakes in front of each
-    /// tile, and after the last one those that stand at the end.
+    /// tile, and after the last one those that stand at the end. A left bookend nobody moved
+    /// stands in front of the first book, so a pair has the section's books between it.
     static func gaps(section: String, tiles: [[String]], standing: [Keepsake], spots: [Keepsake: Spot] = [:]) -> [[Keepsake]] {
         var gaps = Array(repeating: [Keepsake](), count: tiles.count + 1)
         for keepsake in standing {
-            var at: Int?
-            if let spot = spots[keepsake], spot.section == section, let before = spot.before {
-                at = tiles.firstIndex { $0.contains(before) }
-            }
-            gaps[at ?? tiles.count].append(keepsake)
+            let spot = spots[keepsake].flatMap { $0.section == section ? $0 : nil }
+            let at = spot?.before.flatMap { before in tiles.firstIndex { $0.contains(before) } }
+            let end = keepsake == .bookend_left && spot == nil ? 0 : tiles.count
+            gaps[at ?? end].append(keepsake)
         }
         return gaps
     }

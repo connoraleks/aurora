@@ -68,7 +68,7 @@ final class ShelfLookTests: XCTestCase {
         XCTAssertEqual(ShelfLook.ToggleError.full.message, "You can set out 7 keepsakes. Put one away first.")
     }
 
-    func testBookendsStandAsAPairUntilOneIsMoved() {
+    func testBookendsStandAroundTheBooksUntilOneIsMoved() {
         // The left one came later in the list (it was added to shelves that had the pair): nobody else's turn changes.
         XCTAssertEqual(ShelfLook.spots(sections: ["a", "b", "c"], keepsakes: [.plant, .bookends, .cat, .bookend_left]), [[.plant], [.bookend_left, .bookends], [.cat]])
         // Whichever was set out first says where.
@@ -83,6 +83,14 @@ final class ShelfLookTests: XCTestCase {
         let spots: [Keepsake: ShelfLook.Spot] = [.bookends: .init(section: "a", before: "2", order: 1.5), .bookend_left: .init(section: "a", before: "2", order: 1.499), .cat: .init(section: "a", before: "2", order: 1)]
         let standing = ShelfLook.spots(sections: ["a"], keepsakes: [.cat, .bookends, .bookend_left], chosen: spots)[0]
         XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: [["1"], ["2"]], standing: standing, spots: spots), [[], [.cat, .bookend_left, .bookends], []])
+        // A pair nobody moved has the section's books between it, and the others stay at the end.
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: [["1"], ["2"]], standing: [.bookend_left, .bookends, .cat]), [[.bookend_left], [], [.bookends, .cat]])
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: [["1"], ["2"]], standing: [.bookend_left], spots: [.bookend_left: .init(section: "elsewhere", before: "2")]), [[.bookend_left], [], []])
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: [], standing: [.bookend_left, .bookends]), [[.bookend_left, .bookends]])
+        // Let go at the end, the left one stays there.
+        let end = ShelfLook(keepsakes: [.bookends, .bookend_left]).placing(.bookend_left, in: "a", tiles: [.keepsake(.bookend_left), .book("1"), .keepsake(.bookends)], at: 3)
+        XCTAssertEqual(end, .init(section: "a", order: 1))
+        XCTAssertEqual(ShelfLook.gaps(section: "a", tiles: [["1"]], standing: [.bookends, .bookend_left], spots: end.map { [.bookend_left: $0] } ?? [:]), [[], [.bookends, .bookend_left]])
     }
 
     func testStandsOneKeepsakeAtTheEndOfEachSectionComingBackAround() {

@@ -57,7 +57,7 @@ struct KeepsakeSheet: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Your accent behind the keepsake, wider than its bit of shelf and gone before the words
+    /// Your accent behind the keepsake, wider than its bit of shelf and nearly gone by the words
     /// (`.keepsake-glow` in globals.css).
     private var glow: some View {
         EllipticalGradient(stops: Self.light.map { .init(color: Theme.accent.opacity($0.0), location: $0.1) },

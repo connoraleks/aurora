@@ -205,7 +205,8 @@ export function toggleKeepsake(
 
 /**
  * A keepsake's place in the order they were set out in. The two bookends share the earlier of
- * their places, the left one just before the right, so a pair nobody has moved stands together.
+ * their places, so a pair nobody has moved is dealt to one section (keepsakeGaps stands it
+ * around the books there).
  */
 function turn(k: Keepsake, keepsakes: readonly Keepsake[]): number {
   if (k !== "bookend_left" && k !== "bookends") return keepsakes.indexOf(k);
@@ -223,10 +224,9 @@ function rank(k: Keepsake, section: string, keepsakes: readonly Keepsake[], spot
  * Which section each keepsake stands in, given the keys of the sections that have books (in
  * order). A keepsake moved to one of them stands there. The rest are dealt out by the order
  * they were set out in, the first in the first section and so on, coming back around, so
- * moving one keepsake never moves another; two bookends that weren't moved stand side by side
- * (see turn). A spot whose section isn't shown (another
- * arrangement, an empty section) counts as no spot. Returns one list per section, in the
- * order they stand.
+ * moving one keepsake never moves another; two bookends that weren't moved share a section
+ * (see turn). A spot whose section isn't shown (another arrangement, an empty section) counts
+ * as no spot. Returns one list per section, in the order they stand.
  */
 export function keepsakeSpots(sections: readonly string[], keepsakes: readonly Keepsake[], chosen: KeepsakeSpots = {}): Keepsake[][] {
   const spots: Keepsake[][] = sections.map(() => []);
@@ -241,14 +241,17 @@ export function keepsakeSpots(sections: readonly string[], keepsakes: readonly K
 /**
  * Where a section's keepsakes stand among its tiles. `tiles` holds each tile's ids (a book's
  * one, every book's of a stack). Returns the keepsakes in front of each tile, and after the
- * last one those that stand at the end: the ones with no book to stand before.
+ * last one those that stand at the end: the ones with no book to stand before. A left bookend
+ * nobody moved stands in front of the first book, so a pair has the section's books between it.
  */
 export function keepsakeGaps(section: string, tiles: readonly (readonly string[])[], standing: readonly Keepsake[], spots: KeepsakeSpots = {}): Keepsake[][] {
   const gaps: Keepsake[][] = Array.from({ length: tiles.length + 1 }, () => []);
   for (const k of standing) {
     const spot = spots[k];
-    const i = spot?.section === section && spot.before ? tiles.findIndex((ids) => ids.includes(spot.before!)) : -1;
-    gaps[i >= 0 ? i : tiles.length].push(k);
+    const here = spot?.section === section;
+    const i = here && spot.before ? tiles.findIndex((ids) => ids.includes(spot.before!)) : -1;
+    const end = k === "bookend_left" && !here ? 0 : tiles.length;
+    gaps[i >= 0 ? i : end].push(k);
   }
   return gaps;
 }

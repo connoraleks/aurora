@@ -8,8 +8,8 @@
 --   bookends      the right one, still with Bookworm. It keeps its old name here, so apps that
 --                 don't know the left one go on showing the pair they always drew.
 --
--- Whoever had the bookends on their shelves gets the left one beside the right one, where they
--- stood. That takes a place of its own, so the most you can set out goes from six to seven and
+-- Whoever had the bookends on their shelves gets the left one too: at the start of the section the
+-- right one ends, or right beside it when they had moved the pair. That takes a place of its own, so the most you can set out goes from six to seven and
 -- nobody has to put one away. Lists here match src/domain/shelf-look.ts and
 -- ios/Aurora/Domain/ShelfLook.swift.
 
@@ -88,9 +88,9 @@ as $$
     and coalesce((select count(distinct k) = count(*) and bool_and(app.keepsake_stamp(k) is not null) from unnest(p) as k), true);
 $$;
 
--- Bookends already set out stay a pair in the same place. The left one goes at the end of the
--- list, so no other keepsake's turn changes; one that finds its own shelf stands beside the
--- right one there (`turn` in shelf-look.ts). A moved pair needs a spot for the left one too,
+-- Bookends already set out become a pair, and the right one stays where it was. The left one goes at
+-- the end of the list, so no other keepsake's turn changes; one that finds its own shelf stands at
+-- the start of the right one's (`turn` and keepsakeGaps in shelf-look.ts). A moved pair needs a spot for the left one too,
 -- also when it is put away: the spot is kept for when it comes back.
 update public.user_settings s
 set

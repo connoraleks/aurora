@@ -106,7 +106,7 @@ describe("keepsakes", () => {
   });
 
   // The same cases as ShelfLookTests on iPhone.
-  it("stand together as a pair of bookends until one is moved", () => {
+  it("stand around a section's books as a pair of bookends until one is moved", () => {
     // The left one came later in the list (it was added to shelves that had the pair): nobody else's turn changes.
     expect(keepsakeSpots(["a", "b", "c"], ["plant", "bookends", "cat", "bookend_left"])).toEqual([["plant"], ["bookend_left", "bookends"], ["cat"]]);
     // Whichever was set out first says where.
@@ -121,9 +121,15 @@ describe("keepsakes", () => {
     const spots: KeepsakeSpots = { bookends: { section: "a", before: "2", order: 1.5 }, bookend_left: { section: "a", before: "2", order: 1.499 }, cat: { section: "a", before: "2", order: 1 } };
     const [standing] = keepsakeSpots(["a"], ["cat", "bookends", "bookend_left"], spots);
     expect(keepsakeGaps("a", [["1"], ["2"]], standing, spots)).toEqual([[], ["cat", "bookend_left", "bookends"], []]);
-    // One book between the two: the left one is let go in front of it.
+    // A pair nobody moved has the section's books between it, and the others stay at the end.
+    expect(keepsakeGaps("a", [["1"], ["2"]], ["bookend_left", "bookends", "cat"])).toEqual([["bookend_left"], [], ["bookends", "cat"]]);
+    expect(keepsakeGaps("a", [["1"], ["2"]], ["bookend_left"], { bookend_left: { section: "elsewhere", before: "2" } })).toEqual([["bookend_left"], [], []]);
+    expect(keepsakeGaps("a", [], ["bookend_left", "bookends"])).toEqual([["bookend_left", "bookends"]]);
+    // Let go at the end, the left one stays there.
     const look = { keepsakes: ["bookends", "bookend_left"] as Keepsake[], spots: {} };
-    expect(placeKeepsake(look, "bookend_left", "a", [{ id: "1" }, { keepsake: "bookend_left" }, { keepsake: "bookends" }], 0)).toEqual({ section: "a", before: "1" });
+    const end = placeKeepsake(look, "bookend_left", "a", [{ keepsake: "bookend_left" }, { id: "1" }, { keepsake: "bookends" }], 3)!;
+    expect(end).toEqual({ section: "a", order: 1 });
+    expect(keepsakeGaps("a", [["1"]], ["bookends", "bookend_left"], { bookend_left: end })).toEqual([[], ["bookends", "bookend_left"]]);
   });
 
   it("stand on the shelf they were moved to, and moving one never moves another", () => {
