@@ -899,6 +899,8 @@ struct BookMoreRowLabel<Trailing: View>: View {
     var value: String?
     let trailing: Trailing
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Grows with the text, so a large icon never touches the words.
+    @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 22
 
     init(icon: String, label: String, value: String? = nil, @ViewBuilder trailing: () -> Trailing) {
         self.icon = icon
@@ -912,7 +914,7 @@ struct BookMoreRowLabel<Trailing: View>: View {
             Image(systemName: icon)
                 .font(.subheadline)
                 .foregroundStyle(Theme.inkMuted)
-                .frame(width: 22)
+                .frame(width: iconWidth)
                 .accessibilityHidden(true)
             if typeSize.isAccessibilitySize {
                 stacked
@@ -950,7 +952,7 @@ struct BookMoreRowLabel<Trailing: View>: View {
                 Text(value)
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -367,6 +367,7 @@ struct NotificationsView: View {
 /// Settings → Notifications: the system permission, then push/email per group.
 struct NotificationSettingsSection: View {
     let api: AuroraAPI
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var prefs = NotifyPrefs()
     @State private var loaded = false
     @State private var error: String?
@@ -392,9 +393,12 @@ struct NotificationSettingsSection: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(category.label).foregroundStyle(Theme.ink)
                     Text(category.hint).font(.footnote).foregroundStyle(Theme.inkMuted)
-                    HStack(spacing: 20) {
-                        Toggle("Push", isOn: binding(category.key, \.push)).fixedSize()
-                        Toggle("Email", isOn: binding(category.key, \.email)).fixedSize()
+                    // Under each other at the largest text sizes, where the two don't fit side by side.
+                    let stacks = typeSize.isAccessibilitySize
+                    let row = stacks ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 20))
+                    row {
+                        Toggle("Push", isOn: binding(category.key, \.push)).fixedSize(horizontal: !stacks, vertical: true)
+                        Toggle("Email", isOn: binding(category.key, \.email)).fixedSize(horizontal: !stacks, vertical: true)
                     }
                     .font(.subheadline)
                     .disabled(!loaded)
