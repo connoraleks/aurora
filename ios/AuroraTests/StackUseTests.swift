@@ -1,0 +1,68 @@
+import SwiftUI
+import XCTest
+@testable import Aurora
+
+/// Building a page must leave room on the stack of an iPhone's main thread, which has 1 MB. A
+/// simulator's has 8 MB, so a page that crashes every iPhone passes every other test here: the
+/// book page did, on 2026-12-24. The fix for a page that fails is `boxed()` on its cards.
+@MainActor
+final class StackUseTests: XCTestCase {
+    /// About half of the 1008 KB a phone gives, leaving the rest for what a page is opened from.
+    private let limit = 512 * 1024
+
+    func testTheBookPageFitsAPhonesStack() throws {
+        for (state, entryId) in [("reading", ShowcaseFixtures.eLantern), ("finished", ShowcaseFixtures.ePines), ("want to read", ShowcaseFixtures.eEmber)] {
+            let entry = try XCTUnwrap(ShowcaseFixtures.shelfEntry(entryId))
+            // Folded and unfolded, sideways and upright: one, two and side by side columns.
+            for size in [CGSize(width: 466, height: 678), CGSize(width: 669, height: 951), CGSize(width: 951, height: 669)] {
+                let used = try stackUsed(showing: entry, size: size)
+                print("[stack] book page, \(state), \(Int(size.width)) wide: \(used / 1024) KB")
+                // Less than this and the page never came up, so nothing was measured.
+                XCTAssertGreaterThan(used, 16 * 1024, "\(state) at \(Int(size.width))")
+                XCTAssertLessThan(used, limit, "\(state) at \(Int(size.width)): \(used / 1024) KB of a phone's 1008 KB")
+            }
+        }
+    }
+
+    private func stackUsed(showing entry: ShelfEntry, size: CGSize) throws -> Int {
+        let api = LayoutHarness.api
+        let page = NavigationStack { BookDetailView(api: api, entryId: entry.id) }
+            .environment(ShelfModel(api: api, showing: [entry]))
+            .environment(LibraryStore())
+            .environment(SessionLog())
+            .environment(DeepLinks())
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.rootViewController = UIHostingController(rootView: page)
+        defer { window.isHidden = true }
+        return StackGauge.bytesUsed {
+            window.isHidden = false
+            window.layoutIfNeeded()
+            // The page waits for its width, then comes up on a later turn of the run loop.
+            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        }
+    }
+}
+
+/// How deep the stack got during some work: fills the unused stack below with a pattern, does
+/// the work, and looks for the lowest place the pattern is gone.
+private enum StackGauge {
+    @inline(never)
+    static func bytesUsed(by work: () -> Void) -> Int {
+        var marker: UInt64 = 0
+        let here = withUnsafeMutablePointer(to: &marker) { UInt(bitPattern: $0) }
+        let thread = pthread_self()
+        let end = UInt(bitPattern: pthread_get_stackaddr_np(thread)) - UInt(pthread_get_stacksize_np(thread))
+        // Clear of this function's own frame and the calls that do the filling.
+        let top = (here - 16 * 1024) & ~15
+        let bottom = (max(end + 64 * 1024, top - 4 * 1024 * 1024) + 15) & ~15
+        guard top > bottom, let floor = UnsafeMutableRawPointer(bitPattern: bottom) else { return 0 }
+        let count = Int(top - bottom)
+        memset(floor, 0xA5, count)
+        work()
+        var untouched = 0
+        while untouched < count, floor.load(fromByteOffset: untouched, as: UInt64.self) == 0xA5A5_A5A5_A5A5_A5A5 { untouched += 8 }
+        return Int(here - bottom) - untouched
+    }
+}
