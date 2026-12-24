@@ -151,8 +151,19 @@ struct ReadAlongSheet: View {
                 }
                 Section {
                     Toggle("Highlight each word", isOn: highlightsWord)
+                    if isListening, readAlong.highlightsWord {
+                        Stepper(value: glowDelay, in: ReadAlong.glowDelays, step: 0.1) {
+                            LabeledContent("Glow timing") {
+                                Text(Self.glowLabel(readAlong.glowDelay)).monospacedDigit()
+                            }
+                        }
+                    }
                 } footer: {
-                    if !isListening { Text("The glow goes by the audiobook's times here, so it can be a few words off. The mark beside the line is always there.") }
+                    if !isListening {
+                        Text("The glow goes by the audiobook's times here, so it can be a few words off. The mark beside the line is always there.")
+                    } else if readAlong.highlightsWord {
+                        Text("If the glow runs ahead of the narrator, make it later. If it lags, make it earlier.")
+                    }
                 }
                 if !isListening {
                     Section {
@@ -203,6 +214,15 @@ struct ReadAlongSheet: View {
 
     private var highlightsWord: Binding<Bool> {
         Binding(get: { readAlong.highlightsWord }, set: { readAlong.setHighlightsWord($0) })
+    }
+
+    private var glowDelay: Binding<Double> {
+        Binding(get: { readAlong.glowDelay }, set: { readAlong.setGlowDelay($0) })
+    }
+
+    static func glowLabel(_ delay: Double) -> String {
+        guard abs(delay) > 0.04 else { return "Automatic" }
+        return abs(delay).formatted(.number.precision(.fractionLength(1))) + (delay > 0 ? " s later" : " s earlier")
     }
 
     private struct Step {

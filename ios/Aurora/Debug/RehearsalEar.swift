@@ -14,6 +14,12 @@ final class RehearsalEar: NarrationEar {
 
     private let text: () async -> String
     private var task: Task<Void, Never>?
+    private var transcriber: AnyObject?
+
+    var voiceSeconds: TimeInterval? {
+        guard #available(iOS 26.0, *) else { return nil }
+        return (transcriber as? NarrationTranscriber)?.voiceSeconds
+    }
 
     /// `text` is the book's, from the page on screen.
     init(text: @escaping () async -> String) {
@@ -58,9 +64,10 @@ final class RehearsalEar: NarrationEar {
             return
         }
         let transcriber = NarrationTranscriber()
+        self.transcriber = transcriber
         do {
-            try await transcriber.start(language: "en") { [weak self] text, isFinal in
-                self?.onEvent?(.heard(text, isFinal: isFinal))
+            try await transcriber.start(language: "en") { [weak self] text, isFinal, spokenAt in
+                self?.onEvent?(.heard(text, isFinal: isFinal, spokenAt: spokenAt))
             } onFailure: { [weak self] in self?.onEvent?(.ended($0)) }
         } catch {
             onEvent?(.ended(error.localizedDescription))

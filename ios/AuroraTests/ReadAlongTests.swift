@@ -37,6 +37,8 @@ final class ReadAlongTests: XCTestCase {
     private final class Ear: NarrationEar {
         var onEvent: ((NarrationEarEvent) -> Void)?
         var isOn = false
+        var voiceSeconds: TimeInterval?
+        var soundDelay: TimeInterval = 0
         func start() { isOn = true }
         func stop() { isOn = false }
     }
@@ -282,6 +284,41 @@ final class ReadAlongTests: XCTestCase {
         XCTAssertFalse(pages.marksWord)
         XCTAssertNotNil(pages.mark, "the line stays marked")
         XCTAssertFalse(ReadAlong(canListen: true, defaults: defaults, ticksItself: false).highlightsWord)
+    }
+
+    /// The ear says when each word was said: the word marked is the one heard now, however
+    /// late the news, and it holds while the narrator is silent.
+    func testTheWordGoesByWhenItWasSaid() async throws {
+        let along = make(.listen)
+        along.start()
+        await settle()
+        ear.onEvent?(.started)
+        ear.voiceSeconds = 0
+        // Five words a second, each heard of a second later.
+        for n in 0 ..< 60 {
+            ear.voiceSeconds = Double(n + 1) / 5 + 1
+            ear.onEvent?(.heard(words[200 + n], isFinal: true, spokenAt: Double(n + 1) / 5))
+            time += 0.2
+            along.tick()
+        }
+        func marked() throws -> Int { (try XCTUnwrap(pages.mark).offset + 1000) / 6 }
+        XCTAssertEqual(try marked(), 265, accuracy: 1)
+        let held = try marked()
+        pass(20, along)
+        XCTAssertEqual(try marked(), held)
+        // Wireless headphones, and the reader's own setting: later by that much.
+        along.setGlowDelay(0.4)
+        XCTAssertEqual(ReadAlong(canListen: true, defaults: defaults, ticksItself: false).glowDelay, 0.4)
+        ear.soundDelay = 0.2
+        for n in 60 ..< 100 {
+            ear.voiceSeconds = Double(n + 1) / 5 + 1
+            ear.onEvent?(.heard(words[200 + n], isFinal: true, spokenAt: Double(n + 1) / 5))
+            time += 0.2
+            along.tick()
+        }
+        XCTAssertEqual(try marked(), 302, accuracy: 1)
+        along.setGlowDelay(9)
+        XCTAssertEqual(along.glowDelay, 1)
     }
 
     /// Listening for a moment is one way to set the line for follow-along.

@@ -143,6 +143,8 @@ struct BookWords {
     private(set) var ids: [Int32] = []
     private var offsets: [Int32] = []
     private var lengths: [Int32] = []
+    /// How many letters (and the spaces between words) come before each word, and in all.
+    private var letters: [Int32] = [0]
     /// The first word of each chapter given, and which chapter that is.
     private var starts: [Int] = []
     private var chapters: [Int] = []
@@ -171,6 +173,7 @@ struct BookWords {
                 ids.append(id)
                 offsets.append(Int32(clamping: word.offset))
                 lengths.append(Int32(clamping: word.length))
+                letters.append((letters.last ?? 0) + Int32(clamping: word.length) + 1)
             }
         }
         var counts = [Int](repeating: 0, count: vocabulary.count + 1)
@@ -199,6 +202,21 @@ struct BookWords {
     func place(of word: Int) -> Place? {
         guard ids.indices.contains(word), let slot = starts.lastIndex(where: { $0 <= word }) else { return nil }
         return Place(chapter: chapters[slot], offset: Int(offsets[word]), length: Int(lengths[word]))
+    }
+
+    /// How many letters of narration come before a word (or the end of the book).
+    func letters(before word: Int) -> Int { Int(letters[min(max(0, word), count)]) }
+
+    /// The word this many letters of narration into the book.
+    func word(atLetter letter: Double) -> Int? {
+        guard count > 0 else { return nil }
+        var low = 0
+        var high = count - 1
+        while low < high {
+            let mid = (low + high + 1) / 2
+            if Double(letters[mid]) <= letter { low = mid } else { high = mid - 1 }
+        }
+        return low
     }
 
     /// The word at (or the next one after) an offset in a chapter.
@@ -258,6 +276,9 @@ struct NarrationMatcher {
     let book: BookWords
     /// The last word heard, once the place is known.
     private(set) var place: Int?
+    /// The word the last of what was heard should be: a word or two past `place` when the
+    /// newest words didn't fit the text.
+    private(set) var newest: Int?
     /// Nothing has fitted the text for a while.
     private(set) var isLost = false
 
@@ -291,11 +312,11 @@ struct NarrationMatcher {
             if let next = align(tail, in: place - 12 ..< place + 30),
                next.matched >= (sure ? 3 : 5), next.score >= (sure ? 1.8 : 3.6)
             {
-                return move(to: next.end, heard: heard.total)
+                return move(to: next.end, trailing: next.trailing, heard: heard.total)
             }
             // A skip back or ahead, or a lost stretch: needs more to go on.
             if let next = align(tail, in: place - 260 ..< place + 320), next.matched >= 5, next.score >= 4.2 {
-                return move(to: next.end, heard: heard.total)
+                return move(to: next.end, trailing: next.trailing, heard: heard.total)
             }
             guard missed >= Self.missesBeforeSearch else { return false }
             // Only what was heard since the place was lost.
@@ -308,12 +329,13 @@ struct NarrationMatcher {
         return move(to: found, heard: heard.total)
     }
 
-    private mutating func move(to word: Int, heard total: Int) -> Bool {
+    private mutating func move(to word: Int, trailing: Int = 0, heard total: Int) -> Bool {
         totalAtMatch = total
         isLost = false
         // A changed guess can end a word or two earlier; the narration didn't go back.
         if let place, word <= place, place - word < 6 { return false }
         place = word
+        newest = min(word + trailing, book.count - 1)
         return true
     }
 
@@ -324,6 +346,8 @@ struct NarrationMatcher {
         var end: Int
         var score: Float
         var matched: Int
+        /// How many words were heard after that one.
+        var trailing = 0
     }
 
     /// The best fit of the words heard (-1 for words the book doesn't use) in a stretch of
@@ -358,7 +382,7 @@ struct NarrationMatcher {
                 guard isMatch, trailing <= 3 else { continue }
                 let final = score - Float(trailing) * 0.4
                 if final > (best?.score ?? 0) {
-                    best = Match(end: window.lowerBound + j - 1, score: final, matched: Int(count))
+                    best = Match(end: window.lowerBound + j - 1, score: final, matched: Int(count), trailing: trailing)
                 }
             }
         }
@@ -414,60 +438,115 @@ struct NarrationMatcher {
     }
 }
 
-/// Keeps pointing at the word being spoken between one piece of news and the next.
-/// Speech-to-text says what it heard in bursts and a moment late, so the word shown runs on
-/// at the narrator's own pace, waits when nothing more is heard, and catches up smoothly.
-/// It never steps back, unless the narration did.
-struct NarrationGlide: Equatable {
-    /// Words a second.
-    private(set) var rate = 2.6
-    /// The last word heard, and when.
-    private var heard: (word: Int, at: Date)?
-    /// The word pointed at, and when it was worked out.
-    private var shown: (word: Double, at: Date)?
+/// The time a narrator has spent speaking, by the sound itself: it stands still in the pauses
+/// between sentences and while the audiobook is paused. Also says how far it had got at any
+/// moment of the last half minute of sound, which is how speech-to-text dates its words.
+struct VoiceClock {
+    /// Seconds of speech so far.
+    private(set) var voiced: TimeInterval = 0
+    /// Seconds of sound so far.
+    private var sound: TimeInterval = 0
+    private var marks: [(sound: TimeInterval, voiced: TimeInterval)] = []
+    /// How loud the narrator is lately, and how long ago they were last heard.
+    private var usual: Float = 0
+    private var quiet: TimeInterval = .infinity
+
+    /// The gaps inside and between words are part of speaking; longer ones are pauses.
+    private static let gap: TimeInterval = 0.25
+    private static let kept: TimeInterval = 30
+
+    /// The next piece of sound: how long it lasts, and how loud it is (RMS, 0 to 1).
+    mutating func add(seconds: TimeInterval, loudness: Float) {
+        guard seconds > 0 else { return }
+        // It follows a voice that gets quieter, but a long pause must not pass for one.
+        usual = max(loudness, usual * Float(pow(0.5, seconds / (quiet < Self.gap ? 10 : 60))))
+        // Studio silence is some 40 dB below the voice; quiet words are within 30.
+        let isVoice = loudness > max(0.0015, usual * 0.03)
+        quiet = isVoice ? 0 : quiet + seconds
+        sound += seconds
+        if quiet < Self.gap { voiced += seconds }
+        // A mark every twentieth of a second is plenty.
+        if let last = marks.last, sound - last.sound < 0.05 { return }
+        marks.append((sound, voiced))
+        if let first = marks.first, sound - first.sound > Self.kept * 1.5 { marks.removeAll { sound - $0.sound > Self.kept } }
+    }
+
+    /// The speech so far, as it stood this many seconds into the sound.
+    func voiced(atSound time: TimeInterval) -> TimeInterval {
+        guard let after = marks.firstIndex(where: { $0.sound >= time }) else { return voiced }
+        let to = marks[after]
+        guard after > 0 else { return to.voiced }
+        let from = marks[after - 1]
+        return from.voiced + (to.voiced - from.voiced) * (time - from.sound) / (to.sound - from.sound)
+    }
+}
+
+/// Keeps pointing at the word being spoken. Speech-to-text says what it heard in bursts and
+/// a moment late, but also when in the sound it was said, so the place now is that far on, at
+/// the narrator's own pace. It moves smoothly towards it, and never steps back unless the
+/// narration did.
+///
+/// It counts letters, not words, since long words take longer to say. Times are seconds on
+/// whichever clock the caller uses, best of all a `VoiceClock`'s.
+struct NarrationGlide {
+    /// Letters a second.
+    private(set) var rate = 14.6
+    /// How far the narrator had got, and when.
+    private var heard: (letter: Double, at: TimeInterval)?
+    /// The letter pointed at, and when it was worked out.
+    private var shown: (letter: Double, at: TimeInterval)?
     /// What was heard over the last few seconds, to learn the pace from.
-    private var recent: [(word: Int, at: Date)] = []
+    private var recent: [(letter: Double, at: TimeInterval)] = []
 
-    /// How far behind the voice the words arrive.
-    private static let delay: TimeInterval = 0.75
-    /// How long it carries on without hearing more.
-    private static let patience: TimeInterval = 1
-    private static let rates: ClosedRange<Double> = 1.2 ... 9
+    private static let rates: ClosedRange<Double> = 6 ... 60
+    private static let learnsFrom: TimeInterval = 7
+    private static let changesIn: TimeInterval = 2.5
+    /// How quickly it makes up a difference: most of it in a quarter of a second.
+    private static let correction = 4.0
+    /// Further back than this, they skipped back; a changed guess is only a word or two.
+    private static let skip = 30.0
 
-    static func == (a: NarrationGlide, b: NarrationGlide) -> Bool {
-        a.rate == b.rate && a.heard?.word == b.heard?.word && a.heard?.at == b.heard?.at
-            && a.shown?.word == b.shown?.word && a.shown?.at == b.shown?.at
-    }
-
-    mutating func hear(word: Int, at now: Date) {
+    /// The narrator got to the end of a word, this many letters into the book, at `time`.
+    mutating func hear(letter: Int, at time: TimeInterval) {
+        let letter = Double(letter)
         if let heard {
-            // Skipped back, or on: start again from there.
-            if word < heard.word { shown = nil }
-            let isSkip = word < heard.word || word - heard.word > 40
-            if isSkip || now.timeIntervalSince(heard.at) > 2.5 { recent = [] }
+            // Settling what was said earlier isn't news.
+            guard time >= heard.at else { return }
+            if letter < heard.letter - Self.skip { shown = nil }
+            let most = max(200, rate * 2.5 * (time - heard.at))
+            if letter < heard.letter - Self.skip || letter - heard.letter > most { recent = [] }
         }
-        heard = (word, now)
-        recent.append((word, now))
-        recent.removeAll { now.timeIntervalSince($0.at) > 10 }
-        if let first = recent.first, case let seconds = now.timeIntervalSince(first.at), seconds >= 3 {
-            rate = min(max(Double(word - first.word) / seconds, Self.rates.lowerBound), Self.rates.upperBound)
+        heard = (letter, time)
+        recent.append((letter, time))
+        recent.removeAll { time - $0.at > Self.learnsFrom }
+        // A character's voice can be much faster than the narrator's own: when the last few
+        // seconds are clearly different, what came before them doesn't count any more.
+        if let long = pace(since: Self.learnsFrom), let short = pace(since: Self.changesIn), abs(short - long) > long * 0.15 {
+            recent.removeAll { time - $0.at > Self.changesIn }
         }
+        if let pace = pace(since: Self.learnsFrom) { rate = min(max(pace, Self.rates.lowerBound), Self.rates.upperBound) }
     }
 
-    /// The word being spoken now, before the end of a book this many words long.
-    mutating func word(at now: Date, count: Int) -> Int? {
-        guard let heard, count > 0 else { return nil }
-        let since = min(max(0, now.timeIntervalSince(heard.at)), Self.patience)
-        let aim = Double(heard.word) + rate * (Self.delay + since)
-        var word = aim
-        if let shown, aim - shown.word <= max(12, rate * 3) {
-            // A little faster the further behind it is, a little slower when it's there.
-            let behind = max(0, aim - shown.word)
-            let pace = rate * (0.7 + 0.3 * behind)
-            word = shown.word + min(behind, pace * max(0, now.timeIntervalSince(shown.at)))
+    /// Letters a second over the last so many seconds, once there's enough to go by.
+    private func pace(since seconds: TimeInterval) -> Double? {
+        guard let last = recent.last, let first = recent.first(where: { last.at - $0.at <= seconds }), last.at - first.at >= 1.5 else { return nil }
+        return (last.letter - first.letter) / (last.at - first.at)
+    }
+
+    /// The letter being spoken at `time`, carrying on for at most `patience` past the last news.
+    mutating func letter(at time: TimeInterval, patience: TimeInterval) -> Double? {
+        guard let heard else { return nil }
+        let aim = heard.letter + rate * min(max(time - heard.at, -2), patience)
+        var letter = aim
+        if let shown {
+            let passed = max(0, time - shown.at)
+            let ahead = shown.letter + rate * passed
+            if abs(aim - ahead) < max(70, rate * 3) {
+                letter = max(shown.letter, ahead + (aim - ahead) * min(1, Self.correction * passed))
+            }
         }
-        shown = (word, now)
-        return min(Int(word), count - 1)
+        shown = (letter, max(time, shown?.at ?? time))
+        return letter
     }
 }
 

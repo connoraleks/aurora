@@ -51,45 +51,87 @@ final class NarrationTests: XCTestCase {
 
     // MARK: The word being spoken
 
-    /// News in bursts, a moment late: the word shown stays close to the voice and never
-    /// steps back.
-    func testTheGlideStaysWithTheVoice() {
-        for pace in [2.0, 2.6, 4.5] {
+    /// News in bursts and up to a second and a half late, but dated: the letter shown stays
+    /// with the voice at any speed, and never steps back.
+    func testTheGlideStaysWithTheVoice() throws {
+        for pace in [10.0, 14.6, 25, 45] {
             var glide = NarrationGlide()
-            let start = Date(timeIntervalSinceReferenceDate: 0)
-            var last = 0
-            for tenth in 0 ..< 600 {
+            var last = 0.0
+            for tenth in 0 ..< 400 {
                 let time = Double(tenth) / 10
-                let now = start + time
-                // Every 0.6 s, the words up to 0.75 s ago.
-                if tenth % 6 == 0, time > 1 { glide.hear(word: Int((time - 0.75) * pace), at: now) }
-                guard let word = glide.word(at: now, count: 10000) else { continue }
-                XCTAssertGreaterThanOrEqual(word, last)
-                XCTAssertLessThanOrEqual(word - last, tenth < 60 ? 12 : 1, "one word at a time at \(time) s")
-                last = word
-                if time > 12 { XCTAssertEqual(Double(word), time * pace, accuracy: 2.5, "at \(time) s, pace \(pace)") }
+                let lateness = 0.4 + Double((tenth / 7) % 5) * 0.25
+                if tenth % 7 == 0, time > 2 { glide.hear(letter: Int((time - lateness) * pace), at: time - lateness) }
+                guard let letter = glide.letter(at: time, patience: 4) else { continue }
+                XCTAssertGreaterThanOrEqual(letter, last)
+                last = letter
+                if time > 6 { XCTAssertEqual(letter, time * pace, accuracy: 0.2 * pace, "at \(time) s, pace \(pace)") }
             }
-            XCTAssertEqual(glide.rate, pace, accuracy: 0.3)
+            XCTAssertEqual(glide.rate, pace, accuracy: pace * 0.06)
+        }
+    }
+
+    /// The narrator changes voice and speeds up: it's with them again in a few seconds.
+    func testTheGlideKeepsUpWithAFasterVoice() throws {
+        func spoken(_ time: Double) -> Double { time < 15 ? time * 13 : 195 + (time - 15) * 22 }
+        var glide = NarrationGlide()
+        for tenth in 0 ..< 300 {
+            let time = Double(tenth) / 10
+            if tenth % 5 == 0, time > 2 { glide.hear(letter: Int(spoken(time - 0.8)), at: time - 0.8) }
+            guard let letter = glide.letter(at: time, patience: 4), time > 6 else { continue }
+            XCTAssertEqual(letter, spoken(time), accuracy: time > 15 && time < 18.5 ? 11 : 5, "at \(time) s")
         }
     }
 
     func testTheGlideWaitsAndFollowsSkips() throws {
         var glide = NarrationGlide()
-        let start = Date(timeIntervalSinceReferenceDate: 0)
-        XCTAssertNil(glide.word(at: start, count: 100))
-        glide.hear(word: 50, at: start)
-        XCTAssertEqual(glide.word(at: start, count: 100), 51)
-        // Nothing more is heard: a few words on, and no further.
-        var stopped = 0
-        for tenth in 1 ... 100 { stopped = try XCTUnwrap(glide.word(at: start + Double(tenth) / 10, count: 100)) }
-        XCTAssertEqual(stopped, 54)
-        // Back 30 seconds, on two chapters, and the end of the book.
-        glide.hear(word: 10, at: start + 12)
-        XCTAssertEqual(glide.word(at: start + 12, count: 100), 11)
-        glide.hear(word: 80, at: start + 13)
-        XCTAssertEqual(glide.word(at: start + 13, count: 100), 81)
-        glide.hear(word: 99, at: start + 14)
-        XCTAssertEqual(glide.word(at: start + 15, count: 100), 99)
+        XCTAssertNil(glide.letter(at: 0, patience: 4))
+        glide.hear(letter: 500, at: 10)
+        XCTAssertEqual(try XCTUnwrap(glide.letter(at: 10, patience: 4)), 500, accuracy: 0.01)
+        // The clock stands still: so does it.
+        for _ in 0 ..< 50 { XCTAssertEqual(try XCTUnwrap(glide.letter(at: 10, patience: 4)), 500, accuracy: 0.01) }
+        // Nothing more is heard: on for as long as asked, and no further.
+        for tenth in 0 ..< 200 { _ = glide.letter(at: 10 + Double(tenth) / 10, patience: 2) }
+        XCTAssertEqual(try XCTUnwrap(glide.letter(at: 30, patience: 2)), 500 + 2 * 14.6, accuracy: 8)
+        // Words settled late aren't a step back; a skip is.
+        glide.hear(letter: 420, at: 8)
+        XCTAssertGreaterThan(try XCTUnwrap(glide.letter(at: 30, patience: 2)), 500)
+        glide.hear(letter: 100, at: 31)
+        XCTAssertEqual(try XCTUnwrap(glide.letter(at: 31, patience: 2)), 100, accuracy: 0.01)
+        glide.hear(letter: 5000, at: 32)
+        XCTAssertEqual(try XCTUnwrap(glide.letter(at: 32, patience: 2)), 5000, accuracy: 0.01)
+    }
+
+    func testTheVoiceClockStopsForPauses() {
+        var clock = VoiceClock()
+        func play(_ seconds: Double, _ loudness: Float) {
+            for _ in 0 ..< Int((seconds * 50).rounded()) { clock.add(seconds: 0.02, loudness: loudness) }
+        }
+        play(1, 0)
+        XCTAssertEqual(clock.voiced, 0)
+        // Words with short gaps between them, one much quieter.
+        for word in 0 ..< 10 {
+            play(0.3, word == 5 ? 0.008 : 0.1)
+            play(0.1, 0.0005)
+        }
+        XCTAssertEqual(clock.voiced, 4, accuracy: 0.05)
+        play(60, 0.0005)
+        XCTAssertEqual(clock.voiced, 4.1, accuracy: 0.1)
+        play(2, 0.1)
+        XCTAssertEqual(clock.voiced, 6.1, accuracy: 0.1)
+        // Halfway through those last two seconds, and in the pause before them.
+        XCTAssertEqual(clock.voiced(atSound: 66), 5.1, accuracy: 0.1)
+        XCTAssertEqual(clock.voiced(atSound: 50), 4.1, accuracy: 0.1)
+        XCTAssertEqual(clock.voiced(atSound: 500), clock.voiced)
+    }
+
+    func testLettersOfNarration() {
+        let book = BookWords(chapters: [
+            (index: 0, words: SpokenText.words(in: "One fish, two")),
+            (index: 1, words: SpokenText.words(in: "enormous fish")),
+        ])
+        XCTAssertEqual((0 ... 5).map(book.letters(before:)), [0, 4, 9, 13, 22, 27])
+        XCTAssertEqual([-3, 0, 3.9, 4, 8, 21, 22, 900].map(book.word(atLetter:)), [0, 0, 0, 1, 1, 3, 4, 4])
+        XCTAssertNil(BookWords(chapters: []).word(atLetter: 4))
     }
 
     func testABookKnowsWhereItsWordsAre() {

@@ -16,15 +16,19 @@ final class NarrationTranscriber: @unchecked Sendable {
     private var format: AVAudioFormat?
     private var analyzer: SpeechAnalyzer?
     private var results: Task<Void, Never>?
+    private var clock = VoiceClock()
+
+    /// Seconds of speech so far (see `VoiceClock`).
+    var voiceSeconds: TimeInterval { queue.sync { clock.voiced } }
 
     static var isAvailable: Bool { SpeechTranscriber.isAvailable }
 
     /// Gets ready to hear `language` (the book's, as its file says it), downloading Apple's
     /// speech model the first time. Words then arrive in `onText` (with whether they're
-    /// settled), in order, on the main queue; `onFailure` says why it gave up.
+    /// settled, and when the last was said, in `voiceSeconds`), in order, on the main queue; `onFailure` says why it gave up.
     func start(
         language: String?,
-        onText: @escaping @MainActor (String, Bool) -> Void,
+        onText: @escaping @MainActor (String, Bool, TimeInterval?) -> Void,
         onFailure: @escaping @MainActor (String) -> Void
     ) async throws {
         guard SpeechTranscriber.isAvailable else {
@@ -33,7 +37,7 @@ final class NarrationTranscriber: @unchecked Sendable {
         guard let locale = await Self.locale(for: language) else {
             throw Unavailable(errorDescription: "Listening doesn't know this book's language yet.")
         }
-        let module = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
+        let module = SpeechTranscriber(locale: locale, preset: .timeIndexedProgressiveTranscription)
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
             try await request.downloadAndInstall()
         }
@@ -44,12 +48,15 @@ final class NarrationTranscriber: @unchecked Sendable {
         let analyzer = SpeechAnalyzer(modules: [module])
         try await analyzer.prepareToAnalyze(in: format)
         try await analyzer.start(inputSequence: stream)
-        let results = Task {
+        let results = Task { [weak self] in
             do {
                 for try await result in module.results {
                     let text = String(result.text.characters)
                     let isFinal = result.isFinal
-                    DispatchQueue.main.async { MainActor.assumeIsolated { onText(text, isFinal) } }
+                    // Settled text has a time for each word; a guess has one for all of it.
+                    let end = result.text.runs.last { $0.audioTimeRange != nil }?.audioTimeRange?.end.seconds
+                    let spokenAt = end.flatMap { end in end.isFinite ? self?.queue.sync { self?.clock.voiced(atSound: end) } : nil }
+                    DispatchQueue.main.async { MainActor.assumeIsolated { onText(text, isFinal, spokenAt) } }
                 }
             } catch is CancellationError {
             } catch {
@@ -89,8 +96,22 @@ final class NarrationTranscriber: @unchecked Sendable {
                 status.pointee = .haveData
                 return buffer
             }
-            if error == nil, out.frameLength > 0 { continuation.yield(AnalyzerInput(buffer: out)) }
+            guard error == nil, out.frameLength > 0 else { return }
+            clock.add(seconds: Double(out.frameLength) / format.sampleRate, loudness: Self.loudness(of: buffer))
+            continuation.yield(AnalyzerInput(buffer: out))
         }
+    }
+
+    /// How loud a piece of sound is (RMS), from every fourth sample.
+    private static func loudness(of buffer: AVAudioPCMBuffer) -> Float {
+        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
+        var sum: Float = 0
+        var count: Float = 0
+        for i in stride(from: 0, to: Int(buffer.frameLength) * buffer.stride, by: 4 * buffer.stride) {
+            sum += samples[i] * samples[i]
+            count += 1
+        }
+        return (sum / count).squareRoot()
     }
 
     func stop() {

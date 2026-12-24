@@ -38,6 +38,10 @@ enum NarrationEars {
 final class SharedSoundEar: NSObject, NarrationEar {
     var onEvent: ((NarrationEarEvent) -> Void)?
 
+    var voiceSeconds: TimeInterval? { transcriber.voiceSeconds }
+    /// The sound is caught before it goes out to the headphones.
+    private(set) var soundDelay: TimeInterval = 0
+
     private let language: String?
     private var stream: SCStream?
     private var isStopped = false
@@ -54,9 +58,11 @@ final class SharedSoundEar: NSObject, NarrationEar {
         Task {
             do {
                 // Before iOS asks: a first-time download would leave them sharing for nothing.
-                try await transcriber.start(language: language) { [weak self] text, isFinal in
+                try await transcriber.start(language: language) { [weak self] text, isFinal, spokenAt in
                     guard let self, !isStopped else { return }
-                    onEvent?(.heard(text, isFinal: isFinal))
+                    // Now and then, since headphones come and go.
+                    if isFinal { soundDelay = Self.headphoneDelay }
+                    onEvent?(.heard(text, isFinal: isFinal, spokenAt: spokenAt))
                 } onFailure: { [weak self] reason in
                     self?.end(reason)
                 }
@@ -72,6 +78,10 @@ final class SharedSoundEar: NSObject, NarrationEar {
             picker.isActive = true
             picker.present()
         }
+    }
+
+    private static var headphoneDelay: TimeInterval {
+        min(max(0, AVAudioSession.sharedInstance().outputLatency), 0.6)
     }
 
     func stop() {
@@ -121,6 +131,7 @@ final class SharedSoundEar: NSObject, NarrationEar {
             try? await new.stopCapture()
             return
         }
+        soundDelay = Self.headphoneDelay
         onEvent?(.started)
     }
 }
