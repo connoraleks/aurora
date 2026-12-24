@@ -1,0 +1,31 @@
+# Checks before a release build
+
+Two parts: what GitHub can check, and the few things only a real phone shows. Do both on the
+commit the build is made from, before `ios/scripts/release-testflight.sh`.
+
+## On GitHub
+
+All three must be green on that commit of `main`: **CI**, **Click-through** (the website) and
+**iPhone** (the app's tests and its click-through, with a phone's stack). All run on every push to
+`main`, and "Run workflow" starts one by hand. The iPhone run makes a Debug build, so the archive the
+release script makes is the first Release build of that commit.
+
+Then read what changed since the last build (`git log testflight/<last>..`) and add to the list
+below anything new that a simulator can't show.
+
+## On the phone (about 5 minutes)
+
+On the development build, signed in to a real account, folded and then unfolded:
+
+1. Open three book pages: one you're reading, one finished, one you want to read. Scroll each to
+   the end.
+2. Open a book from a club's discussion, then go back twice.
+3. Read a few pages of an EPUB: turn pages quickly, unfold in the middle of it, close it, and see
+   the new percent on Home.
+4. Play an audiobook, lock the phone, pause and skip from the Lock Screen, then come back.
+5. Start the reading timer and look at it on the Lock Screen and beside the clock.
+6. Log progress from Home and from the widget. Both show the new place.
+7. Have someone cheer or comment: the notification arrives and opens the right page.
+8. Swipe the app away and open it again: it comes back where you were.
+
+Anything that closes the app, or loses what somebody typed or logged, stops the release.
