@@ -40,11 +40,20 @@ final class AppThemeStore {
     /// What cards on screen are filled with, yours or a friend's; nil when they're see-through.
     var shownCard: Color? { shownTones.card }
 
+    /// Your own theme, whatever page is on screen: it fills the app's page or its cards with a
+    /// color, and that color needs the firmer text tones.
+    var fillsForms: Bool { wash != nil || card != nil }
+    var washesApp: Bool { tones.washed }
+
+    /// True while a profile is on screen, so the tones above may be a friend's.
+    var showsPage: Bool { !pages.isEmpty }
+
     func showPage(_ id: UUID, tones: PageTones?) {
         if let i = pages.firstIndex(where: { $0.id == id }) { pages[i].tones = tones } else { pages.append((id, tones)) }
     }
 
     func hidePage(_ id: UUID) {
+        guard pages.contains(where: { $0.id == id }) else { return }
         pages.removeAll { $0.id == id }
     }
 

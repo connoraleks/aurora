@@ -118,6 +118,7 @@ struct LinkBookSheet: View {
                     Section { Text(error).foregroundStyle(Theme.danger) }
                 }
             }
+            .themedForm()
             .navigationTitle("Link to Book Worms")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()

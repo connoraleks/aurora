@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Aurora
 
@@ -63,6 +64,55 @@ final class AppThemeTests: XCTestCase {
             for s in AppTheme.accentSurfaces(.night, stops, AppTheme.cardFill(theme, .night)) { XCTAssertGreaterThanOrEqual(AppTheme.contrast(r.night, s), 4.5) }
             for s in AppTheme.accentSurfaces(.paper, stops, AppTheme.cardFill(theme, .paper)) { XCTAssertGreaterThanOrEqual(AppTheme.contrast(r.paper, s), 4.5) }
         }
+    }
+
+    /// Small text (captions, a form's section titles, footers and values) reads at 4.5:1 or
+    /// better on the page and on every kind of card, for a middling, a pale and a dark color.
+    /// Checks the colors the app draws with, not only the numbers behind them.
+    @MainActor
+    func testSmallTextReadsOnEveryPageAndCard() {
+        let store = AppThemeStore.shared
+        let before = (theme: store.savedTheme ?? PageTheme(), shown: store.theme != nil)
+        defer { store.update(theme: before.theme, appWide: before.shown) }
+
+        let colors = [("#4f787c", "#e8b86b"), ("#f5e6c8", "#f7d9e3"), ("#14213d", "#3d0c11")]
+        var themes: [PageTheme] = []
+        for (backdrop, accent) in colors {
+            for cards in PageCards.allCases {
+                let cardColors = cards == .custom ? ["#6b4a7a", backdrop, accent] : [nil]
+                for cardColor in cardColors {
+                    themes.append(PageTheme(backdrop: .custom, accent: .custom, accentColor: accent, backdropColor: backdrop, cards: cards, cardColor: cardColor))
+                    // The same cards on the app's own page.
+                    if cards != .match { themes.append(PageTheme(accent: .custom, accentColor: accent, cards: cards, cardColor: cardColor)) }
+                }
+            }
+        }
+
+        for theme in themes {
+            store.update(theme: theme, appWide: true)
+            for (mode, scheme) in [(AppTheme.Mode.night, ColorScheme.dark), (.paper, .light)] {
+                let pages = AppTheme.pageStops(theme).map { AppTheme.washColors($0, mode) } ?? [AppTheme.ownPlain(mode).bg]
+                let cards = AppTheme.cardFill(theme, mode).map { [$0] } ?? pages.map { Self.over($0, Theme.baseSurface, scheme) }
+                let tones = [("muted", Theme.inkMuted), ("faint", Theme.inkFaint), ("form", Theme.secondaryText), ("hint", Theme.hintText ?? .clear)]
+                for (name, tone) in tones {
+                    for (place, surfaces) in [("page", pages), ("card", cards)] {
+                        for surface in surfaces {
+                            let ratio = AppTheme.contrast(Self.over(surface, tone, scheme), surface)
+                            XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(name) text on the \(place) \(surface), \(theme.cards) cards, \(theme.backdropColor ?? "own page"), \(mode)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// `color` as drawn over `under` in Night or Paper.
+    private static func over(_ under: String, _ color: Color, _ scheme: ColorScheme) -> String {
+        var environment = EnvironmentValues()
+        environment.colorScheme = scheme
+        let c = color.resolve(in: environment)
+        let top = AppTheme.toHex([c.red, c.green, c.blue].map { Double($0) * 255 })
+        return AppTheme.mix(under, top, Double(c.opacity))
     }
 
     func testCustomNeedsAValidColor() {

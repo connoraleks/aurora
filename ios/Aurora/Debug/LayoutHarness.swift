@@ -38,6 +38,9 @@ enum LayoutHarness {
         return args[i + 1]
     }
 
+    /// `-customizeThemeBook`: the Theme step scrolled down to its theme book.
+    static let atThemeBook = ProcessInfo.processInfo.arguments.contains("-customizeThemeBook")
+
     static let api = AuroraAPI(client: SupabaseClient(supabaseURL: URL(string: "https://example.invalid")!, supabaseKey: "harness"))
 
     static let page = PersonPage(
@@ -72,7 +75,7 @@ enum LayoutHarness {
         SpaceBook(id: UUID(), title: title, authors: [author], coverUrl: nil)
     }
 
-    private static let shelfBooks = [
+    static let shelfBooks = [
         book("Legends & Lattes", "Travis Baldree"), book("The House in the Cerulean Sea", "TJ Klune"),
         book("Howl's Moving Castle", "Diana Wynne Jones"), book("A Psalm for the Wild-Built", "Becky Chambers"),
         book("The Goblin Emperor", "Katherine Addison"), book("Emily Wilde's Encyclopaedia of Faeries", "Heather Fawcett"),
@@ -109,6 +112,7 @@ enum LayoutHarness {
     static var customizePreview: CustomizePageSheet.Preview {
         let args = ProcessInfo.processInfo.arguments
         var settings = MyPageSettings()
+        if atThemeBook { settings.themeBook = shelfBooks.first }
         settings.showcaseReady = true
         settings.cardsReady = true
         settings.look = AppearancePrefs.deviceLook
@@ -158,7 +162,13 @@ struct LayoutHarnessView: View {
                     try? await Task.sleep(for: .milliseconds(600))
                     showsAccount = true
                 }
-                .sheet(isPresented: $showsAccount) { CustomizePageSheet(api: LayoutHarness.api, preview: LayoutHarness.customizePreview) }
+                .sheet(isPresented: $showsAccount) {
+                    if LayoutHarness.atThemeBook {
+                        CustomizePageSheet(api: LayoutHarness.api, preview: LayoutHarness.customizePreview, startStep: .theme, startsAtThemeBook: true)
+                    } else {
+                        CustomizePageSheet(api: LayoutHarness.api, preview: LayoutHarness.customizePreview)
+                    }
+                }
         } else if mode == "theme" {
             ThemeHarness()
         } else if mode == "week" {

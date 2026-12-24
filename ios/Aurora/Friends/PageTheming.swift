@@ -72,6 +72,8 @@ struct PageWash {
     let gradient: LinearGradient
     let bg: Color
     let raised: Color
+    /// Bars floating over the page: your color in Paper too, where raised panels are plain.
+    let bar: Color
 
     init(stops: [String]) {
         let night = AppTheme.washColors(stops, .night)
@@ -81,6 +83,7 @@ struct PageWash {
         let plainPaper = AppTheme.washPlain(stops, .paper)
         bg = Self.color(plainNight.bg, plainPaper.bg)
         raised = Self.color(plainNight.raised, plainPaper.raised)
+        bar = Self.color(plainNight.raised, plainPaper.bg)
     }
 
     fileprivate static func color(_ night: String, _ paper: String) -> Color {
@@ -188,6 +191,9 @@ struct ThemeWashView: View {
     var shelf: [UIImage] = []
     /// A cover is a little softer over your color than over the app's own look (--cover-strength).
     static let coverStrength = 0.75
+    /// "Calm" over your color: with only the cover's hue showing, the app's own 0.4 looked the
+    /// same as Off (--calm-cover-on-color).
+    static let calmCover = 0.7
     /// Customize your page > Theme > Cover glow: "cover", "calm" or "plain", and a 0–150 strength (as AmbientBackground).
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
@@ -198,7 +204,7 @@ struct ThemeWashView: View {
             wash.gradient
             if let cover, setting > 0 {
                 GeometryReader { geo in
-                    CoverGlow(cover: cover, size: geo.size, scale: setting * Self.coverStrength)
+                    CoverGlow(cover: cover, size: geo.size, scale: setting * Self.coverStrength, calm: Self.calmCover)
                         .blendMode(.color)
                     if style == "cover" {
                         ShelfGlow(covers: ShelfGlow.covers(cover: cover, shelf: shelf), size: geo.size, scale: setting)

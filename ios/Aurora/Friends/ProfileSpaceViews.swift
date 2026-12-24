@@ -1260,28 +1260,32 @@ struct LibraryBookPicker: View {
                 let shown = books.filter { !exclude.contains($0.id) }.filter {
                     needle.isEmpty || $0.title.lowercased().contains(needle) || $0.authors.contains { $0.lowercased().contains(needle) }
                 }
-                if books.isEmpty {
-                    Text("Books you add to your Library show up here to pick from.").foregroundStyle(Theme.inkMuted)
-                } else if shown.isEmpty {
-                    Text("No matches in your library.").foregroundStyle(Theme.inkMuted)
-                }
-                ForEach(shown) { book in
-                    Button {
-                        onPick(book)
-                        dismiss()
-                    } label: {
-                        HStack(spacing: 12) {
-                            BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 36)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(book.title).foregroundStyle(Theme.ink).lineLimit(2)
-                                if !book.authors.isEmpty {
-                                    Text(book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                Group {
+                    if books.isEmpty {
+                        Text("Books you add to your Library show up here to pick from.").foregroundStyle(Theme.inkMuted)
+                    } else if shown.isEmpty {
+                        Text("No matches in your library.").foregroundStyle(Theme.inkMuted)
+                    }
+                    ForEach(shown) { book in
+                        Button {
+                            onPick(book)
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 12) {
+                                BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 36)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(book.title).foregroundStyle(Theme.ink).lineLimit(2)
+                                    if !book.authors.isEmpty {
+                                        Text(book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                .themedRows()
             }
+            .themedForm()
             .searchable(text: $query, prompt: "Search your library")
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)

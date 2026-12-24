@@ -98,7 +98,7 @@ export function CoverBackdrop({
           style={{
             mixBlendMode,
             // --calm-cover: "Calm" keeps the cover softer than "Cover glow" (globals.css).
-            opacity: `calc(var(--backdrop-opacity) * var(--backdrop-scale, 1) * var(--calm-cover, 1)${appWash ? " * var(--cover-strength, 1)" : ""})`,
+            opacity: `calc(var(--backdrop-opacity) * var(--backdrop-scale, 1) * ${appWash ? "var(--calm-cover-on-color, var(--calm-cover, 1)) * var(--cover-strength, 1)" : "var(--calm-cover, 1)"})`,
             maskImage: "radial-gradient(closest-side, #000 35%, transparent)",
             WebkitMaskImage: "radial-gradient(closest-side, #000 35%, transparent)",
           }}

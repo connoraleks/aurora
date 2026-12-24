@@ -42,6 +42,7 @@ struct AlreadyReadSheet: View {
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
+            .themedForm()
             .navigationTitle("Already read")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()

@@ -41,6 +41,7 @@ struct YouView: View {
                             }
                         }
                     }
+                    .themedForm()
                     .navigationTitle("You")
                 }
             }

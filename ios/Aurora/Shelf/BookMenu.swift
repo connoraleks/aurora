@@ -462,7 +462,7 @@ struct UndoToast: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
-        .background(.regularMaterial, in: Capsule())
+        .floatingBar(in: Capsule())
         .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
         .padding(.horizontal, 20)
         .accessibilityElement(children: .combine)
@@ -581,7 +581,7 @@ struct SelectionBar: View {
         .disabled(selected.isEmpty || working)
         .opacity(working ? 0.6 : 1)
         .padding(10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .floatingBar(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
         .padding(.horizontal, 12)
         .padding(.bottom, 8)

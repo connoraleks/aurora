@@ -8,6 +8,7 @@ import UIKit
 ///     -layoutHarness audiobook -audioFile <a file, or a folder of files>
 ///         [-audioScreen player|bar|chapters] [-audioAt <seconds into the book>]
 ///         [-audioSpeed 1.5] [-audioSleep <minutes>] [-audioPlay 1]
+///         [-showcaseAppTheme custom] [-showcaseCards <cards>]
 ///
 ///   player:   the player's own screen (the default)
 ///   bar:      a tab-like page with the bar that sits above the tabs
@@ -68,6 +69,7 @@ struct AudiobookHarnessView: View {
                 List(1 ..< 30, id: \.self) { row in
                     Text("Row \(row)")
                 }
+                .themedForm()
                 .navigationTitle("Library")
             }
             .miniPlayer(api: LayoutHarness.api)
@@ -79,6 +81,7 @@ struct AudiobookHarnessView: View {
     }
 
     private func start() async {
+        Showcase.applyAppTheme()
         guard let path = AudiobookHarness.argument("-audioFile") else {
             failure = "Pass -audioFile <path>."
             AudiobookHarness.log("FAIL no -audioFile")

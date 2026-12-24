@@ -136,6 +136,7 @@ struct ClubSettingsView: View {
                     withAnimation { proxy.scrollTo(Self.superlativesAnchor, anchor: .center) }
                 }
             }
+            .themedForm()
             .navigationTitle("Club settings")
             .usageScreen("Club settings")
             .navigationBarTitleDisplayMode(.inline)

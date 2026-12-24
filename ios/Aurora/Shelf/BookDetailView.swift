@@ -1324,6 +1324,7 @@ struct ReviewSheet: View {
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
+            .themedForm()
             .confirmationDialog("Remove your rating and review?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Remove rating and review", role: .destructive, action: clear)
                 if let onRemoveBook {

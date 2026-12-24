@@ -175,6 +175,8 @@ describe("the three copies of the palette agree", () => {
   it("a cover glows over a theme's color as strongly on both", () => {
     const pageTheming = read("../../ios/Aurora/Friends/PageTheming.swift");
     expect(pageTheming).toContain(`static let coverStrength = ${css.match(/--cover-strength: ([\d.]+);/)![1]}`);
+    expect(pageTheming).toContain(`static let calmCover = ${css.match(/--calm-cover-on-color: ([\d.]+);/)![1]}`);
+    expect(swift).toContain(`static let calmCover = ${css.match(/--calm-cover: ([\d.]+);/)![1]}`);
   });
 
   it("Theme.swift matches globals.css", () => {

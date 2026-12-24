@@ -29,7 +29,7 @@ struct StatsView: View {
             } else if shelf.isLoading || shelf.loadedAt == nil {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             } else {
-                ContentUnavailableView("No stats yet", systemImage: "flame", description: Text("Log some reading and your streaks will show up here."))
+                ContentUnavailableView("No stats yet", systemImage: "flame", description: Text("Log some reading and your streaks will show up here.").foregroundStyle(Theme.secondaryText))
                     .padding(.top, 60)
             }
         }
@@ -331,7 +331,7 @@ struct GoalEditor: View {
                         HStack {
                             Text("\(unit.label) in \(String(year))")
                             Spacer()
-                            TextField("Goal", value: $target, format: .number.grouping(.never))
+                            SwiftUI.TextField("Goal", value: $target, format: .number.grouping(.never))
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .monospacedDigit()
@@ -350,6 +350,7 @@ struct GoalEditor: View {
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
+            .themedForm()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Reading goal")
             .navigationBarTitleDisplayMode(.inline)

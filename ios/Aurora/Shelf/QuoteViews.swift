@@ -257,7 +257,7 @@ struct QuoteEditorSheet: View {
                         Spacer(minLength: 8)
                         Text("\(length.formatted()) / \(QuoteCopy.maxLength.formatted())")
                             .monospacedDigit()
-                            .foregroundStyle(isOver ? Theme.danger : Color.secondary)
+                            .foregroundStyle(isOver ? Theme.danger : Theme.secondaryText)
                     }
                 }
 
@@ -281,7 +281,7 @@ struct QuoteEditorSheet: View {
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
                                 .accessibilityLabel("Percent of the way through")
-                            Text("%").foregroundStyle(.secondary)
+                            Text("%").foregroundStyle(Theme.secondaryText)
                         }
                     }
                 } header: {
@@ -305,7 +305,7 @@ struct QuoteEditorSheet: View {
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
             .readableColumn()
-            .background(Color(.systemGroupedBackground))
+            .themedForm(plain: Color(.systemGroupedBackground))
             .navigationTitle(isNew ? "Save a quote" : "Edit quote")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()

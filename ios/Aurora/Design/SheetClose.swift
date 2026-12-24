@@ -127,6 +127,7 @@ private struct SheetCloseColumn: ViewModifier {
     @State private var cameraFoot: CGFloat = 0
     /// The sheet's trailing edge in window points (see `SheetCloseLayout.centerFromTrailing`).
     @State private var sheetMaxX: CGFloat?
+    @State private var id = UUID()
 
     private var close: () -> Void { action ?? { dismiss() } }
 
@@ -151,6 +152,9 @@ private struct SheetCloseColumn: ViewModifier {
                 sheetMaxX = values[5]
             }
             .tracksCameraFoot($cameraFoot)
+            // Over a friend's page, a sheet is still in your app's look: so is its text.
+            .onAppear { if AppThemeStore.shared.showsPage { AppThemeStore.shared.showPage(id, tones: nil) } }
+            .onDisappear { AppThemeStore.shared.hidePage(id) }
             // Over the whole sheet, safe areas included: the column is the trailing one.
             .overlay {
                 ZStack(alignment: .bottomTrailing) {

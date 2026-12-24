@@ -942,6 +942,7 @@ struct TastePickerView: View {
                     Text("Used for \u{201C}Because you loved\u{201D}. They aren't added to your library, so they don't count toward stats or goals.")
                 }
             }
+            .themedForm()
             .navigationTitle("Tune your picks")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()

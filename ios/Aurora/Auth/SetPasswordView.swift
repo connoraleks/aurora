@@ -31,7 +31,7 @@ struct SetPasswordView: View {
                         .foregroundStyle(Theme.inkMuted)
                         .glassField()
                 }
-                SecureField("New password (at least \(Self.minimumLength) characters)", text: $password)
+                SecureField("New password (at least \(Self.minimumLength) characters)", text: $password, prompt: Theme.hintText.map { Text("New password (at least \(Self.minimumLength) characters)").foregroundStyle($0) })
                     .textContentType(.newPassword)
                     .focused($focused)
                     .submitLabel(.done)

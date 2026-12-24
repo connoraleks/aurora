@@ -701,6 +701,12 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --cover-blend: color;
   --cover-strength: 0.75;
 }
+/* "Calm" over your color: with only the cover's hue showing, the app's own 0.4 looked the same
+   as Off (ThemeWashView.calmCover on iPhone). */
+[data-backdrop="calm"].color-filled,
+[data-backdrop="calm"] .color-filled {
+  --calm-cover-on-color: 0.7;
+}
 .washed { --page-wash: var(--wash-night); --bg: var(--wash-bg-night); --surface-raised: var(--wash-raised-night); }
 /* Night's soft badges are a deep shade of their color here, so the text on them still reads. */
 .washed {

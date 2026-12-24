@@ -33,6 +33,18 @@ enum Theme {
     /// Kept at 4.5:1 or better against the page in both themes: it carries dates and help text.
     static var inkFaint: Color { AppThemeStore.shared.onWash ? Washed.inkFaint : baseInkFaint }
     static let baseInkFaint = Color(UI.inkFaint)
+    /// Stands in for `.secondary` on forms and empty screens: the system's gray, or with your
+    /// theme's color behind it the muted tone, which reads there (ThemedForm.swift).
+    static var secondaryText: Color {
+        let store = AppThemeStore.shared
+        guard store.fillsForms else { return .secondary }
+        return store.washesApp ? Washed.inkMuted : baseInkMuted
+    }
+    /// A text field's hint on your theme's color or a friend's; nil keeps the system's own.
+    static var hintText: Color? {
+        let store = AppThemeStore.shared
+        return store.fillsForms || store.onWash ? inkFaint : nil
+    }
     /// Primary actions: cream pills with dark text at night, ink pills on paper.
     /// With your theme across the app (AppThemeStore) the pills, the accent and its soft tint
     /// take your theme's color instead; the `base` values are the app's own look.
@@ -186,16 +198,6 @@ struct GlassFill<S: Shape>: View {
     }
 }
 
-extension View {
-    /// Rows of a Form that sits on the app's backdrop: filled like your cards, tinted by your
-    /// theme's color when those are see-through, or the system's own gray without either. Put it
-    /// on the sections.
-    func themedRows() -> some View {
-        let store = AppThemeStore.shared
-        return listRowBackground(store.wash == nil && store.card == nil ? nil : Theme.surface)
-    }
-}
-
 /// A frosted glass panel, the basic container of the Sleek Night look.
 struct GlassPanel: ViewModifier {
     var cornerRadius: CGFloat = 24
@@ -318,9 +320,11 @@ struct CoverGlow: View {
 
     /// "Calm" washes the cover in softer than "Cover glow" (--calm-cover in globals.css).
     static let calmCover = 0.4
+    /// How strong "Calm" is here: more over a theme's color (ThemeWashView), which hides 0.4.
+    var calm = Self.calmCover
 
     var body: some View {
-        let strength = style == "calm" ? scale * Self.calmCover : scale
+        let strength = style == "calm" ? scale * calm : scale
         return Image(uiImage: cover)
             .resizable()
             .scaledToFill()

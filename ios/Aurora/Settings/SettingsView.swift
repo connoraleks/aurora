@@ -895,6 +895,7 @@ struct DeleteAccountSheet: View {
                         .disabled(!confirmed || isDeleting)
                 }
             }
+            .themedForm()
             .navigationTitle("Delete account")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()

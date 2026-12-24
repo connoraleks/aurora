@@ -93,7 +93,7 @@ struct PersonView: View {
                         .frame(maxWidth: 900)
                         .frame(maxWidth: .infinity)
                 } else if loaded {
-                    ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username."))
+                    ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username.").foregroundStyle(Theme.secondaryText))
                         .padding(.top, 60)
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 80)

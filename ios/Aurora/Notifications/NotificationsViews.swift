@@ -320,7 +320,7 @@ struct NotificationsView: View {
                 ContentUnavailableView(
                     "Nothing yet",
                     systemImage: "bell",
-                    description: Text("Replies, club posts you can read without spoilers, meetings, votes and friend requests show up here.")
+                    description: Text("Replies, club posts you can read without spoilers, meetings, votes and friend requests show up here.").foregroundStyle(Theme.secondaryText)
                 )
                 .listRowBackground(Color.clear)
             }

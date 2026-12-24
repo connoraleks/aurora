@@ -157,6 +157,7 @@ struct ShowcaseRoot: View {
     @State private var sessions = SessionLog()
     @State private var links = DeepLinks()
     @State private var logEntry: ShelfEntry?
+    @State private var showsSheet = false
 
     var body: some View {
         Group {
@@ -173,6 +174,10 @@ struct ShowcaseRoot: View {
         // The log sheet on the audiobook, as Home's "Log progress" opens it.
         .sheet(item: $logEntry) { entry in
             LogProgressSheet(api: AuroraAPI(client: client), entry: entry, via: .other) {}
+        }
+        // `-showcaseSheet <name>` (ShowcaseSheets).
+        .sheet(isPresented: $showsSheet) {
+            if let auth, let name = ShowcaseSheets.name { ShowcaseSheets.sheet(name, api: AuroraAPI(client: client)).environment(auth).environment(library).environment(links) }
         }
         .task {
             // Timing marks from the app (Perf.mark) go to the log beside the requests.
@@ -195,6 +200,11 @@ struct ShowcaseRoot: View {
                 try? await Task.sleep(for: .milliseconds(600))
                 // The ebook, so the sheet doesn't open on another company's audiobook app.
                 logEntry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern)
+            }
+            if ShowcaseSheets.startsTimer, let entry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern) { await ReadingTimerStore.shared.start(entry) }
+            if ShowcaseSheets.name != nil {
+                try? await Task.sleep(for: .milliseconds(600))
+                showsSheet = true
             }
             if let name = ShowcaseDriver.scriptName { await ShowcaseDriver.run(ShowcaseDriver.steps(named: name)) }
         }
