@@ -970,6 +970,11 @@ enum ShowcaseFixtures {
                 ["userBookId": s(eLantern), "bookId": s(lantern), "finishBy": day(17), "remind": true, "club": NSNull()],
             ],
             "shelfGoals": [["shelfId": s(id(902)), "finishBy": day(60)]],
+            "paceGoal": ["unit": "pages", "from": 18, "target": 22, "endsOn": day(38)],
+            "weekAverages": [
+                ["endsOn": day(-21), "pages": 15, "minutes": 18], ["endsOn": day(-14), "pages": 17, "minutes": 22],
+                ["endsOn": day(-7), "pages": 19, "minutes": 24], ["endsOn": day(0), "pages": 21, "minutes": 25],
+            ],
             "dailyAverage": ["pages": 21, "minutes": 25],
         ]
     }

@@ -415,7 +415,7 @@ struct ClubGoalEditor: View {
     @State private var kind: String
     @State private var target: Int
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     init(api: AuroraAPI, clubId: UUID, year: Int, members: Int, current: ClubGoal.Goal?, onSaved: @escaping () async -> Void) {
         self.api = api
@@ -443,23 +443,11 @@ struct ClubGoalEditor: View {
                     .onChange(of: kind) { _, next in
                         target = current?.kind == next ? (current?.target ?? 0) : ClubGoal.suggestedTarget(next, members: members)
                     }
-                    Stepper(value: $target, in: range, step: kind == "pages" ? 500 : 1) {
-                        HStack {
-                            // The label keeps its width; the number takes what is left ("Books in 20…").
-                            Text(kind == "pages" ? "Pages in \(String(year))" : "Books in \(String(year))")
-                                .lineLimit(1)
-                                .fixedSize()
-                                .layoutPriority(1)
-                            Spacer(minLength: 4)
-                            SwiftUI.TextField("", value: $target, format: .number.locale(Locale(identifier: "en_US")))
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(.trailing)
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.inkMuted)
-                                .frame(minWidth: 44, maxWidth: 110)
-                                .accessibilityLabel(kind == "pages" ? "Pages to read together" : "Books to read together")
-                        }
-                    }
+                    NumberStepper(
+                        title: kind == "pages" ? "Pages in \(String(year))" : "Books in \(String(year))",
+                        value: $target, range: range, step: kind == "pages" ? 500 : 1,
+                        label: kind == "pages" ? "Pages to read together" : "Books to read together"
+                    )
                 } footer: {
                     Text(kind == "books"
                         ? "About a book a month each is \(Competition.n(ClubGoal.suggestedTarget("books", members: members))) for \(members) \(members == 1 ? "member" : "members")."
@@ -470,9 +458,10 @@ struct ClubGoalEditor: View {
                         DestructiveButton("Remove the goal") { save(nil) }
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .themedForm()
+            .showsFormError(error)
             .navigationTitle("\(String(year)) club goal")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -494,7 +483,7 @@ struct ClubGoalEditor: View {
                 await onSaved()
                 dismiss()
             } catch {
-                self.error = ErrorText.reason(error)
+                self.error = FormError(ErrorText.reason(error))
             }
             isSaving = false
         }
