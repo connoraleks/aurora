@@ -102,6 +102,34 @@ describe("finish a book by a date", () => {
     expect((await told()).map((n) => n.data)).toContainEqual(expect.objectContaining({ per_day: 48, per_day_unit: "minutes" }));
   });
 
+  it("says a book hasn't been started, so the apps don't call it behind", async () => {
+    const unstarted = await db.as(reader, async (q) => {
+      const [{ id }] = await q<{ id: string }>("select public.upsert_book($1, p_page_count => $2::int) as id", ["Kite Season", 280]);
+      const [row] = await q<{ id: string }>("insert into public.user_books (book_id, status, format) values ($1, 'want_to_read', 'physical') returning id", [id]);
+      return row.id;
+    });
+    await setGoal(reader, unstarted, 13);
+    await backdate(unstarted, 3);
+    await backdate(entry, 5);
+    expect(await remind()).toBe(2);
+    const data = (await told()).map((n) => n.data);
+    // 280 pages over the 14 days left, today included.
+    expect(data).toContainEqual(expect.objectContaining({ book_title: "Kite Season", started: false, per_day: 20, per_day_unit: "pages" }));
+    expect(data).toContainEqual(expect.objectContaining({ book_title: "The Salt Road", started: true }));
+    await db.as(reader, (q) => q("delete from public.finish_goals where user_book_id = $1", [unstarted]));
+  });
+
+  it("a plan whose day has passed is left alone, whatever order the checks run in", async () => {
+    await db.admin(
+      `do $$ begin
+         set local session_replication_role = replica;
+         update public.finish_goals set set_on = current_date - 3, finish_by = current_date - 4, reminded_at = null where user_book_id = '${audio}';
+       end $$`,
+    );
+    expect(await remind()).toBe(0);
+    await setGoal(reader, audio, 9);
+  });
+
   it("a new date starts a new plan; turning reminders off doesn't", async () => {
     await backdate(entry, 5);
     await db.as(reader, (q) => q("update public.finish_goals set remind = false where user_book_id = $1", [entry]));

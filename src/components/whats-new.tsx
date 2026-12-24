@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useSyncExternalStore } from "react";
-import { releaseLabel, releaseToShow, type WhatsNewIcon, type WhatsNewItem, type WhatsNewRelease, type WhatsNewTarget } from "@/domain/whats-new";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { popupFirst, releaseLabel, releasesToShow, type WhatsNewIcon, type WhatsNewItem, type WhatsNewRelease, type WhatsNewTarget } from "@/domain/whats-new";
 import { Button } from "./ui/button";
 import { useDialogFocus } from "./ui/use-dialog-focus";
 
@@ -74,28 +74,40 @@ function markSeen(id: string) {
 }
 
 /**
- * Pops up once after a deploy with new features (newest release the reader hasn't seen in
- * this browser, from after they joined). Settings and the account menu reopen it at /whats-new.
+ * Pops up once after a deploy with new features: everything the reader hasn't seen in this
+ * browser, from after they joined. The first few are listed and "Show N more" opens the rest,
+ * so a visit after a busy week still tells about all of it. Settings and the account menu
+ * reopen the whole list at /whats-new.
  */
 export function WhatsNewPopup({ releases, joinedAt }: { releases: WhatsNewRelease[]; joinedAt: string | null }) {
   // Undefined on the server and until the browser has read what this device has seen.
   const seenId = useSyncExternalStore(subscribe, () => localStorage.getItem(WHATS_NEW_SEEN_KEY), () => undefined);
-  const release = seenId === undefined ? null : releaseToShow(releases, { seenId, joinedAt });
+  const unseen = seenId === undefined ? [] : releasesToShow(releases, { seenId, joinedAt });
+  const newest = unseen[0] ?? null;
+  const [all, setAll] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
-  useDialogFocus(dialog, release !== null);
+  const rest = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialog, newest !== null);
 
   useEffect(() => {
-    if (!release) return;
+    if (!newest) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") markSeen(release.id);
+      if (event.key === "Escape") markSeen(newest.id);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [release]);
+  }, [newest]);
 
-  if (!release) return null;
+  // "Show N more" goes away when it is pressed: reading carries on at the first of the rest.
+  useEffect(() => {
+    if (all) rest.current?.focus();
+  }, [all]);
 
-  const close = () => markSeen(release.id);
+  if (!newest) return null;
+
+  const close = () => markSeen(newest.id);
+  const items = unseen.flatMap((release) => release.items);
+  const first = popupFirst(items.length);
 
   return (
     <div
@@ -116,7 +128,7 @@ export function WhatsNewPopup({ releases, joinedAt }: { releases: WhatsNewReleas
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-medium tracking-[0.08em] text-ink-muted uppercase">Updated {releaseLabel(release)}</p>
+            <p className="text-xs font-medium tracking-[0.08em] text-ink-muted uppercase">Updated {releaseLabel(newest)}</p>
             <h2 id="whats-new-title" className="mt-1 font-display text-3xl font-semibold text-ink">What&apos;s new</h2>
             <p className="mt-1 text-sm text-ink-muted">A few things worth trying since your last visit.</p>
           </div>
@@ -132,7 +144,19 @@ export function WhatsNewPopup({ releases, joinedAt }: { releases: WhatsNewReleas
           </button>
         </div>
         <div className="-mx-1 mt-5 overflow-y-auto px-1">
-          <WhatsNewItems items={release.items} onFollow={close} columns />
+          <WhatsNewItems items={items.slice(0, first)} onFollow={close} columns />
+          {first < items.length &&
+            (all ? (
+              <div ref={rest} tabIndex={-1} className="mt-3 animate-settle-in">
+                <WhatsNewItems items={items.slice(first)} onFollow={close} columns />
+              </div>
+            ) : (
+              <div className="mt-3 flex justify-center">
+                <Button variant="ghost" onClick={() => setAll(true)}>
+                  Show {items.length - first} more
+                </Button>
+              </div>
+            ))}
         </div>
         <div className="mt-5 flex justify-end">
           <Button size="lg" onClick={close} className="w-full sm:w-auto">

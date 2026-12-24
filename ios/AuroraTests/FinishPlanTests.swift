@@ -74,4 +74,15 @@ final class FinishPlanTests: XCTestCase {
         XCTAssertEqual(note.destination, .book(UUID(uuidString: "7F0C7A6E-0D0F-4D5A-9F2E-0A4B1C2D3E4F")!))
         XCTAssertEqual(NotifyPrefs.defaults["goals"], .init(push: true, email: false))
     }
+
+    /// A date on a book that isn't started: "behind" would be the wrong word.
+    func testTheReminderForABookNotStartedSaysSo() throws {
+        let json = #"""
+        {"id":"6f0c7a6e-0d0f-4d5a-9f2e-0a4b1c2d3e4f","kind":"finish_behind","club_id":null,"created_at":"2026-12-24T13:00:00Z","updated_at":"2026-12-24T13:00:00Z","read_at":null,
+         "data":{"book_id":"7F0C7A6E-0D0F-4D5A-9F2E-0A4B1C2D3E4F","book_title":"Kite Season","finish_by":"2027-01-10","started":false,"per_day":20,"per_day_unit":"pages"}}
+        """#
+        let note = try JSONDecoder().decode(AppNotification.self, from: Data(json.utf8))
+        XCTAssertEqual(note.text().title, "Time to start Kite Season")
+        XCTAssertEqual(note.text().body, "20 pages a day gets you there by January 10.")
+    }
 }

@@ -134,8 +134,9 @@ export interface NotificationData {
   week?: number;
   weeks?: number;
   ends_on?: string;
-  /** finish_behind: the day to finish by, and what that takes a day now. */
+  /** finish_behind: the day to finish by, what that takes a day now, and false when the book isn't started. */
   finish_by?: string;
+  started?: boolean;
   per_day?: number;
   per_day_unit?: "pages" | "minutes" | "percent";
   actor_ids?: string[];
@@ -278,7 +279,8 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
     case "finish_behind": {
       const by = d.finish_by ? new Date(`${d.finish_by.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : null;
       return {
-        title: `You're a little behind in ${book}`,
+        // "Behind" is wrong for a book that isn't started (a date on a Want to read book).
+        title: d.started === false ? `Time to start ${book}` : `You're a little behind in ${book}`,
         body: d.per_day && by ? `${planAmount(d.per_day, d.per_day_unit ?? "pages")} a day gets you there by ${by}.` : null,
         href: d.book_id ? `/books/${d.book_id}#finish` : "/goals",
       };
