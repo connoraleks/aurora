@@ -103,7 +103,7 @@ export function MeetingForm({
         {(p) => <Input {...p} name="videoUrl" type="url" defaultValue={values.videoUrl} placeholder="https://" maxLength={500} />}
       </Field>
 
-      {books.length > 0 && (
+      {books.length > 0 ? (
         <Field label="Book" error={err.clubBookId}>
           {(p) => (
             <select {...p} name="clubBookId" defaultValue={values.clubBookId} className={selectClass}>
@@ -116,6 +116,9 @@ export function MeetingForm({
             </select>
           )}
         </Field>
+      ) : (
+        // Nothing to choose from, but the save still needs the field (and an edit keeps its book).
+        <input type="hidden" name="clubBookId" value={values.clubBookId} />
       )}
 
       <Field label="Notes" hint="Optional. What to read by, what to bring." error={err.notes}>
