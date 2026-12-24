@@ -159,7 +159,8 @@ export function AppearanceSettings({ initial, theme, finishMoment }: { initial: 
       <Link href="/profile/customize/theme" className="group flex items-center justify-between gap-4 rounded-2xl border border-line p-4 transition-colors hover:border-line-strong">
         <span className="min-w-0">
           <span className="block text-sm font-medium text-ink">Theme and colors</span>
-          <span className="block text-sm text-ink-muted">{theme}. Night or Paper, backdrop, cover glow, accent and font are all part of your profile.</span>
+          <span className="block text-sm text-ink">{theme}</span>
+          <span className="block pt-1 text-sm text-ink-muted">Night or Paper, your colors and the glow are all picked on your profile.</span>
         </span>
         <span className="flex shrink-0 items-center gap-2 text-sm font-medium text-ink">
           Change

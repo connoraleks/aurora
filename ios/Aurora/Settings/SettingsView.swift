@@ -221,7 +221,7 @@ struct SettingsView: View {
         } header: {
             Text("Appearance")
         } footer: {
-            Text("Night or Paper, backdrop, cover glow, accent and font are all part of your profile. The website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo. The app icon is for this device only.")
+            Text("Night or Paper, your colors and the glow are all picked on your profile, and the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo. The app icon is for this device only.")
         }
     }
 
