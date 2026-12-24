@@ -192,35 +192,39 @@ struct CoverWidgetView: View {
     private static let melt = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.85), location: 0.3), .init(color: .black, location: 0.5)],
                                              startPoint: .top, endPoint: .bottom)
 
-    /// The wall on My theme. It comes in over the art as the cover's own color does, so a little of
-    /// the art still shows behind the first words. By then that art is blurred, nearly colorless and
-    /// multiplied by the wall, which can only darken it: the words read on any cover, and a neon one
-    /// doesn't glow through.
+    /// The wall on My theme. The art melts into it slowly, from above the panel to behind the title.
+    /// Where the words start, what's left of the art is multiplied by the wall, which can only
+    /// darken it, so the words read on any cover.
     private func painted(_ wall: ShelfWall, book: WidgetSnapshot.Book, tile: CGSize, fade: CGFloat) -> some View {
         GeometryReader { geo in
+            let lead = fade / 2
+            let height = max(1, geo.size.height + lead)
+            // The words' place in the wall, and where the last of the art is gone.
+            let words = lead + fade
+            let solid = words + min(fade, (height - words) / 2)
             // The wall's own shading runs from the first words down, as it does on the Bookshelf.
-            let words = geo.size.height - fade
-            let top = Color(hex: wall.top(startingAt: 1 - words / max(1, tile.height))) ?? .clear
+            let top = Color(hex: wall.top(startingAt: 1 - (height - words) / max(1, tile.height))) ?? .clear
             ZStack {
                 Color.clear
-                    .overlay(alignment: .bottom) { frosted(book, tile: tile).background(.black).saturation(0.3).colorMultiply(top) }
+                    .overlay(alignment: .bottom) { frosted(book, tile: tile, sigma: 1.2).background(.black).saturation(0.6).colorMultiply(top) }
                     .clipped()
-                    .mask(fadeIn(over: fade))
-                LinearGradient(stops: [.init(color: top, location: fade / max(1, geo.size.height)), .init(color: Color(hex: wall.bottom) ?? .clear, location: 1)],
+                    .mask(Self.ease(from: lead * 0.6, to: words, in: height))
+                LinearGradient(stops: [.init(color: top, location: words / height), .init(color: Color(hex: wall.bottom) ?? .clear, location: 1)],
                                startPoint: .top, endPoint: .bottom)
-                    .mask(Self.melt)
+                    .mask(Self.ease(from: 0, to: solid, in: height))
             }
+            .frame(width: geo.size.width, height: height)
+            .offset(y: -lead)
         }
     }
 
-    /// Clear at the top, solid from `height` down.
-    private func fadeIn(over height: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.35), location: 0.5), .init(color: .black, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: height)
-            Color.black
+    /// Clear down to `start`, solid from `end`, with no visible edge at either.
+    private static func ease(from start: CGFloat, to end: CGFloat, in height: CGFloat) -> LinearGradient {
+        let stops = (0 ... 8).map { step -> Gradient.Stop in
+            let t = Double(step) / 8
+            return .init(color: .black.opacity(t * t * (3 - 2 * t)), location: (start + (end - start) * CGFloat(t)) / height)
         }
+        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
     }
 
     /// The panel on My theme; nil for the cover's own color: with Colors set to Cover, a theme with
@@ -261,8 +265,8 @@ struct CoverWidgetView: View {
 
     /// The tile's art, blurred, at the tile's size and top-aligned like `CoverArtBackground`, so
     /// the glass shows the blurred version of exactly what's behind it.
-    @ViewBuilder private func frosted(_ book: WidgetSnapshot.Book, tile: CGSize) -> some View {
-        if let image = WidgetStore.coverImage(book.coverFile, maxPixels: 360).flatMap(CoverBlur.blurred) {
+    @ViewBuilder private func frosted(_ book: WidgetSnapshot.Book, tile: CGSize, sigma: Double = 7) -> some View {
+        if let image = WidgetStore.coverImage(book.coverFile, maxPixels: 360).flatMap({ CoverBlur.blurred($0, sigma: sigma) }) {
             Image(uiImage: image)
                 .resizable()
                 .interpolation(.high)
@@ -476,12 +480,12 @@ struct CoverWidgetView: View {
 
 /// The cover blurred once on the CPU and kept small: drawn scaled up it's a smooth frost.
 enum CoverBlur {
-    static func blurred(_ image: UIImage) -> UIImage? {
+    static func blurred(_ image: UIImage, sigma: Double = 7) -> UIImage? {
         guard let cg = image.cgImage else { return nil }
         let source = CIImage(cgImage: cg)
         let scale = 120 / max(1, source.extent.width)
         let small = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-        let blurred = small.clampedToExtent().applyingGaussianBlur(sigma: 7).cropped(to: small.extent)
+        let blurred = small.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: small.extent)
         guard let out = CIContext().createCGImage(blurred, from: small.extent) else { return nil }
         return UIImage(cgImage: out)
     }
