@@ -13,9 +13,8 @@ export function ProfileActions({ username, displayName, timeZone }: { username: 
     <div className="-mx-card -mb-card grid grid-cols-2 divide-x divide-line border-t border-line sm:mx-0 sm:mb-0 sm:flex sm:gap-2 sm:divide-x-0 sm:self-start sm:border-t-0">
       <Link href="/profile/customize" aria-label="Customize your page" className={profileActionClasses}>
         <ActionIcon>
-          <path d="M14.6 3.6 20.4 9.4 13.8 13.6 10.4 10.2z" />
-          <path d="M10.4 10.2 13.8 13.6 12.2 15.2 8.8 11.8z" />
-          <path d="M9.9 12.9 4.6 17.2a1.7 1.7 0 1 0 2.2 2.2l4.3-5.3" />
+          <path d="M9.8 12 18.4 3.7a1.35 1.35 0 0 1 1.9 1.9L12 14.2" />
+          <path d="M9.8 12c-2.7-.3-4.4 1.2-4.6 3.5-.1 1.7-.8 2.8-2.2 3.6 3.7 1.5 8.8.8 9-4.9z" />
         </ActionIcon>
         Customize
       </Link>
@@ -34,9 +33,10 @@ export function ProfileActions({ username, displayName, timeZone }: { username: 
 /** Half of the row on a phone; a small secondary pill from 640 px. */
 const profileActionClasses = cn(
   "flex h-12 min-w-0 items-center justify-center gap-2 text-sm font-semibold text-ink transition-colors select-none hover:bg-surface-sunken active:bg-surface-sunken",
-  // The card clips what hangs outside it, so the focus ring sits inside the half.
-  "-outline-offset-4 sm:outline-offset-2",
-  "sm:h-8 sm:rounded-full sm:border sm:border-line sm:bg-surface sm:px-3.5 sm:hover:border-line-strong",
+  // The card clips what hangs outside it, so the focus ring sits inside the half and follows
+  // the card's round corner (28 px less its border).
+  "-outline-offset-4 sm:outline-offset-2 first:rounded-bl-[27px] last:rounded-br-[27px]",
+  "sm:h-8 sm:rounded-full! sm:border sm:border-line sm:bg-surface sm:px-3.5 sm:hover:border-line-strong",
 );
 
 function ActionIcon({ children }: { children: React.ReactNode }) {
