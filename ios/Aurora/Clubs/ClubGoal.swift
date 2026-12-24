@@ -415,7 +415,7 @@ struct ClubGoalEditor: View {
     @State private var kind: String
     @State private var target: Int
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     init(api: AuroraAPI, clubId: UUID, year: Int, members: Int, current: ClubGoal.Goal?, onSaved: @escaping () async -> Void) {
         self.api = api
@@ -458,9 +458,10 @@ struct ClubGoalEditor: View {
                         DestructiveButton("Remove the goal") { save(nil) }
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .themedForm()
+            .showsFormError(error)
             .navigationTitle("\(String(year)) club goal")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -482,7 +483,7 @@ struct ClubGoalEditor: View {
                 await onSaved()
                 dismiss()
             } catch {
-                self.error = ErrorText.reason(error)
+                self.error = FormError(ErrorText.reason(error))
             }
             isSaving = false
         }

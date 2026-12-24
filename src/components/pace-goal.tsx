@@ -80,13 +80,19 @@ function WeekBars({ weeks, unit, target, today }: { weeks: readonly WeekAverage[
   return (
     <div role="img" aria-label={`${unit === "pages" ? "Pages" : "Minutes"} a day by week: ${label}`} className="flex flex-col gap-1.5">
       <div className="relative grid h-28 grid-cols-4 items-end pt-5">
-        <div className="absolute inset-x-0 border-t border-dashed border-line-strong" style={{ bottom: `${(target / top) * 80}%` }} />
         {weeks.map((week, i) => {
           const last = i === weeks.length - 1;
+          const bar = Math.max(3, (week[unit] / top) * 80);
+          const line = (target / top) * 80;
+          // The number sits just above its bar: the line breaks around it instead of running through.
+          const behindNumber = line > bar + 2 && line < bar + 28;
           return (
-            <div key={week.endsOn} className="flex h-full flex-col items-center justify-end gap-1">
+            <div key={week.endsOn} className="relative flex h-full flex-col items-center justify-end gap-1">
+              {(behindNumber ? ["left-0 right-[calc(50%+1.5rem)]", "right-0 left-[calc(50%+1.5rem)]"] : ["inset-x-0"]).map((at) => (
+                <span key={at} className={cn("absolute border-t border-dashed border-line-strong", at)} style={{ bottom: `${line}%` }} />
+              ))}
               <span className={cn("relative rounded px-1 text-sm font-medium tabular-nums", last ? "text-ink" : "text-ink-muted")}>{formatCount(week[unit])}</span>
-              <span className={cn("relative w-9 rounded-lg", last ? "bg-accent" : "bg-line-strong")} style={{ height: `${Math.max(3, (week[unit] / top) * 80)}%` }} />
+              <span className={cn("relative w-9 rounded-lg", last ? "bg-accent" : "bg-line-strong")} style={{ height: `${bar}%` }} />
             </div>
           );
         })}

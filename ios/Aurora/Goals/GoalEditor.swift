@@ -11,7 +11,7 @@ struct GoalEditor: View {
     /// Each year's number is kept while you look at the other.
     @State private var drafts: [Int: GoalDraft]
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     init(api: AuroraAPI, years: [GoalYear], onSaved: @escaping () async -> Void) {
         self.api = api
@@ -65,9 +65,10 @@ struct GoalEditor: View {
                         DestructiveButton("Remove goal") { save(removing: true) }
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .themedForm()
+            .showsFormError(error)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Reading goal")
             .navigationBarTitleDisplayMode(.inline)
@@ -94,7 +95,7 @@ struct GoalEditor: View {
                 await onSaved()
                 dismiss()
             } catch {
-                self.error = "Couldn't save your goal. Check your connection and try again."
+                self.error = FormError("Couldn't save your goal. Check your connection and try again.")
             }
             isSaving = false
         }

@@ -135,7 +135,7 @@ struct PaceGoalSheet: View {
     @State private var target: Int
     @State private var day: Date
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     init(api: AuroraAPI, goal: PaceGoal?, fresh: Bool, start: Int, unit: PaceGoal.Unit, today: String, onSaved: @escaping () async -> Void) {
         self.api = api
@@ -172,7 +172,7 @@ struct PaceGoalSheet: View {
                         : target > unit.max ? "Pick \(GoalUnit.grouped(unit.max)) or fewer." : "Pick more than the \(GoalUnit.grouped(start)) you read \(fresh ? "now" : "when you started").")
                 }
                 // Above the red button: under it, the sheet at half height hides it.
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
                 if goal != nil {
                     Section {
                         DestructiveButton("Remove the goal") { save(removing: true) }
@@ -180,6 +180,7 @@ struct PaceGoalSheet: View {
                 }
             }
             .themedForm()
+            .showsFormError(error)
             .disabled(isSaving)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Read a little more")
@@ -209,7 +210,7 @@ struct PaceGoalSheet: View {
                 await onSaved()
                 dismiss()
             } catch {
-                self.error = "Couldn't \(removing ? "remove" : "save") the goal. \(ErrorText.reason(error))"
+                self.error = FormError("Couldn't \(removing ? "remove" : "save") the goal. \(ErrorText.reason(error))")
             }
             isSaving = false
         }
