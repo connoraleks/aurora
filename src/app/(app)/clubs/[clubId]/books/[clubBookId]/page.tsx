@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuthorLinks } from "@/components/author-links";
 import { BookCoverLink, BookTitleLink } from "@/components/book-links";
+import { ClubFinishShare } from "@/components/club-finish-share";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -17,6 +18,7 @@ import { shelveBookAction, updateShelfAction } from "../../../../books/actions";
 import { CommentItem, type CommentContext } from "./comment-item";
 import { NewComment } from "./composer";
 import { BackLink } from "@/components/ui/back-link";
+import { percentText } from "@/domain/progress";
 
 export const metadata: Metadata = { title: "Discussion" };
 
@@ -76,6 +78,8 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
         </div>
       </header>
 
+      {clubBook.status === "finished" && <ClubFinishShare clubBookId={clubBook.id} clubName={club.name} bookId={book.id} />}
+
       {/* Where the viewer is, and what that unlocks. */}
       <Card>
         <CardBody className="flex flex-col gap-3">
@@ -99,7 +103,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
                   {myShelf.spoiler_shield && myShelf.status !== "finished"
                     ? currentChapter
                       ? `You're in ${currentChapter.title}. Showing discussion up to where you are.`
-                      : `Showing discussion up to ${Math.floor(summary.viewer_percent)}%, where you are.`
+                      : `Showing discussion up to ${percentText(summary.viewer_percent)}, where you are.`
                     : myShelf.status === "finished"
                       ? "You've finished, so everything is visible."
                       : "Spoiler shield is off: you see everything."}

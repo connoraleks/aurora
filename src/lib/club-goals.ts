@@ -1,7 +1,7 @@
 import "server-only";
 
-import type { ClubGoalRow } from "@/domain/club-goals";
-import type { PersonSummary } from "@/lib/data";
+import type { ClubGoalRow, ClubWithGoal } from "@/domain/club-goals";
+import { getMyClubs, type PersonSummary } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ClubGoal extends ClubGoalRow {
@@ -41,4 +41,11 @@ export async function getClubGoal(clubId: string, year: number | null = null, wi
       return p ? [{ ...p, amount: l.amount }] : [];
     }),
   };
+}
+
+/** Each of your clubs with its goal (null when it has none, or it couldn't be read), in your clubs' order. */
+export async function getClubGoals(): Promise<ClubWithGoal[]> {
+  const clubs = await getMyClubs();
+  const goals = await Promise.all(clubs.map((c) => getClubGoal(c.id)));
+  return clubs.map((club, i) => ({ id: club.id, name: club.name, goal: goals[i] }));
 }

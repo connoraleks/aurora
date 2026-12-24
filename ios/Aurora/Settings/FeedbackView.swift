@@ -10,7 +10,7 @@ struct FeedbackView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var isSending = false
-    @State private var error: String?
+    @State private var error: FormError?
     @State private var sent = false
     @FocusState private var focused: Bool
 
@@ -34,9 +34,7 @@ struct FeedbackView: View {
                 } footer: {
                     Text("Something confusing, broken, or missing? It goes straight to the people who make Book Worms, with your app version and iPhone model so we can find the problem.")
                 }
-                if let error {
-                    Section { Text(error).foregroundStyle(Theme.danger) }
-                }
+                FormErrorSection(error)
                 if sent {
                     Section { Text("Thanks! We read every note.").foregroundStyle(Theme.success) }
                 }
@@ -45,6 +43,7 @@ struct FeedbackView: View {
         }
         .scrollContentBackground(.hidden)
         .ambientBackground()
+        .showsFormError(error)
         .navigationTitle("Send feedback")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -69,7 +68,7 @@ struct FeedbackView: View {
                 try? await Task.sleep(for: .seconds(1.2))
                 dismiss()
             } catch {
-                self.error = "Couldn't send that. Try again, or email \(AppConfig.supportEmail)."
+                self.error = FormError("Couldn't send that. Try again, or email \(AppConfig.supportEmail).")
             }
         }
     }

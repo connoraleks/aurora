@@ -133,14 +133,14 @@ struct ClubSettingsView: View {
                     guard startsAtSuperlatives else { return }
                     // Once the form has laid out, or the jump lands short.
                     try? await Task.sleep(for: .milliseconds(350))
-                    withAnimation { proxy.scrollTo(Self.superlativesAnchor, anchor: .center) }
+                    Motion.run { proxy.scrollTo(Self.superlativesAnchor, anchor: .center) }
                 }
             }
             .themedForm()
             .navigationTitle("Club settings")
             .usageScreen("Club settings")
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
             .confirmationDialog("Remove \(confirmRemove?.profile?.displayName ?? "them") from the club?", isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }), titleVisibility: .visible) {
                 Button("Remove", role: .destructive) {
                     if let m = confirmRemove { run { try await api.removeMember(clubId: club.id, userId: m.userId) } after: { members.removeAll { $0.userId == m.userId } } }

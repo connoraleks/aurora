@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audioFromPercent, chapterAt, percentFromAudio, percentFromChapterTime, sameAudioEdition } from "@/domain/chapters";
-import { parseDuration, parseProgressEntry, type ProgressEntry, type ProgressMode } from "@/domain/progress";
+import { parseDuration, parseProgressEntry, type ProgressEntry, type ProgressMode, percentText } from "@/domain/progress";
 import { parseMinutes } from "@/domain/reading-timer";
 import { MAX_MOODS, MOODS, PACES } from "@/domain/reviews";
 import { COMIC_KINDS, SERIES_ADD_STATUSES, seriesAddedMessage } from "@/domain/comics";
@@ -448,7 +448,7 @@ export async function logProgressAction(_prev: FormState, formData: FormData): P
   });
   if (stopTimer) revalidatePath("/", "layout");
   if (entry.percent >= 100) return { ok: "Finished! Nice work." };
-  return { ok: `Saved: ${Math.floor(entry.percent)}%${chapterLabel ? `, ${chapterLabel}` : ""}.` };
+  return { ok: `Saved: ${percentText(entry.percent)}${chapterLabel ? `, ${chapterLabel}` : ""}.` };
 }
 
 /** "14:03" inside a chapter means minutes and seconds; "1:02:41" hours too. */
@@ -574,6 +574,8 @@ export async function deleteProgressEventAction(formData: FormData) {
   await supabase.from("progress_events").delete().eq("id", eventId);
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
+  // The reading history lists the entry too, and is where it may have been deleted from.
+  revalidatePath("/stats/history");
 }
 
 const reviewSchema = z.object({

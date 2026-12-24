@@ -406,7 +406,7 @@ struct ReaderView: View {
                 HStack {
                     Text(preview.chapter ?? "").lineLimit(1)
                     Spacer(minLength: 8)
-                    Text(preview.page ?? "\(Int(scrubPercent.rounded()))%").monospacedDigit()
+                    Text(preview.page ?? Percent.text(scrubPercent)).monospacedDigit()
                 }
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.primary)
@@ -756,7 +756,7 @@ struct ReaderView: View {
     private var scrubLabel: String? {
         guard let scrubPercent else { return nil }
         let preview = model.scrubPreview(atPercent: scrubPercent)
-        return preview.page ?? "\(Int(scrubPercent.rounded()))%"
+        return preview.page ?? Percent.text(scrubPercent)
     }
 
     /// "Page 212 of 540", else the percent until page numbers can be estimated.
@@ -764,7 +764,7 @@ struct ReaderView: View {
         if let page = model.bookPage, let count = model.bookPageCount {
             return "Page \(page + 1) of \(count)"
         }
-        return "\(Int(model.percent.rounded(.down)))%"
+        return Percent.text(model.percent)
     }
 
     /// "12 min left in chapter · 4h 10m in book", or pages when the pace isn't known yet.

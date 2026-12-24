@@ -79,6 +79,8 @@ struct SmallPillLook: ViewModifier {
             // Small pills sit in rows; past the second accessibility size one pill ("Discussion
             // 2 new") was wider than the screen.
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            // One still too wide shrinks a little before it is cut short.
+            .minimumScaleFactor(0.6)
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
             .foregroundStyle(selected ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(destructive ? Theme.danger : Theme.ink))
@@ -186,7 +188,7 @@ extension PersonRowView where Actions == EmptyView {
 /// Navigation value for a profile, so any screen can push one.
 struct PersonRoute: Hashable, Codable {
     /// Where on the profile to land.
-    enum Section: String, Hashable, Codable { case achievements }
+    enum Section: String, Hashable, Codable { case achievements, guestbook }
 
     let username: String
     var section: Section? = nil
@@ -336,10 +338,21 @@ struct ReportSheet: View {
 /// Runs an action, showing a failure as an alert-friendly message.
 @MainActor
 func perform(_ message: Binding<String?>, _ work: @escaping () async throws -> Void) async {
+    _ = await performed(message, work)
+}
+
+/// `perform` that also says whether the work went through, for a tap that is shown before the
+/// server answers and has to be taken back when it fails. Once it's saved, anything it earned is
+/// stamped on screen (AchievementCenter), so a new button needs nothing for that.
+@MainActor
+func performed(_ message: Binding<String?>, _ work: @escaping () async throws -> Void) async -> Bool {
     do {
         try await work()
+        AchievementCenter.shared.somethingSaved()
+        return true
     } catch {
         message.wrappedValue = ErrorText.reason(error, unknown: "Something went wrong. Try again.")
+        return false
     }
 }
 
@@ -424,9 +437,10 @@ struct ReadingNowStrip: View {
                                 }
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 9)
-                                .glassPanel(padding: 0)
+                                .glassPanel(cornerRadius: 24, padding: 0)
                             }
                             .buttonStyle(.plain)
+                            .friendMenu(row.user, bookId: row.book.id, corner: 24, margin: 0)
                         }
                     }
                     .padding(.vertical, 2)

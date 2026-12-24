@@ -87,7 +87,7 @@ struct InvitesSheet: View {
             .ambientBackground()
             .navigationTitle("Invite people")
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
         }
         .sheetClose("Done")
     }

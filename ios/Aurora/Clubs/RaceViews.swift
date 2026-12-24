@@ -133,7 +133,7 @@ struct RaceLineView: View {
             .overlay(alignment: .bottomTrailing) { Text("🏁").font(.footnote).offset(x: 14, y: -(4 + photo / 2 - 9)) }
             .padding(.trailing, 14)
             .accessibilityElement()
-            .accessibilityLabel(markers.map { "\(name($0.row.userId)) \($0.row.finished ? "finished" : "\(Int($0.row.position))%")" }.joined(separator: ", "))
+            .accessibilityLabel(markers.map { "\(name($0.row.userId)) \($0.row.finished ? "finished" : Percent.text($0.row.position))" }.joined(separator: ", "))
 
             if let first = passed.first {
                 Text(passed.count == 1

@@ -21,7 +21,6 @@ struct GetACopyCard: View {
 
     /// How many store rows the short card shows before "All N stores".
     private static let shortStores = 2
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -137,7 +136,7 @@ struct GetACopyCard: View {
     /// "All 6 stores": swaps the first stores for the whole list, in its groups.
     private var allStoresToggle: some View {
         Button {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showsShops = true }
+            Motion.run { showsShops = true }
         } label: {
             HStack(spacing: 6) {
                 Text("All \(card.shopCount) stores").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
@@ -153,7 +152,7 @@ struct GetACopyCard: View {
 
     private var shopsToggle: some View {
         Button {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showsShops.toggle() }
+            Motion.run { showsShops.toggle() }
         } label: {
             HStack(spacing: 6) {
                 // At accessibility sizes the count goes under the words ("an-other editio-n").

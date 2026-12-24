@@ -43,7 +43,7 @@ extension AuroraAPI {
     func bookSeries(_ bookId: UUID) async throws -> (BookSeriesInfo, [SeriesSibling])? {
         let rows: [BookSeriesInfo] = try await client
             .from("books")
-            .select("series_name, series_slug, series_position, series_count, hardcover_series_id")
+            .select(Reads.bookPageColumns)
             .eq("id", value: bookId.uuidString)
             .limit(1)
             .execute()

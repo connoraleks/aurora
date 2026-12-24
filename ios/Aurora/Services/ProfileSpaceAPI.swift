@@ -90,7 +90,9 @@ extension AuroraAPI {
     /// Postgres: that column doesn't exist.
     private static let undefinedColumn = "42703"
 
-    /// Your page's settings for the editor.
+    /// Your page's settings for the editor. Its theme book and Top 8 carry the covers your page
+    /// shows (your own copy's, when you chose one): the database answers that (shown_cover,
+    /// shown_book), so nothing here swaps covers.
     func myPageSettings() async throws -> MyPageSettings {
         let me = try await currentUserId()
         struct PageRow: Decodable {
@@ -118,14 +120,14 @@ extension AuroraAPI {
             let featured_collection_id: UUID?
         }
         struct TopRow: Decodable { let book: SpaceBook? }
-        let columns = "status_text, status_set_at, status_pinned, backdrop, accent, heading_font, accent_color, backdrop_color, app_wide, theme_note, theme_book:books(id, title, authors, cover_url)"
+        let columns = "status_text, status_set_at, status_pinned, backdrop, accent, heading_font, accent_color, backdrop_color, app_wide, theme_note, theme_book:books(id, title, authors, cover_url:shown_cover)"
         let showcase = ", panel_order, panels_hidden, favorite_authors, favorite_series, prompts, featured_review_id, featured_collection_id"
         func pages(_ select: String) async throws -> [PageRow] {
             try await client.from("profile_pages").select(select).eq("user_id", value: me.uuidString).limit(1).execute().value
         }
         async let tops: [TopRow] = client
             .from("top_books")
-            .select("book:books(id, title, authors, cover_url)")
+            .select(Reads.topBookColumns)
             .eq("user_id", value: me.uuidString)
             .order("position")
             .execute()

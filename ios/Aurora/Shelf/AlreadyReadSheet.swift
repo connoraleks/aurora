@@ -14,7 +14,7 @@ struct AlreadyReadSheet: View {
     @State private var date = Date.now
     @State private var rating = 0
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     var body: some View {
         NavigationStack {
@@ -40,9 +40,10 @@ struct AlreadyReadSheet: View {
                     Text(rating > 0 ? Review.formatStars(rating) : "Not rated")
                         .font(.caption).foregroundStyle(Theme.inkMuted)
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .themedForm()
+            .showsFormError(error)
             .navigationTitle("Already read")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -65,7 +66,7 @@ struct AlreadyReadSheet: View {
                 // Once the shelf reloads, the book page replaces the preview.
                 await onSaved()
             } catch {
-                self.error = "Couldn't add \(title). \(ErrorText.reason(error))"
+                self.error = FormError("Couldn't add \(title). \(ErrorText.reason(error))")
             }
             isSaving = false
         }

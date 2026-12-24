@@ -5,6 +5,7 @@ import { setClubGoalAction, type ClubGoalState } from "@/app/(app)/clubs/[clubId
 import { GoalRing } from "@/components/reading-goal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { ProgressBar } from "@/components/ui/progress";
 import {
   CLUB_GOAL_LIMITS,
   clubGoalFraction,
@@ -14,8 +15,10 @@ import {
   clubGoalTitle,
   suggestedClubTarget,
   type ClubGoalKind,
+  type ClubWithGoal,
 } from "@/domain/club-goals";
 import { cn } from "@/lib/cn";
+import { percentText } from "@/domain/progress";
 
 /** Set or change a club's goal: books or pages, and how many. */
 export function ClubGoalForm({
@@ -134,7 +137,7 @@ export function ClubGoalProgress({
     <div className="flex items-center gap-5">
       <GoalRing percent={percent} size={large ? 112 : 80}>
         <span className={cn("font-display leading-none font-semibold text-ink tabular-nums", large ? "text-2xl" : "text-lg")}>
-          {Math.floor(percent)}%
+          {percentText(percent)}
         </span>
       </GoalRing>
       <div className="flex min-w-0 flex-col gap-1">
@@ -157,6 +160,26 @@ export function ClubGoalProgress({
         )}
       </div>
     </div>
+  );
+}
+
+/** One club in a list of clubs: its name, and its goal with a bar, or that it has none yet. */
+export function ClubGoalSummary({ club: { name, goal } }: { club: ClubWithGoal }) {
+  const set =
+    goal?.kind && goal.target ? { kind: goal.kind, target: goal.target, year: goal.year, progress: goal.progress } : null;
+  return (
+    <span className="flex flex-col gap-2">
+      <span className="font-display text-lg font-semibold text-ink">{name}</span>
+      {set ? (
+        <>
+          <span className="text-sm text-ink-muted">{clubGoalTitle(set)}</span>
+          <ProgressBar value={clubGoalFraction(set) * 100} label={`${name}: ${clubGoalProgress(set)}`} />
+          <span className="text-xs text-ink-faint tabular-nums">{clubGoalProgress(set)}</span>
+        </>
+      ) : (
+        <span className="text-sm text-ink-muted">{goal?.can_edit ? "No goal yet. Set one." : "No goal yet"}</span>
+      )}
+    </span>
   );
 }
 

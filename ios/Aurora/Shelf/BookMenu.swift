@@ -76,7 +76,7 @@ final class BookActions {
         }
         let previous = entry.status
         // On screen at once; the save follows, and the reload after it puts things right if it failed.
-        withAnimation(.snappy) { shelf?.setStatus(status, for: [entry.id]) }
+        Motion.run { shelf?.setStatus(status, for: [entry.id]) }
         Haptics.success()
         Task {
             await perform(binding(\.error)) { try await self.api.setStatus(shelfEntryId: entry.id, status: status) }
@@ -131,7 +131,7 @@ final class BookActions {
                 }
                 AudiobookPlayer.shared.linkChanged()
             }
-            withAnimation(.snappy) { shelf?.removeEntries([entry.id]) }
+            Motion.run { shelf?.removeEntries([entry.id]) }
             show("Removed \(entry.book.title)")
             await shelf?.refresh()
         }
@@ -150,10 +150,10 @@ final class BookActions {
 
     func show(_ text: String, undo: (@MainActor () async -> Void)? = nil) {
         let toast = Toast(text: text, undo: undo)
-        withAnimation(.snappy) { self.toast = toast }
+        Motion.run { self.toast = toast }
         Task {
             try? await Task.sleep(for: .seconds(undo == nil ? 2.5 : 5))
-            if self.toast == toast { withAnimation(.snappy) { self.toast = nil } }
+            if self.toast == toast { Motion.run { self.toast = nil } }
         }
     }
 
@@ -320,7 +320,7 @@ struct BookMenuPreview: View {
                 }
                 if entry.status == "reading" {
                     AuroraProgressBar(fraction: entry.progressPercent / 100, height: 4)
-                    Text("\(Int(entry.progressPercent.rounded(.down)))% read").font(.caption).foregroundStyle(Theme.inkMuted)
+                    Text("\(Percent.whole(entry.progressPercent))% read").font(.caption).foregroundStyle(Theme.inkMuted)
                 } else {
                     Text(BookActions.statusLabel(entry.status)).font(.caption).foregroundStyle(Theme.inkMuted)
                 }
@@ -465,6 +465,8 @@ struct UndoToast: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
         .floatingBar(in: Capsule())
+        // Over a card of the same tone the glass alone hardly shows.
+        .overlay(Capsule().stroke(Theme.fieldEdge))
         .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
         .padding(.horizontal, 20)
         .accessibilityElement(children: .combine)
@@ -477,7 +479,7 @@ extension BookActions {
     func move(_ entries: [ShelfEntry], to status: String) async {
         let changing = entries.filter { $0.status != status }
         // On screen at once (a plain status; "Read" also needs the date the save sets).
-        if status != "finished" { withAnimation(.snappy) { shelf?.setStatus(status, for: changing.map(\.id)) } }
+        if status != "finished" { Motion.run { shelf?.setStatus(status, for: changing.map(\.id)) } }
         await perform(binding(\.error)) {
             for entry in changing {
                 if status == "finished" {
@@ -530,7 +532,7 @@ extension BookActions {
             }
         }
         if error == nil {
-            withAnimation(.snappy) { shelf?.removeEntries(entries.map(\.id)) }
+            Motion.run { shelf?.removeEntries(entries.map(\.id)) }
             show("Removed \(Bookcase.countLabel(entries.count))")
         }
         await shelf?.refresh()
@@ -628,7 +630,7 @@ extension BookActions {
         await perform(binding(\.error)) { made = try await self.api.stackBooks(ids, name: name, into: target) }
         if error == nil, let made {
             // The stack shows as soon as it's saved; the reload (and its automatic name) follows.
-            withAnimation(.snappy) { shelf?.setStack(made, name: name, for: ids) }
+            Motion.run { shelf?.setStack(made, name: name, for: ids) }
             Haptics.success()
             show(target == nil ? "Stacked \(Bookcase.countLabel(entries.count))" : "Added to the stack")
         }
@@ -658,7 +660,7 @@ extension BookActions {
 
     func unstack(_ entries: [ShelfEntry]) {
         // On screen at once; the reload after the save puts things right if it failed.
-        withAnimation(.snappy) { shelf?.clearStack(for: entries.map(\.id)) }
+        Motion.run { shelf?.clearStack(for: entries.map(\.id)) }
         Task {
             await perform(binding(\.error)) { try await self.api.unstack(entries.map(\.id)) }
             if error == nil { show("Taken out of the stack") }
@@ -858,7 +860,7 @@ private struct BookSwipeActions: ViewModifier {
     /// `then` runs once the row is back in place: a sheet opened in the same breath cut the
     /// slide short, and the row snapped shut.
     private func settle(_ x: CGFloat, then: (() -> Void)? = nil) {
-        withAnimation(.snappy(duration: 0.25)) {
+        Motion.run {
             offset = x
         } completion: {
             // Back at rest (and not already on its way out again): the buttons can go.

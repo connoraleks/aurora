@@ -14,6 +14,7 @@ export const MORE_ICON = {
   shield: "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z",
   lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
   copy: "M6 8h12l1 12H5zM9 8V6a3 3 0 0 1 6 0v2",
+  finish: "M6 21V4h12l-3 4.5 3 4.5H6",
   log: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v4.5l3 2",
 } as const;
 

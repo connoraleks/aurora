@@ -8,7 +8,7 @@ struct ArrangeHomeSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var home: HomeArrangement
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     init(api: AuroraAPI, current: HomeArrangement, onSaved: @escaping (HomeArrangement) -> Void) {
         self.api = api
@@ -25,13 +25,14 @@ struct ArrangeHomeSheet: View {
                     Text("Drag the handles. Your greeting stays at the top. The book you put first sits right under it, ahead of New for you and the getting-started card. A card with nothing to show, like Up next with an empty list, stays out of the way on its own. It's the same on the website.")
                 }
                 Section {
-                    Button("Back to the usual Home") { withAnimation(.snappy) { home = .usual } }
+                    Button("Back to the usual Home") { Motion.run { home = .usual } }
                         .disabled(home == .usual)
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .environment(\.editMode, .constant(.active))
             .themedForm()
+            .showsFormError(error)
             .navigationTitle("Arrange Home")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -52,7 +53,7 @@ struct ArrangeHomeSheet: View {
                 onSaved(home)
                 dismiss()
             } catch {
-                self.error = "Couldn't save your Home. Check your connection and try again."
+                self.error = FormError("Couldn't save your Home. Check your connection and try again.")
             }
             isSaving = false
         }

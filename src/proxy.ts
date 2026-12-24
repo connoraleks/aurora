@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { usernameFromPath } from "@/domain/public-page";
 import { updateSession } from "@/lib/supabase/proxy";
 
 // Reachable without signing in. API routes authenticate themselves (cookie or bearer token).
@@ -6,6 +7,10 @@ const PUBLIC_PREFIXES = [
   "/sign-in",
   "/auth/",
   "/join/",
+  // A reader's public page and its picture (src/app/card).
+  "/card/",
+  // "Help me pick": friends vote from a link, account or not (src/app/pick).
+  "/pick/",
   "/design",
   "/api/",
   "/.well-known/",
@@ -27,6 +32,17 @@ function isPublic(pathname: string) {
 export async function proxy(request: NextRequest) {
   const { response, userId } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
+
+  // Signed out, a reader's address shows their public page, or says it isn't open. The address
+  // bar keeps /people/<name>, the one printed on their library card.
+  const person = usernameFromPath(pathname);
+  if (!userId && person && (request.method === "GET" || request.method === "HEAD")) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/card/${person}`;
+    const page = NextResponse.rewrite(url, { request });
+    response.cookies.getAll().forEach((cookie) => page.cookies.set(cookie));
+    return page;
+  }
 
   if (!userId && !isPublic(pathname)) {
     const url = request.nextUrl.clone();

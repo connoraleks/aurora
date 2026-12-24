@@ -238,7 +238,7 @@ struct ReaderSearchSheet: View {
                 .navigationTitle("Search")
                 .navigationBarTitleDisplayMode(.inline)
                 .safeAreaInset(edge: .top) { searchField }
-                .sheetCloseToolbarItem(placement: .confirmationAction)
+                .sheetCloseToolbarItem(.trailing)
         }
         .sheetClose("Done") { isPresented = false }
         .presentationDetents([.large])

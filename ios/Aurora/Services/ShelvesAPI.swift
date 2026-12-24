@@ -53,9 +53,11 @@ struct ProgressEvent: Decodable, Identifiable {
     let chapterLabel: String?
     let note: String?
     let createdAt: String
+    /// Time read in this sitting, when it was timed or typed in.
+    let minutes: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, format, percent, page, note
+        case id, format, percent, page, note, minutes
         case positionSeconds = "position_seconds"
         case chapterLabel = "chapter_label"
         case createdAt = "created_at"
@@ -68,7 +70,7 @@ struct ProgressEvent: Decodable, Identifiable {
             let h = s / 3600, m = (s % 3600) / 60
             return h > 0 ? "\(h)h \(m)m in" : "\(m)m in"
         }
-        return "\(Int(percent.rounded(.down)))%"
+        return Percent.text(percent)
     }
 }
 
@@ -81,9 +83,8 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
     /// Nil too when they hide when they read each book (profile_shelf() blanks it).
     var finishedOn: String?
     let updatedAt: String
+    /// The book wearing their own cover art for this copy (shown_book).
     let book: BookSummary
-    /// Their own cover art for this copy, shown off on their bookcase.
-    let ownCoverUrl: String?
     /// Their series fix for this copy, so sorting their bookcase by series matches theirs.
     var seriesName: String?
     var seriesPosition: Double?
@@ -104,7 +105,6 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
         case progressPercent = "progress_percent"
         case finishedOn = "finished_on"
         case updatedAt = "updated_at"
-        case ownCoverUrl = "cover_url"
         case seriesName = "own_series_name"
         case seriesPosition = "own_series_position"
         case genre = "own_genre"
@@ -114,8 +114,8 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
 
     var bookcaseTitle: String { book.title }
     var bookcaseAuthors: [String] { book.authors }
-    var bookcaseCoverURL: URL? { ownCoverUrl.flatMap(URL.init(string:)) ?? book.coverURL }
-    var bookcaseCoverAddress: String? { ownCoverUrl ?? book.coverUrl }
+    var bookcaseCoverURL: URL? { book.coverURL }
+    var bookcaseCoverAddress: String? { book.coverUrl }
     var bookcasePages: Int? { totalPages ?? book.pageCount }
     var bookcaseBookId: UUID { book.id }
     var bookcaseIsComic: Bool { book.comicKind != nil }
@@ -133,13 +133,11 @@ struct BookRoute: Hashable, Codable {
 }
 
 extension AuroraAPI {
-    private static let collectionColumns = "id, name, description, books:collection_books(user_book_id, added_at, position)"
-
     /// Someone's custom shelves. RLS returns none when their shelf is hidden from the reader.
     func collections(userId: UUID) async throws -> [ShelfCollection] {
         try await client
             .from("collections")
-            .select(Self.collectionColumns)
+            .select(Reads.collectionColumns)
             .eq("user_id", value: userId.uuidString)
             .order("position")
             .order("created_at")
@@ -217,38 +215,6 @@ extension AuroraAPI {
         try await client.rpc("reorder_collections", params: Params(p_ids: ids)).execute()
     }
 
-    /// Your own Library order: entry id -> place within its section, for placed books only
-    /// (mirrors withLibraryOrder in src/lib/data.ts). Separate from the shelf query so the
-    /// shelf still loads before the column is deployed.
-    func libraryOrder() async throws -> [UUID: Int] {
-        struct Row: Decodable { let id: UUID; let library_position: Int }
-        let userId = try await currentUserId()
-        let rows: [Row] = try await client
-            .from("user_books")
-            .select("id, library_position")
-            .eq("user_id", value: userId.uuidString)
-            .gt("library_position", value: 0)
-            .execute()
-            .value
-        return Dictionary(rows.map { ($0.id, $0.library_position) }, uniquingKeysWith: { a, _ in a })
-    }
-
-    /// Your own order of the one Read shelf ("Group by Status"): entry id -> place, for placed
-    /// books only. Separate from the shelf query so the shelf still loads before the column
-    /// is deployed.
-    func readOrder() async throws -> [UUID: Int] {
-        struct Row: Decodable { let id: UUID; let read_position: Int }
-        let userId = try await currentUserId()
-        let rows: [Row] = try await client
-            .from("user_books")
-            .select("id, read_position")
-            .eq("user_id", value: userId.uuidString)
-            .gt("read_position", value: 0)
-            .execute()
-            .value
-        return Dictionary(rows.map { ($0.id, $0.read_position) }, uniquingKeysWith: { a, _ in a })
-    }
-
     /// Saves your order of the Read shelf (rpc reorder_read_shelf).
     func reorderReadShelf(entryIds: [UUID]) async throws {
         struct Params: Encodable { let p_entries: [UUID] }
@@ -263,36 +229,15 @@ extension AuroraAPI {
 
     // MARK: Stacks (books grouped like iPhone folders; mirrors src/app/(app)/shelf/actions.ts)
 
-    /// Your stacks' names by id, which stack each stacked book is in, and your own order
-    /// inside each stack (entry id -> place, for placed books only), straight from the
-    /// database (at once). Fails before the stacks migration is deployed; callers carry on
-    /// without stacks. The names are the saved ones: see automaticStackNames.
-    func stacks() async throws -> (names: [UUID: String], stackOf: [UUID: UUID], positions: [UUID: Int]) {
+    /// Your stacks' names by id, straight from the database (at once). Which stack each book
+    /// is in, and your order inside it, come with the library's rows (AuroraAPI.library). The
+    /// names are the saved ones: see automaticStackNames.
+    func stackNames() async throws -> [UUID: String] {
         struct Stack: Decodable { let id: UUID; let name: String }
         let userId = try await currentUserId()
-        async let stackRows: [Stack] = try await client.from("book_stacks").select("id, name")
+        let stacks: [Stack] = try await client.from("book_stacks").select("id, name")
             .eq("user_id", value: userId.uuidString).execute().value
-        async let memberRows = try await stackMembers(of: userId)
-        let (stacks, members) = try await (stackRows, memberRows)
-        let names = Dictionary(stacks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
-        let stackOf = Dictionary(members.map { ($0.id, $0.stack_id) }, uniquingKeysWith: { a, _ in a })
-        var positions: [UUID: Int] = [:]
-        for member in members {
-            if let place = member.stack_position, place > 0 { positions[member.id] = place }
-        }
-        return (names, stackOf, positions)
-    }
-
-    /// Every stacked book with its stack and its place in it.
-    private func stackMembers(of userId: UUID) async throws -> [StackMember] {
-        do {
-            return try await client.from("user_books").select("id, stack_id, stack_position")
-                .eq("user_id", value: userId.uuidString).not("stack_id", operator: .is, value: "null").execute().value
-        } catch {
-            // Before the stack_position column is deployed: the stacks without your order in them.
-            return try await client.from("user_books").select("id, stack_id")
-                .eq("user_id", value: userId.uuidString).not("stack_id", operator: .is, value: "null").execute().value
-        }
+        return Dictionary(stacks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
     }
 
     /// Saves your order of the books inside one stack (rpc reorder_stack).
@@ -394,8 +339,8 @@ extension AuroraAPI {
     /// A friend's whole shelf as their profile shows it (empty when it isn't shared with the
     /// reader). profile_shelf() blanks the dates when the owner hides them from others.
     func friendShelf(userId: UUID) async throws -> [FriendShelfEntry] {
-        let book = "book:books!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind, subjects, page_count)"
-        let columns = "id, status, progress_percent, rating, finished_on, updated_at, cover_url, own_series_name, own_series_position, total_pages"
+        let book = "book:shown_book!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind, subjects, page_count)"
+        let columns = "id, status, progress_percent, rating, finished_on, updated_at, own_series_name, own_series_position, total_pages"
         struct Params: Encodable { let p_user: UUID }
         let rows: [FriendShelfEntry]
         do {
@@ -496,7 +441,7 @@ extension AuroraAPI {
     func progressEvents(shelfEntryId: UUID) async throws -> [ProgressEvent] {
         try await client
             .from("progress_events")
-            .select("id, format, percent, page, position_seconds, chapter_label, note, created_at")
+            .select("id, format, percent, page, position_seconds, chapter_label, note, created_at, minutes")
             .eq("user_book_id", value: shelfEntryId.uuidString)
             .order("created_at", ascending: false)
             .limit(50)
@@ -517,20 +462,13 @@ extension AuroraAPI {
     func book(_ id: UUID) async throws -> BookSummary? {
         let rows: [BookSummary] = try await client
             .from("books")
-            .select("id, title, authors, cover_url")
+            .select(Reads.bookCardColumns)
             .eq("id", value: id.uuidString)
             .limit(1)
             .execute()
             .value
         return rows.first
     }
-}
-
-/// A stacked book: its stack and its place in it (nil before the column is deployed).
-private struct StackMember: Decodable {
-    let id: UUID
-    let stack_id: UUID
-    let stack_position: Int?
 }
 
 /// Private books: a copy only its owner sees. Friends, clubs, feeds and share pictures leave

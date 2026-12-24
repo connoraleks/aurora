@@ -4,6 +4,16 @@ import { DEFAULT_NOTIFY_PREFS, categoryOf, describeNotification, newForYouRows, 
 const base = { club_id: "c1", subject_id: null };
 
 describe("describeNotification", () => {
+  it("a finish-by reminder says behind, or time to start when the book isn't started", () => {
+    const data = { book_id: "b1", book_title: "Kite Season", finish_by: "2027-01-10", per_day: 20, per_day_unit: "pages" as const };
+    expect(describeNotification({ ...base, club_id: null, kind: "finish_behind", data: { ...data, started: true } })).toEqual({
+      title: "You're a little behind in Kite Season",
+      body: "20 pages a day gets you there by January 10.",
+      href: "/books/b1#finish",
+    });
+    expect(describeNotification({ ...base, club_id: null, kind: "finish_behind", data }).title).toBe("You're a little behind in Kite Season");
+    expect(describeNotification({ ...base, club_id: null, kind: "finish_behind", data: { ...data, started: false } }).title).toBe("Time to start Kite Season");
+  });
   it("describes what friends send through a book", () => {
     const base = { club_id: null, subject_id: "n1" };
     expect(describeNotification({ ...base, kind: "recommendation", data: { actor_name: "Sam", book_id: "b1", book_title: "Piranesi", snippet: "You'll love it" } })).toEqual({

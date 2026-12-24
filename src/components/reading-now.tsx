@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FriendMenu } from "@/components/friend-menu";
 import { Avatar } from "@/components/ui/avatar";
 import { presenceCaption } from "@/domain/social";
 import { cn } from "@/lib/cn";
@@ -41,17 +42,19 @@ export function ReadingNowStrip({ rows, className }: { rows: ReadingNowRow[]; cl
       <ul className="-mx-1 flex gap-3 overflow-x-auto px-1 pt-1 pb-2">
         {rows.map((r) => (
           <li key={r.user.id} className="shrink-0">
-            <Link
-              href={`/people/${r.user.username}`}
-              className="glass flex w-56 items-center gap-3 rounded-2xl px-3 py-2.5 hover:border-line-strong"
-            >
-              <PresenceAvatar name={r.user.display_name} src={r.user.avatar_url} reading />
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate text-sm font-semibold text-ink">{r.user.display_name.split(" ")[0]}</span>
-                <span className="truncate text-xs text-ink-muted">{r.book.title}</span>
-                <span className="text-[11px] text-ink-faint">{presenceCaption(r)}</span>
-              </span>
-            </Link>
+            <FriendMenu person={r.user} book={r.book}>
+              <Link
+                href={`/people/${r.user.username}`}
+                className="glass flex w-56 items-center gap-3 rounded-2xl px-3 py-2.5 hover:border-line-strong"
+              >
+                <PresenceAvatar name={r.user.display_name} src={r.user.avatar_url} reading />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm font-semibold text-ink">{r.user.display_name.split(" ")[0]}</span>
+                  <span className="truncate text-xs text-ink-muted">{r.book.title}</span>
+                  <span className="text-[11px] text-ink-faint">{presenceCaption(r)}</span>
+                </span>
+              </Link>
+            </FriendMenu>
           </li>
         ))}
       </ul>

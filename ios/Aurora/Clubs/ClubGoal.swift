@@ -214,27 +214,11 @@ struct ClubGoalProgressView: View {
 
     var body: some View {
         let pace = ClubGoal.pace(goal, today: ClubGoal.today())
-        let percent = Int((ClubGoal.fraction(goal) * 100).rounded(.down))
+        let percent = Percent.whole(ClubGoal.fraction(goal) * 100)
         let ring: CGFloat = large ? 84 : 60
         AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))) {
-            ZStack {
-                // Drawn inside the frame, so the ring starts where the card's text does.
-                Circle().strokeBorder(Theme.surfaceSunken, lineWidth: large ? 8 : 6)
-                Circle()
-                    .inset(by: large ? 4 : 3)
-                    .trim(from: 0, to: ClubGoal.fraction(goal))
-                    .stroke(Theme.aurora, style: StrokeStyle(lineWidth: large ? 8 : 6, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .fills(ClubGoal.fraction(goal))
-                Text("\(percent)%")
-                    .font((large ? Font.subheadline : .caption).weight(.semibold).monospacedDigit())
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .padding(.horizontal, 8)
-            }
-            .frame(width: ring, height: ring)
+            GoalRing(fraction: ClubGoal.fraction(goal), text: "\(percent)%", size: ring, lineWidth: large ? 8 : 6,
+                     font: large ? .subheadline : .caption)
             VStack(alignment: .leading, spacing: 4) {
                 Text(ClubGoal.title(goal)).font(Theme.display(large ? 22 : 17)).foregroundStyle(Theme.ink)
                 Text(ClubGoal.progressText(goal)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.inkMuted)
@@ -431,7 +415,7 @@ struct ClubGoalEditor: View {
     @State private var kind: String
     @State private var target: Int
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     init(api: AuroraAPI, clubId: UUID, year: Int, members: Int, current: ClubGoal.Goal?, onSaved: @escaping () async -> Void) {
         self.api = api
@@ -459,23 +443,11 @@ struct ClubGoalEditor: View {
                     .onChange(of: kind) { _, next in
                         target = current?.kind == next ? (current?.target ?? 0) : ClubGoal.suggestedTarget(next, members: members)
                     }
-                    Stepper(value: $target, in: range, step: kind == "pages" ? 500 : 1) {
-                        HStack {
-                            // The label keeps its width; the number takes what is left ("Books in 20…").
-                            Text(kind == "pages" ? "Pages in \(String(year))" : "Books in \(String(year))")
-                                .lineLimit(1)
-                                .fixedSize()
-                                .layoutPriority(1)
-                            Spacer(minLength: 4)
-                            SwiftUI.TextField("", value: $target, format: .number.locale(Locale(identifier: "en_US")))
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(.trailing)
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.inkMuted)
-                                .frame(minWidth: 44, maxWidth: 110)
-                                .accessibilityLabel(kind == "pages" ? "Pages to read together" : "Books to read together")
-                        }
-                    }
+                    NumberStepper(
+                        title: kind == "pages" ? "Pages in \(String(year))" : "Books in \(String(year))",
+                        value: $target, range: range, step: kind == "pages" ? 500 : 1,
+                        label: kind == "pages" ? "Pages to read together" : "Books to read together"
+                    )
                 } footer: {
                     Text(kind == "books"
                         ? "About a book a month each is \(Competition.n(ClubGoal.suggestedTarget("books", members: members))) for \(members) \(members == 1 ? "member" : "members")."
@@ -486,9 +458,10 @@ struct ClubGoalEditor: View {
                         DestructiveButton("Remove the goal") { save(nil) }
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .themedForm()
+            .showsFormError(error)
             .navigationTitle("\(String(year)) club goal")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -510,7 +483,7 @@ struct ClubGoalEditor: View {
                 await onSaved()
                 dismiss()
             } catch {
-                self.error = ErrorText.reason(error)
+                self.error = FormError(ErrorText.reason(error))
             }
             isSaving = false
         }
@@ -523,8 +496,7 @@ struct ClubGoalsView: View {
     let api: AuroraAPI
     /// Back to the Clubs list, where you start or join a club.
     @Environment(\.dismiss) private var dismiss
-    @State private var clubs: [ClubSummary] = []
-    @State private var goals: [UUID: ClubGoalRow] = [:]
+    @State private var clubs: [ClubWithGoal] = []
     @State private var loaded = false
 
     var body: some View {
@@ -558,7 +530,7 @@ struct ClubGoalsView: View {
                         .glassPanel()
                     } else {
                         ForEach(clubs) { club in
-                            NavigationLink(value: ClubRoute.goal(club.id)) { clubRow(club) }
+                            NavigationLink(value: ClubRoute.goal(club.id)) { ClubGoalSummary(club: club).glassPanel() }
                                 .buttonStyle(.plain)
                         }
                     }
@@ -580,7 +552,7 @@ struct ClubGoalsView: View {
     }
 
     private var year: Int {
-        goals.values.first?.year ?? {
+        clubs.lazy.compactMap(\.row).first?.year ?? {
             let now = Date()
             var utc = Calendar(identifier: .gregorian)
             utc.timeZone = TimeZone(identifier: "UTC")!
@@ -589,34 +561,50 @@ struct ClubGoalsView: View {
         }()
     }
 
-    private func clubRow(_ club: ClubSummary) -> some View {
-        let row = goals[club.id]
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(club.name).font(Theme.display(20)).foregroundStyle(Theme.ink)
-            if let goal = row?.goal {
+    private func load() async {
+        clubs = (try? await api.clubGoals()) ?? []
+        loaded = true
+    }
+}
+
+/// One of your clubs and its goal, for a list of them.
+struct ClubWithGoal: Identifiable {
+    let id: UUID
+    let name: String
+    /// Nil when it couldn't be read.
+    let row: ClubGoalRow?
+}
+
+extension AuroraAPI {
+    /// Each of your clubs with its goal, in your clubs' order.
+    func clubGoals() async throws -> [ClubWithGoal] {
+        let clubs = try await myClubs()
+        return await withTaskGroup(of: (Int, ClubWithGoal).self) { group in
+            for (index, club) in clubs.enumerated() {
+                group.addTask { (index, ClubWithGoal(id: club.id, name: club.name, row: (try? await self.clubGoal(clubId: club.id)) ?? nil)) }
+            }
+            return await group.reduce(into: []) { $0.append($1) }.sorted { $0.0 < $1.0 }.map(\.1)
+        }
+    }
+}
+
+/// One club in a list of clubs: its name, and its goal with a bar, or that it has none yet.
+struct ClubGoalSummary: View {
+    let club: ClubWithGoal
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(club.name).font(Theme.display(17)).foregroundStyle(Theme.ink)
+            if let goal = club.row?.goal {
                 Text(ClubGoal.title(goal)).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 AuroraProgressBar(fraction: ClubGoal.fraction(goal), height: 6)
                 Text(ClubGoal.progressText(goal)).font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint)
             } else {
-                Text(row?.canEdit == true ? "No goal yet. Set one." : "No goal yet").font(.subheadline).foregroundStyle(Theme.inkMuted)
+                Text(club.row?.canEdit == true ? "No goal yet. Set one." : "No goal yet").font(.subheadline).foregroundStyle(Theme.inkMuted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-        .glassPanel()
         .accessibilityElement(children: .combine)
-    }
-
-    private func load() async {
-        clubs = (try? await api.myClubs()) ?? []
-        // One club shows its goal screen itself; a few clubs are fetched one after another.
-        var found: [UUID: ClubGoalRow] = [:]
-        if clubs.count > 1 {
-            for club in clubs {
-                if let row = try? await api.clubGoal(clubId: club.id) { found[club.id] = row }
-            }
-        }
-        goals = found
-        loaded = true
     }
 }

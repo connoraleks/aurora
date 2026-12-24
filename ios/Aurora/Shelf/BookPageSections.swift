@@ -285,7 +285,6 @@ struct BookPeopleCard: View {
     var meetingNote: String?
     @State private var reporting: ReportTarget?
     @State private var showsEveryone = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct ReportTarget: Identifiable {
         let id: UUID
@@ -396,7 +395,7 @@ struct BookPeopleCard: View {
     private func everyoneElse(_ rows: [Row]) -> some View {
         let line = BookPageCopy.peopleFoldLine(rows.map { (name: $0.name, status: $0.status) }) ?? ""
         return Button {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showsEveryone.toggle() }
+            Motion.run { showsEveryone.toggle() }
         } label: {
             HStack(spacing: 10) {
                 HStack(spacing: -6) {
@@ -613,7 +612,7 @@ struct BookRaceLine: View {
             }
             .frame(height: photo + 4 + tallest * step)
             .accessibilityElement()
-            .accessibilityLabel(markers.map { "\(name($0.row.userId)) \($0.row.finished ? "finished" : "\(Int($0.row.position))%")" }.joined(separator: ", "))
+            .accessibilityLabel(markers.map { "\(name($0.row.userId)) \($0.row.finished ? "finished" : Percent.text($0.row.position))" }.joined(separator: ", "))
 
             if let first = passed.first {
                 Text(passed.count == 1
@@ -650,7 +649,6 @@ struct BookAboutCard: View {
     /// Whether the ratings line is open. The page owns it, so a tap on the header's rating opens it.
     @Binding var readersOpen: Bool
     @State private var expanded = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         BookPageCard(title: "About this book") {
@@ -691,7 +689,7 @@ struct BookAboutCard: View {
 
     private var readMore: some View {
         Button(expanded ? "Show less" : "Read more") {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { expanded.toggle() }
+            Motion.run { expanded.toggle() }
         }
         .font(.footnote.weight(.semibold))
         .foregroundStyle(Theme.accent)
@@ -747,7 +745,6 @@ struct BookReadersFold: View {
     let ratings: BookRatings
     @Binding var open: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let pace = ["slow": "slow-paced", "medium": "medium-paced", "fast": "fast-paced"]
 
@@ -756,7 +753,7 @@ struct BookReadersFold: View {
         VStack(alignment: .leading, spacing: 10) {
             RowDivider()
             Button {
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+                Motion.run { open.toggle() }
             } label: {
                 HStack(spacing: 8) {
                     if chips.isEmpty {
@@ -899,6 +896,8 @@ struct BookMoreRowLabel<Trailing: View>: View {
     var value: String?
     let trailing: Trailing
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Grows with the text, so a large icon never touches the words.
+    @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 22
 
     init(icon: String, label: String, value: String? = nil, @ViewBuilder trailing: () -> Trailing) {
         self.icon = icon
@@ -912,7 +911,7 @@ struct BookMoreRowLabel<Trailing: View>: View {
             Image(systemName: icon)
                 .font(.subheadline)
                 .foregroundStyle(Theme.inkMuted)
-                .frame(width: 22)
+                .frame(width: iconWidth)
                 .accessibilityHidden(true)
             if typeSize.isAccessibilitySize {
                 stacked
@@ -950,7 +949,7 @@ struct BookMoreRowLabel<Trailing: View>: View {
                 Text(value)
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -968,7 +967,6 @@ struct BookMoreRow<Content: View>: View {
     var divider: Bool
     let content: Content
     @State private var open = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(icon: String, label: String, value: String? = nil, divider: Bool = true, @ViewBuilder content: () -> Content) {
         self.icon = icon
@@ -982,7 +980,7 @@ struct BookMoreRow<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             if divider { RowDivider() }
             Button {
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+                Motion.run { open.toggle() }
             } label: {
                 BookMoreRowLabel(icon: icon, label: label, value: value) {
                     Image(systemName: "chevron.right")
@@ -1034,12 +1032,35 @@ struct BookMoreLinkRow<Destination: View>: View {
     }
 }
 
+/// A row of "More" that opens a sheet.
+struct BookMoreSheetRow: View {
+    let icon: String
+    let label: String
+    var value: String?
+    let action: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            RowDivider()
+            Button(action: action) {
+                BookMoreRowLabel(icon: icon, label: label, value: value) {
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(value.map { "\(label), \($0)" } ?? label)
+        }
+    }
+}
+
 /// A row of "More" that is a switch, with a line saying what it's doing now.
 struct BookMoreToggleRow: View {
     let icon: String
     let label: String
     let note: String
     @Binding var isOn: Bool
+    /// Grows with the text, as in the other rows (`BookMoreRowLabel`).
+    @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 22
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1048,7 +1069,7 @@ struct BookMoreToggleRow: View {
                 Image(systemName: icon)
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
-                    .frame(width: 22)
+                    .frame(width: iconWidth)
                     .accessibilityHidden(true)
                 Toggle(isOn: $isOn) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -1079,7 +1100,6 @@ struct BookReadingLogRow: View {
     @State private var showsAll = false
     /// The entry "Undo" was tapped on: it asks before the entry is deleted.
     @State private var undoing: ProgressEvent?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let shown = 3
 
@@ -1101,13 +1121,14 @@ struct BookReadingLogRow: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, event in
-                        row(event, previous: index + 1 < events.count ? events[index + 1] : nil)
+                        LogEntryRow(event: event, previousPage: index + 1 < events.count ? events[index + 1].page : nil,
+                                    when: Timestamp.short(event.createdAt)) { undoing = event }
                         if index < visible.count - 1 { RowDivider() }
                     }
                 }
                 if events.count > shown {
                     Button(showsAll ? "Show fewer" : "Show all \(events.count)") {
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showsAll.toggle() }
+                        Motion.run { showsAll.toggle() }
                     }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.accent)
@@ -1117,14 +1138,24 @@ struct BookReadingLogRow: View {
         .asksFirst("Delete this entry?", about: $undoing, confirm: "Delete",
                    message: "It comes off your reading log, with its note.") { onUndo($0) }
     }
+}
 
-    /// "+22 pages · 42%" for an entry, and its chapter.
-    private func detail(_ event: ProgressEvent, previous: ProgressEvent?) -> (numbers: String, chapter: String?) {
+/// One entry of a reading log, with Delete: on a book's page (`when` is its date) and under a
+/// day of the reading history (`when` is its time of day). `previousPage` is the page of the
+/// entry before it in the same book. Delete only says so (`onDelete`): the list asks first.
+struct LogEntryRow: View {
+    let event: ProgressEvent
+    var previousPage: Int?
+    let when: String
+    var onDelete: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// "+22 pages · 42%" for an entry, and what follows: its chapter and the time read.
+    private var detail: (numbers: String, rest: String?) {
         var parts: [String] = []
-        if let delta = BookPageCopy.pagesDelta(page: event.page, previousPage: previous?.page) { parts.append(delta) }
-        if event.page != nil || event.positionSeconds != nil { parts.append("\(Int(event.percent.rounded(.down)))%") }
-        let chapter = event.chapterLabel.flatMap { $0.isEmpty ? nil : $0 }
-        return (parts.joined(separator: " · "), chapter)
+        if let delta = BookPageCopy.pagesDelta(page: event.page, previousPage: previousPage) { parts.append(delta) }
+        if event.page != nil || event.positionSeconds != nil { parts.append(Percent.text(event.percent)) }
+        return (parts.joined(separator: " · "), BookPageCopy.logRest(chapter: event.chapterLabel, minutes: event.minutes))
     }
 
     private func detailText(_ text: String) -> some View {
@@ -1133,22 +1164,25 @@ struct BookReadingLogRow: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func row(_ event: ProgressEvent, previous: ProgressEvent?) -> some View {
-        let extra = detail(event, previous: previous)
-        let line = [extra.numbers, extra.chapter ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-        // The date and Undo are smaller text: they share the first line's baseline, not its top.
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+    var body: some View {
+        let extra = detail
+        let line = [extra.numbers, extra.rest ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        // The date and Delete are smaller text: they share the first line's baseline, not its top.
+        // At accessibility sizes they have a line of their own under the rest.
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        return layout {
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                     .lineLimit(1).layoutPriority(1) // "Page 161" stays on one line
-                if let chapter = extra.chapter, !extra.numbers.isEmpty {
-                    // "+22 pages · 42% · Chapter 12" on one line when it fits; in a narrow
-                    // column the chapter takes its own line rather than being cut off.
+                if let rest = extra.rest, !extra.numbers.isEmpty {
+                    // "+22 pages · 42% · Chapter 12 · 25 min" on one line when it fits; in a narrow
+                    // column the chapter and time take their own line rather than being cut off.
                     ViewThatFits(in: .horizontal) {
                         Text(line).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
                         VStack(alignment: .leading, spacing: 2) {
                             detailText(extra.numbers)
-                            detailText(chapter)
+                            detailText(rest)
                         }
                     }
                 } else if !line.isEmpty {
@@ -1158,13 +1192,25 @@ struct BookReadingLogRow: View {
                     Text(note).font(.footnote).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 0)
-            Text(Timestamp.short(event.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
-            // "Delete", as its question and its confirm button say (it used to say "Undo").
-            Button("Delete") { undoing = event }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Theme.accent)
+            if !stacked { Spacer(minLength: 0) }
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(when).font(.caption).foregroundStyle(Theme.inkFaint)
+                if stacked { Spacer(minLength: 0) }
+                // "Delete", as its question and its confirm button say (it used to say "Undo").
+                // The word is small; the room around it, 44 points for a finger, moves nothing.
+                Button(action: onDelete) {
+                    Text("Delete")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .fixedSize()
+                        .padding(.vertical, 15)
+                        .padding(.horizontal, 5)
+                        .contentShape(Rectangle())
+                }
+                .padding(.vertical, -15)
+                .padding(.horizontal, -5)
                 .accessibilityLabel("Delete this entry")
+            }
         }
         .padding(.vertical, 9)
     }

@@ -5,8 +5,9 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Every iPhone sheet closes through `sheetClose` (ios/Aurora/Design/SheetClose.swift), so its
- * Cancel/Close/Done stays put on iOS 27 (no bar minimizing on scroll) and shows in the folded
- * Duo's side column. A hand-made close button in a sheet's toolbar skips both.
+ * way out is the same round ✕ everywhere, stays put on iOS 27 (no bar minimizing on scroll) and
+ * sits at the top of the folded Duo's side column. A hand-made Cancel, Close or Done in a sheet's
+ * toolbar skips all three, and so does the old `placement:` argument.
  */
 const root = fileURLToPath(new URL("../../ios/Aurora", import.meta.url));
 
@@ -27,6 +28,14 @@ describe("sheet close buttons", () => {
       [...readFileSync(path, "utf8").matchAll(handMadeClose)].map(
         (m) => `${path.slice(root.length + 1)}: ${m[0].split("\n")[0]}`,
       ),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it("are an ✕, not a word or a back arrow", () => {
+    const old = /\.sheetCloseToolbarItem\(placement:|\.sheetClose\([^)\n]*look:/g;
+    const offenders = swiftFiles(root).flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(old)].map((m) => `${path.slice(root.length + 1)}: ${m[0]}`),
     );
     expect(offenders).toEqual([]);
   });

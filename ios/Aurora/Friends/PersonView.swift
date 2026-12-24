@@ -21,9 +21,13 @@ struct PersonView: View {
     /// What the quotes and guestbook sections show; loaded here (see `loadSections`).
     @State private var quotesData: ReaderQuotes?
     @State private var guestbookNotes: [GuestbookNote]?
+    /// Both of them have been asked for once, so nothing above the guestbook is still to come.
+    @State private var sectionsLoaded = false
     @State private var sectionsOwner: UUID?
     @State private var loaded = false
     @State private var error: String?
+    /// Friend taps the server hasn't answered yet, so the buttons change at once.
+    @State private var taps = FriendTaps()
     @State private var reporting = false
     @State private var confirmBlock = false
     @State private var confirmUnfriend = false
@@ -45,6 +49,8 @@ struct PersonView: View {
     /// Trophy case; empty when their privacy settings hide their reading.
     @State private var achievements: [AchievementBoardEntry] = []
     @State private var challenging = false
+    /// How well your ratings match theirs, as a picture (a friend's page).
+    @State private var showsMatch = false
     /// "How others see your bookcase" (your own profile).
     @State private var arranging = false
     /// Status line, theme, theme book and Top 8 (profile_space()).
@@ -61,14 +67,26 @@ struct PersonView: View {
     @State private var picture: ShareCard.Request?
     /// Your library card (your own profile).
     @State private var showsLibraryCard = false
-    /// The box each share pill's icon sits in; taller than either symbol, and grows with the text.
-    @ScaledMetric(relativeTo: .body) private var shareIconBox: CGFloat = 24
+    /// What anyone may see of someone whose library isn't shared with you; nil when they keep
+    /// their page closed.
+    @State private var publicPage: PublicPage?
     /// Bumped by a featured shelf's "See all": scrolls to the bookcase, which then shows that shelf.
     @State private var scrollToBookcase = 0
     private static let bookcaseAnchor = "profile-bookcase"
     private static let achievementsAnchor = "profile-achievements"
+    private static let guestbookAnchor = "profile-guestbook"
     /// `opensAt` has been followed; a reload doesn't jump there again.
     @State private var landed = false
+
+    /// Where `opensAt` lands, once that part of the page is there to land on.
+    private var landing: String? {
+        guard page != nil else { return nil }
+        switch opensAt {
+        case .achievements: return achievements.isEmpty ? nil : Self.achievementsAnchor
+        case .guestbook: return sectionsLoaded ? Self.guestbookAnchor : nil
+        case nil: return nil
+        }
+    }
 
     var body: some View {
         screenBody
@@ -101,16 +119,16 @@ struct PersonView: View {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                 }
             }
-            .task(id: opensAt == .achievements && page != nil && !achievements.isEmpty) {
-                guard opensAt == .achievements, page != nil, !achievements.isEmpty, !landed else { return }
+            .task(id: landing) {
+                guard let landing, !landed else { return }
                 // Let the page lay out first, or the section isn't there to scroll to yet.
                 try? await Task.sleep(for: .milliseconds(150))
                 guard !Task.isCancelled else { return }
                 landed = true
-                withAnimation { proxy.scrollTo(Self.achievementsAnchor, anchor: .top) }
+                Motion.run { proxy.scrollTo(landing, anchor: .top) }
             }
             .onChange(of: scrollToBookcase) {
-                withAnimation { proxy.scrollTo(Self.bookcaseAnchor, anchor: .top) }
+                Motion.run { proxy.scrollTo(Self.bookcaseAnchor, anchor: .top) }
             }
         }
         .overlay(alignment: .bottom) {
@@ -121,7 +139,7 @@ struct PersonView: View {
                     .task(id: note.id) {
                         try? await Task.sleep(for: .seconds(2.5))
                         guard !Task.isCancelled else { return }
-                        withAnimation(.snappy) { keepsakeNote = nil }
+                        Motion.run { keepsakeNote = nil }
                     }
             }
         }
@@ -137,6 +155,11 @@ struct PersonView: View {
             }
         }
         .task { await load() }
+        // You just earned a stamp: your trophy case has it when its card closes.
+        .onChange(of: AchievementCenter.shared.version) {
+            guard let page, page.isMe else { return }
+            Task { await loadAchievements(page.person.id) }
+        }
         // Your own profile arranged by genre: books the catalog was never asked about get
         // looked up (as in your Library), then the shelves redraw.
         .task(id: page?.isMe == true && page?.bookcase.arrangeBy == .genre) { await findGenres() }
@@ -177,6 +200,9 @@ struct PersonView: View {
         }
         .sheet(isPresented: $challenging) {
             if let page { ChallengeSheet(api: api, friends: [page.person.summary], preselected: page.person.id) }
+        }
+        .sheet(isPresented: $showsMatch) {
+            if let page { ReadingMatchSheet(api: api, friendId: page.person.id) }
         }
         .sheet(isPresented: $showsOptions) {
             let offersKinds = page.map { Bookcase.offersKindFilter($0.shelf, kind: kind) } ?? false
@@ -228,8 +254,8 @@ struct PersonView: View {
     }
 
     /// Edit (your own page, opened from somewhere other than You) or unfriend/report/block
-    /// (someone else's). Customize, sharing and the bookcase's view options sit on the page with
-    /// their names, as on the website, not here as icons.
+    /// (someone else's). Customize and the library card sit in the header card (ProfileHeaderActions)
+    /// and the bookcase's view options on the bookcase, with their names, not here as icons.
     @ViewBuilder
     private func actions(_ page: PersonPage) -> some View {
         if page.isMe {
@@ -268,39 +294,47 @@ struct PersonView: View {
         let columns = ProfileShowcaseRules.columns(space.panels.visible)
         return PageColumns(flat: .stacked(spacing: 20)) {
             VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 12) {
-                    // At accessibility sizes the photo sits above the name, so the name and
-                    // username get the full width instead of breaking mid-word.
-                    let header = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                        : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
-                    header {
-                        // A bookplate stands in for a missing photo, and sits beside one.
-                        HStack(spacing: 10) {
-                            if page.person.avatarUrl != nil || page.bookplate == nil {
-                                AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
-                                    .frame(width: 76, height: 76)
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        // At accessibility sizes the photo sits above the name, so the name and
+                        // username get the full width instead of breaking mid-word.
+                        let header = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                            : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
+                        header {
+                            // A bookplate stands in for a missing photo, and sits beside one.
+                            HStack(spacing: 10) {
+                                if page.person.avatarUrl != nil || page.bookplate == nil {
+                                    AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
+                                        .frame(width: 76, height: 76)
+                                }
+                                if let plate = page.bookplate {
+                                    let side: CGFloat = page.person.avatarUrl == nil ? 76 : 56
+                                    BookplateView(plate: plate, owner: page.person.displayName)
+                                        .frame(width: side, height: side)
+                                }
                             }
-                            if let plate = page.bookplate {
-                                let side: CGFloat = page.person.avatarUrl == nil ? 76 : 56
-                                BookplateView(plate: plate, owner: page.person.displayName)
-                                    .frame(width: side, height: side)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(page.person.displayName).font(space.theme.font.font(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
+                                Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
                             }
                         }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(page.person.displayName).font(space.theme.font.font(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
-                            Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
+                        if let status = space.status {
+                            StatusLineView(status: status, theme: space.theme, filterProfanity: filterProfanity)
+                        }
+                        if let bio = page.person.bio, !bio.isEmpty {
+                            Text(bio).foregroundStyle(Theme.inkMuted)
                         }
                     }
-                    if let status = space.status {
-                        StatusLineView(status: status, theme: space.theme, filterProfanity: filterProfanity)
-                    }
-                    if let bio = page.person.bio, !bio.isEmpty {
-                        Text(bio).foregroundStyle(Theme.inkMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    if page.isMe {
+                        ProfileHeaderActions(
+                            onCustomize: { customizing = .list },
+                            onLibraryCard: { showsLibraryCard = true }
+                        )
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(18)
                 .background(ThemedHeaderBackground(theme: space.theme))
                 if !page.sharedClubs.isEmpty {
                     PageRow {
@@ -313,15 +347,6 @@ struct PersonView: View {
                     }
                 }
                 if !page.isMe { friendActions(page) }
-                if page.isMe {
-                    // As many to a row as fit; one under the other at the largest text sizes,
-                    // where a pill can be as wide as the page.
-                    let rows = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
-                        : AnyLayout(FlowLayout(spacing: 10))
-                    rows { ownerButtons(page) }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
 
                 ForEach(columns.leading) { panelView($0, page, firstName: firstName) }
             }
@@ -333,7 +358,7 @@ struct PersonView: View {
         // Asked for here, not by the two sections: each draws nothing until it has something
         // to show, and a view that isn't on the page never runs its own load. Again when the
         // notes open up to you (a friend request accepted on this page).
-        .task(id: "\(page.person.id) \(mayReadNotes(page))") { await loadSections(page) }
+        .task(id: "\(page.person.id) \(mayReadNotes(page)) \(page.canSeeShelf)") { await loadSections(page) }
     }
 
     /// Who the guestbook shows for: you, anyone who may see their shelf, and their friends.
@@ -348,45 +373,19 @@ struct PersonView: View {
         if sectionsOwner != id {
             quotesData = nil
             guestbookNotes = nil
+            publicPage = nil
             sectionsOwner = id
         }
         async let quotes = api.readerQuotes(userId: id)
+        if !page.canSeeShelf {
+            publicPage = try? await api.publicPage(username: page.person.username)
+        }
         if mayReadNotes(page) {
             // A failed reload keeps the notes already showing, rather than reading as none.
             guestbookNotes = (try? await api.guestbook(profileId: id)) ?? guestbookNotes ?? []
         }
         if let fresh = try? await quotes { quotesData = fresh }
-    }
-
-    /// Your own page's buttons, each with its name: make it yours, its library card, its link.
-    /// Customize and the library card share the first row on a phone; the longer one wraps.
-    @ViewBuilder private func ownerButtons(_ page: PersonPage) -> some View {
-        if preview == nil {
-            Button { customizing = .list } label: {
-                shareLabel("Customize", "paintbrush")
-            }
-            .buttonStyle(.pillSecondary)
-            .accessibilityLabel("Customize your page")
-            Button { showsLibraryCard = true } label: {
-                shareLabel("Library card", "person.text.rectangle")
-            }
-            .buttonStyle(.pillSecondary)
-        }
-        ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
-            shareLabel("Share my profile", "square.and.arrow.up")
-        }
-        .buttonStyle(.pillSecondary)
-    }
-
-    /// A share pill's label with its icon in a box of one size, so two pills with different
-    /// symbols come out the same height and their edges line up side by side.
-    private func shareLabel(_ title: String, _ symbol: String) -> some View {
-        // Not a Label: that lines the words up with each symbol's own baseline, which sits at a
-        // different height for each symbol, so the words ended up at two heights.
-        HStack(alignment: .center, spacing: 6) {
-            Image(systemName: symbol).frame(width: shareIconBox, height: shareIconBox).accessibilityHidden(true)
-            Text(title)
-        }
+        if !Task.isCancelled { sectionsLoaded = true }
     }
 
     /// One panel of the page. The owner's order and hidden list (space.panels) decide which
@@ -435,7 +434,11 @@ struct PersonView: View {
                                   onEdit: { customizing = .step(.featured) })
             }
         case .bookcase:
-            bookcase(page).id(Self.bookcaseAnchor)
+            if !page.canSeeShelf, let publicPage {
+                PublicPageBooks(page: publicPage, firstName: firstName, theme: space.theme).id(Self.bookcaseAnchor)
+            } else {
+                bookcase(page).id(Self.bookcaseAnchor)
+            }
         case .quotes:
             // Their saved quotes; the database only sends the ones this viewer may see.
             if preview == nil {
@@ -448,28 +451,22 @@ struct PersonView: View {
                     canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme,
                     notes: $guestbookNotes
                 )
+                .id(Self.guestbookAnchor)
             }
         }
     }
 
     /// Goal ring plus this year, streak, this week and all time. Friends see it when they can
-    /// see the library; your own adds a link to the full stats page.
+    /// see the library; your own adds links to your goals and the full stats page.
     private func readingPanel(_ page: PersonPage) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeaderRow {
                 Text("Reading").pageHeading(22).foregroundStyle(Theme.ink)
             } trailing: {
                 if page.isMe {
-                    NavigationLink {
-                        StatsView(api: api)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("See all stats")
-                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.pageAccent)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    HStack(spacing: 16) {
+                        NavigationLink(value: ReadingRoute.goals) { MoreLabel("Goals", color: .pageAccent) }
+                        NavigationLink(value: ReadingRoute.stats) { MoreLabel("All stats", color: .pageAccent) }
                     }
                 }
             }
@@ -478,20 +475,9 @@ struct PersonView: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                     : AnyLayout(HStackLayout(spacing: 14))
                 goalRow {
-                    ZStack {
-                        Circle().strokeBorder(Theme.surfaceSunken, lineWidth: 6)
-                        Circle()
-                            .inset(by: 3)
-                            .trim(from: 0, to: goal.fraction)
-                            .stroke(space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                        // A count of books fits the ring; pages and hours show how far along they are.
-                        Text(goal.ringText).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .padding(.horizontal, 8)
-                    }
-                    .frame(width: 52, height: 52)
+                    // A count of books fits the ring; pages and hours show how far along they are.
+                    GoalRing(fraction: goal.fraction, text: goal.ringText, size: 52, font: .subheadline,
+                             style: space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora))
                     Text("\(goal.countText) toward \(page.isMe ? "your" : "their") \(String(goal.year)) goal")
                         .font(.subheadline)
                         .foregroundStyle(Theme.ink)
@@ -609,7 +595,7 @@ struct PersonView: View {
                                      keepsakeActions: page.isMe && preview == nil ? KeepsakeActions(api: api) { update in
                                          if let look = self.page?.bookcase.look { self.page?.bookcase.look = update(look) }
                                      } said: { note in
-                                         withAnimation(.snappy) { keepsakeNote = BookActions.Toast(text: note) }
+                                         Motion.run { keepsakeNote = BookActions.Toast(text: note) }
                                      } : nil)
             }
         }
@@ -675,24 +661,31 @@ struct PersonView: View {
 
     @ViewBuilder
     private func friendButtons(_ page: PersonPage) -> some View {
-        if let f = page.friendship {
+        // What a tap asked for shows at once; the server's answer follows (see `FriendTaps`).
+        if let f = taps.shown(page.friendship, of: page.person.id) {
             if f.status == "pending" && f.incoming {
-                Button("Accept request") { act { try await api.acceptFriend(friendshipId: f.id) } }
+                Button("Accept request") { act(showing: .accept(f.id)) { try await api.acceptFriend(friendshipId: f.id) } }
                     .buttonStyle(.pill)
             }
             if f.status == "accepted" {
                 Button("Challenge to a duel") { challenging = true }
                     .buttonStyle(.pill)
+                if page.canSeeShelf {
+                    Button(ReadingMatch.label) { showsMatch = true }
+                        .buttonStyle(.pillSecondary)
+                }
             }
             // Unfriend is in the ••• menu, as on the website, and asks first.
             if f.status != "accepted" {
                 Button(f.incoming ? "Decline" : "Cancel request") {
-                    act { try await api.removeFriendship(f.id) }
+                    act(showing: .remove(f.id)) { try await api.removeFriendship(f.id) }
                 }
                 .buttonStyle(.pillSecondary)
+                // A request still on its way has no friendship to cancel yet.
+                .disabled(f.id == FriendTaps.unsent)
             }
         } else if page.acceptsFriendRequests {
-            Button("Add friend") { act { try await api.addFriend(page.person.id) } }
+            Button("Add friend") { act(showing: .request(page.person.id)) { try await api.addFriend(page.person.id) } }
                 .buttonStyle(.pill)
         }
     }
@@ -782,13 +775,18 @@ struct PersonView: View {
     }
 
     private func loadAchievements(_ userId: UUID) async {
-        achievements = (try? await Perf.time("profile.achievements") { try await api.achievementBoard(userId: userId) }) ?? []
+        achievements = (try? await Perf.time("profile.achievements") { try await api.achievementBoard(userId: userId) }) ?? achievements
     }
 
-    private func act(_ work: @escaping () async throws -> Void) {
+    /// Runs a friend action. With `tap`, the buttons show it at once: a failure takes it
+    /// straight back, and a success keeps it until the fresh page is in.
+    private func act(showing tap: FriendTaps.Tap? = nil, _ work: @escaping () async throws -> Void) {
+        let key = tap.map { tap in Motion.run { taps.begin(tap) } }
         Task {
-            await perform($error, work)
+            let ok = await performed($error, work)
+            if !ok, let key { Motion.run { taps.end(key) } }
             await load()
+            if ok, let key { Motion.run { taps.end(key) } }
         }
     }
 

@@ -2,6 +2,10 @@ import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_SIZES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
+import { bookmarkCardData, stackCardData, topShelfCardData, type FinishedCopy } from "@/domain/reading-pictures";
+import { SPINE_CLOTHS } from "@/domain/spines";
+import type { DayActivity } from "@/domain/stats";
+import { yearColorData } from "@/domain/year-color";
 import type { ShareCardInput } from "./share-card";
 
 vi.mock("server-only", () => ({}));
@@ -9,7 +13,65 @@ const { renderShareCard } = await import("./share-card");
 
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 
+const day = (over: Partial<DayActivity>): DayActivity => ({ date: "2026-12-24", pages: 0, seconds: 0, listenedPages: 0, percent: 0, minutes: 0, ...over });
+const copy = (title: string, pages: number, over: Partial<FinishedCopy> = {}): FinishedCopy => ({
+  bookId: title,
+  title,
+  author: "Ursula K. Le Guin",
+  genre: null,
+  coverUrl: null,
+  status: "finished",
+  format: "physical",
+  finishedOn: "2026-12-01",
+  rating: 9,
+  pages,
+  seconds: null,
+  isIssue: false,
+  ...over,
+});
+const genres = ["fantasy", "science-fiction", "horror", "thriller", "dystopian", "classics", "humor"];
+const shelf = ["Dune", "The Left Hand of Darkness", "Piranesi", "It", "A Wizard of Earthsea", "Frankenstein; or, The Modern Prometheus", "Hyperion"].map((title, i) => copy(title, [160, 5000, 90, 1200, 320, 40, 480][i], { genre: genres[i] }));
+
+/** The bookmark, the stack and the top shelf, full and nearly empty. */
+const readingPictures: ShareCardInput[] = [
+  { kind: "bookmark", data: bookmarkCardData(day({ pages: 42, percent: 15 }), [{ title: "Piranesi", coverUrl: null, hidden: false, day: day({ pages: 42, percent: 15 }), to: 76 }])! },
+  { kind: "bookmark", data: bookmarkCardData(day({ seconds: 4_800, listenedPages: 40, percent: 0.4 }), [{ title: "Frankenstein; or, The Modern Prometheus, Unabridged", coverUrl: null, hidden: false, day: day({ seconds: 4_800, percent: 0.4 }), to: 0.4 }])! },
+  // All of it in a private book: the amount alone.
+  { kind: "bookmark", data: bookmarkCardData(day({ pages: 1_240, percent: 80 }), [{ title: "Secret", coverUrl: null, hidden: true, day: day({ pages: 1_240, percent: 80 }), to: 80 }])! },
+  { kind: "stack", data: stackCardData(shelf)! },
+  { kind: "stack", data: stackCardData([copy("Dune", 612)])! },
+  { kind: "top_shelf", data: topShelfCardData(shelf, 1_204)! },
+  { kind: "top_shelf", data: topShelfCardData(shelf.slice(0, 3), 3)! },
+  { kind: "top_shelf", data: topShelfCardData(shelf.slice(0, 5), 9)! },
+];
+
+/** A year of books one after another, and one with a single day in it. */
+const yearsInColor: ShareCardInput[] = [
+  Array.from({ length: 24 }, (_, i) => {
+    const at = `2026-${String(1 + Math.floor(i / 2)).padStart(2, "0")}`;
+    return { startedOn: `${at}-${i % 2 ? "17" : "02"}`, finishedOn: `${at}-${i % 2 ? "28" : "15"}` };
+  }),
+  [{ startedOn: null, finishedOn: "2026-02-14" }],
+].map((spans) => ({
+  kind: "year_color" as const,
+  data: yearColorData({
+    year: 2026,
+    today: "2026-12-24",
+    books: spans.length,
+    copies: spans.map((span, i) => ({ title: `The Left Hand of Darkness, Volume ${i}`, palette: SPINE_CLOTHS[i % SPINE_CLOTHS.length], hidden: i === 5, days: new Map(), ...span })),
+  })!,
+}));
+
+const choice = (title: string, votes: number | null, ahead = false) => ({ title, coverUrl: null, votes, ahead });
+/** A vote on what to read next: two to four books, open and over. */
+const pickVotes: ShareCardInput[] = [
+  { kind: "pick_vote", data: { eyebrow: "Help me pick", title: "What should I read next?", books: [choice("Dune", null), choice("Piranesi", null)], address: "bookworms.live/pick/k7mq2xwp" } },
+  { kind: "pick_vote", data: { eyebrow: "The votes are in", title: "My next read, picked by friends", books: [choice("Dune", 4, true), choice("The Left Hand of Darkness", 1), choice("Frankenstein; or, The Modern Prometheus", 0), choice("It", 4, true)], address: "bookworms.live/pick/k7mq2xwp" } },
+];
+
 const cards: ShareCardInput[] = [
+  ...yearsInColor,
+  ...pickVotes,
   {
     kind: "finished",
     data: { title: "Piranesi", author: "Susanna Clarke", coverUrl: null, format: "physical", startedOn: "2026-12-02", finishedOn: "2026-12-16", rating: 7, pages: 272, seconds: null, bookOfYear: 4, isIssue: false },
@@ -33,6 +95,14 @@ const cards: ShareCardInput[] = [
       look: { emblem: { frame: "seal", ink: "forest", motif: "moon", initials: "NO" }, motto: "We read slowly, argue kindly and always bring snacks to share" },
     },
   },
+  { kind: "checkout_card", named: true, data: { name: "Sam Reader", username: "sam_reader", books: 55, entries: [{ title: "Hyperion", finishedOn: "2026-12-21", rating: 10 }, { title: "Ten Thousand Leagues Under the Très Longue Sea of Łódź", finishedOn: "2025-12-01", rating: 7 }, { title: "Emma", finishedOn: "2025-11-01", rating: null }] } },
+  { kind: "checkout_card", named: false, data: { name: "Sam Reader", username: "sam_reader", books: 1, entries: [{ title: "Hyperion", finishedOn: "2026-12-21", rating: 1 }] } },
+  { kind: "reading_match", named: true, data: { me: "Bartholomew Finch", friend: "Maya Okafor", percent: 83, books: 12, loved: { title: "We both gave five stars to", books: ["Hyperion", "Piranesi", "Emma", "Dune"].map((title) => ({ title, coverUrl: null })) }, argument: { title: "The Shining", coverUrl: null, mine: 10, theirs: 3 } } },
+  { kind: "reading_match", named: false, data: { me: "Sam", friend: "Maya", percent: 100, books: 3, loved: null, argument: null } },
+  { kind: "reading_match", named: false, data: { me: "Sam", friend: "Maya", percent: 0, books: 3, loved: null, argument: { title: "The Left Hand of Darkness and Other Very Long Titles of Books", coverUrl: null, mine: 1, theirs: 10 } } },
+  { kind: "reading_match", named: false, data: { me: "Sam", friend: "Maya", percent: 96, books: 5, loved: { title: "We both loved", books: [{ title: "Emma", coverUrl: null }] }, argument: null } },
+  { kind: "club_finish", data: { clubName: "The Night Owls", title: "Hyperion", author: "Dan Simmons", coverUrl: null, ratings: [10, 10, 9, 8, 4, 9], next: { title: "Dungeon Crawler Carl", status: "upcoming" } } },
+  { kind: "club_finish", data: { clubName: "A club with a very long name that goes on", title: "The Left Hand of Darkness and Other Very Long Titles of Books", author: null, coverUrl: null, ratings: [1, 1, ...Array(14).fill(9)], next: null } },
   { kind: "year", data: { year: 2026, books: 23, issues: 2, pages: 7181, seconds: 198_000, covers: [], topRated: { title: "Piranesi", rating: 9 }, busiestMonth: { month: 2, books: 4 } } },
   {
     kind: "month",
@@ -81,6 +151,7 @@ const cards: ShareCardInput[] = [
   },
   // A new reader who switched their name off: no portrait yet, nothing finished, no favorites.
   { kind: "library_card", data: { name: "A Reader With A Very Long Name Indeed", username: "long_name", since: 2027, headline: null, books: 0, favorites: [] }, named: false },
+  ...readingPictures,
 ];
 
 describe("renderShareCard", () => {
@@ -92,11 +163,26 @@ describe("renderShareCard", () => {
           const bytes = new Uint8Array(await res.arrayBuffer());
           expect([...bytes.slice(0, 4)], `${card.kind} ${shape} ${theme}`).toEqual(PNG);
           const view = new DataView(bytes.buffer);
+          // The bookmark is as long as what's on it, whatever shape is asked for.
+          if (card.kind === "bookmark") continue;
           expect([view.getUint32(16), view.getUint32(20)]).toEqual([QUOTE_CARD_SIZES[shape].width, QUOTE_CARD_SIZES[shape].height]);
         }
       }
     }
   }, 60_000);
+
+  it("cuts the bookmark out of its background", async () => {
+    const [bookmark] = readingPictures;
+    const { data, info } = await sharp(Buffer.from(await (await renderShareCard(bookmark, "square", "paper")).arrayBuffer())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const alpha = (x: number, y: number) => data[(y * info.width + x) * 4 + 3];
+    const [middle, bottom] = [Math.round(info.width / 2), info.height - 60];
+    // The corners and the notch are see-through; the strip isn't.
+    expect([alpha(2, 2), alpha(2, info.height - 3), alpha(middle, bottom)]).toEqual([0, 0, 0]);
+    expect(alpha(70, Math.round(info.height / 2))).toBe(255);
+    // A private book leaves only the amount, on a shorter ribbon.
+    const alone = await sharp(Buffer.from(await (await renderShareCard(readingPictures[2], "square", "paper")).arrayBuffer())).metadata();
+    expect(alone.height!).toBeLessThan(info.height - 300);
+  });
 
   it("never fetches a cover from outside the catalogs", async () => {
     const fetched = vi.spyOn(globalThis, "fetch");

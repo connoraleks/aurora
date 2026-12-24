@@ -113,6 +113,19 @@ final class BookPageTests: XCTestCase {
         XCTAssertNil(BookPageCopy.readingSpan(startedOn: "2026-12-14", finishedOn: "2026-12-13", eventDays: []))
     }
 
+    func testALogEntrySaysItsChapterAndTimeRead() throws {
+        XCTAssertEqual(BookPageCopy.logRest(chapter: "Chapter 12", minutes: 25), "Chapter 12 · 25 min")
+        XCTAssertEqual(BookPageCopy.logRest(chapter: nil, minutes: 65), "1 hr 5 min")
+        XCTAssertEqual(BookPageCopy.logRest(chapter: "Chapter 12", minutes: nil), "Chapter 12")
+        XCTAssertEqual(BookPageCopy.logRest(chapter: "", minutes: 0), nil)
+        XCTAssertNil(BookPageCopy.logRest(chapter: nil, minutes: nil))
+        // The row carries the time read; an entry saved without one still decodes.
+        let timed = #"{"id":1,"format":"ebook","percent":42,"page":161,"position_seconds":null,"chapter_label":"Chapter 12","note":null,"created_at":"2026-12-24T10:00:00Z","minutes":25}"#
+        let plain = #"{"id":2,"format":"ebook","percent":36,"page":139,"position_seconds":null,"chapter_label":null,"note":null,"created_at":"2026-12-23T10:00:00Z"}"#
+        XCTAssertEqual(try JSONDecoder().decode(ProgressEvent.self, from: Data(timed.utf8)).minutes, 25)
+        XCTAssertNil(try JSONDecoder().decode(ProgressEvent.self, from: Data(plain.utf8)).minutes)
+    }
+
     func testPagesDelta() {
         XCTAssertEqual(BookPageCopy.pagesDelta(page: 50, previousPage: 28), "+22 pages")
         XCTAssertEqual(BookPageCopy.pagesDelta(page: 12, previousPage: nil), "+12 pages")

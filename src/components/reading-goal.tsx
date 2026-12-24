@@ -10,6 +10,7 @@ import {
   describeGoalPace,
   goalCount,
   goalTargetText,
+  goalYearFirst,
   type GoalChoice,
   type GoalUnit,
   type UpcomingGoal,
@@ -67,31 +68,44 @@ const UNIT_HINT: Record<GoalUnit, string | null> = {
   hours: "Hours you read with the timer or listen to audiobooks.",
 };
 
-/** "[12] [books v] in 2027 [Set goal]": the year's goal in books, pages or hours. */
+/**
+ * "[12] [books v] in 2027 [Set goal]": the year's goal in books, pages or hours. With
+ * `upcoming` (December) the year is a menu too, so one form sets this year's goal and next's.
+ */
 export function GoalForm({
-  year,
-  current,
+  year: thisYear,
+  current: own,
+  upcoming = null,
   onDone,
 }: {
   year: number;
   current: GoalChoice | null;
+  upcoming?: UpcomingGoal | null;
   onDone?: () => void;
 }) {
-  const [state, action, pending] = useActionState<GoalState, FormData>(async (prev, form) => {
-    const next = await setGoalAction(prev, form);
-    if (next.ok) onDone?.();
-    return next;
-  }, {});
+  const [year, setYear] = useState(goalYearFirst(thisYear, own, upcoming));
+  const goalOf = (y: number) => (y === upcoming?.year ? upcoming.goal : own);
+  const current = goalOf(year);
   const [unit, setUnit] = useState<GoalUnit>(current?.unit ?? "books");
   const [target, setTarget] = useState(String(current?.target ?? GOAL_LIMITS.books.suggest));
-  // Until the number is typed in, switching the unit suggests a number that suits it.
+  // Until the number is typed in, switching the unit suggests a number that suits it, and
+  // switching the year shows that year's goal.
   const [typed, setTyped] = useState(false);
+  const [state, action, pending] = useActionState<GoalState, FormData>(async (prev, form) => {
+    const next = await setGoalAction(prev, form);
+    if (next.ok) {
+      setTyped(false);
+      onDone?.();
+    }
+    return next;
+  }, {});
   const hint = UNIT_HINT[unit];
   return (
-    <form action={action} className="flex flex-col gap-2">
+    // React resets a form once its action is done, which put the menus back to their first choice.
+    <form action={action} onReset={(e) => e.preventDefault()} className="flex flex-col gap-2">
       <input type="hidden" name="year" value={year} />
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2 text-sm whitespace-nowrap text-ink-muted">
+        <div className="flex flex-wrap items-center gap-2 text-sm whitespace-nowrap text-ink-muted">
           <Input
             name="target"
             type="number"
@@ -123,12 +137,35 @@ export function GoalForm({
               </option>
             ))}
           </select>
-          in {year}
+          {upcoming ? (
+            <div className="flex items-center gap-2">
+              in
+              <select
+                value={year}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  setYear(next);
+                  if (typed) return;
+                  const goal = goalOf(next);
+                  setUnit(goal?.unit ?? "books");
+                  setTarget(String(goal?.target ?? GOAL_LIMITS.books.suggest));
+                }}
+                aria-label="Year"
+                className={selectClass}
+              >
+                <option value={thisYear}>{thisYear}</option>
+                <option value={upcoming.year}>{upcoming.year}</option>
+              </select>
+            </div>
+          ) : (
+            <>in {year}</>
+          )}
         </div>
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Saving…" : current ? "Update" : "Set goal"}
         </Button>
       </div>
+      {year === upcoming?.year && <p className="text-sm text-ink-muted">Starts January 1.</p>}
       {hint && <p className="text-sm text-ink-faint">{hint}</p>}
       {state.error && <p className="text-sm text-danger">{state.error}</p>}
     </form>
@@ -163,7 +200,15 @@ export function ReadingGoal({
     return (
       <div className="flex flex-col gap-3">
         {ahead && <p className="text-sm text-ink-muted">Your {editing} goal starts January 1.</p>}
-        <GoalForm key={editing} year={editing} current={ahead ? next : own} onDone={() => setEditing(null)} />
+        <GoalForm
+          key={editing}
+          year={editing}
+          current={ahead ? next : own}
+          // Changing this year's goal can switch to next year's in December. A link that names its year opens that
+          // year alone: with no goal this year, the switch would start on next year's.
+          upcoming={ahead || !pace ? null : upcoming}
+          onDone={() => setEditing(null)}
+        />
         <button type="button" onClick={() => setEditing(null)} className={quietLink}>
           Cancel
         </button>
@@ -181,6 +226,11 @@ export function ReadingGoal({
         <button type="button" onClick={() => setEditing(upcoming.year)} className={quietLink}>
           Change goal
         </button>
+        {!compact && (
+          <button type="button" onClick={() => setEditing(year)} className={quietLink}>
+            Set one for the rest of {year}
+          </button>
+        )}
       </div>
     );
   }

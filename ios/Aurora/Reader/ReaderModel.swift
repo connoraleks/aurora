@@ -196,7 +196,9 @@ final class ReaderModel {
             }
         }
         let percent = max(book.lastSyncedPercent ?? 0, book.percent)
-        if percent > 0 {
+        // At the end without ever being opened here: the file of a book already read (on paper,
+        // say) starts at the beginning, not on its last page.
+        if percent > 0, percent < 100 {
             await session.prepare()
             if let progress = session.progress { return progress.position(atPercent: percent) }
         }
@@ -434,7 +436,7 @@ final class ReaderModel {
             let pages = max(1, Int((Double(bookPageCount) * readPercent / 100).rounded()))
             label = "Only from the \(pages) page\(pages == 1 ? "" : "s") you've read"
         } else {
-            label = "Only from the \(Int(readPercent.rounded(.down)))% you've read"
+            label = "Only from the \(Percent.whole(readPercent))% you've read"
         }
         let earlier = library.book(id: bookId).map { library.earlierInSeries(than: $0) } ?? []
         return StorySource(
@@ -512,7 +514,7 @@ final class ReaderModel {
         }
         // The place may have moved back: recaps must stop at the new place too.
         prepareRecaps()
-        let place = chapter ?? "\(Int(percent.rounded(.down)))%"
+        let place = chapter ?? Percent.text(percent)
         Task {
             do {
                 try await syncer?.setPlace()
@@ -842,7 +844,7 @@ final class ReaderModel {
         if let count = bookPageCount, count > 0 {
             return SearchPlace(label: "Page \(min(count, Int(percent / 100 * Double(count)) + 1))", percent: percent)
         }
-        return SearchPlace(label: "\(Int(percent.rounded(.down)))%", percent: percent)
+        return SearchPlace(label: Percent.text(percent), percent: percent)
     }
 
     /// Goes to a search result (a jump, so "Back to page…" returns) and selects the words.

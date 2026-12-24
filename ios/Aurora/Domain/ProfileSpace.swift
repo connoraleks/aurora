@@ -280,6 +280,13 @@ struct SpaceBook: Codable, Hashable, Identifiable {
         authors = (try? c.decodeIfPresent([String].self, forKey: .authors)) ?? []
         coverUrl = try? c.decodeIfPresent(String.self, forKey: .coverUrl)
     }
+
+    /// Your own copy of a book, with the cover it shows everywhere else (ShelfEntry.coverUrl:
+    /// the cover you chose, else the book's). Build your own books this way, never from the
+    /// shared book alone, whose cover is the standard one.
+    init(_ entry: ShelfEntry) {
+        self.init(id: entry.book.id, title: entry.book.title, authors: entry.book.authors, coverUrl: entry.coverUrl)
+    }
 }
 
 /// What profile_space() returns for someone's page.

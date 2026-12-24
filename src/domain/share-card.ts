@@ -1,7 +1,9 @@
 /**
  * Reading moments as pictures to share: a finished book, a reading streak, a club's pick, a
  * year in books, a month in books (the monthly wrap, src/domain/month-wrap.ts), a reader
- * portrait and a library card. Square for feeds or tall for stories, Night or Paper, the same sizes and looks
+ * portrait and a library card; and three drawn as things, a bookmark, a stack and a top shelf
+ * (src/domain/reading-pictures.ts); and a vote on what to read
+ * next (src/domain/pick-vote.ts). Square for feeds or tall for stories, Night or Paper, the same sizes and looks
  * as the quote card (src/domain/quote-card.ts). The website draws them (src/lib/share-card.tsx,
  * POST /api/v1/share-card) from the reader's own data, so the numbers on a picture are the
  * ones the app shows; this module holds the wording, so the web and iPhone ask for the same
@@ -10,14 +12,15 @@
  * Each picture carries bookworms.live and the book or club it is about, never the reader's
  * name: whoever posts it is already the one sharing. The one exception is the library card,
  * which is a picture of the reader's own page: it carries their name and the address of
- * their page unless they switch the name off.
+ * their page unless they switch the name off. A reading match (src/domain/reading-match.ts)
+ * is two friends' picture: it has their first names only when the sharer switches them on.
  */
 
 import type { ClubLook } from "./club-look";
 import { hasPortrait, portraitFacts, portraitHeadline, type ReaderPortrait } from "./reader-portrait";
 import { addDays, daysBetween, formatCount, formatHours, type DayActivity, type Streaks } from "./stats";
 
-export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "year", "month", "portrait", "library_card"] as const;
+export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "club_finish", "year", "month", "portrait", "library_card", "checkout_card", "bookmark", "stack", "top_shelf", "year_color", "reading_match", "pick_vote"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
 
 /** Days of the streak picture's strip: four weeks. */
@@ -352,6 +355,10 @@ export function libraryCardLinkPath(username: string, named: boolean): string {
   return named ? `/people/${username}` : "/";
 }
 
+/** Sharing your page's plain link, under the library card: the line and its button. */
+export const PROFILE_LINK_PROMPT = "Or send only the link to your page.";
+export const PROFILE_LINK_LABEL = "Share my profile";
+
 /** Under the picture, where it's made. */
 export function libraryCardNote(named: boolean): string {
   return named
@@ -374,7 +381,7 @@ function slug(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "2026-in-books.png", "november-2026-in-books.png", "reader-portrait.png", "library-card.png" */
+/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "the-night-owls-ratings.png", "2026-in-books.png", "november-2026-in-books.png", "reader-portrait.png", "library-card.png", "checkout-card.png", "bookmark.png", "book-stack.png", "top-shelf.png", "help-me-pick.png" */
 export function shareCardFileName(kind: ShareCardKind, name: string | number = ""): string {
   switch (kind) {
     case "finished":
@@ -383,6 +390,8 @@ export function shareCardFileName(kind: ShareCardKind, name: string | number = "
       return "reading-streak.png";
     case "club_pick":
       return `${slug(String(name)) || "club"}-pick.png`;
+    case "club_finish":
+      return `${slug(String(name)) || "club"}-ratings.png`;
     case "year":
       return `${name || "year"}-in-books.png`;
     case "month":
@@ -392,6 +401,20 @@ export function shareCardFileName(kind: ShareCardKind, name: string | number = "
       return "reader-portrait.png";
     case "library_card":
       return "library-card.png";
+    case "checkout_card":
+      return "checkout-card.png";
+    case "bookmark":
+      return "bookmark.png";
+    case "stack":
+      return "book-stack.png";
+    case "top_shelf":
+      return "top-shelf.png";
+    case "year_color":
+      return `${name || "year"}-in-color.png`;
+    case "reading_match":
+      return "reading-match.png";
+    case "pick_vote":
+      return "help-me-pick.png";
   }
 }
 
@@ -403,8 +426,16 @@ export const SHARE_CARD_EMPTY: Record<ShareCardKind, string> = {
   finished: "Finish the book to share it as a picture.",
   streak: "Read today to start a streak you can share.",
   club_pick: "That book isn't on the club's list anymore.",
+  club_finish: "Two of you need to rate it first. Rate it on the book's page.",
   year: "Nothing finished that year yet.",
   month: "Nothing was logged or finished that month.",
   portrait: "Finish three books to get your reader portrait.",
   library_card: "Your library card couldn't be made. Try again.",
+  checkout_card: "Finish a book, with its date, to get your first stamp.",
+  bookmark: "Log some reading today to get your bookmark.",
+  stack: "Finish a book to start your stack.",
+  top_shelf: "Rate three finished books to fill your top shelf.",
+  year_color: "Nothing was logged or finished that year.",
+  reading_match: "You need three books you've both rated. Rate a few your friend has read.",
+  pick_vote: "Start a vote first, then share it as a picture.",
 };

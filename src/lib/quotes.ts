@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { collapseQuoteSaves } from "@/domain/friend-feed";
 import type { BookQuote, BookQuotes, ReaderQuote, ReaderQuotes } from "@/domain/quotes";
+import { FRIEND_QUOTE_COLUMNS } from "@/lib/reads";
 import { createClient } from "@/lib/supabase/server";
 
 type Numeric = number | string | null;
@@ -65,7 +66,7 @@ export async function getQuoteFeed(friendIds: string[], limit = 20): Promise<Quo
   const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
   const { data } = await supabase
     .from("quotes")
-    .select("id, created_at, user:profiles!quotes_user_id_fkey(id, username, display_name, avatar_url), book:books(id, title, authors, cover_url)")
+    .select(FRIEND_QUOTE_COLUMNS)
     .in("user_id", friendIds)
     .eq("visibility", "shelf")
     .gte("created_at", since)

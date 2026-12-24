@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { ActivityHeatmap, MonthBars, StatTile, WeekBars, describeAmount, streakText } from "@/components/stats";
-import { ReadingGoal } from "@/components/reading-goal";
+import { ActivityHeatmap, MonthBars, StatTile, WeekBars, streakText } from "@/components/stats";
 import { DailyRings } from "@/components/daily-rings";
-import { DailyGoalForm } from "@/components/daily-goal-form";
 import { SharePictureButton } from "@/components/share-picture";
 import { MonthWrapPicker } from "@/components/month-wrap-picker";
 import { StreakFixer } from "@/components/streak-fixer";
 import { showsStreakFix } from "@/domain/streak-fix";
+import { READING_PICTURES, readingPicturesFor } from "@/domain/reading-pictures";
 import { shareCardFileName } from "@/domain/share-card";
-import { formatCount, formatHours } from "@/domain/stats";
+import { describeAmount, formatCount, formatHours } from "@/domain/stats";
+import { YEAR_COLOR, yearColorTitle, yearColorYears } from "@/domain/year-color";
 import { loadMonthWraps } from "@/lib/share-cards";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -32,27 +33,22 @@ export default async function StatsPage() {
     loadMonthWraps(supabase, viewer.id, timeZone).catch(() => []),
   ]);
   const { year, streaks } = stats;
-  // In December with no goal this year, the card is about next year's.
-  const goalYear = !stats.yearGoal && stats.upcomingGoal ? stats.upcomingGoal.year : year.year;
 
   if (!stats.hasActivity && stats.allTime.booksFinished === 0) {
     return (
       <>
         <PageHeader back={{ href: "/home", label: "Home" }} title="Your reading" />
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>{goalYear} reading goal</CardTitle>
-          </CardHeader>
-          <CardBody>
-            <ReadingGoal year={year.year} pace={stats.yearGoal} upcoming={stats.upcomingGoal} />
-          </CardBody>
-        </Card>
         <EmptyState
           title="No reading logged yet"
           action={
-            <ButtonLink href="/shelf" size="sm">
-              Go to your library
-            </ButtonLink>
+            <div className="flex flex-wrap justify-center gap-2">
+              <ButtonLink href="/shelf" size="sm">
+                Go to your library
+              </ButtonLink>
+              <ButtonLink href="/goals" size="sm" variant="secondary">
+                Set a goal
+              </ButtonLink>
+            </div>
           }
         >
           Every time you log a page, percent or audiobook time, it shows up here as streaks, a year heatmap and totals.
@@ -67,6 +63,9 @@ export default async function StatsPage() {
     ...(year.booksFinished > 0 ? [year.year] : []),
   ];
 
+  const colorYears = yearColorYears(stats);
+  const pictures = readingPicturesFor({ today: stats.lastSevenDays.at(-1), finished: stats.allTime.booksFinished });
+
   const formats = Object.entries(year.finishedByFormat).filter(([, n]) => n > 0) as [
     keyof typeof FORMAT_LABELS,
     number,
@@ -80,10 +79,12 @@ export default async function StatsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Daily rings</CardTitle>
+            <Link href="/goals" className="tap-target text-sm text-ink-muted hover:text-ink">
+              Goals →
+            </Link>
           </CardHeader>
-          <CardBody className="flex flex-col gap-4">
+          <CardBody>
             <DailyRings rings={stats.rings} />
-            <DailyGoalForm current={stats.dailyGoal} weekDays={stats.weekDaysGoal} unit={stats.dailyGoalUnit} minutes={stats.dailyGoalMinutes} />
           </CardBody>
         </Card>
 
@@ -124,13 +125,28 @@ export default async function StatsPage() {
           </Card>
         )}
 
-        {shareYears.length + wraps.length + (streaks.current > 0 ? 1 : 0) > 0 && (
+        {shareYears.length + colorYears.length + wraps.length + pictures.length + (streaks.current > 0 ? 1 : 0) > 0 && (
           <Card>
             <CardHeader>
               <CardTitle>Share as a picture</CardTitle>
               <span className="text-sm text-ink-muted">For your story or a group chat. It doesn&apos;t name you.</span>
             </CardHeader>
-            <CardBody className="flex flex-col gap-3">
+            <CardBody className="flex flex-wrap gap-3">
+              {pictures.map((kind) => (
+                <SharePictureButton
+                  key={kind}
+                  label={READING_PICTURES[kind].label}
+                  note={READING_PICTURES[kind].note}
+                  request={{
+                    endpoint: "/api/v1/share-card",
+                    payload: { kind, tz: timeZone },
+                    linkPath: "/",
+                    fileName: shareCardFileName(kind),
+                    alt: READING_PICTURES[kind].alt,
+                    cutOut: kind === "bookmark",
+                  }}
+                />
+              ))}
               {streaks.current > 0 && (
                 <SharePictureButton
                   label={`My ${streaks.current}-day streak`}
@@ -156,19 +172,24 @@ export default async function StatsPage() {
                   }}
                 />
               ))}
+              {colorYears.map((y) => (
+                <SharePictureButton
+                  key={`color-${y}`}
+                  label={yearColorTitle(y)}
+                  note={YEAR_COLOR.note}
+                  request={{
+                    endpoint: "/api/v1/share-card",
+                    payload: { kind: "year_color", year: y, tz: timeZone },
+                    linkPath: "/",
+                    fileName: shareCardFileName("year_color", y),
+                    alt: YEAR_COLOR.alt,
+                  }}
+                />
+              ))}
               {wraps.length > 0 && <MonthWrapPicker months={wraps} today={stats.today} timeZone={timeZone} />}
             </CardBody>
           </Card>
         )}
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{goalYear} reading goal</CardTitle>
-          </CardHeader>
-          <CardBody>
-            <ReadingGoal year={year.year} pace={stats.yearGoal} upcoming={stats.upcomingGoal} />
-          </CardBody>
-        </Card>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Card>
@@ -177,7 +198,7 @@ export default async function StatsPage() {
               <span className="text-sm text-ink-muted">{describeAmount(stats.thisWeek)}</span>
             </CardHeader>
             <CardBody>
-              <WeekBars days={stats.lastSevenDays} today={stats.today} />
+              <WeekBars days={stats.lastSevenDays} today={stats.today} dayHref={(date) => `/stats/history?day=${date}`} />
             </CardBody>
           </Card>
 
@@ -199,7 +220,9 @@ export default async function StatsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Reading days</CardTitle>
-            <span className="text-sm text-ink-muted">Past year</span>
+            <Link href="/stats/history" className="tap-target text-sm text-ink-muted hover:text-ink">
+              History →
+            </Link>
           </CardHeader>
           <CardBody>
             <ActivityHeatmap weeks={stats.heatmap} />

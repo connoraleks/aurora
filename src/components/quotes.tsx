@@ -24,8 +24,10 @@ import { menuItem } from "@/components/ui/menu";
 import { chapterAt, type Chapter } from "@/domain/chapters";
 import { displayText } from "@/domain/moderation";
 import { quoteCardFileName, quoteCardProblem } from "@/domain/quote-card";
+import { POST_OFFLINE } from "@/domain/discussion";
 import { NOTE_MAX, QUOTE_MAX, cleanQuote, placeText, quoteShareText, type Quote, type QuoteClub } from "@/domain/quotes";
 import { cn } from "@/lib/cn";
+import { reachPercent } from "@/domain/progress";
 
 /** What the form needs to know about the book to place a quote in it. */
 export interface QuoteBook {
@@ -103,7 +105,7 @@ export function QuoteForm({ book, quote, onDone }: { book: QuoteBook; quote?: Ed
     // Already inside that chapter: keep the exact place. Otherwise go to the chapter's end,
     // so nobody still reading the chapter is shown the quote early.
     if (percent !== "" && n >= picked.startPercent && n <= picked.endPercent) return;
-    const end = Math.min(100, Math.ceil(picked.endPercent));
+    const end = reachPercent(picked.endPercent);
     setPercent(String(end));
     setPage(pageOf(end));
     setTypedPage(false);
@@ -275,7 +277,10 @@ function ShareCardPanel({ body, source, onDone }: { body: string; source: QuoteS
  * members who haven't read that far aren't shown it.
  */
 function PostToClubPanel({ quote, clubs, onDone }: { quote: Pick<Quote, "id" | "percent" | "place_label">; clubs: QuoteClub[]; onDone: () => void }) {
-  const [state, action, pending] = useActionState<PostQuoteState, FormData>(postQuoteToClubAction, {});
+  const [state, action, pending] = useActionState<PostQuoteState, FormData>(
+    (prev, data) => postQuoteToClubAction(prev, data).catch(() => ({ error: POST_OFFLINE })),
+    {},
+  );
   const posted = state.posted && clubs.find((c) => c.clubBookId === state.posted?.clubBookId);
   const place = placeText(quote.percent, quote.place_label);
   return (

@@ -3,14 +3,20 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { markAchievementsSeenAction } from "@/app/(app)/achievement-actions";
-import { ACHIEVEMENTS, toUnlocks, tone, unlockTitle, type Unlock } from "@/domain/achievements";
+import { ACHIEVEMENTS, newUnlocks, toUnlocks, tone, unlockTitle, type Unlock } from "@/domain/achievements";
+import { countRose } from "@/domain/freshness";
+import { soon } from "@/domain/soon";
 import { browserClient } from "@/lib/supabase/lazy-client";
 import { AchievementStamp } from "./achievement-stamp";
+import { useFinishMomentPlaying } from "./finish-moment";
+import { useBadges } from "./notification-badges";
 import { Button } from "./ui/button";
 import { useDialogFocus } from "./ui/use-dialog-focus";
 
-// Checking runs a few queries, so not more than this often while moving between pages.
+// Moving between pages saves nothing, so it checks no more than this often.
 const MIN_GAP_MS = 20_000;
+// After a save: long enough for a few quick taps to be one check, too short to notice.
+const AFTER_SAVE_MS = 250;
 
 /**
  * Award anything newly reached and return what the reader hasn't seen yet. Asks the database
@@ -30,45 +36,66 @@ async function syncAchievements(): Promise<Unlock[]> {
 }
 
 /**
- * Awards achievements as the reader moves around the app and stamps each new one on screen.
+ * Awards achievements and stamps each new one on screen, moments after what earned it. Everything
+ * you save on the website is a server action that draws the page again, layout included, so a new
+ * `drawnAt` means "something may have been saved": one check covers cheers, logs, reviews, votes and
+ * whatever comes next, with nothing to add at each button. Other people earn you achievements too
+ * (a cheer, a reply), so it also checks when a notification arrives, when the browser tab comes
+ * back, and now and then while moving around.
+ *
  * Everything earned before achievements existed arrives at once on the first check and is
- * shown as one summary instead of a stamp each.
+ * shown as one summary instead of a stamp each. The iPhone app's AchievementCenter mirrors this.
  */
-export function AchievementUnlocks() {
+export function AchievementUnlocks({ drawnAt }: { drawnAt: string }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { unread } = useBadges();
+  const finishPlaying = useFinishMomentPlaying();
   const last = useRef(0);
+  const lastUnread = useRef(unread);
   const [queue, setQueue] = useState<Unlock[]>([]);
   const [summary, setSummary] = useState<Unlock[] | null>(null);
+  const [check] = useState(() => {
+    const announced = new Set<string>();
+    return soon(async () => {
+      const found = newUnlocks(await syncAchievements(), announced);
+      if (found.length === 0) return;
+      const backfill = found.filter((u) => u.backfilled);
+      if (backfill.length > 0) setSummary(backfill);
+      setQueue((waiting) => [...waiting, ...found.filter((u) => !u.backfilled)]);
+      // Your trophy case and Home's "Almost there" behind the card show it too.
+      router.refresh();
+    }, AFTER_SAVE_MS);
+  });
 
   useEffect(() => {
-    if (queue.length > 0 || summary) return;
-    if (Date.now() - last.current < MIN_GAP_MS) return;
     last.current = Date.now();
-    let cancelled = false;
-    syncAchievements()
-      .then((unseen) => {
-        if (cancelled || unseen.length === 0) return;
-        const fresh = unseen.filter((u) => !u.backfilled);
-        const backfill = unseen.filter((u) => u.backfilled);
-        if (backfill.length > 0) setSummary(backfill);
-        setQueue(fresh);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
+    check();
+  }, [drawnAt, check]);
+
+  useEffect(() => {
+    const checkNowAndThen = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last.current < MIN_GAP_MS) return;
+      last.current = Date.now();
+      check();
     };
-    // Re-check on navigation (pathname), e.g. after logging progress and going back Home.
-  }, [pathname, queue.length, summary]);
+    checkNowAndThen();
+    document.addEventListener("visibilitychange", checkNowAndThen);
+    return () => document.removeEventListener("visibilitychange", checkNowAndThen);
+  }, [pathname, check]);
 
-  const finish = () => {
-    void markAchievementsSeenAction().then(() => router.refresh());
-  };
+  useEffect(() => {
+    if (countRose(lastUnread.current, unread)) check();
+    lastUnread.current = unread;
+  }, [unread, check]);
 
+  const finish = () => void markAchievementsSeenAction();
+
+  const showing = !finishPlaying;
   const current = summary ? null : queue[0];
   const dialog = useRef<HTMLDivElement>(null);
-  useDialogFocus(dialog, Boolean(summary || current));
-  if (!summary && !current) return null;
+  useDialogFocus(dialog, showing && Boolean(summary || current));
+  if (!showing || (!summary && !current)) return null;
 
   const dismiss = () => {
     if (summary) {

@@ -19,7 +19,7 @@ struct KeepsakeSheet: View {
             }
             .background(Theme.bg.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
         }
         .sheetClose("Done")
     }

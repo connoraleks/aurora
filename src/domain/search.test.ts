@@ -108,7 +108,7 @@ describe("matchPlaces", () => {
   it("finds a page of the app by its name or by a word it answers to", () => {
     expect(titles("import")).toEqual(["Import from Goodreads and more"]);
     expect(titles("goodr")).toEqual(["Import from Goodreads and more"]);
-    expect(titles("goal")).toEqual(["Reading goal", "Club goal"]);
+    expect(titles("goal")).toEqual(["Goals", "Club goal"]);
     expect(titles("sett")).toEqual(["Settings"]);
     expect(titles("streak")).toEqual(["Reading stats"]);
     expect(titles("theme")).toEqual(["Theme and colors"]);

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { FinishMomentPlayer } from "@/components/finish-moment";
+import { PublicPageSwitch } from "@/components/public-page-switch";
 import { FINISH_MOMENTS, FINISH_MOMENT_HINTS, FINISH_MOMENT_LABELS, FINISH_MOMENT_SCOPE, stampDate, type FinishMoment } from "@/domain/finish-moment";
 import {
   FORMATS,
@@ -233,7 +234,7 @@ export function ReadingSettings({ initial, filterProfanity }: { initial: UserSet
   );
 }
 
-export function PrivacySettings({ initial }: { initial: UserSettings }) {
+export function PrivacySettings({ initial, publicPage }: { initial: UserSettings; /** Whether anyone can open your page. Null until that setting exists on the server. */ publicPage: boolean | null }) {
   const { values, update, indicator } = useAutoSave(initial);
   const hint =
     values.shelf_visibility === "everyone"
@@ -254,6 +255,7 @@ export function PrivacySettings({ initial }: { initial: UserSettings }) {
         onChange={(shelf_visibility) => update({ shelf_visibility })}
         hint={hint}
       />
+      {publicPage != null && <PublicPageSwitch initial={publicPage} shelfVisibility={values.shelf_visibility} />}
       <Choice
         label="Who can send me friend requests and club invites"
         value={values.friend_requests_from}
@@ -273,7 +275,7 @@ export function PrivacySettings({ initial }: { initial: UserSettings }) {
         checked={values.weekly_picks}
         onChange={(weekly_picks) => update({ weekly_picks })}
       />
-      <p className="text-sm text-ink-muted">Your name, username, photo and bio are visible to people signed in to Book Worms.</p>
+      <p className="text-sm text-ink-muted">Your name, username, photo and bio are visible to people signed in to Book Worms. If you let anyone open your page, people without an account see your name, username and photo too.</p>
       {indicator}
     </div>
   );

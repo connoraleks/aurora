@@ -6,12 +6,16 @@ extension AuroraAPI {
     /// message when there's nothing to draw (no streak yet, an empty year).
     func shareCard(_ request: ShareCard.Request, shape: QuoteCard.Shape, look: QuoteCard.Look) async throws -> Data {
         var body: [String: Any] = request.payload
-        if case .year(let year) = request.moment { body["year"] = year }
+        // The website wants the year as a number and the name switch as true or false.
+        switch request.moment {
+        case .year(let year), .yearColor(let year): body["year"] = year
+        case .libraryCard(_, let named), .checkoutCard(_, let named), .readingMatch(_, let named): body["named"] = named
+        default: break
+        }
         if case .month(_, _, let show, let covers) = request.moment {
             body["show"] = show.map(\.rawValue)
             body["covers"] = covers
         }
-        if case .libraryCard(_, let named) = request.moment { body["named"] = named }
         body["shape"] = shape.rawValue
         body["theme"] = look.rawValue
         let token = try await client.auth.session.accessToken
@@ -44,5 +48,17 @@ extension AuroraAPI {
         struct Reply: Decodable { let months: [MonthWrap.Month] }
         let data = try await webRequest("api/v1/month-wrap", query: [URLQueryItem(name: "tz", value: TimeZone.current.identifier)])
         return try JSONDecoder().decode(Reply.self, from: data).months
+    }
+}
+
+extension AuroraAPI {
+    /// Whether the website can make library cards for Apple Wallet: it needs Apple's certificate.
+    func walletCardOffered() async -> Bool {
+        (try? await webRequest("api/v1/wallet-card", method: "HEAD")) != nil
+    }
+
+    /// The reader's own library card, made and signed now for Apple Wallet (a .pkpass).
+    func walletCard() async throws -> Data {
+        try await webRequest("api/v1/wallet-card", query: [URLQueryItem(name: "tz", value: TimeZone.current.identifier)])
     }
 }

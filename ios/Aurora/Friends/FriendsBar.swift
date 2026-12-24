@@ -100,6 +100,7 @@ private struct FriendChip: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
+        .friendMenu(person, bookId: status.book?.id)
     }
 
     private var label: String {
@@ -119,27 +120,16 @@ struct FriendStatusRowView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // No-break spaces keep "· 2h" on the line with the last word of the title.
-        let line = status.line()?.replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}")
-        let reading = status.reading != nil
-        let ax = typeSize.isAccessibilitySize
         HStack(spacing: 12) {
             NavigationLink(value: PersonRoute(username: person.username)) {
-                HStack(spacing: 12) {
-                    PresenceAvatar(person: person, reading: reading, size: reading ? 32 : 38)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(person.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(ax ? 3 : 1)
-                        Text(line ?? "@\(person.username)")
-                            .font(.caption)
-                            .foregroundStyle(reading ? Theme.success : line != nil ? Theme.inkMuted : Theme.inkFaint)
-                            .lineLimit(ax ? 4 : 2)
-                            .multilineTextAlignment(.leading)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
+                who.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // A row has no edge of its own, and iOS moves the lifted copy over the row above when
+            // the menu needs the room: on a card, neither shows through the other.
+            .friendMenu(person, bookId: status.book?.id) {
+                who.padding(14).frame(width: 300).background(Theme.surfaceRaised)
+            }
             if let book = status.book {
                 NavigationLink(value: BookRoute(bookId: book.id)) {
                     BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 30)
@@ -150,6 +140,26 @@ struct FriendStatusRowView: View {
             }
         }
         .padding(.vertical, 8)
+    }
+
+    /// Their photo, name and what they're on: the row, and the card it lifts into when held.
+    private var who: some View {
+        // No-break spaces keep "· 2h" on the line with the last word of the title.
+        let line = status.line()?.replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}")
+        let reading = status.reading != nil
+        let ax = typeSize.isAccessibilitySize
+        return HStack(spacing: 12) {
+            PresenceAvatar(person: person, reading: reading, size: reading ? 32 : 38)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(person.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(ax ? 3 : 1)
+                Text(line ?? "@\(person.username)")
+                    .font(.caption)
+                    .foregroundStyle(reading ? Theme.success : line != nil ? Theme.inkMuted : Theme.inkFaint)
+                    .lineLimit(ax ? 4 : 2)
+                    .multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 0)
+        }
     }
 }
 
@@ -169,7 +179,7 @@ struct FriendsListSheet: View {
     @State private var myUsername: String?
     @FocusState private var searchFocused: Bool
 
-    private var overview: FriendsOverview { data.overview }
+    private var overview: FriendsOverview { data.shownOverview }
     private var statuses: [UUID: FriendStatus] { FriendStatus.statuses(reading: data.readingNow, activity: data.activity, lastActive: data.lastActive) }
     private var typed: String { query.trimmingCharacters(in: .whitespaces) }
     private var isSearching: Bool { typed.count >= 2 }
@@ -196,9 +206,11 @@ struct FriendsListSheet: View {
             .ambientBackground()
             .navigationTitle("Friends")
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
             .socialDestinations(api: api)
         }
+        // A sheet of its own: the book menus on these rows need their host here too.
+        .bookActions(api: api)
         .sheetClose("Done")
         .followsAppTheme()
         .usageScreen("People")
@@ -264,12 +276,12 @@ struct FriendsListSheet: View {
     /// What a found person's row offers: accept their request, nothing while yours waits, or Add.
     @ViewBuilder private func searchAction(_ person: Person) -> some View {
         if let request = overview.incoming.first(where: { $0.person.id == person.id }) {
-            Button("Accept") { act { try await api.acceptFriend(friendshipId: request.friendshipId) } }
+            Button("Accept") { act(showing: .accept(request.friendshipId)) { try await api.acceptFriend(friendshipId: request.friendshipId) } }
                 .buttonStyle(.smallPill(selected: true))
-        } else if overview.outgoing.contains(where: { $0.person.id == person.id }) {
+        } else if overview.outgoing.contains(where: { $0.person.id == person.id }) || data.taps.isRequesting(person.id) {
             Text("Requested").font(.caption).foregroundStyle(Theme.inkFaint)
         } else {
-            Button("Add") { act { try await api.addFriend(person.id) } }
+            Button("Add") { act(showing: .request(person.id)) { try await api.addFriend(person.id) } }
                 .buttonStyle(.smallPill)
         }
     }
@@ -301,8 +313,12 @@ struct FriendsListSheet: View {
         BookPageCard(title: "Suggested") {
             rows(data.suggestions) { suggestion in
                 PersonRowView(person: suggestion.person, note: suggestion.label) {
-                    Button(suggestion.action) { act { try await api.addFriend(suggestion.person.id) } }
-                        .buttonStyle(.smallPill)
+                    if data.taps.isRequesting(suggestion.person.id) {
+                        Text("Requested").font(.caption).foregroundStyle(Theme.inkFaint)
+                    } else {
+                        Button(suggestion.action) { act(showing: .request(suggestion.person.id)) { try await api.addFriend(suggestion.person.id) } }
+                            .buttonStyle(.smallPill)
+                    }
                 }
             }
         }
@@ -330,7 +346,7 @@ struct FriendsListSheet: View {
         } content: {
             rows(overview.outgoing) { link in
                 PersonRowView(person: link.person) {
-                    Button("Cancel") { act { try await api.removeFriendship(link.friendshipId) } }
+                    Button("Cancel") { act(showing: .remove(link.friendshipId)) { try await api.removeFriendship(link.friendshipId) } }
                         .buttonStyle(.smallPill)
                 }
             }
@@ -393,10 +409,15 @@ struct FriendsListSheet: View {
         searching = false
     }
 
-    private func act(_ work: @escaping () async throws -> Void) {
+    /// Runs a friend action. With `tap`, the lists show it at once: a failure takes it straight
+    /// back, and a success keeps it until the fresh lists are in.
+    private func act(showing tap: FriendTaps.Tap? = nil, _ work: @escaping () async throws -> Void) {
+        let key = tap.map { tap in Motion.run { data.taps.begin(tap) } }
         Task {
-            await perform($error, work)
+            let ok = await performed($error, work)
+            if !ok, let key { Motion.run { data.taps.end(key) } }
             await reload()
+            if ok, let key { Motion.run { data.taps.end(key) } }
         }
     }
 }

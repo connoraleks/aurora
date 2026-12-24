@@ -41,6 +41,8 @@ struct BookDetailView: View {
     @State private var sheet: Sheet?
     @State private var openBook: LocalBook?
     @State private var confirmRemove = false
+    /// Adding your own file for this book, and the menu of the ones already here.
+    @State private var ownFile = OwnFileModel()
     /// "Recommend to a friend" in the share menu: opens the sheet on the Friends row.
     @State private var sharingWithFriends = false
     @State private var error: String?
@@ -65,7 +67,7 @@ struct BookDetailView: View {
     }
 
     private enum Sheet: String, Identifiable {
-        case review, log, finishDate, cover, details, newShelf, sharePicture
+        case review, log, finishDate, finishBy, cover, details, newShelf, sharePicture
         var id: String { rawValue }
     }
 
@@ -118,7 +120,7 @@ struct BookDetailView: View {
                     if let book = pageBook, width > 0 {
                         VStack(alignment: .leading, spacing: 0) {
                             page(book, proxy: proxy)
-                            moreLike(book)
+                            card(.moreLike, book)
                         }
                             .padding(.horizontal, 20)
                             .padding(.top, 8)
@@ -210,6 +212,7 @@ struct BookDetailView: View {
         } message: {
             Text("Its progress history, rating and review go too. Books on this \(DeviceName.casual) stay in the reader.")
         }
+        .ownFiles(ownFile, entry: entry, api: api)
         .errorAlert($error)
     }
 
@@ -223,6 +226,22 @@ struct BookDetailView: View {
 
     // MARK: Layout
 
+    private enum Card { case state, about, copy, people, comic, more, moreLike }
+
+    /// One card of the page. Every card goes through here, because each has to be boxed: with
+    /// all of them inside the page's own value, building it ran an iPhone out of stack (`boxed`).
+    private func card(_ card: Card, _ book: PageBook) -> AnyView {
+        switch card {
+        case .state: stateCard(book).boxed()
+        case .about: aboutCard(book).boxed()
+        case .copy: getCopyCard(book).boxed()
+        case .people: peopleCard(book).boxed()
+        case .comic: comicCard(book).boxed()
+        case .more: moreCard(book).boxed()
+        case .moreLike: moreLike(book).boxed()
+        }
+    }
+
     /// Half open like a laptop: the book and what it's about on the top half, and where you
     /// are with it (Continue, Log progress) and everything else below the crease, so no
     /// button lands on the fold. Each half scrolls on its own.
@@ -231,7 +250,7 @@ struct BookDetailView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     hero(book, proxy: proxy, wide: false)
-                    aboutCard(book)
+                    card(.about, book)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -240,12 +259,12 @@ struct BookDetailView: View {
         } second: {
             ScrollView {
                 VStack(spacing: 16) {
-                    stateCard(book)
-                    getCopyCard(book)
-                    peopleCard(book)
-                    comicCard(book)
-                    moreCard(book)
-                    moreLike(book)
+                    card(.state, book)
+                    card(.copy, book)
+                    card(.people, book)
+                    card(.comic, book)
+                    card(.more, book)
+                    card(.moreLike, book)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
@@ -271,13 +290,13 @@ struct BookDetailView: View {
         case .single:
             VStack(spacing: 16) {
                 hero(book, proxy: proxy, wide: false)
-                stateCard(book)
+                card(.state, book)
                 allCards(book)
             }
         case .twoCards:
             VStack(spacing: 16) {
                 hero(book, proxy: proxy, wide: true)
-                stateCard(book)
+                card(.state, book)
                 cardColumns(book)
             }
         case .sideBySide(let twoCards):
@@ -285,21 +304,21 @@ struct BookDetailView: View {
             PageColumns {
                 VStack(spacing: 16) {
                     hero(book, proxy: proxy, wide: false)
-                    stateCard(book)
+                    card(.state, book)
                     // With one column of cards beside the header (the unfolded Duo held
                     // sideways), "More" goes under the progress card: the two sides come out
                     // about the same height, so the left half isn't empty as you scroll.
-                    if !twoCards { moreCard(book) }
+                    if !twoCards { card(.more, book) }
                 }
             } trailing: {
                 if twoCards {
                     cardColumns(book)
                 } else {
                     VStack(spacing: 16) {
-                        aboutCard(book)
-                        getCopyCard(book)
-                        peopleCard(book)
-                        comicCard(book)
+                        card(.about, book)
+                        card(.copy, book)
+                        card(.people, book)
+                        card(.comic, book)
                     }
                 }
             }
@@ -309,11 +328,11 @@ struct BookDetailView: View {
     /// The cards in reading order, for one column.
     @ViewBuilder
     private func allCards(_ book: PageBook) -> some View {
-        aboutCard(book)
-        getCopyCard(book)
-        peopleCard(book)
-        comicCard(book)
-        moreCard(book)
+        card(.about, book)
+        card(.copy, book)
+        card(.people, book)
+        card(.comic, book)
+        card(.more, book)
     }
 
     /// The same cards dealt into two columns, keeping that order within each. "More" goes
@@ -322,14 +341,14 @@ struct BookDetailView: View {
         let copyCard = showsCopyCard(book)
         return HStack(alignment: .top, spacing: 16) {
             VStack(spacing: 16) {
-                aboutCard(book)
-                if copyCard { getCopyCard(book) } else { moreCard(book) }
+                card(.about, book)
+                if copyCard { card(.copy, book) } else { card(.more, book) }
             }
             .frame(maxWidth: .infinity)
             VStack(spacing: 16) {
-                peopleCard(book)
-                comicCard(book)
-                if copyCard { moreCard(book) }
+                card(.people, book)
+                card(.comic, book)
+                if copyCard { card(.more, book) }
             }
             .frame(maxWidth: .infinity)
         }
@@ -351,9 +370,9 @@ struct BookDetailView: View {
             onCover: book.entry == nil ? nil : { sheet = .cover },
             onRating: {
                 readersOpen = true
-                withAnimation { proxy.scrollTo("readers", anchor: .top) }
+                Motion.run { proxy.scrollTo("readers", anchor: .top) }
             },
-            onPeople: { withAnimation { proxy.scrollTo("people", anchor: .top) } },
+            onPeople: { Motion.run { proxy.scrollTo("people", anchor: .top) } },
             tags: book.entry.map { shelf.tags.tags(on: $0.id) } ?? [],
             onTag: openTag,
             isPrivate: book.entry.map { shelf.privateCopies.contains($0.id) } ?? false
@@ -384,6 +403,7 @@ struct BookDetailView: View {
         let store = ReadingTimerStore.shared
         if store.timer?.userBookId != entry.id {
             Button {
+                Haptics.tap()
                 Task { await store.start(entry) }
             } label: {
                 Label(ReadingTimer.Words.start, systemImage: "timer")
@@ -467,15 +487,15 @@ struct BookDetailView: View {
     private func statePanel(_ entry: ShelfEntry) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             switch entry.status {
-            case "reading": readingState(entry)
-            case "want_to_read": wantState(entry)
-            default: doneState(entry)
+            case "reading": readingState(entry).boxed()
+            case "want_to_read": wantState(entry).boxed()
+            default: doneState(entry).boxed()
             }
             if showsReview(entry) {
                 RowDivider()
-                reviewPanel(entry)
+                reviewPanel(entry).boxed()
             }
-            actions(entry)
+            actions(entry).boxed()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
@@ -524,7 +544,7 @@ struct BookDetailView: View {
             }
             AuroraProgressBar(fraction: entry.progressPercent / 100, height: 7)
             if let estimate {
-                Text(estimateLine(estimate)).font(.footnote).foregroundStyle(Theme.inkMuted)
+                Text(estimateLine(estimate, entry)).font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             // The next club meeting, and where you'll be by then, is in "With your people".
         }
@@ -536,14 +556,14 @@ struct BookDetailView: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         return layout {
-            Text("\(Int(entry.progressPercent.rounded(.down)))%")
+            Text(Percent.text(entry.progressPercent))
                 .font(Theme.display(38))
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink)
                 // The number never breaks ("41" / "%"); the page line wraps instead.
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .rollsNumber(Int(entry.progressPercent.rounded(.down)))
+                .rollsNumber(Percent.whole(entry.progressPercent))
             Text(place(entry)).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
@@ -551,7 +571,16 @@ struct BookDetailView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func estimateLine(_ estimate: ReadingStats.FinishEstimate) -> String {
+    /// The day the reader wants to finish it by, if they picked one.
+    private func ownFinishGoal(_ entry: ShelfEntry) -> FinishGoal? {
+        shelf.stats?.finishGoals?.first { $0.userBookId == entry.id && $0.club == nil }
+    }
+
+    private func estimateLine(_ estimate: ReadingStats.FinishEstimate, _ entry: ShelfEntry) -> String {
+        // With a day picked, what that takes instead of when you'd finish at your pace.
+        if let goal = ownFinishGoal(entry), let plan = FinishPlan(entry.planCopy, finishBy: goal.finishBy, today: today, average: nil) {
+            return "\(estimate.remaining) · \(plan.perDayText) to finish by \(FinishPlan.date(goal.finishBy, today: today))"
+        }
         if let finish = estimate.finishText(today: today) { return "\(estimate.remaining) · \(finish)" }
         return estimate.percentPerDay == nil
             ? "\(estimate.remaining) · log a couple of times to see when you'll finish"
@@ -563,7 +592,7 @@ struct BookDetailView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("On your list").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 Text(entry.progressPercent >= 1
-                    ? "\(Int(entry.progressPercent.rounded(.down)))% \(entry.format == "audiobook" ? "listened" : "read") so far."
+                    ? "\(Percent.whole(entry.progressPercent))% \(entry.format == "audiobook" ? "listened" : "read") so far."
                     : "Start it whenever you're ready.")
                     .font(.subheadline).foregroundStyle(Theme.inkMuted)
             }
@@ -574,7 +603,7 @@ struct BookDetailView: View {
 
     private func doneState(_ entry: ShelfEntry) -> some View {
         let finished = entry.status == "finished"
-        let percent = Int(entry.progressPercent.rounded(.down))
+        let percent = Percent.whole(entry.progressPercent)
         let days = events.compactMap { Timestamp.date($0.createdAt) }.map { FinishDateSheet.localDay.string(from: $0) }
         let span = BookPageCopy.readingSpan(startedOn: entry.startedOn, finishedOn: entry.finishedOn, eventDays: days)
         let title = finished
@@ -743,7 +772,7 @@ struct BookDetailView: View {
                         }
                     }
                 }
-                if !isIssue { timerButton(entry) }
+                smallActions(entry)
             }
         case "want_to_read":
             VStack(spacing: 10) {
@@ -764,6 +793,7 @@ struct BookDetailView: View {
                 if local != nil, let audio {
                     openButton(audio, title: "Listen", accessibilityLabel: "Listen to the audiobook", secondary: true)
                 }
+                if local == nil, audio == nil { AddOwnFileButton(model: ownFile, entry: entry, api: api) }
             }
         default:
             if local != nil || audio != nil {
@@ -780,6 +810,30 @@ struct BookDetailView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Under the two main buttons while you're reading: time a sitting, and until the book is
+    /// on this device, add your own file of it.
+    @ViewBuilder
+    private func smallActions(_ entry: ShelfEntry) -> some View {
+        let addsFile = local == nil && audio == nil
+        let timing = ReadingTimerStore.shared.timer?.userBookId == entry.id
+        if addsFile, !isIssue, !timing {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    timerButton(entry)
+                    AddOwnFileButton(model: ownFile, entry: entry, api: api)
+                }
+                VStack(spacing: 10) {
+                    timerButton(entry)
+                    AddOwnFileButton(model: ownFile, entry: entry, api: api)
+                }
+            }
+        } else if addsFile {
+            AddOwnFileButton(model: ownFile, entry: entry, api: api)
+        } else if !isIssue {
+            timerButton(entry)
         }
     }
 
@@ -865,14 +919,7 @@ struct BookDetailView: View {
         let file = try await FreeEbookDownloader.add(ebook, to: library)
         _ = try await api.shelve(bookId: bookId, status: "want_to_read", via: .bookPage)
         let entry = try await api.ensureShelfEntry(bookId: bookId)
-        if file.shelfEntryId == nil {
-            library.update(file.id) {
-                $0.shelfEntryId = entry.id
-                $0.auroraBookId = bookId
-                $0.lastSyncedPercent = entry.progressPercent
-                $0.lastSyncedAt = Date()
-            }
-        }
+        if file.shelfEntryId == nil { library.link(file.id, to: entry, api: api) }
         await shelf.refresh()
     }
 
@@ -881,13 +928,7 @@ struct BookDetailView: View {
         let file = try await FreeEbookDownloader.add(ebook, to: library)
         guard file.shelfEntryId != entry.id else { return }
         guard file.shelfEntryId == nil else { throw FreeEbookDownloader.Failure.linkedElsewhere(file.title) }
-        library.update(file.id) {
-            $0.shelfEntryId = entry.id
-            $0.auroraBookId = entry.bookId
-            // Start from the server's position so the first sync isn't a step backwards by accident.
-            $0.lastSyncedPercent = entry.progressPercent
-            $0.lastSyncedAt = Date()
-        }
+        library.link(file.id, to: entry, api: api)
     }
 
     // MARK: More
@@ -915,43 +956,72 @@ struct BookDetailView: View {
 
     private func moreCard(_ entry: ShelfEntry) -> some View {
         BookMoreCard {
-            quotesRow(entry)
-            // Highlights made in the reader show when it closes (the shelf reloads then).
-            BookHighlightsRow(api: api, bookId: entry.bookId, title: entry.book.title, authors: entry.book.authors, version: shelf.version)
-            BookFriendsRow(
-                api: api, bookId: entry.bookId, title: entry.book.title,
-                startPercent: entry.status == "finished" ? 100 : (entry.status == "reading" || entry.progressPercent > 0 ? entry.progressPercent : nil),
-                filterProfanity: model.filterProfanity,
-                // A note may open when progress is logged (the shelf reloads then).
-                version: shelf.version,
-                sharing: $sharingWithFriends
-            )
-            shelvesRow(entry)
-            BookTagsRow(tags: shelf.tags.tags(on: entry.id), mine: shelf.tags.all, add: { addTag($0, entry) }, remove: { removeTag($0, entry) }, open: openTag)
-            BookMoreLinkRow(icon: "list.bullet", label: "Chapters", value: "Pages and audio") {
-                BookChaptersScreen(api: api, entry: entry)
-            }
-            BookMoreToggleRow(
-                icon: "lock",
-                label: "Private",
-                note: shelf.privateCopies.contains(entry.id)
-                    ? "On. Only you see this book: friends, clubs, feeds and pictures don't. It still counts in your stats."
-                    : "Off. Friends and clubmates who can see your library see this book.",
-                isOn: Binding(get: { shelf.privateCopies.contains(entry.id) }, set: { setPrivate(entry, $0) })
-            )
-            BookMoreToggleRow(
-                icon: "shield",
-                label: "Spoiler shield",
-                note: entry.spoilerShield
-                    ? "On. Club discussion past your place stays hidden."
-                    : "Off. You see all club discussion, even what's ahead.",
-                isOn: Binding(get: { entry.spoilerShield }, set: { setSpoilerShield(entry, $0) })
-            )
-            if entry.status != "want_to_read", let card = copies {
-                GetACopyCard(card: card, style: .row) { try await addFreeEbook($0, to: entry) }
-            }
-            BookReadingLogRow(events: events, startedOn: entry.startedOn, today: today) { undo($0) }
+            wordsRows(entry).boxed()
+            placeRows(entry).boxed()
+            copyRows(entry).boxed()
         }
+    }
+
+    /// Quotes, highlights and what friends left for you.
+    @ViewBuilder
+    private func wordsRows(_ entry: ShelfEntry) -> some View {
+        quotesRow(entry)
+        // Highlights made in the reader show when it closes (the shelf reloads then).
+        BookHighlightsRow(api: api, bookId: entry.bookId, title: entry.book.title, authors: entry.book.authors, version: shelf.version)
+        BookFriendsRow(
+            api: api, bookId: entry.bookId, title: entry.book.title,
+            startPercent: entry.status == "finished" ? 100 : (entry.status == "reading" || entry.progressPercent > 0 ? entry.progressPercent : nil),
+            filterProfanity: model.filterProfanity,
+            // A note may open when progress is logged (the shelf reloads then).
+            version: shelf.version,
+            sharing: $sharingWithFriends
+        )
+    }
+
+    /// Where the book sits in your library, and how you mean to read it.
+    @ViewBuilder
+    private func placeRows(_ entry: ShelfEntry) -> some View {
+        shelvesRow(entry)
+        // Older websites send no finish dates, and could not save one.
+        if entry.canHaveFinishDate, shelf.stats?.finishGoals != nil {
+            BookMoreSheetRow(
+                icon: "flag", label: "Finish by",
+                value: ownFinishGoal(entry).map { FinishPlan.date($0.finishBy, today: today) } ?? "Pick a day"
+            ) { sheet = .finishBy }
+        }
+        BookTagsRow(tags: shelf.tags.tags(on: entry.id), mine: shelf.tags.all, add: { addTag($0, entry) }, remove: { removeTag($0, entry) }, open: openTag)
+        BookMoreLinkRow(icon: "list.bullet", label: "Chapters", value: "Pages and audio") {
+            BookChaptersScreen(api: api, entry: entry)
+        }
+    }
+
+    /// The switches on your copy, its files, and its reading log.
+    @ViewBuilder
+    private func copyRows(_ entry: ShelfEntry) -> some View {
+        BookMoreToggleRow(
+            icon: "lock",
+            label: "Private",
+            note: shelf.privateCopies.contains(entry.id)
+                ? "On. Only you see this book: friends, clubs, feeds and pictures don't. It still counts in your stats."
+                : "Off. Friends and clubmates who can see your library see this book.",
+            isOn: Binding(get: { shelf.privateCopies.contains(entry.id) }, set: { setPrivate(entry, $0) })
+        )
+        BookMoreToggleRow(
+            icon: "shield",
+            label: "Spoiler shield",
+            note: entry.spoilerShield
+                ? "On. Club discussion past your place stays hidden."
+                : "Off. You see all club discussion, even what's ahead.",
+            isOn: Binding(get: { entry.spoilerShield }, set: { setSpoilerShield(entry, $0) })
+        )
+        if entry.status != "want_to_read", let card = copies {
+            GetACopyCard(card: card, style: .row) { try await addFreeEbook($0, to: entry) }
+        }
+        // Before then, "Add your file" is by the main buttons.
+        if local != nil || audio != nil || entry.status == "finished" || entry.status == "did_not_finish" {
+            BookFilesRow(model: ownFile, entry: entry, api: api)
+        }
+        BookReadingLogRow(events: events, startedOn: entry.startedOn, today: today) { undo($0) }
     }
 
     /// The reader's saved quotes from this book, then their friends' and clubmates'.
@@ -1026,6 +1096,10 @@ struct BookDetailView: View {
             }
         case .finishDate:
             FinishDateSheet(api: api, entry: entry) { await shelf.refresh() }
+        case .finishBy:
+            FinishBySheet(api: api, entry: entry, goal: ownFinishGoal(entry), today: today, average: shelf.stats?.dailyAverage) {
+                await shelf.refreshEverything()
+            }
         case .sharePicture:
             ShareCardSheet(api: api, request: ShareCard.Request(.finished(bookId: entry.bookId, title: entry.book.title)))
         case .details:
@@ -1066,10 +1140,14 @@ struct BookDetailView: View {
         if comic?.kind != .issue { collects = await api.comicCollects(bookId: entry.bookId) }
     }
 
+    /// Shows the new status at once; if it doesn't save, the last saved one comes back (also
+    /// after two quick picks). The refresh brings what the server sets along with it.
     private func setStatus(_ entry: ShelfEntry, _ status: String) {
+        Motion.run { shelf.setStatus(entryId: entry.id, status: status) }
         Task {
-            await perform($error) { try await api.setStatus(shelfEntryId: entry.id, status: status) }
-            await shelf.refresh()
+            let ok = await performed($error) { try await api.setStatus(shelfEntryId: entry.id, status: status) }
+            let settled = Motion.run { shelf.statusAnswered(entryId: entry.id, status: status, saved: ok) }
+            if settled { await shelf.refresh() }
         }
     }
 
@@ -1275,7 +1353,7 @@ struct ReviewSheet: View {
     @State private var moods: Set<String>
     @State private var pace: String
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     init(api: AuroraAPI, entry: ShelfEntry, onSaved: @escaping () async -> Void, onRemoveBook: (() -> Void)? = nil) {
         self.api = api
@@ -1332,15 +1410,16 @@ struct ReviewSheet: View {
                     TextEditor(text: $review).frame(minHeight: 120)
                     Toggle("Contains spoilers", isOn: $spoilers)
                 }
+                FormErrorSection(error)
                 if hasSaved {
                     Section {
                         DestructiveButton("Remove rating and review") { confirmClear = true }
                             .disabled(isSaving)
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
             .themedForm()
+            .showsFormError(error)
             .confirmationDialog("Remove your rating and review?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Remove rating and review", role: .destructive, action: clear)
                 if let onRemoveBook {
@@ -1376,7 +1455,7 @@ struct ReviewSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = "Couldn't remove your review. \(ErrorText.reason(error))"
+                self.error = FormError("Couldn't remove your review. \(ErrorText.reason(error))")
             }
             isSaving = false
         }
@@ -1399,7 +1478,7 @@ struct ReviewSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = "Couldn't save your review. \(ErrorText.reason(error))"
+                self.error = FormError("Couldn't save your review. \(ErrorText.reason(error))")
             }
             isSaving = false
         }
@@ -1446,7 +1525,7 @@ struct FlowLayout: Layout {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = fitted(view, in: width).size
             if x + size.width > width, x > 0 {
                 x = 0
                 y += rowHeight + spacing
@@ -1461,15 +1540,24 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let (size, proposal) = fitted(view, in: bounds.width)
             if x + size.width > bounds.maxX, x > bounds.minX {
                 x = bounds.minX
                 y += rowHeight + spacing
                 rowHeight = 0
             }
-            view.place(at: CGPoint(x: x, y: y), proposal: .unspecified)
+            view.place(at: CGPoint(x: x, y: y), proposal: proposal)
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+    }
+
+    /// The size a view asks for, or, for one wider than the whole row (a long pill at the largest
+    /// text sizes), what it makes of the row's width.
+    private func fitted(_ view: LayoutSubview, in width: CGFloat) -> (size: CGSize, proposal: ProposedViewSize) {
+        let ideal = view.sizeThatFits(.unspecified)
+        guard ideal.width > width else { return (ideal, .unspecified) }
+        let row = ProposedViewSize(width: width, height: nil)
+        return (view.sizeThatFits(row), row)
     }
 }

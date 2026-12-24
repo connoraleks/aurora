@@ -102,4 +102,28 @@ final class ProfileSpaceTests: XCTestCase {
         XCTAssertEqual(n.text().body, "Read Piranesi!")
         XCTAssertEqual(n.destination, .person("connor"))
     }
+
+    // MARK: - Your own covers in the page editor
+
+    /// One of your copies, as the shelf query returns it; `own` is the cover you chose for it.
+    private func copy(_ id: UUID, title: String, cover: String?, own: String?) throws -> ShelfEntry {
+        var row: [String: Any] = [
+            "id": UUID().uuidString, "book_id": id.uuidString, "status": "finished", "progress_percent": 100,
+            "review_has_spoilers": false, "moods": [String](), "spoiler_shield": true, "updated_at": "2026-12-01T00:00:00Z",
+        ]
+        var book: [String: Any] = ["id": id.uuidString, "title": title, "authors": ["Douglas Adams"]]
+        if let cover { book["cover_url"] = cover }
+        if let own { row["cover_url"] = own }
+        row["book"] = book
+        return try JSONDecoder().decode(ShelfEntry.self, from: JSONSerialization.data(withJSONObject: row))
+    }
+
+    func testYourCopyOfABookWearsTheCoverYouChose() throws {
+        let id = UUID()
+        let chosen = SpaceBook(try copy(id, title: "The Hitchhiker's Guide to the Galaxy", cover: "standard", own: "illustrated"))
+        XCTAssertEqual(chosen, SpaceBook(id: id, title: "The Hitchhiker's Guide to the Galaxy", authors: ["Douglas Adams"], coverUrl: "illustrated"))
+        // No pick of your own: the book's cover.
+        XCTAssertEqual(SpaceBook(try copy(id, title: "Dune", cover: "standard", own: nil)).coverUrl, "standard")
+        XCTAssertNil(SpaceBook(try copy(id, title: "Dune", cover: nil, own: nil)).coverUrl)
+    }
 }

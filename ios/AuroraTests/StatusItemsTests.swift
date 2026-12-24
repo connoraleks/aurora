@@ -154,11 +154,6 @@ final class StatusItemsTests: XCTestCase {
         }
     }
 
-    func testSheetCloseKeepsOffTheCamera() {
-        XCTAssertEqual(SheetCloseLayout.bottomPadding(insets: column, cameraFoot: 82), 82)
-        XCTAssertEqual(SheetCloseLayout.bottomPadding(insets: column, cameraFoot: 0), 34)
-    }
-
     /// The rail raised above the camera (its foot at 316 of 466, over Search): labels on a
     /// tab's first screen, icons only under a page's Back and one button.
     func testTabRailRaisedAboveTheCamera() {

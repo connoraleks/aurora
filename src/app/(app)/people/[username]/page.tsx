@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { Bookcase } from "@/components/bookcase";
-import { ShareLinkButton } from "@/components/share-link-button";
+import { ProfileActions } from "@/components/profile-actions";
 import { TrophyCase } from "@/components/trophy-case";
 import { Avatar } from "@/components/ui/avatar";
 import { BookplateMark } from "@/components/bookplate";
@@ -23,11 +23,14 @@ import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEigh
 import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel } from "@/components/profile-showcase";
 import { guestbookTitle } from "@/domain/profile-space";
 import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
-import { LibraryCardShare, LibraryCardSlot } from "@/components/library-card";
+import { HeaderPictureSlot } from "@/components/header-picture";
+import { PublicPageBooks } from "@/components/public-page";
 import { ReaderPortraitPanel } from "@/components/reader-portrait";
+import { ReadingMatchShare } from "@/components/reading-match-share";
 import { getViewerTimeZone } from "@/lib/time-zone";
-import { findPerson, getMyProfile, getPerson } from "@/lib/data";
+import { findPerson, getMyProfile, getMySettings, getPerson } from "@/lib/data";
 import { preload } from "@/lib/preload";
+import { getPublicPage, loadPublicPageChoice } from "@/lib/public-page";
 import { getGuestbook, getMyAppTheme, getProfileSpace, type GuestbookNote } from "@/lib/profile-space";
 import { washStops } from "@/domain/app-theme";
 import type { ReaderQuotes } from "@/domain/quotes";
@@ -36,6 +39,7 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 import { bookcasePalettes } from "@/lib/spine-colors";
 import { respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
 import { PersonMenu } from "./person-menu";
+import { wholePercent } from "@/domain/progress";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -56,14 +60,19 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const guestbook = getGuestbook(found.id);
   const quotes = getReaderQuotes(found.id, 12);
   preload(guestbook, quotes);
-  // getMyAppTheme is the layout's own read (cached for this request), so this costs nothing.
-  const [page, space, appTheme] = await Promise.all([getPerson(username), getProfileSpace(found.id), getMyAppTheme()]);
+  // Your own page's library card offers to open your page to everyone.
+  const ownChoice = viewer?.id === found.id ? createClient().then((supabase) => loadPublicPageChoice(supabase, found.id)) : null;
+  // getMyAppTheme and getMySettings are the layout's own reads (cached for this request), so they cost nothing.
+  const [page, space, appTheme, settings, publicPageOn] = await Promise.all([getPerson(username), getProfileSpace(found.id), getMyAppTheme(), getMySettings(), ownChoice]);
   if (!page) notFound();
   // The Spines view draws each book in its cover's colors, so it needs the shelf first.
   const palettes =
     view === "spines" && page.canSeeShelf
       ? await createClient().then((supabase) => bookcasePalettes(supabase, page.shelf.map((e) => e.book.cover_url)))
       : undefined;
+  // Their reading isn't shared with you, but they may have opened their page to everyone: then
+  // you see what someone without an account sees.
+  const publicPage = page.canSeeShelf ? null : await getPublicPage(page.person.username);
   const filterProfanity = me?.filter_profanity ?? true;
   const firstName = page.person.display_name.split(" ")[0];
   const { person, isMe, friendship, sharedClubs, collections, canSeeShelf, acceptsFriendRequests, bookcase } = page;
@@ -90,20 +99,25 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                   Reading
                 </h2>
                 {isMe && (
-                  <Link href="/stats" className="tap-target text-sm font-medium text-ink underline-offset-2 hover:underline">
-                    See all stats
-                  </Link>
+                  <div className="flex gap-5 text-sm font-medium text-ink">
+                    <Link href="/goals" className="tap-target underline-offset-2 hover:underline">
+                      Goals
+                    </Link>
+                    <Link href="/stats" className="tap-target underline-offset-2 hover:underline">
+                      All stats
+                    </Link>
+                  </div>
                 )}
               </div>
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 {page.goal && (
                   <div className="flex items-center gap-3 sm:min-w-64">
-                    <GoalRing percent={Math.min(100, Math.floor((page.goal.finished / page.goal.target) * 100))} size={56}>
+                    <GoalRing percent={wholePercent((page.goal.finished / page.goal.target) * 100)} size={56}>
                       <span className="text-sm font-semibold text-ink tabular-nums">
                         {/* A count of books fits the ring; pages and hours can run to thousands. */}
                         {page.goal.unit === "books"
                           ? page.goal.finished
-                          : `${Math.min(100, Math.floor((page.goal.finished / page.goal.target) * 100))}%`}
+                          : `${wholePercent((page.goal.finished / page.goal.target) * 100)}%`}
                       </span>
                     </GoalRing>
                     <p className="text-sm text-ink">
@@ -145,7 +159,11 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         filterProfanity={filterProfanity}
       />
     ),
-    bookcase: (
+    bookcase: publicPage ? (
+      <div className="flex flex-col gap-6">
+        <PublicPageBooks page={publicPage} linked />
+      </div>
+    ) : (
       <section aria-labelledby="bookcase-title" className="flex flex-col gap-4">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="bookcase-title" className="font-page text-3xl font-semibold tracking-tight">
@@ -250,13 +268,13 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           )}
         </div>
         {isMe && (
-          <div className="flex flex-wrap items-center gap-2 self-start">
-            <ButtonLink href="/profile/customize" variant="secondary" size="sm">
-              Customize your page
-            </ButtonLink>
-            <ShareLinkButton path={`/people/${person.username}`} title={`${person.display_name}'s books`} label="Share my profile" />
-            <LibraryCardShare username={person.username} timeZone={timeZone} />
-          </div>
+          <ProfileActions
+            username={person.username}
+            displayName={person.display_name}
+            timeZone={timeZone}
+            publicPage={publicPageOn}
+            shelfVisibility={settings.shelf_visibility}
+          />
         )}
         {!isMe && (
           <div className="flex flex-wrap items-start gap-2">
@@ -280,6 +298,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                 Challenge to a duel
               </ButtonLink>
             )}
+            {friendship?.status === "accepted" && canSeeShelf && <ReadingMatchShare friendId={person.id} />}
             {friendship && friendship.status !== "accepted" && (
               <form action={respondFriendAction}>
                 <input type="hidden" name="friendshipId" value={friendship.id} />
@@ -298,7 +317,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           </div>
         )}
       </div>
-      {isMe && <LibraryCardSlot />}
+      <HeaderPictureSlot underActions={isMe} />
       </ThemedHeader>
 
       {panels.map((key) => (

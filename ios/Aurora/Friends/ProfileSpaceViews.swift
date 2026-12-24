@@ -16,6 +16,85 @@ struct ThemedHeaderBackground: View {
     }
 }
 
+/// Your own page's two buttons, one slim row along the bottom of its header card: make it
+/// yours, and its library card (which also shares the page's link). One above the other at the
+/// largest text sizes, where half the card is too narrow for "Library card".
+struct ProfileHeaderActions: View {
+    let onCustomize: () -> Void
+    let onLibraryCard: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        VStack(spacing: 0) {
+            line(across: true)
+            if stacked {
+                customize
+                line(across: true)
+                libraryCard
+            } else {
+                HStack(spacing: 0) {
+                    customize
+                    line(across: false).padding(.vertical, 10)
+                    libraryCard
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        // A pressed half fills to the card's own corners.
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous))
+    }
+
+    private var customize: some View {
+        Button(action: onCustomize) { ProfileActionLabel(title: "Customize", symbol: "paintbrush") }
+            .buttonStyle(ProfileActionStyle())
+            .accessibilityLabel("Customize your page")
+    }
+
+    private var libraryCard: some View {
+        Button(action: onLibraryCard) { ProfileActionLabel(title: "Library card", symbol: "person.text.rectangle") }
+            .buttonStyle(ProfileActionStyle())
+    }
+
+    @ViewBuilder private func line(across: Bool) -> some View {
+        if across {
+            Rectangle().fill(Theme.line).frame(height: 1).accessibilityHidden(true)
+        } else {
+            Rectangle().fill(Theme.line).frame(width: 1).accessibilityHidden(true)
+        }
+    }
+}
+
+/// Its icon sits in a box of one size, so words beside different symbols line up. Not a Label:
+/// that lines the words up with each symbol's own baseline, which differs from symbol to symbol.
+private struct ProfileActionLabel: View {
+    let title: String
+    let symbol: String
+    /// Taller than either symbol, and grows with the text.
+    @ScaledMetric(relativeTo: .subheadline) private var iconBox: CGFloat = 22
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 7) {
+            Image(systemName: symbol).frame(width: iconBox, height: iconBox).accessibilityHidden(true)
+            Text(title).lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .font(.subheadline.weight(.semibold))
+    }
+}
+
+/// Half of the row (the whole of it at the largest text sizes), tappable edge to edge.
+private struct ProfileActionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(configuration.isPressed ? AnyShapeStyle(Theme.surfaceSunken) : AnyShapeStyle(.clear))
+            .contentShape(Rectangle())
+    }
+}
+
 /// The small preview in Customize: the chosen backdrop behind a sample of the page.
 struct ThemePreviewBackground: View {
     let theme: PageTheme
@@ -76,7 +155,7 @@ struct StatusLineView: View {
     }
 }
 
-/// Up to eight favorite books in the owner's order, four to a row.
+/// Up to eight favorite books in the owner's order.
 struct TopEightView: View {
     let books: [SpaceBook]
     let isMe: Bool
@@ -103,14 +182,15 @@ struct TopEightView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .glassPanel()
                 } else {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 4), spacing: 14) {
+                    CoverGridLayout.eight {
                         ForEach(Array(books.enumerated()), id: \.element.id) { index, book in
                             NavigationLink(value: BookRoute(bookId: book.id)) {
                                 BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)))
                                     .overlay(alignment: .topLeading) {
                                         Text("\(index + 1)")
-                                            .font(.caption.weight(.bold).monospacedDigit())
-                                            .foregroundStyle(Color(UIColor.hex(0x1D1611)))
+                                            // One digit in a circle on the cover: at one size, so it never spills out.
+                                            .font(.system(size: 12, weight: .bold).monospacedDigit())
+                                            .foregroundStyle(theme.tintInk)
                                             .frame(width: 24, height: 24)
                                             .background(Circle().fill(theme.tint))
                                             .offset(x: -6, y: -6)
@@ -444,8 +524,9 @@ struct CustomizePageSheet: View {
             }
         }
         .errorAlert($error)
-        // A back arrow, like the one on each step's page, not a Cancel somewhere else.
-        .sheetClose("Back", look: .back, disabled: saving, unsaved: loaded && settings != original, question: .changes(save: save))
+        // The sheet's ✕, like every other sheet's; each step's page goes back with iOS's arrow.
+        // Leaving with changes asks whether to save them.
+        .sheetClose("Close", disabled: saving, unsaved: loaded && settings != original, question: .changes(save: save))
         .wearsMode(shownMode)
         .usageScreen("Customize page")
     }
@@ -499,7 +580,7 @@ struct CustomizePageSheet: View {
                 guard loaded, startsAtThemeBook else { return }
                 // Once the form has laid out, or the jump lands short.
                 try? await Task.sleep(for: .milliseconds(350))
-                withAnimation { proxy.scrollTo(Self.themeBookAnchor, anchor: .center) }
+                Motion.run { proxy.scrollTo(Self.themeBookAnchor, anchor: .center) }
             }
         }
         .scrollContentBackground(.hidden)
@@ -912,7 +993,7 @@ struct CustomizePageSheet: View {
                     // The list's own minus asks "Delete", which sounds like the book itself.
                     // This only takes it off the Top 8, and nothing is saved until Save.
                     Button {
-                        withAnimation { settings.topBooks.removeAll { $0.id == book.id } }
+                        Motion.run { settings.topBooks.removeAll { $0.id == book.id } }
                     } label: {
                         Image(systemName: "minus.circle.fill")
                             .font(.title3)
@@ -1097,14 +1178,14 @@ struct CustomizePageSheet: View {
         let entries = (try? await shelf) ?? []
         library = entries
             .sorted { $0.updatedAt > $1.updatedAt }
-            .map { SpaceBook(id: $0.book.id, title: $0.book.title, authors: $0.book.authors, coverUrl: $0.ownCoverUrl ?? $0.book.coverUrl) }
+            .map { SpaceBook($0) }
         reviews = entries
             .filter { $0.review?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }
             .sorted { $0.updatedAt > $1.updatedAt }
             .map { entry in
                 ReviewChoice(
                     id: entry.id,
-                    book: SpaceBook(id: entry.book.id, title: entry.book.title, authors: entry.book.authors, coverUrl: entry.ownCoverUrl ?? entry.book.coverUrl),
+                    book: SpaceBook(entry),
                     rating: entry.rating,
                     review: entry.review ?? ""
                 )

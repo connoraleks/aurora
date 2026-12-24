@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anchorChip, anchorText, buildThreads, chapterChoices, isNewComment, tallyReactions, unlockedMessage } from "./discussion";
+import { anchorChip, anchorText, buildThreads, chapterChoices, isNewComment, postProblem, tallyReactions, unlockedMessage } from "./discussion";
 
 const c = (id: string, parent: string | null, anchor: number, at: string, deleted = false) => ({
   id,
@@ -104,4 +104,14 @@ it("tallies reactions in a fixed order", () => {
     { kind: "same", count: 0, mine: false },
     { kind: "wow", count: 0, mine: false },
   ]);
+});
+
+/** Same cases as testAFailedPostAsksAboutTheClubOnlyWhenTheClubRefusedIt on iPhone. */
+describe("postProblem", () => {
+  it("asks about the club only when the club refused the comment", () => {
+    expect(postProblem("42501")).toBe("Couldn't post that. Are you still in this club?");
+    expect(postProblem("23503")).toBe("Couldn't post that. Try again.");
+    expect(postProblem("")).toBe("Couldn't post that. Try again.");
+    expect(postProblem(undefined)).toBe("Couldn't post that. Try again.");
+  });
 });

@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Debug-only: runs the real app, signed in as a fictional reader, against fixture data
 /// served in-process, for the website's showcase screenshots and clips. Launch with
-/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, profile, library, social, friends, you, search, author, reader, book, book-finished, book-new,
+/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, history, goals, profile, library, social, friends, you, search, author, reader, book, book-finished, book-new,
 /// friend, league, club-books, club-people, club-polls, club-goal, club-wishlists)
 /// and `-showcaseScript <name>` to play a scripted interaction (ShowcaseDriver).
 /// and optionally `-showcaseTheme paper` (Night is the default) and `-showcaseReader sepia`
@@ -47,6 +47,9 @@ enum Showcase {
     /// the invite card; suggestions fills Library > Discover.
     static let homeState = Set((argument("-showcaseHome") ?? "").split(separator: ",").map(String.init))
 
+    /// `-showcaseDay <days from today>` (`-3`, `-40`): the day `showcase-history` opens on. Today without it.
+    static let historyDay = argument("-showcaseDay").flatMap { Int($0) }
+
     /// `-showcaseAvatar`: Sam has a profile photo (a made-up picture), for the You tab's photo.
     static let avatar = ProcessInfo.processInfo.arguments.contains("-showcaseAvatar")
 
@@ -67,8 +70,15 @@ enum Showcase {
     /// shows it (KeepsakeSheet), for screenshots of the sheet.
     static let openKeepsake = argument("-showcaseKeepsake").flatMap(Keepsake.init(rawValue:))
     /// `-showcaseGoal pages` (or `hours`): the year's goal counts that instead of books, on
-    /// Home, Stats, Settings and your profile.
+    /// Home, Goals and your profile.
     static let goalUnit = argument("-showcaseGoal").flatMap(GoalUnit.init(rawValue:)) ?? .books
+
+    /// `-showcaseStranger`: nobody's library is shared with you, so their pages show what anyone
+    /// may see (public_page).
+    static let stranger = ProcessInfo.processInfo.arguments.contains("-showcaseStranger")
+    /// `-showcasePictures <folder>`: share pictures come from `<kind>-<theme>-<shape>.png` there
+    /// (drawn by the website beforehand, as in docs/reading-pictures); without it a share sheet has nothing to show.
+    static let pictures = argument("-showcasePictures").map { URL(fileURLWithPath: $0, isDirectory: true) }
 
     /// `-showcaseSearch <words>`: what the Search tab searches for on `showcase-search`
     /// ("none" leaves the box empty, for the screen before typing).
@@ -197,6 +207,12 @@ struct ShowcaseRoot: View {
             defaults.set(true, forKey: "aurora.push.promptDismissed")
             defaults.set(true, forKey: "home.gettingStarted.dismissed")
             ShowcaseBook.install(in: library, entryId: ShowcaseFixtures.eLantern, bookId: ShowcaseFixtures.lantern, percent: 42)
+            // `-showcaseFile none|loose|incoming|launch`: no file for the book, one not linked to
+            // it, or none until it's opened from another app: a few seconds in, or as what
+            // started the app.
+            let file = ShowcaseBook.fileState
+            if file != nil { ShowcaseBook.unlink(in: library, keeping: file == "loose") }
+            if file == "launch", let url = try? ShowcaseBook.download() { IncomingFiles.shared.arrived(url) }
             _ = try? await client.auth.setSession(accessToken: Showcase.accessToken, refreshToken: "showcase")
             auth = AuthModel(client: client)
             try? await Task.sleep(for: .milliseconds(900))
@@ -220,6 +236,10 @@ struct ShowcaseRoot: View {
             if ShowcaseSheets.name != nil {
                 try? await Task.sleep(for: .milliseconds(600))
                 showsSheet = true
+            }
+            if file == "incoming" {
+                try? await Task.sleep(for: .seconds(3))
+                if let url = try? ShowcaseBook.download() { IncomingFiles.shared.arrived(url) }
             }
             if let name = ShowcaseDriver.scriptName { await ShowcaseDriver.run(ShowcaseDriver.steps(named: name)) }
         }
@@ -328,6 +348,12 @@ enum ShowcaseRouter {
                 log("RPC \(name) -> \(byEntry.count)")
                 return (200, json(byEntry), [:])
             }
+            // `-showcaseUnlockAfterCheer`: giving a cheer earns Cheerleader (the cheer-unlock script).
+            if name == "sync_achievements", ProcessInfo.processInfo.arguments.contains("-showcaseUnlockAfterCheer") {
+                let given = lock.withLock { !(store["cheers_given"] ?? []).isEmpty }
+                log("RPC \(name) -> \(given ? "cheerleader" : "nothing new")")
+                return (200, json(given ? [["key": "cheerleader", "level": 1, "backfilled": false]] : [[String: Any]]()), [:])
+            }
             // The club's titles, following the switch on the club's row.
             if name == "club_superlatives" {
                 let on = lock.withLock { (store["clubs"]?.first?["superlatives"] as? Bool) ?? false }
@@ -379,6 +405,16 @@ enum ShowcaseRouter {
                 return (200, json(first), headers)
             }
             return (200, json(rows), headers)
+        }
+        // The button only: a card needs Apple's signature, so tapping it says it couldn't be made.
+        if path == "/api/v1/wallet-card", method == "HEAD" { return (204, Data(), [:]) }
+        if path == "/api/v1/share-card", let folder = Showcase.pictures,
+           let asked = body.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) {
+            let name = ["kind", "theme", "shape"].compactMap { asked[$0] as? String }
+            // The bookmark has one shape, so its files don't name it.
+            let files = [name, name.dropLast()].map { folder.appending(path: $0.joined(separator: "-") + ".png") }
+            guard let png = files.lazy.compactMap({ try? Data(contentsOf: $0) }).first else { return (404, json(["message": "No \(name.joined(separator: "-")).png"]), [:]) }
+            return (200, png, ["Content-Type": "image/png"])
         }
         if let value = ShowcaseFixtures.web(path: path, items: items, method: method) {
             log("WEB \(method) \(path) ok")

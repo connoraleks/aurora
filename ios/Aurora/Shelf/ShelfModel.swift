@@ -44,6 +44,8 @@ final class ShelfModel {
     /// Counts loads and on-screen changes, so an answer that was asked for before a newer
     /// one (or before a change shown ahead of its save) never overwrites it.
     @ObservationIgnored private var loadGeneration = 0
+    /// Books with a picked status still being saved.
+    @ObservationIgnored private var statusPicks = StatusPicks()
     /// The newest load's stats, still on their way.
     @ObservationIgnored private var settling: Task<Void, Never>?
 
@@ -51,6 +53,14 @@ final class ShelfModel {
         self.api = api
         restoreSnapshot()
     }
+
+    #if DEBUG
+    /// A shelf that holds just these books, with nothing loaded or saved (StackUseTests).
+    init(api: AuroraAPI, showing entries: [ShelfEntry]) {
+        self.api = api
+        self.entries = entries
+    }
+    #endif
 
     /// The book you were last in first (read in the app, logged, started); Home and the
     /// widgets lead with it. The Library's Reading now section puts it first too (the server
@@ -63,7 +73,7 @@ final class ShelfModel {
     func entry(bookId: UUID) -> ShelfEntry? { entries.first { $0.bookId == bookId } }
 
     /// Loads everything. Your books show as soon as they are in: one round of requests
-    /// straight to the database. Stats and automatic stack names go through the website,
+    /// straight to the database, where your books come with where you put them. Stats and automatic stack names go through the website,
     /// which is slower, so they follow without holding up the shelf, a save or a sheet.
     func load(force: Bool = false) async {
         if !force, let loadedAt, Date().timeIntervalSince(loadedAt) < 60 { return }
@@ -74,28 +84,24 @@ final class ShelfModel {
         let api = self.api
         let lateStats = Task { try? await api.stats() }
         let lateNames = Task { try? await api.automaticStackNames() }
-        async let shelf = api.shelf()
+        async let library = api.library()
         async let profile = api.myProfile()
         async let collections = api.myCollections()
-        async let order = api.libraryOrder()
-        async let read = api.readOrder()
-        async let stacks = api.stacks()
+        async let names = api.stackNames()
         async let tags = api.myBookTags()
         async let privateCopies = api.privateCopies()
 
-        let loaded: (entries: [ShelfEntry], me: ProfileSummary?)?
+        let loaded: (library: (entries: [ShelfEntry], placement: ShelfPlacement), me: ProfileSummary?)?
         var failure: String?
         do {
-            loaded = (entries: try await shelf, me: try await profile)
+            loaded = (library: try await library, me: try await profile)
         } catch {
             loaded = nil
             failure = "Couldn't load your library. \(ErrorText.reason(error))"
         }
-        // Before the custom shelves, Library order or stacks migrations these fail; carry on without.
+        // If one of these fails, carry on with what was there.
         let freshCollections = try? await collections
-        let freshOrder = try? await order
-        let freshRead = try? await read
-        let freshStacks = try? await stacks
+        let freshNames = try? await names
         let freshTags = try? await tags
         let freshPrivate = try? await privateCopies
         // A newer load, or a change shown ahead of its save, is in charge now.
@@ -106,7 +112,12 @@ final class ShelfModel {
         }
         // Everything at once, so the Library draws the new state in one pass.
         if let loaded {
-            entries = SeriesShelf.withTitleSeries(loaded.entries)
+            entries = SeriesShelf.withTitleSeries(loaded.library.entries)
+            // Where you put them came with the same rows.
+            libraryOrder = loaded.library.placement.libraryOrder
+            readOrder = loaded.library.placement.readOrder
+            stackOf = loaded.library.placement.stackOf
+            stackOrder = loaded.library.placement.stackOrder
             if let name = loaded.me?.displayName.split(separator: " ").first { firstName = String(name) }
             username = loaded.me?.username
             displayName = loaded.me?.displayName
@@ -117,13 +128,7 @@ final class ShelfModel {
         error = failure
         self.collections = freshCollections ?? self.collections
         if freshCollections != nil { collectionsLoaded = true }
-        libraryOrder = freshOrder ?? libraryOrder
-        readOrder = freshRead ?? readOrder
-        if let freshStacks {
-            stackNames = freshStacks.names
-            stackOf = freshStacks.stackOf
-            stackOrder = freshStacks.positions
-        }
+        stackNames = freshNames ?? stackNames
         self.tags = freshTags ?? self.tags
         self.privateCopies = freshPrivate ?? self.privateCopies
         isLoading = false
@@ -331,6 +336,24 @@ final class ShelfModel {
         saveSnapshot()
     }
 
+    /// Shows a status the reader just picked, at once. The caller saves it and hands the answer
+    /// to `statusAnswered`.
+    func setStatus(entryId: UUID, status: String) {
+        guard let i = entries.firstIndex(where: { $0.id == entryId }) else { return }
+        loadGeneration += 1
+        statusPicks.picked(entryId, showing: entries[i].status)
+        entries[i].status = status
+    }
+
+    /// A picked status was saved, or wasn't. Once no pick on this book is still waiting, it
+    /// shows the last one that did save, and this returns true: time to refresh.
+    func statusAnswered(entryId: UUID, status: String, saved: Bool) -> Bool {
+        guard statusPicks.isWaiting(entryId) else { return true }
+        guard let show = statusPicks.answered(entryId, status: status, saved: saved) else { return false }
+        if let i = entries.firstIndex(where: { $0.id == entryId }), entries[i].status != show { entries[i].status = show }
+        return true
+    }
+
     func reloadCollections() async {
         if let fresh = try? await api.myCollections() {
             collections = fresh
@@ -417,5 +440,30 @@ enum Greeting {
         let weekday = now.formatted(.dateTime.weekday(.wide))
         let part = hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"
         return ("\(weekday) \(part)", hour < 5 ? "Up late" : "Good \(part)")
+    }
+}
+
+/// Status picks shown before they are saved: for each book, the last status that did save and
+/// how many picks have no answer yet. Two quick picks that both fail end on the saved status,
+/// not on the first pick; a failed pick followed by one that saves ends on the one that saved.
+struct StatusPicks {
+    private var books: [UUID: (saved: String, waiting: Int)] = [:]
+
+    func isWaiting(_ entryId: UUID) -> Bool { books[entryId] != nil }
+
+    /// A pick is about to show over `showing`, the status on screen now.
+    mutating func picked(_ entryId: UUID, showing: String) {
+        let picks = books[entryId]
+        books[entryId] = (saved: picks?.saved ?? showing, waiting: (picks?.waiting ?? 0) + 1)
+    }
+
+    /// A pick was saved, or wasn't. While another pick on the book is still waiting this is
+    /// nil; once none is, it is the status to show: the last one that did save.
+    mutating func answered(_ entryId: UUID, status: String, saved: Bool) -> String? {
+        guard var picks = books[entryId] else { return nil }
+        if saved { picks.saved = status }
+        picks.waiting -= 1
+        books[entryId] = picks.waiting > 0 ? picks : nil
+        return picks.waiting > 0 ? nil : picks.saved
     }
 }

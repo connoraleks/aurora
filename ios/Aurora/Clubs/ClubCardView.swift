@@ -2,10 +2,12 @@ import SwiftUI
 
 /// One club, with what it is reading, where you and the club are, and what's new.
 /// Tapping the card opens the club; the button goes straight to the discussion or the vote.
+/// Holding it offers those, the book and logging it (ClubMenu.swift).
 struct ClubCardView: View {
     let club: ClubSummary
     let card: ClubCard?
-    var open: (ClubRoute) -> Void
+    @Binding var path: NavigationPath
+    @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var members: String { "\(club.memberCount) \(club.memberCount == 1 ? "member" : "members")" }
@@ -15,9 +17,16 @@ struct ClubCardView: View {
         return "No meeting scheduled"
     }
 
+    /// Where you are in the club's book: your library's own answer once it is in, so a log from
+    /// the card's menu moves the bar at once. Nil when the book isn't in your library.
+    private var myPercent: Double? {
+        guard let bookId = card?.bookId, let shelf, shelf.loadedAt != nil else { return card?.myPercent }
+        return shelf.entry(bookId: bookId).map { $0.status == "finished" ? 100 : $0.progressPercent }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Button { open(.club(club.id)) } label: {
+            Button { path.append(ClubRoute.club(club.id)) } label: {
                 VStack(alignment: .leading, spacing: 14) {
                     if let card, card.clubBookId != nil, let title = card.bookTitle {
                         reading(card, title: title)
@@ -31,7 +40,8 @@ struct ClubCardView: View {
             .buttonStyle(.plain)
             footer
         }
-        .glassPanel(padding: 18)
+        .glassPanel(cornerRadius: 24, padding: 18)
+        .heldMenu(corner: 24, margin: 0) { ClubMenuItems(club: club, card: card, percent: myPercent, path: $path) }
     }
 
     @Environment(\.dynamicTypeSize) private var nameTypeSize
@@ -78,13 +88,13 @@ struct ClubCardView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 figures {
-                    Text(ClubCardCopy.myProgress(card.myPercent)).font(.footnote.weight(.medium)).foregroundStyle(Theme.ink)
+                    Text(ClubCardCopy.myProgress(myPercent)).font(.footnote.weight(.medium)).foregroundStyle(Theme.ink)
                     if !stacked { Spacer(minLength: 8) }
                     if let average = ClubCardCopy.clubProgress(average: card.averagePercent, readers: card.readers) {
                         Text(average).font(.footnote).foregroundStyle(Theme.inkMuted)
                     }
                 }
-                AuroraProgressBar(fraction: (card.myPercent ?? 0) / 100, height: 5)
+                AuroraProgressBar(fraction: (myPercent ?? 0) / 100, height: 5)
             }
         }
     }
@@ -115,13 +125,13 @@ struct ClubCardView: View {
                     Text(ClubCardCopy.newComments(0)).font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
                 if !stacked { Spacer(minLength: 8) }
-                Button("Discussion") { open(.discussion(clubId: club.id, clubBookId: clubBookId)) }
+                Button("Discussion") { path.append(ClubRoute.discussion(clubId: club.id, clubBookId: clubBookId)) }
                     .buttonStyle(.smallPill)
             }
         } else if let round = card?.openRound {
             HStack {
                 Spacer(minLength: 0)
-                Button(ClubCardCopy.roundAction(voting: round.voting)) { open(.vote(club.id)) }
+                Button(ClubCardCopy.roundAction(voting: round.voting)) { path.append(ClubRoute.vote(club.id)) }
                     .buttonStyle(.smallPill(selected: true))
             }
         }

@@ -75,7 +75,8 @@ struct LogProgressSheet: View {
     /// A screenshot filled the fields in, so the log counts as made that way.
     @State private var filledFromScreenshot = false
     @State private var isSaving = false
-    @State private var error: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var error: FormError?
 
     init(api: AuroraAPI, entry: ShelfEntry, via: UsageStats.ProgressVia, timing: Bool = false, timedMinutes: Int? = nil, onSaved: @escaping () async -> Void) {
         self.api = api
@@ -140,15 +141,20 @@ struct LogProgressSheet: View {
                 inputs
 
                 Section {
-                    HStack {
+                    // At the largest text sizes the minutes go under the words, which keeps them whole.
+                    let stacks = typeSize.isAccessibilitySize
+                    let row = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+                    row {
                         Text(ReadingTimer.Words.timeRead).foregroundStyle(Theme.ink)
-                        Spacer()
-                        TextField(timing ? "0" : "Optional", text: $minutesText)
-                            .keyboardType(.numberPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: 110)
-                            .accessibilityLabel("Time read, in minutes")
-                        Text("min").foregroundStyle(Theme.inkMuted)
+                        if !stacks { Spacer() }
+                        HStack {
+                            TextField(timing ? "0" : "Optional", text: $minutesText)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(stacks ? .leading : .trailing)
+                                .frame(maxWidth: stacks ? .infinity : 110)
+                                .accessibilityLabel("Time read, in minutes")
+                            Text("min").foregroundStyle(Theme.inkMuted)
+                        }
                     }
                 } footer: {
                     Text(timing ? timerNote : "Counts toward a minutes goal and your hours.")
@@ -169,7 +175,7 @@ struct LogProgressSheet: View {
                 } footer: {
                     Text("Your clubs see discussion up to this point.")
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
                 if entry.status != "finished" {
                     Section {
                         Button("I finished the book", systemImage: "checkmark.circle", action: finish)
@@ -187,6 +193,7 @@ struct LogProgressSheet: View {
             // The app's Paper / Night backdrop, like every other screen and Settings.
             .scrollContentBackground(.hidden)
             .ambientBackground()
+            .showsFormError(error)
             .navigationTitle("Log progress")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -220,7 +227,7 @@ struct LogProgressSheet: View {
     /// The percent as typed digits, kept between 0 and 100.
     private var percentText: Binding<String> {
         Binding(
-            get: { percent > 0 ? String(Int(percent.rounded(.down))) : "" },
+            get: { percent > 0 ? String(Percent.whole(percent)) : "" },
             set: { percent = min(100, max(0, Double($0.filter(\.isNumber).prefix(3)) ?? 0)) }
         )
     }
@@ -450,7 +457,7 @@ struct LogProgressSheet: View {
     }
 
     private func summary(_ r: Result) -> String {
-        var s = "Saves as \(Int(r.percent))%"
+        var s = "Saves as \(Percent.text(r.percent))"
         if let c = r.chapter { s += " · \(c)" }
         return s
     }
@@ -468,12 +475,12 @@ struct LogProgressSheet: View {
     private func save() {
         let (minutes, minutesError) = minutesRead()
         if let minutesError {
-            error = minutesError
+            error = FormError(minutesError)
             return
         }
         switch compute() {
         case .failure(let message):
-            error = message
+            error = FormError(message)
         case .success(let r):
             isSaving = true
             error = nil
@@ -492,7 +499,7 @@ struct LogProgressSheet: View {
                     dismiss()
                     await onSaved()
                 } catch {
-                    self.error = ErrorText.reason(error)
+                    self.error = FormError(ErrorText.reason(error))
                 }
                 isSaving = false
             }
@@ -502,7 +509,7 @@ struct LogProgressSheet: View {
     private func finish() {
         let (minutes, minutesError) = minutesRead()
         if let minutesError {
-            error = minutesError
+            error = FormError(minutesError)
             return
         }
         isSaving = true
@@ -514,7 +521,7 @@ struct LogProgressSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = ErrorText.reason(error)
+                self.error = FormError(ErrorText.reason(error))
             }
             isSaving = false
         }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { REACTIONS } from "@/domain/discussion";
+import { REACTIONS, postProblem } from "@/domain/discussion";
 import { createClient } from "@/lib/supabase/server";
 import { trackUsage } from "@/lib/usage-stats";
 
@@ -47,7 +47,7 @@ export async function postCommentAction(_prev: CommentFormState, formData: FormD
     anchor_percent: Math.round(p.anchorPercent * 100) / 100,
     anchor_label: p.anchorLabel,
   });
-  if (error) return { error: "Couldn't post that. Are you still in this club?" };
+  if (error) return { error: postProblem(error.code) };
   revalidatePath(path(p.clubId, p.clubBookId));
   await trackUsage("Discussion.posted", { "Discussion.kind": p.parentId ? "reply" : "comment" });
   return { posted: Date.now() };

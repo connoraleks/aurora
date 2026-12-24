@@ -38,6 +38,7 @@ import { getViewer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { respondFriendAction } from "./actions";
 import { BookMenu } from "@/components/book-menu";
+import { percentText } from "@/domain/progress";
 
 export const metadata: Metadata = { title: "Friends" };
 
@@ -154,13 +155,13 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
             <Link href={`/people/${a.user.username}`} className="font-semibold text-ink hover:text-accent">
               {a.user.display_name}
             </Link>{" "}
-            <span className="text-ink-muted">{done ? "finished" : `is ${Math.floor(a.percent)}% through`}</span>{" "}
+            <span className="text-ink-muted">{done ? "finished" : `is ${percentText(a.percent)} through`}</span>{" "}
             <Link href={`/books/${a.book.id}`} className="font-semibold text-ink hover:text-accent">
               {a.book.title}
             </Link>
             {done && " 🎉"}
           </span>
-          {!done && <ProgressBar value={a.percent} label={`${a.user.display_name}: ${Math.floor(a.percent)}%`} className="h-1 max-w-56" />}
+          {!done && <ProgressBar value={a.percent} label={`${a.user.display_name}: ${percentText(a.percent)}`} className="h-1 max-w-56" />}
           <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="text-xs text-ink-faint">
               <time dateTime={a.created_at}>{when.format(new Date(a.created_at))}</time>

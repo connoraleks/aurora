@@ -37,9 +37,11 @@ struct ReadingTimerBar: View {
                 .accessibilityLabel(timer.isPaused ? "Reading timer paused, \(store.title)" : "Reading timer running, \(store.title)")
 
                 barButton(timer.isPaused ? "play.fill" : "pause.fill", label: timer.isPaused ? ReadingTimer.Words.resume : ReadingTimer.Words.pause) {
+                    Haptics.tap()
                     Task { await store.setPaused(!timer.isPaused) }
                 }
                 barButton("stop.fill", label: ReadingTimer.Words.stop) {
+                    Haptics.tap()
                     Task { await store.stopAndLog() }
                 }
                 barButton("trash", label: ReadingTimer.Words.discard + " timer", size: 17, color: Theme.inkMuted) {
@@ -73,6 +75,7 @@ struct ReadingTimerBar: View {
     private func barButton(_ symbol: String, label: String, size: CGFloat = 20, color: Color = Theme.ink, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
+                .swapsSymbol(symbol)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(color)
                 .frame(width: 44, height: 44)

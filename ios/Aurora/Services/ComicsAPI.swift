@@ -159,7 +159,7 @@ extension AuroraAPI {
     private func comicRows(bookId: UUID) async -> [BookComic] {
         (try? await client
             .from("books")
-            .select("comic_kind, issue_number, metron_series_id, series_name, series_position")
+            .select(Reads.bookPageColumns)
             .eq("id", value: bookId.uuidString)
             .limit(1)
             .execute()

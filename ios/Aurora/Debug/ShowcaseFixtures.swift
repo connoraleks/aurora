@@ -160,6 +160,8 @@ enum ShowcaseFixtures {
             "own_series_position": NSNull(), "book": book(b), "started_on": started ?? NSNull(), "stack_id": NSNull(),
             // For the book page's reviews: only rows with a rating or review count as reviewed.
             "reviewed_at": rating != nil || review != nil ? ago(minutes: updated) : NSNull(), "profile": person(user),
+            // Said outright: a filter on a field a row lacks matches it, so every book would count as private.
+            "private": false,
         ]
     }
 
@@ -366,15 +368,16 @@ enum ShowcaseFixtures {
         ]
         t["comment_reactions"] = []
         t["reading_goals"] = [["user_id": s(me), "year": Calendar.current.component(.year, from: Date()), "books": 30]]
-        t["user_settings"] = sociable ? [["user_id": s(me), "league_joined_at": ago(minutes: 60 * 24 * 30)]] : []
+        t["user_settings"] = sociable ? [["user_id": s(me), "league_joined_at": ago(minutes: 60 * 24 * 30), "public_page": false, "shelf_visibility": "friends_and_clubs"]] : []
         t["notifications"] = []
         t["achievements"] = []
         t["blocks"] = []
         // Sam's own log, for the book page. (Friends' feeds filter on user_id, so these stay out.)
-        func logged(_ n: Int, _ e: UUID, format: String, percent: Double, page: Int?, chapter: String? = nil, note: String? = nil, minutes: Double) -> [String: Any] {
+        func logged(_ n: Int, _ e: UUID, format: String, percent: Double, page: Int?, chapter: String? = nil, note: String? = nil, timeRead: Int? = nil, minutes: Double) -> [String: Any] {
             [
                 "id": n, "user_id": s(me), "user_book_id": s(e), "format": format, "percent": percent, "page": page ?? NSNull(),
                 "position_seconds": NSNull(), "chapter_label": chapter ?? NSNull(), "note": note ?? NSNull(), "created_at": ago(minutes: minutes),
+                "minutes": timeRead ?? NSNull(),
             ]
         }
         // What friends logged lately: Friends' timeline, and "2h ago" under Ana in the bar.
@@ -389,8 +392,8 @@ enum ShowcaseFixtures {
             friendLogged(9201, ana, id(213), lantern, format: "audiobook", percent: 71, minutes: 130),
             friendLogged(9202, priya, id(211), lantern, format: "ebook", percent: 55, minutes: 60 * 7),
             friendLogged(9203, leo, id(215), pines, format: "physical", percent: 100, minutes: 60 * 24 * 11),
-            logged(9101, eLantern, format: "ebook", percent: 42, page: 161, chapter: "Chapter 12", note: "The harbor master again.", minutes: 40),
-            logged(9102, eLantern, format: "ebook", percent: 36, page: 139, chapter: "Chapter 10", minutes: 60 * 26),
+            logged(9101, eLantern, format: "ebook", percent: 42, page: 161, chapter: "Chapter 12", note: "The harbor master again.", timeRead: 35, minutes: 40),
+            logged(9102, eLantern, format: "ebook", percent: 36, page: 139, chapter: "Chapter 10", timeRead: 65, minutes: 60 * 26),
             logged(9103, eLantern, format: "ebook", percent: 27, page: 104, chapter: "Chapter 8", minutes: 60 * 50),
             logged(9104, eLantern, format: "ebook", percent: 15, page: 58, chapter: "Chapter 4", minutes: 60 * 24 * 5),
             logged(9105, eLantern, format: "ebook", percent: 6, page: 23, chapter: "Chapter 2", minutes: 60 * 24 * 8),
@@ -430,11 +433,21 @@ enum ShowcaseFixtures {
         ]
     }
 
+    /// What my_pick_vote answers: three books up for a vote.
+    static func pickVote(closed: Bool, votes: [Int]) -> [String: Any] {
+        [
+            "code": "k3m9x2ab", "name": "Sam", "closes_at": ahead(days: closed ? -1 : 2.6), "closed": closed, "mine": true,
+            "voted_for": NSNull(), "total": votes.reduce(0, +),
+            "books": zip([orchard, rivers, pines], votes).map { pick, count in book(pick).merging(["votes": count]) { $1 } },
+        ]
+    }
+
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
         switch name {
         case "my_blocks": return [Any]()
         case "reader_goal":
-            // The year's goal with its progress, in the unit `-showcaseGoal` picks.
+            // The year's goal with its progress, in the unit `-showcaseGoal` picks. Next year's isn't set.
+            if let year = params["p_year"] as? Int, year > Calendar.current.component(.year, from: Date()) { return [Any]() }
             let g = yearGoal
             return [["unit": g["unit"] ?? "books", "target": g["target"] ?? 0, "done": g["finished"] ?? 0]]
         case "profile_bookcase":
@@ -548,7 +561,21 @@ enum ShowcaseFixtures {
             return [(me, 6, 27, 12), (priya, 5, 31, 9), (leo, 4, 14, 3), (ana, 3, 22, 5)].map {
                 ["user_id": s($0.0), "days_this_week": $0.1, "books_this_year": $0.2, "streak": $0.3] as [String: Any]
             }
-        case "profile_access": return [["can_see_shelf": true, "accepts_friend_requests": true]]
+        case "profile_access":
+            let mine = (params["p_user"] as? String)?.lowercased() == s(me).lowercased()
+            return [["can_see_shelf": mine || !Showcase.stranger, "accepts_friend_requests": true]]
+        // `-showcaseVote open|closed` starts with a vote; without it you haven't asked yet.
+        case "my_pick_vote":
+            let args = ProcessInfo.processInfo.arguments
+            guard let i = args.firstIndex(of: "-showcaseVote"), i + 1 < args.count else { return NSNull() }
+            return pickVote(closed: args[i + 1] == "closed", votes: [4, 2, 1])
+        case "start_pick_vote": return pickVote(closed: false, votes: [0, 0, 0])
+        case "public_page":
+            let reading = book(tide).merging(["percent": 31]) { $1 }
+            let finished = [(salt, 10), (pines, 9), (orchard, 7), (rivers, 8), (ember, 6)].map { pick, rating in
+                book(pick).merging(["rating": rating]) { $1 }
+            }
+            return ["top_books": [salt, lantern, pines, orchard].map(book), "reading": [reading], "finished": finished, "dates_hidden": false] as [String: Any]
         case "profile_space":
             // Sam's own page, arranged for the App Store shot: a full Top 8, the reader portrait
             // right under it, then the bookcase; panels with nothing to show are hidden.
@@ -685,7 +712,7 @@ enum ShowcaseFixtures {
             "key": "audiobook", "title": "Audiobook", "purchase": true, "note": NSNull(),
             "links": [link("libro_fm", "Libro.fm", "L", "Every audiobook is DRM-free", "drm_free", "DRM-free")],
         ]
-        let footnote = "Bought a DRM‑free ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store."
+        let footnote = "Bought a DRM‑free ebook? Download the file on your iPhone, then import it with the + in your Library. Book Worms doesn't sell books; you buy from the store."
         switch args[i + 1] {
         case "free":
             let free: [String: Any] = [
@@ -747,6 +774,7 @@ enum ShowcaseFixtures {
     static func web(path: String, items: [URLQueryItem], method: String) -> Any? {
         switch path {
         case "/api/v1/stats": return stats()
+        case "/api/v1/history": return history(items.first { $0.name == "month" }?.value)
         case "/api/v1/whats-new": return ["items": [Any]()]
         case "/api/v1/stacks": return ["names": [String: String]()]
         case "/api/v1/spine-colors": return ["palettes": Showcase.spines ? spinePalettes() : [:], "pending": 0] as [String: Any]
@@ -936,6 +964,95 @@ enum ShowcaseFixtures {
                 ["key": "streak", "label": "Streak", "value": 12, "target": 14, "fraction": 0.86, "closed": false, "caption": "12 days"],
             ],
             "dailyGoal": 30,
+            // Your own date, and the audiobook's from the club's schedule.
+            "finishGoals": [
+                ["userBookId": s(eOrchard), "bookId": s(orchard), "finishBy": day(8), "remind": false, "club": ["id": s(club), "name": "Thursday Night Readers"]],
+                ["userBookId": s(eLantern), "bookId": s(lantern), "finishBy": day(17), "remind": true, "club": NSNull()],
+            ],
+            "shelfGoals": [["shelfId": s(id(902)), "finishBy": day(60)]],
+            "paceGoal": ["unit": "pages", "from": 18, "target": 22, "endsOn": day(38)],
+            "weekAverages": [
+                ["endsOn": day(-21), "pages": 15, "minutes": 18], ["endsOn": day(-14), "pages": 17, "minutes": 22],
+                ["endsOn": day(-7), "pages": 19, "minutes": 24], ["endsOn": day(0), "pages": 21, "minutes": 25],
+            ],
+            "dailyAverage": ["pages": 21, "minutes": 25],
+        ]
+    }
+
+    /// Log entries deleted on the reading history this run: a reload leaves them out, as the website's would.
+    nonisolated(unsafe) static var deletedEntries: Set<Int> = []
+
+    /// A month of the reading history as /api/v1/history sends it (`asked` is YYYY-MM or a day
+    /// in it): a steady habit with the odd day off, a second book on the bigger days, today's
+    /// two sittings (the entries on The Lantern Keeper's own log) and a day marked as read.
+    static func history(_ asked: String?) -> [String: Any] {
+        let today = day(0)
+        let thisMonth = String(today.prefix(7))
+        let month = asked.map { String($0.prefix(7)) }.flatMap { $0.count == 7 && $0 <= thisMonth ? $0 : nil } ?? thisMonth
+        func at(_ date: String, _ hour: Int, _ minute: Int) -> String {
+            let f = DateFormatter()
+            f.calendar = Calendar(identifier: .gregorian)
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.dateFormat = "yyyy-MM-dd HH:mm"
+            return iso(f.date(from: String(format: "%@ %02d:%02d", date, hour, minute)) ?? Date())
+        }
+        func entry(_ n: Int, _ date: String, _ hour: Int, _ minute: Int, page: Int? = nil, previous: Int? = nil, seconds: Int? = nil,
+                   percent: Double, chapter: String? = nil, note: String? = nil, timeRead: Int? = nil) -> [String: Any]? {
+            deletedEntries.contains(n) ? nil : [
+                "id": n, "format": seconds == nil ? "ebook" : "audiobook", "percent": percent, "page": page ?? NSNull(),
+                "position_seconds": seconds ?? NSNull(), "chapter_label": chapter ?? NSNull(), "note": note ?? NSNull(),
+                "created_at": at(date, hour, minute), "minutes": timeRead ?? NSNull(), "previous_page": previous ?? NSNull(),
+            ]
+        }
+        func read(_ entryId: UUID, _ bookId: UUID, _ summary: String, _ entries: [[String: Any]?]) -> [String: Any]? {
+            let kept = entries.compactMap { $0 }
+            guard !kept.isEmpty, let book = books.first(where: { $0.0 == bookId }) else { return nil }
+            return [
+                "userBookId": s(entryId), "bookId": s(bookId), "title": book.1, "summary": summary, "entries": kept,
+                "coverUrl": Showcase.covers ? "https://showcase.invalid/showcase-covers/\(s(bookId)).jpg" as Any : NSNull(),
+            ]
+        }
+        var days: [[String: Any]] = []
+        var pages = 0, listened = 0, active = 0
+        for date in HistoryCalendar.weeks(of: month).joined().compactMap({ $0 }) where date <= today {
+            let n = Int(date.suffix(2)) ?? 1
+            let seed = (n * 37 + (Int(month.suffix(2)) ?? 0) * 5) % 11
+            if date == today {
+                // 22 pages of the book you're reading and a short listen: Stats' "22 of 30 pages" today.
+                let found = [
+                    read(eLantern, lantern, "22 pages · 35m read", [
+                        entry(9101, date, 21, 2, page: 161, previous: 139, percent: 42, chapter: "Chapter 12", note: "The harbor master again.", timeRead: 35),
+                    ]),
+                    read(eOrchard, orchard, "18m listened", [entry(9151, date, 8, 52, seconds: 25_200, percent: 70, chapter: "Chapter 18")]),
+                ].compactMap { $0 }
+                days.append(["date": date, "level": 2, "fixed": false, "summary": "22 pages · 18m listened · 35m read", "books": found])
+                pages += 22; listened += 18 * 60; active += 1
+            } else if date == day(-2) {
+                days.append(["date": date, "level": 0, "fixed": true, "summary": "Marked as read to keep your streak", "books": [Any]()])
+            } else if seed >= 2 {
+                let count = [8, 14, 22, 27, 34, 41, 48, 64, 72][seed - 2]
+                let page = 40 + n * 3
+                let listens = seed >= 8
+                // What is left counts again after a delete, as on the website.
+                let countedPages = deletedEntries.contains(9500 + n * 2) ? 0 : count
+                let countedSeconds = !listens || deletedEntries.contains(9501 + n * 2) ? 0 : 25 * 60
+                guard countedPages + countedSeconds > 0 else { continue }
+                let found = [
+                    read(eLantern, lantern, "\(count) pages", [
+                        entry(9500 + n * 2, date, 21, 10 + n, page: page, previous: page - count, percent: Double(page) / 3.84, chapter: "Chapter \(1 + n / 3)"),
+                    ]),
+                    listens ? read(eOrchard, orchard, "25m listened", [entry(9501 + n * 2, date, 7, 40, seconds: 3600 + n * 900, percent: Double(10 + n * 2))]) : nil,
+                ].compactMap { $0 }
+                let level = countedPages < 10 ? 1 : countedPages < 30 ? 2 : countedPages < 60 ? 3 : 4
+                days.append(["date": date, "level": level, "fixed": false, "summary": DateFormatting.amount(pages: countedPages, seconds: countedSeconds), "books": found])
+                pages += countedPages; listened += countedSeconds; active += 1
+            }
+        }
+        return [
+            "month": month, "today": today, "firstMonth": HistoryCalendar.add(months: -3, to: thisMonth),
+            "readingDays": active == 0 ? "Nothing logged this month" : "\(active) reading \(active == 1 ? "day" : "days")",
+            "summary": DateFormatting.amount(pages: pages, seconds: listened),
+            "days": days,
         ]
     }
 
@@ -963,6 +1080,9 @@ enum ShowcaseFixtures {
     static func route(for screen: String) -> DeepLinks.Route? {
         switch screen {
         case "stats": return .stats
+        case "goals": return .goals
+        // The reading history, on today; `-showcaseDay -3` opens it three days back.
+        case "history": return .history(Showcase.historyDay.map(day))
         case "reader": return .book(lantern)
         // The book page: a club read in progress, a finished book, and one not in the library.
         case "book": return .notification("books/\(s(lantern))")
@@ -1033,6 +1153,13 @@ enum ShowcaseFixtures {
             saved["created_at"] = ago(minutes: 0)
             return [saved]
         }
+        if table == "progress_events", method == "DELETE" {
+            // The reading history's next reload leaves the entry out.
+            for id in filters.filter({ $0.name == "id" }).compactMap({ $0.value?.replacingOccurrences(of: "eq.", with: "") }).compactMap(Int.init) {
+                deletedEntries.insert(id)
+            }
+            return []
+        }
         if table == "reading_timers", method == "DELETE" {
             store["reading_timers"] = []
             return []
@@ -1051,6 +1178,8 @@ enum ShowcaseFixtures {
             }
             return []
         }
+        // Cheers you give, kept apart from the ones you got: they have no sender or event to show.
+        if table == "cheers", method == "POST", let row = body as? [String: Any] { store["cheers_given", default: []].append(row) }
         if method == "PATCH" {
             let changes = body as? [String: Any] ?? [:]
             let ids = filters.filter { $0.name == "id" }.compactMap { $0.value?.replacingOccurrences(of: "eq.", with: "").lowercased() }

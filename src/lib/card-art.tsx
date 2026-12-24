@@ -19,7 +19,7 @@ const fonts = Promise.all([
   readFile(join(process.cwd(), "src/assets/fonts/Fraunces-SemiBold.ttf")),
 ]);
 
-const toArrayBuffer = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+export const toArrayBuffer = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 
 /** The `fonts` option for ImageResponse. */
 export async function cardFonts() {
@@ -116,6 +116,58 @@ export function CardBookplate({ plate, size }: { plate: Bookplate; size: number 
           {plate.initials}
         </div>
       )}
+    </div>
+  );
+}
+
+export const STAR_PATH = "M12 2.4l2.9 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.2l-6 3.3 1.3-6.6-4.9-4.6 6.7-.8z";
+
+/** A star, filled to a share (1, 0.5 or 0). Drawn, since the card's font has no star. */
+export function Star({ size, fill, look }: { size: number; fill: number; look: CardLook }) {
+  return (
+    <div style={{ display: "flex", position: "relative", width: size, height: size, marginRight: Math.round(size * 0.18) }}>
+      <svg width={size} height={size} viewBox="0 0 24 24" style={{ position: "absolute", left: 0, top: 0 }}>
+        <path d={STAR_PATH} fill={look.well} stroke={look.edge} strokeWidth={1} />
+      </svg>
+      {fill > 0 && (
+        <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: size * fill, height: size, overflow: "hidden" }}>
+          <svg width={size} height={size} viewBox="0 0 24 24">
+            <path d={STAR_PATH} fill={look.mark} />
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A cover on a card. One that is missing or wouldn't load is the book's title on a plain tile. */
+export function CoverTile({ look, src, title, width, marginLeft = 0, shadow }: { look: CardLook; src: string | null; title: string; width: number; marginLeft?: number; shadow?: string }) {
+  const height = Math.round(width * 1.5);
+  const radius = Math.round(width / 16);
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
+    <img src={src} alt="" width={width} height={height} style={{ objectFit: "cover", marginLeft, borderRadius: radius, border: `1px solid ${look.edge}`, ...(shadow ? { boxShadow: shadow } : {}) }} />
+  ) : (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width,
+        height,
+        marginLeft,
+        padding: Math.round(width / 12),
+        borderRadius: radius,
+        border: `1px solid ${look.edge}`,
+        ...(shadow ? { boxShadow: shadow } : {}),
+        backgroundColor: look.well,
+        color: look.ink,
+        fontSize: Math.max(13, Math.round(width / 8.5)),
+        lineHeight: 1.2,
+        textAlign: "center",
+      }}
+    >
+      {clip(title, width < 120 ? 28 : 44)}
     </div>
   );
 }

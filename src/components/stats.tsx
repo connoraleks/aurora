@@ -1,6 +1,8 @@
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { dayEffort, formatCount, formatHours, shortAmount, type DayActivity, type HeatmapCell } from "@/domain/stats";
+import { dayEffort, describeAmount, shortAmount, type DayActivity, type HeatmapCell } from "@/domain/stats";
+import { amountPercent } from "@/domain/progress";
 
 export function StatTile({
   label,
@@ -22,15 +24,7 @@ export function StatTile({
   );
 }
 
-/** "40 pages · 1h 5m" — what a day or period amounted to. */
-export function describeAmount({ pages, seconds }: { pages: number; seconds: number }): string {
-  const parts: string[] = [];
-  if (pages > 0) parts.push(`${formatCount(pages)} ${pages === 1 ? "page" : "pages"}`);
-  if (seconds > 0) parts.push(`${formatHours(seconds)} listened`);
-  return parts.join(" · ") || "Nothing logged";
-}
-
-const LEVEL_CLASS = ["bg-surface-sunken", "bg-accent/25", "bg-accent/45", "bg-accent/70", "bg-accent"] as const;
+export const LEVEL_CLASS = ["bg-surface-sunken", "bg-accent/25", "bg-accent/45", "bg-accent/70", "bg-accent"] as const;
 
 function dateLabel(date: string, opts: Intl.DateTimeFormatOptions) {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", ...opts });
@@ -42,18 +36,21 @@ function cellTitle(cell: HeatmapCell): string {
   const amount =
     cell.day.pages > 0 || cell.day.seconds > 0
       ? describeAmount(cell.day)
-      : `${Math.round(cell.day.percent)}% of a book`;
+      : `${amountPercent(cell.day.percent)}% of a book`;
   return `${when}: ${amount}`;
 }
 
-/** A year of reading days, GitHub-style. Scrolls sideways on narrow screens. */
+/**
+ * A year of reading days, GitHub-style. Scrolls sideways on narrow screens, and opens there on
+ * its newest weeks: the scroller runs right to left, the squares inside it left to right.
+ */
 export function ActivityHeatmap({ weeks }: { weeks: HeatmapCell[][] }) {
   const readDays = weeks.flat().filter((cell) => cell.day && !cell.future).length;
   return (
     <div className="flex flex-col gap-3">
       {/* Focusable so the keyboard can scroll it sideways on narrow screens. */}
-      <div className="overflow-x-auto pb-1" tabIndex={0} role="group" aria-label="Reading activity, scrolls sideways">
-        <div className="flex w-max gap-[3px]" role="img" aria-label={`Reading activity over the last year: ${readDays === 1 ? "1 day" : `${readDays} days`} with reading`}>
+      <div dir="rtl" className="overflow-x-auto pb-1" tabIndex={0} role="group" aria-label="Reading activity, scrolls sideways">
+        <div dir="ltr" className="flex w-max min-w-full gap-[3px]" role="img" aria-label={`Reading activity over the last year: ${readDays === 1 ? "1 day" : `${readDays} days`} with reading`}>
           {weeks.map((week) => (
             <div key={week[0].date} className="flex flex-col gap-[3px]">
               {week.map((cell) => (
@@ -96,24 +93,20 @@ function barStyle(fraction: number): CSSProperties {
 /**
  * Seven bars for the last week. Bars keep a fixed width and small corner radius at any
  * card size, any day with reading gets a visible bar, and each bar is labelled with its
- * amount. Today's column is highlighted.
+ * amount. Today's column is highlighted. With `dayHref`, each day is a link (on Stats, to
+ * that day in the reading history).
  */
-export function WeekBars({ days, today }: { days: DayActivity[]; today: string }) {
+export function WeekBars({ days, today, dayHref }: { days: DayActivity[]; today: string; dayHref?: (date: string) => string }) {
   const max = Math.max(1, ...days.map((d) => dayEffort(d)));
   return (
     <ul className="grid h-36 grid-cols-7 gap-1.5" aria-label="Reading over the last 7 days">
       {days.map((d) => {
         const effort = dayEffort(d);
         const isToday = d.date === today;
-        return (
-          <li
-            key={d.date}
-            className={cn(
-              "flex h-full w-full max-w-13 flex-col items-center gap-2 justify-self-center rounded-xl pt-1 pb-1.5",
-              isToday && "bg-surface-sunken/60",
-            )}
-            title={`${dateLabel(d.date, { weekday: "long" })}: ${describeAmount(d)}`}
-          >
+        const words = `${dateLabel(d.date, { weekday: "long" })}: ${describeAmount(d)}`;
+        const column = cn("flex h-full w-full flex-col items-center gap-2 rounded-xl pt-1 pb-1.5", isToday && "bg-surface-sunken/60");
+        const bar = (
+          <>
             <div className="flex w-full flex-1 flex-col items-center justify-end pt-5">
               <span
                 className={cn(
@@ -135,10 +128,21 @@ export function WeekBars({ days, today }: { days: DayActivity[]; today: string }
                 )}
               </span>
             </div>
-            <span className={cn("text-xs", isToday ? "font-semibold text-accent" : "text-ink-faint")}>
+            <span aria-hidden={dayHref ? true : undefined} className={cn("text-xs", isToday ? "font-semibold text-accent" : "text-ink-faint")}>
               {dateLabel(d.date, { weekday: "narrow" })}
             </span>
-            <span className="sr-only">{`${dateLabel(d.date, { weekday: "long" })}: ${describeAmount(d)}`}</span>
+            {!dayHref && <span className="sr-only">{words}</span>}
+          </>
+        );
+        return (
+          <li key={d.date} className="h-full w-full max-w-13 justify-self-center" title={words}>
+            {dayHref ? (
+              <Link href={dayHref(d.date)} aria-label={`${words}. Open this day`} className={cn(column, "transition-colors duration-150 hover:bg-surface-sunken")}>
+                {bar}
+              </Link>
+            ) : (
+              <div className={column}>{bar}</div>
+            )}
           </li>
         );
       })}

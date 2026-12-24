@@ -119,7 +119,7 @@ struct ProfileBookcaseSheet: View {
             .themedForm()
             .navigationTitle("How others see your bookcase")
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
             .onAppear {
                 guard !loaded else { return }
                 choice = initial

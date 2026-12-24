@@ -14,6 +14,7 @@
  */
 
 import { seriesHint, seriesKey } from "./discovery";
+import { wholePercent } from "./progress";
 
 export interface SeriesSource {
   status: string;
@@ -190,7 +191,7 @@ export function seriesSummary<T extends SeriesSource>(
   ].sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || byTitle(a.title, b.title));
   const reading = slots.find((s) => s.entry?.status === "reading");
   if (reading) {
-    const pct = Math.floor(Number(reading.entry?.progress_percent ?? 0));
+    const pct = wholePercent(Number(reading.entry?.progress_percent ?? 0));
     parts.push(`Reading ${reading.title}${pct > 0 ? ` (${pct}%)` : ""}`);
   } else {
     const next = slots.find((s) => !s.entry || s.entry.status === "want_to_read");

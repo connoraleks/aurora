@@ -213,6 +213,9 @@ export default async function HomePage() {
           <WeekBars days={stats.lastSevenDays} today={stats.today} />
           <div className="border-t border-line pt-5">
             <ReadingGoal year={stats.year.year} pace={stats.yearGoal} upcoming={stats.upcomingGoal} compact />
+            <Link href="/goals" className="tap-target mt-4 inline-block text-sm text-ink-muted hover:text-ink">
+              Your goals →
+            </Link>
           </div>
           {almost?.next && profile && (
             <Link
@@ -425,7 +428,7 @@ export default async function HomePage() {
         {/* Today's goal only: the streak, the yearly goal and the week's pages are on the This week card. */}
         {stats && (
           <div className="flex flex-wrap gap-2">
-            <Chip href="/stats">
+            <Chip href="/goals">
               <RingStack rings={stats.rings} size={20} stroke={3} />
               {stats.rings[0].caption} today
             </Chip>

@@ -42,7 +42,7 @@ extension View {
 
 /// How much of the foot of the right-hand column the front camera takes. Folded and turned so
 /// the top of the phone points right, the camera is in the screen's bottom right corner, just
-/// where the tab bar, a sheet's Close and the readers' last button go; iOS hides the clock and
+/// where the tab bar and the readers' last button go; iOS hides the clock and
 /// battery that way round, so the room is at the top of the column instead.
 enum CameraFoot {
     /// From the bottom of the view up to the top of the camera's area; 0 when the camera is

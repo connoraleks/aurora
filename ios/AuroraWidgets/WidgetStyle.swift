@@ -288,7 +288,7 @@ extension Color {
 }
 
 extension WidgetSnapshot.Book {
-    var percentText: String { "\(Int(percent.rounded(.down)))%" }
+    var percentText: String { Percent.text(percent) }
 }
 
 extension Color {

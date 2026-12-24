@@ -36,15 +36,38 @@ export interface SharePictureRequest {
    * chats show a link people can tap: text inside a picture can't be tapped anywhere.
    */
   linkPath?: string;
+  /**
+   * A sticker: one shape cut out of its background, to go over the reader's own photo. It
+   * starts on Paper, shows on a plain backing, and can be copied to paste into a story.
+   */
+  cutOut?: boolean;
 }
 
-/** `options`: choices of the picture's own (a switch for what it shows), under the shape and look. */
-export function SharePicturePanel({ request, note, options, onDone }: { request: SharePictureRequest; note?: ReactNode; options?: ReactNode; onDone: () => void }) {
+/** One of a picture's choices, as a pill: its shape, its look, a side of the library card. */
+export const pictureChoice = (on: boolean) =>
+  cn("h-8 rounded-full border px-3 text-sm font-medium", on ? "border-transparent bg-primary text-primary-ink" : "border-line text-ink-muted hover:text-ink");
+
+/** Whether the picture says who it is about. */
+export function NameSwitch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
+      <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} className="size-5 shrink-0 accent-accent" />
+      <span className="min-w-0">{label}</span>
+    </label>
+  );
+}
+
+/**
+ * `options`: choices of the picture's own (a switch for what it shows), under the shape and look.
+ * `footer`: something else to do from here (send a link instead), under the picture's buttons.
+ */
+export function SharePicturePanel({ request, note, options, footer, onDone }: { request: SharePictureRequest; note?: ReactNode; options?: ReactNode; footer?: ReactNode; onDone: () => void }) {
   const [shape, setShape] = useState<QuoteCardShape>("square");
-  const [theme, setTheme] = useState<QuoteCardTheme>("night");
+  const [theme, setTheme] = useState<QuoteCardTheme>(request.cutOut ? "paper" : "night");
   const [card, setCard] = useState<{ key: string; url: string; file: File } | null>(null);
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
-  const { endpoint, fileName, problem } = request;
+  const [copied, setCopied] = useState<string | null>(null);
+  const { endpoint, fileName, problem, cutOut = false } = request;
   const payload = JSON.stringify(request.payload);
   const key = `${payload}:${shape}:${theme}`;
   const early = problem?.(shape) ?? null;
@@ -95,19 +118,33 @@ export function SharePicturePanel({ request, note, options, onDone }: { request:
     }
   }
 
-  const chip = (on: boolean) =>
-    cn("h-8 rounded-full border px-3 text-sm font-medium", on ? "border-transparent bg-primary text-primary-ink" : "border-line text-ink-muted hover:text-ink");
+  // Not every browser can put a picture on the clipboard; those that can't still save or share it.
+  const canCopy = cutOut && ready != null && typeof ClipboardItem !== "undefined" && !!navigator.clipboard?.write;
+  async function copy() {
+    if (!ready) return;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": ready.file })]);
+      setCopied(key);
+    } catch {
+      setFailed({ key, message: "The picture couldn't be copied. Save it instead." });
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-line p-3">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Picture shape and look">
-        {SHAPES.map((s) => (
-          <button key={s.value} type="button" aria-pressed={shape === s.value} onClick={() => setShape(s.value)} className={chip(shape === s.value)}>
-            {s.label}
-          </button>
-        ))}
-        <span className="w-px self-stretch bg-line" aria-hidden />
+      <div className="flex flex-wrap gap-2" role="group" aria-label={cutOut ? "Picture look" : "Picture shape and look"}>
+        {!cutOut && (
+          <>
+            {SHAPES.map((s) => (
+              <button key={s.value} type="button" aria-pressed={shape === s.value} onClick={() => setShape(s.value)} className={pictureChoice(shape === s.value)}>
+                {s.label}
+              </button>
+            ))}
+            <span className="w-px self-stretch bg-line" aria-hidden />
+          </>
+        )}
         {THEMES.map((t) => (
-          <button key={t.value} type="button" aria-pressed={theme === t.value} onClick={() => setTheme(t.value)} className={chip(theme === t.value)}>
+          <button key={t.value} type="button" aria-pressed={theme === t.value} onClick={() => setTheme(t.value)} className={pictureChoice(theme === t.value)}>
             {t.label}
           </button>
         ))}
@@ -117,19 +154,27 @@ export function SharePicturePanel({ request, note, options, onDone }: { request:
         <Alert tone="danger">{error}</Alert>
       ) : (
         <div
-          className={cn("w-full max-w-64 overflow-hidden rounded-xl border border-line bg-surface-sunken", shape === "tall" ? "aspect-[9/16] max-w-44" : "aspect-square")}
+          className={cn(
+            "w-full max-w-64 overflow-hidden rounded-xl border border-line",
+            cutOut ? "aspect-[3/5] max-w-52 bg-accent-soft p-3" : shape === "tall" ? "aspect-[9/16] max-w-44 bg-surface-sunken" : "aspect-square bg-surface-sunken",
+          )}
           aria-busy={!ready}
         >
           {ready && (
             // eslint-disable-next-line @next/next/no-img-element -- a picture made on request, held in memory
-            <img src={ready.url} alt={request.alt} className="size-full object-cover" />
+            <img src={ready.url} alt={request.alt} className={cn("size-full", cutOut ? "object-contain" : "object-cover")} />
           )}
         </div>
       )}
       {note && <p className="text-xs text-ink-faint">{note}</p>}
       <div className="flex flex-wrap gap-2">
+        {canCopy && (
+          <Button size="sm" onClick={copy} aria-live="polite">
+            {copied === key ? "Copied" : "Copy"}
+          </Button>
+        )}
         {canShareFile && (
-          <Button size="sm" onClick={share}>
+          <Button size="sm" variant={canCopy ? "secondary" : "primary"} onClick={share}>
             Share
           </Button>
         )}
@@ -139,7 +184,7 @@ export function SharePicturePanel({ request, note, options, onDone }: { request:
             download={ready.file.name}
             className={cn(
               "inline-flex h-8 items-center rounded-full px-3.5 text-sm font-semibold",
-              canShareFile ? "text-ink-muted hover:bg-surface-sunken hover:text-ink" : "bg-primary text-primary-ink",
+              canShareFile || canCopy ? "text-ink-muted hover:bg-surface-sunken hover:text-ink" : "bg-primary text-primary-ink",
             )}
           >
             Save picture
@@ -149,6 +194,7 @@ export function SharePicturePanel({ request, note, options, onDone }: { request:
           Done
         </Button>
       </div>
+      {footer}
     </div>
   );
 }
@@ -169,7 +215,8 @@ export function SharePictureButton({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className={cn("flex flex-col gap-3", className)}>
+    // Open, it takes the whole line where buttons sit side by side.
+    <div className={cn("flex flex-col gap-3", open && "w-full", className)}>
       {!open && (
         <div>
           <Button size="sm" variant={variant} edge={variant === "ghost" ? "start" : undefined} onClick={() => setOpen(true)} aria-expanded={false}>

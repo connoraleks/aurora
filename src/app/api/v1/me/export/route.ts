@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const [
     profile, settings, shelf, collections, goals, measureGoals, friendships, clubs, comments, rsvps, ballots, pollVotes, cheers, quotes,
     page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices, lastActive, streakFixes,
-    notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer,
+    notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer, finishGoals, shelfGoals, paceGoal,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
@@ -85,6 +85,12 @@ export async function GET(request: Request) {
     supabase.rpc("my_duel_history"),
     supabase.from("book_tags").select("tag, user_book_id, created_at").eq("user_id", userId).limit(10_000),
     supabase.from("reading_timers").select("user_book_id, started_at, paused_at, paused_seconds").eq("user_id", userId).maybeSingle(),
+    // Books you want to finish by a date.
+    supabase.from("finish_goals").select("user_book_id, finish_by, remind, set_on, from_percent").eq("user_id", userId),
+    // Shelves you want to read.
+    supabase.from("shelf_goals").select("collection_id, finish_by, created_at").eq("user_id", userId),
+    // Your goal to read a little more a day.
+    supabase.from("pace_goals").select("unit, from_amount, target, ends_on, created_at").eq("user_id", userId).maybeSingle(),
   ]);
   // Progress is paged: the Data API caps a response at 1000 rows.
   const events: unknown[] = [];
@@ -160,6 +166,9 @@ export async function GET(request: Request) {
     duels: duels.data ?? [],
     book_tags: tags.data ?? [],
     reading_timer: timer.data ?? null,
+    finish_goals: finishGoals.data ?? [],
+    shelf_goals: shelfGoals.data ?? [],
+    pace_goal: paceGoal.data ?? null,
   };
 
   const date = new Date().toISOString().slice(0, 10);

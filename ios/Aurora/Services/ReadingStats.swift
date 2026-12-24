@@ -24,7 +24,12 @@ struct ReadingStats: Codable {
         /// (nil from an older website).
         var listenedPages: Int? = nil
         let percent: Double
+        /// Time read and listened, in minutes (nil from an older website).
+        var minutes: Int? = nil
         var id: String { date }
+
+        /// Anything read or listened to, a timed sitting that didn't move the place included (mirrors `readOnDay`).
+        var wasRead: Bool { effort > 0 || (minutes ?? 0) > 0 }
 
         /// Pages read plus pages listened, else percent points (mirrors `dayEffort`).
         var effort: Double {
@@ -155,6 +160,17 @@ struct ReadingStats: Codable {
     var weekDaysGoal: Int?
     /// The past week, read, fixed or missed, and how many fixes are left (older servers send none).
     var streakFix: StreakFix.Week?
+
+    /// Books with a day to finish them by, soonest first (older servers send none).
+    var finishGoals: [FinishGoal]?
+    /// Shelves whose books the reader wants to read, in the order they were set (older servers send none).
+    var shelfGoals: [ShelfGoal]?
+    /// The goal to read a little more a day, if there is one.
+    var paceGoal: PaceGoal?
+    /// The last four weeks, oldest first, up to today (older servers send none).
+    var weekAverages: [PaceGoal.Week]?
+    /// What the reader gets through on an average day lately (older servers send none).
+    var dailyAverage: DailyAverage?
 
     /// This year's goal, whatever it counts.
     var currentGoal: GoalPace? { yearGoal ?? goal }

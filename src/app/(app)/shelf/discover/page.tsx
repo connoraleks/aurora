@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AddBookButton, LibraryTabs } from "@/components/library-tabs";
+import { PickVoteCallout } from "@/components/pick-vote-callout";
 import { FeaturedRow, SuggestionRowView } from "@/components/suggestion-card";
 import { Popover } from "@/components/ui/popover";
 import { ButtonLink } from "@/components/ui/button";
@@ -278,6 +279,12 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/shelf/d
       <Suspense fallback={<div className="mb-8 h-9" />}>
         <Toolbar filters={filters} />
       </Suspense>
+      {/* While looking around, not while narrowing down by genre or length. */}
+      {!g && !l && (
+        <Suspense fallback={null}>
+          <PickVoteCallout />
+        </Suspense>
+      )}
       <Suspense key={`${g}-${l}`} fallback={<RowsLoading />}>
         <Rows filters={filters} />
       </Suspense>

@@ -11,7 +11,7 @@ struct FinishDateSheet: View {
     @State private var remembers: Bool
     @State private var date: Date
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     /// `suggested` (YYYY-MM-DD) starts the picker on that day, e.g. a book dropped on "Read in 2024".
     init(api: AuroraAPI, entry: ShelfEntry, suggested: String? = nil, onSaved: @escaping () async -> Void) {
@@ -36,9 +36,10 @@ struct FinishDateSheet: View {
                         ? "Counts toward that year's books. Books read before you shelved them don't add to your time read."
                         : "It stays in your library as read, without counting toward any year or your time read.")
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .themedForm()
+            .showsFormError(error)
             .navigationTitle(entry.status == "finished" ? "Finish date" : "Read it before")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -64,7 +65,7 @@ struct FinishDateSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = "Couldn't save. \(ErrorText.reason(error))"
+                self.error = FormError("Couldn't save. \(ErrorText.reason(error))")
             }
             isSaving = false
         }

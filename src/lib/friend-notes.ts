@@ -11,10 +11,9 @@ import {
 } from "@/domain/friend-notes";
 import type { ScheduleChapter } from "@/domain/buddy-schedule";
 import { getBookChapters } from "@/lib/data";
+import { FRIEND_NOTE_COLUMNS } from "@/lib/reads";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
-const NOTE_COLUMNS =
-  "id, kind, percent, body, created_at, reached_at, outcome, author:profiles!friend_notes_author_id_fkey(id, username, display_name, avatar_url), recipient:profiles!friend_notes_recipient_id_fkey(id, username, display_name, avatar_url), book:books(id, title, authors, cover_url)";
 
 const notes = (rows: unknown[] | null): FriendNote[] => (rows ?? []).map(parseFriendNote).filter((n): n is FriendNote => !!n);
 const waiting = (rows: unknown[] | null): WaitingNote[] => (rows ?? []).map(parseWaitingNote).filter((n): n is WaitingNote => !!n);
@@ -42,7 +41,7 @@ export const getBookFriendNotes = cache(async (bookId: string): Promise<BookFrie
   if (!viewer) return EMPTY;
   const supabase = await createClient();
   const [rows, mine, wait, reads] = await Promise.all([
-    supabase.from("friend_notes").select(NOTE_COLUMNS).eq("book_id", bookId).order("created_at", { ascending: false }).limit(100),
+    supabase.from("friend_notes").select(FRIEND_NOTE_COLUMNS).eq("book_id", bookId).order("created_at", { ascending: false }).limit(100),
     supabase.rpc("sent_friend_notes", { p_book: bookId }),
     supabase.rpc("waiting_notes", { p_book: bookId }),
     supabase.rpc("my_buddy_reads"),
@@ -75,8 +74,8 @@ export async function getFriendInbox(): Promise<FriendInbox> {
   const supabase = await createClient();
   const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
   const [recs, reached, wait, reads] = await Promise.all([
-    supabase.from("friend_notes").select(NOTE_COLUMNS).eq("recipient_id", viewer.id).eq("kind", "recommend").is("outcome", null).order("created_at", { ascending: false }).limit(30),
-    supabase.from("friend_notes").select(NOTE_COLUMNS).eq("recipient_id", viewer.id).eq("kind", "spot").gte("reached_at", since).order("reached_at", { ascending: false }).limit(20),
+    supabase.from("friend_notes").select(FRIEND_NOTE_COLUMNS).eq("recipient_id", viewer.id).eq("kind", "recommend").is("outcome", null).order("created_at", { ascending: false }).limit(30),
+    supabase.from("friend_notes").select(FRIEND_NOTE_COLUMNS).eq("recipient_id", viewer.id).eq("kind", "spot").gte("reached_at", since).order("reached_at", { ascending: false }).limit(20),
     supabase.rpc("waiting_notes", { p_book: null }),
     supabase.rpc("my_buddy_reads"),
   ]);

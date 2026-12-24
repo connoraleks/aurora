@@ -245,7 +245,7 @@ enum SeriesShelf {
                 return pa != pb ? pa < pb : titleKey(a.title) < titleKey(b.title)
             }
         if let reading = slots.first(where: { $0.status == "reading" }) {
-            let pct = Int(reading.percent.rounded(.down))
+            let pct = Percent.whole(reading.percent)
             return "\(head) · Reading \(reading.title)\(pct > 0 ? " (\(pct)%)" : "")"
         }
         if let next = slots.first(where: { $0.status == nil || $0.status == "want_to_read" }) {
@@ -345,7 +345,7 @@ extension AuroraAPI {
         }
         let rows: [Row] = try await client
             .from("books")
-            .select("id, title, cover_url, series_name, series_position")
+            .select(Reads.seriesBookColumns)
             .in("hardcover_series_id", values: Array(ids))
             .order("series_position", ascending: true, nullsFirst: false)
             .limit(1000)

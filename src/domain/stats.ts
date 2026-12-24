@@ -14,6 +14,7 @@
  */
 
 import type { ReadingFormat } from "./progress";
+import { amountPercent, wholePercent } from "./progress";
 
 export type ReadingSource = "manual" | "in_app" | "goodreads" | "storygraph" | "hardcover";
 
@@ -211,7 +212,7 @@ export function readOnDay(day: DayActivity | undefined): boolean {
 export function shortAmount(day: DayActivity): string {
   if (day.pages > 0) return day.pages >= 1000 ? `${(day.pages / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(day.pages);
   if (day.seconds > 0) return formatHours(day.seconds);
-  if (day.percent > 0) return `${Math.max(1, Math.round(day.percent))}%`;
+  if (day.percent > 0) return `${Math.max(1, amountPercent(day.percent))}%`;
   return (day.minutes ?? 0) > 0 ? formatHours((day.minutes ?? 0) * 60) : "";
 }
 
@@ -221,6 +222,11 @@ export function effortLevel(effort: number): 0 | 1 | 2 | 3 | 4 {
   if (effort < 30) return 2;
   if (effort < 60) return 3;
   return 4;
+}
+
+/** How dark a day's square is: 0 for a day with nothing, and at least 1 for a timed sitting that didn't move the place. */
+export function dayLevel(day: DayActivity | null | undefined): 0 | 1 | 2 | 3 | 4 {
+  return day && readOnDay(day) ? (Math.max(1, effortLevel(dayEffort(day))) as 1 | 2 | 3 | 4) : 0;
 }
 
 export interface HeatmapCell {
@@ -240,9 +246,7 @@ export function heatmap(days: ReadonlyMap<string, DayActivity>, today: string, w
     for (let d = 0; d < 7; d++) {
       const date = addDays(start, w * 7 + d);
       const day = days.get(date) ?? null;
-      // A timed sitting that didn't move the place still shows as a light day.
-      const level = day && readOnDay(day) ? (Math.max(1, effortLevel(dayEffort(day))) as HeatmapCell["level"]) : 0;
-      col.push({ date, day, level, future: date > today });
+      col.push({ date, day, level: dayLevel(day), future: date > today });
     }
     grid.push(col);
   }
@@ -331,6 +335,14 @@ export function yearSummary(
   return summary;
 }
 
+/** "40 pages · 1h 5m" — what a day or period amounted to. */
+export function describeAmount({ pages, seconds }: { pages: number; seconds: number }): string {
+  const parts: string[] = [];
+  if (pages > 0) parts.push(`${formatCount(pages)} ${pages === 1 ? "page" : "pages"}`);
+  if (seconds > 0) parts.push(`${formatHours(seconds)} listened`);
+  return parts.join(" · ") || "Nothing logged";
+}
+
 /** "1,234" */
 export function formatCount(n: number): string {
   return Math.round(n).toLocaleString("en-US");
@@ -407,7 +419,7 @@ export function goalPace(target: number, finished: number, today: string, unit: 
     target,
     finished,
     // Rounded down, like reading progress: 999 of 1,000 pages is 99%, not 100%.
-    percent: Math.min(100, Math.floor((finished / target) * 100)),
+    percent: wholePercent((finished / target) * 100),
     delta,
     status: finished >= target ? "done" : delta >= slack ? "ahead" : delta <= -slack ? "behind" : "on_track",
     perMonthNeeded: remaining === 0 ? 0 : unit === "pages" ? Math.round(perMonth) : Math.round(perMonth * 10) / 10,
@@ -438,6 +450,14 @@ export interface UpcomingGoal {
  */
 export function upcomingGoalYear(today: string): number | null {
   return today.slice(5, 7) === "12" ? Number(today.slice(0, 4)) + 1 : null;
+}
+
+/**
+ * Which year's goal to show first where both can be set: this year's, or next year's when it
+ * can be set and this year has none.
+ */
+export function goalYearFirst(year: number, goal: GoalChoice | null, upcoming: UpcomingGoal | null): number {
+  return !goal && upcoming ? upcoming.year : year;
 }
 
 /** "24 books", "5,000 pages", "1 hour". */
@@ -504,7 +524,7 @@ export function estimateFinish(
   else if (current.format !== "audiobook" && current.pages) {
     const pages = Math.max(1, Math.round((left / 100) * current.pages));
     remaining = `${formatCount(pages)} ${pages === 1 ? "page" : "pages"} left`;
-  } else remaining = `${Math.ceil(left)}% to go`;
+  } else remaining = `${100 - wholePercent(current.percent)}% to go`;
 
   const none = { remaining, percentPerDay: null, daysLeft: null, finishDate: null };
   if (left === 0) return none;

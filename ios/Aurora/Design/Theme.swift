@@ -539,6 +539,31 @@ struct Chip: View {
     }
 }
 
+/// "See all stats ›": the quiet link words on a card that lead to a fuller page.
+struct MoreLabel<Style: ShapeStyle>: View {
+    let title: String
+    let color: Style
+
+    init(_ title: String, color: Style) {
+        self.title = title
+        self.color = color
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title)
+            Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(color)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+extension MoreLabel where Style == Color {
+    init(_ title: String) { self.init(title, color: Theme.accent) }
+}
+
 /// A section heading with small labels or links after it ("3 new", "See all"). The labels
 /// go under the heading at accessibility sizes, and whenever they would push the heading onto
 /// a second line, so the heading keeps the full width instead of breaking a word per line.
@@ -623,7 +648,7 @@ struct AuroraProgressBar: View {
         .accessibilityElement()
         .accessibilityLabel("Progress")
         // Rounded down, like the number beside it: 99.6% is not "100 percent".
-        .accessibilityValue("\(Int((max(0, min(1, fraction)) * 100).rounded(.down))) percent")
+        .accessibilityValue("\(Percent.whole(fraction * 100)) percent")
     }
 }
 

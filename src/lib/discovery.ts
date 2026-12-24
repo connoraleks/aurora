@@ -52,6 +52,7 @@ import {
 import { saveToCatalog } from "@/lib/catalog-writes";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
 import { loadPicks, schedulePicks, weeklyPicksOn } from "@/lib/picks";
+import { OPEN_ROUND_COLUMNS } from "@/lib/reads";
 
 const TIMEOUT_MS = 5000;
 const DAY = 86_400;
@@ -367,7 +368,7 @@ async function readerContext(supabase: SupabaseClient, userId: string) {
     ),
     supabase
       .from("user_books")
-      .select(`id, rating, status, moods, reviewed_at, updated_at, book:books!inner(${CATALOG_COLUMNS})`)
+      .select(`id, rating, status, moods, reviewed_at, updated_at, book:shown_book!inner(${CATALOG_COLUMNS})`)
       .eq("user_id", userId)
       .then(({ data }) => (data ?? []) as unknown as ShelfRow[]),
     supabase
@@ -1096,7 +1097,7 @@ export interface OpenRound {
 export async function loadOpenRounds(supabase: SupabaseClient): Promise<OpenRound[]> {
   const { data } = await supabase
     .from("book_rounds")
-    .select("id, club_id, title, club:clubs!inner(name)")
+    .select(OPEN_ROUND_COLUMNS)
     .eq("status", "nominating")
     .order("created_at", { ascending: false })
     .limit(20);

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
 import type { Chapter } from "@/domain/chapters";
 import { readPlayerText } from "@/domain/player-screenshot";
-import { formatDuration, toClock, type ProgressMode, type ReadingFormat } from "@/domain/progress";
+import { formatDuration, toClock, type ProgressMode, type ReadingFormat, wholePercent } from "@/domain/progress";
 import { TIMER_WORDS, timerLogFill } from "@/domain/reading-timer";
 import { preferredProgressMode, type UserSettings } from "@/domain/settings";
 import { cn } from "@/lib/cn";
@@ -292,7 +292,7 @@ export function ProgressLogger({
             inputMode="decimal"
             required
             className="w-24!"
-            defaultValue={Math.floor(shelf.progress_percent) || ""}
+            defaultValue={wholePercent(shelf.progress_percent) || ""}
             key={`pct-${format}`}
           />
           <span>%</span>

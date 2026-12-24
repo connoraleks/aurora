@@ -12,7 +12,7 @@
  */
 
 /** Where an entry's button goes. Each platform maps these to its own screens. */
-export const WHATS_NEW_TARGETS = ["home", "library", "discover", "import", "find-book", "search", "clubs", "friends", "league", "stats", "settings"] as const;
+export const WHATS_NEW_TARGETS = ["home", "library", "discover", "import", "find-book", "search", "clubs", "friends", "league", "stats", "goals", "settings"] as const;
 export type WhatsNewTarget = (typeof WHATS_NEW_TARGETS)[number];
 
 /** Icons both platforms can draw (SF Symbols on iPhone, line icons on the web). */
@@ -40,6 +40,152 @@ export type WhatsNewRelease = {
 };
 
 export const WHATS_NEW: WhatsNewRelease[] = [
+  {
+    id: "2026-12-24k",
+    // Reading history: about when its pull request merges.
+    liveAt: "2026-12-24T19:00:00Z",
+    items: [
+      {
+        title: "Your reading, day by day",
+        how: "A calendar of each month, shaded by how much you read. Tap a day to see its books and everything you logged, and delete an entry that was a mistake. It's behind History on your stats.",
+        icon: "chart",
+        action: { label: "Open your stats", to: "stats" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-24j",
+    // Read a little more: about when its pull request merges.
+    liveAt: "2026-12-24T17:00:00Z",
+    items: [
+      {
+        title: "Read a little more",
+        how: "Start from what you read on an average day now, and aim a little higher by a day you pick. The Goals page shows each week next to the last.",
+        icon: "chart",
+        action: { label: "Set a goal", to: "goals" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-24i",
+    liveAt: "2026-12-24T15:55:05Z",
+    items: [
+      {
+        title: "Goals for the books you want to read",
+        how: "Pick the books, or use one of your shelves, and see how many you've finished. Add a day if you like, and we'll tell you how often to finish one. It's under Books to read on the Goals page.",
+        icon: "list",
+        action: { label: "Pick your books", to: "goals" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-24h",
+    liveAt: "2026-12-24T15:20:14Z",
+    items: [
+      {
+        title: "Let friends pick your next read",
+        how: "In Discover, tap Ask friends, choose two to four books and send the link. Anyone can vote, no account needed, and you watch the count.",
+        icon: "people",
+        action: { label: "Open Discover", to: "discover" },
+      },
+      {
+        title: "Your year in color",
+        how: "In Stats, under Share as a picture: a square for every day of the year, in the color of the book you were reading. Books you imported count too.",
+        icon: "sparkles",
+        action: { label: "Open Stats", to: "stats" },
+      },
+      {
+        title: "Turn your library card over",
+        how: "On your profile, open Library card and pick Back: your latest finishes, stamped in with their dates and your stars.",
+        icon: "book",
+      },
+      {
+        title: "Your library card in Apple Wallet",
+        how: "On your profile, open Library card and tap Add to Apple Wallet. It has a code that opens your page. Add it again whenever you want newer numbers on it.",
+        icon: "star",
+        platforms: ["ios"],
+      },
+      {
+        title: "See how well you match a friend",
+        how: "On a friend's profile, tap Reading match: how close your ratings are, what you both loved and your biggest argument.",
+        icon: "people",
+        action: { label: "Open Friends", to: "friends" },
+      },
+      {
+        title: "Share how your club rated a book",
+        how: "On your club's Books page, tap Share how we rated it under Finished. Every rating is a dot on one line, and nobody is named.",
+        icon: "star",
+        action: { label: "Open Clubs", to: "clubs" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-24g",
+    liveAt: "2026-12-24T14:48:27Z",
+    items: [
+      {
+        title: "Finish a book by a date",
+        how: "Pick a day for a book and see how many pages a day gets you there, and whether that fits how much you read now. Your clubs' dates show up on their own. Find it on the Goals page, or under More on a book's page.",
+        icon: "check",
+        action: { label: "Pick a book", to: "goals" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-24f",
+    liveAt: "2026-12-24T14:33:33Z",
+    items: [
+      {
+        title: "A page your friends can open",
+        how: "On your profile, open Library card and switch on Let anyone open my page. Friends without an account can then see your Top 8, what you're reading and your latest books from its link.",
+        icon: "people",
+        action: { label: "Open Settings", to: "settings" },
+      },
+      {
+        title: "Today's bookmark for your story",
+        how: "In Stats, under Share as a picture, pick Today's bookmark. It has no background, so copy it and paste it over your own photo.",
+        icon: "sparkles",
+        action: { label: "Open Stats", to: "stats" },
+      },
+      {
+        title: "Share your stack and your top shelf",
+        how: "Also in Stats: your latest finishes as a stack of spines beside a ruler, and your best-rated books on a bookcase.",
+        icon: "book",
+        action: { label: "Open Stats", to: "stats" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-24e",
+    liveAt: "2026-12-24T14:01:33Z",
+    items: [
+      {
+        title: "Add your own file on a book's page",
+        how: "Downloaded the ebook, comic or audiobook? Open the book and tap Add your file. It joins the copy you're already tracking and opens where you are.",
+        icon: "download",
+        action: { label: "Open Library", to: "library" },
+        platforms: ["ios"],
+      },
+      {
+        title: "Open downloads in Book Worms",
+        how: "In Files, tap a downloaded ebook, comic or audiobook, or hold it and choose Open With. Book Worms is now in the list, and a book you track gets its file without asking.",
+        icon: "book",
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
+    id: "2026-12-24d",
+    liveAt: "2026-12-24T13:48:26Z",
+    items: [
+      {
+        title: "All your goals in one place",
+        how: "Your yearly, daily and club goals now have their own page. Open Goals from Home or the You tab to see how you're doing and change them.",
+        icon: "star",
+        action: { label: "See your goals", to: "goals" },
+      },
+    ],
+  },
   {
     id: "2026-12-24c",
     // Your theme inside the book and comic readers: when their pull request merges.
@@ -549,12 +695,25 @@ export function releasesFor(platform: WhatsNewPlatform, releases: WhatsNewReleas
     .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
 }
 
+/** How many highlights the pop-up lists before "Show N more". */
+export const WHATS_NEW_POPUP_ITEMS = 6;
+
 /**
- * The release to pop up, if any: the newest one that is live (for this app build), newer than
- * the last one this device has seen, went live after the person joined (new members get
- * Getting started instead) and isn't stale.
+ * How many of `total` highlights the pop-up lists at first. One or two more than the usual
+ * number are simply shown, so nobody taps "Show 1 more".
  */
-export function releaseToShow(
+export function popupFirst(total: number): number {
+  return total <= WHATS_NEW_POPUP_ITEMS + 2 ? total : WHATS_NEW_POPUP_ITEMS;
+}
+
+/**
+ * The releases to pop up, newest first: every one that is live (for this app build), newer
+ * than the last one this device has seen, went live after the person joined (new members get
+ * Getting started instead) and isn't stale. All of them, not only the newest: an iPhone that
+ * goes from one App Store version to the next skips many releases at once, and so does a
+ * browser after a busy week. The first is the one to remember as seen.
+ */
+export function releasesToShow(
   releases: WhatsNewRelease[],
   {
     seenId,
@@ -562,17 +721,17 @@ export function releaseToShow(
     builtAt,
     now = new Date(),
   }: { seenId: string | null; joinedAt: string | null; builtAt?: Date | null; now?: Date },
-): WhatsNewRelease | null {
+): WhatsNewRelease[] {
   const cutoff = now.getTime() - WHATS_NEW_SHOW_DAYS * 86_400_000;
   const joined = joinedAt ? Date.parse(joinedAt) : null;
   const limit = Math.min(now.getTime(), builtAt ? builtAt.getTime() : Infinity);
-  for (const release of releases) {
-    const live = Date.parse(release.liveAt);
-    if (live > limit) continue; // not in this build (or not deployed yet)
-    if (seenId && release.id <= seenId) return null; // newest available is already seen
-    if (live < cutoff) return null;
-    if (joined !== null && live <= joined) return null;
-    return release;
-  }
-  return null;
+  return releases
+    .filter((release) => {
+      const live = Date.parse(release.liveAt);
+      if (live > limit) return false; // not in this build (or not deployed yet)
+      if (seenId && release.id <= seenId) return false;
+      if (live < cutoff) return false;
+      return joined === null || live > joined;
+    })
+    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
 }

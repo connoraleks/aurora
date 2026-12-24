@@ -5,9 +5,6 @@ import Supabase
 /// the database's call (friend_notes RLS, waiting_notes(), the buddy read RPCs); nothing here
 /// filters for privacy. Mirrors src/lib/friend-notes.ts and books/friend-note-actions.ts.
 extension AuroraAPI {
-    private static let noteColumns =
-        "id, kind, percent, body, created_at, reached_at, outcome, author:profiles!friend_notes_author_id_fkey(id, username, display_name, avatar_url), recipient:profiles!friend_notes_recipient_id_fkey(id, username, display_name, avatar_url), book:books(id, title, authors, cover_url)"
-
     private struct BookParam: Encodable { let p_book: UUID? }
     private struct ReadParam: Encodable { let p_id: UUID }
 
@@ -48,7 +45,7 @@ extension AuroraAPI {
         guard let me = try? await currentUserId() else { return BookFriendNotes() }
         async let rowsTask: [FriendNote] = client
             .from("friend_notes")
-            .select(Self.noteColumns)
+            .select(Reads.friendNoteColumns)
             .eq("book_id", value: bookId.uuidString)
             .order("created_at", ascending: false)
             .limit(100)
@@ -73,7 +70,7 @@ extension AuroraAPI {
         guard let me = try? await currentUserId() else { return FriendInbox() }
         async let rowsTask: [FriendNote] = client
             .from("friend_notes")
-            .select(Self.noteColumns)
+            .select(Reads.friendNoteColumns)
             .eq("recipient_id", value: me.uuidString)
             .order("created_at", ascending: false)
             .limit(100)

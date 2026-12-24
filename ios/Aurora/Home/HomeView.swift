@@ -91,7 +91,6 @@ struct HomeView: View {
             }
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
-                case .stats: StatsView(api: api)
                 case .notifications: NotificationsView(open: openNotification)
                 case .audibleSetup: AudibleAutoLogView()
                 }
@@ -111,9 +110,15 @@ struct HomeView: View {
             }
             // A widget tap (aurora://book/<id>) lands here, possibly before the shelf has loaded.
             .onChange(of: links.pending, initial: true) {
-                if links.pending == .stats {
-                    // A Stats widget tap (aurora://stats): stats is a page on Home now.
-                    path = NavigationPath([HomeRoute.stats])
+                if links.pending == .stats || links.pending == .goals {
+                    // A widget tap (aurora://stats, aurora://goals): both are pages on Home.
+                    path = NavigationPath([links.pending == .goals ? ReadingRoute.goals : .stats])
+                    links.pending = nil
+                } else if case .history(let day) = links.pending {
+                    // Behind Stats, where its link is, so Back leads there.
+                    var pages = NavigationPath([ReadingRoute.stats])
+                    pages.append(HistoryRoute(day: day))
+                    path = pages
                     links.pending = nil
                 } else if case .notification(let href) = links.pending {
                     links.pending = nil
@@ -136,10 +141,17 @@ struct HomeView: View {
                 openLinkedBook()
                 runQuickAction()
             }
+            // A stamp just earned is no longer the one you're "almost there" on.
+            .onChange(of: AchievementCenter.shared.version) {
+                Task {
+                    guard let board = await myAchievements() else { return }
+                    Motion.run { almost = AlmostThereCard.pick(board) }
+                }
+            }
             // Reading the cheer notification (New for you, the list, Clear all) clears the cheers
             // line too, as it does on the server.
             .onChange(of: notifications.unreadItems.contains { $0.kind == "cheer" }) { had, has in
-                if had && !has { withAnimation(.snappy) { cheers = [] } }
+                if had && !has { Motion.run { cheers = [] } }
             }
             .sheet(isPresented: $startingClub) {
                 NewClubSheet(api: api) { id in
@@ -149,7 +161,7 @@ struct HomeView: View {
             }
             .sheet(isPresented: $arranging) {
                 ArrangeHomeSheet(api: api, current: arrangement) { saved in
-                    withAnimation(.snappy) { arrangementCache = saved.cached }
+                    Motion.run { arrangementCache = saved.cached }
                 }
             }
             .sheet(isPresented: $importingBooks) {
@@ -235,13 +247,13 @@ struct HomeView: View {
             // Puts the cheers away for good, on the website too; new ones show up again.
             CardCloseButton(label: "Clear cheers") {
                 let cleared = cheers
-                withAnimation(.snappy) { cheers = [] }
+                Motion.run { cheers = [] }
                 Task {
                     do {
                         try await api.clearMyCheers()
                         notifications.cheersCleared()
                     } catch {
-                        withAnimation(.snappy) { cheers = cleared }
+                        Motion.run { cheers = cleared }
                     }
                 }
             }
@@ -532,7 +544,7 @@ struct HomeView: View {
                     case .start: startingClub = true
                     }
                 } onClose: {
-                    withAnimation(.snappy) { self.invitePrompt = (invitePrompt.hasLogged, true) }
+                    Motion.run { self.invitePrompt = (invitePrompt.hasLogged, true) }
                     Task { try? await api.dismissInvitePrompt() }
                 }
             } else {
@@ -640,9 +652,9 @@ struct HomeView: View {
             } onHide: {
                 Motion.run { nudgeHiddenUntil = Date().addingTimeInterval(ListeningNudge.hideFor).timeIntervalSince1970 }
             } onTurnOff: {
-                withAnimation(.snappy) { nudgeEnabled = false }
+                Motion.run { nudgeEnabled = false }
                 bookActions.show("Won't ask again. You can turn it back on in Settings.") {
-                    withAnimation(.snappy) { nudgeEnabled = true }
+                    Motion.run { nudgeEnabled = true }
                 }
             }
         }
@@ -794,7 +806,7 @@ struct HomeView: View {
                 }
             }
             ForEach(clubs.prefix(HomeLayout.clubCards)) { club in
-                ClubCardView(club: club, card: clubCards[club.id]) { route in path.append(route) }
+                ClubCardView(club: club, card: clubCards[club.id], path: $path)
             }
         }
     }
@@ -1169,7 +1181,7 @@ struct ContinueReadingCard: View {
                     // Shorter labels when the full ones don't fit (folded iPhone Duo cut them to
                     // "Conti…" and "Log pro…"). The percent is already shown above the bar.
                     ViewThatFits(in: .horizontal) {
-                        actionButtons(continueTitle: "Continue · \(Int(entry.progressPercent.rounded(.down)))%", logTitle: "Log progress")
+                        actionButtons(continueTitle: "Continue · \(Percent.whole(entry.progressPercent))%", logTitle: "Log progress")
                         actionButtons(continueTitle: "Continue", logTitle: "Log progress")
                         actionButtons(continueTitle: "Continue", logTitle: "Log")
                     }
@@ -1290,8 +1302,8 @@ struct ContinueReadingCard: View {
             // Duo) there's no room for both on one line: the estimate goes under the percent.
             let stacked = ax || fillsHeight
             AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
-                Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
-                    .rollsNumber(Int(entry.progressPercent.rounded(.down)))
+                Text(Percent.text(entry.progressPercent)).monospacedDigit()
+                    .rollsNumber(Percent.whole(entry.progressPercent))
                     .font(large ? Theme.display(30) : nil)
                     .foregroundStyle(large ? Theme.ink : Theme.inkMuted)
                 if !stacked { Spacer() }
@@ -1349,8 +1361,8 @@ struct ShelfRow: View {
                 if entry.status == "reading" {
                     HStack(spacing: 8) {
                         AuroraProgressBar(fraction: entry.progressPercent / 100)
-                        Text("\(Int(entry.progressPercent.rounded(.down)))%").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
-                            .rollsNumber(Int(entry.progressPercent.rounded(.down)))
+                        Text(Percent.text(entry.progressPercent)).font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
+                            .rollsNumber(Percent.whole(entry.progressPercent))
                     }
                     if let estimate, let text = today.flatMap(estimate.finishText) ?? Optional(estimate.remaining) {
                         Text(text).font(.caption2).foregroundStyle(Theme.inkFaint)
@@ -1368,7 +1380,7 @@ struct ShelfRow: View {
 }
 
 /// Pages Home pushes onto its own stack.
-enum HomeRoute: String, Hashable, Codable { case stats, notifications, audibleSetup }
+enum HomeRoute: String, Hashable, Codable { case notifications, audibleSetup }
 
 /// When Home lays its cards out in two columns. The same 600 the website uses, which an
 /// unfolded iPhone Duo (669pt upright, 951pt sideways) clears and a folded one (466pt) doesn't.
@@ -1390,8 +1402,8 @@ enum HomeLayout {
     static let clubCards = 3
 }
 
-/// This week's bars plus the yearly goal, like the website's Home card. On Home the card
-/// opens the full stats page, and "Almost there" sits at its foot as a second link (to
+/// This week's bars plus the yearly goal, like the website's Home card. On Home the bars
+/// open the full stats page and the goal opens Goals, and "Almost there" sits at its foot as a second link (to
 /// your achievements), as on the website.
 struct ThisWeekCard: View {
     let stats: ReadingStats
@@ -1404,11 +1416,12 @@ struct ThisWeekCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if showsLink {
-                NavigationLink(value: HomeRoute.stats) { week.contentShape(Rectangle()) }
+                NavigationLink(value: ReadingRoute.stats) { week.contentShape(Rectangle()) }
                     .buttonStyle(.plain)
             } else {
                 week
             }
+            goal
             if let almost, almost.next != nil, let username {
                 if fillsHeight { Spacer(minLength: 0) }
                 Divider().overlay(Theme.line)
@@ -1430,20 +1443,26 @@ struct ThisWeekCard: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             if showsLink {
-                HStack(spacing: 4) {
-                    Text("See all stats")
-                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.accent)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                MoreLabel("See all stats")
             }
             Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.footnote).foregroundStyle(Theme.inkMuted)
             WeekBars(days: stats.lastSevenDays, today: stats.today)
-            if let goal = stats.currentGoal {
-                Divider().overlay(Theme.line)
-                GoalSummary(goal: goal, year: stats.year.year)
-            }
+        }
+    }
+
+    /// The year's goal, or a way to set one. On Home it opens Goals.
+    @ViewBuilder private var goal: some View {
+        let words = VStack(alignment: .leading, spacing: 12) {
+            if let goal = stats.currentGoal { GoalSummary(goal: goal, year: stats.year.year) }
+            if showsLink { MoreLabel(stats.currentGoal == nil && stats.upcomingGoal?.choice == nil ? "Set a goal" : "See your goals") }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if showsLink {
+            Divider().overlay(Theme.line)
+            NavigationLink(value: ReadingRoute.goals) { words.contentShape(Rectangle()) }.buttonStyle(.plain)
+        } else if stats.currentGoal != nil {
+            Divider().overlay(Theme.line)
+            words
         }
     }
 }

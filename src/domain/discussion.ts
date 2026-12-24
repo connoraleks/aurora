@@ -4,6 +4,8 @@
  * author, hidden by an admin) is shown at the top level instead of disappearing.
  */
 
+import { percentText, reachPercent } from "./progress";
+
 export interface ThreadComment {
   id: string;
   parent_id: string | null;
@@ -53,7 +55,7 @@ export function buildThreads<T extends ThreadComment>(comments: T[]): Thread<T>[
 
 /** "Up to 34%" or "Ch. 12 · 34%" for a comment's spoiler level. */
 export function anchorText(percent: number, label: string | null): string {
-  const pct = percent <= 0 ? "Start" : percent >= 100 ? "The end" : `${Math.floor(percent)}%`;
+  const pct = percent <= 0 ? "Start" : percent >= 100 ? "The end" : percentText(percent);
   return label ? `${label} · ${pct}` : pct;
 }
 
@@ -96,7 +98,7 @@ export function chapterChoices(
   const currentIndex = reached.length > 0 ? reached[reached.length - 1].index : -1;
   const minAnchor = Math.min(100, Math.ceil(floor));
   const choices = reached
-    .map((c) => ({ title: c.title, anchor: Math.min(100, Math.ceil(c.endPercent)), current: c.index === currentIndex && viewerPercent < 100 }))
+    .map((c) => ({ title: c.title, anchor: reachPercent(c.endPercent), current: c.index === currentIndex && viewerPercent < 100 }))
     .filter((c) => c.anchor >= minAnchor);
   if (choices.length === 0) return { choices, selected: -1 };
   return { choices, selected: floor > 0 ? 0 : choices.length - 1 };
@@ -165,3 +167,14 @@ export function tallyReactions(reactions: { kind: string; user_id: string }[], v
     return { kind, count: of.length, mine: of.some((r) => r.user_id === viewerId) };
   });
 }
+
+/**
+ * Why a comment wasn't posted. The database refuses it (42501) only when the writer isn't in the
+ * club anymore, so nothing else asks about that. Mirrors DiscussionCopy.postProblem on iPhone.
+ */
+export function postProblem(code?: string | null): string {
+  return `Couldn't post that. ${code === "42501" ? "Are you still in this club?" : "Try again."}`;
+}
+
+/** The website couldn't be reached at all, so the comment never left the page. */
+export const POST_OFFLINE = "Couldn't post that. Check your connection and try again.";
