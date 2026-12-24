@@ -1,0 +1,232 @@
+import ReaderKit
+import SwiftUI
+
+/// What reading along is doing, in a small glass pill at the foot of the page: a word on what
+/// to do next while it's starting, then only the button the version needs.
+struct ReadAlongPill: View {
+    let readAlong: ReadAlong
+    /// Over the bare page, taps on the text pick a line, so the way to the reader's controls is
+    /// here. Nil when they're already showing.
+    var onShowControls: (() -> Void)?
+    let onOpen: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) { content }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.primary)
+            .buttonStyle(.plain)
+            .frame(minHeight: Self.height)
+            .readerGlass(in: RoundedRectangle(cornerRadius: Self.height / 2, style: .continuous))
+            .frame(maxWidth: 330, alignment: .leading)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .transition(.opacity)
+    }
+
+    static let height: CGFloat = 36
+
+    @ViewBuilder private var content: some View {
+        if readAlong.isLookingAway {
+            textButton("Back to the narration", systemImage: "arrow.uturn.backward") { readAlong.backToNarration() }
+            controlsButton
+        } else {
+            switch readAlong.phase {
+            case .off:
+                EmptyView()
+            case .needsLine:
+                message("Tap the line you hear", systemImage: "hand.tap")
+                controlsButton
+            case .starting:
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Getting ready to listen…")
+                }
+                .padding(.leading, 12)
+                iconButton("xmark", label: "Stop listening") { readAlong.stop() }
+            case .finding:
+                textButton(readAlong.hasHeardWords ? "Finding your place…" : "Play your book in Audible", systemImage: "waveform", action: onOpen)
+                    .accessibilityHint("Opens Read Along")
+            case .running where readAlong.version == .listen:
+                iconButton("waveform", label: "Listening along", tint: Theme.accent, action: onOpen)
+            case .running:
+                iconButton("pause.fill", label: "Pause reading along") { readAlong.pause() }
+                controlsButton
+            case .paused:
+                iconButton("play.fill", label: "Carry on reading along") { readAlong.resume() }
+                controlsButton
+            case .stopped(let reason):
+                stopped(reason)
+            }
+        }
+    }
+
+    @ViewBuilder private var controlsButton: some View {
+        if let onShowControls {
+            iconButton("ellipsis", label: "Show reader controls", action: onShowControls)
+        }
+    }
+
+    private func message(_ text: String, systemImage: String) -> some View {
+        Label(text, systemImage: systemImage)
+            .padding(.leading, 14)
+            .padding(.trailing, onShowControls == nil ? 14 : 4)
+            .padding(.vertical, 8)
+    }
+
+    private func textButton(_ text: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(text, systemImage: systemImage)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .frame(minHeight: Self.height)
+                .contentShape(Rectangle().inset(by: -4))
+        }
+    }
+
+    private func iconButton(_ systemImage: String, label: String, tint: Color = .primary, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 44, height: Self.height)
+                // 44 pt to touch, however slim it looks.
+                .contentShape(Rectangle().inset(by: -4))
+        }
+        .accessibilityLabel(label)
+    }
+
+    private func stopped(_ reason: String) -> some View {
+        HStack(alignment: .center, spacing: 0) {
+            Text(reason)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 14)
+                .padding(.vertical, 8)
+            Button { readAlong.followInstead() } label: {
+                Text("Follow along")
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: Self.height)
+                    .contentShape(Rectangle().inset(by: -4))
+            }
+            .fixedSize()
+            .accessibilityHint("Carries on by the audiobook's times instead of listening")
+            iconButton("xmark", label: "Dismiss") { readAlong.stop() }
+        }
+    }
+}
+
+/// Reading along with the audiobook in Audible: which way, how it works, and its settings.
+struct ReadAlongSheet: View {
+    let model: ReaderModel
+    /// Reading along began: the reader clears the controls off the page.
+    let onStart: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private var readAlong: ReadAlong { model.readAlong }
+    private var isListening: Bool { readAlong.version == .listen }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    if readAlong.canListen {
+                        Picker("Version", selection: version) {
+                            ForEach(ReadAlong.Version.allCases) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    ForEach(steps, id: \.text) { step in
+                        Label(step.text, systemImage: step.systemImage)
+                    }
+                    if readAlong.isActive {
+                        Button("Stop reading along", role: .destructive) {
+                            readAlong.stop()
+                            dismiss()
+                        }
+                    } else {
+                        Button(isListening ? "Start listening" : "Start") { begin() }
+                            .fontWeight(.semibold)
+                    }
+                } footer: {
+                    if isListening { Text(Self.listeningNote) }
+                }
+                if !isListening {
+                    Section {
+                        Stepper(value: speed, in: NarrationClock.speeds, step: 0.05) {
+                            LabeledContent("Speed in Audible") {
+                                Text(Self.speedLabel(readAlong.speed)).monospacedDigit()
+                            }
+                        }
+                        Button("Start from the top of this page") {
+                            begin()
+                            model.readAlongFromHere()
+                        }
+                    } footer: {
+                        if let note = timingNote { Text(note) }
+                    }
+                }
+            }
+            .navigationTitle("Read along")
+            .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem(placement: .confirmationAction)
+        }
+        .sheetClose("Done")
+        .presentationDetents([.medium, .large])
+    }
+
+    private func begin() {
+        readAlong.start()
+        dismiss()
+        onStart()
+    }
+
+    private var version: Binding<ReadAlong.Version> {
+        Binding(get: { readAlong.version }, set: { new in
+            let wasActive = readAlong.isActive
+            readAlong.choose(new)
+            // Already reading along: iOS is about to ask about sharing, over the page.
+            if wasActive, new == .listen {
+                dismiss()
+                onStart()
+            }
+        })
+    }
+
+    private var speed: Binding<Double> {
+        Binding(get: { readAlong.speed }, set: { readAlong.setSpeed($0) })
+    }
+
+    private struct Step {
+        var systemImage: String
+        var text: String
+    }
+
+    private var steps: [Step] {
+        isListening
+            ? [
+                Step(systemImage: "rectangle.inset.filled.on.rectangle", text: "Share your whole screen when iOS asks. That's how the sound gets here."),
+                Step(systemImage: "headphones", text: "Play the book in Audible, then come back to this page."),
+                Step(systemImage: "text.line.first.and.arrowtriangle.forward", text: "The page finds the narrator and turns with them."),
+            ]
+            : [
+                Step(systemImage: "headphones", text: "Play the book in Audible, then come back to this page."),
+                Step(systemImage: "hand.tap", text: "Tap the line you hear. The page turns by itself from there."),
+                Step(systemImage: "arrow.triangle.2.circlepath", text: "If it drifts, tap the line you hear again."),
+            ]
+    }
+
+    static let listeningNote = "Sound is turned into words on this device. It's never saved or sent. iOS asks each time, and shows that sharing is on. Once the page has found the narrator you can switch to Follow along, which ends sharing."
+
+    static func speedLabel(_ speed: Double) -> String {
+        speed.formatted(.number.precision(.fractionLength(1 ... 2))) + "×"
+    }
+
+    /// What the pace rests on, and how to make it better.
+    private var timingNote: String? {
+        switch readAlong.timing {
+        case nil: nil
+        case .chapters: "Timed by this audiobook's chapters."
+        case .length: "Timed by the audiobook's length. Its chapters didn't match this book's, so expect to tap again now and then."
+        case .estimate: "Timed by a narrator's usual pace. To keep it closer, choose \u{201C}Find audiobook chapter times\u{201D} on this book's page in your library."
+        }
+    }
+}

@@ -10,6 +10,7 @@ struct ReaderView: View {
     @State private var showsSettings = false
     @State private var showsStory = false
     @State private var showsSearch = false
+    @State private var showsReadAlong = false
     /// The last search, kept while the book is open.
     @State private var search = ReaderSearch()
     /// Where the scrubber is being dragged, 0...100, for the preview label.
@@ -92,7 +93,9 @@ struct ReaderView: View {
                     theme: model.theme,
                     pageTurn: model.preferences.pageTurn,
                     // Half open like a book, the crease is the gutter: always two pages.
-                    allowsSpreads: model.preferences.spreads || foldPosture.isBook
+                    allowsSpreads: model.preferences.spreads || foldPosture.isBook,
+                    // With the controls over the page, a tap puts them away first.
+                    picksLines: !showsChrome || laptopCrease != nil
                 ) {
                     withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
                 }
@@ -132,7 +135,9 @@ struct ReaderView: View {
                 if let crease = laptopCrease {
                     laptopDeck(insets, size: geo.size, crease: crease)
                 } else if usesSideRail(insets, size: geo.size) {
-                    if showsChrome || !isReady { sideRail(insets, size: geo.size) }
+                    if showsChrome || !isReady { sideRail(insets, size: geo.size) } else { pagePill(insets) }
+                } else if !showsChrome, isReady {
+                    pagePill(insets)
                 } else {
                     VStack(spacing: 0) {
                         if showsChrome || !isReady { topBar }
@@ -165,10 +170,14 @@ struct ReaderView: View {
                 model.flush()
             }
         }
-        .onDisappear { model.flush() }
+        .onDisappear {
+            model.readAlong.stop()
+            model.flush()
+        }
         .sheet(isPresented: $showsContents) { ReaderContentsSheet(model: model, isPresented: $showsContents) }
         .sheet(isPresented: $showsSettings) { ReaderSettingsSheet(model: model) }
         .sheet(isPresented: $showsSearch) { ReaderSearchSheet(model: model, search: search, isPresented: $showsSearch) }
+        .sheet(isPresented: $showsReadAlong) { ReadAlongSheet(model: model, onStart: hideControls) }
         .sheet(isPresented: $showsStory) { StorySoFarSheet(source: { await model.storySource() }, worker: model.recaps) }
         .sheet(item: Binding(get: { model.pickedWord }, set: { model.pickedWord = $0 })) { picked in
             WordSheet(model: model, picked: picked)
@@ -356,17 +365,20 @@ struct ReaderView: View {
     private func bottomBar(width: CGFloat) -> some View {
         let sideBySide = width >= Self.sideBySideWidth
         return VStack(alignment: .leading, spacing: 10) {
+            readAlongPill(onShowControls: nil)
             placeNoticeView
             if model.jumpBack.title != nil { jumpBackPill }
             if sideBySide {
                 HStack(alignment: .center, spacing: 10) {
                     progressCard
-                    toolCapsule(vertical: false)
+                    ReaderToolCapsule(tools: barTools, vertical: false)
                     darkPagesButton
                 }
             } else {
                 HStack(spacing: 10) {
-                    toolCapsule(vertical: false)
+                    let room = width - 28 - 10 - 44
+                    ReaderToolCapsule(tools: barTools, vertical: false,
+                                      rows: ReaderToolCapsule.rows(tools: barTools.count, across: room))
                     Spacer(minLength: 0)
                     darkPagesButton
                 }
@@ -481,6 +493,45 @@ struct ReaderView: View {
                 .transition(.opacity)
                 .accessibilityAddTraits(.updatesFrequently)
         }
+    }
+
+    // MARK: - Reading along
+
+    /// Over the bare page: at its foot on the left, clear of the page number.
+    @ViewBuilder
+    private func pagePill(_ insets: EdgeInsets) -> some View {
+        // The page's own bottom margin (see PagedReaderController.metrics).
+        let margin = max(36, insets.bottom + 14)
+        readAlongPill(onShowControls: { withAnimation(.easeInOut(duration: 0.2)) { showsChrome = true } })
+            .padding(.leading, max(20, insets.leading + 8))
+            .padding(.trailing, max(20, insets.trailing + 8))
+            .padding(.bottom, max(2, (margin - ReadAlongPill.height) / 2))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .animation(.easeInOut(duration: 0.2), value: model.readAlong.phase)
+            .animation(.easeInOut(duration: 0.2), value: model.readAlong.isLookingAway)
+    }
+
+    @ViewBuilder
+    private func readAlongPill(onShowControls: (() -> Void)?) -> some View {
+        if model.readAlong.phase != .off {
+            ReadAlongPill(readAlong: model.readAlong, onShowControls: onShowControls) { showsReadAlong = true }
+        }
+    }
+
+    private func hideControls() {
+        guard laptopCrease == nil else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { showsChrome = false }
+    }
+
+    private static let readAlongLabel = "Read along with Audible"
+
+    /// Down the Duo's side the tools' column is full, so this one has the free corner across
+    /// from it, level with the light/dark switch.
+    private func readAlongButton(size: CGFloat) -> some View {
+        ReaderBarButton(systemImage: "headphones", label: Self.readAlongLabel, isOn: model.readAlong.isActive, size: size) {
+            showsReadAlong = true
+        }
+        .accessibilityAddTraits(model.readAlong.isActive ? .isSelected : [])
     }
 
     /// "Back to page 212", after a jump.
@@ -622,8 +673,14 @@ struct ReaderView: View {
 
             // Bottom: where the reader is, centred under the text (on the gutter of a spread).
             if isReady {
+                readAlongButton(size: button)
+                    .padding(.leading, 20)
+                    .padding(.bottom, fit.foot)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 VStack(alignment: .leading, spacing: 10) {
                     Spacer(minLength: 0)
+                    readAlongPill(onShowControls: nil)
                     placeNoticeView
                     if model.jumpBack.title != nil { jumpBackPill }
                     sideRailProgress
@@ -663,12 +720,18 @@ struct ReaderView: View {
 
     // MARK: - Reading tools
 
-    /// The reading tools in one glass capsule (ReaderToolCapsule): down the Duo's side
-    /// column, or across the bottom everywhere else. Same tools, same order, in every layout.
-    private func toolCapsule(vertical: Bool) -> some View {
-        ReaderToolCapsule(tools: tools, vertical: vertical)
+    /// The tools across the bottom: the side column's, with Read along among them.
+    private var barTools: [ReaderTool] {
+        var tools = tools
+        let themes = tools.firstIndex { $0.label == Self.themesLabel } ?? tools.endIndex
+        tools.insert(ReaderTool(systemImage: "headphones", label: Self.readAlongLabel, isOn: model.readAlong.isActive) { showsReadAlong = true }, at: themes)
+        return tools
     }
 
+    private static let themesLabel = "Themes and settings"
+
+    /// The reading tools in one glass capsule (ReaderToolCapsule): down the Duo's side
+    /// column, or across the bottom everywhere else. Same order in every layout.
     private var tools: [ReaderTool] {
         var tools: [ReaderTool] = []
         if StorySoFar.isSupportedDevice {
@@ -676,7 +739,7 @@ struct ReaderView: View {
         }
         tools.append(ReaderTool(systemImage: "list.bullet", label: "Contents, bookmarks, highlights, quotes and words") { showsContents = true })
         tools.append(ReaderTool(systemImage: "magnifyingglass", label: "Search this book") { showsSearch = true })
-        tools.append(ReaderTool(systemImage: "textformat.size", label: "Themes and settings") { showsSettings = true })
+        tools.append(ReaderTool(systemImage: "textformat.size", label: Self.themesLabel) { showsSettings = true })
         if model.canSetPlace {
             tools.append(ReaderTool(systemImage: "mappin.and.ellipse", label: "Set my place here") {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -724,7 +787,18 @@ struct PagedReaderHost: UIViewControllerRepresentable {
     let theme: ReaderTheme
     let pageTurn: PageTurn
     let allowsSpreads: Bool
+    /// Taps on the text may pick the line being heard (reading along).
+    let picksLines: Bool
     let onTapCenter: () -> Void
+
+    private var tapLine: ((Position) -> Bool)? {
+        guard picksLines else { return nil }
+        return { [weak model] position in
+            guard let model, model.readAlong.tapped(line: position) else { return false }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            return true
+        }
+    }
 
     func makeUIViewController(context: Context) -> PagedReaderController {
         let controller = PagedReaderController(session: session, style: style, theme: theme, pageTurn: pageTurn, allowsSpreads: allowsSpreads)
@@ -740,6 +814,8 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.runningTitleProvider = { [weak model] start, before in
             model?.runningTitle(at: start, before: before) ?? ""
         }
+        controller.onTapLine = tapLine
+        controller.onReaderMoved = { [weak model] in model?.readAlong.readerMoved() }
         controller.canShareCard = { [weak model] in model?.quoteAPI != nil }
         model.controller = controller
         controller.open(at: model.initialPosition ?? Position(index: 0, offset: 0))
@@ -748,6 +824,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: PagedReaderController, context: Context) {
         controller.onTapCenter = onTapCenter
+        controller.onTapLine = tapLine
         controller.apply(style: style, theme: theme)
         controller.apply(pageTurn: pageTurn, allowsSpreads: allowsSpreads)
     }

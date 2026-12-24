@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Observation
 import ReaderKit
@@ -51,7 +52,7 @@ final class ReaderModel {
             guard preferences != oldValue else { return }
             preferences.save()
             applyStyle()
-            UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
+            keepAwakeIfNeeded()
             if preferences.prepareRecaps != oldValue.prepareRecaps {
                 if preferences.prepareRecaps { prepareRecaps() } else { recaps.pause() }
             }
@@ -75,7 +76,12 @@ final class ReaderModel {
     /// The reader's saved quotes from this book, for the list beside the highlights.
     private(set) var quotes: [SavedQuote] = []
 
-    @ObservationIgnored weak var controller: PagedReaderController?
+    /// Reading along with the audiobook playing in another app.
+    let readAlong = ReadAlong(canListen: NarrationEars.canListen)
+
+    @ObservationIgnored weak var controller: PagedReaderController? {
+        didSet { readAlong.pages = controller }
+    }
     @ObservationIgnored private let library: LibraryStore
     @ObservationIgnored private let sessions: SessionLog
     @ObservationIgnored private let syncer: ProgressSyncer?
@@ -149,7 +155,8 @@ final class ReaderModel {
             tableOfContents = ReaderTOCItem.flatten(document.tableOfContents, in: document)
             initialPosition = await resolveInitialPosition(book: book, session: session)
             loadState = .ready(session)
-            UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
+            keepAwakeIfNeeded()
+            setUpReadAlong(session)
             // Measure every chapter (for percentages) without holding up the first page.
             Task {
                 await session.prepare()
@@ -250,16 +257,7 @@ final class ReaderModel {
         let key = "chapters.shared.\(auroraBookId.uuidString)"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
 
-        var chapters: [(title: String, startPercent: Double)] = []
-        var last = -1.0
-        for item in tableOfContents {
-            guard let index = item.chapterIndex else { continue }
-            let offset = item.fragment.flatMap { session.cachedContent(at: index)?.anchors[$0] } ?? 0
-            let percent = min(100, Double(progress.chapterStart(index) + offset) / Double(progress.total) * 100)
-            guard percent >= last else { continue }
-            chapters.append((item.title, percent))
-            last = percent
-        }
+        let chapters = textChapters(progress) { session.cachedContent(at: $0)?.anchors[$1] }
         guard chapters.count >= 2 else { return }
 
         Task {
@@ -275,6 +273,79 @@ final class ReaderModel {
         }
     }
 
+    /// Where each contents entry starts, as a percent of the text. `anchor` finds a named place
+    /// in a chapter (nil counts as the chapter's start).
+    private func textChapters(_ progress: BookProgress, anchor: (Int, String) -> Int?) -> [(title: String, startPercent: Double)] {
+        var chapters: [(title: String, startPercent: Double)] = []
+        var last = -1.0
+        for item in tableOfContents {
+            guard let index = item.chapterIndex else { continue }
+            let offset = item.fragment.flatMap { anchor(index, $0) } ?? 0
+            let percent = min(100, Double(progress.chapterStart(index) + offset) / Double(progress.total) * 100)
+            guard percent >= last else { continue }
+            chapters.append((item.title, percent))
+            last = percent
+        }
+        return chapters
+    }
+
+    // MARK: - Reading along
+
+    private func setUpReadAlong(_ session: BookSession) {
+        let document = session.document
+        readAlong.isBookClosed = { [weak self] in self?.isBookClosed ?? false }
+        readAlong.isAudioPlaying = { AVAudioSession.sharedInstance().isOtherAudioPlaying }
+        readAlong.onActiveChange = { [weak self] _ in self?.keepAwakeIfNeeded() }
+        readAlong.book = ReadAlong.Book(
+            key: library.book(id: bookId)?.bookKey ?? bookId.uuidString,
+            progress: {
+                await session.prepare()
+                return session.progress
+            },
+            words: { await ReadAlongBook.words(of: document) },
+            times: { [weak self] in await self?.audiobookTimes() },
+            makeEar: { [weak self] in
+                #if DEBUG
+                if RehearsalEar.isAsked { return RehearsalEar { await self?.textAhead() ?? "" } }
+                #endif
+                return NarrationEars.make(language: document.metadata.language)
+            }
+        )
+    }
+
+    /// The audiobook's chapters lined up with this file's own, and its length, from the book's
+    /// record. Nil for a book that isn't linked, or offline.
+    private func audiobookTimes() async -> (chapters: [Chapters.Chapter], audioSeconds: Int?)? {
+        guard let api, let auroraBookId, let session, let progress = session.progress, progress.total > 0,
+              var lists = try? await api.chapterLists(bookId: auroraBookId).lists else { return nil }
+        // Contents entries part-way through a chapter's file need that file read to be placed.
+        let named = Set(tableOfContents.compactMap { $0.fragment == nil ? nil : $0.chapterIndex })
+        let anchors = lists.audio.isEmpty ? [:] : await ReadAlongBook.anchors(of: session.document, in: named)
+        let mine = textChapters(progress) { anchors[$0]?[$1] }
+        if mine.count >= 2 { lists.text = mine.map { .init(title: $0.title, startPercent: $0.startPercent) } }
+        return (Chapters.merge(lists), lists.audioSeconds)
+    }
+
+    /// Reads along from the top of the page on screen (for anyone who can't tap a line).
+    func readAlongFromHere() {
+        guard let position = controller?.currentPosition else { return }
+        _ = readAlong.tapped(line: position)
+    }
+
+    #if DEBUG
+    /// The chapter from the page on screen, for the rehearsal to read out.
+    private func textAhead() async -> String {
+        guard let session, let position = lastPosition ?? initialPosition else { return "" }
+        let content = await session.content(at: position.index)
+        let text = content.canonicalText as NSString
+        return content.blocks.map(\.canonicalRange).compactMap { range in
+            let from = max(range.location, position.offset)
+            guard from < NSMaxRange(range), NSMaxRange(range) <= text.length else { return nil }
+            return text.substring(with: NSRange(location: from, length: NSMaxRange(range) - from))
+        }.joined(separator: " ")
+    }
+    #endif
+
     /// Sends any unsynced position and closes the sitting (on close or backgrounding, or
     /// folding the phone in book mode). Returns the sitting it closed.
     @discardableResult
@@ -289,9 +360,14 @@ final class ReaderModel {
         return sitting
     }
 
+    /// The screen stays on while the setting says so, or while reading along with an audiobook.
+    private func keepAwakeIfNeeded() {
+        UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake || readAlong.isActive
+    }
+
     /// Resumes keep-awake when the app comes back to the foreground.
     func resume() {
-        if case .ready = loadState { UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake }
+        if case .ready = loadState { keepAwakeIfNeeded() }
         pingPresence()
         prepareRecaps()
     }
