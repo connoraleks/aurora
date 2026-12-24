@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { IOS_APP_STORE_URL, IOS_TESTFLIGHT_URL, versionInfoFrom, webUpdateReady } from "./app-update";
+import { APP_FEATURES, IOS_APP_STORE_URL, IOS_TESTFLIGHT_URL, versionInfoFrom, webUpdateReady } from "./app-update";
 
 describe("versionInfoFrom", () => {
   it("reads the announced App Store version and TestFlight build", () => {
     expect(versionInfoFrom({ release: "1.1.0", testflight: 15, review: { "1.1.0": "IN_REVIEW" } }, "abc123")).toEqual({
       ios: { version: "1.1.0", testflightBuild: 15, appStoreUrl: IOS_APP_STORE_URL, testflightUrl: IOS_TESTFLIGHT_URL },
       web: "abc123",
+      features: APP_FEATURES,
     });
+  });
+
+  it("always says whether Listening is on, even when the versions are unknown", () => {
+    // The iPhone app reads `features.listening` as a true or false; a missing one keeps its last answer.
+    expect(typeof versionInfoFrom(null, undefined).features.listening).toBe("boolean");
   });
 
   it("says nothing it can't vouch for", () => {
