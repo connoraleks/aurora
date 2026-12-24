@@ -87,13 +87,17 @@ language (Accept-Language), no audiobook tiles, large print or study guides, the
 cover when it passes, else the earliest edition (the original art). Books start with
 `cover_checked_at` null; after the home or shelf page renders (and when the iPhone app calls
 `POST /api/v1/books/refresh-covers`), a few unchecked books on the reader's shelf get their
-cover re-picked through `refresh_book_cover()`. On top of that, readers choose cover art
+cover re-picked through `refresh_book_cover()`. A book Open Library has no picture of gets
+Hardcover's or Google Books' picture of the same book (`src/lib/fallback-cover.ts`: same ISBN, or
+the same full title and author). A book that still has none is looked up again by an hourly job
+(`aurora-cover-catch-up` → `POST /api/v1/books/covers/catch-up`; `cover_catch_up_batch()` picks
+them: daily in a book's first month here, weekly after that). On top of that, readers choose cover art
 for their own copy (`/books/:id/cover`, `GET/POST /api/v1/books/:id/covers` →
 `set_my_book_cover()`, stored in `user_books.cover_url`). It shows wherever their copy does:
 their shelf, bookcase, book page, activity and "reading now". A club shows
 `club_books.cover_url`: the club owner's cover art by default (kept in step by triggers), or
 one the owner or an admin picked (`set_club_book_cover()`, `cover_chosen`); else the shared
-cover. Only `covers.openlibrary.org` images are accepted.
+cover. Art a reader or club picks comes from `covers.openlibrary.org` only (or a reader's own upload).
 
 The book page (`/books/:id`; `BookDetailView` and `BookPreviewView` on iPhone) is one scroll
 under a compact header: where you are and what to do next, your people, about the book, what

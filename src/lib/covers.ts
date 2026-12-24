@@ -22,7 +22,9 @@ import {
 } from "@/domain/covers";
 import { writeCatalog } from "@/lib/catalog-writes";
 import { addEditionReaders } from "@/lib/cover-popularity";
+import { fallbackCover } from "@/lib/fallback-cover";
 import { catalogUserAgent, inBackground, openLibraryJson } from "@/lib/open-library";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const TIMEOUT_MS = 6000;
 const EDITIONS_PAGE = 200;
@@ -176,6 +178,23 @@ export async function listCoverOptions(book: CoverBook, lang: string): Promise<C
 const KEEP = /^https:\/\/assets\.hardcover\.app\//;
 
 /**
+ * What a cover check saves for one book: Open Library's pick, else (for a book with no cover
+ * at all) Hardcover's or Google Books' picture of it. Throws when Open Library can't be
+ * reached, so the book isn't marked as checked.
+ */
+async function lookUpCover(book: CoverBook, lang: string): Promise<AutoPick> {
+  // Nobody is watching this book's cover load: let readers' own requests go first.
+  const pick = await inBackground(() => autoCover(book, lang)).catch((error: Error): AutoPick => {
+    // A 404 means Open Library has nothing for it: record the check rather than retry forever.
+    if (/responded 404/.test(error.message)) return { coverUrl: null, workId: null, title: null };
+    throw error;
+  });
+  if (!pick.coverUrl && !book.cover_url) return { ...pick, coverUrl: await fallbackCover(book) };
+  // Hardcover covers stay, but their titles still get the reader's-language fix.
+  return KEEP.test(book.cover_url ?? "") ? { ...pick, coverUrl: null } : pick;
+}
+
+/**
  * Fix the covers of up to `limit` books on this reader's shelf that haven't been checked
  * yet. The reader's own client picks the books (so only their shelf is looked at); the pick
  * is saved with the server's key, since readers can't write the shared row. Returns how many
@@ -210,15 +229,7 @@ export async function refreshShelfCovers(
     }
     const outcome = await (async () => {
       try {
-        let pick: AutoPick = { coverUrl: null, workId: null, title: null };
-        // A 404 means Open Library has nothing for it: record the check rather than retry forever.
-        // Nobody is watching this book's cover load: let readers' own requests go first.
-        pick = await inBackground(() => autoCover(book, lang)).catch((error: Error) => {
-          if (/responded 404/.test(error.message)) return { coverUrl: null, workId: null, title: null };
-          throw error;
-        });
-        // Hardcover covers stay, but their titles still get the reader's-language fix.
-        if (KEEP.test(book.cover_url ?? "")) pick = { ...pick, coverUrl: null };
+        const pick = await lookUpCover(book, lang);
         const { data: changed } = await writeCatalog<boolean>("refresh_book_cover", {
           p_book: book.id,
           p_cover_url: pick.coverUrl,
@@ -259,4 +270,52 @@ export async function scheduleCoverRefresh(supabase: SupabaseClient, userId: str
     });
     return refreshShelfCovers(client, userId, lang, limit).then(() => undefined, () => undefined);
   });
+}
+
+export interface CoverCatchUp {
+  configured: boolean;
+  checked: number;
+  /** Of those, the ones that got a cover. */
+  found: number;
+  failed: number;
+}
+
+/**
+ * The hourly job: looks again for covers of books that have none (the database decides which
+ * are due), until `budgetMs` runs out, nothing is left, or Open Library keeps failing (then
+ * the next run picks up where this one stopped).
+ */
+export async function catchUpCovers({ budgetMs = 40_000 } = {}): Promise<CoverCatchUp> {
+  const admin = createAdminClient();
+  const report: CoverCatchUp = { configured: !!admin, checked: 0, found: 0, failed: 0 };
+  if (!admin) return report;
+  const { data, error } = await admin.rpc("cover_catch_up_batch", { p_limit: 20 });
+  if (error) {
+    console.error("cover_catch_up_batch failed", error.message);
+    return report;
+  }
+  const started = Date.now();
+  let failuresInARow = 0;
+  for (const book of (data ?? []) as CoverBook[]) {
+    if (Date.now() - started >= budgetMs || failuresInARow >= 3) break;
+    try {
+      const pick = await lookUpCover(book, "eng");
+      const { saved } = await writeCatalog<boolean>("refresh_book_cover", {
+        p_book: book.id,
+        p_cover_url: pick.coverUrl,
+        p_open_library_id: pick.workId,
+        // No reader here, so no reader's language to retitle the book in.
+        p_title: null,
+      });
+      if (!saved) throw new Error("not saved");
+      report.checked += 1;
+      if (pick.coverUrl) report.found += 1;
+      failuresInARow = 0;
+    } catch (e) {
+      report.failed += 1;
+      failuresInARow += 1;
+      console.warn("Cover catch-up: lookup failed", book.id, e instanceof Error ? e.message : e);
+    }
+  }
+  return report;
 }
