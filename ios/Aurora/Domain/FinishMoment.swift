@@ -106,6 +106,9 @@ final class FinishMoment {
         didSet { defaults.set(buzzes, forKey: Key.buzz) }
     }
     private(set) var playing: Play?
+    /// From the finish being saved until the moment is off the screen, the short wait before the
+    /// stamp lands included: a new achievement's card waits for it.
+    private(set) var isPlaying = false
     /// Open sheets that draw the moment themselves (Settings); the app's root leaves it to them.
     private(set) var sheets = 0
 
@@ -173,6 +176,7 @@ final class FinishMoment {
         guard style != .nothing else { return }
         plays += 1
         let play = Play(id: plays, style: style, date: Self.stampDate(now))
+        isPlaying = true
         running?.cancel()
         running = Task { [weak self] in
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
@@ -182,6 +186,8 @@ final class FinishMoment {
             UIAccessibility.post(notification: .announcement, argument: "Finished.")
             try? await Task.sleep(for: .seconds(style.seconds + 0.1))
             if self.playing?.id == play.id { self.playing = nil }
+            // Unless a newer one has taken over.
+            if self.plays == play.id { self.isPlaying = false }
         }
     }
 

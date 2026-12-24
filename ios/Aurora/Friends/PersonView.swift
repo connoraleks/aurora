@@ -137,6 +137,11 @@ struct PersonView: View {
             }
         }
         .task { await load() }
+        // You just earned a stamp: your trophy case has it when its card closes.
+        .onChange(of: AchievementCenter.shared.version) {
+            guard let page, page.isMe else { return }
+            Task { await loadAchievements(page.person.id) }
+        }
         // Your own profile arranged by genre: books the catalog was never asked about get
         // looked up (as in your Library), then the shelves redraw.
         .task(id: page?.isMe == true && page?.bookcase.arrangeBy == .genre) { await findGenres() }
@@ -782,7 +787,7 @@ struct PersonView: View {
     }
 
     private func loadAchievements(_ userId: UUID) async {
-        achievements = (try? await Perf.time("profile.achievements") { try await api.achievementBoard(userId: userId) }) ?? []
+        achievements = (try? await Perf.time("profile.achievements") { try await api.achievementBoard(userId: userId) }) ?? achievements
     }
 
     private func act(_ work: @escaping () async throws -> Void) {

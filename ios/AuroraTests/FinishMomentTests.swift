@@ -105,4 +105,22 @@ final class FinishMomentTests: XCTestCase {
         moment.readerClosed()
         XCTAssertEqual(moment.playing?.id, 1)
     }
+
+    /// A new achievement's card waits while this is true, from the save until the stamp is gone.
+    func testIsPlayingFromTheSaveUntilTheStampIsGone() async throws {
+        let moment = FinishMoment(defaults: defaults())
+        moment.buzzes = false
+        XCTAssertFalse(moment.isPlaying)
+        moment.reachedEndInReader()
+        XCTAssertFalse(moment.isPlaying)
+        moment.readerClosed()
+        XCTAssertTrue(moment.isPlaying, "the short wait before the stamp lands counts")
+        // A second one takes over; the first ending early doesn't let the card in.
+        moment.preview(.stamp)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertTrue(moment.isPlaying)
+        try await Task.sleep(for: .seconds(FinishMomentStyle.stamp.seconds + 0.5))
+        XCTAssertFalse(moment.isPlaying)
+        XCTAssertNil(moment.playing)
+    }
 }

@@ -400,6 +400,7 @@ struct FriendsView: View {
         Task {
             do {
                 try await api.setAchievementCheer(cheer, on: achievementId, given: give)
+                AchievementCenter.shared.somethingSaved()
             } catch {
                 self.error = "Couldn't send that cheer."
                 await load()
@@ -418,6 +419,7 @@ struct FriendsView: View {
         Task {
             do {
                 try await api.setCheer(cheer, on: eventId, given: give)
+                AchievementCenter.shared.somethingSaved()
             } catch {
                 self.error = "Couldn't send that cheer."
                 await load()

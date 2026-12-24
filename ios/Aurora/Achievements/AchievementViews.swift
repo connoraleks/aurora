@@ -44,7 +44,8 @@ struct AchievementStamp: View {
                 Image(systemName: symbol)
                     .font(.system(size: size * 0.3, weight: .semibold))
                     .foregroundStyle(Self.ink.opacity(0.78))
-                Circle()
+                // The shine keeps to the seal, so none shows between the scallops.
+                ScallopedSeal(bumps: 18)
                     .fill(RadialGradient(colors: [.white.opacity(0.45), .white.opacity(0)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: size * 0.6))
                     .allowsHitTesting(false)
             }
@@ -315,42 +316,62 @@ struct AchievementDetailSheet: View {
     }
 }
 
-/// Checks for new achievements when the app opens or comes back, and stamps each one on
-/// screen. Everything earned before achievements existed shows as one summary.
+/// Stamps each new achievement on screen as `AchievementCenter` finds it. Everything earned
+/// before achievements existed shows as one summary.
 struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
     let api: AuroraAPI
     /// Checks again when this changes (the shelf reloaded after logging progress).
     let trigger: Trigger
+    /// Unread notifications: a cheer or a reply that arrives may have earned one too.
+    let unread: Int
+    private var center = AchievementCenter.shared
+    private var finish = FinishMoment.shared
     @Environment(\.scenePhase) private var scenePhase
-    @State private var queue: [AchievementUnlock] = []
-    @State private var summary: [AchievementUnlock] = []
-    @State private var catalog: [String: (thresholds: [Int], yearly: Bool)] = [:]
-    @State private var lastCheck = Date.distantPast
     @State private var appeared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(api: AuroraAPI, trigger: Trigger, unread: Int) {
+        self.api = api
+        self.trigger = trigger
+        self.unread = unread
+    }
+
+    private var queue: [AchievementUnlock] { center.queue }
+    private var summary: [AchievementUnlock] { center.summary }
+    /// The Finished stamp plays first; the card waits its turn instead of covering it.
+    private var showsCard: Bool { center.hasCard && !finish.isPlaying }
 
     func body(content: Content) -> some View {
         content
             .overlay {
-                if !summary.isEmpty || !queue.isEmpty {
-                    ZStack {
-                        // Tapping beside the card closes it, the same as its button (and as the website).
-                        Rectangle().fill(.ultraThinMaterial)
-                            .overlay(AppThemeStore.shared.barTint?.opacity(0.6))
-                            .ignoresSafeArea()
-                            .contentShape(Rectangle())
-                            .onTapGesture { dismiss() }
-                            .accessibilityHidden(true)
-                        card.padding(28)
+                // The stack holds the animations, so they never touch the page underneath.
+                ZStack {
+                    if showsCard {
+                        ZStack {
+                            // Tapping beside the card closes it, the same as its button (and as the website).
+                            Rectangle().fill(.ultraThinMaterial)
+                                .overlay(AppThemeStore.shared.barTint?.opacity(0.6))
+                                .ignoresSafeArea()
+                                .contentShape(Rectangle())
+                                .onTapGesture { center.dismiss() }
+                                .accessibilityHidden(true)
+                            card.padding(28)
+                        }
+                        .transition(.opacity)
                     }
-                    .transition(.opacity)
                 }
+                .animation(.default, value: showsCard)
+                .animation(.default, value: queue.first?.id)
             }
-            .task { await check() }
+            .onAppear { center.attach(.init(api: api)) }
+            .onDisappear { center.reset() }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await check() } }
+                if phase == .active { center.cameBack() }
             }
-            .onChange(of: trigger) { _, _ in Task { await check(force: true) } }
+            .onChange(of: trigger) { _, _ in center.somethingSaved() }
+            .onChange(of: unread) { old, new in
+                if Freshness.countRose(from: old, to: new) { center.somethingSaved() }
+            }
     }
 
     @ViewBuilder
@@ -370,7 +391,7 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
                 Text("Book Worms now has achievements, and your reading so far already counts. Find them on your profile.")
                     .font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)
             } else if let u = queue.first {
-                let info = catalog[u.key]
+                let info = center.catalog[u.key]
                 let levelCount = info?.thresholds.count ?? 1
                 let yearly = info?.yearly ?? false
                 AchievementStamp(symbol: Achievements.copy(for: u.key).symbol, tone: tone(u), size: 128)
@@ -383,7 +404,7 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
                 Text(Achievements.copy(for: u.key).goal(yearly ? 1 : (info?.thresholds[safe: u.level - 1] ?? 1)))
                     .font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)
             }
-            Button(summary.isEmpty && queue.count > 1 ? "Next" : "Nice") { dismiss() }
+            Button(summary.isEmpty && queue.count > 1 ? "Next" : "Nice") { center.dismiss() }
                 .buttonStyle(.pill)
                 .padding(.top, 4)
         }
@@ -399,7 +420,7 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
     }
 
     private func tone(_ u: AchievementUnlock) -> StampTone {
-        let info = catalog[u.key]
+        let info = center.catalog[u.key]
         if info?.yearly == true { return .gold }
         return Achievements.tone(level: u.level, of: info?.thresholds.count ?? 1)
     }
@@ -409,30 +430,6 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
         // With Reduce Motion the stamp fades in where it lands: no drop, spin or bounce.
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.6)) { appeared = true }
     }
-
-    private func check(force: Bool = false) async {
-        guard queue.isEmpty, summary.isEmpty, force || Date().timeIntervalSince(lastCheck) > 20 else { return }
-        lastCheck = Date()
-        guard let unseen = try? await api.syncAchievements(), !unseen.isEmpty else { return }
-        if catalog.isEmpty, let c = try? await api.achievementCatalog() { catalog = c }
-        withAnimation {
-            summary = unseen.filter(\.backfilled)
-            queue = unseen.filter { !$0.backfilled }
-        }
-    }
-
-    private func dismiss() {
-        withAnimation {
-            if !summary.isEmpty {
-                summary = []
-            } else if !queue.isEmpty {
-                queue.removeFirst()
-            }
-        }
-        if summary.isEmpty, queue.isEmpty {
-            Task { try? await api.markAchievementsSeen() }
-        }
-    }
 }
 
 private extension Array {
@@ -440,8 +437,8 @@ private extension Array {
 }
 
 extension View {
-    func achievementUnlocks<T: Equatable>(api: AuroraAPI, trigger: T) -> some View {
-        modifier(AchievementUnlockOverlay(api: api, trigger: trigger))
+    func achievementUnlocks<T: Equatable>(api: AuroraAPI, trigger: T, unread: Int) -> some View {
+        modifier(AchievementUnlockOverlay(api: api, trigger: trigger, unread: unread))
     }
 }
 
