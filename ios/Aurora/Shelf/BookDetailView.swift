@@ -669,6 +669,7 @@ struct BookDetailView: View {
             .padding(.vertical, 6)
             .background(Capsule().fill(Theme.surface))
             .overlay(Capsule().stroke(Theme.line))
+            .onCard()
             .padding(.vertical, 6)
             .contentShape(Rectangle())
             .padding(.vertical, -6)

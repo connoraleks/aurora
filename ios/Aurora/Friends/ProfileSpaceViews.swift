@@ -527,7 +527,7 @@ struct CustomizePageSheet: View {
         // The sheet's ✕, like every other sheet's; each step's page goes back with iOS's arrow.
         // Leaving with changes asks whether to save them.
         .sheetClose("Close", disabled: saving, unsaved: loaded && settings != original, question: .changes(save: save))
-        .wearsMode(shownMode)
+        .modifier(FollowsAppTheme(trying: shownMode))
         .usageScreen("Customize page")
     }
 
@@ -679,7 +679,7 @@ struct CustomizePageSheet: View {
         Section {
             // A small sample of the page: backdrop, heading font, and a card with a button and a link.
             VStack(alignment: .leading, spacing: 12) {
-                Text("How your page looks").font(settings.theme.font.font(22)).foregroundStyle(Theme.ink)
+                Text("How your page looks").font(settings.theme.font.font(22)).foregroundStyle(settings.theme.ink)
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Circle().fill(settings.theme.tint).frame(width: 9, height: 9)
@@ -702,6 +702,7 @@ struct CustomizePageSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .background(ThemePreviewBackground(theme: settings.theme, cover: coverBook?.coverUrl.flatMap(URL.init(string:))))
+            .onPage(side: settings.theme.side)
             .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
             .accessibilityElement(children: .combine)
 
@@ -915,7 +916,7 @@ struct CustomizePageSheet: View {
 
     private var backdropHint: String {
         settings.theme.backdrop == .custom
-            ? "Your own color fills the page."
+            ? "Your own color fills the page, exactly as you picked it. Night or Paper changes the cards."
             : "Now: \(settings.theme.backdrop.label), from the ready-made themes. Pick a color to use your own."
     }
 
@@ -939,9 +940,14 @@ struct CustomizePageSheet: View {
     /// "We made your color a little lighter on Night..." when the picked color had to move.
     private var nudgeNote: String? {
         guard let r = settings.theme.resolvedAccent, let picked = r.picked else { return nil }
-        let moved = [r.night != picked ? "lighter on Night" : nil, r.paper != picked ? "darker on Paper" : nil].compactMap { $0 }
-        guard !moved.isEmpty else { return nil }
-        return "We made your color a little \(moved.joined(separator: " and ")) so buttons and links stay easy to read. The hue stays yours."
+        let moved = [
+            r.night != picked ? "lighter on Night\(r.page == nil ? "" : " cards")" : nil,
+            r.paper != picked ? "darker on Paper\(r.page == nil ? "" : " cards")" : nil,
+            r.page.flatMap { $0 != picked ? "\(settings.theme.side == .dark ? "lighter" : "darker") on the page" : nil },
+        ].compactMap { $0 }
+        guard let last = moved.last else { return nil }
+        let places = moved.count > 1 ? "\(moved.dropLast().joined(separator: ", ")) and \(last)" : last
+        return "We made your color a little \(places) so buttons and links stay easy to read. The hue stays yours."
     }
 
     private func choiceGrid<T: Identifiable & Equatable, Swatch: View>(
@@ -1321,20 +1327,6 @@ private struct GlowSwatch: View {
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line, lineWidth: 1))
         .accessibilityHidden(true)
     }
-}
-
-/// Shows a sheet in Night or Paper before it is saved; nil follows the app.
-private struct WearsMode: ViewModifier {
-    let mode: String?
-    @AppStorage(AppearancePrefs.themeKey) private var saved = "system"
-
-    func body(content: Content) -> some View {
-        content.preferredColorScheme(AppearancePrefs.colorScheme(for: mode ?? saved) ?? FollowsAppTheme.deviceScheme)
-    }
-}
-
-private extension View {
-    func wearsMode(_ mode: String?) -> some View { modifier(WearsMode(mode: mode)) }
 }
 
 /// Books from your library, filtered as you type.

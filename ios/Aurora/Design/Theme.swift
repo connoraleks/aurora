@@ -16,7 +16,7 @@ enum Theme {
     static let baseSurface = dynamic(light: .hex(0xFFFDF9, 0.72), dark: .hex(0xFFFFFF, 0.05))
     static var surfaceRaised: Color { AppThemeStore.shared.wash?.raised ?? baseSurfaceRaised }
     static let baseSurfaceRaised = dynamic(light: .hex(0xFFFDF9), dark: .hex(0x1B1816))
-    static var surfaceSunken: Color { AppThemeStore.shared.onWash ? Washed.surfaceSunken : baseSurfaceSunken }
+    static var surfaceSunken: Color { AppThemeStore.shared.shownText?.surfaceSunken ?? (AppThemeStore.shared.onWash ? Washed.surfaceSunken : baseSurfaceSunken) }
     static let baseSurfaceSunken = dynamic(light: .hex(0x211D18, 0.06), dark: .hex(0xFFFFFF, 0.07))
     // The `highContrast` values are used with Increase Contrast on (Settings > Accessibility >
     // Display & Text Size): firmer hairlines and darker secondary text. The website does the
@@ -25,20 +25,23 @@ enum Theme {
     static let lineStrong = dynamic(light: .hex(0x211D18, 0.20), dark: .hex(0xFFFFFF, 0.20), highContrastLight: .hex(0x211D18, 0.70), highContrastDark: .hex(0xFFFFFF, 0.56))
     /// The edge of a text field. 3:1 against the page, a card and the field's own fill in both
     /// themes, so the box can be found by its outline (WCAG 1.4.11). `--field-edge` on the website.
-    static var fieldEdge: Color { AppThemeStore.shared.onWash ? Washed.fieldEdge : baseFieldEdge }
+    static var fieldEdge: Color { AppThemeStore.shared.shownText?.fieldEdge ?? (AppThemeStore.shared.onWash ? Washed.fieldEdge : baseFieldEdge) }
     static let baseFieldEdge = dynamic(light: .hex(0x211D18, 0.52), dark: .hex(0xFFFFFF, 0.34), highContrastLight: .hex(0x211D18, 0.70), highContrastDark: .hex(0xFFFFFF, 0.56))
-    static let ink = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
-    static var inkMuted: Color { AppThemeStore.shared.onWash ? Washed.inkMuted : baseInkMuted }
+    /// Over a color you picked, text on the page and text on a card differ: `shownText`
+    /// (PageGround.swift) says which is which, here and in the tones below.
+    static var ink: Color { AppThemeStore.shared.shownText?.ink ?? baseInk }
+    static let baseInk = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
+    static var inkMuted: Color { AppThemeStore.shared.shownText?.inkMuted ?? (AppThemeStore.shared.onWash ? Washed.inkMuted : baseInkMuted) }
     static let baseInkMuted = Color(UI.inkMuted)
     /// Kept at 4.5:1 or better against the page in both themes: it carries dates and help text.
-    static var inkFaint: Color { AppThemeStore.shared.onWash ? Washed.inkFaint : baseInkFaint }
+    static var inkFaint: Color { AppThemeStore.shared.shownText?.inkFaint ?? (AppThemeStore.shared.onWash ? Washed.inkFaint : baseInkFaint) }
     static let baseInkFaint = Color(UI.inkFaint)
     /// Stands in for `.secondary` on forms and empty screens: the system's gray, or with your
     /// theme's color behind it the muted tone, which reads there (ThemedForm.swift).
     static var secondaryText: Color {
         let store = AppThemeStore.shared
         guard store.fillsForms else { return .secondary }
-        return store.washesApp ? Washed.inkMuted : baseInkMuted
+        return store.shownText?.inkMuted ?? (store.washesApp ? Washed.inkMuted : baseInkMuted)
     }
     /// The same where the system's gray has to stay exactly as it is without a theme, as on the
     /// reader's glass. Name it on every Text: `themedInk()` can't reach a Text's `.secondary`,
@@ -59,7 +62,7 @@ enum Theme {
     /// The same for the system's search box, which UIKit draws (searchHint, in ThemedForm.swift).
     static var searchHint: UIColor? {
         let store = AppThemeStore.shared
-        return store.fillsForms || store.onWash ? Washed.searchHint : nil
+        return store.shownText?.searchHint ?? (store.fillsForms || store.onWash ? Washed.searchHint : nil)
     }
     /// Primary actions: cream pills with dark text at night, ink pills on paper.
     /// With your theme across the app (AppThemeStore) the pills, the accent and its soft tint
@@ -74,9 +77,9 @@ enum Theme {
     static let baseAccent = Color(UI.accent)
     static let baseAccentInk = dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
     static let baseAccentSoft = dynamic(light: .hex(0xF6E4D9), dark: .hex(0xF0B768, 0.14))
-    static var success: Color { AppThemeStore.shared.onWash ? Washed.success : baseSuccess }
-    static var successSoft: Color { AppThemeStore.shared.onWash ? Washed.successSoft : baseSuccess.opacity(0.14) }
-    static var danger: Color { AppThemeStore.shared.onWash ? Washed.danger : baseDanger }
+    static var success: Color { AppThemeStore.shared.shownText?.success ?? (AppThemeStore.shared.onWash ? Washed.success : baseSuccess) }
+    static var successSoft: Color { AppThemeStore.shared.shownText?.successSoft ?? (AppThemeStore.shared.onWash ? Washed.successSoft : baseSuccess.opacity(0.14)) }
+    static var danger: Color { AppThemeStore.shared.shownText?.danger ?? (AppThemeStore.shared.onWash ? Washed.danger : baseDanger) }
     /// Red buttons on your theme's color or a friend's (DestructiveButton); nil keeps the system's red.
     static var dangerText: Color? {
         let store = AppThemeStore.shared
@@ -112,7 +115,8 @@ enum Theme {
     /// Paper starts in a deeper gold (3:1 on the page, so the first sliver of a progress bar
     /// shows); `--aurora` on the website.
     static let brandAuroraColors = [dynamic(light: .hex(0xB9781F), dark: .hex(0xE8A44A)), Color(UIColor.hex(0xD9645A)), Color(UIColor.hex(0x7B5EA7))]
-    /// The brand gradient, for the "Book Worms" mark; never themed.
+    /// The brand gradient, never themed: the "Book Worms" mark before you sign in. Inside the
+    /// app the mark is `aurora`, which takes your theme's accent (`--mark-*` on the website).
     static let brandAurora = LinearGradient(colors: brandAuroraColors, startPoint: .leading, endPoint: .trailing)
 
     /// Progress and rings: the brand gradient, or one accent when your theme reaches the app
@@ -235,6 +239,7 @@ struct GlassPanel: ViewModifier {
             .background { GlassFill(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)) }
             .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).stroke(Theme.line, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .onCard()
     }
 }
 
@@ -370,6 +375,7 @@ extension View {
     func ambientBackground(cover: UIImage? = nil, shelf: [UIImage] = [], ignoresAppTheme: Bool = false) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(AmbientBackground(cover: cover, shelf: shelf, ignoresAppTheme: ignoresAppTheme))
+            .onPage(side: ignoresAppTheme ? nil : AppThemeStore.shared.side)
             .columnBackButton()
     }
 }
@@ -402,6 +408,7 @@ extension View {
                     .readableColumn()
                     .padding(.top, 10)
                     .background(Theme.frost)
+                    .onCard()
             }
         }
     }
@@ -492,6 +499,7 @@ struct PillButtonStyle: ButtonStyle {
                 Capsule().fill(kind == .primary ? AnyShapeStyle(.pagePrimary) : AnyShapeStyle(Theme.surface))
             }
             .overlay { if kind == .secondary { Capsule().stroke(Theme.line) } }
+            .modifier(OnCardWhen(filled: kind == .secondary))
             .opacity(configuration.isPressed ? 0.85 : (isEnabled ? 1 : 0.5))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
     }
@@ -535,6 +543,7 @@ struct Chip: View {
             .padding(.vertical, 6)
             .background(Capsule().fill(Theme.surface))
             .overlay(Capsule().stroke(Theme.line))
+            .onCard()
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
@@ -660,6 +669,7 @@ struct GlassFieldStyle: ViewModifier {
             .foregroundStyle(Theme.ink)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.fieldEdge))
+            .onCard()
     }
 }
 

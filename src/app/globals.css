@@ -702,7 +702,7 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
  *
  * A backdrop with colors of its own also makes the page `.washed`: the color fills the whole
  * window (--page-wash, `.color-filled`) as strongly as text allows (washColors() in app-theme.ts, inline as
- * --wash-*), and the --washed-* tokens below keep text, fields and chips readable on it. A page
+ * --wash-*; a color you picked yourself shows exactly, see `.true-color`), and the --washed-* tokens below keep text, fields and chips readable on it. A page
  * without one, inside your washed app, goes back to the app's own (--base-*).
  * --theme-wash is only for the soft glow behind a page in the app's own look.
  * Mirrored in ios/Aurora/Friends/PageTheming.swift.
@@ -710,6 +710,7 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 :root,
 [data-theme="night"] {
   --theme-wash: 0.3;
+  --base-scheme: dark;
   --washed-surface-sunken: rgb(0 0 0 / 0.18);
   --washed-field-edge: rgb(255 255 255 / 0.56);
   --washed-ink-muted: rgb(244 239 228 / 0.84);
@@ -722,6 +723,7 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 }
 [data-theme="paper"] {
   --theme-wash: 0.15;
+  --base-scheme: light;
   --washed-surface-sunken: rgb(33 29 24 / 0.06);
   --washed-field-edge: rgb(33 29 24 / 0.7);
   --washed-ink-muted: #453d35;
@@ -735,6 +737,7 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 @media (prefers-color-scheme: light) {
   [data-theme="system"] {
     --theme-wash: 0.15;
+    --base-scheme: light;
     --washed-surface-sunken: rgb(33 29 24 / 0.06);
     --washed-field-edge: rgb(33 29 24 / 0.7);
     --washed-ink-muted: #453d35;
@@ -754,6 +757,10 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --base-surface: var(--surface);
   --base-surface-raised: var(--surface-raised);
   --base-surface-sunken: var(--surface-sunken);
+  --base-line: var(--line);
+  --base-line-strong: var(--line-strong);
+  --base-grain-opacity: var(--grain-opacity);
+  --base-ink: var(--ink);
   --base-field-edge: var(--field-edge);
   --base-ink-muted: var(--ink-muted);
   --base-ink-faint: var(--ink-faint);
@@ -884,6 +891,128 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --aurora-mid: var(--page-accent);
   --aurora-end: var(--page-accent-hover);
 }
+/* The logo in the header (BrandMark): your accent, with the book in the ink that reads on it. */
+.app-themed:not(.page-accent-cream) {
+  --mark-start: var(--page-accent);
+  --mark-mid: var(--page-accent);
+  --mark-end: var(--page-accent-hover);
+  --mark-ink: var(--page-accent-ink);
+}
+/*
+ * A backdrop color you picked yourself (`.true-color`, 2026-12-24): the page is exactly that
+ * color in Night and in Paper, so its text (--on-*, worked out in app-theme.ts, inline from
+ * themeStyle()) suits the color, not the mode. Night or Paper changes the cards: everything with
+ * a card's fill, menus and the tab bar too, goes back to the mode's own text and to the accent
+ * fitted for it. A box on a card that carries its own theme (a preview) adds `.on-card`.
+ * Put text on `--bg` or on a card's fill, never one kind of text on the other's background.
+ */
+.washed.true-color[class*="page-accent-"]:not(.page-accent-cream) {
+  --card-accent: var(--pa-night);
+  --card-accent-hover: color-mix(in srgb, var(--pa-night) 82%, white);
+  --card-accent-ink: #1d1611;
+  --card-accent-soft: color-mix(in srgb, color-mix(in srgb, var(--pa-night) 30%, black) 50%, transparent);
+  --card-success-soft: rgb(38 62 48 / 0.5);
+  --card-warning-soft: rgb(72 55 31 / 0.5);
+  --card-danger-soft: rgb(73 42 38 / 0.5);
+}
+[data-theme="paper"] .washed.true-color[class*="page-accent-"]:not(.page-accent-cream) {
+  --card-accent: var(--pa-paper);
+  --card-accent-hover: color-mix(in srgb, var(--pa-paper) 85%, black);
+  --card-accent-ink: #fffaf5;
+  --card-accent-soft: color-mix(in srgb, var(--pa-paper) 14%, transparent);
+  --card-success-soft: var(--base-success-soft);
+  --card-warning-soft: var(--base-warning-soft);
+  --card-danger-soft: var(--base-danger-soft);
+}
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] .washed.true-color[class*="page-accent-"]:not(.page-accent-cream) {
+    --card-accent: var(--pa-paper);
+    --card-accent-hover: color-mix(in srgb, var(--pa-paper) 85%, black);
+    --card-accent-ink: #fffaf5;
+    --card-accent-soft: color-mix(in srgb, var(--pa-paper) 14%, transparent);
+    --card-success-soft: var(--base-success-soft);
+    --card-warning-soft: var(--base-warning-soft);
+    --card-danger-soft: var(--base-danger-soft);
+  }
+}
+/* The page. `html` only adds weight, to win over the Night and Paper rules above. */
+html .washed.true-color[class*="page-accent-"]:not(.page-accent-cream) {
+  color-scheme: var(--on-scheme);
+  --ink: var(--on-ink);
+  --ink-muted: var(--on-ink-muted);
+  --ink-faint: var(--on-ink-faint);
+  --line: color-mix(in srgb, var(--on-ink) var(--on-line, 14%), transparent);
+  --line-strong: color-mix(in srgb, var(--on-ink) var(--on-line-strong, 26%), transparent);
+  --field-edge: var(--on-field-edge);
+  --surface-sunken: var(--on-surface-sunken);
+  --success: var(--on-success);
+  --success-soft: var(--on-success-soft);
+  --warning: var(--on-warning);
+  --warning-soft: var(--on-warning-soft);
+  --danger: var(--on-danger);
+  --danger-soft: var(--on-danger-soft);
+  --focus: var(--on-focus);
+  --ring-streak: var(--on-ring-streak);
+  --page-accent: var(--on-accent);
+  --page-accent-hover: var(--on-accent-hover);
+  --page-accent-ink: var(--on-accent-ink);
+  --page-accent-soft: var(--on-accent-soft);
+  /* Grain would shift the color you picked. */
+  --grain-opacity: 0;
+}
+@media (prefers-contrast: more) {
+  .true-color { --on-line: 50%; --on-line-strong: 70%; }
+}
+/* Its cards. Not the ones on a page inside with another theme, which bring their own colors. */
+html .true-color :is(.glass, .bg-surface, .bg-surface-raised):not(.page-themed:not(.true-color) *),
+html .washed.true-color.on-card[class*="page-accent-"]:not(.page-accent-cream) {
+  color-scheme: var(--base-scheme);
+  --bg: var(--surface-raised);
+  --ink: var(--base-ink);
+  --ink-muted: var(--washed-ink-muted);
+  --ink-faint: var(--washed-ink-faint);
+  --line: var(--base-line);
+  --line-strong: var(--base-line-strong);
+  --field-edge: var(--washed-field-edge);
+  --surface-sunken: var(--washed-surface-sunken);
+  --success: var(--washed-success);
+  --success-soft: var(--card-success-soft);
+  --warning: var(--washed-warning);
+  --warning-soft: var(--card-warning-soft);
+  --danger: var(--washed-danger);
+  --danger-soft: var(--card-danger-soft);
+  --focus: var(--washed-focus);
+  --ring-streak: var(--washed-ring-streak);
+  --page-accent: var(--card-accent);
+  --page-accent-hover: var(--card-accent-hover);
+  --page-accent-ink: var(--card-accent-ink);
+  --page-accent-soft: var(--card-accent-soft);
+  --accent: var(--card-accent);
+  --accent-hover: var(--card-accent-hover);
+  --accent-ink: var(--card-accent-ink);
+  --accent-soft: var(--card-accent-soft);
+  --primary: var(--card-accent);
+  --primary-hover: var(--card-accent-hover);
+  --primary-ink: var(--card-accent-ink);
+  --aurora: linear-gradient(100deg, var(--card-accent) 0%, var(--card-accent-hover) 100%);
+  --aurora-start: var(--card-accent);
+  --aurora-mid: var(--card-accent);
+  --aurora-end: var(--card-accent-hover);
+}
+/* The tab bar floats over the page's text, so its pane is nearly solid. */
+.true-color [data-tab-bar] .glass { --surface: color-mix(in srgb, var(--surface-raised) 88%, transparent); }
+/* Text that names no color of its own; a class that does still wins (it's in a later layer). */
+@layer base {
+  .true-color, .true-color :is(.glass, .bg-surface, .bg-surface-raised), .page-themed { color: var(--ink); }
+}
+/* A page with another theme inside your app, or a preview: the mode's own text again. */
+.page-themed:not(.true-color) {
+  color-scheme: var(--base-scheme);
+  --ink: var(--base-ink);
+  --line: var(--base-line);
+  --line-strong: var(--base-line-strong);
+  --grain-opacity: var(--base-grain-opacity);
+}
 /* A page that keeps the app's look, inside your themed app: back to the app's own colors. */
 .page-themed.page-accent-cream {
   --accent: var(--base-accent);
@@ -913,7 +1042,7 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 @utility bg-page-backdrop {
   background-image: var(--page-backdrop);
 }
-/* The page's own color under a theme, as strong as text allows (.washed). */
+/* The page's own color under a theme (.washed). */
 @utility bg-page-wash {
   background-image: var(--page-wash);
 }

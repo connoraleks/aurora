@@ -35,6 +35,8 @@ struct SmallAvatar: View {
     let name: String
     var size: CGFloat = 32
 
+    @Environment(\.pageSide) private var pageSide
+
     var body: some View {
         ZStack {
             // Solid underneath: the soft accent is see-through in Night, and stacked avatars
@@ -52,6 +54,8 @@ struct SmallAvatar: View {
                 }
             }
         }
+        // The disc is the page's color, on a card too, so the initial is the page's.
+        .onPage(side: pageSide)
         .frame(width: size, height: size)
         .clipShape(Circle())
         .overlay(Circle().stroke(Theme.line, lineWidth: 1))
@@ -164,6 +168,7 @@ struct BookPageHero: View {
                         .frame(width: 28, height: 28)
                         .background(Circle().fill(Theme.frost))
                         .overlay(Circle().stroke(Theme.lineStrong))
+                        .onCard()
                         .padding(6)
                 }
             }
@@ -209,6 +214,7 @@ struct BookPageHero: View {
             .padding(.vertical, 4)
             .background(Capsule().fill(Theme.surface))
             .overlay(Capsule().stroke(Theme.line))
+            .onCard()
     }
 
     /// "1895 · 118 pages · 19 chapters · 3h 31m audio"
