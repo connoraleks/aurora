@@ -46,6 +46,42 @@ final class QuickBatchTests: XCTestCase {
         XCTAssertTrue(field.inputAccessoryView === bar)
     }
 
+    func testSwiftUIsEmptyBarDoesNotCountAsABar() {
+        let field = UITextField()
+        field.keyboardType = .numberPad
+        // What SwiftUI puts on its own text fields when a screen has no keyboard toolbar.
+        field.inputAccessoryView = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 0))
+        XCTAssertTrue(NumberPadDone.attach(to: field))
+        XCTAssertTrue(field.inputAccessoryView is UIToolbar)
+    }
+
+    func testDoneSurvivesSwiftUIPuttingItsEmptyBarBack() throws {
+        let field = UITextField()
+        field.keyboardType = .numberPad
+        let empty = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 0))
+        field.inputAccessoryView = empty
+        NumberPadDone.attach(to: field)
+        let bar = try XCTUnwrap(field.inputAccessoryView as? UIToolbar)
+        // SwiftUI does this on every update of the field, the first one just after it gets focus.
+        field.inputAccessoryView = empty
+        XCTAssertTrue(field.inputAccessoryView === bar)
+        field.inputAccessoryView = nil
+        XCTAssertTrue(field.inputAccessoryView === bar)
+        // A bar with something in it is the screen's own, and wins.
+        let own = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+        field.inputAccessoryView = own
+        XCTAssertTrue(field.inputAccessoryView === own)
+    }
+
+    func testAFieldWithARealBarKeepsIt() {
+        let field = UITextField()
+        field.keyboardType = .numberPad
+        let own = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+        field.inputAccessoryView = own
+        XCTAssertFalse(NumberPadDone.attach(to: field))
+        XCTAssertTrue(field.inputAccessoryView === own)
+    }
+
     func testAWordFieldIsLeftAlone() {
         let field = UITextField()
         XCTAssertFalse(NumberPadDone.attach(to: field))
