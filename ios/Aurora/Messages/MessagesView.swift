@@ -149,7 +149,7 @@ struct MessagesView: View {
     }
 
     private var rows: some View {
-        LazyVStack(spacing: 0) {
+        VStack(spacing: 0) {
             ForEach(data.conversations) { conversation in
                 NavigationLink(value: ChatRoute.conversation(conversation.id)) {
                     ConversationRow(conversation: conversation, me: data.me, filter: data.filter)
@@ -314,7 +314,7 @@ struct NewMessageSheet: View {
                 if shown.isEmpty {
                     Text("None of your friends match that.").font(.subheadline).foregroundStyle(Theme.inkMuted)
                 } else {
-                    LazyVStack(spacing: 0) {
+                    VStack(spacing: 0) {
                         ForEach(shown) { friend in
                             row(friend.person)
                             if friend.id != shown.last?.id { RowDivider().padding(.leading, 68) }
