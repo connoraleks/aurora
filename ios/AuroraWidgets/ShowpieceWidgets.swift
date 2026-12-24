@@ -134,59 +134,55 @@ struct YearShelfWidget: Widget {
         AppIntentConfiguration(kind: "YearShelf", intent: ShelfStyleIntent.self, provider: ShelfProvider()) { shelf in
             YearShelfView(entry: shelf.entry, setup: shelf.setup)
                 .containerBackground(for: .widget) {
-                    YearShelfBackground(style: shelf.setup.style, book: shelf.entry.snapshot?.reading.first, theme: shelf.entry.theme)
+                    YearShelfBackground(background: shelf.setup.backdrop, book: shelf.entry.snapshot?.reading.first, theme: shelf.entry.theme)
                 }
         }
         .configurationDisplayName("Bookshelf")
-        .description("The books you finish this year, or any shelf you pick, as spines or covers. Hold the widget and tap Edit Widget to choose the books, their order and the look.")
+        .description("The books you finish this year, or any shelf you pick, as spines or covers. Hold the widget and tap Edit Widget to choose the books, their order, the shelf and the background.")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
 
 struct YearShelfBackground: View {
-    var style: ShelfStyle = .cozy
-    /// The book you're reading: its cover goes behind the glass shelf.
+    /// See `ShelfSetup.backdrop`.
+    var background = ShelfStyle.cozy.background
+    /// The book you're reading, for Your book's cover.
     var book: WidgetSnapshot.Book?
-    /// Your app theme, for Glass, my theme.
+    /// Your app theme, for My app theme.
     var theme: WidgetAppTheme?
 
     var body: some View {
-        if let room = style.room {
-            LinearGradient(colors: [Color(hex: room.wallTop) ?? .clear, Color(hex: room.wallBottom) ?? .clear], startPoint: .top, endPoint: .bottom)
-        } else {
-            glass
-        }
-    }
-
-    @ViewBuilder private var glass: some View {
-        switch style {
-        case .glassTheme:
-            // Your theme's colors; theme "Book cover" gets the cover glass, and no theme (or one
+        switch background {
+        case .theme:
+            // Your theme's colors; theme "Book cover" gets the cover, and no theme (or one
             // without a backdrop) the app's own night glow, as the other widgets' My theme.
             switch theme?.backdrop {
             case .wash: ThemeWashBackground(colors: theme?.wash ?? [])
-            case .cover: YearShelfBackground(style: .glass, book: book)
+            case .cover: YearShelfBackground(background: .cover, book: book)
             case .glow, nil: AuroraNightBackground()
             }
-        case .cozy, .oak, .white, .sage, .blue:
+        case .match, .brown:
             LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
-        case .glassClear:
+        case .smoked:
             ClearGlassBackground()
-        case .glassNight, .plain:
+        case .night:
             AuroraNightBackground()
-        case .glass, .glassSoft:
+        case .cover, .softCover:
             ZStack {
                 // The cover, blurred and a little enlarged so the blur's soft edge stays off the tile.
                 // Soft cover keeps its light and shape but takes out most of its colour.
                 CoverArtBackground(book: book)
                     .blur(radius: 22)
-                    .saturation(style == .glassSoft ? 0.22 : 1.1)
+                    .saturation(background == .softCover ? 0.22 : 1.1)
                     .scaleEffect(1.25)
                 // Darker at the top for the heading and at the foot under the lowest shelf.
                 LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0), .init(color: .black.opacity(0.25), location: 0.5),
                                        .init(color: .black.opacity(0.55), location: 1)],
                                startPoint: .top, endPoint: .bottom)
             }
+        case .black, .cream, .gray, .blush, .sage, .blue, .burgundy, .plum:
+            LinearGradient(colors: [background.wall?.top, background.wall?.bottom].compactMap { hex in hex.flatMap { Color(hex: $0) } },
+                           startPoint: .top, endPoint: .bottom)
         }
     }
 }
@@ -200,6 +196,7 @@ struct YearShelfView: View {
 
     private var family: WidgetFamily { size ?? widgetFamily }
     private var style: ShelfStyle { setup.style }
+    private var backdrop: ShelfBackground { setup.backdrop }
     private var rows: Int { family == .systemLarge ? 3 : 1 }
     private var showsHeader: Bool { setup.showsTitle || setup.showsCount }
     /// Between two shelves, and the height of the board under each.
@@ -212,10 +209,10 @@ struct YearShelfView: View {
                 bookcase(shelf)
             } else {
                 SetupNote(text: entry.snapshot?.shelves == nil ? "Open Book Worms to fill this shelf."
-                    : "This shelf isn't in your Library anymore. Hold the widget and tap Edit Widget to pick another.", ink: style.inkMuted)
+                    : "This shelf isn't in your Library anymore. Hold the widget and tap Edit Widget to pick another.", ink: backdrop.inkMuted)
             }
         }
-        .foregroundStyle(style.ink)
+        .foregroundStyle(backdrop.ink)
         .environment(\.widgetPalette, entry.palette)
         // Your books live in Library, so the shelf opens it.
         .widgetURL(AuroraLink.library)
@@ -262,11 +259,11 @@ struct YearShelfView: View {
 
     @ViewBuilder private var board: some View {
         if style.isGlass {
-            GlassLedge()
+            GlassLedge(onLight: backdrop.isLight)
         } else if style == .plain {
             Color.clear.frame(height: Self.boardHeight)
         } else {
-            Plank(room: style.room)
+            Plank(board: style.board, onLight: backdrop.isLight)
         }
     }
 
@@ -275,14 +272,14 @@ struct YearShelfView: View {
     @ViewBuilder private func count(_ text: String) -> some View {
         let label = Text(text).font(.system(size: 11, weight: .semibold)).lineLimit(1)
         if !style.isGlass {
-            label.foregroundStyle(style.inkMuted)
+            label.foregroundStyle(backdrop.inkMuted)
         } else {
             label
                 .padding(.trailing, 2)
                 .background {
                     Capsule()
-                        .fill(.white.opacity(0.14))
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 0.5))
+                        .fill(backdrop.isLight ? Color.black.opacity(0.06) : Color.white.opacity(0.14))
+                        .overlay(Capsule().strokeBorder(backdrop.isLight ? Color.black.opacity(0.12) : Color.white.opacity(0.22), lineWidth: 0.5))
                         .padding(.horizontal, -8)
                         .padding(.vertical, -3)
                 }
@@ -295,9 +292,10 @@ struct YearShelfView: View {
     private func stand(_ shelf: WidgetSnapshot.ShelfContents, width: CGFloat, cover: (width: Double, gap: Double)) -> [[WidgetSpines.Slot]] {
         let reading = shelf.showsReading ? entry.snapshot?.reading.first : nil
         let order = setup.order.arranged(shelf.books)
+        let empties = setup.showsOutlines ? shelf.empties : 0
         if setup.faces == .covers {
             return WidgetSpines.shelves(books: shelf.books.map { _ in cover.width }, order: order, keepsLast: shelf.keepsLast,
-                                        reading: reading.map { _ in cover.width }, empties: shelf.empties, rows: rows, width: width,
+                                        reading: reading.map { _ in cover.width }, empties: empties, rows: rows, width: width,
                                         gap: cover.gap, empty: cover.width)
         }
         return WidgetSpines.shelves(
@@ -307,7 +305,7 @@ struct YearShelfView: View {
                 let thickness = WidgetSpines.thickness(pages: $0.pageCount)
                 return thickness + WidgetSpines.leanBefore + WidgetSpines.leanAfter(thickness: thickness)
             },
-            empties: shelf.empties, rows: rows, width: width
+            empties: empties, rows: rows, width: width
         )
     }
 
@@ -345,7 +343,7 @@ struct YearShelfView: View {
     private var outline: some View {
         RoundedRectangle(cornerRadius: 2)
             .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            .foregroundStyle(style.ink.opacity(style.room?.isLight == true ? 0.36 : 0.25))
+            .foregroundStyle(backdrop.ink.opacity(backdrop.isLight ? 0.36 : 0.25))
     }
 
     @ViewBuilder private func spine(_ slot: WidgetSpines.Slot, on contents: WidgetSnapshot.ShelfContents, height shelf: CGFloat, beforeOutline: Bool) -> some View {
@@ -535,38 +533,44 @@ private struct DownSpine: View {
 
 /// The glass shelf's ledge: a frosted strip, lit along its top edge. As tall as the plank.
 private struct GlassLedge: View {
+    /// On a light wall, clearer glass with a dark rim, so it doesn't fade into it.
+    var onLight = false
+
     var body: some View {
         RoundedRectangle(cornerRadius: 3)
-            .fill(LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.1)], startPoint: .top, endPoint: .bottom))
+            .fill(LinearGradient(colors: onLight ? [.white.opacity(0.9), .white.opacity(0.4)] : [.white.opacity(0.34), .white.opacity(0.1)],
+                                 startPoint: .top, endPoint: .bottom))
+            .overlay { if onLight { RoundedRectangle(cornerRadius: 3).strokeBorder(.black.opacity(0.18), lineWidth: 0.5) } }
             .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.55)).frame(height: 0.5).padding(.horizontal, 2) }
             .frame(height: YearShelfView.boardHeight)
             .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
     }
 }
 
-/// A wooden or painted board: cozy's dark wood, or its room's.
+/// A wooden or painted board: walnut, or the colors it's given.
 private struct Plank: View {
-    var room: ShelfRoom?
+    var board: ShelfBoard?
+    var onLight = false
 
     var body: some View {
-        if let room {
+        if let board {
             RoundedRectangle(cornerRadius: 1.5)
-                .fill(LinearGradient(colors: [Color(hex: room.boardTop) ?? .clear, Color(hex: room.boardBottom) ?? .clear], startPoint: .top, endPoint: .bottom))
-                .overlay(alignment: .top) { Rectangle().fill(Color(hex: room.boardLight) ?? .clear).frame(height: 1) }
-                .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: room.boardEdge) ?? .clear).frame(height: 1) }
+                .fill(LinearGradient(colors: [Color(hex: board.top) ?? .clear, Color(hex: board.bottom) ?? .clear], startPoint: .top, endPoint: .bottom))
+                .overlay(alignment: .top) { Rectangle().fill(Color(hex: board.light) ?? .clear).frame(height: 1) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: board.edge) ?? .clear).frame(height: 1) }
                 .clipShape(RoundedRectangle(cornerRadius: 1.5))
                 .frame(height: YearShelfView.boardHeight)
-                .shadow(color: .black.opacity(room.isLight ? 0.28 : 0.45), radius: 4, y: 3)
+                .shadow(color: .black.opacity(onLight ? 0.28 : 0.45), radius: 4, y: 3)
         } else {
-            cozy
+            walnut
         }
     }
 
-    private var cozy: some View {
+    private var walnut: some View {
         RoundedRectangle(cornerRadius: 2)
             .fill(LinearGradient(colors: [Color(red: 0.42, green: 0.29, blue: 0.2), Color(red: 0.24, green: 0.16, blue: 0.11)], startPoint: .top, endPoint: .bottom))
             .frame(height: YearShelfView.boardHeight)
-            .shadow(color: .black.opacity(0.6), radius: 4, y: 3)
+            .shadow(color: .black.opacity(onLight ? 0.28 : 0.6), radius: 4, y: 3)
     }
 }
 

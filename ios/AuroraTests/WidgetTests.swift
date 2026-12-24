@@ -362,10 +362,10 @@ final class WidgetShelvesTests: XCTestCase {
     }
 
     func testHeadingsReadOnEveryWall() throws {
-        for room in ShelfRoom.all {
-            for wall in [room.wallTop, room.wallBottom] {
+        for colors in ShelfWall.all {
+            for wall in [colors.top, colors.bottom] {
                 let wall = try XCTUnwrap(SpineColour.RGB(hex: wall))
-                for ink in [room.ink, room.inkMuted] {
+                for ink in [colors.ink, colors.inkMuted] {
                     XCTAssertGreaterThanOrEqual(try XCTUnwrap(SpineColour.RGB(hex: ink)).contrast(with: wall), 4.5, "\(ink) on \(wall.hex)")
                 }
             }

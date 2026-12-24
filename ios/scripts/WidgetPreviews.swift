@@ -50,10 +50,11 @@ enum WidgetPreviews {
             }
             try png(ShelfThemeSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("year-shelf-my-theme-\(name).png"))
         }
-        // Every setting of the Bookshelf widget: which books, their order, covers, the looks, the heading.
+        // Every setting of the Bookshelf widget: which books, their order, covers, the shelf, the background, the heading.
         for (name, sizes) in [("large-phone", Sizes.large), ("small-phone", Sizes.small)] {
             try png(ShelfSettingsSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("bookshelf-settings-\(name).png"))
             try png(ShelfLooksSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("bookshelf-looks-\(name).png"))
+            try png(ShelfBackgroundsSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("bookshelf-backgrounds-\(name).png"))
         }
         // The four backgrounds of Book and stats and Continue reading, side by side.
         try png(BackdropSheet(sizes: Sizes.large, reader: reader), scale: 3).write(to: out.appendingPathComponent("backgrounds.png"))
@@ -125,7 +126,7 @@ struct ShelfWidget: View {
         YearShelfView(entry: entry, size: family, setup: setup)
             .padding(16)
             .frame(width: size.width, height: size.height)
-            .background(YearShelfBackground(style: setup.style, book: entry.snapshot?.reading.first, theme: entry.theme))
+            .background(YearShelfBackground(background: setup.backdrop, book: entry.snapshot?.reading.first, theme: entry.theme))
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
@@ -255,31 +256,68 @@ struct ShelfSettingsSheet: View {
     }
 }
 
-/// The Bookshelf's looks, as spines and as covers.
-struct ShelfLooksSheet: View {
+/// Medium bookshelves under their settings, `columns` to a row.
+private struct ShelfGrid: View {
     let sizes: Sizes
+    let columns: Int
+    let items: [(title: String, snapshot: WidgetSnapshot, setup: ShelfSetup)]
 
     var body: some View {
-        let entry = SnapshotEntry(date: Date(), snapshot: Samples.shelves)
-        let looks: [(String, ShelfStyle)] = [("Cozy (as today)", .cozy), ("Oak", .oak), ("White", .white), ("Sage", .sage), ("Midnight blue", .blue), ("No shelf", .plain)]
-        VStack(alignment: .leading, spacing: 28) {
-            ForEach([0, 3], id: \.self) { first in
-                HStack(alignment: .top, spacing: 28) {
-                    ForEach(looks[first ..< first + 3], id: \.0) { name, style in
-                        Labelled(title: name) {
-                            VStack(spacing: 14) {
-                                ShelfWidget(entry: entry, family: .systemMedium, size: sizes.medium, setup: ShelfSetup(style: style))
-                                ShelfWidget(entry: entry, family: .systemMedium, size: sizes.medium, setup: ShelfSetup(faces: .covers, style: style))
-                                ShelfWidget(entry: SnapshotEntry(date: Date(), snapshot: Samples.earlyYear), family: .systemMedium, size: sizes.medium,
-                                            setup: ShelfSetup(style: style))
-                            }
+        VStack(alignment: .leading, spacing: 24) {
+            ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { first in
+                HStack(alignment: .top, spacing: 24) {
+                    ForEach(first ..< min(first + columns, items.count), id: \.self) { i in
+                        Labelled(title: items[i].title) {
+                            ShelfWidget(entry: SnapshotEntry(date: Date(), snapshot: items[i].snapshot, backdrop: .theme, theme: .previewSunset),
+                                        family: .systemMedium, size: sizes.medium, setup: items[i].setup)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/// What the Shelf setting offers, each on the background that goes with it, then a few shelves and
+/// backgrounds picked apart from each other, and the switch for the goal's outlines.
+struct ShelfLooksSheet: View {
+    let sizes: Sizes
+
+    var body: some View {
+        let shelves: [(ShelfStyle, String)] = [(.cozy, "Walnut (as today)"), (.oak, "Oak"), (.white, "White"), (.black, "Black"), (.sage, "Sage green"),
+                                               (.blue, "Midnight blue"), (.glassClear, "Glass"), (.plain, "No shelf")]
+        let mixes: [(String, ShelfSetup)] = [
+            ("Walnut on Cream", ShelfSetup(style: .cozy, background: .cream)), ("White on Midnight blue", ShelfSetup(style: .white, background: .blue)),
+            ("Black on Blush", ShelfSetup(style: .black, background: .blush)), ("Glass on Pale gray", ShelfSetup(style: .glassClear, background: .gray)),
+            ("Oak on your book's cover", ShelfSetup(faces: .covers, style: .oak, background: .cover)), ("Glass on Cream, covers", ShelfSetup(faces: .covers, style: .glassClear, background: .cream)),
+            ("No shelf on Plum, covers", ShelfSetup(faces: .covers, style: .plain, background: .plum)), ("White on Blush, covers", ShelfSetup(faces: .covers, style: .white, background: .blush)),
+        ]
+        VStack(alignment: .leading, spacing: 40) {
+            ShelfGrid(sizes: sizes, columns: 4, items: shelves.map { ("Shelf: \($0.1)", Samples.shelves, ShelfSetup(style: $0.0)) })
+            ShelfGrid(sizes: sizes, columns: 4, items: mixes.map { ($0.0, Samples.shelves, $0.1) })
+            ShelfGrid(sizes: sizes, columns: 4, items: [
+                ("Goal outlines on, Walnut", Samples.earlyYear, ShelfSetup()), ("Goal outlines on, Glass on Cream", Samples.earlyYear, ShelfSetup(style: .glassClear, background: .cream)),
+                ("Goal outlines on, Black on Blush", Samples.earlyYear, ShelfSetup(style: .black, background: .blush)), ("Goal outlines off", Samples.earlyYear, ShelfSetup(showsOutlines: false)),
+            ])
+        }
         .padding(32)
         .background(wallpaper)
+    }
+}
+
+/// Every background behind the same oak shelf.
+struct ShelfBackgroundsSheet: View {
+    let sizes: Sizes
+
+    var body: some View {
+        let backgrounds: [(ShelfBackground, String)] = [
+            (.brown, "Dark brown"), (.black, "Black"), (.cream, "Cream"), (.gray, "Pale gray"), (.blush, "Blush"), (.sage, "Sage green"), (.blue, "Midnight blue"),
+            (.burgundy, "Burgundy"), (.plum, "Plum"), (.smoked, "Smoked glass"), (.night, "Night glow"), (.cover, "Your book's cover"),
+            (.softCover, "Your book's cover, muted"), (.theme, "My app theme (Sunset)"),
+        ]
+        ShelfGrid(sizes: sizes, columns: 4, items: backgrounds.map { ("Background: \($0.1)", Samples.shelves, ShelfSetup(style: .oak, background: $0.0)) })
+            .padding(32)
+            .background(wallpaper)
     }
 }
 

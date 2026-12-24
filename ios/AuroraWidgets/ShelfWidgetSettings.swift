@@ -3,52 +3,123 @@ import SwiftUI
 import WidgetKit
 
 // What Edit Widget offers on the Bookshelf widget: which books, their order, spines or covers,
-// the look, and the heading. A widget added before a setting existed gets that setting's default,
+// the shelf, the background and the heading. A widget added before a setting existed gets that setting's default,
 // which is always how the widget looked before.
 
-/// How the bookshelf looks. Cozy, the wooden shelf, is what every bookshelf widget had before
-/// there was a choice, so widgets already on a Home Screen keep it. The glass shelves differ only
-/// in what's behind them (see `WidgetBackdrop`); `glass` (cover color) keeps its old raw value so
-/// a shelf already set to Glass stays as it was.
+/// What the books stand on. Walnut (`cozy`) is what every bookshelf widget had before there was a
+/// choice. This setting used to pick the background too, so four more glass shelves (`legacy`) are
+/// still here for the widgets set to them: Edit Widget no longer offers them, and with Background
+/// left on Match the shelf they look as they did. Never rename a case: its raw value is what a
+/// Home Screen remembers.
 enum ShelfStyle: String, AppEnum, CaseIterable {
-    case cozy, oak, white, sage, blue, plain, glassClear, glassNight, glassSoft, glass, glassTheme
+    case cozy, oak, white, black, sage, blue, glassClear, plain
+    case glassNight, glassSoft, glass, glassTheme
 
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Look"
+    /// What Edit Widget offers.
+    static let choices: [ShelfStyle] = [.cozy, .oak, .white, .black, .sage, .blue, .glassClear, .plain]
+    static let legacy: [ShelfStyle] = [.glassNight, .glassSoft, .glass, .glassTheme]
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Shelf"
     static var caseDisplayRepresentations: [ShelfStyle: DisplayRepresentation] = [
-        .cozy: "Cozy: a dark wooden shelf",
-        .oak: "Oak: light wood on a cream wall",
-        .white: "White: a painted shelf on a pale wall",
-        .sage: "Sage: painted green",
-        .blue: "Midnight blue: painted",
-        .plain: "No shelf: just the books",
-        .glassClear: "Glass, clear: neutral smoked glass",
-        .glassNight: "Glass, night: dark with an aurora glow",
-        .glassSoft: "Glass, soft cover: your book's art, muted",
-        .glass: "Glass, cover color: your book's art",
-        .glassTheme: "Glass, my theme: your app's colors",
+        .cozy: "Walnut",
+        .oak: "Oak",
+        .white: "White",
+        .black: "Black",
+        .sage: "Sage green",
+        .blue: "Midnight blue",
+        .glassClear: "Glass",
+        .plain: "No shelf",
+        .glassNight: "Glass, night",
+        .glassSoft: "Glass, soft cover",
+        .glass: "Glass, cover color",
+        .glassTheme: "Glass, my theme",
     ]
 
     /// Glass spines on a frosted ledge.
     var isGlass: Bool {
         switch self {
-        case .cozy, .oak, .white, .sage, .blue, .plain: false
+        case .cozy, .oak, .white, .black, .sage, .blue, .plain: false
         case .glassClear, .glassNight, .glassSoft, .glass, .glassTheme: true
         }
     }
 
-    /// The painted and light wood looks' colors.
-    var room: ShelfRoom? {
+    /// The board's colors; nil for walnut, glass and no shelf, which are drawn their own way.
+    var board: ShelfBoard? {
         switch self {
         case .oak: .oak
         case .white: .white
+        case .black: .black
         case .sage: .sage
         case .blue: .blue
         default: nil
         }
     }
 
-    var ink: Color { room.flatMap { Color(hex: $0.ink) } ?? WidgetTheme.ink }
-    var inkMuted: Color { room.flatMap { Color(hex: $0.inkMuted) } ?? WidgetTheme.inkMuted }
+    /// The background that goes with it: Match the shelf.
+    var background: ShelfBackground {
+        switch self {
+        case .cozy: .brown
+        case .oak: .cream
+        case .white: .gray
+        case .black: .black
+        case .sage: .sage
+        case .blue: .blue
+        case .plain, .glassNight: .night
+        case .glassClear: .smoked
+        case .glassSoft: .softCover
+        case .glass: .cover
+        case .glassTheme: .theme
+        }
+    }
+}
+
+struct ShelfStyleOptions: DynamicOptionsProvider {
+    func results() async throws -> [ShelfStyle] { ShelfStyle.choices }
+    func defaultResult() async -> ShelfStyle? { .cozy }
+}
+
+/// What's behind the books.
+enum ShelfBackground: String, AppEnum, CaseIterable {
+    case match, brown, black, cream, gray, blush, sage, blue, burgundy, plum
+    case smoked, night, cover, softCover, theme
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Background"
+    static var caseDisplayRepresentations: [ShelfBackground: DisplayRepresentation] = [
+        .match: "Match the shelf",
+        .brown: "Dark brown",
+        .black: "Black",
+        .cream: "Cream",
+        .gray: "Pale gray",
+        .blush: "Blush",
+        .sage: "Sage green",
+        .blue: "Midnight blue",
+        .burgundy: "Burgundy",
+        .plum: "Plum",
+        .smoked: "Smoked glass",
+        .night: "Night glow",
+        .cover: "Your book's cover",
+        .softCover: "Your book's cover, muted",
+        .theme: "My app theme",
+    ]
+
+    /// The plain colors; nil for the ones drawn their own way, which are all dark.
+    var wall: ShelfWall? {
+        switch self {
+        case .black: .black
+        case .cream: .cream
+        case .gray: .gray
+        case .blush: .blush
+        case .sage: .sage
+        case .blue: .blue
+        case .burgundy: .burgundy
+        case .plum: .plum
+        case .match, .brown, .smoked, .night, .cover, .softCover, .theme: nil
+        }
+    }
+
+    var ink: Color { wall.flatMap { Color(hex: $0.ink) } ?? WidgetTheme.ink }
+    var inkMuted: Color { wall.flatMap { Color(hex: $0.inkMuted) } ?? WidgetTheme.inkMuted }
+    var isLight: Bool { wall?.isLight == true }
 }
 
 enum ShelfFaces: String, AppEnum {
@@ -109,7 +180,7 @@ struct ShelfChoiceQuery: EntityQuery {
 /// bookshelf already on a Home Screen.
 struct ShelfStyleIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Bookshelf"
-    static var description = IntentDescription("Choose which books stand on the shelf, their order, spines or covers, and how the shelf looks.")
+    static var description = IntentDescription("Choose which books stand on the shelf, their order, spines or covers, the shelf and the background.")
 
     @Parameter(title: "Books")
     var shelf: ShelfChoice?
@@ -120,8 +191,11 @@ struct ShelfStyleIntent: WidgetConfigurationIntent {
     @Parameter(title: "Show", default: .spines)
     var faces: ShelfFaces
 
-    @Parameter(title: "Look", default: .cozy)
+    @Parameter(title: "Shelf", default: .cozy, optionsProvider: ShelfStyleOptions())
     var style: ShelfStyle
+
+    @Parameter(title: "Background", default: .match)
+    var background: ShelfBackground
 
     @Parameter(title: "Custom title")
     var heading: String?
@@ -131,6 +205,9 @@ struct ShelfStyleIntent: WidgetConfigurationIntent {
 
     @Parameter(title: "Show book count", default: true)
     var showsCount: Bool
+
+    @Parameter(title: "Outline books left in your goal", default: true)
+    var showsOutlines: Bool
 }
 
 /// The chosen settings, as the views use them.
@@ -139,17 +216,24 @@ struct ShelfSetup {
     var order = WidgetShelfOrder.usual
     var faces = ShelfFaces.spines
     var style = ShelfStyle.cozy
+    var background = ShelfBackground.match
     /// Your own heading; nil = the shelf's name.
     var title: String?
     var showsTitle = true
     var showsCount = true
+    /// The dashed outlines for the rest of the yearly goal.
+    var showsOutlines = true
+
+    /// What's drawn behind the books: the chosen background, or the shelf's own.
+    var backdrop: ShelfBackground { background == .match ? style.background : background }
 }
 
 extension ShelfSetup {
     init(_ intent: ShelfStyleIntent) {
         let heading = intent.heading?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.init(shelf: intent.shelf?.id ?? WidgetSnapshot.ShelfID.year, order: intent.order, faces: intent.faces, style: intent.style,
-                  title: heading.isEmpty ? nil : heading, showsTitle: intent.showsTitle, showsCount: intent.showsCount)
+                  background: intent.background, title: heading.isEmpty ? nil : heading, showsTitle: intent.showsTitle,
+                  showsCount: intent.showsCount, showsOutlines: intent.showsOutlines)
     }
 }
 
@@ -168,16 +252,17 @@ struct ShelfProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: ShelfStyleIntent, in context: Context) async -> ShelfEntry {
         let snapshot = WidgetStore.read()
         let useSample = context.isPreview && (snapshot?.reading.isEmpty ?? true)
-        let themed = configuration.style == .glassTheme
+        let setup = ShelfSetup(configuration)
+        let themed = setup.backdrop == .theme
         return ShelfEntry(entry: SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, backdrop: themed ? .theme : .cover,
                                                theme: themed ? WidgetStore.readTheme() : nil),
-                          setup: ShelfSetup(configuration))
+                          setup: setup)
     }
 
     func timeline(for configuration: ShelfStyleIntent, in context: Context) async -> Timeline<ShelfEntry> {
-        // "My theme" reads your app theme with the snapshot (the shelf draws no other background).
-        let timeline = WidgetTimes.timeline(backdrop: configuration.style == .glassTheme ? .theme : .cover)
         let setup = ShelfSetup(configuration)
+        // "My app theme" is read with the snapshot; the shelf draws every other background itself.
+        let timeline = WidgetTimes.timeline(backdrop: setup.backdrop == .theme ? .theme : .cover)
         return Timeline(entries: timeline.entries.map { ShelfEntry(entry: $0, setup: setup) }, policy: timeline.policy)
     }
 }
