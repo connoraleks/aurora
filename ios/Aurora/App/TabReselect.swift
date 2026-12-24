@@ -88,9 +88,10 @@ extension View {
     /// short and its first row sat under the bar. A finger on the page ends it.
     static func glideToTop(_ page: UIScrollView) {
         let animated = !UIAccessibility.isReduceMotionEnabled
-        var aim = -page.adjustedContentInset.top
-        page.setContentOffset(CGPoint(x: page.contentOffset.x, y: aim), animated: animated)
+        let first = -page.adjustedContentInset.top
+        page.setContentOffset(CGPoint(x: page.contentOffset.x, y: first), animated: animated)
         Task { @MainActor in
+            var aim = first
             for _ in 0..<glideChecks {
                 try? await Task.sleep(for: glideCheckEvery)
                 guard page.window != nil, !page.isTracking, !page.isDragging else { return }
