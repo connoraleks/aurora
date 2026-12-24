@@ -10,6 +10,7 @@ import { menuItem } from "@/components/ui/menu";
 import { Books, Check, PickOne } from "@/components/ui/menu-icons";
 import { MoreMenuDivider, MoreMenuItem } from "@/components/ui/more-menu";
 import { Popover } from "@/components/ui/popover";
+import { themeRoot } from "@/components/ui/theme-root";
 import { useDialogFocus } from "@/components/ui/use-dialog-focus";
 
 /**
@@ -224,24 +225,25 @@ function Arrow({ d }: { d: string }) {
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const dialog = useRef<HTMLDivElement>(null);
   useDialogFocus(dialog, true);
-  // On the page's own layer: the shelf's heading can sit inside something that clips or blurs.
+  // On the app's themed layer (your colors), not inside the shelf's heading: that can sit inside
+  // something that clips or blurs.
   return createPortal(
     <div
       ref={dialog}
       role="dialog"
       aria-modal="true"
       aria-labelledby="shelf-dialog-title"
-      className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 grid animate-fade-in place-items-center bg-bg/70 p-4 backdrop-blur-sm"
       onClick={(e) => e.target === e.currentTarget && onClose()}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
     >
-      <div className="glass flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-line bg-surface-raised p-5">
+      <div className="glass flex w-full max-w-sm animate-rise-in flex-col gap-4 rounded-2xl border border-line bg-surface-raised p-5 shadow-[var(--shadow-md)]">
         <h2 id="shelf-dialog-title" className="font-display text-xl font-semibold text-ink">
           {title}
         </h2>
         {children}
       </div>
     </div>,
-    document.body,
+    themeRoot(),
   );
 }

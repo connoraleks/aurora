@@ -18,7 +18,7 @@ export async function NewForYou({ skipCheers = false }: { skipCheers?: boolean }
   });
 
   return (
-    <section aria-labelledby="new-for-you" className="glass rounded-3xl p-4 sm:p-5">
+    <section aria-labelledby="new-for-you" className="glass rounded-3xl p-[calc(var(--spacing-card)-0.5rem)]">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 px-2">
         <h2 id="new-for-you" className="font-display text-xl font-semibold whitespace-nowrap text-ink">
           New for you

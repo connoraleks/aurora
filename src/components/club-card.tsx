@@ -36,7 +36,7 @@ export function ClubCardView({ club, card, look, timeZone }: { club: Club; card:
       {club.role !== "member" && <Badge tone="accent">{club.role}</Badge>}
     </span>
   );
-  const shell = "glass relative flex h-full flex-col gap-4 rounded-2xl p-5 transition-colors hover:border-line-strong";
+  const shell = "glass relative flex h-full flex-col gap-4 rounded-2xl p-card transition-colors hover:border-line-strong";
 
   if (!card?.clubBookId || !card.bookTitle) {
     return (

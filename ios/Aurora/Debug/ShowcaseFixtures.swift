@@ -486,6 +486,9 @@ enum ShowcaseFixtures {
             // Social tab's badge and the counts on its switch.
             guard ProcessInfo.processInfo.arguments.contains("-showcaseBadges") else { return [String: Any]() }
             return ["unread": 5, "friends": 2, "clubs": [s(club): 3]] as [String: Any]
+        case "sync_achievements" where ProcessInfo.processInfo.arguments.contains("-showcaseUnlock"):
+            // One new achievement, for the card that says so.
+            return [["key": "on_a_roll", "level": 1, "backfilled": false]] as [[String: Any]]
         case "sync_achievements", "achievement_feed", "mark_notifications_read_for", "mark_notifications_read": return [Any]()
         case "create_poll": return s(id(572))
         case "start_buddy_read": return s(id(951))

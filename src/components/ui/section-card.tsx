@@ -20,7 +20,7 @@ export function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <Card id={id} className={cn("flex scroll-mt-24 flex-col gap-3 p-5", className)}>
+    <Card id={id} className={cn("flex scroll-mt-24 flex-col gap-3 p-card", className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="font-display text-lg font-semibold tracking-tight text-ink">{title}</h2>
         {aside}

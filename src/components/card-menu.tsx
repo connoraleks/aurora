@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { themeRoot } from "@/components/ui/theme-root";
 import { useMenuKeys } from "@/components/ui/use-menu-keys";
 import { cn } from "@/lib/cn";
 
@@ -9,7 +10,7 @@ const PANEL_WIDTH = 248;
 
 /**
  * The ⋯ menu on a suggestion card. Cards sit in sideways-scrolling rows that clip anything
- * absolutely placed, so the panel is drawn over the page (a portal) next to the button.
+ * absolutely placed, so the panel is drawn over the page (a portal, on the themed layer) next to the button.
  * Opens on click, or on right-click anywhere on the card (`contextTarget`). Closes on
  * Escape, a click outside, scrolling, or soon after a form inside submits. The arrow keys move
  * between its items (`role="menuitem"`).
@@ -24,12 +25,17 @@ export function CardMenu({
   children: React.ReactNode;
 }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  // The themed layer the card is on, so the panel keeps your colors (ui/theme-root.ts).
+  const [layer, setLayer] = useState<HTMLElement | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
   useMenuKeys(panel, !!at);
 
-  const openAt = (x: number, y: number) => setAt({ x, y });
+  const openAt = (x: number, y: number) => {
+    setLayer(themeRoot(button.current));
+    setAt({ x, y });
+  };
   const openFromButton = () => {
     const r = button.current?.getBoundingClientRect();
     if (r) openAt(r.right, r.bottom + 6);
@@ -107,6 +113,7 @@ export function CardMenu({
         </span>
       </button>
       {at &&
+        layer &&
         createPortal(
           <div
             ref={panel}
@@ -117,11 +124,11 @@ export function CardMenu({
               if ((event.target as HTMLElement).closest("a")) setAt(null);
             }}
             style={{ left: -9999, top: -9999, width: PANEL_WIDTH }}
-            className="glass fixed z-50 flex max-h-[70dvh] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-surface-raised p-1.5 shadow-xl"
+            className="glass fixed z-50 flex max-h-[70dvh] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-surface-raised p-1.5 shadow-xl animate-pop-in"
           >
             {children}
           </div>,
-          document.body,
+          layer,
         )}
     </>
   );

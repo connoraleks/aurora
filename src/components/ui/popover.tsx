@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { themeRoot } from "@/components/ui/theme-root";
 import { useMenuKeys } from "@/components/ui/use-menu-keys";
 import { cn } from "@/lib/cn";
 
@@ -10,7 +11,8 @@ import { cn } from "@/lib/cn";
  * chip, and Discover's Filter. The panel's contents are server-rendered forms passed as children. Closes on
  * Escape, a click outside, or (for menus of one-tap actions) after a form inside submits.
  *
- * `floating` draws the panel over the whole page instead of inside the card it opens from, for
+ * `floating` draws the panel over the whole page (on its themed layer, so it keeps your colors)
+ * instead of inside the card it opens from, for
  * a menu that sits in a glass card: a card clips what hangs out of it (the profile header) and
  * the next card paints over it (a list of notes). A floating panel also closes when the page
  * scrolls, since it no longer travels with its button.
@@ -39,6 +41,8 @@ export function Popover({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  // Where a floating panel is drawn: the themed layer its button is on, found as it opens.
+  const [layer, setLayer] = useState<HTMLElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -121,7 +125,7 @@ export function Popover({
       if ((event.target as HTMLElement).closest("a, [data-menu-close]")) setOpen(false);
     },
   };
-  const panelLook = "glass flex max-h-[70dvh] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-surface-raised p-1.5 shadow-xl";
+  const panelLook = "glass flex max-h-[70dvh] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-surface-raised p-1.5 shadow-xl animate-pop-in";
 
   return (
     <div ref={root} className="relative">
@@ -132,7 +136,10 @@ export function Popover({
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={ariaLabel}
-        onClick={() => setOpen((v) => !v)}
+        onClick={(event) => {
+          if (floating) setLayer(themeRoot(event.currentTarget));
+          setOpen((v) => !v);
+        }}
         className={buttonClassName}
       >
         {label}
@@ -147,11 +154,12 @@ export function Popover({
       )}
       {open &&
         floating &&
+        layer &&
         createPortal(
           <div {...panelProps} style={{ left: -9999, top: -9999 }} className={cn(panelLook, "fixed z-50", panelClassName ?? "w-[272px]")}>
             {children}
           </div>,
-          document.body,
+          layer,
         )}
     </div>
   );

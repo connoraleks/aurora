@@ -137,7 +137,6 @@ struct ComicReaderView: View {
         .onDisappear { model.flush() }
         .sheet(isPresented: $showsSettings) { ComicSettingsSheet(model: model) }
         .sheet(isPresented: $showsContents) { ComicContentsSheet(model: model, isPresented: $showsContents) }
-        .keepsReaderLook()
     }
 
     @ViewBuilder private var pages: some View {
@@ -356,7 +355,7 @@ struct ComicReaderView: View {
             scrubber
             Text(model.timeLeftText ?? " ")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.quietInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .opacity(scrubPage == nil && model.timeLeftText != nil ? 1 : 0)
@@ -562,6 +561,7 @@ struct ComicReaderView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .themedInk()
         .foregroundStyle(.primary)
         .ignoresSafeArea()
     }
@@ -572,13 +572,13 @@ struct ComicReaderView: View {
             scrubber
             Text(scrubLabel ?? model.pageText)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.quietInk)
                 .monospacedDigit()
                 .lineLimit(1)
             if scrubPage == nil, let time = model.timeLeftText {
                 Text(time)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.quietInk)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }

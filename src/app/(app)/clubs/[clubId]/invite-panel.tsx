@@ -90,7 +90,7 @@ export function InvitePanel({
                     <form action={revokeInviteAction}>
                       <input type="hidden" name="inviteId" value={invite.id} />
                       <input type="hidden" name="clubId" value={clubId} />
-                      <Button size="sm" variant="ghost" type="submit">
+                      <Button size="sm" variant="ghost" edge="end" type="submit">
                         Revoke
                       </Button>
                     </form>

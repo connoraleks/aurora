@@ -242,7 +242,7 @@ struct LinkBookSheet: View {
                 library.update(book.id) { $0.title = issue.title }
                 link(to: entry)
             } catch {
-                self.error = "Couldn't add it. \(error.localizedDescription)"
+                self.error = "Couldn't add it. \(ErrorText.reason(error))"
             }
             isWorking = false
         }
@@ -268,7 +268,7 @@ struct LinkBookSheet: View {
         do {
             shelf = try await api.shelf()
         } catch {
-            self.error = "Couldn't load your library. \(error.localizedDescription)"
+            self.error = "Couldn't load your library. \(ErrorText.reason(error))"
         }
         isLoading = false
     }
@@ -305,7 +305,7 @@ struct LinkBookSheet: View {
                 }
                 link(to: entry)
             } catch {
-                self.error = "Couldn't add it. \(error.localizedDescription)"
+                self.error = "Couldn't add it. \(ErrorText.reason(error))"
             }
             isWorking = false
         }

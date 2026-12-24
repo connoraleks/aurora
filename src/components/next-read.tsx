@@ -82,7 +82,7 @@ export async function NextReadCard({ quiet = false }: { quiet?: boolean }) {
         </ul>
         {!quiet && (
           <div className="border-t border-line pt-3">
-            <ButtonLink href="/search?type=books" size="sm" variant="ghost">
+            <ButtonLink href="/search?type=books" size="sm" variant="ghost" edge="start">
               Add a book you&apos;re starting
             </ButtonLink>
           </div>

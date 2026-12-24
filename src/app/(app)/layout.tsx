@@ -48,6 +48,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       // Your theme across the app (Customize your page > "Use these colors across the app"): accent,
       // heading font and backdrop for everything below. A friend's page sets theirs on top.
       className={cn("flex min-h-dvh flex-col", appTheme && themeClasses(appTheme, "app"))}
+      // Pop-ups drawn over the whole page go here, not on <body>, so they keep these colors (ui/theme-root.ts).
+      data-theme-root
       data-backdrop={settings.backdrop_style}
       data-icon-size={settings.icon_size}
       style={{
@@ -77,7 +79,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <NavLinks me={profile.username} photo={profile.avatar_url} />
           </nav>
           {/* col-start-3: on phones the nav is hidden, so without it this lands in the middle column. */}
-          <div className="col-start-3 flex items-center justify-end gap-1">
+          {/* Pulled out by the blank ring around the last icon, so the gear itself ends where the page's cards end. */}
+          <div className="col-start-3 -mr-[calc((var(--icon-target)-var(--icon-glyph))/2)] flex items-center justify-end gap-1">
             {/* Your profile is the You tab; the gear is the one way into Settings (your theme is on your profile, under Customize). */}
             {/* Search on every page: a box on wide screens, a magnifier in between (phones have the round button by the tab bar). */}
             <HeaderSearch />

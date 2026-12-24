@@ -444,7 +444,8 @@ struct CustomizePageSheet: View {
             }
         }
         .errorAlert($error)
-        .sheetClose("Cancel")
+        // A back arrow, like the one on each step's page, not a Cancel somewhere else.
+        .sheetClose("Back", look: .back, disabled: saving, unsaved: loaded && settings != original, question: .changes(save: save))
         .wearsMode(shownMode)
         .usageScreen("Customize page")
     }
@@ -650,7 +651,7 @@ struct CustomizePageSheet: View {
             Toggle(isOn: $settings.appWide) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Use these colors across the app")
-                    Text("Your Home, Library, Social and You take your backdrop, cards, accent and font too. Only you see them there; friends see them on your page. Books you read keep their own Paper or Night.")
+                    Text("Your Home, Library, Social and You take your backdrop, cards, accent and font too. Only you see them there; friends see them on your page. The reader's buttons and menus match too, and the page you read keeps its own Paper or Night.")
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
             }
@@ -985,7 +986,7 @@ struct CustomizePageSheet: View {
                         Button {
                             settings.prompts.removeAll { $0.key == prompt.key }
                         } label: {
-                            Image(systemName: "minus.circle").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44)
+                            Image(systemName: "minus.circle").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44, alignment: .trailing)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Remove: \(prompt.key.label)")
@@ -1297,7 +1298,9 @@ struct LibraryBookPicker: View {
                 .themedRows()
             }
             .themedForm()
-            .searchable(text: $query, prompt: "Search your library")
+            // Under the title, always: left to itself iOS puts a round Search button at the foot
+            // of the Duo's side column, right where this sheet's Cancel is.
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your library")
             .searchHint("Search your library", typed: query)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)

@@ -92,7 +92,8 @@ enum Showcase {
     /// `-showcaseReader sepia,slide,single`: the reader's page colour (paper, sepia, night;
     /// otherwise it follows the theme), a sliding turn, and one page even on a wide screen.
     /// `-showcaseAppTheme <preset id | custom>`: your theme across the app, for screenshots
-    /// (custom = a teal backdrop and a gold accent in the rounded font). With
+    /// (custom = a teal backdrop and a gold accent in the rounded font, or the two hex colors in
+    /// `-showcaseColors f5e6c8,f7d9e3`). With
     /// `-showcaseCards <match|plain|accent|custom>`, its cards (custom = AppTheme.defaultCustomCard).
     static func applyAppTheme() {
         if let appTheme { AppThemeStore.shared.update(theme: appTheme, appWide: true) }
@@ -103,7 +104,8 @@ enum Showcase {
         let cards = argument("-showcaseCards").flatMap(PageCards.init(rawValue:)) ?? .match
         let cardColor = cards == .custom ? AppTheme.defaultCustomCard : nil
         if name == "custom" {
-            return PageTheme(backdrop: .custom, accent: .custom, font: .rounded, accentColor: "#e8b86b", backdropColor: "#4f787c", cards: cards, cardColor: cardColor)
+            let colors = (argument("-showcaseColors") ?? "4f787c,e8b86b").split(separator: ",").map { "#" + $0 }
+            return PageTheme(backdrop: .custom, accent: .custom, font: .rounded, accentColor: colors.last, backdropColor: colors.first, cards: cards, cardColor: cardColor)
         }
         return AppTheme.presets.first { $0.id == name }.map { PageTheme(backdrop: $0.backdrop, accent: $0.accent, font: $0.font, cards: cards, cardColor: cardColor) }
     }

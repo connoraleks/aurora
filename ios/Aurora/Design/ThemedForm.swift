@@ -3,7 +3,8 @@ import SwiftUI
 // Forms and lists over your theme's color. The system draws a form's section titles, footers and
 // values in its own gray, which is too faint on a color (under 3:1 on some cards). Here they take
 // Theme.secondaryText instead. Without a theme's color nothing changes: every form looks as iOS
-// draws it. The reader keeps its own Paper and Night (`keepsReaderLook`).
+// draws it. The readers' sheets and controls take your theme too (`themedInk`, `readerGlass`); the
+// page itself keeps its own Paper, Sepia or Night, and they are drawn dark or light to match it.
 
 /// SwiftUI's `Section`, with its title, footer and `LabeledContent` values readable on your
 /// theme's color. It has the same name on purpose: every `Section` in the app gets this, new ones
@@ -14,8 +15,8 @@ struct Section<Header: View, Content: View, Footer: View>: View {
     private let header: Header
     private let content: Content
     private let footer: Footer
-    @Environment(\.readerLook) private var readerLook
     @Environment(\.fillsRows) private var fillsRows
+    @Environment(\.widensRows) private var widensRows
 
     init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
         self.header = header()
@@ -24,7 +25,7 @@ struct Section<Header: View, Content: View, Footer: View>: View {
     }
 
     var body: some View {
-        let tone = readerLook || !AppThemeStore.shared.fillsForms ? nil : Theme.secondaryText
+        let tone = AppThemeStore.shared.fillsForms ? Theme.secondaryText : nil
         let section = SwiftUI.Section {
             content.labeledContentStyle(ReadableValues(tone: tone))
         } header: {
@@ -32,7 +33,7 @@ struct Section<Header: View, Content: View, Footer: View>: View {
         } footer: {
             footer.modifier(ReadableTone(tone: tone))
         }
-        if fillsRows { section.themedRows() } else { section }
+        if fillsRows { section.themedRows(edgeToEdge: widensRows) } else { section }
     }
 }
 
@@ -71,7 +72,6 @@ struct TextField: View {
     private let title: Text
     @Binding private var text: String
     private let axis: Axis
-    @Environment(\.readerLook) private var readerLook
 
     init(_ title: LocalizedStringKey, text: Binding<String>, axis: Axis = .horizontal) {
         self.title = Text(title)
@@ -87,7 +87,7 @@ struct TextField: View {
     }
 
     var body: some View {
-        let hint = readerLook ? nil : Theme.hintText.map { title.foregroundStyle($0) }
+        let hint = Theme.hintText.map { title.foregroundStyle($0) }
         // One line stays the system's one-line field, as it is without an axis.
         if axis == .horizontal {
             SwiftUI.TextField(text: $text, prompt: hint) { title }
@@ -155,19 +155,19 @@ private struct ReadableValues: LabeledContentStyle {
     }
 }
 
-private struct ReaderLookKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
 private struct FillsRowsKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct WidensRowsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
-    /// Inside the reader, whose sheets follow its own Paper and Night, not your theme.
-    fileprivate(set) var readerLook: Bool {
-        get { self[ReaderLookKey.self] }
-        set { self[ReaderLookKey.self] = newValue }
+    /// Inside `themedList()`: rows run to the sheet's edges.
+    fileprivate var widensRows: Bool {
+        get { self[WidensRowsKey.self] }
+        set { self[WidensRowsKey.self] = newValue }
     }
 
     /// Inside `themedForm()`: each `Section` fills its own rows.
@@ -179,10 +179,9 @@ extension EnvironmentValues {
 
 private struct ThemedForm: ViewModifier {
     let plain: Color?
-    @Environment(\.readerLook) private var readerLook
 
     func body(content: Content) -> some View {
-        let themed = !readerLook && AppThemeStore.shared.fillsForms
+        let themed = AppThemeStore.shared.fillsForms
         content
             .environment(\.fillsRows, themed)
             .scrollContentBackground(themed ? .hidden : .automatic)
@@ -200,17 +199,43 @@ extension View {
         modifier(ThemedForm(plain: plain))
     }
 
-    /// Rows of a Form that sits on the app's backdrop: filled like your cards, tinted by your
-    /// theme's color when those are see-through, or the system's own gray without either. Put it
-    /// on the sections.
-    func themedRows() -> some View {
+    /// The same behind a sheet that isn't a list, whose chips and cards already follow the theme.
+    /// Not over a friend's plain page: the words there are the app's own, too soft for your color.
+    func themedSheet() -> some View {
         let store = AppThemeStore.shared
-        return listRowBackground(store.fillsForms ? store.card ?? Theme.baseSurface : nil)
+        return background {
+            if store.fillsForms, store.onWash || !store.washesApp { AmbientBackground() }
+        }
     }
 
-    /// Keeps the reader's sheets in its own Paper and Night: your theme's color stays out.
-    func keepsReaderLook() -> some View {
-        environment(\.readerLook, true)
+    /// Rows of a Form that sits on the app's backdrop: filled like your cards, tinted by your
+    /// theme's color when those are see-through, or the system's own gray without either. Put it
+    /// on the sections. `edgeToEdge` is for the rows of a `themedList()`.
+    func themedRows(edgeToEdge: Bool = false) -> some View {
+        let store = AppThemeStore.shared
+        let fill = store.fillsForms ? store.card ?? Theme.baseSurface : nil
+        return listRowBackground(fill.map { $0.padding(.horizontal, edgeToEdge ? -120 : 0) })
+    }
+
+    /// A plain list, whose rows' color also reaches under the folded Duo's side column: the rows
+    /// stop short of it, which cut the color off in a straight line.
+    func themedList() -> some View {
+        listStyle(.plain).environment(\.widensRows, true)
+    }
+
+    /// `.primary`, `.secondary` and `.tertiary` inside this view as tones that read on your
+    /// theme's color; nothing changes without one. Not around ordinary buttons: it recolors them.
+    @ViewBuilder func themedInk() -> some View {
+        if AppThemeStore.shared.fillsForms {
+            foregroundStyle(Theme.ink, Theme.secondaryText, Theme.inkFaint)
+        } else {
+            self
+        }
+    }
+
+    /// Behind a switch or a search box kept above a list: the system's bar, or your page's color.
+    func themedBar() -> some View {
+        background(AppThemeStore.shared.fillsForms ? AnyShapeStyle(Theme.bg) : AnyShapeStyle(.bar))
     }
 
     /// A bar floating over the page (the reading timer, the audiobook, Undo): frosted glass, or
@@ -236,10 +261,9 @@ extension View {
 private struct SearchHint: ViewModifier {
     let hint: String
     let typed: String
-    @Environment(\.readerLook) private var readerLook
 
     func body(content: Content) -> some View {
-        content.background { SearchHintColor(hint: hint, typed: typed, color: readerLook ? nil : Theme.searchHint).accessibilityHidden(true) }
+        content.background { SearchHintColor(hint: hint, typed: typed, color: Theme.searchHint).accessibilityHidden(true) }
     }
 }
 
@@ -295,5 +319,42 @@ private struct SearchHintColor: UIViewControllerRepresentable {
             }
             return nil
         }
+    }
+}
+
+/// A picker for a form row whose question and choices are both long ("Who can see my
+/// reading" / "Friends and clubmates"). The system's row puts the choice on the question's
+/// line and, when the two don't fit, drops it to a second line indented from nowhere. Here
+/// the question is the first line and the choice the second, both starting at the row's edge.
+/// A short question keeps the plain `Picker`.
+struct StackedPicker: View {
+    let title: String
+    @Binding var selection: String
+    let options: [(value: String, label: String)]
+
+    private var current: String { options.first { $0.value == selection }?.label ?? "" }
+
+    var body: some View {
+        Menu {
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.value) { Text($0.label).tag($0.value) }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                HStack(spacing: 5) {
+                    Text(current).multilineTextAlignment(.leading)
+                    Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).accessibilityHidden(true)
+                }
+                // Gold like the value in every other menu row here.
+                .foregroundStyle(Theme.accent)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(current)
+        .accessibilityAddTraits(.isButton)
     }
 }

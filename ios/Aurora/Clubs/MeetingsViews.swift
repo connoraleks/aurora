@@ -43,7 +43,13 @@ struct MeetingSummary: View {
 /// Going / Maybe / Can't make it. The current answer is highlighted; pressing it again clears it.
 struct RsvpButtons: View {
     let mine: RsvpResponse?
-    var onChange: (RsvpResponse?) -> Void
+    /// Saves the answer and reloads the page. The button you tapped shows as picked while this
+    /// runs, so a tap never waits on the network to look like it landed.
+    var onChange: @MainActor (RsvpResponse?) async -> Void
+    /// The answer just tapped, until the reload has it: `.some(nil)` is "took my answer back".
+    @State private var tapped: RsvpResponse??
+
+    private var shown: RsvpResponse? { tapped ?? mine }
 
     private let options: [(RsvpResponse, String)] = [("going", "Going"), ("maybe", "Maybe"), ("not_going", "Can't make it")]
 
@@ -58,9 +64,18 @@ struct RsvpButtons: View {
 
     private var buttons: some View {
         ForEach(options, id: \.0) { value, label in
-            Button(label) { onChange(mine == value ? nil : value) }
-                .buttonStyle(.smallPill(selected: mine == value))
-                .accessibilityAddTraits(mine == value ? .isSelected : [])
+            Button(label) {
+                let next: RsvpResponse? = shown == value ? nil : value
+                Haptics.tap()
+                tapped = .some(next)
+                Task {
+                    await onChange(next)
+                    // The page has the saved answer by now, or the old one if saving failed.
+                    if tapped == .some(next) { tapped = nil }
+                }
+            }
+            .buttonStyle(.smallPill(selected: shown == value))
+            .accessibilityAddTraits(shown == value ? .isSelected : [])
         }
     }
 }
@@ -91,7 +106,10 @@ struct MeetingsView: View {
                                 MeetingSummary(meeting: m).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            RsvpButtons(mine: m.mine(me)) { r in act { try await api.rsvp(meetingId: m.id, response: r) } }
+                            RsvpButtons(mine: m.mine(me)) { r in
+                    await perform($error) { try await api.rsvp(meetingId: m.id, response: r) }
+                    await load()
+                }
                         }
                         .padding(.vertical, 8)
                         if m.id != upcoming.last?.id { RowDivider() }
@@ -250,7 +268,10 @@ struct MeetingDetailView: View {
             }
             VStack(alignment: .leading, spacing: 12) {
                 Text("Are you coming?").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                RsvpButtons(mine: m.mine(me)) { r in act { try await api.rsvp(meetingId: m.id, response: r) } }
+                RsvpButtons(mine: m.mine(me)) { r in
+                    await perform($error) { try await api.rsvp(meetingId: m.id, response: r) }
+                    await load()
+                }
                 Button("Add to calendar") { addingToCalendar = true }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.accent)
@@ -288,6 +309,9 @@ struct MeetingDetailView: View {
             }
             .font(.subheadline)
             .foregroundStyle(Theme.ink)
+            // The pin, the camera and the book are different widths: one icon column, so the
+            // place, the call and the book start on one line.
+            .labelStyle(.iconColumn)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             SectionCard(title: "Who's coming", subtitle: m.rsvpSummary) {

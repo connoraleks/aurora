@@ -68,7 +68,6 @@ struct ReaderView: View {
 
     var body: some View {
         screenBody
-            .keepsReaderLook()
             .usageScreen("Reader")
             .onAppear {
                 UsageStats.readerOpened(.book)
@@ -341,7 +340,7 @@ struct ReaderView: View {
                     if let chapter = model.chapter {
                         Text(chapter)
                             .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.quietInk)
                             .lineLimit(1)
                     }
                 }
@@ -428,7 +427,7 @@ struct ReaderView: View {
             scrubber
             Text(timeLeftText ?? " ")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.quietInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .opacity(scrubPercent == nil && timeLeftText != nil ? 1 : 0)
@@ -630,7 +629,7 @@ struct ReaderView: View {
                         if let chapter = model.chapter {
                             Text(chapter)
                                 .font(.caption2.weight(.medium))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.quietInk)
                                 .lineLimit(1)
                         }
                     }
@@ -698,6 +697,7 @@ struct ReaderView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .themedInk()
         .foregroundStyle(.primary)
         .ignoresSafeArea()
     }
@@ -708,13 +708,13 @@ struct ReaderView: View {
             scrubber
             Text(scrubLabel ?? pageText)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.quietInk)
                 .monospacedDigit()
                 .lineLimit(1)
             if scrubPercent == nil, let timeLeftText {
                 Text(timeLeftText)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.quietInk)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }

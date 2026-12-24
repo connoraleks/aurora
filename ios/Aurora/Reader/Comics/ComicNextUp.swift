@@ -15,6 +15,7 @@ struct ComicNextUpCard: View {
     let next: ComicNextUp
 
     var body: some View {
+        let store = AppThemeStore.shared
         VStack(spacing: 12) {
             Text("NEXT UP")
                 .font(.caption.weight(.semibold))
@@ -31,17 +32,17 @@ struct ComicNextUpCard: View {
                             .multilineTextAlignment(.leading)
                         Text(next.detail)
                             .font(.footnote)
-                            .foregroundStyle(.white.opacity(0.65))
+                            .foregroundStyle(store.barTint == nil ? .white.opacity(0.65) : Theme.inkMuted)
                     }
                     Spacer(minLength: 8)
                     Image(systemName: "play.fill")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.11, green: 0.09, blue: 0.07))
+                        .foregroundStyle(store.accentInk ?? Color(red: 0.11, green: 0.09, blue: 0.07))
                         .frame(width: 44, height: 44)
-                        .background(Color(red: 0.96, green: 0.93, blue: 0.86), in: Circle())
+                        .background(store.accent ?? Color(red: 0.96, green: 0.93, blue: 0.86), in: Circle())
                 }
                 .padding(14)
-                .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .background(store.barTint ?? Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.14), lineWidth: 0.5))
                 .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             }

@@ -176,10 +176,13 @@ struct VoteView: View {
         async let clubTask = api.club(clubId)
         do {
             let rounds = try await api.rounds(clubId: clubId)
-            open = nil
-            last = nil
-            if let o = rounds.first(where: { $0.status != "closed" }) { open = try await api.round(o.id) }
-            if let l = rounds.first(where: { $0.status == "closed" }) { last = try await api.round(l.id) }
+            // Both are swapped in once they're here: clearing them first flashed "No round open"
+            // after every vote.
+            var current: RoundDetail?, previous: RoundDetail?
+            if let o = rounds.first(where: { $0.status != "closed" }) { current = try await api.round(o.id) }
+            if let l = rounds.first(where: { $0.status == "closed" }) { previous = try await api.round(l.id) }
+            open = current
+            last = previous
             if let open, open.round.status == "voting" {
                 // Saved order first, then anything nominated since.
                 let ids = open.nominations.map(\.id)
@@ -264,7 +267,7 @@ private struct RoundResults: View {
                 }
             }
             if let first = results.first {
-                Text("\(first.ballots) \(first.ballots == 1 ? "ballot" : "ballots"). Ranked choice (Borda): with N books, a 1st place is worth N points, 2nd N−1, and so on.")
+                Text("\(first.ballots) \(first.ballots == 1 ? "ballot" : "ballots"). Ranked choice: with N books, a 1st place is worth N points, 2nd N−1, and so on.")
                     .font(.caption2).foregroundStyle(Theme.inkFaint)
             }
         }
@@ -412,6 +415,11 @@ struct PollsView: View {
     @State private var loaded = false
     @State private var creating = false
     @State private var error: String?
+    /// The polls as last loaded, to go back to when a vote doesn't save.
+    @State private var saved: [Poll] = []
+    /// Votes tapped so far, and how many of them are still saving. See `load`.
+    @State private var voteTaps = 0
+    @State private var votesSaving = 0
 
     var body: some View {
         ScrollView {
@@ -425,11 +433,11 @@ struct PollsView: View {
                         poll: poll,
                         me: me,
                         canManage: poll.createdBy == me || club?.myRole.isAdmin == true,
-                        onVote: { option, on in act { try await api.vote(optionId: option, on: on) } },
+                        onVote: { option, on in vote(poll, option: option, on: on) },
                         onClose: { act { try await api.closePoll(poll.id) } },
                         onDelete: { act { try await api.deletePoll(poll.id) } }
                     )
-                    .glassPanel(padding: 16)
+                    .glassPanel()
                 }
             }
             .padding(.horizontal, 20)
@@ -449,15 +457,46 @@ struct PollsView: View {
     }
 
     private func load() async {
+        let taps = voteTaps
         me = try? await api.currentUserId()
         async let clubTask = api.club(clubId)
         do {
-            polls = try await api.polls(clubId: clubId, limit: 30)
+            let fresh = try await api.polls(clubId: clubId, limit: 30)
+            // A vote tapped since would blink off and back on. It reloads once it has saved.
+            if taps == voteTaps && votesSaving == 0 { polls = fresh; saved = fresh }
         } catch {
             if !loaded { self.error = "Couldn't load polls. Pull to try again." }
         }
         club = (try? await clubTask) ?? club
         loaded = true
+    }
+
+    /// A vote shows at once, like a reaction, and goes back if it didn't save. The reload can't
+    /// be left to do that: offline, it fails too.
+    private func vote(_ poll: Poll, option: UUID, on: Bool) {
+        if let me, let i = polls.firstIndex(where: { $0.id == poll.id }) {
+            var votes = polls[i].votes
+            if on {
+                if !poll.allowMultiple { votes.removeAll { $0.userId == me } }
+                votes.append(Poll.Vote(optionId: option, userId: me))
+            } else {
+                votes.removeAll { $0.userId == me && $0.optionId == option }
+            }
+            Haptics.tap()
+            Motion.run { polls[i].votes = votes }
+        }
+        voteTaps += 1
+        votesSaving += 1
+        Task {
+            var failure: String?
+            await perform(Binding { failure } set: { failure = $0 }) { try await api.vote(optionId: option, on: on) }
+            votesSaving -= 1
+            if let failure {
+                error = failure
+                if votesSaving == 0 { Motion.run { polls = saved } }
+            }
+            await load()
+        }
     }
 
     private func act(_ work: @escaping () async throws -> Void) {
@@ -550,7 +589,7 @@ struct ClubReportsView: View {
                         HStack {
                             TagBadge(text: ReportReason(rawValue: r.reason)?.label ?? r.reason, accent: r.status == "open")
                             Spacer()
-                            Text(r.status == "open" ? "Open" : r.status == "actioned" ? "Actioned" : "Dismissed")
+                            Text(r.status == "open" ? "Open" : r.status == "actioned" ? "Handled" : "Dismissed")
                                 .font(.caption).foregroundStyle(Theme.inkFaint)
                         }
                         Text("\(r.reporter?.displayName ?? "Someone") reported a \(r.subjectType) · \(Timestamp.short(r.createdAt))")

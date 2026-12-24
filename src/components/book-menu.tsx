@@ -49,6 +49,7 @@ export function BookMenu({
   title,
   known,
   compact = false,
+  row = false,
   children,
   className,
 }: {
@@ -61,6 +62,11 @@ export function BookMenu({
    * shows only for the keyboard. Right-click and a long press still open the menu.
    */
   compact?: boolean;
+  /**
+   * The book is a row of a list, not a cover: the ⋯ button ends where the row's divider ends
+   * and starts level with the title, instead of sitting 6px inside a cover's corner.
+   */
+  row?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -143,7 +149,10 @@ export function BookMenu({
           compact
             ? // Out of the pointer's way until the keyboard reaches it: unseen, it must not take a tap meant for the book.
               "pointer-events-none top-1.5 left-1/2 -translate-x-1/2 opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100"
-            : "top-1.5 right-1.5 opacity-0 group-hover/menu:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+            : cn(
+                row ? "top-3 right-0" : "top-1.5 right-1.5",
+                "opacity-0 group-hover/menu:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+              ),
           // Open from a right-click or a hold, a small cover keeps it out of sight.
           open && !compact && "opacity-100",
         )}
@@ -159,7 +168,7 @@ export function BookMenu({
           role="menu"
           aria-label={title}
           aria-busy={!state}
-          className="glass fixed z-50 bg-surface-raised max-h-[calc(100dvh-16px)] w-[260px] overflow-y-auto rounded-2xl p-1.5 shadow-xl"
+          className="glass fixed z-50 bg-surface-raised max-h-[calc(100dvh-16px)] w-[260px] overflow-y-auto rounded-2xl p-1.5 shadow-xl animate-pop-in"
         >
           <p className="truncate px-3 pt-1.5 pb-1 font-display text-base font-semibold text-ink">{title}</p>
           {!state ? (

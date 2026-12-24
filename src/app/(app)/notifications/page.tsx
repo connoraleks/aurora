@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MarkAllReadButton, NotificationList } from "@/components/notification-list";
-import { Card, CardBody } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { toItems } from "@/domain/notifications";
@@ -28,9 +28,10 @@ export default async function NotificationsPage() {
         </EmptyState>
       ) : (
         <Card>
-          <CardBody className="p-2 sm:p-3">
+          {/* Each row is padded 8px for its hover fill: the card gives the rest of the usual padding. */}
+          <div className="p-[calc(var(--spacing-card)-0.5rem)]">
             <NotificationList items={items} />
-          </CardBody>
+          </div>
         </Card>
       )}
       <p className="text-center text-sm text-ink-muted">

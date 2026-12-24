@@ -49,6 +49,8 @@ struct BookDetailView: View {
     @State private var catalogLoaded = false
     @State private var adding = false
     @State private var showsAlreadyRead = false
+    /// This page is on its way out (the book was removed), so it isn't closed twice.
+    @State private var leaving = false
 
     init(api: AuroraAPI, entryId: UUID) {
         self.api = api
@@ -73,6 +75,9 @@ struct BookDetailView: View {
     }
     private var entryId: UUID? { entry?.id }
     private var bookId: UUID? { entry?.bookId ?? openedBookId }
+    /// Opened on your copy of a book that isn't in your library anymore: removed on the
+    /// website or another device, and then the app reopened on this page (LastPlace).
+    private var copyIsGone: Bool { openedEntryId != nil && entry == nil && shelf.loadedAt != nil }
     /// The EPUB or comic of this book on this device, and its audiobook: a book can have both.
     /// Tied to your copy, or (before the book is added) to the book.
     private var local: LocalBook? {
@@ -181,6 +186,12 @@ struct BookDetailView: View {
                 return
             }
             events = (try? await api.progressEvents(shelfEntryId: entryId)) ?? events
+        }
+        // Nothing to show of a copy that's gone: back to where the page was opened from.
+        .onChange(of: copyIsGone, initial: true) { _, gone in
+            guard gone, !leaving else { return }
+            leaving = true
+            dismiss()
         }
         .sheet(item: $sheet) { which in
             if let entry { sheetContent(which, entry) }
@@ -529,6 +540,7 @@ struct BookDetailView: View {
                 // The number never breaks ("41" / "%"); the page line wraps instead.
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
+                .rollsNumber(Int(entry.progressPercent.rounded(.down)))
             Text(place(entry)).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
@@ -1166,6 +1178,7 @@ struct BookDetailView: View {
                     library.update(file.id) { $0.shelfEntryId = nil; $0.auroraBookId = nil }
                 }
                 AudiobookPlayer.shared.linkChanged()
+                leaving = true
                 dismiss()
                 await shelf.refresh()
             }
@@ -1360,7 +1373,7 @@ struct ReviewSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = "Couldn't remove your review. \(error.localizedDescription)"
+                self.error = "Couldn't remove your review. \(ErrorText.reason(error))"
             }
             isSaving = false
         }
@@ -1383,7 +1396,7 @@ struct ReviewSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = "Couldn't save your review. \(error.localizedDescription)"
+                self.error = "Couldn't save your review. \(ErrorText.reason(error))"
             }
             isSaving = false
         }

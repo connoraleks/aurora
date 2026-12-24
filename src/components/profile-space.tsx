@@ -71,7 +71,7 @@ export function ThemeWash({ className = "-z-10", layer = "page", washed = true }
 export function ThemedHeader({ children }: { children: ReactNode }) {
   return (
     <header
-      className="glass relative overflow-hidden rounded-[28px] p-5 sm:p-7"
+      className="glass relative overflow-hidden rounded-[28px] p-card"
       style={{ borderColor: "color-mix(in srgb, var(--page-accent) 45%, transparent)" }}
     >
       <div aria-hidden className="bg-page-accent absolute inset-x-0 top-0 h-1" />
@@ -116,7 +116,7 @@ export function TopEight({ books, isMe, firstName }: { books: ProfileSpace["top_
       </div>
       {books.length === 0 ? (
         // One way in: "Pick your Top 8" on the heading's line, as on iPhone.
-        <p className="glass rounded-2xl p-5 text-sm text-ink-muted">
+        <p className="glass rounded-2xl p-card text-sm text-ink-muted">
           Your eight all-time favorite books, in your order, right at the top of your page.
         </p>
       ) : (
@@ -154,7 +154,7 @@ export function ThemeBook({
   filterProfanity: boolean;
 }) {
   return (
-    <section aria-labelledby="theme-book-title" className="glass flex items-center gap-5 rounded-[28px] p-5">
+    <section aria-labelledby="theme-book-title" className="glass flex items-center gap-5 rounded-[28px] p-card">
       <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
         <Link href={`/books/${book.id}`} className="block rounded-[6px]">
           <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-24 sm:w-28" />

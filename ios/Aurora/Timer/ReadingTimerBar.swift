@@ -104,6 +104,7 @@ struct ReadingTimerLogSheet: View {
                     Text("Finding the book…").font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .themedSheet()
                 .navigationTitle("Log progress")
                 .navigationBarTitleDisplayMode(.inline)
                 .sheetCloseToolbarItem()

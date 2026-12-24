@@ -38,7 +38,9 @@ export default async function ReportsPage({ params }: PageProps<"/clubs/[clubId]
                 <Card className={r.status === "open" ? undefined : "opacity-70"}>
                   <CardBody className="flex flex-col gap-3">
                     <div className="flex flex-wrap items-center gap-2 text-sm">
-                      <Badge tone={r.status === "open" ? "danger" : "neutral"}>{r.status}</Badge>
+                      <Badge tone={r.status === "open" ? "danger" : "neutral"}>
+                        {r.status === "open" ? "Open" : r.status === "actioned" ? "Handled" : "Dismissed"}
+                      </Badge>
                       <span className="font-medium">{REASON[r.reason] ?? r.reason}</span>
                       <span className="text-ink-faint">
                         {r.subject_type} · by {r.reporter?.display_name ?? "a member"} · {when.format(new Date(r.created_at))}
@@ -62,7 +64,7 @@ export default async function ReportsPage({ params }: PageProps<"/clubs/[clubId]
                       </Link>
                     ) : null}
                     {r.status === "open" && (
-                      <div className="-ml-3 flex flex-wrap">
+                      <div className="-ml-3.5 flex flex-wrap">
                         {comment && !comment.hidden_at && !comment.deleted_at && (
                           <form action={resolveReportAction}>
                             <input type="hidden" name="clubId" value={club.id} />

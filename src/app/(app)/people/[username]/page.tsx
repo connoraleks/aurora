@@ -223,7 +223,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   };
 
   return (
-    <div className={`mx-auto flex max-w-5xl flex-col gap-6 ${themeClasses(space.theme)}`} style={themeStyle(space.theme)}>
+    <div data-theme-root className={`mx-auto flex max-w-5xl flex-col gap-6 ${themeClasses(space.theme)}`} style={themeStyle(space.theme)}>
       {/* Your own page with your theme across the app: the app's wash (layout) is this same
           backdrop already, so it isn't drawn a second time. A "Book cover" page still glows. */}
       {!(page.isMe && appTheme && washStops(appTheme)) && <PageBackdrop space={space} />}
@@ -335,7 +335,7 @@ async function Guestbook({
       <PageHeading id="guestbook-title">{guestbookTitle(firstName, isMe)}</PageHeading>
       {canSign && <SignGuestbook profileId={ownerId} firstName={firstName} />}
       {notes.length === 0 ? (
-        <p className="glass rounded-2xl p-5 text-sm text-ink-muted">
+        <p className="glass rounded-2xl p-card text-sm text-ink-muted">
           {isMe ? "Friends can leave you notes here: a rec, a hello, a \"you HAVE to read this\"." : "No notes yet. Be the first."}
         </p>
       ) : (
@@ -396,7 +396,7 @@ async function ProfileQuotes({ quotes, firstName, isMe }: { quotes: Promise<Read
               coveredText={COVERED_ON_PROFILE}
               filterProfanity={me?.filter_profanity ?? true}
               editHref={`/books/${q.book_id}#quotes`}
-              className="glass rounded-2xl p-5"
+              className="glass rounded-2xl p-card"
             />
           ))}
         </ul>

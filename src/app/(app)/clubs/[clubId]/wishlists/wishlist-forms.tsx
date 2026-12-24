@@ -29,7 +29,7 @@ export function BringWishlistForm({
   return (
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="clubId" value={clubId} />
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="wishlist-source">
           List to bring
         </label>
@@ -41,7 +41,7 @@ export function BringWishlistForm({
             </option>
           ))}
         </select>
-        <Button type="submit" size="sm" variant={current ? "secondary" : "primary"} className="self-start sm:self-auto">
+        <Button type="submit" size="sm" variant={current ? "secondary" : "primary"} className="shrink-0 whitespace-nowrap">
           {current ? "Switch list" : "Bring my wishlist"}
         </Button>
       </div>

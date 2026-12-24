@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { ShareLinkButton } from "@/components/share-link-button";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardCloseButton } from "@/components/ui/card-close";
 import { dismissInvitePromptAction } from "@/app/(app)/home/actions";
 
 /**
@@ -25,11 +26,7 @@ export function InvitePrompt({ username, club }: { username: string; club: { kin
     <Card>
       <CardHeader>
         <CardTitle>Reading&apos;s better together</CardTitle>
-        <button type="button" onClick={done} aria-label="Hide invite card" className="rounded-full p-1 text-ink-faint hover:text-ink">
-          <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M4 4l8 8M12 4l-8 8" />
-          </svg>
-        </button>
+        <CardCloseButton label="Hide invite card" onClick={done} />
       </CardHeader>
       <CardBody className="flex flex-col gap-4 pt-2">
         <p className="text-ink-muted">

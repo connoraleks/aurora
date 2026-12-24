@@ -30,7 +30,7 @@ export function ContinueReading({
     <BookMenu bookId={entry.book.id} title={entry.book.title} compact>
     <section
       aria-label="Continue reading"
-      className="glass group @container relative overflow-hidden rounded-2xl p-6 transition-colors hover:border-line-strong @md:p-7"
+      className="glass group @container relative overflow-hidden rounded-2xl p-card transition-colors hover:border-line-strong @md:p-7"
     >
       <CoverTint book={entry.book} />
       <Link

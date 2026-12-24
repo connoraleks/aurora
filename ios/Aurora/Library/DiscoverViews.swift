@@ -574,7 +574,7 @@ struct SuggestionCardView: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(Theme.ink)
                         .frame(width: 30, height: 30)
-                        .background(.ultraThinMaterial, in: Circle())
+                        .background(Theme.frost, in: Circle())
                         .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 1))
                         // A 44pt tap target around the 30pt circle, as for the "+" above it.
                         .padding(7)
@@ -794,6 +794,7 @@ struct DiscoverFilterSheet: View {
                 }
                 .padding(20)
             }
+            .themedSheet()
             .navigationTitle("Filter")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(placement: .confirmationAction)

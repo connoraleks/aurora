@@ -45,6 +45,7 @@ struct ClubPeopleView: View {
         .scrollContentBackground(.hidden)
         .navigationTitle("People")
         .navigationBarTitleDisplayMode(.inline)
+        .floatingNavigationBar()
         .task { await load() }
         .refreshable { await load() }
         .sheet(isPresented: $showsInvites) {

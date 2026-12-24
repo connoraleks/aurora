@@ -80,13 +80,14 @@ export function ActivityHeatmap({ weeks }: { weeks: HeatmapCell[][] }) {
 
 /**
  * A bar's height, with the aurora gradient spanning the chart's full height so short bars
- * stay purple and only the biggest day reaches the gold.
+ * stay purple and only the biggest day reaches the gold. Under a theme the three stops are its
+ * accent (--aurora-* in globals.css), like the progress bars and the goal ring.
  */
 function barStyle(fraction: number): CSSProperties {
   return {
     height: `${Math.max(6, fraction * 100)}%`,
     minHeight: 6,
-    backgroundImage: "linear-gradient(to top, #7b5ea7, #d9645a 52%, #e8a44a)",
+    backgroundImage: "linear-gradient(to top, var(--aurora-end, #7b5ea7), var(--aurora-mid, #d9645a) 52%, var(--aurora-start, #e8a44a))",
     backgroundSize: `100% ${100 / Math.max(fraction, 0.01)}%`,
     backgroundPosition: "bottom",
   };

@@ -219,7 +219,7 @@ struct HomeView: View {
         HStack(alignment: .top, spacing: 4) {
             cheerLines.frame(maxWidth: .infinity, alignment: .leading)
             // Puts the cheers away for good, on the website too; new ones show up again.
-            Button {
+            CardCloseButton(label: "Clear cheers") {
                 let cleared = cheers
                 withAnimation(.snappy) { cheers = [] }
                 Task {
@@ -230,16 +230,7 @@ struct HomeView: View {
                         withAnimation(.snappy) { cheers = cleared }
                     }
                 }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.inkFaint)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .padding(.top, -12)
-            .accessibilityLabel("Clear cheers")
         }
     }
 
@@ -249,13 +240,17 @@ struct HomeView: View {
                 if let first = group.cheers.first, first.from != nil, let cheer = first.cheer {
                     // The whole line opens Social's Friend activity, with every cheer you've had lately.
                     Button { links.pending = .cheers } label: {
-                        (Text("\(cheer.emoji) ")
-                            + Text(HomeCheers.names(group.cheers)).fontWeight(.semibold).foregroundColor(Theme.ink)
-                            + Text(" cheered ").foregroundColor(Theme.inkMuted)
-                            + Text(group.subject).foregroundColor(Theme.inkMuted))
-                            .font(.subheadline)
-                            .lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
-                            .multilineTextAlignment(.leading)
+                        // The emoji hangs to the left, so a second line starts under the name.
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(cheer.emoji)
+                            (Text(HomeCheers.names(group.cheers)).fontWeight(.semibold).foregroundColor(Theme.ink)
+                                + Text(" cheered ").foregroundColor(Theme.inkMuted)
+                                + Text(group.subject).foregroundColor(Theme.inkMuted))
+                                .lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
+                                .multilineTextAlignment(.leading)
+                        }
+                        .font(.subheadline)
+                        .accessibilityElement(children: .combine)
                     }
                     .buttonStyle(.plain)
                 }
@@ -629,7 +624,7 @@ struct HomeView: View {
             } onAutomate: {
                 path.append(HomeRoute.audibleSetup)
             } onHide: {
-                nudgeHiddenUntil = Date().addingTimeInterval(ListeningNudge.hideFor).timeIntervalSince1970
+                Motion.run { nudgeHiddenUntil = Date().addingTimeInterval(ListeningNudge.hideFor).timeIntervalSince1970 }
             } onTurnOff: {
                 withAnimation(.snappy) { nudgeEnabled = false }
                 bookActions.show("Won't ask again. You can turn it back on in Settings.") {
@@ -752,7 +747,7 @@ struct HomeView: View {
             ThisWeekCard(stats: stats, showsLink: true, almost: almost, username: shelf.username, fillsHeight: fillsHeight)
         } else if let almost, almost.next != nil, let username = shelf.username {
             NavigationLink(value: PersonRoute(username: username, section: .achievements)) {
-                AlmostThereCard(entry: almost).glassPanel(padding: 16)
+                AlmostThereCard(entry: almost).glassPanel()
             }
             .buttonStyle(.plain)
         }
@@ -991,13 +986,10 @@ struct GettingStartedCard: View {
     var body: some View {
         if !dismissed, !(hasBook && hasClub && hasFriend) {
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
+                HStack(alignment: .firstTextBaseline) {
                     Text("Getting started").font(Theme.display(22)).foregroundStyle(Theme.ink)
                     Spacer()
-                    Button { dismissed = true } label: {
-                        Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
-                    }
-                    .accessibilityLabel("Hide getting started")
+                    CardCloseButton(label: "Hide getting started") { Motion.run { dismissed = true } }
                 }
                 step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .findBook }
                 if !hasBook, let onImport {
@@ -1061,15 +1053,7 @@ struct InvitePromptCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Reading's better together").font(Theme.display(22)).foregroundStyle(Theme.ink)
                 Spacer()
-                Button(action: onClose) {
-                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.vertical, -12)
-                .padding(.trailing, -12)
-                .accessibilityLabel("Hide invite card")
+                CardCloseButton(label: "Hide invite card", action: onClose)
             }
             Text("Bring a friend or your whole club along. They can log however they read: paper, e-reader or audiobook.")
                 .font(.subheadline).foregroundStyle(Theme.inkMuted)
@@ -1184,7 +1168,7 @@ struct ContinueReadingCard: View {
             }
         }
         .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .top)
-        .glassPanel(padding: 22)
+        .glassPanel()
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { cardWidth = $0 }
         .contentShape(.rect(cornerRadius: 24))
         .onTapGesture(perform: onOpen)
@@ -1292,6 +1276,7 @@ struct ContinueReadingCard: View {
             let stacked = ax || fillsHeight
             AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
                 Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
+                    .rollsNumber(Int(entry.progressPercent.rounded(.down)))
                     .font(large ? Theme.display(30) : nil)
                     .foregroundStyle(large ? Theme.ink : Theme.inkMuted)
                 if !stacked { Spacer() }
@@ -1350,6 +1335,7 @@ struct ShelfRow: View {
                     HStack(spacing: 8) {
                         AuroraProgressBar(fraction: entry.progressPercent / 100)
                         Text("\(Int(entry.progressPercent.rounded(.down)))%").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
+                            .rollsNumber(Int(entry.progressPercent.rounded(.down)))
                     }
                     if let estimate, let text = today.flatMap(estimate.finishText) ?? Optional(estimate.remaining) {
                         Text(text).font(.caption2).foregroundStyle(Theme.inkFaint)
@@ -1367,7 +1353,7 @@ struct ShelfRow: View {
 }
 
 /// Pages Home pushes onto its own stack.
-enum HomeRoute: Hashable { case stats, notifications, audibleSetup }
+enum HomeRoute: String, Hashable, Codable { case stats, notifications, audibleSetup }
 
 /// When Home lays its cards out in two columns. The same 600 the website uses, which an
 /// unfolded iPhone Duo (669pt upright, 951pt sideways) clears and a folded one (466pt) doesn't.

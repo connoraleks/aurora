@@ -35,7 +35,7 @@ export function ClubSuperlativesCard({
   if (!state.enabled) {
     if (!state.canEdit) return null;
     return (
-      <p className="glass rounded-2xl p-4 text-sm text-ink-muted">
+      <p className="glass rounded-2xl p-card text-sm text-ink-muted">
         Superlatives are off. They hand out a few friendly titles, like {SUPERLATIVE_TITLES.talker} and {SUPERLATIVE_TITLES.page_turner}.{" "}
         <Link href={`/clubs/${clubId}/settings#superlatives`} className="tap-target font-medium text-ink underline underline-offset-4 hover:text-accent">
           Turn on superlatives

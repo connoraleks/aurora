@@ -15,7 +15,7 @@ export function DeleteAccount({ username }: { username: string }) {
       <div className="flex flex-col gap-1.5 border-t border-line pt-5">
         <p className="text-sm font-medium text-ink">Delete account</p>
         <p className="text-sm text-ink-muted">Permanently removes your profile, library, progress, goals and settings.</p>
-        <Button type="button" variant="ghost" size="sm" className="self-start text-danger" onClick={() => setOpen(true)}>
+        <Button type="button" variant="ghost" edge="start" size="sm" className="self-start text-danger" onClick={() => setOpen(true)}>
           Delete my account…
         </Button>
       </div>

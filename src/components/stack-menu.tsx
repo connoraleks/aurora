@@ -73,7 +73,7 @@ export function StackMenu({
           id={menuId}
           role="menu"
           aria-label={name}
-          className="glass fixed z-50 bg-surface-raised max-h-[calc(100dvh-16px)] w-[260px] overflow-y-auto rounded-2xl p-1.5 shadow-xl"
+          className="glass fixed z-50 bg-surface-raised max-h-[calc(100dvh-16px)] w-[260px] overflow-y-auto rounded-2xl p-1.5 shadow-xl animate-pop-in"
         >
           <p className="truncate px-3 pt-1.5 pb-1 font-display text-base font-semibold text-ink">{name}</p>
           <Link role="menuitem" href={`${href}#stack-name`} onClick={close} className={menuItemClass}>

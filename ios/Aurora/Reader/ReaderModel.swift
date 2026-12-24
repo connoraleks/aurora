@@ -165,7 +165,7 @@ final class ReaderModel {
                 prepareRecaps()
             }
         } catch {
-            loadState = .failed(error.localizedDescription)
+            loadState = .failed(ErrorText.reason(error))
         }
     }
 

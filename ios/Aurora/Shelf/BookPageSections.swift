@@ -162,7 +162,7 @@ struct BookPageHero: View {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Theme.ink)
                         .frame(width: 28, height: 28)
-                        .background(Circle().fill(.ultraThinMaterial))
+                        .background(Circle().fill(Theme.frost))
                         .overlay(Circle().stroke(Theme.lineStrong))
                         .padding(6)
                 }
@@ -1136,7 +1136,8 @@ struct BookReadingLogRow: View {
     private func row(_ event: ProgressEvent, previous: ProgressEvent?) -> some View {
         let extra = detail(event, previous: previous)
         let line = [extra.numbers, extra.chapter ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-        return HStack(alignment: .top, spacing: 10) {
+        // The date and Undo are smaller text: they share the first line's baseline, not its top.
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                     .lineLimit(1).layoutPriority(1) // "Page 161" stays on one line
@@ -1159,10 +1160,11 @@ struct BookReadingLogRow: View {
             }
             Spacer(minLength: 0)
             Text(Timestamp.short(event.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
-            Button("Undo") { undoing = event }
+            // "Delete", as its question and its confirm button say (it used to say "Undo").
+            Button("Delete") { undoing = event }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.accent)
-                .accessibilityLabel("Undo: delete this entry")
+                .accessibilityLabel("Delete this entry")
         }
         .padding(.vertical, 9)
     }

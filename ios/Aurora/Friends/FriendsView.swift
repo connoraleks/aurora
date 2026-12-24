@@ -313,17 +313,23 @@ struct FriendsView: View {
 
     /// Loads everything again. If a load is already running, it runs once more when that one
     /// ends, so a change you just made (accept, join, leave) is never missed.
+    ///
+    /// In a task of its own: the page's `.task` is canceled when the page goes off screen for
+    /// a moment (a link that closes the club page above it), and the load that goes once more
+    /// would run inside that canceled task and fail too ("Couldn't load your friends").
     private func load() async {
         guard !data.loading else {
             data.loadAgain = true
             return
         }
         data.loading = true
-        repeat {
-            data.loadAgain = false
-            await fetch()
-        } while data.loadAgain
-        data.loading = false
+        await Task {
+            repeat {
+                data.loadAgain = false
+                await fetch()
+            } while data.loadAgain
+            data.loading = false
+        }.value
     }
 
     /// Loads again and returns once the page holds the result, even when a load was already

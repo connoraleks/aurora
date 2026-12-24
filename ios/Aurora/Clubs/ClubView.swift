@@ -235,7 +235,8 @@ struct ClubView: View {
                 }
                 .buttonStyle(.plain)
                 RsvpButtons(mine: m.mine(me)) { response in
-                    act { try await api.rsvp(meetingId: m.id, response: response) }
+                    await perform($error) { try await api.rsvp(meetingId: m.id, response: response) }
+                    await load()
                 }
             }
         } else {

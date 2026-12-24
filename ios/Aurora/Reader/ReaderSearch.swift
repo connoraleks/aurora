@@ -234,6 +234,7 @@ struct ReaderSearchSheet: View {
     var body: some View {
         NavigationStack {
             content
+                .themedForm()
                 .navigationTitle("Search")
                 .navigationBarTitleDisplayMode(.inline)
                 .safeAreaInset(edge: .top) { searchField }
@@ -255,7 +256,7 @@ struct ReaderSearchSheet: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.quietInk)
                 .accessibilityHidden(true)
             TextField("Search this book", text: $search.query)
                 .focused($fieldFocused)
@@ -269,7 +270,7 @@ struct ReaderSearchSheet: View {
                     fieldFocused = true
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.quietInk)
                         .frame(width: 44, height: 40)
                         .contentShape(Rectangle())
                 }
@@ -279,10 +280,11 @@ struct ReaderSearchSheet: View {
         }
         .padding(.leading, 12)
         .frame(minHeight: 40)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .themedInk()
+        .background(AppThemeStore.shared.fillsForms ? Theme.surfaceSunken : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
-        .background(.bar)
+        .themedBar()
     }
 
     @ViewBuilder private var content: some View {
@@ -292,12 +294,13 @@ struct ReaderSearchSheet: View {
                 systemImage: "magnifyingglass",
                 description: Text("Find a word, a name or a line anywhere in the book.")
             )
+            .themedInk()
         } else if search.results.isEmpty {
             if search.isSearching || search.searchedQuery != search.preparedQuery {
                 ProgressView("Searching…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ContentUnavailableView.search(text: search.query.trimmingCharacters(in: .whitespaces))
+                ContentUnavailableView.search(text: search.query.trimmingCharacters(in: .whitespaces)).themedInk()
             }
         } else {
             results
@@ -310,6 +313,7 @@ struct ReaderSearchSheet: View {
         return List {
             summary
                 .listRowSeparator(.hidden)
+                .listRowBackground(AppThemeStore.shared.fillsForms ? Color.clear : nil)
             ForEach(groups) { group in
                 Section {
                     ForEach(group.hits) { hit in
@@ -325,7 +329,7 @@ struct ReaderSearchSheet: View {
                 }
             }
         }
-        .listStyle(.plain)
+        .themedList()
         .scrollDismissesKeyboard(.immediately)
     }
 
@@ -336,7 +340,8 @@ struct ReaderSearchSheet: View {
             if search.isSearching { ProgressView().controlSize(.small) }
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Theme.quietInk)
+        .themedInk()
         .accessibilityElement(children: .combine)
     }
 
@@ -395,8 +400,9 @@ struct ReaderSearchRow: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.quietInk)
         }
+        .themedInk()
         .padding(.vertical, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

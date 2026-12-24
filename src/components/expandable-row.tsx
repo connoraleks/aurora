@@ -26,7 +26,8 @@ export function ExpandableRow({
   const [all, setAll] = useState(false);
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <div className="flex items-end gap-3">
+      {/* On the title's own line, and its words end on the page edge (the padding is only for the hover and touch area). */}
+      <div className="flex items-baseline gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h2 id={id} className="font-display text-xl font-semibold text-ink">
             {title}
@@ -39,7 +40,7 @@ export function ExpandableRow({
             onClick={() => setAll((v) => !v)}
             aria-expanded={all}
             aria-controls={`${id}-items`}
-            className="shrink-0 rounded-full px-2 py-1 text-sm font-medium text-accent hover:underline"
+            className="-mr-2 shrink-0 rounded-full px-2 py-1 text-sm font-medium text-accent hover:underline"
           >
             {all ? "Show less" : `See all ${count}`}
           </button>

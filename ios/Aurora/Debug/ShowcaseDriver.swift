@@ -85,6 +85,25 @@ enum ShowcaseDriver {
                     .tapPage(CGPoint(x: 0.42, y: 0.36)), .wait(2), .tap("Show reader controls"), .wait(2)]
         case "readalong-listen":
             return [.wait(3), .tap("Read along with Audible"), .wait(1.5), .tap("Start listening"), .wait(9), .mark("listening"), .wait(45)]
+        // The reader's sheets, from its controls (launch with `-readerChrome 1`).
+        case "reader-settings":
+            return [.wait(3), .tap("Themes and settings"), .wait(2)]
+        case "reader-settings-end":
+            return [.wait(3), .tap("Themes and settings"), .wait(1.5), .scroll(9000, 0.6), .wait(1)]
+        case "reader-story":
+            return [.wait(3), .tap("The Story So Far"), .wait(3)]
+        case "reader-contents":
+            return [.wait(3), .tap("Contents, bookmarks, highlights, quotes and words"), .wait(2)]
+        case "reader-bookmarks", "reader-highlights", "reader-words":
+            return [.wait(3), .tap("Bookmark this page"), .wait(0.5), .tap("Contents, bookmarks, highlights, quotes and words"), .wait(1.5),
+                    .tap(name.dropFirst("reader-".count).capitalized), .wait(2)]
+        // The comic reader's (`-layoutHarness comic`).
+        case "comic-settings":
+            return [.wait(3), .tap("Comic settings"), .wait(2)]
+        case "comic-pages":
+            return [.wait(3), .tap("Pages and bookmarks"), .wait(2)]
+        case "comic-bookmarks":
+            return [.wait(3), .tap("Bookmark this page"), .wait(0.5), .tap("Pages and bookmarks"), .wait(1.5), .tap("Bookmarks"), .wait(2)]
         // Home's invite card (`-showcaseHome invite,noclubs`), scrolled into view.
         case "home-invite":
             return [.wait(1.5), .scroll(300, 0.5)]
@@ -232,7 +251,9 @@ enum ShowcaseDriver {
             return [.wait(2.5), .mark("rotate"), .tapTurn(true), .wait(0.15), .rotate(true), .wait(2), .turn(true), .wait(0.6),
                     .tapTurn(true), .wait(0.15), .rotate(false), .wait(2), .turn(false), .wait(1)]
         default:
-            return []
+            // `scroll-900`: any screen, that many points down.
+            guard name.hasPrefix("scroll-"), let points = Double(name.dropFirst("scroll-".count)) else { return [] }
+            return [.wait(2.5), .scroll(points, 0.6), .wait(1)]
         }
     }
 

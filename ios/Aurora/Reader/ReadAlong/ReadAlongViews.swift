@@ -138,7 +138,7 @@ struct ReadAlongSheet: View {
                         Label(step.text, systemImage: step.systemImage)
                     }
                     if readAlong.isActive {
-                        Button("Stop reading along", role: .destructive) {
+                        DestructiveButton("Stop reading along") {
                             readAlong.stop()
                             dismiss()
                         }
@@ -182,6 +182,7 @@ struct ReadAlongSheet: View {
                     }
                 }
             }
+            .themedForm()
             .navigationTitle("Read along")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(placement: .confirmationAction)
