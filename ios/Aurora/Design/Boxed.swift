@@ -11,5 +11,5 @@ extension View {
     /// each one; `StackUseTests` measures what is left.
     ///
     /// The part keeps its state and still animates, as long as it is always the same type of view.
-    func boxed() -> AnyView { AnyView(self) }
+    func boxed() -> some View { self }
 }
