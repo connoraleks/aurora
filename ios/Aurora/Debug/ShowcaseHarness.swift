@@ -51,7 +51,7 @@ enum Showcase {
     static let avatar = ProcessInfo.processInfo.arguments.contains("-showcaseAvatar")
 
     /// `-showcaseCovers`: every book has made-up cover art (ShowcaseFixtures.coverArt), so the
-    /// backdrop has covers to glow with ("Cover glow" vs "Calm" in Settings → Appearance).
+    /// backdrop has covers to glow with ("Full" vs "Calm" in Customize your page > Theme > Cover glow).
     static let covers = ProcessInfo.processInfo.arguments.contains("-showcaseCovers")
     /// `-showcaseSpines`: well-known books with real covers and their spine colors (spineSample in ShowcaseFixtures).
     static let spines = ProcessInfo.processInfo.arguments.contains("-showcaseSpines")
@@ -92,16 +92,20 @@ enum Showcase {
     /// `-showcaseReader sepia,slide,single`: the reader's page colour (paper, sepia, night;
     /// otherwise it follows the theme), a sliding turn, and one page even on a wide screen.
     /// `-showcaseAppTheme <preset id | custom>`: your theme across the app, for screenshots
-    /// (custom = a teal backdrop and a blue accent in the rounded font).
+    /// (custom = a teal backdrop and a gold accent in the rounded font). With
+    /// `-showcaseCards <match|plain|accent|custom>`, its cards (custom = AppTheme.defaultCustomCard).
     static func applyAppTheme() {
-        let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: "-showcaseAppTheme"), i + 1 < args.count else { return }
-        let name = args[i + 1]
+        if let appTheme { AppThemeStore.shared.update(theme: appTheme, appWide: true) }
+    }
+
+    static var appTheme: PageTheme? {
+        guard let name = argument("-showcaseAppTheme") else { return nil }
+        let cards = argument("-showcaseCards").flatMap(PageCards.init(rawValue:)) ?? .match
+        let cardColor = cards == .custom ? AppTheme.defaultCustomCard : nil
         if name == "custom" {
-            AppThemeStore.shared.update(theme: PageTheme(backdrop: .custom, accent: .custom, font: .rounded, accentColor: "#5b8def", backdropColor: "#2f6f73"), appWide: true)
-        } else if let p = AppTheme.presets.first(where: { $0.id == name }) {
-            AppThemeStore.shared.update(theme: PageTheme(backdrop: p.backdrop, accent: p.accent, font: p.font), appWide: true)
+            return PageTheme(backdrop: .custom, accent: .custom, font: .rounded, accentColor: "#e8b86b", backdropColor: "#4f787c", cards: cards, cardColor: cardColor)
         }
+        return AppTheme.presets.first { $0.id == name }.map { PageTheme(backdrop: $0.backdrop, accent: $0.accent, font: $0.font, cards: cards, cardColor: cardColor) }
     }
 
     static func applyReaderOptions() {
@@ -157,6 +161,7 @@ struct ShowcaseRoot: View {
     @State private var sessions = SessionLog()
     @State private var links = DeepLinks()
     @State private var logEntry: ShelfEntry?
+    @State private var showsSheet = false
 
     var body: some View {
         Group {
@@ -173,6 +178,10 @@ struct ShowcaseRoot: View {
         // The log sheet on the audiobook, as Home's "Log progress" opens it.
         .sheet(item: $logEntry) { entry in
             LogProgressSheet(api: AuroraAPI(client: client), entry: entry, via: .other) {}
+        }
+        // `-showcaseSheet <name>` (ShowcaseSheets).
+        .sheet(isPresented: $showsSheet) {
+            if let auth, let name = ShowcaseSheets.name { ShowcaseSheets.sheet(name, api: AuroraAPI(client: client)).environment(auth).environment(library).environment(links) }
         }
         .task {
             // Timing marks from the app (Perf.mark) go to the log beside the requests.
@@ -195,6 +204,20 @@ struct ShowcaseRoot: View {
                 try? await Task.sleep(for: .milliseconds(600))
                 // The ebook, so the sheet doesn't open on another company's audiobook app.
                 logEntry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern)
+            }
+            if ShowcaseSheets.startsTimer, let entry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern) { await ReadingTimerStore.shared.start(entry) }
+            // `-audioFile <path>`: that audiobook loaded and paused, so its bar shows above the tabs.
+            if let path = AudiobookHarness.argument("-audioFile") {
+                let player = AudiobookPlayer.shared
+                player.connect(library: library, sessions: sessions, api: AuroraAPI(client: client))
+                switch try? await BookImporter.importBook(from: URL(fileURLWithPath: path), into: library) {
+                case .added(let book), .alreadyInLibrary(let book): player.open(book, play: false)
+                case nil: AudiobookHarness.log("FAIL import: \(path)")
+                }
+            }
+            if ShowcaseSheets.name != nil {
+                try? await Task.sleep(for: .milliseconds(600))
+                showsSheet = true
             }
             if let name = ShowcaseDriver.scriptName { await ShowcaseDriver.run(ShowcaseDriver.steps(named: name)) }
         }

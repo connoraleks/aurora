@@ -76,7 +76,8 @@ struct SocialSwitch: View {
             }
         }
         .padding(4)
-        .background(.ultraThinMaterial, in: Capsule())
+        // Over your theme's color the frosting would turn it gray, so it's a tint there.
+        .background(AppThemeStore.shared.wash == nil ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Theme.surfaceSunken), in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.line))
         // Full width on a phone; on an unfolded Duo or an iPad it stays a thumb's reach wide.
         .frame(maxWidth: 420)

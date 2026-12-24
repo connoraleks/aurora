@@ -15,7 +15,8 @@ enum CoverPreviews {
         }
         try WidgetPreviews.png(CoverSheet(), scale: 3).write(to: out.appendingPathComponent("cover-duo.png"))
         try WidgetPreviews.png(CoverStatesSheet(), scale: 3).write(to: out.appendingPathComponent("cover-books.png"))
-        try WidgetPreviews.png(CoverThemeSheet(), scale: 3).write(to: out.appendingPathComponent("cover-my-theme.png"))
+        // At 2x: its seven themes are wider than the renderer can draw (8192 px) at 3x.
+        try WidgetPreviews.png(CoverThemeSheet(), scale: 2).write(to: out.appendingPathComponent("cover-my-theme.png"))
     }
 }
 
@@ -27,7 +28,7 @@ struct CoverTile: View {
 
     var body: some View {
         ZStack {
-            CoverArtBackground(book: entry.book)
+            CoverWidgetBackground(entry: entry, size: family)
             CoverWidgetView(entry: entry, size: family)
                 .environment(\.widgetPalette, entry.palette)
         }
@@ -86,13 +87,18 @@ private struct CoverStatesSheet: View {
     }
 }
 
-/// Colors: Cover (the book's own) beside My theme in a few app themes, tall and medium.
+/// Colors: Cover (the book's own) beside My theme in a few app themes, with the Bookshelf on the
+/// same theme's main color at the bottom: the two should match.
 private struct CoverThemeSheet: View {
     var body: some View {
         let ember = SnapshotEntry(date: Date(), snapshot: CoverSamples.ember)
         let neon = SnapshotEntry(date: Date(), snapshot: CoverSamples.neon)
         let themes: [(String, WidgetAppTheme?)] = [("Cover colors", nil), ("Night sky", .previewNightSky), ("Sunset", .previewSunset),
-                                                   ("Meadow", .previewMeadow), ("Custom", .previewCustom)]
+                                                   ("Meadow", .previewMeadow), ("Custom", .previewCustom),
+                                                   ("Soft teal and amber", WidgetAppTheme(backdrop: .wash, wash: ["#2e3f40"], accent: "#e8b46b", accentHover: "#ecc28a",
+                                                                                          mainColor: "#547b7f", accentColor: "#e0a95c")),
+                                                   ("Blue and yellow", WidgetAppTheme(backdrop: .wash, wash: ["#1b2f55"], accent: "#f2c14e", accentHover: "#f4cd70",
+                                                                                      mainColor: "#2f5fb3", accentColor: "#f2c14e"))]
         HStack(alignment: .top, spacing: 30) {
             ForEach(themes, id: \.0) { name, theme in
                 let entry = ember.with(backdrop: theme == nil ? .cover : .theme, theme: theme)
@@ -103,6 +109,10 @@ private struct CoverThemeSheet: View {
                         CoverTile(entry: loud, family: .systemLarge, size: CoverPreviews.tall)
                         CoverTile(entry: loud, family: .systemMedium, size: Sizes.large.medium)
                         CoverTile(entry: loud, family: .systemSmall, size: Sizes.large.small)
+                        if theme != nil {
+                            ShelfWidget(entry: SnapshotEntry(date: Date(), snapshot: Samples.shelves, backdrop: .theme, theme: theme), family: .systemMedium,
+                                        size: Sizes.large.medium, setup: ShelfSetup(style: .themeAccent, background: .themeMain))
+                        }
                     }
                 }
             }

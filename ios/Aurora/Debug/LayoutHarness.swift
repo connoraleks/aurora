@@ -28,7 +28,8 @@ import SwiftUI
 ///            the order a page starts with
 ///   customize: Customize your page with fictional settings (the list of steps); add
 ///            `-customizeScrollTo favorites` (or status, bookplate, theme, shelf-look, top8,
-///            questions, featured, arrange) to open that step
+///            questions, featured, arrange) to open that step, and `-showcaseAppTheme custom`
+///            (or a preset) for your own theme on it
 ///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
 enum LayoutHarness {
     static var mode: String? {
@@ -36,6 +37,15 @@ enum LayoutHarness {
         guard let i = args.firstIndex(of: "-layoutHarness"), i + 1 < args.count else { return nil }
         return args[i + 1]
     }
+
+    /// `-customizeScroll 1200`: the step scrolled down that many points.
+    static let customizeScroll: Double? = {
+        let args = ProcessInfo.processInfo.arguments
+        return args.firstIndex(of: "-customizeScroll").flatMap { $0 + 1 < args.count ? Double(args[$0 + 1]) : nil }
+    }()
+
+    /// `-customizeThemeBook`: the Theme step scrolled down to its theme book.
+    static let atThemeBook = ProcessInfo.processInfo.arguments.contains("-customizeThemeBook")
 
     static let api = AuroraAPI(client: SupabaseClient(supabaseURL: URL(string: "https://example.invalid")!, supabaseKey: "harness"))
 
@@ -71,7 +81,7 @@ enum LayoutHarness {
         SpaceBook(id: UUID(), title: title, authors: [author], coverUrl: nil)
     }
 
-    private static let shelfBooks = [
+    static let shelfBooks = [
         book("Legends & Lattes", "Travis Baldree"), book("The House in the Cerulean Sea", "TJ Klune"),
         book("Howl's Moving Castle", "Diana Wynne Jones"), book("A Psalm for the Wild-Built", "Becky Chambers"),
         book("The Goblin Emperor", "Katherine Addison"), book("Emily Wilde's Encyclopaedia of Faeries", "Heather Fawcett"),
@@ -108,8 +118,11 @@ enum LayoutHarness {
     static var customizePreview: CustomizePageSheet.Preview {
         let args = ProcessInfo.processInfo.arguments
         var settings = MyPageSettings()
+        if atThemeBook { settings.themeBook = shelfBooks.first }
         settings.showcaseReady = true
-        settings.theme = PageTheme(backdrop: .night, accent: .lilac, font: .serif)
+        settings.cardsReady = true
+        settings.look = AppearancePrefs.deviceLook
+        settings.theme = Showcase.appTheme ?? PageTheme(backdrop: .night, accent: .lilac, font: .serif)
         settings.panels = showcaseSpace.panels
         settings.favoriteAuthors = showcaseSpace.favorites.authors
         settings.favoriteSeries = showcaseSpace.favorites.series
@@ -151,10 +164,22 @@ struct LayoutHarnessView: View {
         } else if mode == "customize" {
             Color.black.ignoresSafeArea()
                 .task {
+                    Showcase.applyAppTheme()
                     try? await Task.sleep(for: .milliseconds(600))
                     showsAccount = true
+                    if let points = LayoutHarness.customizeScroll {
+                        // In steps: a form only knows its full height once its rows have been on screen.
+                        let steps = Int((points / 500).rounded(.up))
+                        await ShowcaseDriver.run([.wait(2.5)] + (0 ..< steps).flatMap { _ in [ShowcaseDriver.Step.scroll(points / Double(steps), 0.15), .wait(0.25)] })
+                    }
                 }
-                .sheet(isPresented: $showsAccount) { CustomizePageSheet(api: LayoutHarness.api, preview: LayoutHarness.customizePreview) }
+                .sheet(isPresented: $showsAccount) {
+                    if LayoutHarness.atThemeBook {
+                        CustomizePageSheet(api: LayoutHarness.api, preview: LayoutHarness.customizePreview, startStep: .theme, startsAtThemeBook: true)
+                    } else {
+                        CustomizePageSheet(api: LayoutHarness.api, preview: LayoutHarness.customizePreview)
+                    }
+                }
         } else if mode == "theme" {
             ThemeHarness()
         } else if mode == "week" {

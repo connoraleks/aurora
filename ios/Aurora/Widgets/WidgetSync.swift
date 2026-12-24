@@ -11,20 +11,23 @@ enum WidgetSync {
     /// The Cover widget fills a whole tile with the art (the Duo's tall tile is ~329x544pt, so
     /// ~1600px tall at 3x), so covers are kept at up to 1100px wide. Each widget decodes them
     /// at the size it draws (`WidgetStore.coverImage(_:maxPixels:)`).
-    private static let coverWidth: CGFloat = 1100
+    private nonisolated static let coverWidth: CGFloat = 1100
     /// Longest side fetched for a widget cover (2:3 art at 1100 wide is 1650 tall).
     private static let fullPixels = 1700
 
     static func update(shelf: ShelfModel, library: LibraryStore) async {
-        guard await write(shelf: shelf, library: library), let api else { return }
-        // Some spines' colors weren't known: ask for them, and draw the shelf again if any came.
-        let known = SpineColors.shared.palettes.count
-        await SpineColors.shared.load(api: api, user: nil)
-        if SpineColors.shared.palettes.count > known, !Task.isCancelled { _ = await write(shelf: shelf, library: library) }
+        let missingColors = await write(shelf: shelf, library: library)
+        if missingColors, let api {
+            // Some spines' colors weren't known: ask for them, and draw the shelf again if any came.
+            let known = SpineColors.shared.palettes.count
+            await SpineColors.shared.load(api: api, user: nil)
+            if SpineColors.shared.palettes.count > known, !Task.isCancelled { _ = await write(shelf: shelf, library: library) }
+        }
+        await storeShelfCovers(shelf: shelf, library: library)
     }
 
-    /// Writes the snapshot. Returns whether a spine on the year's shelf is still waiting for its
-    /// cover's colors.
+    /// Writes the snapshot. Returns whether a spine on one of the shelves is still waiting for
+    /// its cover's colors.
     private static func write(shelf: ShelfModel, library: LibraryStore) async -> Bool {
         guard WidgetStore.isAvailable, shelf.loadedAt != nil else { return false }
         var palettes = SpinePalettes()
@@ -85,11 +88,35 @@ enum WidgetSync {
             let palette = palettes.of(entry.coverUrl)
             // Until its colors are known, the cover's main color stands in.
             let tint = palette == nil ? await spineTint(for: entry, source: entry.coverUrl, coverFile: nil) : nil
-            finished.append(.init(title: entry.book.title, tint: tint, author: entry.book.authors.first, pages: entry.bookcasePages,
-                                  genre: entry.bookcaseGenre, palette: palette))
+            finished.append(spine(for: entry, tint: tint, palette: palette, library: library))
+        }
+        let standing = Self.shelves(of: shelf)
+        var shelfBooks: [WidgetSnapshot.Spine] = []
+        var places: [UUID: Int] = [:]
+        /// A book's place among the shelf books, each kept once however many shelves it's on.
+        func place(_ id: UUID, _ make: () -> WidgetSnapshot.Spine) -> Int {
+            if let known = places[id] { return known }
+            shelfBooks.append(make())
+            places[id] = shelfBooks.count - 1
+            return shelfBooks.count - 1
+        }
+        var kept = standing.map { stood in
+            WidgetSnapshot.Shelf(id: stood.id, name: stood.name, count: stood.count, books: stood.entries.map { entry in
+                place(entry.id) { spine(for: entry, tint: nil, palette: palettes.of(entry.coverUrl), library: library) }
+            })
+        }
+        // The reader's own shelves haven't loaded (offline, say): keep the ones the widgets had.
+        if !shelf.collectionsLoaded, let old = WidgetStore.read(), let oldBooks = old.shelfBooks {
+            kept += (old.shelves ?? []).filter { WidgetSnapshot.ShelfID.name($0.id) == nil }.map { stood in
+                WidgetSnapshot.Shelf(id: stood.id, name: stood.name, count: stood.count, books: stood.books.compactMap { i in
+                    guard oldBooks.indices.contains(i), let id = oldBooks[i].id else { return nil }
+                    return place(id) { oldBooks[i] }
+                })
+            }
         }
         palettes.save()
-        var snapshot = WidgetSnapshot(reading: books, goal: goal, streak: streak, updatedAt: Date(), rings: rings, finished: finished)
+        var snapshot = WidgetSnapshot(reading: books, goal: goal, streak: streak, updatedAt: Date(), rings: rings, finished: finished,
+                                      shelves: kept, shelfBooks: shelfBooks)
         snapshot.days = stats?.lastSevenDays.map {
             .init(date: $0.date, pages: $0.pages, seconds: $0.seconds, percent: $0.percent, listenedPages: $0.listenedPages)
         }
@@ -106,8 +133,84 @@ enum WidgetSync {
         if WidgetStore.write(snapshot) {
             WidgetCenter.shared.reloadAllTimelines()
         }
-        pruneCovers(keeping: Set(books.compactMap(\.coverFile)))
+        pruneCovers(keeping: Set(books.compactMap(\.coverFile) + (finished + shelfBooks).compactMap(\.coverFile)))
         return palettes.missing
+    }
+
+    // MARK: The bookshelf widget's shelves
+
+    /// The shelves a bookshelf widget can show besides this year's, with the books that have a
+    /// chance of fitting (the latest finished, or the first in the reader's order).
+    private static func shelves(of shelf: ShelfModel) -> [(id: String, name: String, count: Int, entries: [ShelfEntry])] {
+        typealias ID = WidgetSnapshot.ShelfID
+        let limit = WidgetSnapshot.shelfLimit
+        // Oldest first; books finished on the same day (or on no known day) by their last change.
+        let read = shelf.finished.sorted { a, b in
+            let fa = a.finishedOn ?? "", fb = b.finishedOn ?? ""
+            return fa != fb ? fa < fb : a.updatedAt < b.updatedAt
+        }
+        // Four and a half or five stars.
+        let favorites = read.filter { ($0.rating ?? 0) >= 9 }
+        let want = Bookcase.inLibraryOrder(Bookcase.sort(shelf.upNext, by: .recent), shelf.libraryOrder)
+        let reading = shelf.reading
+        var all: [(id: String, name: String, count: Int, entries: [ShelfEntry])] = [
+            (ID.read, "", read.count, Array(read.suffix(limit))),
+            (ID.favorites, "", favorites.count, Array(favorites.suffix(limit))),
+            // The first one leans at the end of the shelf (the snapshot's `reading`).
+            (ID.reading, "", reading.count, Array(reading.dropFirst().prefix(limit))),
+            (ID.wantToRead, "", want.count, Array(want.prefix(limit))),
+        ]
+        let byId = Dictionary(shelf.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for collection in shelf.collections {
+            let entries = collection.entryIds.compactMap { byId[$0] }
+            all.append((collection.id.uuidString.lowercased(), collection.name, entries.count, Array(entries.prefix(limit))))
+        }
+        return all
+    }
+
+    private static func spine(for entry: ShelfEntry, tint: String?, palette: Spines.Palette?, library: LibraryStore) -> WidgetSnapshot.Spine {
+        let series = SeriesShelf.placement(entry.bookcaseSeries)
+        return WidgetSnapshot.Spine(title: entry.book.title, tint: tint, author: entry.book.authors.first, pages: entry.bookcasePages,
+                                    genre: entry.bookcaseGenre, palette: palette, id: entry.id, coverFile: shelfCoverFile(for: entry, library: library),
+                                    finishedOn: entry.finishedOn, series: series?.key, seriesPlace: series?.position)
+    }
+
+    /// Big enough for a cover on the bookshelf widget (up to ~85pt wide at 3x).
+    private static let shelfCoverWidth: CGFloat = 260
+
+    /// The file a book's small cover goes in, whether or not it has been saved yet.
+    private static func shelfCoverFile(for entry: ShelfEntry, library: LibraryStore) -> String? {
+        coverSource(own: entry.ownCoverUrl, localFile: library.readable(for: entry.id)?.coverFileName, book: entry.book.coverUrl)
+            .map { coverKey(bookId: entry.bookId, source: $0) + "-260.jpg" }
+    }
+
+    /// Saves the small covers the bookshelf widget is missing, after the snapshot so nothing waits
+    /// for them, then redraws it. Each is saved once, so a stopped run carries on next time.
+    private static func storeShelfCovers(shelf: ShelfModel, library: LibraryStore) async {
+        guard let dir = WidgetStore.coversDirectory, shelf.loadedAt != nil, let snapshot = WidgetStore.read() else { return }
+        let byId = Dictionary(shelf.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // This year's first: it's what a new widget shows.
+        var asked = Set<String>()
+        var added = 0
+        for book in (snapshot.finished ?? []).reversed() + (snapshot.shelfBooks ?? []) {
+            guard !Task.isCancelled else { break }
+            guard let name = book.coverFile, asked.insert(name).inserted, let entry = book.id.flatMap({ byId[$0] }) else { continue }
+            let url = dir.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: url.path) { continue }
+            let pixels = Int(shelfCoverWidth * 1.6)
+            let source = coverSource(own: entry.ownCoverUrl, localFile: library.readable(for: entry.id)?.coverFileName, book: entry.book.coverUrl)
+            var image: UIImage?
+            if source?.hasPrefix("file:") == true, let local = library.readable(for: entry.id) {
+                image = await library.fullCoverImage(for: local, maxPixels: pixels)
+            }
+            if image == nil, let remote = entry.coverUrl.flatMap(URL.init) {
+                image = await CoverImages.image(for: remote, maxPixels: pixels, upscale: false, detail: .catalog)
+            }
+            guard let image, let data = downsized(image, width: shelfCoverWidth).jpegData(compressionQuality: 0.85) else { continue }
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            if (try? data.write(to: url, options: .atomic)) != nil { added += 1 }
+        }
+        if added > 0 { WidgetCenter.shared.reloadTimelines(ofKind: "YearShelf") }
     }
 
     /// The spine colors the Library draws with (SpineColors), remembered between launches so the
@@ -325,9 +428,9 @@ enum WidgetSync {
         return name
     }
 
-    private static func downsized(_ image: UIImage) -> UIImage {
-        guard image.size.width > coverWidth else { return image }
-        let size = CGSize(width: coverWidth, height: (image.size.height * coverWidth / image.size.width).rounded())
+    private static func downsized(_ image: UIImage, width: CGFloat = coverWidth) -> UIImage {
+        guard image.size.width > width else { return image }
+        let size = CGSize(width: width, height: (image.size.height * width / image.size.width).rounded())
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: size, format: format).image { _ in

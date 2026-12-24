@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Appearance settings cached on the device (UserDefaults), so the app looks right before the
-/// network answers. `SettingsView` writes them; the server copy keeps the website in step.
+/// network answers. Customize your page writes Night or Paper and the cover glow, `SettingsView`
+/// the rest; the server copy keeps the website in step.
 enum AppearancePrefs {
     static let themeKey = "aurora.theme"
     static let backdropStyleKey = "aurora.backdropStyle"
@@ -29,15 +30,31 @@ enum AppearancePrefs {
 
     static func store(_ settings: AccountSettings) {
         let defaults = UserDefaults.standard
-        defaults.set(settings.theme, forKey: themeKey)
-        defaults.set(settings.backdropStyle, forKey: backdropStyleKey)
-        defaults.set(settings.backdropIntensity, forKey: backdropIntensityKey)
+        store(settings.look)
         // Read live by `iconSizeFromSettings()` at the root. An unknown value (a newer app
         // saved it) falls back to standard there.
         defaults.set(settings.iconSize, forKey: IconSize.storageKey)
         // Not appearance, but the same job: the account's usage-stats switch, kept on the device.
         UsageStats.mirrorAccountSwitch(on: settings.shareUsageStats)
         defaults.set(settings.weeklyPicks, forKey: weeklyPicksKey)
+    }
+
+    /// Night or Paper and the cover glow: every screen that reads these keys follows at once.
+    static func store(_ look: AppLook) {
+        let defaults = UserDefaults.standard
+        defaults.set(look.theme, forKey: themeKey)
+        defaults.set(look.backdropStyle, forKey: backdropStyleKey)
+        defaults.set(look.backdropIntensity, forKey: backdropIntensityKey)
+    }
+
+    /// What this device shows now, for an account that never saved its own.
+    static var deviceLook: AppLook {
+        let defaults = UserDefaults.standard
+        return AppLook(
+            theme: defaults.string(forKey: themeKey) ?? "system",
+            backdropStyle: defaults.string(forKey: backdropStyleKey) ?? "cover",
+            backdropIntensity: defaults.object(forKey: backdropIntensityKey) as? Int ?? 100
+        )
     }
 
     /// Sets the theme on every window, so sheets that are already open (Settings, your

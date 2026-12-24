@@ -61,7 +61,7 @@ struct ClubView: View {
                     // Centred when flat; half and half when the Duo is half open like a book.
                     .readableColumn(720, splitsAtCrease: true)
             } else if loaded {
-                ContentUnavailableView("Club not found", systemImage: "person.3", description: Text("You may have left this club."))
+                ContentUnavailableView("Club not found", systemImage: "person.3", description: Text("You may have left this club.").foregroundStyle(Theme.secondaryText))
                     .padding(.top, 60)
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
@@ -390,7 +390,7 @@ struct HubRowView: View {
             .font(.caption2.weight(.bold))
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
-            .foregroundStyle(Theme.bg)
+            .foregroundStyle(Theme.accentInk)
             .background(Capsule().fill(Theme.accent))
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
@@ -408,7 +408,7 @@ struct DiscussionLabel: View {
                     .font(.caption2.weight(.bold).monospacedDigit())
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
-                    .foregroundStyle(Theme.bg)
+                    .foregroundStyle(Theme.accentInk)
                     .background(Capsule().fill(Theme.accent))
             }
         }

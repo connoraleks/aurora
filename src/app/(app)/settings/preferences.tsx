@@ -1,11 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { FinishMomentPlayer } from "@/components/finish-moment";
-import { setTheme as applyTheme } from "@/components/theme-toggle";
 import { FINISH_MOMENTS, FINISH_MOMENT_HINTS, FINISH_MOMENT_LABELS, FINISH_MOMENT_SCOPE, stampDate, type FinishMoment } from "@/domain/finish-moment";
 import {
-  BACKDROP_STYLES,
   FORMATS,
   FRIEND_REQUESTS,
   ICON_SIZES,
@@ -13,7 +12,6 @@ import {
   PROGRESS_UNITS,
   SHELF_VISIBILITY,
   ICON_SIZE_HINT,
-  THEMES,
   WEEKLY_PICKS_HINT,
   type UserSettings,
 } from "@/domain/settings";
@@ -149,73 +147,35 @@ function FinishMomentSetting({ initial }: { initial: FinishMoment }) {
   );
 }
 
-export function AppearanceSettings({ initial, finishMoment }: { initial: UserSettings; finishMoment: FinishMoment }) {
+/**
+ * Your theme is picked on your page (Customize your page > Theme), Night or Paper and the cover
+ * glow included. This row says what's chosen and goes there; what's left here isn't about color.
+ */
+export function AppearanceSettings({ initial, theme, finishMoment }: { initial: UserSettings; theme: string; finishMoment: FinishMoment }) {
   const { values, update, indicator } = useAutoSave(initial);
-  const [intensity, setIntensity] = useState(initial.backdrop_intensity);
-
-  function setBackdrop(changes: Partial<UserSettings>) {
-    // Preview straight away; the layout picks up the saved value on the next render.
-    const root = document.querySelector<HTMLElement>("[data-backdrop]");
-    const style = changes.backdrop_style ?? values.backdrop_style;
-    const level = changes.backdrop_intensity ?? values.backdrop_intensity;
-    if (root) {
-      root.dataset.backdrop = style;
-      root.style.setProperty("--backdrop-scale", String(style === "plain" ? 0 : level / 100));
-    }
-    update(changes);
-  }
 
   return (
     <div className="flex flex-col gap-6">
-      <Choice
-        label="Theme"
-        value={values.theme}
-        options={THEMES}
-        labels={LABELS.theme}
-        onChange={(theme) => {
-          applyTheme(theme);
-          update({ theme });
-        }}
-        hint="Saved to your account, so the website and the iPhone app match."
-      />
-      <Choice
-        label="Background"
-        value={values.backdrop_style}
-        options={BACKDROP_STYLES}
-        labels={LABELS.backdrop_style}
-        onChange={(backdrop_style) => setBackdrop({ backdrop_style })}
-        hint={LABELS.backdrop_style_hint[values.backdrop_style]}
-      />
-      {values.backdrop_style !== "plain" && (
-        <label className="flex flex-col gap-2">
-          <span className="flex justify-between text-sm font-medium text-ink">
-            Glow strength <span className="font-normal text-ink-faint tabular-nums">{intensity}%</span>
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={150}
-            step={10}
-            value={intensity}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              setIntensity(v);
-              const root = document.querySelector<HTMLElement>("[data-backdrop]");
-              root?.style.setProperty("--backdrop-scale", String(v / 100));
-            }}
-            onPointerUp={() => setBackdrop({ backdrop_intensity: intensity })}
-            onKeyUp={() => setBackdrop({ backdrop_intensity: intensity })}
-            className="w-full accent-accent"
-          />
-        </label>
-      )}
+      <Link href="/profile/customize/theme" className="group flex items-center justify-between gap-4 rounded-2xl border border-line p-4 transition-colors hover:border-line-strong">
+        <span className="min-w-0">
+          <span className="block text-sm font-medium text-ink">Theme and colors</span>
+          <span className="block text-sm text-ink">{theme}</span>
+          <span className="block pt-1 text-sm text-ink-muted">Night or Paper, your colors and the glow are all picked on your profile.</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2 text-sm font-medium text-ink">
+          Change
+          <svg aria-hidden viewBox="0 0 20 20" className="size-4 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M7.5 4.5 13 10l-5.5 5.5" />
+          </svg>
+        </span>
+      </Link>
       <Choice
         label="Icon size"
         value={values.icon_size}
         options={ICON_SIZES}
         labels={LABELS.icon_size}
         onChange={(icon_size) => {
-          // Preview straight away, like the background.
+          // Preview straight away; the layout picks up the saved value on the next render.
           const root = document.querySelector<HTMLElement>("[data-icon-size]");
           if (root) root.dataset.iconSize = icon_size;
           update({ icon_size });

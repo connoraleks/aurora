@@ -41,6 +41,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     /// Reading along with an audiobook: a tap on a line of text goes here first. Answers
     /// whether it was taken (see `ReadAlong`).
     var onTapLine: ((Position) -> Bool)?
+    /// Reading along is waiting for a line to be tapped, wherever on the page it is. The
+    /// margins still turn the page.
+    var wantsLine = false
     /// The reader turned or jumped somewhere themselves (not the narration, not a re-layout).
     var onReaderMoved: (() -> Void)?
     var hidesPageNumbers = false {
@@ -1573,7 +1576,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         // On a spread the outer fifths turn pages, leaving the text of both pages tappable.
         let edge: CGFloat = (mode?.spread ?? false) ? 0.2 : 0.25
         // Reading along: a tap on a line says that's the line being heard.
-        if let onTapLine, x >= edge, x <= 1 - edge {
+        if let onTapLine, wantsLine || (x >= edge && x <= 1 - edge) {
             for page in shownPages where page.isViewLoaded && page.view.window != nil {
                 if let line = page.textPosition(at: view.convert(point, to: page.view)), onTapLine(line) { return }
             }

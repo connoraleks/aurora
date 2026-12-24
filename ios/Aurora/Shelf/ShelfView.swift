@@ -223,6 +223,7 @@ struct ShelfView: View {
                     .padding(.bottom, 32)
                     .frame(maxWidth: 900)
                     .frame(maxWidth: .infinity)
+                    .toTopOnTabTap()
                 }
                 .scrollContentBackground(.hidden)
                 .scrollDismissesKeyboard(.interactively)
@@ -306,7 +307,7 @@ struct ShelfView: View {
             }
             .socialDestinations(api: api)
             .notificationsDestination(path: $path)
-            .overlay { if isImporting { ProgressView("Adding book…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12)) } }
+            .overlay { if isImporting { ProgressView("Adding book…").padding().floatingBar(in: .rect(cornerRadius: 12)) } }
         }
         // On the whole stack, not the page in it: iOS says nothing when a book leaves the page for
         // the title bar, so a page's own watcher would never hear of a book let go there.

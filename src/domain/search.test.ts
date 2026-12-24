@@ -111,6 +111,9 @@ describe("matchPlaces", () => {
     expect(titles("goal")).toEqual(["Reading goal", "Club goal"]);
     expect(titles("sett")).toEqual(["Settings"]);
     expect(titles("streak")).toEqual(["Reading stats"]);
+    expect(titles("theme")).toEqual(["Theme and colors"]);
+    expect(titles("dark mode")).toEqual(["Theme and colors"]);
+    expect(titles("background")).toEqual(["Theme and colors"]);
   });
 
   it("puts the page named that way before one that only answers to the word", () => {

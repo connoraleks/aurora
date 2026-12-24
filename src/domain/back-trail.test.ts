@@ -25,6 +25,12 @@ describe("the way back", () => {
     expect(back(urls, { href: "/shelf", label: "Library" })).toEqual({ href: "/shelf?status=finished&view=spines", label: "Library" });
   });
 
+  it("leads from the theme page to Settings, and Settings never back to it", () => {
+    const settings = { href: "/settings#appearance", label: "Settings" };
+    expect(back(["/home", "/settings", "/profile/customize/theme"], settings)).toEqual(settings);
+    expect(walk("/home", "/settings", "/profile/customize/theme", "/settings").map((p) => p.path)).toEqual(["/home", "/settings"]);
+  });
+
   it("keeps a page's own link when you arrived straight on it", () => {
     expect(back(["/stats"], { href: "/home", label: "Home" })).toEqual({ href: "/home", label: "Home" });
     expect(wayBack({ path: "/x", url: "/x", label: null }, { href: "/home", label: "Home" })).toEqual({ href: "/home", label: "Home" });

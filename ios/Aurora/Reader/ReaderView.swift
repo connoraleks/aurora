@@ -68,6 +68,7 @@ struct ReaderView: View {
 
     var body: some View {
         screenBody
+            .keepsReaderLook()
             .usageScreen("Reader")
             .onAppear {
                 UsageStats.readerOpened(.book)
@@ -96,6 +97,7 @@ struct ReaderView: View {
                     allowsSpreads: model.preferences.spreads || foldPosture.isBook,
                     // With the controls over the page, a tap puts them away first.
                     picksLines: !showsChrome || laptopCrease != nil,
+                    wantsLine: model.readAlong.phase == .needsLine,
                     hidesPageNumbers: !showsChrome && model.readAlong.saysWhatToDo
                 ) {
                     withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
@@ -508,8 +510,8 @@ struct ReaderView: View {
             .padding(.trailing, max(20, insets.trailing + 8))
             .padding(.bottom, max(2, (margin - ReadAlongPill.height) / 2))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            .animation(.easeInOut(duration: 0.2), value: model.readAlong.phase)
-            .animation(.easeInOut(duration: 0.2), value: model.readAlong.isLookingAway)
+            // Fading from one message to the next would show both at once.
+            .animation(.easeInOut(duration: 0.2), value: model.readAlong.phase == .off)
     }
 
     @ViewBuilder
@@ -790,6 +792,8 @@ struct PagedReaderHost: UIViewControllerRepresentable {
     let allowsSpreads: Bool
     /// Taps on the text may pick the line being heard (reading along).
     let picksLines: Bool
+    /// The page asks for that line: a tap on text near its edges picks one as well.
+    let wantsLine: Bool
     let hidesPageNumbers: Bool
     let onTapCenter: () -> Void
 
@@ -817,6 +821,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
             model?.runningTitle(at: start, before: before) ?? ""
         }
         controller.onTapLine = tapLine
+        controller.wantsLine = wantsLine
         controller.hidesPageNumbers = hidesPageNumbers
         controller.onReaderMoved = { [weak model] in model?.readAlong.readerMoved() }
         controller.canShareCard = { [weak model] in model?.quoteAPI != nil }
@@ -828,6 +833,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: PagedReaderController, context: Context) {
         controller.onTapCenter = onTapCenter
         controller.onTapLine = tapLine
+        controller.wantsLine = wantsLine
         controller.hidesPageNumbers = hidesPageNumbers
         controller.apply(style: style, theme: theme)
         controller.apply(pageTurn: pageTurn, allowsSpreads: allowsSpreads)

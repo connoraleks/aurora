@@ -45,6 +45,9 @@ final class DeepLinks {
         case search(String)
         /// In-app only: the Search tab, with this author's page open.
         case author(AuthorRoute)
+        /// Home Screen shortcuts (QuickActions), about the book you're reading now: Home opens
+        /// its log form, opens the book, or starts the reading timer on it.
+        case logProgress, continueReading, startTimer
     }
 
     var pending: Route?

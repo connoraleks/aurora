@@ -36,3 +36,6 @@ export const settingsSchema = z.object({
   weekly_picks: z.boolean(),
 });
 
+
+/** The part of the settings that Customize your page saves with your theme. */
+export const appLookSchema = settingsSchema.pick({ theme: true, backdrop_style: true, backdrop_intensity: true });

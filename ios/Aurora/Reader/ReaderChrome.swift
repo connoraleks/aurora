@@ -46,7 +46,7 @@ struct BookScrubber: View {
                         .offset(x: thumb / 2 + CGFloat(reversed ? 1 - tick : tick) * usable - 0.75)
                 }
                 Circle()
-                    .fill(Theme.surfaceRaised)
+                    .fill(Theme.baseSurfaceRaised)
                     .overlay(Circle().strokeBorder(Theme.lineStrong, lineWidth: 0.5))
                     .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
                     .frame(width: dragPercent == nil ? thumb : thumb + 6, height: dragPercent == nil ? thumb : thumb + 6)

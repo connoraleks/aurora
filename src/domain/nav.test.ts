@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAIN_TABS, MAIN_TAB_LABELS, SOCIAL_SECTIONS, activeTab, socialHasUnread, socialUnread, tabHref } from "./nav";
+import { MAIN_TABS, MAIN_TAB_LABELS, SOCIAL_SECTIONS, activeTab, socialHasUnread, socialUnread, tabHref, tabTap } from "./nav";
 
 describe("main tabs", () => {
   it("are Home, Library, Social and You, in that order", () => {
@@ -58,5 +58,36 @@ describe("social badges", () => {
     expect(socialHasUnread({ friends: 0, clubs: { a: 0 } })).toBe(false);
     expect(socialHasUnread({ friends: 1, clubs: {} })).toBe(true);
     expect(socialHasUnread({ friends: 0, clubs: { a: 2 } })).toBe(true);
+  });
+});
+
+describe("tabTap", () => {
+  it("goes to the top of the page you're on", () => {
+    expect(tabTap("home", "/home", true, "sam")).toBe("top");
+    expect(tabTap("library", "/shelf", true, "sam")).toBe("top");
+    expect(tabTap("you", "/people/Sam", true, "sam")).toBe("top");
+    expect(tabTap("you", "/settings", true)).toBe("top");
+  });
+
+  it("goes back to the tab's first page from a page inside it", () => {
+    expect(tabTap("library", "/books/123", true, "sam")).toBe("link");
+    expect(tabTap("home", "/stats", true, "sam")).toBe("link");
+    expect(tabTap("social", "/clubs/abc", true, "sam")).toBe("link");
+    expect(tabTap("social", "/people/priya", true, "sam")).toBe("link");
+  });
+
+  it("opens another tab as usual", () => {
+    expect(tabTap("library", "/home", true, "sam")).toBe("link");
+  });
+
+  it("loads the page afresh when it's at the top already", () => {
+    expect(tabTap("library", "/shelf", false, "sam")).toBe("link");
+  });
+
+  it("stays on the half of Social that's open", () => {
+    for (const scrolled of [true, false]) {
+      expect(tabTap("social", "/clubs", scrolled, "sam")).toBe("top");
+      expect(tabTap("social", "/friends", scrolled, "sam")).toBe("top");
+    }
   });
 });

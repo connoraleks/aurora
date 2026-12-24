@@ -25,13 +25,13 @@ struct MonthWrapSheet: View {
                     ContentUnavailableView(
                         "Nothing to wrap yet",
                         systemImage: "calendar",
-                        description: Text("Finish a book or log some reading and the month shows up here.")
+                        description: Text("Finish a book or log some reading and the month shows up here.").foregroundStyle(Theme.secondaryText)
                     )
                 } else if failed {
                     ContentUnavailableView {
                         Label("Couldn't load your months", systemImage: "wifi.slash")
                     } description: {
-                        Text("Check your connection and try again.")
+                        Text("Check your connection and try again.").foregroundStyle(Theme.secondaryText)
                     } actions: {
                         Button("Try again") { Task { await load() } }
                     }
@@ -91,6 +91,7 @@ struct MonthWrapSheet: View {
                 .listRowInsets(EdgeInsets())
             }
         }
+        .themedForm()
         .tint(Theme.accent)
     }
 

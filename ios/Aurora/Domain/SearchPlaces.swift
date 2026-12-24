@@ -4,7 +4,7 @@ import Foundation
 /// src/domain/search.ts has the shared ones, with the same titles and keywords).
 enum SearchPlace: String, CaseIterable, Identifiable, Hashable {
     // Shared with the website.
-    case importBooks, settings, discover, notifications, whatsNew, startClub, stats, readingGoal, clubGoal
+    case importBooks, settings, theme, discover, notifications, whatsNew, startClub, stats, readingGoal, clubGoal
     // Only on iPhone and iPad.
     case importFile, folder, audible
 
@@ -14,6 +14,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .importBooks: "Import from Goodreads and more"
         case .settings: "Settings"
+        case .theme: "Theme and colors"
         case .discover: "Discover"
         case .notifications: "Notifications"
         case .whatsNew: "What's new"
@@ -31,7 +32,8 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable {
     var keywords: String {
         switch self {
         case .importBooks: "import goodreads storygraph hardcover audible csv"
-        case .settings: "account profile photo password theme"
+        case .settings: "account profile photo password"
+        case .theme: "theme dark light mode night paper background backdrop glow accent color font"
         case .discover: "suggestions recommendations"
         case .notifications: "alerts"
         case .whatsNew: "updates changes"
@@ -49,6 +51,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .importBooks: "square.and.arrow.down"
         case .settings: "gearshape"
+        case .theme: "paintpalette"
         case .discover: "sparkles"
         case .notifications: "bell"
         case .whatsNew: "gift"

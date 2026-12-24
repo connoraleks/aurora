@@ -7,6 +7,7 @@ struct MainTabView: View {
     @State private var shelf: ShelfModel
     @State private var notifications: NotificationsModel
     private var push = PushRegistration.shared
+    private var quickActions = QuickActions.shared
     @State private var selection: Tab = .home
     /// Which half of Social shows. It opens on Friends; links and notifications can pick Clubs.
     @State private var socialSection: SocialSection = .friends
@@ -123,6 +124,12 @@ struct MainTabView: View {
             push.openedPath = nil
             links.pending = .notification(path)
         }
+        // A shortcut from the app's icon (hold it on the Home Screen).
+        .onChange(of: quickActions.pending, initial: true) { _, action in
+            guard let action else { return }
+            quickActions.pending = nil
+            links.pending = action.route
+        }
         .environment(\.auroraAPI, api)
         // New achievements are stamped on screen when the app opens or comes back.
         .achievementUnlocks(api: api, trigger: shelf.version)
@@ -191,8 +198,8 @@ struct MainTabView: View {
             case .join, .club:
                 // ClubsView opens the join sheet or pushes the club screen, and clears the link.
                 showSocial(.clubs)
-            case .book:
-                // HomeView opens the book and clears the link.
+            case .book, .logProgress, .continueReading, .startTimer:
+                // HomeView opens the book (or its log form, or starts its timer) and clears the link.
                 selection = .home
             case .notification(let path):
                 let destination = AppNotification.destination(forPath: path)
@@ -224,7 +231,7 @@ struct MainTabView: View {
     /// top tab bar when the window is narrow or the reader hides it; iPhone keeps its tab bar.
     @ViewBuilder private var tabs: some View {
         if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
-            TabView(selection: $selection) {
+            TabView(selection: tabSelection) {
                 SwiftUI.Tab("Home", systemImage: "house", value: Tab.home) {
                     HomeView(api: api)
                         .miniPlayer(api: api)
@@ -262,7 +269,7 @@ struct MainTabView: View {
             // Where the status bar is a column down the right edge, iOS shrinks this bar to
             // an icon-only pill in that column; it's hidden there and `rail` draws the tabs.
             let barVisibility: Visibility = usesRail ? .hidden : .automatic
-            TabView(selection: $selection) {
+            TabView(selection: tabSelection) {
                 SwiftUI.Tab("Home", systemImage: "house", value: Tab.home) {
                     HomeView(api: api)
                         .miniPlayer(api: api)
@@ -300,7 +307,7 @@ struct MainTabView: View {
             }
         } else {
             let barVisibility: Visibility = usesRail ? .hidden : .automatic
-            TabView(selection: $selection) {
+            TabView(selection: tabSelection) {
                 HomeView(api: api)
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .home)
@@ -377,7 +384,7 @@ struct MainTabView: View {
                 fit: fit
             )
             DuoSearchButton(selected: selection == .search, side: searchSide) {
-                if selection == .search { reselect.reselect(.search) } else { selection = .search }
+                open(.search)
             }
             .frame(width: insets.trailing - 12)
             }
@@ -397,6 +404,23 @@ struct MainTabView: View {
         let loaded: Bool
     }
 
+    /// What the system tab bar and sidebar pick. A tap on the tab that's showing sets the same
+    /// tab again: iOS goes back and scrolls to the top by itself, and the tab hears of it for
+    /// what iOS leaves out (TabReselect).
+    private var tabSelection: Binding<Tab> {
+        Binding {
+            selection
+        } set: { tab in
+            if tab == selection { reselect.systemTap(tab) } else { selection = tab }
+        }
+    }
+
+    /// A tab picked on our own controls (the Duo's Search button, a keyboard shortcut): it
+    /// comes forward, or, already showing, goes back and to its top as from the tab bar.
+    private func open(_ tab: Tab) {
+        if selection == tab { reselect.reselect(tab) } else { selection = tab }
+    }
+
     /// Opens the Social tab on one of its halves.
     private func showSocial(_ section: SocialSection) {
         socialSection = section
@@ -407,11 +431,11 @@ struct MainTabView: View {
     /// hold-Command list and the menu bar).
     private var tabShortcuts: some View {
         Group {
-            Button("Home") { selection = .home }.keyboardShortcut("1", modifiers: .command)
-            Button("Library") { selection = .shelf }.keyboardShortcut("2", modifiers: .command)
-            Button("Social") { selection = .social }.keyboardShortcut("3", modifiers: .command)
-            Button("You") { selection = .you }.keyboardShortcut("4", modifiers: .command)
-            Button("Search") { selection = .search }.keyboardShortcut("5", modifiers: .command)
+            Button("Home") { open(.home) }.keyboardShortcut("1", modifiers: .command)
+            Button("Library") { open(.shelf) }.keyboardShortcut("2", modifiers: .command)
+            Button("Social") { open(.social) }.keyboardShortcut("3", modifiers: .command)
+            Button("You") { open(.you) }.keyboardShortcut("4", modifiers: .command)
+            Button("Search") { open(.search) }.keyboardShortcut("5", modifiers: .command)
         }
         .opacity(0)
         .allowsHitTesting(false)
