@@ -14,7 +14,11 @@ enum ErrorText {
     /// connection, and otherwise what the error says about itself.
     /// `unknown` stands in for an error that isn't ours and isn't the connection, where the
     /// caller has no sentence of its own to put in front of it.
+    ///
+    /// Being the one place a failure becomes words, it is also where one is reported
+    /// (`CrashReports.report`: its type and code, never this text).
     static func reason(_ error: Error, unknown: String? = nil) -> String {
+        CrashReports.report(error)
         if let social = error as? SocialError, let text = social.errorDescription { return text }
         if let url = error as? URLError {
             switch url.code {
