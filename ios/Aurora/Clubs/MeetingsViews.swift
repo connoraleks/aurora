@@ -288,6 +288,9 @@ struct MeetingDetailView: View {
             }
             .font(.subheadline)
             .foregroundStyle(Theme.ink)
+            // The pin, the camera and the book are different widths: one icon column, so the
+            // place, the call and the book start on one line.
+            .labelStyle(.iconColumn)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             SectionCard(title: "Who's coming", subtitle: m.rsvpSummary) {

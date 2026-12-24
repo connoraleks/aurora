@@ -65,6 +65,8 @@ struct StatsView: View {
         } trailing: {
             VStack(alignment: .leading, spacing: 20) { longer(stats) }
         }
+        // On a wide screen the page is a centered column: the title starts where it does.
+        .navigationBarFollowsColumn()
         .padding(.horizontal, 20)
         .padding(.bottom, 32)
         .readableColumn(splitsAtCrease: true)

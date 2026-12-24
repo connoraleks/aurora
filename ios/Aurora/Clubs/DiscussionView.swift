@@ -224,7 +224,7 @@ struct DiscussionView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .glassPanel(padding: 16)
+                .glassPanel()
             }
         }
     }
@@ -394,6 +394,9 @@ private struct CommentRow: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    // With no reaction pill in front, the row starts with a word, which has 4
+                    // points of tap room on its left: give them back so it starts under the comment.
+                    .padding(.leading, tally.contains { $0.count > 0 } ? 0 : -4)
                 }
             }
         }

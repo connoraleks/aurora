@@ -975,7 +975,7 @@ struct CustomizePageSheet: View {
                         Button {
                             settings.prompts.removeAll { $0.key == prompt.key }
                         } label: {
-                            Image(systemName: "minus.circle").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44)
+                            Image(systemName: "minus.circle").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44, alignment: .trailing)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Remove: \(prompt.key.label)")

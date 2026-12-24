@@ -458,14 +458,18 @@ struct ClubGoalEditor: View {
                     }
                     Stepper(value: $target, in: range, step: kind == "pages" ? 500 : 1) {
                         HStack {
+                            // The label keeps its width; the number takes what is left ("Books in 20…").
                             Text(kind == "pages" ? "Pages in \(String(year))" : "Books in \(String(year))")
-                            Spacer()
+                                .lineLimit(1)
+                                .fixedSize()
+                                .layoutPriority(1)
+                            Spacer(minLength: 4)
                             SwiftUI.TextField("", value: $target, format: .number.locale(Locale(identifier: "en_US")))
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .monospacedDigit()
                                 .foregroundStyle(Theme.inkMuted)
-                                .frame(maxWidth: 110)
+                                .frame(minWidth: 44, maxWidth: 110)
                                 .accessibilityLabel(kind == "pages" ? "Pages to read together" : "Books to read together")
                         }
                     }

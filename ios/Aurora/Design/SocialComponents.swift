@@ -145,7 +145,10 @@ struct PersonRowView<Actions: View>: View {
     private func stacked(ax: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             identity(fixed: false, ax: ax)
+            // Under the name, where a book row's buttons sit, not under the photo. At the
+            // largest text sizes they keep the whole width.
             HStack(spacing: 8) { actions() }
+                .padding(.leading, ax ? 0 : (reading ? 32 : 38) + 12)
         }
         .padding(.vertical, 8)
     }

@@ -883,7 +883,7 @@ struct DeleteAccountSheet: View {
             Form {
                 Section {
                     Label("Your profile, library, progress, reviews, goals and settings are erased. This can't be undone.", systemImage: "trash")
-                    Label("Clubs you own pass to the longest-standing admin or member. Clubs with nobody else are deleted.", systemImage: "person.3")
+                    Label("Clubs you own pass to the longest-standing admin or member. Clubs with nobody else are deleted.", systemImage: "person.2")
                     Label("Your discussion comments stay in their clubs, shown as from a deleted account.", systemImage: "text.bubble")
                     Label("Books on this \(DeviceName.model) stay on this \(DeviceName.model).", systemImage: DeviceName.symbol)
                     Label("If you signed in with Apple, Apple asks you to confirm, and Book Worms is removed from your Apple Account.", systemImage: "apple.logo")

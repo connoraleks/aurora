@@ -244,15 +244,18 @@ struct LogProgressSheet: View {
             Section {
                 HStack(spacing: 0) {
                     // Type the number your e-reader shows, or drag. "42%" reads as one number,
-                    // the way the summary below writes it.
-                    TextField("0", text: percentText)
-                        .keyboardType(.numberPad)
-                        .font(Theme.displayFixed(28)) // the field is a fixed 64 points wide
-                        .monospacedDigit()
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 64)
-                        .accessibilityLabel("Percent read")
-                    Text("%").font(Theme.displayFixed(28)).foregroundStyle(Theme.ink)
+                    // the way the summary below writes it. It starts on the row's edge like the
+                    // rows around it, in a box wide enough for "100%", so the slider never moves.
+                    HStack(spacing: 0) {
+                        TextField("0", text: percentText)
+                            .keyboardType(.numberPad)
+                            .font(Theme.displayFixed(28)) // the box is a fixed width
+                            .monospacedDigit()
+                            .fixedSize()
+                            .accessibilityLabel("Percent read")
+                        Text("%").font(Theme.displayFixed(28)).foregroundStyle(Theme.ink)
+                    }
+                    .frame(width: 88, alignment: .leading)
                     Slider(value: $percent, in: 0 ... 100, step: 1).padding(.leading, 12)
                 }
             } footer: {

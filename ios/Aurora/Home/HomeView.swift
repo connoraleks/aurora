@@ -240,13 +240,17 @@ struct HomeView: View {
                 if let first = group.cheers.first, first.from != nil, let cheer = first.cheer {
                     // The whole line opens Social's Friend activity, with every cheer you've had lately.
                     Button { links.pending = .cheers } label: {
-                        (Text("\(cheer.emoji) ")
-                            + Text(HomeCheers.names(group.cheers)).fontWeight(.semibold).foregroundColor(Theme.ink)
-                            + Text(" cheered ").foregroundColor(Theme.inkMuted)
-                            + Text(group.subject).foregroundColor(Theme.inkMuted))
-                            .font(.subheadline)
-                            .lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
-                            .multilineTextAlignment(.leading)
+                        // The emoji hangs to the left, so a second line starts under the name.
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(cheer.emoji)
+                            (Text(HomeCheers.names(group.cheers)).fontWeight(.semibold).foregroundColor(Theme.ink)
+                                + Text(" cheered ").foregroundColor(Theme.inkMuted)
+                                + Text(group.subject).foregroundColor(Theme.inkMuted))
+                                .lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
+                                .multilineTextAlignment(.leading)
+                        }
+                        .font(.subheadline)
+                        .accessibilityElement(children: .combine)
                     }
                     .buttonStyle(.plain)
                 }
@@ -743,7 +747,7 @@ struct HomeView: View {
             ThisWeekCard(stats: stats, showsLink: true, almost: almost, username: shelf.username, fillsHeight: fillsHeight)
         } else if let almost, almost.next != nil, let username = shelf.username {
             NavigationLink(value: PersonRoute(username: username, section: .achievements)) {
-                AlmostThereCard(entry: almost).glassPanel(padding: 16)
+                AlmostThereCard(entry: almost).glassPanel()
             }
             .buttonStyle(.plain)
         }
@@ -1164,7 +1168,7 @@ struct ContinueReadingCard: View {
             }
         }
         .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .top)
-        .glassPanel(padding: 22)
+        .glassPanel()
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { cardWidth = $0 }
         .contentShape(.rect(cornerRadius: 24))
         .onTapGesture(perform: onOpen)

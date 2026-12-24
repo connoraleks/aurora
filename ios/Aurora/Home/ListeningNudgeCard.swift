@@ -70,6 +70,6 @@ struct ListeningNudgeCard: View {
         }
         // The last row's 44pt tap areas already leave room under their words.
         .padding(.bottom, -8)
-        .glassPanel(padding: 16)
+        .glassPanel()
     }
 }

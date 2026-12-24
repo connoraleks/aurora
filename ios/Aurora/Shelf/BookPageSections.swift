@@ -1136,7 +1136,8 @@ struct BookReadingLogRow: View {
     private func row(_ event: ProgressEvent, previous: ProgressEvent?) -> some View {
         let extra = detail(event, previous: previous)
         let line = [extra.numbers, extra.chapter ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-        return HStack(alignment: .top, spacing: 10) {
+        // The date and Undo are smaller text: they share the first line's baseline, not its top.
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                     .lineLimit(1).layoutPriority(1) // "Page 161" stays on one line

@@ -177,7 +177,9 @@ struct LeaderboardView: View {
         } else {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                 GridRow {
-                    Text("Reader")
+                    // This cell takes the spare width, so the numbers end on the card's edge
+                    // (they stopped about 70 points short of it on a folded Duo).
+                    Text("Reader").frame(maxWidth: .infinity, alignment: .leading)
                     // Column labels stay whole ("Day/s" and "Boo/ks" at large sizes).
                     Text("Days").fixedSize().gridColumnAlignment(.trailing)
                     Text("Streak").fixedSize().gridColumnAlignment(.trailing)

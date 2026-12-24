@@ -429,7 +429,7 @@ struct PollsView: View {
                         onClose: { act { try await api.closePoll(poll.id) } },
                         onDelete: { act { try await api.deletePoll(poll.id) } }
                     )
-                    .glassPanel(padding: 16)
+                    .glassPanel()
                 }
             }
             .padding(.horizontal, 20)

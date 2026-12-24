@@ -103,3 +103,28 @@ struct CardChoices: View {
         .buttonStyle(.plain)
     }
 }
+
+/// A label whose icon sits in a column of one width, so the text of labels stacked outside a
+/// list starts on one line whatever the icon's shape (a pin is narrower than a book). Inside a
+/// Form or List the system already does this.
+struct IconColumnLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        IconColumnLabel(configuration: configuration)
+    }
+
+    private struct IconColumnLabel: View {
+        let configuration: LabelStyleConfiguration
+        @ScaledMetric(relativeTo: .body) private var column: CGFloat = 22
+
+        var body: some View {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                configuration.icon.frame(width: column)
+                configuration.title
+            }
+        }
+    }
+}
+
+extension LabelStyle where Self == IconColumnLabelStyle {
+    static var iconColumn: IconColumnLabelStyle { IconColumnLabelStyle() }
+}
