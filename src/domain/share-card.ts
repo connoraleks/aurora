@@ -19,7 +19,7 @@ import type { ClubLook } from "./club-look";
 import { hasPortrait, portraitFacts, portraitHeadline, type ReaderPortrait } from "./reader-portrait";
 import { addDays, daysBetween, formatCount, formatHours, type DayActivity, type Streaks } from "./stats";
 
-export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "year", "month", "portrait", "library_card", "bookmark", "stack", "top_shelf", "year_color", "pick_vote"] as const;
+export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "club_finish", "year", "month", "portrait", "library_card", "bookmark", "stack", "top_shelf", "year_color", "pick_vote"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
 
 /** Days of the streak picture's strip: four weeks. */
@@ -376,7 +376,7 @@ function slug(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "2026-in-books.png", "november-2026-in-books.png", "reader-portrait.png", "library-card.png", "bookmark.png", "book-stack.png", "top-shelf.png", "help-me-pick.png" */
+/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "the-night-owls-ratings.png", "2026-in-books.png", "november-2026-in-books.png", "reader-portrait.png", "library-card.png", "bookmark.png", "book-stack.png", "top-shelf.png", "help-me-pick.png" */
 export function shareCardFileName(kind: ShareCardKind, name: string | number = ""): string {
   switch (kind) {
     case "finished":
@@ -385,6 +385,8 @@ export function shareCardFileName(kind: ShareCardKind, name: string | number = "
       return "reading-streak.png";
     case "club_pick":
       return `${slug(String(name)) || "club"}-pick.png`;
+    case "club_finish":
+      return `${slug(String(name)) || "club"}-ratings.png`;
     case "year":
       return `${name || "year"}-in-books.png`;
     case "month":
@@ -415,6 +417,7 @@ export const SHARE_CARD_EMPTY: Record<ShareCardKind, string> = {
   finished: "Finish the book to share it as a picture.",
   streak: "Read today to start a streak you can share.",
   club_pick: "That book isn't on the club's list anymore.",
+  club_finish: "Two of you need to rate it first. Rate it on the book's page.",
   year: "Nothing finished that year yet.",
   month: "Nothing was logged or finished that month.",
   portrait: "Finish three books to get your reader portrait.",

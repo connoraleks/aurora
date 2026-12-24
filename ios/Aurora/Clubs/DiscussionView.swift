@@ -23,6 +23,8 @@ struct DiscussionView: View {
     @State private var clubName = ""
     /// The log sheet, opened straight from here: logging unlocks more of the discussion.
     @State private var logging: ShelfEntry?
+    /// The club's ratings of a finished book, as a picture to share.
+    @State private var picture: ShareCard.Request?
     /// The book's chapters, when it has a list: comments are tagged by chapter instead of percent.
     @State private var chapters: [Chapters.Chapter] = []
 
@@ -101,6 +103,7 @@ struct DiscussionView: View {
         .sheet(item: $reporting) { comment in
             ReportSheet(api: api, subject: .comment, subjectId: comment.id, title: "Report comment")
         }
+        .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .sheet(item: $logging) { entry in
             LogProgressSheet(api: api, entry: entry, via: .club) {
                 await shelf.refresh()
@@ -129,6 +132,15 @@ struct DiscussionView: View {
                     BookTitleLink(bookId: d.clubBook.bookId, title: d.clubBook.book.title, size: 26)
                     AuthorLinks(authors: d.clubBook.book.authors)
                 }
+            }
+
+            if d.clubBook.status == "finished" {
+                Button {
+                    picture = ShareCard.Request(.clubFinish(clubBookId: clubBookId, bookId: d.clubBook.bookId, clubName: clubName))
+                } label: {
+                    Label(ClubFinish.label, systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.smallPill)
             }
 
             // Where the reader is, and what that unlocks.

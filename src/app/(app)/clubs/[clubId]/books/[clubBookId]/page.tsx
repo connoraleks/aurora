@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuthorLinks } from "@/components/author-links";
 import { BookCoverLink, BookTitleLink } from "@/components/book-links";
+import { ClubFinishShare } from "@/components/club-finish-share";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -75,6 +76,8 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
           </p>
         </div>
       </header>
+
+      {clubBook.status === "finished" && <ClubFinishShare clubBookId={clubBook.id} clubName={club.name} bookId={book.id} />}
 
       {/* Where the viewer is, and what that unlocks. */}
       <Card>

@@ -32,6 +32,7 @@ import {
 } from "@/domain/reading-pictures";
 import { yearColorData, type ColorCopy, type YearColorData } from "@/domain/year-color";
 import { dailyActivity, dayKey, streaks, type StatEvent } from "@/domain/stats";
+import { CLUB_FINISH_MIN_RATINGS, type ClubFinishCardData } from "@/domain/club-finish";
 import { loadClubLook } from "@/lib/club-look";
 import { pickVoteCard, type PickVoteCardData } from "@/domain/pick-vote";
 import { loadMyPickVote } from "@/lib/pick-vote";
@@ -157,6 +158,50 @@ export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: str
     finishBy: row.finish_by,
     members: membersRes.count ?? 0,
     meeting: meeting ? { startsAt: meeting.starts_at, timeZone: meeting.timezone } : null,
+    look,
+  };
+}
+
+/**
+ * A book the club finished, with the ratings the reader can see (RLS leaves out readers who
+ * keep theirs from the club, private copies and blocks). Null for a book not finished or one
+ * with too few ratings to compare.
+ */
+export async function loadClubFinishCard(supabase: SupabaseClient, userId: string, clubBookId: string): Promise<ClubFinishCardData | null> {
+  const { data, error } = await supabase
+    .from("club_books")
+    .select("club_id, book_id, cover_url, club:clubs!inner(name), book:books!inner(title, authors, cover_url)")
+    .eq("id", clubBookId)
+    .eq("status", "finished")
+    .maybeSingle();
+  if (error) throw error;
+  type Row = { club_id: string; book_id: string; cover_url: string | null; club: { name: string }; book: Pick<BookRef, "title" | "authors" | "cover_url"> };
+  const row = data as unknown as Row | null;
+  if (!row) return null;
+
+  const [members, look, nextRes, hidden] = await Promise.all([
+    supabase.from("club_memberships").select("user_id").eq("club_id", row.club_id),
+    loadClubLook(supabase, row.club_id),
+    supabase.from("club_books").select("status, book:books!inner(title)").eq("club_id", row.club_id).in("status", ["current", "upcoming"]).order("created_at", { ascending: true }),
+    loadPrivateBookIds(supabase, userId),
+  ]);
+  if (members.error) throw members.error;
+  const ids = (members.data as { user_id: string }[]).map((m) => m.user_id).filter((id) => id !== userId || !hidden.has(row.book_id));
+  const rated = await supabase.from("user_books").select("rating").eq("book_id", row.book_id).in("user_id", ids).not("rating", "is", null);
+  if (rated.error) throw rated.error;
+  const ratings = (rated.data as { rating: number }[]).map((r) => r.rating);
+  if (ratings.length < CLUB_FINISH_MIN_RATINGS) return null;
+
+  // What's next is an extra: the picture is made without it when it can't be read.
+  const ahead = (nextRes.data ?? []) as unknown as { status: "current" | "upcoming"; book: { title: string } }[];
+  const next = ahead.find((b) => b.status === "current") ?? ahead[0];
+  return {
+    clubName: row.club.name,
+    title: row.book.title,
+    author: row.book.authors?.[0] ?? null,
+    coverUrl: row.cover_url ?? row.book.cover_url,
+    ratings,
+    next: next ? { title: next.book.title, status: next.status } : null,
     look,
   };
 }

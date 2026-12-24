@@ -30,6 +30,7 @@ import {
   type YearCardData,
 } from "@/domain/share-card";
 import { BOOKPLATE_PAPER, INK_COLORS, type Bookplate } from "@/domain/bookplate";
+import { clubFinishAverage, clubFinishEyebrow, clubFinishNext, clubFinishVerdict, dotSize, ratingDots, type ClubFinishCardData } from "@/domain/club-finish";
 import { clubInk } from "@/domain/club-look";
 import { WRAP_COVERS, WRAP_EYEBROW, wrapMonthTitle, wrapTile, type MonthWrapData, type WrapStat, type WrapTile } from "@/domain/month-wrap";
 import { votesLabel, type PickVoteCardData } from "@/domain/pick-vote";
@@ -39,7 +40,7 @@ import { isReadingPicture, renderReadingPicture, type ReadingPictureInput } from
 
 /**
  * Draws the reading-moment pictures (src/domain/share-card.ts holds their wording): a finished
- * book, a streak, a club's pick, a year in books, a month in books, a reader portrait, a library card and a vote on what to read next, square or tall, Night
+ * book, a streak, a club's pick, a club's finish, a year in books, a month in books, a reader portrait, a library card and a vote on what to read next, square or tall, Night
  * or Paper. Each carries bookworms.live and never the reader's name; a reader with a bookplate
  * has it stamped beside the address. The library card is the exception: it is a picture of the
  * reader's own page, so it carries their name and their page's address unless they switch the
@@ -50,6 +51,7 @@ export type ShareCardInput =
   | { kind: "finished"; data: FinishedCardData }
   | { kind: "streak"; data: StreakCardData }
   | { kind: "club_pick"; data: ClubPickCardData }
+  | { kind: "club_finish"; data: ClubFinishCardData }
   | { kind: "year"; data: YearCardData }
   /** The monthly wrap: `show` is the numbers the reader picked, `covers` whether the month's covers go along the bottom. */
   | { kind: "month"; data: MonthWrapData; show: WrapStat[]; covers: boolean }
@@ -115,18 +117,19 @@ function Facts({ frame, facts, center = false }: { frame: Frame; facts: string[]
   );
 }
 
+const STAR_PATH = "M12 2.4l2.9 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.2l-6 3.3 1.3-6.6-4.9-4.6 6.7-.8z";
+
 /** A star, filled to a share (1, 0.5 or 0). Drawn, since the card's font has no star. */
 function Star({ size, fill, look }: { size: number; fill: number; look: CardLook }) {
-  const path = "M12 2.4l2.9 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.2l-6 3.3 1.3-6.6-4.9-4.6 6.7-.8z";
   return (
     <div style={{ display: "flex", position: "relative", width: size, height: size, marginRight: Math.round(size * 0.18) }}>
       <svg width={size} height={size} viewBox="0 0 24 24" style={{ position: "absolute", left: 0, top: 0 }}>
-        <path d={path} fill={look.well} stroke={look.edge} strokeWidth={1} />
+        <path d={STAR_PATH} fill={look.well} stroke={look.edge} strokeWidth={1} />
       </svg>
       {fill > 0 && (
         <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: size * fill, height: size, overflow: "hidden" }}>
           <svg width={size} height={size} viewBox="0 0 24 24">
-            <path d={path} fill={look.mark} />
+            <path d={STAR_PATH} fill={look.mark} />
           </svg>
         </div>
       )}
@@ -308,6 +311,76 @@ function ClubPick({ frame, data, cover }: { frame: Frame; data: ClubPickCardData
         ) : null}
       </div>
       <BookBlock frame={frame} title={data.title} author={data.author} cover={cover} facts={clubPickFacts(data)} />
+    </Body>
+  );
+}
+
+/** Low ratings cool, high ones warm, so a club that split shows it at a glance. */
+const DOT_COLORS = ["#6b7fb0", "#7b5ea7", "#a35d8b", "#d9645a", "#e08452", "#e8a44a"];
+
+/** The club's ratings over a line of five stars: a dot for each, the same rating piled up. */
+function RatingLine({ frame, ratings, width, height }: { frame: Frame; ratings: readonly number[]; width: number; height: number }) {
+  const dots = ratingDots(ratings);
+  const stars = 46;
+  const line = height - stars - 34;
+  const size = dotSize(dots, { most: frame.tall ? 84 : 72, height: line - 8 });
+  const edge = frame.tall ? 48 : 42;
+  // Half a star to five stars, so a half has a place of its own at the near end.
+  const at = (rating: number) => edge + ((rating - 1) / 9) * (width - edge * 2);
+  return (
+    <div style={{ display: "flex", position: "relative", width, height }}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", left: 0, top: 0 }}>
+        <rect x={0} y={line} width={width} height={6} rx={3} fill={frame.look.mark} opacity={0.55} />
+        {dots.map(({ rating, level }, i) => (
+          <circle key={i} cx={at(rating)} cy={line - 6 - size * (level + 0.5)} r={size / 2 - 3} fill={DOT_COLORS[Math.round(((rating - 1) / 9) * (DOT_COLORS.length - 1))]} />
+        ))}
+        {[1, 2, 3, 4, 5].map((n) => (
+          <path key={n} d={STAR_PATH} fill={frame.look.mark} transform={`translate(${at(n * 2) + 2} ${line + 26}) scale(${34 / 24})`} />
+        ))}
+      </svg>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <div key={n} style={{ display: "flex", position: "absolute", left: at(n * 2) - 34, top: line + 20, width: 30, justifyContent: "flex-end", fontSize: 34, fontWeight: 600, color: frame.look.ink }}>
+          {n}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ClubFinish({ frame, data, cover }: { frame: Frame; data: ClubFinishCardData; cover: string | null }) {
+  const { tall, look } = frame;
+  const inner = frame.width - 96 * 2;
+  const title = clip(data.title.trim(), 70);
+  const average = clubFinishAverage(data.ratings);
+  const words = (
+    <div style={{ display: "flex", flexDirection: "column", ...(tall ? { width: inner } : { flex: 1 }), alignItems: tall ? "center" : "flex-start" }}>
+      <div style={{ display: "flex", fontSize: tall ? 40 : 34, lineHeight: 1.2, fontWeight: 600, color: look.mark, textAlign: tall ? "center" : "left" }}>{clip(clubFinishEyebrow(data), 60)}</div>
+      <div style={{ display: "flex", marginTop: 10, fontSize: titleSize(title, tall), fontWeight: 600, lineHeight: 1.08, letterSpacing: "-0.01em", color: look.ink, textAlign: tall ? "center" : "left" }}>{title}</div>
+      {data.author && <div style={{ display: "flex", marginTop: 12, fontSize: tall ? 38 : 32, color: look.soft }}>{clip(data.author.trim(), 40)}</div>}
+    </div>
+  );
+  const picture = <Cover src={cover} title={data.title} width={tall ? 330 : 210} look={look} />;
+  return (
+    <Body frame={frame}>
+      {tall ? (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+          {words}
+          <div style={{ display: "flex", height: 44 }} />
+          {picture}
+        </div>
+      ) : (
+        <div style={{ display: "flex", alignItems: "center" }}>
+          {picture}
+          <div style={{ display: "flex", width: 48 }} />
+          {words}
+        </div>
+      )}
+      <RatingLine frame={frame} ratings={data.ratings} width={inner} height={tall ? 400 : 310} />
+      <div style={{ display: "flex", flexDirection: "column", alignItems: tall ? "center" : "flex-start" }}>
+        <div style={{ display: "flex", fontSize: tall ? 52 : 46, fontWeight: 600, letterSpacing: "-0.01em", color: look.ink }}>{clubFinishVerdict(data.ratings)}</div>
+        <div style={{ display: "flex", marginTop: 6, fontSize: tall ? 38 : 32, color: look.soft }}>{`${average.amount} ${average.label}`}</div>
+        {data.next && <div style={{ display: "flex", marginTop: 6, fontSize: tall ? 38 : 32, color: look.soft }}>{`${clubFinishNext(data.next)}: ${clip(data.next.title.trim(), 40)}`}</div>}
+      </div>
     </Body>
   );
 }
@@ -715,7 +788,7 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
         ? input.covers
           ? loadCovers(input.data.covers, WRAP_COVERS[shape])
           : Promise.resolve([] as DrawnCover[])
-        : input.kind === "finished" || input.kind === "club_pick"
+        : input.kind === "finished" || input.kind === "club_pick" || input.kind === "club_finish"
         ? loadCover(input.data.coverUrl)
         : Promise.resolve(null);
   // A library card keeps every favorite in its place, so its covers are loaded one for one.
@@ -730,6 +803,8 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
       <Finished frame={frame} data={input.data} cover={cover} />
     ) : input.kind === "club_pick" ? (
       <ClubPick frame={frame} data={input.data} cover={cover} />
+    ) : input.kind === "club_finish" ? (
+      <ClubFinish frame={frame} data={input.data} cover={cover} />
     ) : input.kind === "streak" ? (
       <Streak frame={frame} data={input.data} />
     ) : input.kind === "portrait" ? (

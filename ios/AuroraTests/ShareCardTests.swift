@@ -75,6 +75,14 @@ final class ShareCardTests: XCTestCase {
         XCTAssertFalse(ShareCard.Request(.portrait).isCutOut)
     }
 
+    func testAClubFinish() {
+        let asked = ShareCard.Request(.clubFinish(clubBookId: bookId, bookId: bookId, clubName: "The Night Owls!"))
+        XCTAssertEqual(asked.payload, ["kind": "club_finish", "clubBookId": "6f9619ff-8b86-d011-b42d-00c04fc964ff"])
+        XCTAssertEqual(asked.fileName, "the-night-owls-ratings.png")
+        XCTAssertEqual(asked.link.absoluteString, "https://bookworms.live/books/6f9619ff-8b86-d011-b42d-00c04fc964ff")
+        XCTAssertTrue(asked.footnote.contains("never whose it is"))
+    }
+
     func testAYearInColor() {
         let asked = ShareCard.Request(.yearColor(2026))
         XCTAssertEqual(asked.payload["kind"], "year_color")

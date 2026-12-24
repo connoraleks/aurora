@@ -1,7 +1,7 @@
 import Foundation
 
 /// Reading moments as pictures to share: a finished book, a reading streak, a club's pick, a
-/// year in books, a month in books (MonthWrap), a reader portrait, a library card, the bookmark,
+/// club's finish (ClubFinish), a year in books, a month in books (MonthWrap), a reader portrait, a library card, the bookmark,
 /// stack and top shelf (ReadingPicture), a year in color (YearColor), and the books up for a
 /// vote (PickVote). The website draws them (POST /api/v1/share-card) from the reader's own data,
 /// square or tall, Night or Paper, the same shapes and looks as the quote card (QuoteCard), so
@@ -14,6 +14,8 @@ enum ShareCard {
         case finished(bookId: UUID, title: String)
         case streak(days: Int)
         case clubPick(clubBookId: UUID, bookId: UUID, clubName: String, title: String)
+        /// A book the club finished, with everyone's rating as a dot and nobody named.
+        case clubFinish(clubBookId: UUID, bookId: UUID, clubName: String)
         case year(Int)
         /// A monthly wrap: the month (YYYY-MM), its title ("November 2026"), the numbers picked
         /// and whether the month's covers are drawn.
@@ -45,6 +47,7 @@ enum ShareCard {
             case .finished(let bookId, _): ["kind": "finished", "bookId": bookId.uuidString.lowercased()]
             case .streak: ["kind": "streak", "tz": TimeZone.current.identifier]
             case .clubPick(let clubBookId, _, _, _): ["kind": "club_pick", "clubBookId": clubBookId.uuidString.lowercased()]
+            case .clubFinish(let clubBookId, _, _): ["kind": "club_finish", "clubBookId": clubBookId.uuidString.lowercased()]
             case .year(let year): ["kind": "year", "year": String(year)]
             case .month(let month, _, _, _): ["kind": "month", "month": month, "tz": TimeZone.current.identifier]
             case .portrait: ["kind": "portrait", "tz": TimeZone.current.identifier]
@@ -63,6 +66,7 @@ enum ShareCard {
             case .finished(_, let title): "\(ShareCard.slug(title, or: "book"))-finished.png"
             case .streak: "reading-streak.png"
             case .clubPick(_, _, let clubName, _): "\(ShareCard.slug(clubName, or: "club"))-pick.png"
+            case .clubFinish(_, _, let clubName): "\(ShareCard.slug(clubName, or: "club"))-ratings.png"
             case .year(let year): "\(year)-in-books.png"
             case .month(_, let title, _, _): "\(ShareCard.slug(title, or: "month"))-in-books.png"
             case .portrait: "reader-portrait.png"
@@ -78,7 +82,7 @@ enum ShareCard {
         /// that names you, the vote's page, or the website for the rest.
         var link: URL {
             switch moment {
-            case .finished(let bookId, _), .clubPick(_, let bookId, _, _):
+            case .finished(let bookId, _), .clubPick(_, let bookId, _, _), .clubFinish(_, let bookId, _):
                 AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")
             case .libraryCard(let username, true):
                 AppConfig.webURL.appending(path: "people/\(username)")
@@ -95,6 +99,7 @@ enum ShareCard {
             case .finished(_, let title): "\(title), finished, on a picture"
             case .streak(let days): "A \(days)-day reading streak on a picture"
             case .clubPick(_, _, let clubName, let title): "\(clubName) reading \(title), on a picture"
+            case .clubFinish: ClubFinish.alt
             case .year(let year): "The books you finished in \(year) on a picture"
             case .month(_, let title, _, _): "Your reading in \(title) on a picture"
             case .portrait: "Your reader portrait on a picture"
@@ -111,6 +116,7 @@ enum ShareCard {
             case .finished: "The picture shows the book, your rating and how long it took. It doesn't name you."
             case .streak: "The picture shows your streak and the last four weeks. It doesn't name you."
             case .clubPick: "Shows the club's name, the book, the finish-by date and the next meeting's time, never its place."
+            case .clubFinish: ClubFinish.note
             case .year: "Every book you finished that year counts, imports included. It doesn't name you."
             case .month: "Imported books count as finished. Pages, time and days come from what you logged. It doesn't name you."
             case .portrait: "The picture shows your portrait as it reads on your page. It doesn't name you."

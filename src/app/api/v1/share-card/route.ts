@@ -8,6 +8,7 @@ import { loadPrivateBookIds } from "@/lib/private-books";
 import {
   loadBookmarkCard,
   loadCardBookplate,
+  loadClubFinishCard,
   loadClubPickCard,
   loadFinishedCard,
   loadLibraryCard,
@@ -31,6 +32,7 @@ const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("finished"), bookId: z.uuid(), ...Look }),
   z.object({ kind: z.literal("streak"), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("club_pick"), clubBookId: z.uuid(), ...Look }),
+  z.object({ kind: z.literal("club_finish"), clubBookId: z.uuid(), ...Look }),
   z.object({ kind: z.literal("year"), year: z.number().int().min(1900).max(2200), ...Look }),
   z.object({
     kind: z.literal("month"),
@@ -54,6 +56,9 @@ const Body = z.discriminatedUnion("kind", [
  *   { kind: "finished", bookId }      a book you've finished
  *   { kind: "streak", tz }            your current reading streak (days start in `tz`)
  *   { kind: "club_pick", clubBookId } a club's current or next book (members only, by RLS)
+ *   { kind: "club_finish", clubBookId }
+ *                                     a book the club finished, with each rating you can see as a dot and
+ *                                     nobody named (members only, by RLS)
  *   { kind: "year", year }            the books you finished that year, imports included
  *   { kind: "month", month, tz, show, covers }
  *                                     the monthly wrap for "YYYY-MM": `show` picks up to four of its
@@ -89,9 +94,9 @@ export async function POST(request: Request) {
 
   let card: ShareCardInput | null = null;
   let fileName = "";
-  // Your bookplate stamps your own moments. A club's pick is the club's picture, so it carries
+  // Your bookplate stamps your own moments. A club's pick or finish is the club's picture, so it carries
   // the club's emblem instead, when the club has one.
-  const plate = input.kind === "club_pick" ? Promise.resolve(null) : loadCardBookplate(auth.supabase, auth.userId);
+  const plate = input.kind === "club_pick" || input.kind === "club_finish" ? Promise.resolve(null) : loadCardBookplate(auth.supabase, auth.userId);
   try {
     if (input.kind === "finished") {
       if ((await loadPrivateBookIds(auth.supabase, auth.userId)).has(input.bookId)) {
@@ -108,6 +113,10 @@ export async function POST(request: Request) {
       const data = await loadClubPickCard(auth.supabase, input.clubBookId);
       card = data && { kind: "club_pick", data };
       fileName = shareCardFileName("club_pick", data?.clubName);
+    } else if (input.kind === "club_finish") {
+      const data = await loadClubFinishCard(auth.supabase, auth.userId, input.clubBookId);
+      card = data && { kind: "club_finish", data };
+      fileName = shareCardFileName("club_finish", data?.clubName);
     } else if (input.kind === "month") {
       const data = await loadMonthCard(auth.supabase, auth.userId, input.month, input.tz);
       card = data && { kind: "month", data, show: pickWrapStats(data, input.show), covers: input.covers };
@@ -151,7 +160,7 @@ export async function POST(request: Request) {
   if (!card) return NextResponse.json({ error: "empty", message: SHARE_CARD_EMPTY[input.kind] }, { status: 422 });
 
   try {
-    const stamp = card.kind === "club_pick" ? (card.data.look?.emblem ?? null) : await plate;
+    const stamp = card.kind === "club_pick" || card.kind === "club_finish" ? (card.data.look?.emblem ?? null) : await plate;
     const image = await renderShareCard(card, input.shape, input.theme, stamp);
     // Read it through, so a drawing failure is answered here instead of as a broken picture.
     const png = await image.arrayBuffer();
