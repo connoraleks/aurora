@@ -47,7 +47,8 @@ function trueColorStyle(theme: PageTheme, own: string): Record<string, string> {
   const mode = textMode(own);
   const tones = textTones(theme, "page")!;
   const accent = resolveAccent(theme)?.page ?? tones.ink;
-  const share = (color: string, alpha: number) => `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`;
+  // The color at that strength, as #rrggbbaa.
+  const share = (color: string, alpha: number) => color + Math.round(alpha * 255).toString(16).padStart(2, "0");
   // softOn() in app-theme.ts, as a see-through color.
   const soft = (color: string) => share(mode === "night" ? mix("#000000", color, 0.3) : color, tones.soft);
   const style: Record<string, string> = {
