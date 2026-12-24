@@ -241,7 +241,7 @@ struct HomeView: View {
         return try? await api.achievementBoard(userId: me)
     }
 
-    private var cheersList: some View {
+    private var cheersList: AnyView {
         HStack(alignment: .top, spacing: 4) {
             cheerLines.frame(maxWidth: .infinity, alignment: .leading)
             // Puts the cheers away for good, on the website too; new ones show up again.
@@ -258,6 +258,7 @@ struct HomeView: View {
                 }
             }
         }
+        .boxed()
     }
 
     private var cheerLines: some View {
@@ -293,82 +294,89 @@ struct HomeView: View {
     /// like a laptop, your book on the top half, ready to read, and the rest scrolling below.
     @ViewBuilder private var postureLayout: some View {
         switch foldPosture {
-        case .flat:
-            flatScroll
-        case .book(let crease):
-            // You and the first card on the left, the rest on the right. Last week's league
-            // keeps to the flat page.
-            let cards = presentCards.filter { $0 != .league }
-            let lead = HomeArrangement.lead(cards)
-            let strips = HomeArrangement.stripCount(cards)
-            // With the book first it leads the left pane, with your cheers and the short
-            // strips under it; otherwise the strips, then your first card.
-            let right = lead?.afterBook ?? Array(cards.dropFirst(strips + 1))
-            CreaseSplit(crease: crease) {
-                homePane(creaseOn: SideStatusColumn.Sides(trailing: true)) {
-                    brandBar
-                    if let lead {
-                        header(showsCheers: false)
-                        currentRead()
-                        if !cheers.isEmpty { cheersList }
-                        ForEach(lead.strips) { card($0) }
-                        listeningNudge
-                    } else {
-                        header(showsCheers: true)
-                        ForEach(cards.prefix(strips)) { card($0) }
-                        listeningNudge
-                        if let first = cards.dropFirst(strips).first { card(first) }
-                    }
-                }
-            } second: {
-                homePane(creaseOn: SideStatusColumn.Sides(leading: true)) {
-                    ForEach(Array(right.enumerated()), id: \.element) { index, item in
-                        if index == 0 {
-                            // Starts level with the brand bar's title across the crease, not at
-                            // the top edge: the 42pt row centres the title, so skip the space
-                            // above it.
-                            card(item)
-                                .padding(.top, 4 + max(0, (42 - brandContentHeight) / 2))
-                                .alignsWithSideClock(naturalTop: 12, height: 42)
-                        } else {
-                            card(item)
-                        }
-                    }
-                    arrangeButton
-                }
-            }
-        case .laptop(let crease):
-            let cards = presentCards.filter { $0 != .league }
-            let strips = HomeArrangement.stripCount(cards)
-            // Your book on the top half, ready to read; with Continue reading switched off,
-            // the greeting takes the top half and the cards scroll below.
-            let bookOnTop = cards.contains(.current)
-            CreaseSplit(crease: crease) {
-                if bookOnTop {
+        case .flat: flatScroll
+        case .book(let crease): bookPosture(crease)
+        case .laptop(let crease): laptopPosture(crease)
+        }
+    }
+
+    private func bookPosture(_ crease: CGRect) -> AnyView {
+        // You and the first card on the left, the rest on the right. Last week's league
+        // keeps to the flat page.
+        let cards = presentCards.filter { $0 != .league }
+        let lead = HomeArrangement.lead(cards)
+        let strips = HomeArrangement.stripCount(cards)
+        // With the book first it leads the left pane, with your cheers and the short
+        // strips under it; otherwise the strips, then your first card.
+        let right = lead?.afterBook ?? Array(cards.dropFirst(strips + 1))
+        return CreaseSplit(crease: crease) {
+            homePane(creaseOn: SideStatusColumn.Sides(trailing: true)) {
+                brandBar
+                if let lead {
+                    header(showsCheers: false)
                     currentRead()
-                        .padding(.horizontal, 20)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if !cheers.isEmpty { cheersList }
+                    ForEach(lead.strips) { card($0) }
+                    listeningNudge
                 } else {
-                    homePane {
-                        brandBar
-                        header(showsCheers: true)
-                        newsCards
-                    }
-                }
-            } second: {
-                homePane {
-                    if bookOnTop {
-                        brandBar
-                        header(showsCheers: true)
-                        newsCards
-                    }
+                    header(showsCheers: true)
                     ForEach(cards.prefix(strips)) { card($0) }
                     listeningNudge
-                    ForEach(cards.dropFirst(strips).filter { $0 != .current }) { card($0) }
-                    arrangeButton
+                    if let first = cards.dropFirst(strips).first { card(first) }
                 }
             }
+        } second: {
+            homePane(creaseOn: SideStatusColumn.Sides(leading: true)) {
+                ForEach(Array(right.enumerated()), id: \.element) { index, item in
+                    if index == 0 {
+                        // Starts level with the brand bar's title across the crease, not at
+                        // the top edge: the 42pt row centres the title, so skip the space
+                        // above it.
+                        card(item)
+                            .padding(.top, 4 + max(0, (42 - brandContentHeight) / 2))
+                            .alignsWithSideClock(naturalTop: 12, height: 42)
+                    } else {
+                        card(item)
+                    }
+                }
+                arrangeButton
+            }
         }
+        .boxed()
+    }
+
+    private func laptopPosture(_ crease: CGRect) -> AnyView {
+        let cards = presentCards.filter { $0 != .league }
+        let strips = HomeArrangement.stripCount(cards)
+        // Your book on the top half, ready to read; with Continue reading switched off,
+        // the greeting takes the top half and the cards scroll below.
+        let bookOnTop = cards.contains(.current)
+        return CreaseSplit(crease: crease) {
+            if bookOnTop {
+                currentRead()
+                    .padding(.horizontal, 20)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                homePane {
+                    brandBar
+                    header(showsCheers: true)
+                    newsCards
+                }
+            }
+        } second: {
+            homePane {
+                if bookOnTop {
+                    brandBar
+                    header(showsCheers: true)
+                    newsCards
+                }
+                ForEach(cards.prefix(strips)) { card($0) }
+                listeningNudge
+                ForEach(cards.dropFirst(strips).filter { $0 != .current }) { card($0) }
+                arrangeButton
+            }
+        }
+        .boxed()
     }
 
     /// One scrolling pane of Home's cards, padded like the flat page. `creaseOn` names the
@@ -385,7 +393,7 @@ struct HomeView: View {
         .environment(\.creaseSides, creaseOn)
     }
 
-    private var flatScroll: some View {
+    private var flatScroll: AnyView {
     ScrollView {
         VStack(alignment: .leading, spacing: 28) {
             brandBar
@@ -419,6 +427,7 @@ struct HomeView: View {
         .padding(.bottom, 32)
         .toTopOnTabTap()
     }
+    .boxed()
     }
 
     /// Home with Continue reading first. The usual order with every main card showing keeps
@@ -525,33 +534,39 @@ struct HomeView: View {
     private var showsUpdateAboveBook: Bool { !typeSize.isAccessibilitySize }
 
     /// A newer version, the push prompt and New for you.
-    private var newsCards: some View { news(showsUpdate: true) }
+    private var newsCards: AnyView { news(showsUpdate: true) }
 
-    @ViewBuilder private func news(showsUpdate: Bool) -> some View {
-        if showsUpdate { UpdateAvailableCard() }
-        PushPromptCard()
-        NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
+    private func news(showsUpdate: Bool) -> AnyView {
+        Group {
+            if showsUpdate { UpdateAvailableCard() }
+            PushPromptCard()
+            NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
+        }
+        .boxed()
     }
 
     /// One first-day card at a time: after the first log the invite card stands in for
     /// Getting started, which comes back once it's closed (as on the website).
-    @ViewBuilder private var firstDayCard: some View {
-        if let clubs, let friendCount, !shelf.isLoading {
-            if let invitePrompt, let username = shelf.username, showsInvitePrompt {
-                InvitePromptCard(username: username, club: InvitePromptCard.clubTarget(clubs)) { target in
-                    switch target {
-                    case .invite(let id): path.append(ClubRoute.invite(id))
-                    case .start: startingClub = true
+    private var firstDayCard: AnyView {
+        Group {
+            if let clubs, let friendCount, !shelf.isLoading {
+                if let invitePrompt, let username = shelf.username, showsInvitePrompt {
+                    InvitePromptCard(username: username, club: InvitePromptCard.clubTarget(clubs)) { target in
+                        switch target {
+                        case .invite(let id): path.append(ClubRoute.invite(id))
+                        case .start: startingClub = true
+                        }
+                    } onClose: {
+                        Motion.run { self.invitePrompt = (invitePrompt.hasLogged, true) }
+                        Task { try? await api.dismissInvitePrompt() }
                     }
-                } onClose: {
-                    Motion.run { self.invitePrompt = (invitePrompt.hasLogged, true) }
-                    Task { try? await api.dismissInvitePrompt() }
+                } else {
+                    GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0,
+                                       onImport: { importingBooks = true }, onFindFriends: { findingFriends = true })
                 }
-            } else {
-                GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0,
-                                   onImport: { importingBooks = true }, onFindFriends: { findingFriends = true })
             }
         }
+        .boxed()
     }
 
     private var showsInvitePrompt: Bool {
@@ -602,8 +617,8 @@ struct HomeView: View {
 
     @ViewBuilder private func card(_ card: HomeCard) -> some View {
         switch card {
-        case .league: if let lastWeekLeague { LastWeekLeagueCard(league: lastWeekLeague, me: me) }
-        case .friends: ReadingNowStrip(rows: readingNow)
+        case .league: if let lastWeekLeague { LastWeekLeagueCard(league: lastWeekLeague, me: me).boxed() }
+        case .friends: ReadingNowStrip(rows: readingNow).boxed()
         case .current: currentRead()
         case .week: thisWeek()
         case .also: alsoReading
@@ -640,27 +655,30 @@ struct HomeView: View {
     }
 
     /// "Listening to …?" while another app plays audio and an audiobook is on the go.
-    @ViewBuilder private var listeningNudge: some View {
-        if let entry = ListeningNudge.entry(
-            reading: shelf.reading, otherAudioPlaying: otherAudioPlaying, enabled: nudgeEnabled,
-            hiddenUntil: Date(timeIntervalSince1970: nudgeHiddenUntil)
-        ) {
-            ListeningNudgeCard(entry: entry) {
-                logging = entry
-            } onAutomate: {
-                path.append(HomeRoute.audibleSetup)
-            } onHide: {
-                Motion.run { nudgeHiddenUntil = Date().addingTimeInterval(ListeningNudge.hideFor).timeIntervalSince1970 }
-            } onTurnOff: {
-                Motion.run { nudgeEnabled = false }
-                bookActions.show("Won't ask again. You can turn it back on in Settings.") {
-                    Motion.run { nudgeEnabled = true }
+    private var listeningNudge: AnyView {
+        Group {
+            if let entry = ListeningNudge.entry(
+                reading: shelf.reading, otherAudioPlaying: otherAudioPlaying, enabled: nudgeEnabled,
+                hiddenUntil: Date(timeIntervalSince1970: nudgeHiddenUntil)
+            ) {
+                ListeningNudgeCard(entry: entry) {
+                    logging = entry
+                } onAutomate: {
+                    path.append(HomeRoute.audibleSetup)
+                } onHide: {
+                    Motion.run { nudgeHiddenUntil = Date().addingTimeInterval(ListeningNudge.hideFor).timeIntervalSince1970 }
+                } onTurnOff: {
+                    Motion.run { nudgeEnabled = false }
+                    bookActions.show("Won't ask again. You can turn it back on in Settings.") {
+                        Motion.run { nudgeEnabled = true }
+                    }
                 }
             }
         }
+        .boxed()
     }
 
-    private var brandBar: some View {
+    private var brandBar: AnyView {
         HStack(spacing: 8) {
             Circle().fill(Theme.aurora).frame(width: 18, height: 18)
             Text("Book Worms").font(Theme.display(20, upTo: .extraExtraExtraLarge)).lineLimit(1)
@@ -681,11 +699,12 @@ struct HomeView: View {
         // On the iPhone Duo the row sits level with the clock in the side status column.
         // Content starts 8pt down (the stack's top padding) plus the 4pt above.
         .alignsWithSideClock(naturalTop: 12, height: 42)
+        .boxed()
     }
 
     /// The greeting and today's pages. `showsCheers` where the news stay on top; with the
     /// book first the cheers go under it instead.
-    private func header(showsCheers: Bool) -> some View {
+    private func header(showsCheers: Bool) -> AnyView {
         let when = Greeting.parts()
         // On a first start the name isn't known until the shelf loads: greet without it
         // rather than as "reader".
@@ -713,6 +732,7 @@ struct HomeView: View {
             if showsCheers, !cheers.isEmpty { cheersList }
         }
         .padding(.top, 12)
+        .boxed()
     }
 
     /// Two columns need room for both and something to put in the second.
@@ -728,27 +748,30 @@ struct HomeView: View {
     }
 
     /// The book you're in the middle of, or a nudge to add one.
-    @ViewBuilder private func currentRead(fillsHeight: Bool = false) -> some View {
-        if let current = shelf.reading.first {
-            ContinueReadingCard(
-                entry: current,
-                local: localBook(for: current),
-                estimate: shelf.stats?.estimate(for: current.id),
-                today: shelf.stats?.today,
-                fillsHeight: fillsHeight
-            ) { local in
-                openBook = local
-            } onLog: {
-                logging = current
-            } onOpen: {
-                path.append(current)
+    private func currentRead(fillsHeight: Bool = false) -> AnyView {
+        Group {
+            if let current = shelf.reading.first {
+                ContinueReadingCard(
+                    entry: current,
+                    local: localBook(for: current),
+                    estimate: shelf.stats?.estimate(for: current.id),
+                    today: shelf.stats?.today,
+                    fillsHeight: fillsHeight
+                ) { local in
+                    openBook = local
+                } onLog: {
+                    logging = current
+                } onOpen: {
+                    path.append(current)
+                }
+            } else if shelf.isLoading {
+                loadingHero
+            } else {
+                if !gettingStartedAsksForBook { emptyHero }
+                NextReadCard(api: api)
             }
-        } else if shelf.isLoading {
-            loadingHero
-        } else {
-            if !gettingStartedAsksForBook { emptyHero }
-            NextReadCard(api: api)
         }
+        .boxed()
     }
 
     /// Holds Continue reading's place while the shelf loads for the first time, so Home
@@ -768,15 +791,18 @@ struct HomeView: View {
         .accessibilityLabel("Loading your books")
     }
 
-    @ViewBuilder private func thisWeek(fillsHeight: Bool = false) -> some View {
-        if let stats = shelf.stats {
-            ThisWeekCard(stats: stats, showsLink: true, almost: almost, username: shelf.username, fillsHeight: fillsHeight)
-        } else if let almost, almost.next != nil, let username = shelf.username {
-            NavigationLink(value: PersonRoute(username: username, section: .achievements)) {
-                AlmostThereCard(entry: almost).glassPanel()
+    private func thisWeek(fillsHeight: Bool = false) -> AnyView {
+        Group {
+            if let stats = shelf.stats {
+                ThisWeekCard(stats: stats, showsLink: true, almost: almost, username: shelf.username, fillsHeight: fillsHeight)
+            } else if let almost, almost.next != nil, let username = shelf.username {
+                NavigationLink(value: PersonRoute(username: username, section: .achievements)) {
+                    AlmostThereCard(entry: almost).glassPanel()
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
+        .boxed()
     }
 
     private var emptyHero: some View {
@@ -793,7 +819,7 @@ struct HomeView: View {
 
     /// Your clubs as the same cards Social's Clubs half shows: the current read, your place next to
     /// the club's, new comments, and a button straight to the discussion or the vote.
-    private func yourClubs(_ clubs: [ClubSummary]) -> some View {
+    private func yourClubs(_ clubs: [ClubSummary]) -> AnyView {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeaderRow {
                 Text("Your clubs").font(Theme.display(22)).foregroundStyle(Theme.ink)
@@ -809,11 +835,12 @@ struct HomeView: View {
                 ClubCardView(club: club, card: clubCards[club.id], path: $path)
             }
         }
+        .boxed()
     }
 
     /// Heading above the card, like Your clubs and Up next, so side by side the two headings
     /// and the cards under them start level.
-    private var alsoReading: some View {
+    private var alsoReading: AnyView {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeaderRow {
                 Text(arrangement.isHidden(.current) ? "Reading" : "Also reading").font(Theme.display(22)).foregroundStyle(Theme.ink)
@@ -840,9 +867,10 @@ struct HomeView: View {
             }
             .glassPanel()
         }
+        .boxed()
     }
 
-    private var upNext: some View {
+    private var upNext: AnyView {
         VStack(alignment: .leading, spacing: 12) {
             Text("Up next").font(Theme.display(22)).foregroundStyle(Theme.ink)
             PageRow {
@@ -878,6 +906,7 @@ struct HomeView: View {
                 .padding(.vertical, 12)
             }
         }
+        .boxed()
     }
 
     /// Opens the book a widget linked to: straight into the reader when the file is on this

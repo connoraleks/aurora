@@ -25,6 +25,86 @@ final class StackUseTests: XCTestCase {
         }
     }
 
+    /// Home is built at launch and stays behind every other screen. It used 448 to 701 KB
+    /// before its cards were boxed, and 246 to 291 KB after.
+    func testHomeFitsAPhonesStack() throws {
+        let reader = try sampleReader()
+        let layouts: [(name: String, size: CGSize, posture: FoldPosture)] = [
+            ("folded", CGSize(width: 466, height: 678), .flat),
+            ("unfolded, upright", CGSize(width: 669, height: 951), .flat),
+            ("unfolded, sideways", CGSize(width: 951, height: 669), .flat),
+            ("half open like a book", CGSize(width: 951, height: 669), .book(crease: CGRect(x: 463, y: 0, width: 24, height: 669))),
+            ("half open like a laptop", CGSize(width: 669, height: 951), .laptop(crease: CGRect(x: 0, y: 463, width: 669, height: 24))),
+        ]
+        for layout in layouts {
+            let home = HomeView(api: reader.api).environment(\.foldPosture, layout.posture)
+            try check("Home, \(layout.name)", home, reader, size: layout.size, for: 1.5)
+        }
+    }
+
+    func testTheLibraryFitsAPhonesStack() throws {
+        let reader = try sampleReader()
+        for size in [CGSize(width: 466, height: 678), CGSize(width: 951, height: 669)] {
+            for layout in BookcaseLayout.allCases {
+                // On boards with keepsakes out, the most a shelf draws.
+                let settings = try XCTUnwrap(UserDefaults(suiteName: "StackUseTests"))
+                settings.set(layout.rawValue, forKey: "shelf.layout")
+                settings.set("oak|plant,bookends,cat", forKey: ShelfLook.storageKey)
+                addTeardownBlock { settings.removePersistentDomain(forName: "StackUseTests") }
+                let library = ShelfView(api: reader.api).defaultAppStorage(settings)
+                try check("Library, \(layout.rawValue), \(Int(size.width)) wide", library, reader, size: size, for: 1)
+            }
+            try check("Discover, \(Int(size.width)) wide", ShelfView(api: reader.api), reader, link: .discover, size: size, for: 1)
+        }
+    }
+
+    private func check(_ name: String, _ screen: some View, _ reader: SampleReader, link: DeepLinks.Route? = nil,
+                       size: CGSize, for seconds: TimeInterval) throws {
+        let links = DeepLinks()
+        links.pending = link
+        let page = screen
+            .environment(reader.shelf)
+            .environment(reader.notifications)
+            .environment(reader.auth)
+            .environment(LibraryStore())
+            .environment(SessionLog())
+            .environment(links)
+        let used = try stackUsed(showing: page, size: size, for: seconds)
+        print("[stack] \(name): \(used / 1024) KB")
+        XCTAssertGreaterThan(used, 16 * 1024, name)
+        XCTAssertLessThan(used, limit, "\(name): \(used / 1024) KB of a phone's 1008 KB")
+    }
+
+    private struct SampleReader {
+        let api: AuroraAPI
+        let shelf: ShelfModel
+        let notifications: NotificationsModel
+        let auth: AuthModel
+    }
+
+    /// The sample reader of the website's screenshots, with their books, stats and clubs answered
+    /// inside the app (ShowcaseHarness), so every card that can show does.
+    private func sampleReader() throws -> SampleReader {
+        let client = Showcase.makeClient()
+        addTeardownBlock { URLProtocol.unregisterClass(ShowcaseURLProtocol.self) }
+        let api = AuroraAPI(client: client)
+        let reader = SampleReader(api: api, shelf: ShelfModel(api: api, showing: []),
+                                  notifications: NotificationsModel(api: api), auth: AuthModel(client: client))
+        let loaded = expectation(description: "the sample library")
+        Task {
+            _ = try? await client.auth.setSession(accessToken: Showcase.accessToken, refreshToken: "showcase")
+            await reader.shelf.load(force: true)
+            await reader.notifications.refresh()
+            // The stats follow the books.
+            for _ in 0..<100 where reader.shelf.stats == nil { try? await Task.sleep(for: .milliseconds(50)) }
+            loaded.fulfill()
+        }
+        wait(for: [loaded], timeout: 20)
+        XCTAssertFalse(reader.shelf.reading.isEmpty, "no books, so most cards are missing")
+        XCTAssertNotNil(reader.shelf.stats, "no stats, so This week is missing")
+        return reader
+    }
+
     private func stackUsed(showing entry: ShelfEntry, size: CGSize) throws -> Int {
         let api = LayoutHarness.api
         let page = NavigationStack { BookDetailView(api: api, entryId: entry.id) }
@@ -32,6 +112,11 @@ final class StackUseTests: XCTestCase {
             .environment(LibraryStore())
             .environment(SessionLog())
             .environment(DeepLinks())
+        // The page waits for its width, then comes up on a later turn of the run loop.
+        return try stackUsed(showing: page, size: size, for: 0.6)
+    }
+
+    private func stackUsed(showing page: some View, size: CGSize, for seconds: TimeInterval) throws -> Int {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
@@ -40,8 +125,7 @@ final class StackUseTests: XCTestCase {
         return StackGauge.bytesUsed {
             window.isHidden = false
             window.layoutIfNeeded()
-            // The page waits for its width, then comes up on a later turn of the run loop.
-            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+            RunLoop.main.run(until: Date().addingTimeInterval(seconds))
         }
     }
 }
