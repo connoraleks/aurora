@@ -22,7 +22,7 @@ export const getProfileSpace = cache(async (userId: string): Promise<ProfileSpac
 /**
  * Your own shelf style and keepsakes, with the keepsakes your stamps have earned, for the
  * editor. `ready` is false until that migration is live, and `backReady` until the shelf
- * back's is (20270321000100_shelf_back.sql): the editor leaves out what can't be saved yet.
+ * back's is (20270321000700_shelf_back.sql): the editor leaves out what can't be saved yet.
  */
 export async function getMyShelfLook(): Promise<{ look: ShelfLook; earned: Keepsake[]; ready: boolean; backReady: boolean }> {
   const viewer = await getViewer();

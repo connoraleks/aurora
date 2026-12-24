@@ -7,7 +7,7 @@
  * Stored in user_settings.bookcase_shelf, bookcase_back, bookcase_keepsakes and bookcase_keepsake_spots (where
  * each keepsake was moved to); other people get them from profile_bookcase(), which
  * leaves out any keepsake whose stamp isn't held. The lists here match the migrations
- * (20270216000100_shelf_look.sql, 20270309000100_keepsake_spots.sql, 20270321000100_shelf_back.sql) and
+ * (20270216000100_shelf_look.sql, 20270309000100_keepsake_spots.sql, 20270321000700_shelf_back.sql) and
  * ios/Aurora/Domain/ShelfLook.swift; tests on both sides compare them. Pure TypeScript.
  */
 
