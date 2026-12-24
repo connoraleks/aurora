@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WHATS_NEW, WHATS_NEW_ICONS, WHATS_NEW_TARGETS, releaseToShow, releasesFor, type WhatsNewRelease } from "./whats-new";
+import { WHATS_NEW, WHATS_NEW_ICONS, WHATS_NEW_TARGETS, popupFirst, releasesToShow, releasesFor, type WhatsNewRelease } from "./whats-new";
 
 const item = { title: "T", how: "H", icon: "star" as const };
 const releases: WhatsNewRelease[] = [
@@ -8,23 +8,46 @@ const releases: WhatsNewRelease[] = [
 ];
 const now = new Date("2026-12-21T00:00:00Z");
 
-describe("releaseToShow", () => {
-  it("shows the newest release to someone who joined before it", () => {
-    expect(releaseToShow(releases, { seenId: null, joinedAt: "2026-12-01T00:00:00Z", now })?.id).toBe("2026-12-20");
+const ids = (...args: Parameters<typeof releasesToShow>) => releasesToShow(...args).map((r) => r.id);
+
+describe("releasesToShow", () => {
+  it("shows every release since the last one seen, newest first", () => {
+    expect(ids(releases, { seenId: null, joinedAt: "2026-12-01T00:00:00Z", now })).toEqual(["2026-12-20", "2026-12-12"]);
+    expect(ids(releases, { seenId: "2026-12-12", joinedAt: null, now })).toEqual(["2026-12-20"]);
+  });
+  it("an update that skips several tells about all of them (App Store 1.2.1 to 1.3)", () => {
+    const many: WhatsNewRelease[] = ["2026-12-24h", "2026-12-24g", "2026-12-24", "2026-12-22", "2026-12-16"].map((id, i) => ({
+      id,
+      liveAt: new Date(Date.parse("2026-12-24T15:00:00Z") - i * 86_400_000).toISOString(),
+      items: [item],
+    }));
+    const shown = ids(many, { seenId: "2026-12-16", joinedAt: null, builtAt: new Date("2026-12-24T16:00:00Z"), now: new Date("2026-12-26T00:00:00Z") });
+    expect(shown).toEqual(["2026-12-24h", "2026-12-24g", "2026-12-24", "2026-12-22"]);
   });
   it("shows nothing once the newest has been seen", () => {
-    expect(releaseToShow(releases, { seenId: "2026-12-20", joinedAt: null, now })).toBeNull();
+    expect(ids(releases, { seenId: "2026-12-20", joinedAt: null, now })).toEqual([]);
   });
   it("skips releases from before the person joined", () => {
-    expect(releaseToShow(releases, { seenId: null, joinedAt: "2026-12-20T13:00:00Z", now })).toBeNull();
+    expect(ids(releases, { seenId: null, joinedAt: "2026-12-20T13:00:00Z", now })).toEqual([]);
+    expect(ids(releases, { seenId: null, joinedAt: "2026-12-15T00:00:00Z", now })).toEqual(["2026-12-20"]);
   });
   it("only shows what this app build has", () => {
     const builtAt = new Date("2026-12-15T00:00:00Z");
-    expect(releaseToShow(releases, { seenId: null, joinedAt: null, builtAt, now })?.id).toBe("2026-12-12");
-    expect(releaseToShow(releases, { seenId: "2026-12-12", joinedAt: null, builtAt, now })).toBeNull();
+    expect(ids(releases, { seenId: null, joinedAt: null, builtAt, now })).toEqual(["2026-12-12"]);
+    expect(ids(releases, { seenId: "2026-12-12", joinedAt: null, builtAt, now })).toEqual([]);
   });
   it("lets stale releases go", () => {
-    expect(releaseToShow(releases, { seenId: null, joinedAt: null, now: new Date("2027-03-01T00:00:00Z") })).toBeNull();
+    expect(ids(releases, { seenId: null, joinedAt: null, now: new Date("2027-03-01T00:00:00Z") })).toEqual([]);
+    expect(ids(releases, { seenId: null, joinedAt: null, now: new Date("2027-01-30T00:00:00Z") })).toEqual(["2026-12-20"]);
+  });
+  it("puts them newest first whatever order they arrive in", () => {
+    expect(ids([...releases].reverse(), { seenId: null, joinedAt: null, now })).toEqual(["2026-12-20", "2026-12-12"]);
+  });
+});
+
+describe("popupFirst", () => {
+  it("lists six, and one or two more rather than a button for them", () => {
+    expect([1, 6, 7, 8, 9, 33].map(popupFirst)).toEqual([1, 6, 7, 8, 6, 6]);
   });
 });
 
@@ -42,6 +65,14 @@ describe("WHATS_NEW", () => {
         if (i.action) expect(WHATS_NEW_TARGETS).toContain(i.action.to);
       }
     }
+  });
+  it("no entry is dated after a newer one (a placeholder time left in would hide it from a build)", () => {
+    const times = WHATS_NEW.map((r) => Date.parse(r.liveAt));
+    for (let i = 1; i < times.length; i++) expect(times[i], WHATS_NEW[i].id).toBeLessThanOrEqual(times[i - 1]);
+  });
+  it("every highlight has its own title (the pop-up lists several releases together)", () => {
+    const titles = WHATS_NEW.flatMap((r) => r.items.map((i) => i.title));
+    expect(new Set(titles).size).toBe(titles.length);
   });
   it("filters items by platform", () => {
     const web = releasesFor("web", [{ id: "a", liveAt: "2026-12-01T00:00:00Z", items: [item, { ...item, platforms: ["ios"] }] }]);
