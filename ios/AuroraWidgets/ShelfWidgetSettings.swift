@@ -7,17 +7,12 @@ import WidgetKit
 // which is always how the widget looked before.
 
 /// What the books stand on. Walnut (`cozy`) is what every bookshelf widget had before there was a
-/// choice. This setting used to pick the background too, so four more glass shelves (`legacy`) are
-/// still here for the widgets set to them: Edit Widget no longer offers them, and with Background
-/// left on Match the shelf they look as they did. Never rename a case: its raw value is what a
-/// Home Screen remembers.
+/// choice. This setting used to pick the background too, so four more glass shelves are still here,
+/// last in the list, for the widgets set to them: with Background left on Match the shelf they look
+/// as they did. Never rename a case: its raw value is what a Home Screen remembers.
 enum ShelfStyle: String, AppEnum, CaseIterable {
     case cozy, oak, white, black, themeMain, themeAccent, blush, mustard, terracotta, sage, blue, burgundy, plum, glassClear, plain
     case glassNight, glassSoft, glass, glassTheme
-
-    /// What Edit Widget offers.
-    static let choices: [ShelfStyle] = allCases.filter { !legacy.contains($0) }
-    static let legacy: [ShelfStyle] = [.glassNight, .glassSoft, .glass, .glassTheme]
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Shelf"
     static var caseDisplayRepresentations: [ShelfStyle: DisplayRepresentation] = [
@@ -92,11 +87,6 @@ enum ShelfStyle: String, AppEnum, CaseIterable {
         case .glassTheme: .theme
         }
     }
-}
-
-struct ShelfStyleOptions: DynamicOptionsProvider {
-    func results() async throws -> [ShelfStyle] { ShelfStyle.choices }
-    func defaultResult() async -> ShelfStyle? { .cozy }
 }
 
 /// What's behind the books.
@@ -220,7 +210,9 @@ struct ShelfStyleIntent: WidgetConfigurationIntent {
     @Parameter(title: "Show", default: .spines)
     var faces: ShelfFaces
 
-    @Parameter(title: "Shelf", default: .cozy, optionsProvider: ShelfStyleOptions())
+    /// No options provider, even to hide the older glass shelves: iOS then stores the setting another
+    /// way, and widgets set before it lose their look on the update (tried on iOS 17.0).
+    @Parameter(title: "Shelf", default: .cozy)
     var style: ShelfStyle
 
     @Parameter(title: "Background", default: .match)

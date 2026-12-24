@@ -31,7 +31,7 @@ widget looked before the setting existed, so a widget already on a Home Screen n
 | Books | Finished this year, All the books I've read, My favorites (4.5 or 5 stars), Reading now, Want to read, or any of the reader's own shelves |
 | Order | Shelf order, Newest finished first, Author, Series, Title, Color |
 | Show | Spines or Covers |
-| Shelf | Walnut, Oak, White, Black, My theme's main color, My theme's accent, Blush, Mustard yellow, Terracotta, Sage green, Midnight blue, Burgundy, Plum, Glass, No shelf |
+| Shelf | Walnut, Oak, White, Black, My theme's main color, My theme's accent, Blush, Mustard yellow, Terracotta, Sage green, Midnight blue, Burgundy, Plum, Glass, No shelf, and four older glass looks (night, soft cover, cover color, my theme) |
 | Background | Match the shelf, eleven plain colors, My theme's main color, My theme's accent, Smoked glass, Night glow, the book's cover (full color or muted), My app theme |
 | Custom title, Show title, Show book count | The heading over the shelf |
 | Outline books left in your goal | The dashed outlines on the year's shelf |
@@ -41,8 +41,9 @@ Previews: [settings](widgets/bookshelf-settings-large-phone.jpg), [shelves](widg
 [theme colors](widgets/bookshelf-theme-large-phone.jpg).
 
 - Shelf used to be one Style (or Look) that set the background too. Its parameter is still `style`, and
-  the four other glass styles stay in `ShelfStyle` for the widgets set to them: Edit Widget doesn't offer
-  them, and Match the shelf gives them the background they had.
+  the four other glass styles stay in `ShelfStyle`, last in the list, for the widgets set to them: Match the
+  shelf gives them the background they had. Don't hide them with an options provider: iOS then stores the
+  setting another way, and widgets already set lose their look on the update.
 - The theme's main color (a custom backdrop's color, or a preset's first) and accent reach the widget as
   picked in `WidgetAppTheme`, which the app rewrites when the theme changes. Match the shelf puts each on
   the other (and mustard and terracotta on cream). `ShelfWall.painted` picks dark or cream ink for any color.
