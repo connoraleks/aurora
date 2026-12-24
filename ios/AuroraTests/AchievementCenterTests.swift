@@ -66,7 +66,8 @@ final class AchievementCenterTests: XCTestCase {
         defer { center.reset() }
         try await settle(600)
         let before = account.checks
-        await perform(.constant(nil)) {}
+        // Aurora. because a test case has a `perform` of its own (NSObject).
+        await Aurora.perform(.constant(nil)) {}
         try await settle(600)
         XCTAssertEqual(account.checks, before + 1)
         let saved = await performed(.constant(nil)) {}
