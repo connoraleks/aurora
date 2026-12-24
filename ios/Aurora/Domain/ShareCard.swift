@@ -2,13 +2,14 @@ import Foundation
 
 /// Reading moments as pictures to share: a finished book, a reading streak, a club's pick, a
 /// club's finish (ClubFinish), a year in books, a month in books (MonthWrap), a reader portrait, a library card, the bookmark,
-/// stack and top shelf (ReadingPicture), a year in color (YearColor), and the books up for a
+/// stack and top shelf (ReadingPicture), a year in color (YearColor), a reading match with a friend (ReadingMatch), and the books up for a
 /// vote (PickVote). The website draws them (POST /api/v1/share-card) from the reader's own data,
 /// square or tall, Night or Paper, the same shapes and looks as the quote card (QuoteCard), so
 /// a picture looks the same from the app and the site. Mirrors src/domain/share-card.ts.
 /// Each picture carries bookworms.live and never the reader's name. The one exception is the
 /// library card, a picture of the reader's own page: both its sides carry their name and their page's
-/// address unless they switch the name off.
+/// address unless they switch the name off. A reading match has both friends' first names only
+/// when the sharer switches them on.
 enum ShareCard {
     enum Moment: Equatable {
         case finished(bookId: UUID, title: String)
@@ -30,6 +31,8 @@ enum ShareCard {
         case reading(ReadingPicture)
         /// A square for every day of the year, in the color of the book being read.
         case yearColor(Int)
+        /// How well your ratings match a friend's. Names nobody unless `named`.
+        case readingMatch(friendId: UUID, named: Bool)
         /// The books up for your vote, with its address; once it's over, the count.
         case pickVote(code: String)
     }
@@ -42,7 +45,7 @@ enum ShareCard {
         init(_ moment: Moment) { self.moment = moment }
 
         /// The body sent to the website, without the shape and look (and, for a month, without
-        /// the picked numbers and the covers switch, and a library card's name switch, which
+        /// the picked numbers and the covers switch, and a library card's or reading match's name switch, which
         /// aren't text: see `shareCard`).
         var payload: [String: String] {
             switch moment {
@@ -57,6 +60,7 @@ enum ShareCard {
             case .checkoutCard: ["kind": "checkout_card", "tz": TimeZone.current.identifier]
             case .reading(let picture): ["kind": picture.rawValue, "tz": TimeZone.current.identifier]
             case .yearColor(let year): ["kind": "year_color", "year": String(year), "tz": TimeZone.current.identifier]
+            case .readingMatch(let friendId, _): ["kind": "reading_match", "friendId": friendId.uuidString.lowercased()]
             // The website draws your latest vote: the only one the app ever shows.
             case .pickVote: ["kind": "pick_vote"]
             }
@@ -77,6 +81,7 @@ enum ShareCard {
             case .checkoutCard: CheckoutCard.fileName
             case .reading(let picture): picture.fileName
             case .yearColor(let year): YearColor.fileName(year)
+            case .readingMatch: ReadingMatch.fileName
             case .pickVote: PickVote.Picture.fileName
             }
         }
@@ -92,7 +97,7 @@ enum ShareCard {
                 AppConfig.webURL.appending(path: "people/\(username)")
             case .pickVote(let code):
                 PickVote.link(code: code)
-            case .streak, .year, .month, .portrait, .libraryCard, .checkoutCard, .reading, .yearColor:
+            case .streak, .year, .month, .portrait, .libraryCard, .checkoutCard, .reading, .yearColor, .readingMatch:
                 AppConfig.webURL
             }
         }
@@ -111,6 +116,7 @@ enum ShareCard {
             case .checkoutCard: CheckoutCard.alt
             case .reading(let picture): picture.alt
             case .yearColor: YearColor.alt
+            case .readingMatch: ReadingMatch.alt
             case .pickVote: PickVote.Picture.alt
             }
         }
@@ -130,6 +136,7 @@ enum ShareCard {
             case .checkoutCard(_, let named): CheckoutCard.note(named: named)
             case .reading(let picture): picture.note
             case .yearColor: YearColor.note
+            case .readingMatch(_, let named): ReadingMatch.note(named: named)
             case .pickVote: PickVote.Picture.note
             }
         }

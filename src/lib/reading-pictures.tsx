@@ -22,6 +22,7 @@ import {
   type StackCardData,
   type TopShelfCardData,
 } from "@/domain/reading-pictures";
+import { READING_MATCH, matchBooksLine, matchNames, type ReadingMatchData } from "@/domain/reading-match";
 import { libraryCardAddress } from "@/domain/share-card";
 import { SPINE_TYPE, titleHash, type SpineStyle } from "@/domain/spines";
 import { toStars } from "@/domain/reviews";
@@ -31,8 +32,8 @@ import { CARD_LOOKS, CardBookplate, CardBrand, CoverTile, Star, cardFonts, clip,
 
 /**
  * Draws the bookmark, the stack and the top shelf (src/domain/reading-pictures.ts holds their
- * wording and arithmetic), the year in color (src/domain/year-color.ts) and the back of the
- * library card (src/domain/checkout-card.ts). Each is a thing with a wall behind it (or, for the
+ * wording and arithmetic), the year in color (src/domain/year-color.ts), the back of the
+ * library card (src/domain/checkout-card.ts) and a reading match (src/domain/reading-match.ts). Each is a thing with a wall behind it (or, for the
  * bookmark, with nothing behind it at all), so each lays itself out instead of using the panel
  * the other pictures share (src/lib/share-card.tsx). A picture, not a page: its colors are fixed here.
  */
@@ -43,9 +44,11 @@ export type ReadingPictureInput =
   | { kind: "top_shelf"; data: TopShelfCardData }
   | { kind: "year_color"; data: YearColorData }
   /** `named`: the reader's name and page address are drawn. */
-  | { kind: "checkout_card"; data: CheckoutCardData; named: boolean };
+  | { kind: "checkout_card"; data: CheckoutCardData; named: boolean }
+  /** `named`: both readers' first names are drawn. */
+  | { kind: "reading_match"; data: ReadingMatchData; named: boolean };
 
-const KINDS: readonly string[] = ["bookmark", "stack", "top_shelf", "year_color", "checkout_card"] satisfies ReadingPictureInput["kind"][];
+const KINDS: readonly string[] = ["bookmark", "stack", "top_shelf", "year_color", "checkout_card", "reading_match"] satisfies ReadingPictureInput["kind"][];
 export const isReadingPicture = (input: { kind: string }): input is ReadingPictureInput => KINDS.includes(input.kind);
 
 /** Stories lay their own controls over the top and bottom of a tall picture; nothing that matters goes there. */
@@ -622,6 +625,128 @@ function checkoutCard(data: CheckoutCardData, named: boolean, shape: QuoteCardSh
 }
 
 // ---------------------------------------------------------------------------
+// Reading match
+// ---------------------------------------------------------------------------
+
+const MATCH_LOOKS: Record<QuoteCardTheme, { mine: string; onMine: string; theirs: string; onTheirs: string; card: string; look: CardLook; myStars: string; theirStars: string }> = {
+  paper: { mine: "#f2b84b", onMine: "#33230a", theirs: "#2c6e8f", onTheirs: "#ffffff", card: "#fffaf0", look: { ...CARD_LOOKS.paper, ink: "#1d2a33", soft: "#53606a", well: "#ded5c4", edge: "rgba(29,42,51,0.12)" }, myStars: "#c98516", theirStars: "#2c6e8f" },
+  night: { mine: "#a86a1b", onMine: "#fff3dc", theirs: "#1d4a63", onTheirs: "#eaf4fa", card: "#16130f", look: { ...CARD_LOOKS.night, soft: "#cbbfae", well: "#3a332c" }, myStars: "#f0b768", theirStars: "#7cc0e0" },
+};
+
+/** One reader on each half, their match over the line between them, and what it rests on below. */
+function readingMatch(data: ReadingMatchData, named: boolean, shape: QuoteCardShape, theme: QuoteCardTheme, covers: (string | null)[], disputed: string | null): Drawing {
+  const { width, height } = QUOTE_CARD_SIZES[shape];
+  const tall = shape === "tall";
+  const c = MATCH_LOOKS[theme];
+  const names = matchNames(data, named);
+  const { loved, argument } = data;
+  const circle = tall ? { y: 356, size: 440 } : { y: 48, size: 432 };
+  // Beside the circle on a square, over it on a tall one.
+  const nameWidth = tall ? width / 2 - 40 : (width - circle.size) / 2 - 24;
+  // Both the size the longer one needs.
+  const nameSize = Math.min(tall ? 92 : 76, Math.floor((nameWidth - 24) / (Math.max(names.me.length, names.friend.length) * 0.56)));
+  const side = tall ? 72 : 48;
+  const panels = { y: tall ? 830 : 520, height: tall ? 766 : 440 };
+  const pad = tall ? 40 : 30;
+  // Side by side on a square, unless there is only one of them.
+  const wide = tall || !loved;
+  const lovedWidth = tall || !argument ? width - side * 2 : 500;
+  const shown = loved?.books ?? [];
+  // On a square beside an argument there is room for two and two, or up to three bigger ones.
+  const narrow = !tall && argument != null;
+  const perRow = narrow && shown.length === 4 ? 2 : 4;
+  const cover = tall ? 160 : !narrow ? 190 : [200, 184, 130, 100][shown.length - 1];
+  const rows = [shown.slice(0, perRow), shown.slice(perRow)].filter((row) => row.length);
+  const panel = { display: "flex", flexDirection: "column", backgroundColor: c.card, borderRadius: 34, padding: pad } as const;
+  const heading = { display: "flex", fontSize: tall ? 42 : 33, fontWeight: 600, lineHeight: 1.15, color: c.look.ink } as const;
+
+  const stars = (name: string, rating: number, mark: string) => (
+    <div style={{ display: "flex", flexDirection: wide ? "row" : "column", alignItems: wide ? "center" : "flex-start", marginTop: tall ? 18 : 14 }}>
+      <div style={{ display: "flex", ...(wide ? { width: 240 } : {}), fontSize: tall ? 36 : 28, fontWeight: 600, color: c.look.soft }}>{clip(name, 12)}</div>
+      <div style={{ display: "flex", marginTop: wide ? 0 : 4 }}>
+        {[0, 1, 2, 3, 4].map((n) => (
+          <Star key={n} size={tall ? 46 : 34} fill={Math.max(0, Math.min(1, toStars(rating) - n))} look={{ ...c.look, mark }} />
+        ))}
+      </div>
+    </div>
+  );
+
+  return {
+    width,
+    height,
+    background: `linear-gradient(90deg, ${c.mine} 50%, ${c.theirs} 50%)`,
+    body: (
+      <div style={{ display: "flex", width, height, position: "relative" }}>
+        {(["me", "friend"] as const).map((who) => (
+          <At
+            key={who}
+            x={who === "me" ? (tall ? 20 : 12) : width - nameWidth - (tall ? 20 : 12)}
+            y={tall ? STORY_TOP : circle.y}
+            width={nameWidth}
+            height={tall ? 100 : circle.size}
+            style={{ alignItems: "center", justifyContent: "center", fontSize: nameSize, fontWeight: 600, letterSpacing: "-0.01em", color: who === "me" ? c.onMine : c.onTheirs }}
+          >
+            {names[who]}
+          </At>
+        ))}
+        <At
+          x={(width - circle.size) / 2}
+          y={circle.y}
+          width={circle.size}
+          height={circle.size}
+          style={{ flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: circle.size / 2, backgroundColor: c.card, boxShadow: "0 18px 50px rgba(0,0,0,0.28)" }}
+        >
+          <div style={{ display: "flex", fontSize: Math.round(circle.size * (data.percent === 100 ? 0.31 : 0.36)), fontWeight: 600, lineHeight: 1, letterSpacing: "-0.03em", color: c.look.ink }}>{`${data.percent}%`}</div>
+          <div style={{ display: "flex", marginTop: 10, fontSize: tall ? 44 : 40, fontWeight: 600, color: c.look.ink }}>{READING_MATCH.match}</div>
+          <div style={{ display: "flex", marginTop: 4, fontSize: tall ? 32 : 29, color: c.look.soft }}>{matchBooksLine(data.books)}</div>
+        </At>
+        <At x={side} y={panels.y} width={width - side * 2} height={panels.height} style={{ flexDirection: tall ? "column" : "row", justifyContent: "center", alignItems: "stretch" }}>
+          {loved && (
+            <div style={{ ...panel, width: lovedWidth, ...(tall ? { height: 392 } : {}), ...(tall && argument ? { marginBottom: 30 } : {}), ...(!tall && argument ? { marginRight: 24 } : {}) }}>
+              <div style={heading}>{loved.title}</div>
+              <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center" }}>
+                {rows.map((row, r) => (
+                  <div key={r} style={{ display: "flex", justifyContent: "center", marginTop: r ? 16 : 20 }}>
+                    {row.map((book, i) => (
+                      <CoverTile key={i} look={c.look} src={covers[r * perRow + i] ?? null} title={book.title} width={cover} marginLeft={i ? (tall ? 44 : 22) : 0} shadow="0 10px 22px rgba(0,0,0,0.28)" />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {argument ? (
+            <div style={{ ...panel, ...(tall ? { height: 344 } : { flex: 1 }) }}>
+              <div style={heading}>{READING_MATCH.argument}</div>
+              <div style={{ display: "flex", flex: 1, marginTop: 20, alignItems: "center" }}>
+                <CoverTile look={c.look} src={disputed} title={argument.title} width={tall ? 130 : wide ? 170 : 150} />
+                <div style={{ display: "flex", flexDirection: "column", flex: 1, marginLeft: tall ? 36 : 26 }}>
+                  {wide && <div style={{ display: "flex", fontSize: 36, fontWeight: 600, lineHeight: 1.15, color: c.look.ink }}>{clip(argument.title, 44)}</div>}
+                  {stars(names.me, argument.mine, c.myStars)}
+                  {stars(names.friend, argument.theirs, c.theirStars)}
+                </div>
+              </div>
+            </div>
+          ) : (
+            !loved && (
+              <div style={{ ...panel, ...(tall ? { height: 260 } : { flex: 1 }), justifyContent: "center" }}>
+                <div style={heading}>{READING_MATCH.peace}</div>
+                <div style={{ display: "flex", marginTop: 14, fontSize: tall ? 36 : 32, color: c.look.soft }}>{READING_MATCH.peaceLine}</div>
+              </div>
+            )
+          )}
+        </At>
+        <At x={0} y={tall ? height - STORY_BOTTOM - 72 : height - 84} width={width} style={{ justifyContent: "center" }}>
+          <div style={{ display: "flex", borderRadius: 40, padding: "12px 30px", backgroundColor: c.card }}>
+            <CardBrand look={c.look} size={tall ? 34 : 28} />
+          </div>
+        </At>
+      </div>
+    ),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Fonts
 // ---------------------------------------------------------------------------
 
@@ -672,7 +797,11 @@ export async function renderReadingPicture(input: ReadingPictureInput, shape: Qu
   else if (input.kind === "stack") drawing = stack(input.data, shape, theme, plate);
   else if (input.kind === "year_color") drawing = yearColor(input.data, shape, theme, plate);
   else if (input.kind === "checkout_card") drawing = checkoutCard(input.data, input.named, shape, theme, plate);
-  else drawing = topShelf(input.data, shape, theme, await Promise.all(input.data.books.map((b) => loadCover(b.coverUrl))), plate);
+  else if (input.kind === "reading_match") {
+    const { loved, argument } = input.data;
+    const [disputed, ...covers] = await Promise.all([argument?.coverUrl ?? null, ...(loved?.books ?? []).map((b) => b.coverUrl)].map(loadCover));
+    drawing = readingMatch(input.data, input.named, shape, theme, covers, disputed);
+  } else drawing = topShelf(input.data, shape, theme, await Promise.all(input.data.books.map((b) => loadCover(b.coverUrl))), plate);
 
   const [fonts, spines, typed] = await Promise.all([cardFonts(), spineFonts(drawing.spineFonts ?? []), drawing.typed ? typedFonts() : []]);
   return new ImageResponse(

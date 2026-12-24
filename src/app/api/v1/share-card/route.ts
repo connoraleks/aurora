@@ -16,6 +16,7 @@ import {
   loadMonthCard,
   loadPickVoteCard,
   loadPortraitCard,
+  loadReadingMatchCard,
   loadStackCard,
   loadStreakCard,
   loadTopShelfCard,
@@ -50,6 +51,7 @@ const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("stack"), ...Look }),
   z.object({ kind: z.literal("top_shelf"), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("year_color"), year: z.number().int().min(1900).max(2200), tz: z.string().max(64).default("UTC"), ...Look }),
+  z.object({ kind: z.literal("reading_match"), friendId: z.uuid(), named: z.boolean().default(false), ...Look }),
   z.object({ kind: z.literal("pick_vote"), ...Look }),
 ]);
 
@@ -78,6 +80,9 @@ const Body = z.discriminatedUnion("kind", [
  *   { kind: "stack" }                 your latest finishes as a stack of spines, measured in inches
  *   { kind: "top_shelf", tz }         your best-rated books on a bookcase
  *   { kind: "year_color", year, tz }  a square for every day of a year, in the color of the book read
+ *   { kind: "reading_match", friendId, named }
+ *                                     how well your ratings match a friend's (friends only, from ratings you
+ *                                     can see); first names only when `named` is true
  *   { kind: "pick_vote" }             your latest "help me pick" vote: the books and its address, or the
  *                                     count once it's over
  * plus shape ("square" | "tall") and theme ("night" | "paper").
@@ -87,7 +92,7 @@ const Body = z.discriminatedUnion("kind", [
  * bookplate, when they made one, is stamped beside the address on their own moments. 422 with a
  * message when there's nothing to draw (a book not finished, no streak, an empty year or month, a
  * portrait before three books, a bookmark before today's reading is logged, a top shelf before
- * three ratings).
+ * three ratings, a match before three books both have rated).
  */
 export async function POST(request: Request) {
   const auth = await authenticateRequest(request);
@@ -100,8 +105,8 @@ export async function POST(request: Request) {
   let card: ShareCardInput | null = null;
   let fileName = "";
   // Your bookplate stamps your own moments. A club's pick or finish is the club's picture, so it carries
-  // the club's emblem instead, when the club has one.
-  const plate = input.kind === "club_pick" || input.kind === "club_finish" ? Promise.resolve(null) : loadCardBookplate(auth.supabase, auth.userId);
+  // the club's emblem instead, when the club has one. A reading match is two readers' picture: neither's plate.
+  const plate = input.kind === "club_pick" || input.kind === "club_finish" || input.kind === "reading_match" ? Promise.resolve(null) : loadCardBookplate(auth.supabase, auth.userId);
   try {
     if (input.kind === "finished") {
       if ((await loadPrivateBookIds(auth.supabase, auth.userId)).has(input.bookId)) {
@@ -154,6 +159,10 @@ export async function POST(request: Request) {
       const data = await loadYearColorCard(auth.supabase, auth.userId, input.year, input.tz);
       card = data && { kind: "year_color", data };
       fileName = shareCardFileName("year_color", input.year);
+    } else if (input.kind === "reading_match") {
+      const data = await loadReadingMatchCard(auth.supabase, auth.userId, input.friendId);
+      card = data && { kind: "reading_match", data, named: input.named };
+      fileName = shareCardFileName("reading_match");
     } else if (input.kind === "pick_vote") {
       const data = await loadPickVoteCard(auth.supabase);
       card = data && { kind: "pick_vote", data };

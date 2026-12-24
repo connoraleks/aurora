@@ -34,6 +34,7 @@ import { yearColorData, type ColorCopy, type YearColorData } from "@/domain/year
 import { dailyActivity, dayKey, streaks, type StatEvent } from "@/domain/stats";
 import { CHECKOUT_LINES, checkoutCardData, type CheckoutCardData } from "@/domain/checkout-card";
 import { CLUB_FINISH_MIN_RATINGS, type ClubFinishCardData } from "@/domain/club-finish";
+import { matchedBooks, readingMatchData, type RatedCopy, type ReadingMatchData } from "@/domain/reading-match";
 import { loadClubLook } from "@/lib/club-look";
 import { pickVoteCard, type PickVoteCardData } from "@/domain/pick-vote";
 import { loadMyPickVote } from "@/lib/pick-vote";
@@ -507,6 +508,60 @@ export async function loadCardBookplate(supabase: SupabaseClient, userId: string
   } catch {
     return null;
   }
+}
+
+/** Rows the database hands over at once. */
+const PAGE = 1000;
+
+/** Everything a reader has rated, as far as the one asking may see it (RLS). */
+async function loadRatedCopies(supabase: SupabaseClient, userId: string, hidden: ReadonlySet<string>): Promise<RatedCopy[]> {
+  type Row = { book_id: string; rating: number; cover_url: string | null; book: Pick<BookRef, "title" | "authors" | "cover_url" | "comic_kind"> & { open_library_id: string | null } };
+  const rows: Row[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("user_books")
+      .select("book_id, rating, cover_url, book:books!inner(title, authors, cover_url, comic_kind, open_library_id)")
+      .eq("user_id", userId)
+      .not("rating", "is", null)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as unknown as Row[]));
+    if (!data || data.length < PAGE) break;
+  }
+  return rows.map((r) => ({
+    bookId: r.book_id,
+    openLibraryId: r.book.open_library_id,
+    title: r.book.title,
+    authors: r.book.authors ?? [],
+    coverUrl: r.cover_url ?? r.book.cover_url,
+    rating: r.rating,
+    isIssue: r.book.comic_kind === "issue",
+    hidden: hidden.has(r.book_id),
+  }));
+}
+
+/**
+ * How well the reader's ratings match a friend's. Null for anyone who isn't their friend, and
+ * until there are enough books both have rated. RLS decides which of the friend's ratings
+ * there are: none when they keep their reading to themselves, never a private book's.
+ */
+export async function loadReadingMatchCard(supabase: SupabaseClient, userId: string, friendId: string): Promise<ReadingMatchData | null> {
+  const friendship = await supabase
+    .from("friendships")
+    .select("id")
+    .eq("status", "accepted")
+    .or(`and(requester_id.eq.${userId},addressee_id.eq.${friendId}),and(requester_id.eq.${friendId},addressee_id.eq.${userId})`)
+    .maybeSingle();
+  if (friendship.error) throw friendship.error;
+  if (!friendship.data) return null;
+  const [hidden, people] = await Promise.all([loadPrivateBookIds(supabase, userId), supabase.from("profiles").select("id, display_name").in("id", [userId, friendId])]);
+  if (people.error) throw people.error;
+  const name = (id: string) => (people.data as { id: string; display_name: string }[]).find((p) => p.id === id)?.display_name;
+  const [me, friend] = [name(userId), name(friendId)];
+  if (!me || !friend) return null;
+  const [mine, theirs] = await Promise.all([loadRatedCopies(supabase, userId, hidden), loadRatedCopies(supabase, friendId, new Set())]);
+  return readingMatchData({ me, friend }, matchedBooks(mine, theirs));
 }
 
 /** The reader's latest vote on what to read next, when it still has books to choose from. */

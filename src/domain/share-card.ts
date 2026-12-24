@@ -12,14 +12,15 @@
  * Each picture carries bookworms.live and the book or club it is about, never the reader's
  * name: whoever posts it is already the one sharing. The one exception is the library card,
  * which is a picture of the reader's own page: it carries their name and the address of
- * their page unless they switch the name off.
+ * their page unless they switch the name off. A reading match (src/domain/reading-match.ts)
+ * is two friends' picture: it has their first names only when the sharer switches them on.
  */
 
 import type { ClubLook } from "./club-look";
 import { hasPortrait, portraitFacts, portraitHeadline, type ReaderPortrait } from "./reader-portrait";
 import { addDays, daysBetween, formatCount, formatHours, type DayActivity, type Streaks } from "./stats";
 
-export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "club_finish", "year", "month", "portrait", "library_card", "checkout_card", "bookmark", "stack", "top_shelf", "year_color", "pick_vote"] as const;
+export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "club_finish", "year", "month", "portrait", "library_card", "checkout_card", "bookmark", "stack", "top_shelf", "year_color", "reading_match", "pick_vote"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
 
 /** Days of the streak picture's strip: four weeks. */
@@ -406,6 +407,8 @@ export function shareCardFileName(kind: ShareCardKind, name: string | number = "
       return "top-shelf.png";
     case "year_color":
       return `${name || "year"}-in-color.png`;
+    case "reading_match":
+      return "reading-match.png";
     case "pick_vote":
       return "help-me-pick.png";
   }
@@ -429,5 +432,6 @@ export const SHARE_CARD_EMPTY: Record<ShareCardKind, string> = {
   stack: "Finish a book to start your stack.",
   top_shelf: "Rate three finished books to fill your top shelf.",
   year_color: "Nothing was logged or finished that year.",
+  reading_match: "You need three books you've both rated. Rate a few your friend has read.",
   pick_vote: "Start a vote first, then share it as a picture.",
 };

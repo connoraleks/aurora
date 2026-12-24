@@ -9,7 +9,7 @@ extension AuroraAPI {
         // The website wants the year as a number and the name switch as true or false.
         switch request.moment {
         case .year(let year), .yearColor(let year): body["year"] = year
-        case .libraryCard(_, let named), .checkoutCard(_, let named): body["named"] = named
+        case .libraryCard(_, let named), .checkoutCard(_, let named), .readingMatch(_, let named): body["named"] = named
         default: break
         }
         if case .month(_, _, let show, let covers) = request.moment {

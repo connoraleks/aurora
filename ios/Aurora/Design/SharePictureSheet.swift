@@ -250,8 +250,8 @@ struct ShareCardSheet: View {
     }
 }
 
-/// Your library card: one picture of your page to share. It is the one share picture that
-/// names its reader, so the switch to leave the name off sits right on it. Its back is a
+/// Your library card: one picture of your page to share. It names its
+/// reader, so the switch to leave the name off sits right on it. Its back is a
 /// checkout card with your latest finishes stamped in.
 struct LibraryCardSheet: View {
     let api: AuroraAPI
@@ -290,5 +290,28 @@ struct LibraryCardSheet: View {
             try await api.shareCard(request, shape: shape, look: look)
         }
         .task { publicPage = try? await api.publicPageChoice() }
+    }
+}
+
+/// How well your ratings match a friend's, as a picture. It names nobody unless you switch
+/// both your first names on.
+struct ReadingMatchSheet: View {
+    let api: AuroraAPI
+    let friendId: UUID
+    @State private var named = false
+
+    var body: some View {
+        let request = ShareCard.Request(.readingMatch(friendId: friendId, named: named))
+        SharePictureSheet(
+            title: ReadingMatch.label,
+            footnote: request.footnote,
+            fileName: request.fileName,
+            accessibilityLabel: request.accessibilityLabel,
+            link: request.link,
+            options: AnyView(Toggle(ReadingMatch.names, isOn: $named).tint(Theme.accent).frame(minHeight: 44)),
+            optionsKey: named ? "named" : "nameless"
+        ) { shape, look in
+            try await api.shareCard(request, shape: shape, look: look)
+        }
     }
 }

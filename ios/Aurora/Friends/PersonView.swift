@@ -47,6 +47,8 @@ struct PersonView: View {
     /// Trophy case; empty when their privacy settings hide their reading.
     @State private var achievements: [AchievementBoardEntry] = []
     @State private var challenging = false
+    /// How well your ratings match theirs, as a picture (a friend's page).
+    @State private var showsMatch = false
     /// "How others see your bookcase" (your own profile).
     @State private var arranging = false
     /// Status line, theme, theme book and Top 8 (profile_space()).
@@ -187,6 +189,9 @@ struct PersonView: View {
         }
         .sheet(isPresented: $challenging) {
             if let page { ChallengeSheet(api: api, friends: [page.person.summary], preselected: page.person.id) }
+        }
+        .sheet(isPresented: $showsMatch) {
+            if let page { ReadingMatchSheet(api: api, friendId: page.person.id) }
         }
         .sheet(isPresented: $showsOptions) {
             let offersKinds = page.map { Bookcase.offersKindFilter($0.shelf, kind: kind) } ?? false
@@ -684,6 +689,10 @@ struct PersonView: View {
             if f.status == "accepted" {
                 Button("Challenge to a duel") { challenging = true }
                     .buttonStyle(.pill)
+                if page.canSeeShelf {
+                    Button(ReadingMatch.label) { showsMatch = true }
+                        .buttonStyle(.pillSecondary)
+                }
             }
             // Unfriend is in the ••• menu, as on the website, and asks first.
             if f.status != "accepted" {

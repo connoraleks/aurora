@@ -47,6 +47,16 @@ export interface SharePictureRequest {
 export const pictureChoice = (on: boolean) =>
   cn("h-8 rounded-full border px-3 text-sm font-medium", on ? "border-transparent bg-primary text-primary-ink" : "border-line text-ink-muted hover:text-ink");
 
+/** Whether the picture says who it is about. */
+export function NameSwitch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
+      <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} className="size-5 shrink-0 accent-accent" />
+      <span className="min-w-0">{label}</span>
+    </label>
+  );
+}
+
 /** `options`: choices of the picture's own (a switch for what it shows), under the shape and look. */
 export function SharePicturePanel({ request, note, options, onDone }: { request: SharePictureRequest; note?: ReactNode; options?: ReactNode; onDone: () => void }) {
   const [shape, setShape] = useState<QuoteCardShape>("square");

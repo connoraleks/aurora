@@ -87,6 +87,15 @@ final class ShareCardTests: XCTestCase {
         XCTAssertTrue(nameless.footnote.contains("doesn't name you"))
     }
 
+    func testAReadingMatch() {
+        let nameless = ShareCard.Request(.readingMatch(friendId: bookId, named: false))
+        XCTAssertEqual(nameless.payload, ["kind": "reading_match", "friendId": "6f9619ff-8b86-d011-b42d-00c04fc964ff"])
+        XCTAssertEqual(nameless.fileName, "reading-match.png")
+        XCTAssertEqual(nameless.link, AppConfig.webURL)
+        XCTAssertTrue(nameless.footnote.contains("unless you show your names"))
+        XCTAssertTrue(ShareCard.Request(.readingMatch(friendId: bookId, named: true)).footnote.contains("both your first names"))
+    }
+
     func testAClubFinish() {
         let asked = ShareCard.Request(.clubFinish(clubBookId: bookId, bookId: bookId, clubName: "The Night Owls!"))
         XCTAssertEqual(asked.payload, ["kind": "club_finish", "clubBookId": "6f9619ff-8b86-d011-b42d-00c04fc964ff"])
