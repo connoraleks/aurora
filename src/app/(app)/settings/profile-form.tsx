@@ -232,7 +232,7 @@ export function ProfileForm({ profile, userId }: { profile: Profile; userId: str
                   required
                   autoCapitalize="none"
                   spellCheck={false}
-                  className="border-0 shadow-none"
+                  className="border-0 bg-transparent shadow-none"
                 />
               </div>
             )}

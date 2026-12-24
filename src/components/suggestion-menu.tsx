@@ -148,7 +148,7 @@ export function NewDot({ itemKey }: { itemKey: string }) {
   }, [itemKey]);
   if (!isNew) return null;
   return (
-    <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-bg uppercase shadow">
+    <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-accent-ink uppercase shadow">
       New
     </span>
   );

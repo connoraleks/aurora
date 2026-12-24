@@ -42,9 +42,8 @@ export function HeaderSearch() {
   if (onSearch) return null;
   return (
     <>
-      <form action="/search" role="search" className="relative hidden items-center lg:flex">
-        {/* Above the box: its glass blur would otherwise paint over the icon. */}
-        <SearchIcon className="pointer-events-none absolute left-3 z-10 size-4 text-ink-faint" />
+      <form action="/search" role="search" className="glass relative hidden h-9 w-52 items-center rounded-full border border-field-edge lg:flex">
+        <SearchIcon className="pointer-events-none absolute left-3 size-4 text-ink-faint" />
         <input
           ref={input}
           type="search"
@@ -53,7 +52,7 @@ export function HeaderSearch() {
           aria-label="Search books, authors, comics, people and clubs"
           autoComplete="off"
           enterKeyHint="search"
-          className="glass h-9 w-52 rounded-full border border-field-edge pr-3 pl-9 text-sm text-ink placeholder:text-ink-faint"
+          className="h-full w-full rounded-full bg-transparent pr-3 pl-9 text-sm text-ink placeholder:text-ink-faint"
         />
       </form>
       <Link

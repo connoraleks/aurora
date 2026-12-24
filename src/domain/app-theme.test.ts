@@ -18,14 +18,17 @@ import {
   hardestSurface,
   isCustomized,
   mix,
-  pageStops,
+  pageColors,
+  pagePlain,
   presetFor,
   resolveAccent,
   shelfBackColor,
   shelfColorBack,
+  softOn,
+  textMode,
+  textTones,
   themeName,
   washColors,
-  washPlain,
 } from "./app-theme";
 import { CARD_STYLES, DEFAULT_THEME, type PageTheme } from "./profile-space";
 import { SHELF_BACK_WOOD } from "./shelf-look";
@@ -38,11 +41,12 @@ const swiftTests = read("../../ios/AuroraTests/AppThemeTests.swift");
 function swiftCases() {
   const block = swiftTests.split("// app-theme cases: start")[1].split("// app-theme cases: end")[0];
   const str = (v: string) => (v === "nil" ? null : JSON.parse(v));
-  return [...block.matchAll(/Case\(backdrop: (".*?"), accent: (".*?"), accentColor: (nil|".*?"), backdropColor: (nil|".*?")(?:, cards: (".*?"), cardColor: (nil|".*?"))?, night: (nil|".*?"), paper: (nil|".*?")\)/g)].map(
+  return [...block.matchAll(/Case\(backdrop: (".*?"), accent: (".*?"), accentColor: (nil|".*?"), backdropColor: (nil|".*?")(?:, cards: (".*?"), cardColor: (nil|".*?"))?, night: (nil|".*?"), paper: (nil|".*?")(?:, page: (".*?"))?\)/g)].map(
     (m) => ({
       theme: { backdrop: str(m[1]), accent: str(m[2]), font: "serif", accentColor: str(m[3]), backdropColor: str(m[4]), cards: m[5] ? str(m[5]) : "match", cardColor: m[6] ? str(m[6]) : null } as PageTheme,
       night: str(m[7]) as string | null,
       paper: str(m[8]) as string | null,
+      page: (m[9] ? str(m[9]) : null) as string | null,
     }),
   );
 }
@@ -53,9 +57,25 @@ describe("app theme", () => {
     expect(cases.length).toBeGreaterThan(10);
     for (const c of cases) {
       const r = resolveAccent(c.theme);
-      expect({ night: r?.night ?? null, paper: r?.paper ?? null }, `${c.theme.backdrop}/${c.theme.accent}/${c.theme.accentColor}`).toEqual({
+      expect({ night: r?.night ?? null, paper: r?.paper ?? null, page: r?.page ?? null }, `${c.theme.backdrop}/${c.theme.accent}/${c.theme.accentColor}`).toEqual({
         night: c.night,
         paper: c.paper,
+        page: c.page,
+      });
+    }
+  });
+
+  it("draws text over a color you picked in the same tones as the iPhone app", () => {
+    const block = swiftTests.split("// text tones: start")[1].split("// text tones: end")[0];
+    const cases = [...block.matchAll(/ToneCase\(color: "(.*?)", cards: "(.*?)",\s+night: "(.*?)",\s+paper: "(.*?)",\s+page: "(.*?)"\)/g)];
+    expect(cases.length).toBeGreaterThan(4);
+    const percent = (share: number) => Math.round(share * 100);
+    for (const [, color, cards, ...expected] of cases) {
+      const theme: PageTheme = { ...DEFAULT_THEME, backdrop: "custom", backdropColor: color, accent: "custom", accentColor: "#e8b86b", cards: cards as PageTheme["cards"] };
+      (["night", "paper", "page"] as const).forEach((place, i) => {
+        const t = textTones(theme, place)!;
+        const first = place === "page" ? textMode(color) : cardFill(theme, place);
+        expect([first, t.ink, ...[t.muted, t.faint, t.edge, t.sunken, t.soft].map(percent), t.success, t.warning, t.danger, t.focus, t.ring].join(" "), `${color} ${place}`).toBe(expected[i]);
       });
     }
   });
@@ -71,15 +91,61 @@ describe("app theme", () => {
             const theme: PageTheme = { ...DEFAULT_THEME, accent, backdrop, accentColor: color, backdropColor: color, cards, cardColor: color };
             const r = resolveAccent(theme);
             if (!r) continue;
-            const stops = pageStops(theme);
+            if (backdrop === "custom") continue; // checked below, on the page and on its cards
             for (const mode of ["night", "paper"] as const)
-              for (const s of accentSurfaces(mode, stops, cardFill(theme, mode)))
+              for (const s of accentSurfaces(theme, mode))
                 expect(contrast(r[mode], s), `${accent}/${backdrop}/${color}/${cards} cards, ${mode} on ${s}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
           }
         }
   });
 
-  // Any backdrop color fills the page (2026-12-24): these read the tokens a washed page draws with.
+  /** Colors that are hard to read on, and Connor's own. The grays sit where white and black text read equally badly. */
+  const HARD = ["#005871", "#4f787c", "#ffeb3b", "#1a1a1a", "#ffffff", "#000000", "#ff00ff", "#00ff88", "#0000ff", "#ff0000", "#f5e6c8", "#757575", "#767676", "#7a7a7a", "#808080", "#d9604f"];
+
+  it("shows a color you picked exactly as picked, in Night and in Paper", () => {
+    for (const color of HARD) {
+      const theme: PageTheme = { ...DEFAULT_THEME, backdrop: "custom", backdropColor: color };
+      for (const mode of ["night", "paper"] as const) {
+        expect(new Set(pageColors(theme, mode))).toEqual(new Set([color]));
+        expect(pagePlain(theme, mode).bg).toBe(color);
+      }
+      // Night's cards are dark and Paper's are light, whatever the color.
+      expect(contrast(cardFill(theme, "night")!, "#ffffff"), color).toBeGreaterThan(7);
+      expect(contrast(cardFill(theme, "paper")!, "#000000"), color).toBeGreaterThan(12);
+    }
+    // The color alone decides the page's text.
+    expect(textMode("#005871")).toBe("night");
+    expect(textMode("#f5e6c8")).toBe("paper");
+  });
+
+  it("keeps text readable on a color you picked, and on its cards", () => {
+    for (const color of HARD)
+      for (const cards of CARD_STYLES)
+        for (const place of ["night", "paper", "page"] as const) {
+          const mode = place === "page" ? textMode(color) : place;
+          const theme: PageTheme = { ...DEFAULT_THEME, backdrop: "custom", backdropColor: color, cards, cardColor: cards === "custom" ? "#6b4a7a" : null, accent: "custom", accentColor: "#c1fffe" };
+          const t = textTones(theme, place)!;
+          const sunk = (s: string) => mix(s, mode === "night" ? "#000000" : "#211d18", t.sunken);
+          const plain = place === "page" ? color : cardFill(theme, place)!;
+          for (const s of [plain, sunk(plain)]) {
+            const at = `${color}, ${cards} cards, ${place} on ${s}`;
+            for (const a of [1, t.muted, t.faint]) expect(contrast(mix(s, t.ink, a), s), `ink ${a}, ${at}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+            expect(contrast(mix(s, t.ink, t.edge), s), `edge, ${at}`).toBeGreaterThanOrEqual(3);
+            for (const c of [t.focus, t.ring]) expect(contrast(c, s), at).toBeGreaterThanOrEqual(3);
+            for (const c of [t.success, t.warning, t.danger, resolveAccent(theme)![place]!]) {
+              expect(contrast(c, s), `${c}, ${at}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+              if (s === plain) expect(contrast(c, softOn(s, c, mode, t.soft)), `${c} on its badge, ${at}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+            }
+          }
+        }
+    // The accent keeps its color on cards, even when the page needs it nearly white.
+    const muted: PageTheme = { ...DEFAULT_THEME, backdrop: "custom", backdropColor: "#4f787c", accent: "custom", accentColor: "#e8b86b" };
+    expect(resolveAccent(muted)).toMatchObject({ night: "#e8b86b", page: "#fcf5eb" });
+    // Ready-made themes keep their wash.
+    expect(textTones({ ...DEFAULT_THEME, backdrop: "rain" }, "night")).toBeNull();
+  });
+
+  // The ready-made themes, and the cards over a color you picked (globals.css): these read the tokens a washed page draws with.
   it("keeps every washed text color readable on every backdrop", () => {
     const css = read("../app/globals.css");
     const start = css.indexOf("--washed-surface-sunken");
@@ -91,26 +157,31 @@ describe("app theme", () => {
       const rgb = v.match(/^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/);
       return rgb ? { color: `#${[1, 2, 3].map((i) => Number(rgb[i]).toString(16).padStart(2, "0")).join("")}`, alpha: Number(rgb[4]) } : { color: v, alpha: 1 };
     };
-    const colors = ["#4f787c", "#ffeb3b", "#1a1a1a", "#ffffff", "#000000", "#ff00ff", "#00ff88", "#0000ff", "#ff0000", "#f5e6c8"];
-    const themes = [...Object.keys(BACKDROP_STOPS).map((b) => ({ backdrop: b, backdropColor: null })), ...colors.map((c) => ({ backdrop: "custom", backdropColor: c }))];
-    for (const theme of themes as Pick<PageTheme, "backdrop" | "backdropColor">[])
-      for (const [mode, body] of [["night", night], ["paper", paper]] as const) {
-        const stops = pageStops(theme)!;
-        for (const page of [...washColors(stops, mode), washPlain(stops, mode).raised]) {
-          const surfaces = page === washPlain(stops, mode).raised ? [page] : [page, hardestSurface(page, mode)];
-          for (const surface of surfaces) {
-            const at = `${theme.backdrop} ${theme.backdropColor} ${mode} on ${surface}`;
-            const on = (name: string) => { const t = token(body, name); return contrast(mix(surface, t.color, t.alpha), surface); };
-            for (const name of ["ink-muted", "ink-faint", "success", "warning", "danger"]) expect(on(name), `${name}, ${at}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
-            for (const name of ["field-edge", "focus", "ring-streak"]) expect(on(name), `${name}, ${at}`).toBeGreaterThanOrEqual(3);
-          }
-        }
+    const reads = (body: string, surfaces: string[], at: string) => {
+      for (const surface of surfaces) {
+        const on = (name: string) => { const t = token(body, name); return contrast(mix(surface, t.color, t.alpha), surface); };
+        for (const name of ["ink-muted", "ink-faint", "success", "warning", "danger"]) expect(on(name), `${name}, ${at} on ${surface}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+        for (const name of ["field-edge", "focus", "ring-streak"]) expect(on(name), `${name}, ${at} on ${surface}`).toBeGreaterThanOrEqual(3);
       }
+    };
+    for (const [mode, body] of [["night", night], ["paper", paper]] as const) {
+      for (const backdrop of Object.keys(BACKDROP_STOPS) as PageTheme["backdrop"][]) {
+        const theme: PageTheme = { ...DEFAULT_THEME, backdrop };
+        reads(body, [...pageColors(theme, mode)!.flatMap((page) => [page, hardestSurface(page, mode)]), pagePlain(theme, mode).raised], `${backdrop} ${mode}`);
+      }
+      const sunken = token(body, "surface-sunken");
+      for (const backdropColor of HARD) {
+        const card = cardFill({ ...DEFAULT_THEME, backdrop: "custom", backdropColor }, mode)!;
+        reads(body, [card, mix(card, sunken.color, sunken.alpha)], `cards over ${backdropColor} ${mode}`);
+      }
+    }
   });
 
   it("gives cards a look of their own, whatever the backdrop is", () => {
     const teal: PageTheme = { ...DEFAULT_THEME, backdrop: "custom", backdropColor: "#4f787c", accent: "custom", accentColor: "#e8b86b" };
-    expect(cardFill(teal, "night")).toBeNull();
+    // See-through over your own color: Night's or Paper's card, tinted with it.
+    expect([cardFill(teal, "night"), cardFill(teal, "paper")]).toEqual(["#324749", "#eaedea"]);
+    expect(cardFill({ ...teal, backdrop: "rain" }, "night")).toBeNull();
     expect(cardFill({ ...teal, cards: "plain" }, "night")).toBe("#1b1816");
     // The same color as the page would be with it as a backdrop, so the washed text tones read on it.
     for (const mode of ["night", "paper"] as const) {
@@ -128,9 +199,8 @@ describe("app theme", () => {
     const backs = [...block.matchAll(/ShelfBack\(blurNight: "(.*?)", blurPaper: "(.*?)", colorNight: "(.*?)", colorPaper: "(.*?)"\)/g)].map((m) => m.slice(1, 5));
     expect(backs.length).toBe(cases.length);
     cases.forEach(({ theme }, i) => {
-      const stops = pageStops(theme);
       expect(
-        [shelfBackColor(stops, "night"), shelfBackColor(stops, "paper"), shelfColorBack(theme, "night"), shelfColorBack(theme, "paper")],
+        [shelfBackColor(theme, "night"), shelfBackColor(theme, "paper"), shelfColorBack(theme, "night"), shelfColorBack(theme, "paper")],
         `${theme.backdrop}/${theme.cards}/${theme.cardColor}`,
       ).toEqual(backs[i]);
     });
@@ -158,12 +228,12 @@ describe("app theme", () => {
           for (const cardColor of colors.slice(0, 5)) {
             const theme: PageTheme = { ...DEFAULT_THEME, backdrop, backdropColor, accent: "custom", accentColor: cardColor, cards, cardColor };
             for (const mode of ["night", "paper"] as const) {
-              seen.add(shelfBackColor(pageStops(theme), mode));
+              seen.add(shelfBackColor(theme, mode));
               seen.add(shelfColorBack(theme, mode));
             }
           }
     for (const wood of Object.values(SHELF_BACK_WOOD)) if (wood) seen.add(wood.from).add(wood.to);
-    expect(seen.size).toBeGreaterThan(40);
+    expect(seen.size).toBeGreaterThan(30);
     for (const back of seen) {
       expect(contrast(SHELF_BACK_INK, back), back).toBeGreaterThanOrEqual(5.9);
       expect(faint(back), `faint text on ${back}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
@@ -174,15 +244,16 @@ describe("app theme", () => {
     const teal: PageTheme = { ...DEFAULT_THEME, backdrop: "custom", backdropColor: "#4f787c", accent: "custom", accentColor: "#e8b86b" };
     for (const mode of ["night", "paper"] as const) {
       // See-through cards show the page, so the back is the page's.
-      expect(shelfColorBack(teal, mode)).toBe(shelfBackColor(pageStops(teal), mode));
+      expect(shelfColorBack(teal, mode)).toBe(shelfBackColor(teal, mode));
       // The app's own look has one tone.
       expect(shelfColorBack(DEFAULT_THEME, mode)).toBe(OWN_SHELF_BACK[mode]);
     }
-    // Night cards the color of the page would hide the back, so it's the page's own shade for
-    // backs; in Paper the deeper shade of the same color already stands apart.
-    const same: PageTheme = { ...teal, cards: "custom", cardColor: "#4f787c" };
-    expect(shelfColorBack(same, "night")).toBe(shelfBackColor(pageStops(same), "night"));
-    expect(contrast(shelfColorBack(same, "paper"), washColors(pageStops(same)!, "paper")[1])).toBeGreaterThan(3);
+    // Cards the color of the page would hide the back, so it's the page's own shade for backs.
+    const same: PageTheme = { ...teal, backdropColor: "#1b1816", cards: "plain" };
+    expect(cardFill(same, "night")).toBe("#1b1816");
+    expect(shelfColorBack(same, "night")).toBe(shelfBackColor(same, "night"));
+    // A color you picked is the page in both modes, so its Blur is too.
+    expect(shelfBackColor(teal, "paper")).toBe(shelfBackColor(teal, "night"));
     // Night cards are dark enough as they are; pale Paper cards lend a deeper shade of their color.
     const plum: PageTheme = { ...teal, cards: "custom", cardColor: "#6b4a7a" };
     expect(shelfColorBack(plum, "night")).toBe(cardFill(plum, "night"));
@@ -193,15 +264,9 @@ describe("app theme", () => {
     expect(shelfColorBack({ ...teal, cards: "plain" }, "paper")).toBe("#4f4e4d");
   });
 
-  it("fills the page with your color instead of nearly black", () => {
-    // Connor's teal: the shelf widget draws it as is; the page used to end up near #1c2526.
-    const [top] = washColors(pageStops({ backdrop: "custom", backdropColor: "#4f787c" })!, "night");
-    expect(contrast(top, "#0e0c0b")).toBeGreaterThan(1.8);
-  });
-
   it("uses a color exactly as picked when it already reads well", () => {
     const r = resolveAccent({ ...DEFAULT_THEME, accent: "custom", accentColor: "#ffeb3b" });
-    expect(r).toEqual({ night: "#ffeb3b", paper: "#827500", picked: "#ffeb3b" });
+    expect(r).toEqual({ night: "#ffeb3b", paper: "#827500", page: null, picked: "#ffeb3b" });
   });
 
   it("leaves the app alone for its own look", () => {

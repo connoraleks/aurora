@@ -20,7 +20,7 @@ export function WelcomeForm({ username, displayName, next }: { username: string;
         {(props) => (
           <div className="flex items-center rounded-xl border border-field-edge bg-surface-sunken focus-within:border-focus">
             <span className="pl-3 text-ink-faint">@</span>
-            <Input {...props} name="username" defaultValue={username} maxLength={24} required autoCapitalize="none" spellCheck={false} className="border-0 shadow-none" />
+            <Input {...props} name="username" defaultValue={username} maxLength={24} required autoCapitalize="none" spellCheck={false} className="border-0 bg-transparent shadow-none" />
           </div>
         )}
       </Field>

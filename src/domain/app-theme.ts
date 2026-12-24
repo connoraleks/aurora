@@ -10,8 +10,13 @@
  * (lighter on Night, darker on Paper) until it reads at 4.5:1 on every surface it can sit
  * on, including the backdrop's color. Colors that already pass are used exactly as picked.
  *
- * Mirrored on iPhone in ios/Aurora/Domain/AppTheme.swift; both are checked against
- * ios/AuroraTests/Fixtures/app-theme-cases.json so the two always pick the same colors.
+ * A backdrop color you pick yourself is drawn exactly as picked, in Night and in Paper alike
+ * (Connor, 2026-12-24): the color alone decides whether the page's text is light or dark
+ * (textMode), and Night or Paper changes the cards, and what sits like a card (the tab bar,
+ * menus). The ready-made themes keep today's wash: no one text color reads on all of their colors.
+ *
+ * Mirrored on iPhone in ios/Aurora/Domain/AppTheme.swift; both are checked against the cases in
+ * ios/AuroraTests/AppThemeTests.swift so the two always pick the same colors.
  */
 import { normalizeHex, type Backdrop, type PageTheme } from "./profile-space";
 import { LABELS, type ThemeSetting } from "./settings";
@@ -161,13 +166,9 @@ export function washStops(theme: Pick<PageTheme, "backdrop" | "backdropColor">):
   return BACKDROP_STOPS[theme.backdrop] ?? null;
 }
 
-/**
- * The colors the page itself is drawn from: a custom backdrop skips the lighter tint, which
- * turns gray once it's dark enough to read on.
- */
-export function pageStops(theme: Pick<PageTheme, "backdrop" | "backdropColor">): string[] | null {
-  if (theme.backdrop !== "custom") return washStops(theme);
-  return theme.backdropColor ? [theme.backdropColor, mix(theme.backdropColor, "#000000", 0.12), mix(theme.backdropColor, "#000000", 0.35)] : null;
+/** The backdrop color you picked yourself, which the page shows as it is; null for every other backdrop. */
+export function trueColor(theme: Pick<PageTheme, "backdrop" | "backdropColor">): string | null {
+  return theme.backdrop === "custom" ? theme.backdropColor : null;
 }
 
 /** The custom backdrop as CSS, the same shape as the presets' (.page-backdrop-* in globals.css). */
@@ -198,9 +199,12 @@ export function washColors(stops: string[], mode: Mode): string[] {
   return stops.map((stop) => mix(BG[mode], stop, washStrength(stop, mode)));
 }
 
-/** The page's gradient under a theme, corner to corner, as CSS. */
-export function washCss(stops: string[], mode: Mode): string {
-  return `linear-gradient(140deg, ${washColors(stops, mode).join(", ")})`;
+/** What the page is filled with under a theme, corner to corner: your own color, or the ready-made theme's. Null for the app's own glow. */
+export function pageColors(theme: Pick<PageTheme, "backdrop" | "backdropColor">, mode: Mode): string[] | null {
+  const own = trueColor(theme);
+  if (own) return [own, own];
+  const stops = washStops(theme);
+  return stops && washColors(stops, mode);
 }
 
 /** The app's own page and raised panels, for a page with colored cards and no color of its own. */
@@ -210,8 +214,12 @@ export const OWN_PLAIN: Record<Mode, { bg: string; raised: string }> = {
 };
 
 /** A washed page's plain background and raised panels (menus), where the gradient doesn't reach. */
-export function washPlain(stops: string[], mode: Mode): { bg: string; raised: string } {
-  const bg = washColors(stops, mode)[1];
+export function pagePlain(theme: ThemeColors, mode: Mode): { bg: string; raised: string } {
+  const own = trueColor(theme);
+  // Menus sit like cards, so over your own color they are your cards' color.
+  if (own) return { bg: own, raised: cardFill(theme, mode) ?? RAISED[mode] };
+  const bg = pageColors(theme, mode)?.[1];
+  if (!bg) return OWN_PLAIN[mode];
   return { bg, raised: mode === "night" ? hardestSurface(bg, mode) : RAISED.paper };
 }
 
@@ -233,17 +241,20 @@ export const SAME_AT_A_GLANCE = 28;
  * Paper's is a little softer. On a Night page nearly that dark already it's a lighter shade
  * instead, so the back still shows.
  */
-export function shelfBackColor(stops: string[] | null, mode: Mode): string {
+export function shelfBackColor(theme: ThemeColors, mode: Mode): string {
   // Blur, on any page; Color too while cards are see-through (shelfColorBack).
-  if (!stops) return OWN_SHELF_BACK[mode];
+  const color = trueColor(theme) ?? washStops(theme)?.[0];
+  if (!color) return OWN_SHELF_BACK[mode];
+  const page = pageColors(theme, mode)![1];
+  // A color you picked fills the page as it is, so its own lightness counts, not Night or Paper.
+  const side = trueColor(theme) ? textMode(color) : mode;
   let back = "#000000";
   for (let step = 50; step <= 100; step++) {
-    back = mix(stops[0], "#000000", step / 100);
-    if (mode === "paper") back = mix(back, "#ffffff", 0.15);
+    back = mix(color, "#000000", step / 100);
+    if (side === "paper") back = mix(back, "#ffffff", 0.15);
     if (contrast(SHELF_BACK_INK, back) >= 7) break;
   }
-  const page = washColors(stops, mode)[1];
-  if (mode !== "night" || contrast(back, page) >= 1.25) return back;
+  if (side !== "night" || contrast(back, page) >= 1.25) return back;
   // As much lighter than the page as the faintest text on a back still reads at.
   let lift = 14;
   do back = mix(page, "#ffffff", lift / 100);
@@ -259,13 +270,12 @@ export function shelfBackColor(stops: string[] | null, mode: Mode): string {
  * (shelfBackColor), as it is when the cards' color is the page's own, which would hide the back.
  */
 export function shelfColorBack(theme: ThemeColors, mode: Mode): string {
-  const stops = pageStops(theme);
-  const fromPage = shelfBackColor(stops, mode);
+  const fromPage = shelfBackColor(theme, mode);
   const tone = cardTone(theme, mode);
   let back = cardFill(theme, mode);
   if (!tone || !back) return fromPage;
   for (let step = 0; step <= 100 && contrast(SHELF_BACK_INK, back) < 7; step++) back = mix(tone, "#000000", step / 100);
-  return sameAtAGlance(back, stops ? washColors(stops, mode)[1] : BG[mode]) ? fromPage : back;
+  return sameAtAGlance(back, pageColors(theme, mode)?.[1] ?? BG[mode]) ? fromPage : back;
 }
 
 /** True when two colors are too alike to tell a panel of one from a page of the other. */
@@ -290,8 +300,32 @@ export function cardTone(theme: ThemeColors, mode: Mode): string | null {
   return (theme.cards === "accent" ? accentTone(theme, mode) : theme.cards === "custom" ? theme.cardColor : null) ?? null;
 }
 
-/** The color cards are filled with in this mode, as strong as text allows, or null when they're see-through. */
+/** See-through cards over a color you picked: Night's or Paper's own, with up to this much of your color. */
+export const CARD_BASE: Record<Mode, string> = { night: BG.night, paper: RAISED.paper };
+export const CARD_TINT_MAX: Record<Mode, number> = { night: 0.55, paper: 0.12 };
+/** Chips and fields: a little darker than what they sit on (--washed-surface-sunken). */
+const SUNKEN: Record<Mode, { color: string; alpha: number }> = { night: { color: "#000000", alpha: 0.18 }, paper: PAPER_SUNKEN };
+
+/** How much of `color` a see-through card lets in with its faintest text still at 4.5:1. */
+export function cardTint(color: string, mode: Mode): number {
+  const ink = INK_FAINT[mode];
+  let step = Math.round(CARD_TINT_MAX[mode] * 100);
+  for (; step > 0; step--) {
+    const card = mix(CARD_BASE[mode], color, step / 100);
+    const surfaces = [card, mix(card, SUNKEN[mode].color, SUNKEN[mode].alpha)];
+    if (surfaces.every((s) => contrast(mix(s, ink.color, ink.alpha), s) >= MIN_CONTRAST)) break;
+  }
+  return step / 100;
+}
+
+/**
+ * The color cards are filled with in this mode, as strong as text allows, or null when they're
+ * see-through over the app's own page or a ready-made theme. Over a color you picked, see-through
+ * cards come out as this color; themeStyle() draws them as a pane, so the cover glow shows too.
+ */
 export function cardFill(theme: ThemeColors, mode: Mode): string | null {
+  const own = trueColor(theme);
+  if (theme.cards === "match" && own) return mix(CARD_BASE[mode], own, cardTint(own, mode));
   const tone = cardTone(theme, mode);
   return tone && theme.cards !== "plain" ? washColors([tone], mode)[0] : tone;
 }
@@ -301,30 +335,138 @@ export function isWashed(theme: ThemeColors): boolean {
   return washStops(theme) !== null || theme.cards === "accent" || (theme.cards === "custom" && !!theme.cardColor);
 }
 
-/** Everything accent-colored text or an accent button can sit on, in this mode. */
-export function accentSurfaces(mode: Mode, stops: string[] | null, card: string | null = null): string[] {
-  return [RAISED[mode], ACCENT_INK[mode], ...[...(stops ? washColors(stops, mode) : []), ...(card ? [card] : [])].map((page) => hardestSurface(page, mode))];
+/** Which mode's text reads on a page of this color: Night's light text or Paper's dark, whichever stands out more. */
+export function textMode(color: string): Mode {
+  return contrast("#ffffff", color) >= contrast("#000000", color) ? "night" : "paper";
+}
+
+/** Where text goes over a color you picked: straight on the page, or on Night's or Paper's cards. */
+export type Place = Mode | "page";
+
+/** What's under the text there, and which mode's text it is. */
+function ground(theme: ThemeColors, place: Place): { surface: string; mode: Mode } {
+  const own = trueColor(theme)!;
+  return place === "page" ? { surface: own, mode: textMode(own) } : { surface: cardFill(theme, place)!, mode: place };
+}
+
+/** How strong a soft badge is: half of a deep shade under light text, a little of the color under dark. */
+export const SOFT: Record<Mode, number> = { night: 0.5, paper: 0.14 };
+
+/** A soft badge of `color` on `surface`. */
+export function softOn(surface: string, color: string, mode: Mode, share = SOFT[mode]): string {
+  return mix(surface, mode === "night" ? mix("#000000", color, 0.3) : color, share);
+}
+
+/** The most of a fill, up to `max`, that pure white or black still reads on: under dark text on a middling color even black only just reads. */
+function readableShare(max: number, mode: Mode, fill: (share: number) => string): number {
+  let step = Math.round(max * 100);
+  while (step > 0 && contrast(TONES[mode].strong, fill(step / 100)) < MIN_CONTRAST) step--;
+  return step / 100;
+}
+
+/** How strong soft badges are there (softOn), and how deep chips and fields sink (SUNKEN). */
+function shares(theme: ThemeColors, place: Place): { soft: number; sunken: number } {
+  const { surface, mode } = ground(theme, place);
+  return {
+    soft: readableShare(SOFT[mode], mode, (share) => softOn(surface, TONES[mode].strong, mode, share)),
+    sunken: readableShare(SUNKEN[mode].alpha, mode, (share) => mix(surface, SUNKEN[mode].color, share)),
+  };
+}
+
+/** The place itself, and the chips and fields there. */
+function textSurfaces(theme: ThemeColors, place: Place): string[] {
+  const { surface, mode } = ground(theme, place);
+  return [surface, mix(surface, SUNKEN[mode].color, shares(theme, place).sunken)];
+}
+
+/** Everything accent-colored text or an accent button can sit on in this mode, on the app's own page or a ready-made theme. */
+export function accentSurfaces(theme: ThemeColors, mode: Mode): string[] {
+  const own = [RAISED[mode], ACCENT_INK[mode]];
+  const card = cardFill(theme, mode);
+  return [...own, ...[...(pageColors(theme, mode) ?? []), ...(card ? [card] : [])].map((page) => hardestSurface(page, mode))];
 }
 
 /**
  * `color` made readable on `surfaces`: same hue, lightness stepped lighter (Night) or darker
- * (Paper) one percent at a time until it reaches 4.5:1 on all of them.
+ * (Paper) one percent at a time until it reaches `min` on all of them, and with `soft` on its
+ * own soft badge of that strength there too.
  */
-export function fitAccent(color: string, mode: Mode, surfaces: string[]): string {
-  const worst = (c: string) => Math.min(...surfaces.map((s) => contrast(c, s)));
+export function fitAccent(color: string, mode: Mode, surfaces: string[], min = MIN_CONTRAST, soft: number | null = null): string {
+  const worst = (c: string) => Math.min(...surfaces.flatMap((s) => [contrast(c, s), ...(soft === null ? [] : [contrast(c, softOn(s, c, mode, soft))])]));
   const [h, s, start] = toHsl(color);
   let l = start;
   let out = color;
-  for (let i = 0; i < 100 && worst(out) < MIN_CONTRAST; i++) {
+  for (let i = 0; i < 100 && worst(out) < min; i++) {
     l = Math.max(0, Math.min(1, l + (mode === "night" ? 0.01 : -0.01)));
     out = fromHsl(h, s, l);
   }
   return out;
 }
 
+/** Text and little touches over a color you picked. The numbers are how much of the ink shows. */
+export interface TextTones {
+  ink: string;
+  muted: number;
+  faint: number;
+  /** A field's edge, at 3:1. */
+  edge: number;
+  /** Chips and fields: this much of SUNKEN over what they sit on. */
+  sunken: number;
+  /** Soft badges (softOn). */
+  soft: number;
+  success: string;
+  warning: string;
+  danger: string;
+  focus: string;
+  ring: string;
+}
+
+/** Where each tone starts: a washed page's (--washed-* in globals.css), firmed up only where your color needs it. */
+const TONES: Record<Mode, TextTones & { strong: string }> = {
+  night: { ink: "#f4efe4", strong: "#ffffff", muted: 0.84, faint: 0.76, edge: 0.56, sunken: 0.18, soft: SOFT.night, success: "#99dab3", warning: "#f3c484", danger: "#f8c1b9", focus: "#d5c8ed", ring: "#f28b7d" },
+  paper: { ink: "#211d18", strong: "#000000", muted: 0.84, faint: 0.78, edge: 0.7, sunken: 0.06, soft: SOFT.paper, success: "#205336", warning: "#663f09", danger: "#901c13", focus: "#513f80", ring: "#8a540c" },
+};
+
+/**
+ * The text there over a color you picked: the usual tones, or pure white or black and firmer
+ * grays on a middling color. Null for every other backdrop, which keeps the --washed-* tones.
+ */
+export function textTones(theme: ThemeColors, place: Place): TextTones | null {
+  if (!trueColor(theme)) return null;
+  const { mode } = ground(theme, place);
+  const { soft, sunken } = shares(theme, place);
+  const surfaces = textSurfaces(theme, place);
+  const start = TONES[mode];
+  const ink = surfaces.every((s) => contrast(start.ink, s) >= 7) ? start.ink : start.strong;
+  const share = (from: number, min: number) => {
+    let step = Math.round(from * 100);
+    while (step < 100 && surfaces.some((s) => contrast(mix(s, ink, step / 100), s) < min)) step = Math.min(100, step + 2);
+    return step / 100;
+  };
+  const status = (c: string) => fitAccent(c, mode, surfaces, MIN_CONTRAST, soft);
+  return {
+    ink,
+    muted: share(start.muted, MIN_CONTRAST),
+    faint: share(start.faint, MIN_CONTRAST),
+    edge: share(start.edge, 3),
+    sunken,
+    soft,
+    success: status(start.success),
+    warning: status(start.warning),
+    danger: status(start.danger),
+    focus: fitAccent(start.focus, mode, surfaces, 3),
+    ring: fitAccent(start.ring, mode, surfaces, 3),
+  };
+}
+
+/** The fill of a chip or field over your color, as CSS. */
+export const SUNKEN_COLOR: Record<Mode, string> = { night: SUNKEN.night.color, paper: SUNKEN.paper.color };
+
 export interface ResolvedAccent {
   night: string;
   paper: string;
+  /** Straight on the page of a color you picked, in both modes; `night` and `paper` are then for its cards. Null for every other backdrop. */
+  page: string | null;
   /** What you picked, for "we lightened it a little" (null for presets). */
   picked: string | null;
 }
@@ -334,15 +476,18 @@ export interface ResolvedAccent {
  * changes). Presets keep their tones unless the backdrop's wash would make them hard to read.
  */
 export function resolveAccent(theme: ThemeColors): ResolvedAccent | null {
-  const stops = pageStops(theme);
   const custom = theme.accent === "custom" ? theme.accentColor : null;
   if (!custom && theme.accent === "custom") return null;
   if (theme.accent === "cream" && !isWashed(theme)) return null;
-  return {
-    night: fitAccent(accentTone(theme, "night"), "night", accentSurfaces("night", stops, cardFill(theme, "night"))),
-    paper: fitAccent(accentTone(theme, "paper"), "paper", accentSurfaces("paper", stops, cardFill(theme, "paper"))),
-    picked: custom,
+  if (!trueColor(theme)) {
+    const fit = (mode: Mode) => fitAccent(accentTone(theme, mode), mode, accentSurfaces(theme, mode));
+    return { night: fit("night"), paper: fit("paper"), page: null, picked: custom };
+  }
+  const fit = (place: Place) => {
+    const { mode } = ground(theme, place);
+    return fitAccent(accentTone(theme, mode), mode, [ACCENT_INK[mode], ...textSurfaces(theme, place)], MIN_CONTRAST, shares(theme, place).soft);
   };
+  return { night: fit("night"), paper: fit("paper"), page: fit("page"), picked: custom };
 }
 
 /** True when anything differs from the app's own look. */

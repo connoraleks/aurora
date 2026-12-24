@@ -581,6 +581,7 @@ struct SuggestionCardView: View {
                         .frame(width: 30, height: 30)
                         .background(Theme.frost, in: Circle())
                         .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 1))
+                        .onCard()
                         // A 44pt tap target around the 30pt circle, as for the "+" above it.
                         .padding(7)
                         .contentShape(Rectangle())
@@ -984,6 +985,7 @@ struct TastePickerView: View {
                     .foregroundStyle(on ? Theme.primaryInk : Theme.ink)
                     .background(Capsule().fill(on ? AnyShapeStyle(tint) : AnyShapeStyle(Theme.surface)))
                     .overlay { if !on { Capsule().stroke(Theme.line) } }
+                    .modifier(OnCardWhen(filled: !on))
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
             }

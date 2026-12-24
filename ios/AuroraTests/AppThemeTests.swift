@@ -15,6 +15,8 @@ final class AppThemeTests: XCTestCase {
         var cardColor: String? = nil
         let night: String?
         let paper: String?
+        /// Straight on the page, over a color you picked.
+        var page: String? = nil
 
         var theme: PageTheme {
             PageTheme(rawBackdrop: backdrop, rawAccent: accent, rawFont: "serif", accentColor: accentColor, backdropColor: backdropColor, rawCards: cards, cardColor: cardColor)
@@ -30,17 +32,17 @@ final class AppThemeTests: XCTestCase {
         Case(backdrop: "night", accent: "lilac", accentColor: nil, backdropColor: nil, night: "#c0aee7", paper: "#513f80"),
         Case(backdrop: "meadow", accent: "sage", accentColor: nil, backdropColor: nil, night: "#b1d4ba", paper: "#2e5139"),
         Case(backdrop: "sunset", accent: "rose", accentColor: nil, backdropColor: nil, night: "#f4bdb7", paper: "#80302a"),
-        Case(backdrop: "custom", accent: "custom", accentColor: "#5b8def", backdropColor: "#2f6f73", night: "#b8cef8", paper: "#1043a6"),
+        Case(backdrop: "custom", accent: "custom", accentColor: "#5b8def", backdropColor: "#2f6f73", night: "#80a7f3", paper: "#124cbd", page: "#d8e4fb"),
         Case(backdrop: "glow", accent: "custom", accentColor: "#ffeb3b", backdropColor: nil, night: "#ffeb3b", paper: "#827500"),
         Case(backdrop: "glow", accent: "custom", accentColor: "#1a1a1a", backdropColor: nil, night: "#838383", paper: "#1a1a1a"),
         Case(backdrop: "sunset", accent: "custom", accentColor: "#ff0000", backdropColor: nil, night: "#ffb8b8", paper: "#990000"),
         Case(backdrop: "night", accent: "custom", accentColor: "#808080", backdropColor: nil, night: "#b6b6b6", paper: "#4a4a4a"),
         Case(backdrop: "library", accent: "cream", accentColor: nil, backdropColor: nil, night: "#f2c27f", paper: "#79381c"),
-        Case(backdrop: "custom", accent: "sky", accentColor: nil, backdropColor: "#f5e6c8", night: "#afd0ec", paper: "#275176"),
+        Case(backdrop: "custom", accent: "sky", accentColor: nil, backdropColor: "#f5e6c8", night: "#abceeb", paper: "#2c5c85", page: "#29577d"),
         // Cards with a look of their own.
-        Case(backdrop: "custom", accent: "custom", accentColor: "#e8b86b", backdropColor: "#4f787c", cards: "accent", cardColor: nil, night: "#ecc585", paper: "#63430f"),
-        Case(backdrop: "custom", accent: "custom", accentColor: "#e8b86b", backdropColor: "#4f787c", cards: "custom", cardColor: "#6b4a7a", night: "#ecc585", paper: "#63430f"),
-        Case(backdrop: "custom", accent: "custom", accentColor: "#e8b86b", backdropColor: "#4f787c", cards: "plain", cardColor: nil, night: "#ecc585", paper: "#63430f"),
+        Case(backdrop: "custom", accent: "custom", accentColor: "#e8b86b", backdropColor: "#4f787c", cards: "accent", cardColor: nil, night: "#e8b86b", paper: "#684610", page: "#fcf5eb"),
+        Case(backdrop: "custom", accent: "custom", accentColor: "#e8b86b", backdropColor: "#4f787c", cards: "custom", cardColor: "#6b4a7a", night: "#e8b86b", paper: "#52370d", page: "#fcf5eb"),
+        Case(backdrop: "custom", accent: "custom", accentColor: "#e8b86b", backdropColor: "#4f787c", cards: "plain", cardColor: nil, night: "#e8b86b", paper: "#825814", page: "#fcf5eb"),
         Case(backdrop: "glow", accent: "cream", accentColor: nil, backdropColor: nil, cards: "plain", cardColor: nil, night: nil, paper: nil),
         Case(backdrop: "glow", accent: "cream", accentColor: nil, backdropColor: nil, cards: "custom", cardColor: "#6b4a7a", night: "#f2c27f", paper: "#75361b"),
         Case(backdrop: "rain", accent: "sky", accentColor: nil, backdropColor: nil, cards: "accent", cardColor: nil, night: "#afd0ec", paper: "#244c6e"),
@@ -67,16 +69,16 @@ final class AppThemeTests: XCTestCase {
         ShelfBack(blurNight: "#383a56", blurPaper: "#403f54", colorNight: "#383a56", colorPaper: "#403f54"),
         ShelfBack(blurNight: "#46604c", blurPaper: "#475442", colorNight: "#46604c", colorPaper: "#475442"),
         ShelfBack(blurNight: "#7d4c48", blurPaper: "#5e4d3b", colorNight: "#7d4c48", colorPaper: "#5e4d3b"),
-        ShelfBack(blurNight: "#18383a", blurPaper: "#3a5456", colorNight: "#18383a", colorPaper: "#3a5456"),
+        ShelfBack(blurNight: "#18383a", blurPaper: "#18383a", colorNight: "#18383a", colorPaper: "#18383a"),
         ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4a3f35"),
         ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4a3f35"),
         ShelfBack(blurNight: "#7d4c48", blurPaper: "#5e4d3b", colorNight: "#7d4c48", colorPaper: "#5e4d3b"),
         ShelfBack(blurNight: "#383a56", blurPaper: "#403f54", colorNight: "#383a56", colorPaper: "#403f54"),
         ShelfBack(blurNight: "#4d3e33", blurPaper: "#5a4736", colorNight: "#4d3e33", colorPaper: "#5a4736"),
-        ShelfBack(blurNight: "#5d5851", blurPaper: "#524f4a", colorNight: "#5d5851", colorPaper: "#524f4a"),
-        ShelfBack(blurNight: "#4a5d5f", blurPaper: "#445355", colorNight: "#4f4028", colorPaper: "#614d2d"),
-        ShelfBack(blurNight: "#4a5d5f", blurPaper: "#445355", colorNight: "#533a5d", colorPaper: "#624470"),
-        ShelfBack(blurNight: "#4a5d5f", blurPaper: "#445355", colorNight: "#1b1816", colorPaper: "#4f4e4d"),
+        ShelfBack(blurNight: "#524f4a", blurPaper: "#524f4a", colorNight: "#524f4a", colorPaper: "#524f4a"),
+        ShelfBack(blurNight: "#283c3e", blurPaper: "#283c3e", colorNight: "#4f4028", colorPaper: "#614d2d"),
+        ShelfBack(blurNight: "#283c3e", blurPaper: "#283c3e", colorNight: "#533a5d", colorPaper: "#624470"),
+        ShelfBack(blurNight: "#283c3e", blurPaper: "#283c3e", colorNight: "#1b1816", colorPaper: "#4f4e4d"),
         ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#3d3731", colorPaper: "#4f4e4d"),
         ShelfBack(blurNight: "#3d3731", blurPaper: "#4a3f35", colorNight: "#533a5d", colorPaper: "#624470"),
         ShelfBack(blurNight: "#444f5a", blurPaper: "#475159", colorNight: "#444f5a", colorPaper: "#285378"),
@@ -87,18 +89,75 @@ final class AppThemeTests: XCTestCase {
     func testShelfBacksMatchTheWebsiteAndKeepPaleThingsClear() {
         XCTAssertEqual(Self.shelfBacks.count, Self.cases.count)
         for (c, want) in zip(Self.cases, Self.shelfBacks) {
-            let stops = AppTheme.pageStops(c.theme)
             let got = [
-                AppTheme.shelfBackColor(stops, .night), AppTheme.shelfBackColor(stops, .paper),
+                AppTheme.shelfBackColor(c.theme, .night), AppTheme.shelfBackColor(c.theme, .paper),
                 AppTheme.shelfColorBack(c.theme, .night), AppTheme.shelfColorBack(c.theme, .paper),
             ]
             XCTAssertEqual(got, [want.blurNight, want.blurPaper, want.colorNight, want.colorPaper], "\(c.backdrop)/\(c.cards)/\(c.cardColor ?? "-")")
-            // Light text on a back (a missing book's title) reads at 7:1, well past the 4.5 it needs.
-            for back in got { XCTAssertGreaterThanOrEqual(AppTheme.contrast(AppTheme.shelfBackInk, back), 7, back) }
+            // The faintest text on a back (a missing book's number) reads.
+            for back in got {
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(AppTheme.mix(back, AppTheme.shelfBackInk, AppTheme.shelfBackFaint), back), AppTheme.minContrast, back)
+            }
         }
         // The app's own look has one tone for both.
-        XCTAssertEqual(AppTheme.shelfBackColor(nil, .night), AppTheme.ownShelfBackNight)
-        XCTAssertEqual(AppTheme.shelfBackColor(nil, .paper), AppTheme.ownShelfBackPaper)
+        let own = PageTheme(rawBackdrop: "glow", rawAccent: "cream", rawFont: "serif", accentColor: nil, backdropColor: nil, rawCards: "match", cardColor: nil)
+        XCTAssertEqual(AppTheme.shelfBackColor(own, .night), AppTheme.ownShelfBackNight)
+        XCTAssertEqual(AppTheme.shelfBackColor(own, .paper), AppTheme.ownShelfBackPaper)
+    }
+
+    /// Text over a color you picked, on Night's cards, Paper's and the page itself: the card's fill
+    /// (or which mode's text the page takes), then the tones in the order of `describe` below.
+    struct ToneCase {
+        let color: String
+        let cards: String
+        let night: String
+        let paper: String
+        let page: String
+    }
+
+    // text tones: start
+    static let toneCases: [ToneCase] = [
+        ToneCase(color: "#005871", cards: "match",
+                 night: "#063643 #f4efe4 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d",
+                 paper: "#e0e9e9 #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c",
+                 page: "night #ffffff 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d"),
+        ToneCase(color: "#f5e6c8", cards: "match",
+                 night: "#5a5449 #ffffff 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d",
+                 paper: "#fefaf3 #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c",
+                 page: "paper #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c"),
+        ToneCase(color: "#7a7a7a", cards: "match",
+                 night: "#494948 #f4efe4 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d",
+                 paper: "#efedea #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c",
+                 page: "paper #000000 100 100 70 6 4 #000000 #000000 #000000 #2e2449 #3f2605"),
+        ToneCase(color: "#ff0000", cards: "match",
+                 night: "#930505 #f4efe4 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d",
+                 paper: "#ffdfdb #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c",
+                 page: "paper #000000 88 88 70 6 8 #000000 #000000 #000000 #332750 #442906"),
+        ToneCase(color: "#10131f", cards: "match",
+                 night: "#0f1016 #f4efe4 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d",
+                 paper: "#e2e1df #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c",
+                 page: "night #f4efe4 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d"),
+        ToneCase(color: "#4f787c", cards: "accent",
+                 night: "#4f4028 #f4efe4 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d",
+                 paper: "#f0dab6 #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c",
+                 page: "night #ffffff 94 94 64 18 50 #eff9f3 #fdf5ea #fef6f5 #d5c8ed #f8bdb5"),
+    ]
+    // text tones: end
+
+    func testTextOverAPickedColorMatchesTheWebsite() {
+        func percent(_ share: Double) -> String { String(Int((share * 100).rounded())) }
+        for c in Self.toneCases {
+            let theme = PageTheme(rawBackdrop: "custom", rawAccent: "custom", rawFont: "serif", accentColor: "#e8b86b", backdropColor: c.color, rawCards: c.cards, cardColor: nil)
+            func describe(_ place: AppTheme.Place) throws -> String {
+                let t = try XCTUnwrap(AppTheme.textTones(theme, place))
+                let ground = try XCTUnwrap(AppTheme.ground(theme, place))
+                let first = place == .page ? (ground.mode == .night ? "night" : "paper") : ground.surface
+                return ([first, t.ink] + [t.muted, t.faint, t.edge, t.sunken, t.soft].map(percent) + [t.success, t.warning, t.danger, t.focus, t.ring]).joined(separator: " ")
+            }
+            XCTAssertEqual(try describe(.night), c.night, "\(c.color) Night cards")
+            XCTAssertEqual(try describe(.paper), c.paper, "\(c.color) Paper cards")
+            XCTAssertEqual(try describe(.page), c.page, "\(c.color) page")
+        }
     }
 
     func testPicksTheSameColorsAsTheWebsite() {
@@ -106,6 +165,7 @@ final class AppThemeTests: XCTestCase {
             let r = AppTheme.resolveAccent(c.theme)
             XCTAssertEqual(r?.night, c.night, "\(c.backdrop)/\(c.accent)/\(c.accentColor ?? "-")/\(c.cards) Night")
             XCTAssertEqual(r?.paper, c.paper, "\(c.backdrop)/\(c.accent)/\(c.accentColor ?? "-")/\(c.cards) Paper")
+            XCTAssertEqual(r?.page, c.page, "\(c.backdrop)/\(c.accent)/\(c.accentColor ?? "-")/\(c.cards) page")
         }
     }
 
@@ -113,9 +173,17 @@ final class AppThemeTests: XCTestCase {
         for c in Self.cases {
             let theme = c.theme
             guard let r = AppTheme.resolveAccent(theme) else { continue }
-            let stops = AppTheme.pageStops(theme)
-            for s in AppTheme.accentSurfaces(.night, stops, AppTheme.cardFill(theme, .night)) { XCTAssertGreaterThanOrEqual(AppTheme.contrast(r.night, s), 4.5) }
-            for s in AppTheme.accentSurfaces(.paper, stops, AppTheme.cardFill(theme, .paper)) { XCTAssertGreaterThanOrEqual(AppTheme.contrast(r.paper, s), 4.5) }
+            for (place, tone) in [(AppTheme.Place.night, r.night), (.paper, r.paper), (.page, r.page ?? "")] {
+                let surfaces: [String]
+                if let (surface, _) = AppTheme.ground(theme, place) {
+                    surfaces = [surface]
+                } else if place != .page {
+                    surfaces = AppTheme.accentSurfaces(theme, place == .night ? .night : .paper)
+                } else {
+                    continue
+                }
+                for s in surfaces { XCTAssertGreaterThanOrEqual(AppTheme.contrast(tone, s), 4.5, "\(c.backdropColor ?? c.backdrop), \(place)") }
+            }
         }
     }
 
@@ -130,15 +198,21 @@ final class AppThemeTests: XCTestCase {
 
         for theme in Self.colorfulThemes {
             store.update(theme: theme, appWide: true)
+            // A color you picked is the page as it is, with text by that color alone.
+            let own = AppTheme.trueColor(theme)
+            XCTAssertEqual(store.shownSide, own.map { AppTheme.textMode($0).scheme })
             for (mode, scheme) in [(AppTheme.Mode.night, ColorScheme.dark), (.paper, .light)] {
-                let pages = AppTheme.pageStops(theme).map { AppTheme.washColors($0, mode) } ?? [AppTheme.ownPlain(mode).bg]
+                let pages = AppTheme.pageColors(theme, mode) ?? [AppTheme.ownPlain(mode).bg]
+                if let own { XCTAssertEqual(pages, [own, own]) }
                 let cards = AppTheme.cardFill(theme, mode).map { [$0] } ?? pages.map { Self.over($0, Theme.baseSurface, scheme) }
+                if let card = store.card { XCTAssertEqual(Self.over(pages[0], card, scheme), cards[0], "the pane comes out as the card's color") }
                 let tones = [("muted", Theme.inkMuted), ("faint", Theme.inkFaint), ("form", Theme.secondaryText), ("hint", Theme.hintText ?? .clear),
                              ("red", Theme.danger), ("red button", Theme.dangerText ?? .clear)]
                 for (name, tone) in tones {
                     for (place, surfaces) in [("page", pages), ("card", cards)] {
                         for surface in surfaces {
-                            let ratio = AppTheme.contrast(Self.over(surface, tone, scheme), surface)
+                            let onPage = own != nil && place == "page"
+                            let ratio = AppTheme.contrast(Self.over(surface, tone, onPage ? store.shownSide! : scheme, onPage: onPage), surface)
                             XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(name) text on the \(place) \(surface), \(theme.cards) cards, \(theme.backdropColor ?? "own page"), \(mode)")
                         }
                     }
@@ -221,9 +295,10 @@ final class AppThemeTests: XCTestCase {
     }
 
     /// `color` as drawn over `under` in Night or Paper.
-    private static func over(_ under: String, _ color: Color, _ scheme: ColorScheme) -> String {
+    private static func over(_ under: String, _ color: Color, _ scheme: ColorScheme, onPage: Bool = false) -> String {
         var environment = EnvironmentValues()
         environment.colorScheme = scheme
+        environment.isOnPage = onPage
         let c = color.resolve(in: environment)
         let top = AppTheme.toHex([c.red, c.green, c.blue].map { Double($0) * 255 })
         return AppTheme.mix(under, top, Double(c.opacity))
@@ -241,8 +316,10 @@ final class AppThemeTests: XCTestCase {
 
     func testCardsTakeALookOfTheirOwn() {
         var theme = PageTheme(backdrop: .custom, accent: .custom, accentColor: "#e8b86b", backdropColor: "#4f787c")
-        XCTAssertNil(AppTheme.cardFill(theme, .night))
-        XCTAssertNil(AppTheme.cardFill(theme, .paper))
+        // See-through: Night's or Paper's own card with some of your color in it.
+        XCTAssertEqual(AppTheme.cardFill(theme, .night), "#324749")
+        XCTAssertEqual(AppTheme.cardFill(theme, .paper), "#eaedea")
+        XCTAssertNil(AppTheme.cardFill(PageTheme(backdrop: .rain, accent: .sky), .night))
         theme.cards = .accent
         XCTAssertEqual(AppTheme.cardFill(theme, .night), "#4f4028")
         XCTAssertEqual(AppTheme.cardFill(theme, .paper), "#f0dab6")

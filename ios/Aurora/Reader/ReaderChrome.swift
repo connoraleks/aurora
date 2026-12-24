@@ -125,11 +125,12 @@ extension View {
     func readerGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
         let color = AppThemeStore.shared.barTint
         if #available(iOS 26.0, *) {
-            themedInk().glassEffect(.regular.tint(color).interactive(interactive), in: shape)
+            themedInk().glassEffect(.regular.tint(color).interactive(interactive), in: shape).onCard()
         } else {
             themedInk().background(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.ultraThinMaterial), in: shape)
                 .overlay(shape.stroke(Theme.line, lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+                .onCard()
         }
     }
 }

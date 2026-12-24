@@ -246,11 +246,12 @@ struct DuoSearchButton: View {
 struct RailGlass: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.tint(AppThemeStore.shared.barTint).interactive(), in: .capsule)
+            content.glassEffect(.regular.tint(AppThemeStore.shared.barTint).interactive(), in: .capsule).onCard()
         } else {
             content
                 .background(Theme.frost, in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.line))
+                .onCard()
         }
     }
 }

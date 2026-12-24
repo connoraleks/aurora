@@ -30,7 +30,8 @@ struct MainTabView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.requestReview) private var requestReview
     @Environment(\.iconMetrics) private var iconMetrics
-    @Environment(\.colorScheme) private var colorScheme
+    /// The tab bar and the rail are Night or Paper like cards, whatever the page's color.
+    private let barScheme = SchemeOnCard()
     private var reviewPrompt = ReviewPrompt.shared
     /// Your profile photo for the You tab, in place of the person icon.
     private var tabAvatar = TabAvatar.shared
@@ -289,7 +290,7 @@ struct MainTabView: View {
             .tabViewStyle(.sidebarAdaptable)
             .tabViewSidebarHeader {
                 HStack(spacing: 8) {
-                    Circle().fill(Theme.brandAurora).frame(width: 16, height: 16)
+                    Circle().fill(Theme.aurora).frame(width: 16, height: 16)
                     Text("Book Worms").font(Theme.display(20, upTo: .extraExtraExtraLarge)).foregroundStyle(Theme.ink)
                 }
                 .accessibilityElement(children: .combine)
@@ -305,18 +306,21 @@ struct MainTabView: View {
                         .miniPlayer(api: api)
                         .environment(\.columnToolbarTab, .home)
                         .toolbar(barVisibility, for: .tabBar)
+                        .tabBarOnCard()
                 }
                 SwiftUI.Tab("Library", systemImage: "books.vertical", value: Tab.shelf) {
                     ShelfView(api: api)
                         .miniPlayer(api: api)
                         .environment(\.columnToolbarTab, .shelf)
                         .toolbar(barVisibility, for: .tabBar)
+                        .tabBarOnCard()
                 }
                 SwiftUI.Tab("Social", systemImage: "person.2", value: Tab.social) {
                     SocialView(api: api, section: $socialSection)
                         .miniPlayer(api: api)
                         .environment(\.columnToolbarTab, .social)
                         .toolbar(barVisibility, for: .tabBar)
+                        .tabBarOnCard()
                 }
                 .badge(notifications.badges.socialTotal)
                 SwiftUI.Tab(value: Tab.you) {
@@ -324,6 +328,7 @@ struct MainTabView: View {
                         .miniPlayer(api: api)
                         .environment(\.columnToolbarTab, .you)
                         .toolbar(barVisibility, for: .tabBar)
+                        .tabBarOnCard()
                 } label: {
                     Label { Text("You") } icon: { youIcon }
                 }
@@ -333,6 +338,7 @@ struct MainTabView: View {
                         .miniPlayer(api: api)
                         .environment(\.columnToolbarTab, .search)
                         .toolbar(barVisibility, for: .tabBar)
+                        .tabBarOnCard()
                 }
             }
         } else {
@@ -342,18 +348,21 @@ struct MainTabView: View {
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .home)
                     .toolbar(barVisibility, for: .tabBar)
+                    .tabBarOnCard()
                     .tabItem { Label("Home", systemImage: "house") }
                     .tag(Tab.home)
                 ShelfView(api: api)
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .shelf)
                     .toolbar(barVisibility, for: .tabBar)
+                    .tabBarOnCard()
                     .tabItem { Label("Library", systemImage: "books.vertical") }
                     .tag(Tab.shelf)
                 SocialView(api: api, section: $socialSection)
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .social)
                     .toolbar(barVisibility, for: .tabBar)
+                    .tabBarOnCard()
                     .tabItem { Label("Social", systemImage: "person.2") }
                     .badge(notifications.badges.socialTotal)
                     .tag(Tab.social)
@@ -361,12 +370,14 @@ struct MainTabView: View {
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .you)
                     .toolbar(barVisibility, for: .tabBar)
+                    .tabBarOnCard()
                     .tabItem { Label { Text("You") } icon: { youIcon } }
                     .tag(Tab.you)
                 SearchView(api: api)
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .search)
                     .toolbar(barVisibility, for: .tabBar)
+                    .tabBarOnCard()
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
                     .tag(Tab.search)
             }
@@ -405,7 +416,7 @@ struct MainTabView: View {
                     .init(tab: .shelf, title: "Library", systemImage: "books.vertical"),
                     .init(tab: .social, title: "Social", systemImage: "person.2", badge: notifications.badges.socialTotal),
                     .init(tab: .you, title: "You", systemImage: "person.crop.circle",
-                          image: tabAvatar.tabImage(selected: selection == .you, ring: UIColor(Theme.accent), scheme: colorScheme)),
+                          image: tabAvatar.tabImage(selected: selection == .you, ring: UIColor(Theme.accent), scheme: barScheme.value)),
                 ],
                 selection: $selection,
                 width: insets.trailing - 12,
@@ -426,7 +437,7 @@ struct MainTabView: View {
     }
 
     /// Your photo, ringed in the accent color while You is open, or the person icon.
-    private var youIcon: Image { tabAvatar.icon(selected: selection == .you, scheme: colorScheme) }
+    private var youIcon: Image { tabAvatar.icon(selected: selection == .you, scheme: barScheme.value) }
 
     /// What the You tab's photo comes from.
     private struct AvatarSource: Equatable {

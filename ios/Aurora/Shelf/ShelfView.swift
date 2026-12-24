@@ -526,6 +526,7 @@ struct ShelfView: View {
         .frame(minHeight: 44)
         .background(Capsule().fill(Theme.surface))
         .overlay(Capsule().stroke(Theme.fieldEdge))
+        .onCard()
         .contentShape(Capsule())
         .onTapGesture { searchFocused = true }
     }
