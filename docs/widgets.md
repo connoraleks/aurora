@@ -44,7 +44,7 @@ Previews: [settings](widgets/bookshelf-settings-large-phone.jpg), [shelves](widg
   them, and Match the shelf gives them the background they had.
 - The theme's main color (a custom backdrop's color, or a preset's first) and accent reach the widget as
   picked in `WidgetAppTheme`, which the app rewrites when the theme changes. Match the shelf puts each on
-  the other. `ShelfWall.painted` picks dark or cream ink for any color.
+  the other (and mustard and terracotta on cream). `ShelfWall.painted` picks dark or cream ink for any color.
 - The heading's ink follows the background. A new plain color goes in `ShelfWall.all`, whose contrast is tested.
 - The app writes every shelf into the snapshot (`shelves`, up to 72 books each, over one shared list,
   `shelfBooks`), so picking another one in Edit Widget works without opening the app.

@@ -23,6 +23,17 @@ struct ShelfWall: Equatable {
 
     static let all = [black, cream, gray, blush, mustard, terracotta, sage, blue, burgundy, plum]
 
+    /// The capsule behind the count on a glass shelf: this much black or white over the wall. Lighter
+    /// than a dark wall and darker than a light one, or the other way around on a mid tone, where
+    /// that would leave the ink too faint.
+    var pill: (isBlack: Bool, opacity: Double) {
+        let usual = isLight ? (isBlack: true, opacity: 0.06) : (isBlack: false, opacity: 0.14)
+        guard let ink = SpineColour.RGB(hex: self.ink) else { return usual }
+        let shade = usual.isBlack ? SpineColour.RGB(0, 0, 0) : SpineColour.RGB(1, 1, 1)
+        let reads = [top, bottom].compactMap { SpineColour.RGB(hex: $0) }.allSatisfy { ink.contrast(with: $0.mixed(with: shade, usual.opacity)) >= 4.55 }
+        return reads ? usual : (isBlack: !usual.isBlack, opacity: 0.16)
+    }
+
     /// A wall painted `hex`, any color at all: near-black or cream ink, whichever reads better, and
     /// the wall a little darker or lighter where neither reads at 4.5:1. Nil when it isn't a color.
     static func painted(_ hex: String?) -> ShelfWall? {

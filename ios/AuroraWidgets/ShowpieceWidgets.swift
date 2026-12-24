@@ -282,6 +282,7 @@ struct YearShelfView: View {
     /// the heading (and the spines' room below it) stays the same height as on the cozy shelf.
     @ViewBuilder private func count(_ text: String) -> some View {
         let label = Text(text).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+        let pill = wall?.pill ?? (isBlack: false, opacity: 0.14)
         if !style.isGlass {
             label.foregroundStyle(backdrop.showsArt ? ink : inkMuted)
         } else {
@@ -289,7 +290,7 @@ struct YearShelfView: View {
                 .padding(.trailing, 2)
                 .background {
                     Capsule()
-                        .fill(onLight ? Color.black.opacity(0.06) : Color.white.opacity(0.14))
+                        .fill((pill.isBlack ? Color.black : Color.white).opacity(pill.opacity))
                         .overlay(Capsule().strokeBorder(onLight ? Color.black.opacity(0.12) : Color.white.opacity(0.22), lineWidth: 0.5))
                         .padding(.horizontal, -8)
                         .padding(.vertical, -3)

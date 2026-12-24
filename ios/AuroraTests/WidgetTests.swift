@@ -363,7 +363,7 @@ final class WidgetShelvesTests: XCTestCase {
 
     func testHeadingsReadOnEveryWall() throws {
         // A theme's colors can be anything, mid tones the hardest.
-        let picked = ["#ffffff", "#000000", "#808080", "#ff0000", "#00ff00", "#0000ff", "#5b8def", "#2f5fb3", "#f2c14e", "#d9645a", "#5f7d95", "#6F9A5E"]
+        let picked = ["#ffffff", "#000000", "#808080", "#ff0000", "#00ff00", "#0000ff", "#5b8def", "#2f5fb3", "#f2c14e", "#d9645a", "#5f7d95", "#6F9A5E", "#2f6f6d"]
         XCTAssertNil(ShelfWall.painted(nil))
         XCTAssertNil(ShelfBoardColors.painted("blue"))
         for colors in try ShelfWall.all + picked.map({ try XCTUnwrap(ShelfWall.painted($0)) }) {
@@ -372,6 +372,10 @@ final class WidgetShelvesTests: XCTestCase {
                 for ink in [colors.ink, colors.inkMuted] {
                     XCTAssertGreaterThanOrEqual(try XCTUnwrap(SpineColour.RGB(hex: ink)).contrast(with: wall), 4.5, "\(ink) on \(wall.hex)")
                 }
+                // The count in its capsule, on a glass shelf.
+                let pill = colors.pill
+                let behind = wall.mixed(with: pill.isBlack ? SpineColour.RGB(0, 0, 0) : SpineColour.RGB(1, 1, 1), pill.opacity)
+                XCTAssertGreaterThanOrEqual(try XCTUnwrap(SpineColour.RGB(hex: colors.ink)).contrast(with: behind), 4.5, "\(colors.ink) on the capsule on \(wall.hex)")
             }
         }
     }

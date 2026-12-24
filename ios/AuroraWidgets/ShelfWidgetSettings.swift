@@ -71,18 +71,16 @@ enum ShelfStyle: String, AppEnum, CaseIterable {
     }
 
     /// The background that goes with it: Match the shelf. Each of your theme's two colors goes
-    /// with the other one.
+    /// with the other one, and mustard and terracotta with cream, as they'd vanish on themselves.
     var background: ShelfBackground {
         switch self {
         case .cozy: .brown
-        case .oak: .cream
+        case .oak, .mustard, .terracotta: .cream
         case .white: .gray
         case .black: .black
         case .themeMain: .themeAccent
         case .themeAccent: .themeMain
         case .blush: .blush
-        case .mustard: .mustard
-        case .terracotta: .terracotta
         case .sage: .sage
         case .blue: .blue
         case .burgundy: .burgundy
