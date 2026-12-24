@@ -221,6 +221,8 @@ private struct SheetCloseBarButton: ViewModifier {
                                 // The system's back arrow, in its corner.
                                 Button(close.title, systemImage: "chevron.backward", action: close.action)
                                     .labelStyle(.iconOnly)
+                                    // The system's own back arrows aren't in the accent color.
+                                    .tint(Theme.ink)
                                     .disabled(close.disabled)
                             }
                         }

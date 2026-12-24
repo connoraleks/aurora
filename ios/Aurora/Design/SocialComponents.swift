@@ -14,6 +14,7 @@ struct SectionCard<Trailing: View, Content: View>: View {
             SectionHeaderRow {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(Theme.display(22)).foregroundStyle(Theme.ink)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Theme.inkFaint) }
                 }
             } trailing: {

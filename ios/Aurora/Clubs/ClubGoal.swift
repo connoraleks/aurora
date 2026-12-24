@@ -218,11 +218,14 @@ struct ClubGoalProgressView: View {
         let ring: CGFloat = large ? 84 : 60
         AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))) {
             ZStack {
-                Circle().stroke(Theme.surfaceSunken, lineWidth: large ? 8 : 6)
+                // Drawn inside the frame, so the ring starts where the card's text does.
+                Circle().strokeBorder(Theme.surfaceSunken, lineWidth: large ? 8 : 6)
                 Circle()
+                    .inset(by: large ? 4 : 3)
                     .trim(from: 0, to: ClubGoal.fraction(goal))
                     .stroke(Theme.aurora, style: StrokeStyle(lineWidth: large ? 8 : 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                    .fills(ClubGoal.fraction(goal))
                 Text("\(percent)%")
                     .font((large ? Font.subheadline : .caption).weight(.semibold).monospacedDigit())
                     .foregroundStyle(Theme.ink)

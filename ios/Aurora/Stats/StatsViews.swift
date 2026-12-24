@@ -101,11 +101,15 @@ struct GoalSummary: View {
         // beside it.
         AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))) {
             ZStack {
-                Circle().stroke(Theme.surfaceSunken, lineWidth: 6)
+                // Drawn inside the frame: a plain stroke sticks out half its width, which put
+                // the ring 3 points left of the text above and below it.
+                Circle().strokeBorder(Theme.surfaceSunken, lineWidth: 6)
                 Circle()
+                    .inset(by: 3)
                     .trim(from: 0, to: Double(goal.percent) / 100)
                     .stroke(Theme.aurora, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                    .fills(goal.percent)
                 // The ring is a fixed 56 pt, so the label stops growing at xxLarge and
                 // shrinks to fit rather than truncating to "8…".
                 Text("\(goal.percent)%").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
@@ -134,7 +138,12 @@ struct StatTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             // One line, so the numbers in a row of tiles sit at the same height.
-            Overline(label, lines: 1)
+            // A long label shrinks to fit; it still takes a full line, or its number would sit
+            // higher than its neighbors' ("THIS WEEK" on a folded Duo).
+            ZStack(alignment: .leading) {
+                Overline("X", lines: 1).hidden()
+                Overline(label, lines: 1)
+            }
             Text(value).font(Theme.display(30)).monospacedDigit().foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
                 .rollsNumber(value)
             if let hint { Text(hint).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1).minimumScaleFactor(0.8) }
