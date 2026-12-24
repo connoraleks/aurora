@@ -1178,6 +1178,21 @@ enum ShowcaseFixtures {
             }
             return []
         }
+        // What Sam posts in a discussion and how Sam votes, there when the page reloads.
+        if table == "comments", method == "POST", var row = body as? [String: Any] {
+            row.merge([
+                "id": s(UUID()), "author_id": s(me), "created_at": ago(minutes: 0), "edited_at": NSNull(), "deleted_at": NSNull(), "hidden_at": NSNull(),
+                "author": ["display_name": "Sam Lee", "username": "samlee", "avatar_url": NSNull()], "reactions": [Any](),
+            ]) { _, new in new }
+            for key in ["parent_id", "anchor_label"] where row[key] == nil { row[key] = NSNull() }
+            store["comments", default: []].append(row)
+            return []
+        }
+        if table == "round_ballots", method == "POST", var row = body as? [String: Any] {
+            row["user_id"] = s(me)
+            store["round_ballots"] = [row]
+            return []
+        }
         // Cheers you give, kept apart from the ones you got: they have no sender or event to show.
         if table == "cheers", method == "POST", let row = body as? [String: Any] { store["cheers_given", default: []].append(row) }
         if method == "PATCH" {

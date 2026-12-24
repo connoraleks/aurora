@@ -59,12 +59,15 @@ jobs:
         run: ios/scripts/check.sh build
       - name: Tests
         run: ios/scripts/check.sh test
+      - name: Click through the app
+        if: success() || failure()
+        run: ios/scripts/check.sh click
       - name: Reading engine tests
         if: success() || failure()
         run: ios/scripts/check.sh reader
       - name: Totals
         if: always()
-        run: cat "$OUT/summary.json" || true
+        run: cat "$OUT/Tests.json" "$OUT/Clicks.json" || true
       - name: Keep the logs
         if: failure()
         uses: actions/upload-artifact@v4
@@ -73,4 +76,5 @@ jobs:
           path: |
             ios/build/check/*.log
             ios/build/check/Tests.xcresult
+            ios/build/check/Clicks.xcresult
           retention-days: 7

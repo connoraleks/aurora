@@ -6,6 +6,7 @@
 #   ios/scripts/check.sh build        build the app and its tests
 #   ios/scripts/check.sh test [...]   run them (extra arguments go to xcodebuild, e.g.
 #                                     -only-testing:AuroraTests/StackUseTests)
+#   ios/scripts/check.sh click [...]  use the app by tapping and typing (AuroraUITests)
 #   ios/scripts/check.sh reader       the reading engine's own tests, on the Mac itself
 #
 # Env: OUT (where everything is written, default ios/build/check),
@@ -28,32 +29,37 @@ quietly() {
 }
 
 app() {
-  xcodebuild "$@" -project Aurora.xcodeproj -scheme Aurora -configuration Debug \
+  local scheme="$1"; shift
+  xcodebuild "$@" -project Aurora.xcodeproj -scheme "$scheme" -configuration Debug \
     -destination "$DESTINATION" -xcconfig Config/PhoneStack.xcconfig \
     -derivedDataPath "$OUT/DerivedData" -clonedSourcePackagesDirPath "$OUT/SourcePackages" \
     -onlyUsePackageVersionsFromResolvedFile -skipPackagePluginValidation -skipMacroValidation \
     CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
 }
 
+# Runs a scheme's tests; the results go to <name>.xcresult and their totals to <name>.json.
+run() {
+  local scheme="$1" name="$2" status=0; shift 2
+  rm -rf "$OUT/$name.xcresult"
+  quietly "$name" app "$scheme" test-without-building -resultBundlePath "$OUT/$name.xcresult" -parallel-testing-enabled NO "$@" || status=$?
+  [ -d "$OUT/$name.xcresult" ] && xcrun xcresulttool get test-results summary --path "$OUT/$name.xcresult" >"$OUT/$name.json" || true
+  return $status
+}
+
 case "${1:-}" in
   build)
-    quietly build app build-for-testing
+    quietly build app Aurora build-for-testing
+    quietly build-click app AuroraUITests build-for-testing
     # The whole point of this build, so make sure it took.
     size="$(otool -l "$OUT/DerivedData/Build/Products/Debug-iphonesimulator/Aurora.app/Aurora" | awk '/LC_MAIN/{m=1} m&&/stacksize/{print $2; exit}')"
     [ "$size" = "1032192" ] || { echo "The app was built with a stack of ${size:-?} bytes, not a phone's 1032192." >&2; exit 1; }
     echo "Built, with a phone's 1008 KB stack."
     ;;
-  test)
-    shift
-    rm -rf "$OUT/Tests.xcresult"
-    status=0
-    quietly test app test-without-building -resultBundlePath "$OUT/Tests.xcresult" -parallel-testing-enabled NO "$@" || status=$?
-    [ -d "$OUT/Tests.xcresult" ] && xcrun xcresulttool get test-results summary --path "$OUT/Tests.xcresult" >"$OUT/summary.json" || true
-    exit $status
-    ;;
+  test) shift; run Aurora Tests "$@" ;;
+  click) shift; run AuroraUITests Clicks "$@" ;;
   reader)
     quietly reader swift test --package-path Packages/ReaderKit
     grep -E "Executed [0-9]+ tests" "$OUT/reader.log" | tail -1
     ;;
-  *) sed -n '2,15p' "$0"; exit 2 ;;
+  *) sed -n '2,16p' "$0"; exit 2 ;;
 esac
