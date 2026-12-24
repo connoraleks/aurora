@@ -134,7 +134,7 @@ struct YearShelfWidget: Widget {
         AppIntentConfiguration(kind: "YearShelf", intent: ShelfStyleIntent.self, provider: ShelfProvider()) { shelf in
             YearShelfView(entry: shelf.entry, setup: shelf.setup)
                 .containerBackground(for: .widget) {
-                    YearShelfBackground(background: shelf.setup.backdrop, book: shelf.entry.snapshot?.reading.first, theme: shelf.entry.theme)
+                    YearShelfBackground(background: shelf.setup.backdrop, deepens: shelf.setup.deepens, book: shelf.entry.snapshot?.reading.first, theme: shelf.entry.theme)
                 }
         }
         .configurationDisplayName("Bookshelf")
@@ -146,6 +146,8 @@ struct YearShelfWidget: Widget {
 struct YearShelfBackground: View {
     /// See `ShelfSetup.backdrop`.
     var background = ShelfStyle.cozy.background
+    /// See `ShelfSetup.deepens`.
+    var deepens = false
     /// The book you're reading, for Your book's cover.
     var book: WidgetSnapshot.Book?
     /// Your app theme, for My app theme.
@@ -158,7 +160,7 @@ struct YearShelfBackground: View {
             // without a backdrop) the app's own night glow, as the other widgets' My theme.
             switch theme?.backdrop {
             case .wash: ThemeWashBackground(colors: theme?.wash ?? [])
-            case .cover: YearShelfBackground(background: .cover, book: book)
+            case .cover: YearShelfBackground(background: .cover, deepens: deepens, book: book)
             case .glow, nil: AuroraNightBackground()
             }
         case .match, .brown:
@@ -176,8 +178,11 @@ struct YearShelfBackground: View {
                     .saturation(background == .softCover ? 0.22 : 1.1)
                     .scaleEffect(1.25)
                 // Darker at the top for the heading and at the foot under the lowest shelf.
-                LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0), .init(color: .black.opacity(0.25), location: 0.5),
-                                       .init(color: .black.opacity(0.55), location: 1)],
+                LinearGradient(stops: deepens
+                                   ? [.init(color: .black.opacity(0.7), location: 0), .init(color: .black.opacity(0.7), location: 0.22),
+                                      .init(color: .black.opacity(0.3), location: 0.5), .init(color: .black.opacity(0.55), location: 1)]
+                                   : [.init(color: .black.opacity(0.55), location: 0), .init(color: .black.opacity(0.25), location: 0.5),
+                                      .init(color: .black.opacity(0.55), location: 1)],
                                startPoint: .top, endPoint: .bottom)
             }
         case .black, .cream, .gray, .blush, .sage, .blue, .burgundy, .plum:
@@ -272,7 +277,7 @@ struct YearShelfView: View {
     @ViewBuilder private func count(_ text: String) -> some View {
         let label = Text(text).font(.system(size: 11, weight: .semibold)).lineLimit(1)
         if !style.isGlass {
-            label.foregroundStyle(backdrop.inkMuted)
+            label.foregroundStyle(backdrop.showsArt ? backdrop.ink : backdrop.inkMuted)
         } else {
             label
                 .padding(.trailing, 2)

@@ -120,6 +120,8 @@ enum ShelfBackground: String, AppEnum, CaseIterable {
     var ink: Color { wall.flatMap { Color(hex: $0.ink) } ?? WidgetTheme.ink }
     var inkMuted: Color { wall.flatMap { Color(hex: $0.inkMuted) } ?? WidgetTheme.inkMuted }
     var isLight: Bool { wall?.isLight == true }
+    /// A book's art can be behind it (My app theme may be Book cover), so the count needs the full ink.
+    var showsArt: Bool { self == .cover || self == .softCover || self == .theme }
 }
 
 enum ShelfFaces: String, AppEnum {
@@ -226,6 +228,9 @@ struct ShelfSetup {
 
     /// What's drawn behind the books: the chosen background, or the shelf's own.
     var backdrop: ShelfBackground { background == .match ? style.background : background }
+    /// Darker behind the heading, so it reads over a white cover (4.5:1). The older glass shelves,
+    /// which are on Match the shelf, keep the shade they had.
+    var deepens: Bool { background != .match }
 }
 
 extension ShelfSetup {

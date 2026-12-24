@@ -126,7 +126,7 @@ struct ShelfWidget: View {
         YearShelfView(entry: entry, size: family, setup: setup)
             .padding(16)
             .frame(width: size.width, height: size.height)
-            .background(YearShelfBackground(background: setup.backdrop, book: entry.snapshot?.reading.first, theme: entry.theme))
+            .background(YearShelfBackground(background: setup.backdrop, deepens: setup.deepens, book: entry.snapshot?.reading.first, theme: entry.theme))
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
@@ -315,7 +315,11 @@ struct ShelfBackgroundsSheet: View {
             (.burgundy, "Burgundy"), (.plum, "Plum"), (.smoked, "Smoked glass"), (.night, "Night glow"), (.cover, "Your book's cover"),
             (.softCover, "Your book's cover, muted"), (.theme, "My app theme (Sunset)"),
         ]
-        ShelfGrid(sizes: sizes, columns: 4, items: backgrounds.map { ("Background: \($0.1)", Samples.shelves, ShelfSetup(style: .oak, background: $0.0)) })
+        ShelfGrid(sizes: sizes, columns: 4, items: backgrounds.map { ("Background: \($0.1)", Samples.shelves, ShelfSetup(style: .oak, background: $0.0)) } + [
+            // The hardest one for the heading.
+            ("Your book's cover, a white one", Samples.whiteCover, ShelfSetup(style: .oak, background: .cover)),
+            ("The same on Glass", Samples.whiteCover, ShelfSetup(style: .glassClear, background: .cover)),
+        ])
             .padding(32)
             .background(wallpaper)
     }
@@ -588,6 +592,15 @@ enum Samples {
             .init(id: WidgetSnapshot.ShelfID.wantToRead, name: "", count: 41, books: [18, 5, 11, 20, 2, 15, 13, 7, 10, 4, 19, 0, 1, 6]),
             .init(id: "cozy", name: "Cozy fantasy", count: 5, books: [20, 11, 17, 21, 8]),
         ]
+        return all
+    }()
+
+    /// The same, reading a book with a white cover.
+    static let whiteCover: WidgetSnapshot = {
+        var all = shelves
+        all.reading = [.init(id: UUID(), bookId: UUID(), title: "It", authors: ["Stephen King"], percent: 40, remaining: nil, finishText: nil,
+                             coverFile: books.firstIndex { $0.0 == "It" }.map(coverFile), format: "physical", pageCount: 1184, genre: "horror",
+                             spinePalette: .init(base: "#e1e1dc", accent: "#82130b", ink: "#82130b"))]
         return all
     }()
 
