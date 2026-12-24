@@ -77,6 +77,7 @@ describe("what a report says", () => {
           },
         ],
       },
+      user: { geo: {} },
       sdk: { name: "bookworms.web", version: "1.0.0", settings: { infer_ip: "never" } },
     } satisfies ErrorReport);
     expect(SCREENS).toContain(report.transaction);

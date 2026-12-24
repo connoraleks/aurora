@@ -56,7 +56,11 @@ final class CrashReportsTests: XCTestCase {
         event.modules = [secret: "1"]
         event.fingerprint = [secret]
         event.user = User(userId: secret)
+        event.user?.ipAddress = secret
+        event.user?.geo = Geo()
+        event.user?.geo?.city = secret
         event.breadcrumbs = [Breadcrumb(level: .info, category: secret)]
+        event.setValue([["category": secret]], forKey: "serializedBreadcrumbs")
         let request = SentryRequest()
         request.queryString = secret
         event.request = request
@@ -100,14 +104,35 @@ final class CrashReportsTests: XCTestCase {
         XCTAssertEqual(sent.context?.keys.sorted(), ["app", "device", "os"])
     }
 
-    /// The parts of an event `clean` knows. A Sentry update that adds one fails here, so
-    /// someone decides whether it may leave before it does.
+    /// The empty place has to be sent as one: with no user at all, or none of this, Sentry adds
+    /// the city and country of the connection.
+    func testSentryIsToldNoPlace() throws {
+        let user = try XCTUnwrap(CrashReports.clean(fullEvent()).serialize()["user"] as? [String: Any])
+        XCTAssertEqual(Array(user.keys), ["geo"])
+        XCTAssertEqual((user["geo"] as? [String: Any])?.count, 0)
+    }
+
+    /// Parts `clean` checks or empties: anything private could be in them.
+    private let cleaned: Set<String> = [
+        "breadcrumbs", "context", "debugMeta", "error", "exceptions", "extra", "fingerprint", "logger", "message", "modules",
+        "request", "serializedBreadcrumbs", "serverName", "stacktrace", "startTimestamp", "tags", "threads", "transaction", "type", "user",
+    ]
+    /// Parts it leaves alone: times, yes or no, and Sentry's or the app's own names.
+    private let harmless: Set<String> = [
+        "attachAllThreadsOverride", "dist", "endSystemTime", "environment", "eventId", "isAppHangEvent", "isFatalEvent",
+        "isFromPreviousProcess", "isHighPriority", "level", "platform", "releaseName", "sdk", "startSystemTime", "timestamp",
+    ]
+    /// Every Objective-C object has these; they aren't sent.
+    private let everyObject: Set<String> = ["debugDescription", "description", "hash", "superclass"]
+
+    /// A Sentry update that adds a part fails here, so someone decides whether it may leave
+    /// before it does.
     func testEveryPartOfAnEventIsKnown() {
         var count: UInt32 = 0
         let list = class_copyPropertyList(Event.self, &count)
         defer { free(list) }
-        let names = Set((0..<Int(count)).compactMap { list.map { String(cString: property_getName($0[$1])) } ?? nil })
-        XCTAssertTrue(names.isSuperset(of: ["user", "breadcrumbs", "extra", "request"]), "\(names)")
+        let names = Set((0..<Int(count)).compactMap { index in list.map { String(cString: property_getName($0[index])) } })
+        XCTAssertEqual(names.subtracting(everyObject).sorted(), cleaned.union(harmless).sorted())
     }
 
     func testMessagesComeFromAFixedList() {
@@ -122,7 +147,7 @@ final class CrashReportsTests: XCTestCase {
         let decoding = DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: secret))
         XCTAssertEqual(CrashReports.fault(decoding)?.type, "Swift.DecodingError")
         XCTAssertEqual(CrashReports.fault(decoding)?.code, "dataCorrupted")
-        let database = PostgrestError(detail: secret, hint: secret, code: "42501", message: secret)
+        let database = PostgrestError(details: secret, hint: secret, code: "42501", message: secret)
         XCTAssertEqual(CrashReports.fault(database)?.type, "PostgrestError")
         XCTAssertEqual(CrashReports.fault(database)?.code, "42501")
         let file = NSError(domain: NSCocoaErrorDomain, code: 260, userInfo: [NSFilePathErrorKey: secret])

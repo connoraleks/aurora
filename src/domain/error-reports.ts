@@ -188,6 +188,8 @@ export interface ErrorReport {
   transaction: string;
   tags: Partial<Record<"screen" | "layout" | "route_type" | "code" | "digest", string>>;
   exception: { values: [{ type: string; value: string; mechanism: { type: string; handled: boolean }; stacktrace?: { frames: SentFrame[] } }] };
+  /** Always empty: it stops Sentry from working out a city from the connection (see `report`). */
+  user: { geo: Record<string, never> };
   sdk: { name: string; version: string; settings: { infer_ip: "never" } };
 }
 
@@ -230,6 +232,9 @@ function report(
         },
       ],
     },
+    // An empty place, sent as one: without it Sentry looks up the city and country of the
+    // connection, even when told not to keep its IP address (tried 2026-12-24).
+    user: { geo: {} },
     // "never": Sentry otherwise takes a browser's IP address from the connection and keeps it.
     sdk: { name: "bookworms.web", version: "1.0.0", settings: { infer_ip: "never" } },
   };

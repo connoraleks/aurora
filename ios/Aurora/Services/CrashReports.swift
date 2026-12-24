@@ -164,9 +164,10 @@ enum CrashReports {
 
     // MARK: What leaves the phone
 
-    /// Rebuilds a report from the few things it may hold. Every part of `Event` is set here, to
-    /// a checked value or to nothing: a part Sentry adds later must be added here as well
-    /// (CrashReportsTests lists them all and fails).
+    /// Rebuilds a report from the few things it may hold. Every part of `Event` that could carry
+    /// something private is set here, to a checked value or to nothing. The rest are numbers,
+    /// yes or no, and Sentry's own names (the time, the level, the app version). A part Sentry
+    /// adds later fails CrashReportsTests, which lists them all, until someone decides.
     static func clean(_ event: Event) -> Event {
         event.exceptions = event.exceptions?.map(clean)
         event.threads = event.threads?.map(clean)
@@ -175,8 +176,10 @@ enum CrashReports {
         event.tags = clean(tags: event.tags ?? [:])
         event.transaction = event.tags?["screen"]
         if event.exceptions?.first?.mechanism?.type != handledError { event.fingerprint = nil }
-        event.user = nil
+        event.user = nobody
         event.breadcrumbs = nil
+        // Sentry's own copy of what happened before a memory shutdown. Not public, and sent all the same.
+        if event.responds(to: Selector(("setSerializedBreadcrumbs:"))) { event.setValue(nil, forKey: "serializedBreadcrumbs") }
         event.request = nil
         event.message = nil
         event.error = nil
@@ -188,6 +191,14 @@ enum CrashReports {
         event.type = nil
         event.startTimestamp = nil
         return event
+    }
+
+    /// No one, and an empty place, sent as one: without it Sentry looks up the city and country
+    /// of the connection, even when told not to keep its IP address (tried 2026-12-24).
+    private static var nobody: Sentry.User {
+        let user = Sentry.User()
+        user.geo = Geo()
+        return user
     }
 
     private static func clean(_ exception: Exception) -> Exception {
