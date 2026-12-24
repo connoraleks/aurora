@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { dayEffort, formatCount, formatHours, shortAmount, type DayActivity, type HeatmapCell } from "@/domain/stats";
+import { amountPercent } from "@/domain/progress";
 
 export function StatTile({
   label,
@@ -42,7 +43,7 @@ function cellTitle(cell: HeatmapCell): string {
   const amount =
     cell.day.pages > 0 || cell.day.seconds > 0
       ? describeAmount(cell.day)
-      : `${Math.round(cell.day.percent)}% of a book`;
+      : `${amountPercent(cell.day.percent)}% of a book`;
   return `${when}: ${amount}`;
 }
 

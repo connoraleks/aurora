@@ -6,6 +6,7 @@
  * in ios/Aurora/Domain/BuddySchedule.swift; the tests in both use the same cases.
  */
 import { chapterKey } from "./chapters";
+import { percentText } from "./progress";
 
 export const MAX_WEEKS = 52;
 export const LABEL_MAX = 80;
@@ -109,7 +110,7 @@ export function splitIntoWeeks(opts: { startsOn: string; endsOn: string; chapter
       fromPage = toPage + 1;
       return { label, to_percent: pct, ...d };
     }
-    return { label: i === n - 1 ? "To the end" : `To ${Math.floor(pct)}%`, to_percent: pct, ...d };
+    return { label: i === n - 1 ? "To the end" : `To ${percentText(pct)}`, to_percent: pct, ...d };
   });
 }
 

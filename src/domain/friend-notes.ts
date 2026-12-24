@@ -6,6 +6,7 @@
  */
 
 import { currentWeekIndex, shortDate, type BuddyWeek } from "./buddy-schedule";
+import { reachPercent } from "./progress";
 
 export const FRIEND_NOTE_MAX = 280;
 /** Readers in one buddy read, the starter included. Bigger groups are what clubs are for. */
@@ -187,14 +188,15 @@ export function parseWaitingNote(raw: unknown): WaitingNote | null {
 export function spotLabel(percent: number): string {
   if (percent <= 0) return "the start";
   if (percent >= 100) return "the end";
-  return `${Math.round(percent)}%`;
+  // Where a note waits, so it rounds up like "Opens when you reach" below.
+  return `${reachPercent(percent)}%`;
 }
 
 /** "Opens when you reach 45%" / "Opens when you finish". */
 export function waitingLine(percent: number): string {
   if (percent >= 100) return "Opens when you finish";
   if (percent <= 0) return "Opens when you start";
-  return `Opens when you reach ${Math.round(percent)}%`;
+  return `Opens when you reach ${reachPercent(percent)}%`;
 }
 
 /** What the sender sees under a note they left: has the friend got there yet? */

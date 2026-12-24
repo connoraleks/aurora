@@ -14,6 +14,7 @@
  * pictures always come from the website).
  */
 
+import { amountPercent } from "./progress";
 import { ratingStars, type YearShelfRow } from "./share-card";
 import { formatCount, formatHours, type DayActivity } from "./stats";
 import { fallbackPalette, spinePages, spineStyle, spineText, surname, titleHash, type SpinePalette, type SpineStyle } from "./spines";
@@ -71,7 +72,7 @@ export function dayHeadline(day: DayActivity | undefined): { amount: string; lab
   if (day.pages <= 0 && day.seconds >= 60) return { amount: formatHours(day.seconds), label: "listened today" };
   const pages = day.pages + day.listenedPages;
   if (pages > 0) return { amount: formatCount(pages), label: pages === 1 ? "page today" : "pages today" };
-  if (day.percent >= 1) return { amount: `${Math.floor(day.percent)}%`, label: "read today" };
+  if (day.percent >= 1) return { amount: `${amountPercent(day.percent)}%`, label: "read today" };
   if ((day.minutes ?? 0) > 0) return { amount: formatHours(day.minutes! * 60), label: "read today" };
   return null;
 }

@@ -3,6 +3,8 @@
  * are, what's new. Pure TypeScript, mirrored by ClubCardCopy in the iPhone app.
  */
 
+import { amountPercent, percentText } from "./progress";
+
 export interface ClubCard {
   clubId: string;
   clubBookId: string | null;
@@ -31,12 +33,12 @@ export function newCommentsLabel(n: number): string {
 export function myProgressLabel(percent: number | null): string {
   if (percent == null) return "You haven't started";
   if (percent >= 100) return "You finished";
-  return `You ${Math.floor(percent)}%`;
+  return `You ${percentText(percent)}`;
 }
 
 export function clubProgressLabel(average: number | null, readers: number): string | null {
   if (average == null || readers === 0) return null;
-  return `Club average ${Math.round(average)}%`;
+  return `Club average ${amountPercent(average)}%`;
 }
 
 /** "Voting is open: 3 nominations" or "Taking nominations: 2 so far". */

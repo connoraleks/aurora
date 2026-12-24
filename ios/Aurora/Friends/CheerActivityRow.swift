@@ -52,7 +52,7 @@ enum CheerHistory {
     /// already says "your finish of") or a stamp. Mirrors cheerPlace() on the website.
     static func place(_ group: Group) -> String? {
         guard let event = group.latest.event, event.book != nil, event.percent < 100 else { return nil }
-        return "at \(Int(event.percent.rounded(.down)))%"
+        return "at \(Percent.whole(event.percent))%"
     }
 
     struct Focus: Equatable {

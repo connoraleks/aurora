@@ -369,7 +369,7 @@ struct QuoteEditorSheet: View {
         // Already inside that chapter: keep the exact place. Otherwise go to the chapter's end,
         // so nobody still reading the chapter is shown the quote early.
         if let n = Self.number(percentText), n >= picked.startPercent, n <= picked.endPercent { return }
-        let end = min(100, picked.endPercent.rounded(.up))
+        let end = Double(Percent.reach(picked.endPercent))
         percentText = Self.trim(end)
         pageText = pageString(at: end)
         typedPage = false

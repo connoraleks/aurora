@@ -26,6 +26,7 @@ import { displayText } from "@/domain/moderation";
 import { quoteCardFileName, quoteCardProblem } from "@/domain/quote-card";
 import { NOTE_MAX, QUOTE_MAX, cleanQuote, placeText, quoteShareText, type Quote, type QuoteClub } from "@/domain/quotes";
 import { cn } from "@/lib/cn";
+import { reachPercent } from "@/domain/progress";
 
 /** What the form needs to know about the book to place a quote in it. */
 export interface QuoteBook {
@@ -103,7 +104,7 @@ export function QuoteForm({ book, quote, onDone }: { book: QuoteBook; quote?: Ed
     // Already inside that chapter: keep the exact place. Otherwise go to the chapter's end,
     // so nobody still reading the chapter is shown the quote early.
     if (percent !== "" && n >= picked.startPercent && n <= picked.endPercent) return;
-    const end = Math.min(100, Math.ceil(picked.endPercent));
+    const end = reachPercent(picked.endPercent);
     setPercent(String(end));
     setPage(pageOf(end));
     setTypedPage(false);

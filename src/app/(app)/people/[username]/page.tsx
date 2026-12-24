@@ -39,6 +39,7 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 import { bookcasePalettes } from "@/lib/spine-colors";
 import { respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
 import { PersonMenu } from "./person-menu";
+import { wholePercent } from "@/domain/progress";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -111,12 +112,12 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 {page.goal && (
                   <div className="flex items-center gap-3 sm:min-w-64">
-                    <GoalRing percent={Math.min(100, Math.floor((page.goal.finished / page.goal.target) * 100))} size={56}>
+                    <GoalRing percent={wholePercent((page.goal.finished / page.goal.target) * 100)} size={56}>
                       <span className="text-sm font-semibold text-ink tabular-nums">
                         {/* A count of books fits the ring; pages and hours can run to thousands. */}
                         {page.goal.unit === "books"
                           ? page.goal.finished
-                          : `${Math.min(100, Math.floor((page.goal.finished / page.goal.target) * 100))}%`}
+                          : `${wholePercent((page.goal.finished / page.goal.target) * 100)}%`}
                       </span>
                     </GoalRing>
                     <p className="text-sm text-ink">

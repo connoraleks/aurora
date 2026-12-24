@@ -414,7 +414,7 @@ enum Competition {
     /// "120 pages", "4 days", "62%".
     static func duelScore(_ metric: DuelMetric, _ score: Double?) -> String {
         guard let score else { return "Private" }
-        if metric == .finish { return score >= 100 ? "Finished" : "\(Int(score.rounded(.down)))%" }
+        if metric == .finish { return score >= 100 ? "Finished" : Percent.text(score) }
         return plural(Int(score.rounded()), metric == .pages ? "page" : "day")
     }
 

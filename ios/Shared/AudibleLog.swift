@@ -128,7 +128,7 @@ enum AudibleLog {
 
     /// The line the notification shows, like "Chapter 52 · 75%". Percent rounds down, as everywhere.
     static func summary(_ place: Place) -> String {
-        let percent = "\(Int(place.percent.rounded(.down)))%"
+        let percent = Percent.text(place.percent)
         guard let chapter = place.chapter, !chapter.isEmpty else { return percent }
         return "\(chapter) · \(percent)"
     }

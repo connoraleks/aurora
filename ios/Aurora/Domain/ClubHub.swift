@@ -9,7 +9,7 @@ enum ClubHub {
         let percent: Double
     }
 
-    private static func pct(_ p: Double) -> Int { Int(max(0, min(100, p)).rounded(.down)) }
+    private static func pct(_ p: Double) -> Int { Percent.whole(p) }
 
     /// "You're at 42% · Ana leads at 71%". Percents round down, as everywhere.
     static func standing(_ rows: [Standing], me: UUID?, nameOf: (UUID) -> String) -> String {

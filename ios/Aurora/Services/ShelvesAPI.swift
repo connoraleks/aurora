@@ -68,7 +68,7 @@ struct ProgressEvent: Decodable, Identifiable {
             let h = s / 3600, m = (s % 3600) / 60
             return h > 0 ? "\(h)h \(m)m in" : "\(m)m in"
         }
-        return "\(Int(percent.rounded(.down)))%"
+        return Percent.text(percent)
     }
 }
 

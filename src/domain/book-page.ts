@@ -1,3 +1,5 @@
+import { percentText } from "./progress";
+
 // The book page: shared rules for the website and the iPhone app
 // (ios/Aurora/Domain/BookPage.swift mirrors these).
 
@@ -149,7 +151,7 @@ const FORMAT_NOTE: Record<BookPerson["format"], string> = { physical: "on paper"
 export function personLine(p: Pick<BookPerson, "status" | "progress_percent">): string {
   switch (p.status) {
     case "reading":
-      return p.progress_percent >= 1 ? `is ${Math.floor(p.progress_percent)}% through` : "just started";
+      return p.progress_percent >= 1 ? `is ${percentText(p.progress_percent)} through` : "just started";
     case "finished":
       return "finished it";
     case "want_to_read":

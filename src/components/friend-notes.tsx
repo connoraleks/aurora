@@ -41,6 +41,7 @@ import {
 import { stars } from "@/domain/discovery";
 import { displayText } from "@/domain/moderation";
 import { noteTime } from "@/domain/profile-space";
+import { percentText, wholePercent } from "@/domain/progress";
 
 const first = (name: string) => name.split(" ")[0];
 
@@ -123,7 +124,7 @@ export function ShareWithFriends({
   const [mode, setMode] = useState<Mode>(initialMode);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(initialFriend && friends.some((f) => f.id === initialFriend) ? [initialFriend] : []));
   const [body, setBody] = useState("");
-  const [percent, setPercent] = useState(String(Math.round(startPercent ?? 0)));
+  const [percent, setPercent] = useState(String(wholePercent(startPercent ?? 0)));
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState("");
   const [noteState, send, sending] = useActionState<FriendNoteState, FormData>(sendFriendNoteAction, {});
@@ -213,7 +214,7 @@ export function ShareWithFriends({
             <span className="font-normal text-ink-muted">% of the way through</span>
           </span>
           <span id="spot-hint" className="text-xs font-normal text-ink-faint">
-            {startPercent != null ? `It starts where you are now (${Math.round(startPercent)}%).` : "Use the percent from your e-reader, or your page divided by the page count."}
+            {startPercent != null ? `It starts where you are now (${percentText(startPercent)}).` : "Use the percent from your e-reader, or your page divided by the page count."}
           </span>
         </label>
       )}
@@ -462,7 +463,7 @@ function standing(m: BuddyMember): string {
   if (m.status === "invited") return "Invited";
   if (m.percent == null) return "Joined";
   if (m.percent >= 100) return m.rating != null ? `Finished · ${stars(m.rating)}` : "Finished";
-  return `${Math.floor(m.percent)}%`;
+  return percentText(m.percent);
 }
 
 /**

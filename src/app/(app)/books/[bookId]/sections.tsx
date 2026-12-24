@@ -20,7 +20,7 @@ import {
   type PersonStatus,
 } from "@/domain/book-page";
 import { displayText } from "@/domain/moderation";
-import { formatDuration } from "@/domain/progress";
+import { formatDuration, percentText } from "@/domain/progress";
 import type { RaceRow } from "@/domain/race";
 import { cn } from "@/lib/cn";
 import { getBookDetails, getBookPeople, getBookRatings } from "@/lib/book-details";
@@ -391,13 +391,13 @@ const dateFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }
 function describeEvent(e: ProgressEventRow) {
   if (e.page != null) return `Page ${e.page}`;
   if (e.position_seconds != null) return `${formatDuration(e.position_seconds)} in`;
-  return `${Math.floor(e.percent)}%`;
+  return percentText(e.percent);
 }
 
 function LogRow({ event, previous, bookId }: { event: ProgressEventRow; previous: ProgressEventRow | undefined; bookId: string }) {
   const detail = [
     pagesDelta(event.page, previous?.page ?? null),
-    event.page != null || event.position_seconds != null ? `${Math.floor(event.percent)}%` : null,
+    event.page != null || event.position_seconds != null ? percentText(event.percent) : null,
     event.chapter_label,
     event.minutes ? minutesText(event.minutes) : null,
   ].filter(Boolean);

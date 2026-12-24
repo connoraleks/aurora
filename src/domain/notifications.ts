@@ -11,6 +11,7 @@ import { planAmount } from "./finish-by";
 import { duelTitle, questTitle, type DuelMetric } from "./competition";
 import { formatMeetingTime } from "./meetings";
 import { displayText } from "./moderation";
+import { reachPercent } from "./progress";
 
 export const NOTIFICATION_KINDS = [
   "friend_request",
@@ -257,7 +258,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
     case "spot_note":
       return {
         title: `${actor} left you a note in ${book}`,
-        body: d.percent != null ? `It opens when you reach ${Math.round(Number(d.percent))}%.` : "It opens when you get there.",
+        body: d.percent != null ? `It opens when you reach ${reachPercent(Number(d.percent))}%.` : "It opens when you get there.",
         href: bookPath,
       };
     case "spot_note_reached":

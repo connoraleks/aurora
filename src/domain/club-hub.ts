@@ -5,12 +5,14 @@
  * the iPhone app (ios/Aurora/Domain/ClubHub.swift) say exactly the same thing.
  */
 
+import { wholePercent } from "./progress";
+
 export interface StandingRow {
   user_id: string;
   progress_percent: number;
 }
 
-const pct = (p: number) => Math.floor(Math.max(0, Math.min(100, p)));
+const pct = wholePercent;
 
 /**
  * "You're at 42% · Ana leads at 71%". Percents round down, as everywhere. `nameOf` gives a

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { passedYou, raceMarkers, type BoardRow, type RaceRow } from "@/domain/race";
+import { percentText } from "@/domain/progress";
 import { cn } from "@/lib/cn";
 
 export interface RacePerson {
@@ -52,7 +53,7 @@ export function RaceLine({
           const person = people.get(m.user_id);
           const me = m.user_id === viewerId;
           const reading = readingIds.has(m.user_id);
-          const at = m.position >= 100 ? "finished" : `${Math.floor(m.position)}%`;
+          const at = m.position >= 100 ? "finished" : percentText(m.position);
           const photo = (
             <span
               className={cn(
