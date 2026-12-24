@@ -34,6 +34,8 @@ struct SettingsView: View {
 
     /// Keeps reader marks with the account (AnnotationSync). On unless switched off on this device.
     @AppStorage(AnnotationSync.enabledKey) private var syncMarks = true
+    /// Home's "Listening to …?" card, on this device. "Don't show again" on the card turns it off.
+    @AppStorage(ListeningNudge.enabledKey) private var listeningNudge = true
     @State private var profile: EditableProfile?
     @State private var savedProfile: EditableProfile?
     @State private var settings = AccountSettings.defaults
@@ -273,6 +275,7 @@ struct SettingsView: View {
                     // Back on: catch up at once with what changed while it was off.
                     if on { Task { await AnnotationSync.shared.sync() } }
                 }
+            Toggle("Ask what I'm listening to", isOn: $listeningNudge)
             NavigationLink("Log Audible from a screenshot") { AudibleAutoLogView() }
             Button("Import from Goodreads and more") { importingBooks = true }
                 .foregroundStyle(Theme.ink)
@@ -282,6 +285,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("New books in your library start with this format and spoiler shield. The shield hides club discussion past where you are.")
                 Text(Self.syncMarksHint)
+                Text(Self.listeningNudgeHint)
                 if profanityFilterFailed { Text("Couldn't save Filter strong language. Try again.").foregroundStyle(Theme.danger) }
             }
         }
@@ -322,6 +326,10 @@ struct SettingsView: View {
     /// What "Sync highlights and bookmarks" does, under the Reading settings.
     static let syncMarksHint =
         "Highlights, notes, bookmarks and saved words from the reader are kept with your account, so they're on your other devices and on each book's page. Only you see them. Switch it off and new ones stay on this \(DeviceName.model)."
+
+    /// What "Ask what I'm listening to" does, under the Reading settings.
+    static let listeningNudgeHint =
+        "If something is playing when you open Book Worms, Home asks if it's your audiobook and offers to update your place. This switch is for this \(DeviceName.model) only."
 
     /// The same words as the website's switch (`WEEKLY_PICKS_HINT` in src/domain/settings.ts).
     static let weeklyPicksHint =

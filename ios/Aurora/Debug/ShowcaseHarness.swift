@@ -56,6 +56,10 @@ enum Showcase {
     /// `-showcaseSpines`: well-known books with real covers and their spine colors (spineSample in ShowcaseFixtures).
     static let spines = ProcessInfo.processInfo.arguments.contains("-showcaseSpines")
 
+    /// `-showcaseListening`: as if another app were playing audio, for Home's "Listening to …?"
+    /// card. Add `-home.listeningNudge.enabled NO` to see Home after "Don't show again".
+    static let listening = ProcessInfo.processInfo.arguments.contains("-showcaseListening")
+
     /// `-showcaseShelf "oak|plant,bookends,cat"`: every bookcase (your Library and each profile)
     /// stands on those boards with those keepsakes out (ShelfLook.stored). Plain without it.
     static let shelfLook = argument("-showcaseShelf").map(ShelfLook.init(stored:))
