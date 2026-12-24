@@ -65,10 +65,9 @@ struct IconMetrics: Equatable {
     var railLabel: CGFloat { isLarge ? 11.5 : 10 }
     var railIconLabelSpacing: CGFloat { 2 }
 
-    /// The sheets' close capsule in the Duo's column: as tall as a rail tab, its word sized to match.
+    /// The sheets' round ✕ in the Duo's column: the size of the reader's close there.
     var closeHeight: CGFloat { isLarge ? 56 : 48 }
-    /// Large only; standard keeps `.body`, as the top bar's Done does.
-    var closeFont: CGFloat { isLarge ? 20 : 17 }
+    var closeGlyph: CGFloat { isLarge ? 22 : 19 }
 
     /// Every tap target these metrics set, for checking none drops under 44pt.
     var targets: [CGFloat] { [inPageTarget, railTabMinimum, railTab, closeHeight] }

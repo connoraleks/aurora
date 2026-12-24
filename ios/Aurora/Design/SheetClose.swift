@@ -1,7 +1,11 @@
 import SwiftUI
 
-/// How a sheet closes: one title, one action, used by both the top-left bar button and,
-/// on the iPhone Duo, a close button in the sheet's side status column.
+/// How a sheet closes: one action, shown as a round ✕, in the sheet's top bar or, on the
+/// iPhone Duo, at the top of the sheet's side status column.
+///
+/// The rule (Connor, 2026-12-24): an ✕ when the menu is closing, a back arrow only when you
+/// are going back to something. A sheet closes, so every sheet gets the ✕; the pages pushed
+/// inside it keep iOS's own back arrow. No sheet closes with the word Done or Cancel.
 ///
 /// Adopting it takes two lines, because a bar button has to be declared inside the sheet's
 /// NavigationStack while the column button has to sit outside it (so it stays on pages
@@ -11,56 +15,56 @@ import SwiftUI
 ///         Form { … }
 ///             .sheetCloseToolbarItem()                          // 1. the bar button
 ///     }
-///     .sheetClose("Done", disabled: isSaving) { save() }        // 2. title, action, column
+///     .sheetClose("Done", disabled: isSaving) { save() }        // 2. name, action, column
 ///     .followsAppTheme()
 ///
-/// - The bar button keeps the standard top-left `.cancellationAction` placement, with the
-///   same title, so ordinary iPhones and VoiceOver see what they saw before. On iOS 27 it
-///   also stops the bar from minimizing on scroll, so the button doesn't scroll away.
+/// - The title is what VoiceOver and the large content viewer say: "Cancel" where closing
+///   drops what the sheet was doing, "Done" where it keeps it, "Not now", "Later". It isn't
+///   drawn.
+/// - The bar button sits top left, across from a Save or Add on the right. A sheet with
+///   nothing to confirm passes `.trailing` and gets it top right. On iOS 27 it also stops the
+///   bar from minimizing on scroll, so the button doesn't scroll away.
 /// - On a folded Duo a sheet covers the status column down the right edge, so `sheetClose`
-///   moves the button there instead: the same title in gold on a glass pill, at the foot of
-///   the column, where the tab rail's lowest tab sits and the thumb already is. The top bar
-///   then leaves it out, so there is one Done, not two. Nothing changes where the sheet has no column of its
-///   own: other iPhones, iPad, the Duo unfolded upright, and the Duo unfolded sideways or
-///   half open (there iOS shows the sheet as a card that stops short of the column).
+///   draws the ✕ there instead: a round glass button just under the clock and battery, where
+///   the reader's close and iOS's own column buttons are (lower when a Live Activity pushes
+///   them down). The top bar then leaves it out, so there is one ✕, not two. A sheet that
+///   starts below the status items (half height) has it at the top of its own column. Nothing
+///   changes where the sheet has no column of its own: other iPhones, iPad, the Duo unfolded
+///   upright, and the Duo unfolded sideways or half open (there iOS shows the sheet as a card
+///   that stops short of the column).
 /// - The action defaults to `dismiss`. Pass one when closing does more (Settings saves
-///   unsaved profile edits) or a Cancel must undo something.
+///   unsaved profile edits, so nothing is lost) or closing must undo something.
 /// - `disabled` greys out both buttons. It doesn't block swipe-down; a sheet that must not
 ///   close mid-task still adds `.interactiveDismissDisabled(…)` itself.
-/// - `unsaved` is for sheets you type in: while it is true, the close button and a swipe down
-///   both ask "Discard what you wrote?" first (see `TypedText`). Saving closes as before.
-///   `question` changes the words, and can offer Save (a sheet of settings).
-/// - `look: .back` is for a sheet that opens on a list of pages (Customize your page): its
-///   close is then the same round back arrow, in the same corner, as the back button of the
-///   pages inside, so every page of the sheet leaves the same way. It stays in the top bar on
-///   the folded Duo too, where those back buttons are; the side column has no Cancel.
+/// - `unsaved` is for sheets you type in: while it is true, the ✕ and a swipe down both ask
+///   "Discard what you wrote?" first (see `TypedText`). Saving closes as before. `question`
+///   changes the words, and can offer Save (a sheet of settings, Customize your page).
 /// - Sheets without a navigation bar can use `sheetClose` alone: it adds the column button
 ///   and nothing else.
 extension View {
-    func sheetClose(_ title: String = "Close", look: SheetCloseButtonLook = .word, disabled: Bool = false,
+    func sheetClose(_ title: String = "Close", disabled: Bool = false,
                     unsaved: Bool? = nil, question: UnsavedQuestion = .typedText,
                     action: (() -> Void)? = nil) -> some View {
-        modifier(SheetCloseColumn(title: title, look: look, disabled: disabled, unsaved: unsaved, question: question, action: action))
+        modifier(SheetCloseColumn(title: title, disabled: disabled, unsaved: unsaved, question: question, action: action))
     }
 
     /// The bar button for the `sheetClose` around this sheet. Put it on the root view inside
-    /// the sheet's NavigationStack. A sheet whose only button is Done keeps it on the right
-    /// with `placement: .confirmationAction`, as it was before.
-    func sheetCloseToolbarItem(placement: ToolbarItemPlacement = .cancellationAction) -> some View {
-        modifier(SheetCloseBarButton(placement: placement))
+    /// the sheet's NavigationStack. A sheet with no Save or Add in its bar passes `.trailing`,
+    /// and its ✕ is on the right.
+    func sheetCloseToolbarItem(_ edge: SheetCloseEdge = .leading) -> some View {
+        modifier(SheetCloseBarButton(edge: edge))
     }
 }
 
-/// The bar button's look: its title in words, or the back arrow of the pages inside the sheet.
-enum SheetCloseButtonLook { case word, back }
+/// Which end of the sheet's top bar the ✕ is at.
+enum SheetCloseEdge { case leading, trailing }
 
 /// What `sheetClose` hands the bar button inside the NavigationStack.
 struct SheetCloseConfiguration {
     var title: String
-    var look: SheetCloseButtonLook = .word
     var disabled: Bool
     var action: () -> Void
-    /// The close is in the Duo's side column, so the bar leaves it out (one Done, not two).
+    /// The close is in the Duo's side column, so the bar leaves it out (one ✕, not two).
     var inColumn = false
 }
 
@@ -85,27 +89,41 @@ enum SheetCloseLayout {
             && insets.leading < 20
     }
 
-    /// The capsule's distance from the sheet's bottom edge: level with the tab rail's foot,
-    /// and above the front camera when it's in that corner (see CameraFoot).
-    static func bottomPadding(insets: EdgeInsets, cameraFoot: CGFloat = 0) -> CGFloat {
-        max(insets.bottom, 8, cameraFoot)
+    /// Where iOS's own column buttons start on the folded Duo with nothing pushing the status
+    /// items down, from the top of the window (measured; see StatusItemsEnd). Stands in until
+    /// iOS says where they end, and before iOS 27.1, which doesn't say.
+    static let foldedStatusItemsEnd: CGFloat = 174
+    /// The status items start within this much of the top of the window, so a sheet whose top
+    /// edge is lower than this doesn't reach them (a half-height sheet).
+    static let statusItemsStart: CGFloat = 100
+    /// From the sheet's top edge to the ✕ when nothing is above it in the column.
+    static let topMargin: CGFloat = 12
+    /// With the camera at the foot of the column iOS hides the clock and battery, and the
+    /// reader's close goes this far from the top of the window (`ReaderRailMetrics`).
+    static let cameraFootTop: CGFloat = 24
+
+    /// From the sheet's top edge to the top of the ✕: just under the status items, as the
+    /// reader's close and iOS's own column buttons are, and lower when a Live Activity pushes
+    /// them down. `statusItemsEnd` is where iOS says they end, measured in the sheet;
+    /// `sheetMinY` is the sheet's top edge in the window.
+    static func closeTop(statusItemsEnd: CGFloat?, sheetMinY: CGFloat, cameraFoot: CGFloat = 0) -> CGFloat {
+        // Turned so the camera is at the foot: no status items, the top of the column is free.
+        if cameraFoot > 0 { return max(topMargin, cameraFootTop - sheetMinY) }
+        // A sheet that starts below the status items has its own column to itself.
+        guard sheetMinY < statusItemsStart else { return topMargin }
+        return max(topMargin, statusItemsEnd ?? (foldedStatusItemsEnd - sheetMinY))
     }
 
-    /// Below this a sheet is too short to hold the button clear of the status items at
-    /// the top of the column (a sheet's top would be the column's top).
-    static let minimumSheetHeight: CGFloat = 120
-
-    /// The capsule's width: the slim tab rail's, so the column reads as one stack. It used to
-    /// fill the sheet's column less 6pt a side (72pt unfolded), wider than the rail and the
-    /// bell and gear above it (1.3 audit).
-    static func capsuleWidth(insets: EdgeInsets, metrics: IconMetrics) -> CGFloat {
-        max(0, min(insets.trailing - 12, metrics.railWidth))
+    /// Whether the column has room for the ✕ under `closeTop`, clear of the foot of the sheet
+    /// and of the camera when it's there. A sheet too short for it keeps the ✕ in its bar.
+    static func fits(closeTop: CGFloat, side: CGFloat, sheetHeight: CGFloat, insets: EdgeInsets, cameraFoot: CGFloat = 0) -> Bool {
+        closeTop + side + max(insets.bottom, 8, cameraFoot) <= sheetHeight
     }
 
-    /// From the sheet's trailing edge to the capsule's centre. iOS centres the clock and the
+    /// From the sheet's trailing edge to the centre of the ✕. iOS centres the clock and the
     /// column's buttons 6pt left of the window column's middle, and the rail sits on that
-    /// line too (`DuoTabRailLayout.systemCenterShift`); the capsule was centred in the
-    /// sheet's own column instead, a few points to the right of them. A folded sheet's column
+    /// line too (`DuoTabRailLayout.systemCenterShift`), not in the middle of the sheet's own
+    /// column, which is a few points to the right of them. A folded sheet's column
     /// is narrower than the window's (it stops short of the screen edge), so the line is found
     /// from the window: `sheetMaxX` is the sheet's trailing edge and `window` the window's
     /// width and column, all in window points. Without them, the sheet's column stands in.
@@ -131,7 +149,6 @@ enum SheetCloseLayout {
 
 private struct SheetCloseColumn: ViewModifier {
     let title: String
-    let look: SheetCloseButtonLook
     let disabled: Bool
     /// nil: this sheet has nothing typed to lose. true: closing asks first.
     let unsaved: Bool?
@@ -141,10 +158,13 @@ private struct SheetCloseColumn: ViewModifier {
     @Environment(\.iconMetrics) private var metrics
     @State private var askingToDiscard = false
     @State private var insets = EdgeInsets()
-    @State private var height: CGFloat = 0
-    @State private var cameraFoot: CGFloat = 0
-    /// The sheet's trailing edge in window points (see `SheetCloseLayout.centerFromTrailing`).
+    /// The whole sheet, its safe areas included.
+    @State private var sheetSize = CGSize.zero
+    /// The sheet's top and trailing edges in window points.
+    @State private var sheetMinY: CGFloat = 0
     @State private var sheetMaxX: CGFloat?
+    @State private var statusItems: StatusItemsEnd?
+    @State private var cameraFoot: CGFloat = 0
     @State private var id = UUID()
 
     private var closeNow: () -> Void { action ?? { dismiss() } }
@@ -157,9 +177,14 @@ private struct SheetCloseColumn: ViewModifier {
         return closeNow
     }
 
+    private var closeTop: CGFloat {
+        SheetCloseLayout.closeTop(statusItemsEnd: statusItems?.bottom(in: sheetSize), sheetMinY: sheetMinY, cameraFoot: cameraFoot)
+    }
+
     private var showsColumn: Bool {
-        look == .word && SheetCloseLayout.showsColumnButton(insets: insets)
-            && height + insets.top + insets.bottom >= SheetCloseLayout.minimumSheetHeight
+        SheetCloseLayout.showsColumnButton(insets: insets)
+            && SheetCloseLayout.fits(closeTop: closeTop, side: metrics.closeHeight, sheetHeight: sheetSize.height,
+                                     insets: insets, cameraFoot: cameraFoot)
     }
 
     func body(content: Content) -> some View {
@@ -170,35 +195,38 @@ private struct SheetCloseColumn: ViewModifier {
             // Nor the tab's cover zoom (CoverZoom.swift): a page that grows from a cover is put
             // away with a swipe down, and in a sheet that swipe closes the sheet.
             .environment(\.coverZoom, nil)
-            .environment(\.sheetClose, SheetCloseConfiguration(title: title, look: look, disabled: disabled, action: close, inColumn: showsColumn))
+            .environment(\.sheetClose, SheetCloseConfiguration(title: title, disabled: disabled, action: close, inColumn: showsColumn))
             .onGeometryChange(for: [CGFloat].self) { proxy in
                 let i = proxy.safeAreaInsets
-                // The content stops at the safe area; the sheet's edge is the column beyond it.
-                let maxX = (proxy.frame(in: .global).maxX + i.trailing).rounded()
-                return [i.top, i.leading, i.bottom, i.trailing, proxy.size.height, maxX]
+                let frame = proxy.frame(in: .global)
+                // The content stops at the safe area; the sheet's edges are beyond it.
+                return [i.top, i.leading, i.bottom, i.trailing,
+                        proxy.size.width + i.leading + i.trailing, proxy.size.height + i.top + i.bottom,
+                        (frame.minY - i.top).rounded(), (frame.maxX + i.trailing).rounded()]
             } action: { values in
                 insets = EdgeInsets(top: values[0], leading: values[1], bottom: values[2], trailing: values[3])
-                height = values[4]
-                sheetMaxX = values[5]
+                sheetSize = CGSize(width: values[4], height: values[5])
+                sheetMinY = values[6]
+                sheetMaxX = values[7]
             }
+            .tracksStatusItems($statusItems)
             .tracksCameraFoot($cameraFoot)
             // Over a friend's page, a sheet is still in your app's look: so is its text.
             .onAppear { if AppThemeStore.shared.showsPage { AppThemeStore.shared.showPage(id, tones: nil) } }
             .onDisappear { AppThemeStore.shared.hidePage(id) }
             // Over the whole sheet, safe areas included: the column is the trailing one.
             .overlay {
-                ZStack(alignment: .bottomTrailing) {
+                ZStack(alignment: .topTrailing) {
                     Color.clear.allowsHitTesting(false)
                     if showsColumn {
-                        let width = SheetCloseLayout.capsuleWidth(insets: insets, metrics: metrics)
+                        let side = metrics.closeHeight
                         let center = SheetCloseLayout.centerFromTrailing(insets: insets, sheetMaxX: sheetMaxX,
                                                                          window: SheetCloseLayout.windowColumn())
-                        SheetCloseCapsule(title: title, disabled: disabled, action: close)
-                            // The rail's width (the capsule keeps 6pt a side), on the line the
-                            // clock, the column's buttons and the rail share, at the rail's foot.
-                            .frame(width: width + 12)
-                            .padding(.trailing, max(0, center - (width + 12) / 2))
-                            .padding(.bottom, SheetCloseLayout.bottomPadding(insets: insets, cameraFoot: cameraFoot))
+                        SheetCloseRound(title: title, disabled: disabled, action: close)
+                            // On the line the clock, the column's buttons and the rail share,
+                            // just under the status items.
+                            .padding(.trailing, max(0, center - side / 2))
+                            .padding(.top, closeTop)
                     }
                 }
                 .ignoresSafeArea()
@@ -207,27 +235,23 @@ private struct SheetCloseColumn: ViewModifier {
 }
 
 private struct SheetCloseBarButton: ViewModifier {
-    let placement: ToolbarItemPlacement
+    let edge: SheetCloseEdge
     @Environment(\.sheetClose) private var close
 
     func body(content: Content) -> some View {
         if let close {
             content
                 .toolbar {
-                    // On the folded Duo the side column has it, within reach (Connor, 2026-12-16).
+                    // On the folded Duo the side column has it (Connor, 2026-12-16 and 12-24).
                     if !close.inColumn {
-                        ToolbarItem(placement: placement) {
-                            switch close.look {
-                            case .word:
-                                Button(close.title, action: close.action).disabled(close.disabled)
-                            case .back:
-                                // The system's back arrow, in its corner.
-                                Button(close.title, systemImage: "chevron.backward", action: close.action)
-                                    .labelStyle(.iconOnly)
-                                    // The system's own back arrows aren't in the accent color.
-                                    .tint(Theme.ink)
-                                    .disabled(close.disabled)
-                            }
+                        // Not `.confirmationAction` on the right: iOS fills that one with the
+                        // accent color, and closing isn't the sheet's main action.
+                        ToolbarItem(placement: edge == .leading ? .cancellationAction : .topBarTrailing) {
+                            Button(close.title, systemImage: "xmark", action: close.action)
+                                .labelStyle(.iconOnly)
+                                // Ink, like iOS's own ✕ and back arrows, not the accent color.
+                                .tint(Theme.ink)
+                                .disabled(close.disabled)
                         }
                     }
                 }
@@ -239,8 +263,8 @@ private struct SheetCloseBarButton: ViewModifier {
 }
 
 private extension View {
-    /// iOS 27 minimizes a navigation bar as you scroll down, taking Done/Cancel with it
-    /// until you scroll back; in a sheet that's the only way out, so it stays.
+    /// iOS 27 minimizes a navigation bar as you scroll down, taking the ✕ with it until you
+    /// scroll back; in a sheet that's the only way out, so it stays.
     @ViewBuilder func keepsSheetBarOnScroll() -> some View {
         if #available(iOS 27.0, *) {
             toolbarMinimizationBehavior(.never, for: .navigationBar)
@@ -250,58 +274,32 @@ private extension View {
     }
 }
 
-/// How the side-column close looks. Connor (2026-12-16) found the first one, an X over a
-/// small "Done" in a round pill, out of place; `.word` matches the top bar's Done/Cancel.
-enum SheetCloseLook {
-    /// The title in gold, like the bar button it replaces.
-    case word
-    /// A gold chevron: down (the sheet slides away) or back.
-    case arrowDown, arrowBack
-
-    static let current: SheetCloseLook = .word
-}
-
-/// The close button in the Duo's side column: the bar's Done/Cancel moved within reach,
-/// drawn like it (gold on a glass pill).
-struct SheetCloseCapsule: View {
+/// The ✕ in the Duo's side column: the bar's close moved to where iOS puts its own column
+/// buttons, drawn like the reader's close there (ink on round glass). It has been an ✕ over a
+/// small "Done" (out of place, Connor, 2026-12-16), then the word in gold on a pill at the foot
+/// of the column (out of place too, 2026-12-24).
+struct SheetCloseRound: View {
     let title: String
     let disabled: Bool
     let action: () -> Void
-    var look: SheetCloseLook = .current
     @Environment(\.iconMetrics) private var metrics
 
     var body: some View {
         Button(action: action) {
-            label
-                .foregroundStyle(Theme.accent)
-                .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, minHeight: metrics.closeHeight)
-                .contentShape(Capsule())
+            Image(systemName: "xmark")
+                .font(.system(size: metrics.closeGlyph, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .frame(width: metrics.closeHeight, height: metrics.closeHeight)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .disabled(disabled)
         .opacity(disabled ? 0.4 : 1)
+        // A capsule as wide as it is tall: a circle.
         .modifier(RailGlass())
-        .padding(.horizontal, 6)
-        .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityLabel(title)
         .accessibilityShowsLargeContentViewer {
             Label(title, systemImage: "xmark")
-        }
-    }
-
-    @ViewBuilder private var label: some View {
-        switch look {
-        case .word:
-            Text(title)
-                // Standard keeps the bar's own Dynamic Type body; large is fixed, as the rail is.
-                .font(metrics.size == .large ? .system(size: metrics.closeFont, weight: .medium) : .body.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        case .arrowDown:
-            Image(systemName: "chevron.down").font(.system(size: 20, weight: .semibold))
-        case .arrowBack:
-            Image(systemName: "chevron.backward").font(.system(size: 20, weight: .semibold))
         }
     }
 }

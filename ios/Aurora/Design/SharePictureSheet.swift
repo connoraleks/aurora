@@ -122,7 +122,7 @@ struct SharePictureSheet: View {
             .ambientBackground()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
             .task(id: Choice(shape: shapeName, look: lookChoice.wrappedValue, options: optionsKey)) { await render() }
         }
         .sheetClose("Done")
