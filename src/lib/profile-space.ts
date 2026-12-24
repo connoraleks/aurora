@@ -164,10 +164,10 @@ export async function getMyPage(): Promise<MyPage | null> {
   const readPage = (columns: string) => supabase.from("profile_pages").select(columns).eq("user_id", viewer.id).maybeSingle();
   const [withCards, top, library, shelves, plate, shelfLook, settings] = await Promise.all([
     readPage(`${PAGE_COLUMNS}, ${SHOWCASE_COLUMNS}, ${CARD_COLUMNS}`),
-    supabase.from("top_books").select("position, book:books(id, title, authors, cover_url)").eq("user_id", viewer.id).order("position"),
+    supabase.from("top_books").select("position, book:shown_book(id, title, authors, cover_url)").eq("user_id", viewer.id).order("position"),
     supabase
       .from("user_books")
-      .select("id, cover_url, rating, review, reviewed_at, own_series_name, book:books!inner(id, title, authors, cover_url, series_name)")
+      .select("id, rating, review, reviewed_at, own_series_name, book:shown_book!inner(id, title, authors, cover_url, series_name)")
       .eq("user_id", viewer.id)
       .order("updated_at", { ascending: false })
       .limit(1000),
@@ -198,14 +198,12 @@ export async function getMyPage(): Promise<MyPage | null> {
   } & Record<string, unknown> | null;
   type Row = {
     id?: string;
-    cover_url?: string | null;
     rating?: number | null;
     review?: string | null;
     reviewed_at?: string | null;
     own_series_name?: string | null;
     book: (SpaceBook & { series_name?: string | null }) | null;
   };
-  const own = new Map<string, string | null>();
   const books: SpaceBook[] = [];
   const reviewed: (MyPage["reviewed"][number] & { at: string })[] = [];
   const authorNames: string[] = [];
@@ -213,13 +211,11 @@ export async function getMyPage(): Promise<MyPage | null> {
   for (const row of (library.data ?? []) as unknown as Row[]) {
     if (!row.book) continue;
     const { series_name, ...book } = row.book;
-    const shown = { ...book, cover_url: row.cover_url ?? book.cover_url };
-    own.set(book.id, row.cover_url ?? null);
-    books.push(shown);
+    books.push(book);
     authorNames.push(...book.authors);
     const series = row.own_series_name ?? series_name;
     if (series) seriesNames.push(series);
-    if (row.id && row.review?.trim()) reviewed.push({ ...shown, entryId: row.id, rating: row.rating ?? null, review: row.review, at: row.reviewed_at ?? "" });
+    if (row.id && row.review?.trim()) reviewed.push({ ...book, entryId: row.id, rating: row.rating ?? null, review: row.review, at: row.reviewed_at ?? "" });
   }
   return {
     status: { text: p?.status_text ?? "", setAt: p?.status_set_at ?? null, pinned: p?.status_pinned ?? false },
@@ -230,8 +226,7 @@ export async function getMyPage(): Promise<MyPage | null> {
     themeNote: p?.theme_note ?? "",
     topBooks: ((top.data ?? []) as unknown as Row[])
       .map((r) => r.book)
-      .filter((b): b is SpaceBook => !!b)
-      .map((b) => ({ ...b, cover_url: own.get(b.id) ?? b.cover_url })),
+      .filter((b): b is SpaceBook => !!b),
     library: books,
     bookplate: plate.bookplate,
     bookplateReady: plate.ready,

@@ -501,7 +501,7 @@ extension AuroraAPI {
         if !bookIds.isEmpty {
             let found: [Duel.Book]? = try? await client
                 .from("books")
-                .select("id, title, authors, cover_url")
+                .select("id, title, authors, cover_url:shown_cover")
                 .in("id", values: bookIds.map(\.uuidString))
                 .execute()
                 .value

@@ -126,41 +126,4 @@ final class ProfileSpaceTests: XCTestCase {
         XCTAssertEqual(SpaceBook(try copy(id, title: "Dune", cover: "standard", own: nil)).coverUrl, "standard")
         XCTAssertNil(SpaceBook(try copy(id, title: "Dune", cover: nil, own: nil)).coverUrl)
     }
-
-    /// The page's rows name the shared book (the standard cover). The editor must show what
-    /// your page shows: the cover of your own copy.
-    func testThePageEditorShowsYourOwnCovers() throws {
-        let guide = UUID(), dune = UUID(), gone = UUID(), plain = UUID()
-        func shared(_ id: UUID, _ title: String) -> SpaceBook {
-            SpaceBook(id: id, title: title, authors: ["Douglas Adams"], coverUrl: "standard")
-        }
-        var settings = MyPageSettings()
-        settings.themeBook = shared(guide, "Guide")
-        settings.topBooks = [shared(dune, "Dune"), shared(gone, "Gone"), shared(guide, "Guide"), shared(plain, "Plain")]
-        let library = try [
-            copy(guide, title: "Guide", cover: "standard", own: "illustrated"),
-            copy(dune, title: "Dune", cover: "standard", own: "film tie-in"),
-            copy(plain, title: "Plain", cover: "standard", own: nil),
-        ].map { SpaceBook($0) }
-
-        settings.showCovers(of: library)
-
-        XCTAssertEqual(settings.themeBook?.coverUrl, "illustrated")
-        // In your order, and a book that left your library keeps the standard cover.
-        XCTAssertEqual(settings.topBooks.map(\.id), [dune, gone, guide, plain])
-        XCTAssertEqual(settings.topBooks.map(\.coverUrl), ["film tie-in", "standard", "illustrated", "standard"])
-
-        // The same on the copy the editor compares with, so covers alone are no unsaved change.
-        var original = MyPageSettings()
-        original.themeBook = shared(guide, "Guide")
-        original.topBooks = [shared(dune, "Dune"), shared(gone, "Gone"), shared(guide, "Guide"), shared(plain, "Plain")]
-        original.showCovers(of: library)
-        XCTAssertEqual(settings, original)
-
-        // Nothing loaded (the library failed to load): the page's own rows stand.
-        var untouched = MyPageSettings()
-        untouched.themeBook = shared(guide, "Guide")
-        untouched.showCovers(of: [])
-        XCTAssertEqual(untouched.themeBook?.coverUrl, "standard")
-    }
 }
