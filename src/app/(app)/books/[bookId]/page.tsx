@@ -6,8 +6,9 @@ import { preload } from "@/lib/preload";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
-import { Suspense } from "react";
+import { Suspense, type ComponentProps } from "react";
 import { CoverBackdrop } from "@/components/cover-backdrop";
+import { FinishByForm } from "@/components/finish-by";
 import { FinishWatcher } from "@/components/finish-moment";
 import type { RacePerson } from "@/components/race-line";
 import { MoreLikeBook } from "@/components/more-like-book";
@@ -30,6 +31,7 @@ import { chapterCount } from "@/domain/chapters";
 import { tagsLine } from "@/domain/book-tags";
 import { coverIdFromUrl } from "@/domain/covers";
 import { COMIC_KIND_LABEL, collectsReadLine, comicLabel, type CollectsProgress } from "@/domain/comics";
+import { finishPlan, planDate } from "@/domain/finish-by";
 import { gcdIssueUrl } from "@/domain/gcd";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
 import { describeProgress, formatDuration } from "@/domain/progress";
@@ -55,6 +57,7 @@ import {
 } from "@/lib/data";
 import { loadMyTags } from "@/lib/book-tags";
 import { loadPrivateBookIds } from "@/lib/private-books";
+import { getMyDailyAverage, getMyFinishGoal } from "@/lib/finish-by";
 import { loadMyFinishMoment } from "@/lib/finish-moment";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -111,7 +114,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   const { bookId } = await params;
   // `timer=start`: the app icon's "Start timer" shortcut (shortcutTarget).
   const { was, rate, timer: startTimer } = await searchParams;
-  const [page, timeZone, me, settings, chapterData, collections, myTags, finishMoment, timer, isPrivate] = await Promise.all([
+  const [page, timeZone, me, settings, chapterData, collections, myTags, finishMoment, timer, isPrivate, finishGoal] = await Promise.all([
     getBookPage(bookId),
     getViewerTimeZone(),
     getMyProfile(),
@@ -126,6 +129,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     getMyReadingTimer(),
     // Whether you keep this book to yourself (shared while the column isn't deployed yet).
     privateCopy(bookId),
+    // The day you want to finish it by, if you picked one.
+    getMyFinishGoal(bookId),
     // Nothing to collect from these two. They start the reads the cards further down wait
     // on (by book id alone), so those run beside the page's own instead of a round later.
     preloadBookSections(bookId),
@@ -155,6 +160,15 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
           timeZone,
         )
       : null;
+  const onTheWay = shelf?.status === "reading" || shelf?.status === "want_to_read";
+  const copy = shelf && {
+    percent: shelf.progress_percent,
+    format: shelf.format,
+    pages: shelf.total_pages ?? book.page_count,
+    seconds: shelf.total_seconds,
+  };
+  // With a day picked, the card says what that takes instead of when you'd finish at your pace.
+  const plan = copy && finishGoal ? finishPlan(copy, finishGoal.finishBy, today, null) : null;
   const meetingDay = nextMeeting ? dayKey(nextMeeting.starts_at, timeZone) : null;
   const atMeeting = estimate && meetingDay && shelf ? projectedPercent(estimate, shelf.progress_percent, today, meetingDay) : null;
   const meetingNote = atMeeting == null ? null : atMeeting >= 100 ? "you'll have finished by then" : `you'll be about ${atMeeting}% in`;
@@ -261,7 +275,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               book={book}
               comic={comic}
               estimate={estimate}
-              finish={estimate ? describeFinish(estimate, today) : null}
+              finish={plan && finishGoal ? `${plan.perDayText} to finish by ${planDate(finishGoal.finishBy, today)}` : estimate ? describeFinish(estimate, today) : null}
               span={span}
               today={today}
               lastEvent={events[0] ?? null}
@@ -417,6 +431,14 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               </MoreRow>
             )}
 
+            {copy && shelf && onTheWay && (
+              <MoreRow id="finish" icon={MORE_ICON.finish} label="Finish by" value={finishGoal ? planDate(finishGoal.finishBy, today) : "Pick a day"}>
+                <Suspense fallback={<div aria-busy="true" className="min-h-40" />}>
+                  <FinishByRow shelfId={shelf.id} bookId={book.id} copy={copy} goal={finishGoal} today={today} />
+                </Suspense>
+              </MoreRow>
+            )}
+
             {shelf && (
               <MoreRow id="tags" icon={MORE_ICON.tags} label="Tags" value={tagsLine(tagsHere)}>
                 <TagsEditor entryId={shelf.id} bookId={book.id} tags={tagsHere} mine={myTags.all} />
@@ -499,6 +521,12 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
  * Bigger art for the same cover when it's already known (or found quickly); otherwise the
  * lookup finishes after the page is sent, so the next visit has it.
  */
+/** The date form, once how much you read a day is known (it says whether the date fits). */
+async function FinishByRow(props: Omit<ComponentProps<typeof FinishByForm>, "average" | "onDone">) {
+  // A new date starts the form over, so its fields always show what is saved.
+  return <FinishByForm key={`${props.goal?.finishBy}-${props.goal?.remind}`} {...props} average={await getMyDailyAverage()} />;
+}
+
 /** Whether the reader keeps their copy of this book private. */
 async function privateCopy(bookId: string): Promise<boolean> {
   const viewer = await getViewer();
