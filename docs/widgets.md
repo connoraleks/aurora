@@ -6,11 +6,12 @@ Aurora ships these widgets in the `AuroraWidgets` extension (`ios/AuroraWidgets`
 |---|---|---|---|
 | Continue reading | Small, Medium, Large, Lock Screen inline + rectangular | Cover, %, time left, finish estimate; Large adds "Also reading". Long-press → Edit Widget to pin one book. | The book (the reader if the file is on the phone, else its page) |
 | Book and stats | Small, Medium, Large, Lock Screen inline + rectangular | Cover, title and % next to the streak, this week's pages or listening time, and the yearly goal as a count (a percent when the goal is in pages or hours); Large adds a bar for each of the last seven days. For looking only: no buttons. Long-press → Edit Widget to pin one book. | The book; the stats open Stats on Medium and Large |
-| Year bookshelf | Medium, Large | A spine for each book finished this year, drawn by the same rules as the Library's Spines view: its cover's colors, its genre's lettering, as thick as it is long. The current book leans at the end, and outlines stand for the rest of the goal | Library |
+| Bookshelf | Medium, Large | This year's finished books as spines drawn by the same rules as the Library's Spines view (its cover's colors, its genre's lettering, as thick as it is long), the current book leaning at the end and outlines for the rest of the goal. Long-press → Edit Widget for the settings below | Library |
+| Cover | Small, Medium, Large, and the tall size on an unfolded iPhone Duo | The book's art edge to edge, melting into a panel with where you are, Continue and +. Long-press → Edit Widget for the book, the + steps and Colors (your app theme, or the cover's own) | Continue opens the book; the rest opens Home |
 | Reading goal | Small, Lock Screen circular | Yearly goal ring + streak | Stats |
 | Reading streak | Lock Screen circular + inline | Streak days; "read today" when it's at risk | Stats |
 
-Book and stats (and the Year bookshelf) at every size and state, drawn from the widget's own code by
+Book and stats (and the Bookshelf) at every size and state, drawn from the widget's own code by
 `ios/scripts/render-widgets.sh` (large iPhone, then the smallest):
 [large](widgets/book-stats-large-phone.jpg), [small](widgets/book-stats-small-phone.jpg).
 Run the script again after changing the widget and replace the two images.
@@ -19,6 +20,50 @@ The bookshelf's spines come from `ios/Shared/Spines.swift` (the rules the Librar
 and `ios/Shared/WidgetSpines.swift` (fitting them on a shelf half as tall). The spine typefaces live in
 `ios/Aurora/Resources/Fonts` and are members of the widget extension too, listed in its `UIAppFonts`:
 a new face needs both.
+
+## The Bookshelf's settings
+
+`ios/AuroraWidgets/ShelfWidgetSettings.swift` holds what Edit Widget offers; every default is how the
+widget looked before the setting existed, so a widget already on a Home Screen never changes by itself.
+
+| Setting | Choices |
+|---|---|
+| Books | Finished this year, All the books I've read, My favorites (4.5 or 5 stars), Reading now, Want to read, or any of the reader's own shelves |
+| Order | Shelf order, Newest finished first, Author, Series, Title, Color |
+| Show | Spines or Covers |
+| Shelf | Walnut, Oak, White, Black, My theme's main color, My theme's accent, Blush, Mustard yellow, Terracotta, Sage green, Midnight blue, Burgundy, Plum, Glass, No shelf, and four older glass looks (night, soft cover, cover color, my theme) |
+| Background | Match the shelf, eleven plain colors, My theme's main color, My theme's accent, Smoked glass, Night glow, the book's cover (full color or muted), My app theme |
+| Custom title, Show title, Show book count | The heading over the shelf |
+| Outline books left in your goal | The dashed outlines on the year's shelf |
+
+Previews: [settings](widgets/bookshelf-settings-large-phone.jpg), [shelves](widgets/bookshelf-looks-large-phone.jpg),
+[backgrounds](widgets/bookshelf-backgrounds-large-phone.jpg),
+[theme colors](widgets/bookshelf-theme-large-phone.jpg).
+
+- Shelf used to be one Style (or Look) that set the background too. Its parameter is still `style`, and
+  the four other glass styles stay in `ShelfStyle`, last in the list, for the widgets set to them: Match the
+  shelf gives them the background they had. Don't hide them with an options provider: iOS then stores the
+  setting another way, and widgets already set lose their look on the update.
+- The theme's main color (a custom backdrop's color, or a preset's first) and accent reach the widget as
+  picked in `WidgetAppTheme`, which the app rewrites when the theme changes. Match the shelf puts each on
+  the other (and mustard and terracotta on cream). `ShelfWall.painted` picks dark or cream ink for any color.
+- The Cover widget's panel on My theme is the same main color, painted by the same `ShelfWall.painted`, so the
+  two match side by side ([previews](widgets/cover-my-theme.jpg)). Its words are always cream, so a light
+  main color is deepened there until they read, and only then do the two differ.
+- iOS lays a soft light over a widget's background on the Home Screen and not over what's drawn in front of it
+  (about 12% white at the top of the tile, 5% at the foot; measured on an iPhone Duo). So the Cover's wall is drawn in
+  `CoverWidgetBackground`, not behind the words, and wall contrast is checked with that light on
+  (`ShelfWall.sheen`). The preview script doesn't draw it: compare colors on a real Home Screen.
+- The heading's ink follows the background. A new plain color goes in `ShelfWall.all`, whose contrast is tested.
+- The app writes every shelf into the snapshot (`shelves`, up to 72 books each, over one shared list,
+  `shelfBooks`), so picking another one in Edit Widget works without opening the app.
+  `ios/Shared/WidgetShelves.swift` has the shelves, the orders and how covers fit.
+- Small covers (`…-260.jpg`) are saved after the snapshot. Until a book's cover is there, its title on
+  its spine's color stands in.
+- When not every book fits, finished shelves keep the latest finished and the others keep the start of
+  the reader's order. The chosen order then arranges the books that stayed.
+- Keep the kind `YearShelf` and the intent's name `ShelfStyleIntent`: renaming either resets the
+  widgets people already have.
 
 Research, mockups and what comes next (book club, log progress, extra-large dashboard):
 project files `aurora/widgets/`.

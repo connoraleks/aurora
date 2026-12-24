@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Year bookshelf widget's spines: the Library's Spines view (`Spines`) on a shelf half as
+/// The Bookshelf widget's spines: the Library's Spines view (`Spines`) on a shelf half as
 /// tall. Shape, type style and colors come from the same rules; what differs is what a small shelf
 /// needs to stay readable: lettering never goes below a readable size, and a title too long for
 /// its spine is shortened at a whole word instead of cut off. Plain numbers, so the tests share it.
@@ -117,7 +117,7 @@ enum WidgetSpines {
     // MARK: The shelves
 
     enum Slot: Equatable {
-        /// A finished book, by its place in the list.
+        /// A book, by its place in the list.
         case book(Int)
         case reading
         /// An outline for a book still to go.
@@ -138,25 +138,33 @@ enum WidgetSpines {
         min(10, asin(min(1, 3.6 / max(thickness, 3.6))) * 180 / .pi)
     }
 
-    /// What stands on each shelf: the finished books in order (the oldest left off when there are
-    /// more than fit), the book being read, then outlines for the rest of the goal while there's
-    /// room. Always `rows` shelves, some perhaps bare.
+    /// What stands on each shelf: the books in order (some left off when there are more than fit),
+    /// the book being read, then outlines for the rest of the goal while there's room. Always
+    /// `rows` shelves, some perhaps bare.
     /// - Parameters:
-    ///   - books: how wide each finished book is.
+    ///   - books: how wide each book is.
+    ///   - order: the books' places in `books`, in the order they stand; nil = as they are.
+    ///   - keepsLast: whether the first books are left off when they don't all fit (the oldest, on
+    ///     a shelf of finished books) or the last.
     ///   - reading: how wide the book being read is, with the room it leans into.
-    static func shelves(books: [Double], reading: Double?, empties: Int, rows: Int, width: Double) -> [[Slot]] {
+    ///   - gap: the space between two books.
+    ///   - empty: how wide an outline is.
+    static func shelves(books: [Double], order: [Int]? = nil, keepsLast: Bool = true, reading: Double?, empties: Int, rows: Int, width: Double,
+                        gap: Double = gap, empty: Double = emptyWidth) -> [[Slot]] {
+        let order = order ?? Array(books.indices)
         var shelves: [[Slot]] = []
-        for first in 0 ... books.count {
-            var pieces = books.indices.dropFirst(first).map { (Slot.book($0), books[$0]) }
+        for left in 0 ... books.count {
+            let kept = keepsLast ? left ..< books.count : 0 ..< books.count - left
+            var pieces = order.filter(kept.contains).map { (Slot.book($0), books[$0]) }
             if let reading { pieces.append((.reading, reading)) }
-            shelves = pack(pieces, empties: empties, rows: rows, width: width)
+            shelves = pack(pieces, empties: empties, rows: rows, width: width, gap: gap, empty: empty)
             if shelves.count <= rows { break }
         }
         shelves = Array(shelves.prefix(rows))
         return shelves + Array(repeating: [], count: rows - shelves.count)
     }
 
-    private static func pack(_ pieces: [(Slot, Double)], empties: Int, rows: Int, width: Double) -> [[Slot]] {
+    private static func pack(_ pieces: [(Slot, Double)], empties: Int, rows: Int, width: Double, gap: Double, empty: Double) -> [[Slot]] {
         var shelves: [[Slot]] = []
         var used = 0.0
         func fits(_ w: Double) -> Bool { !shelves.isEmpty && (shelves[shelves.count - 1].isEmpty || used + gap + w <= width) }
@@ -171,8 +179,8 @@ enum WidgetSpines {
         }
         for (slot, w) in pieces { add(slot, w) }
         for _ in 0 ..< max(0, empties) {
-            guard fits(emptyWidth) || shelves.count < rows else { break }
-            add(.empty, emptyWidth)
+            guard fits(empty) || shelves.count < rows else { break }
+            add(.empty, empty)
         }
         return shelves
     }

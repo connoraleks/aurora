@@ -32,6 +32,7 @@ import {
 } from "@/lib/data";
 import { getFriendInbox } from "@/lib/friend-notes";
 import { markSeen } from "@/lib/notifications";
+import { preload } from "@/lib/preload";
 import { getQuoteFeed } from "@/lib/quotes";
 import { getViewer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
@@ -62,22 +63,19 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const { q } = await searchParams;
   if (typeof q === "string" && q) redirect(`/friends/people?q=${encodeURIComponent(q)}`);
   const seen = markSeen({ friends: true });
-  const [overview, viewer, inbox, me, cheers] = await Promise.all([
-    getFriendsOverview(),
-    getViewer(),
-    getFriendInbox(),
-    getMyProfile(),
-    getCheerHistory(),
-  ]);
+  // Two rounds to the database. Everything that doesn't depend on who your friends are
+  // starts now, beside the friends list, and is collected with what does.
+  const own = Promise.all([getViewer(), getFriendInbox(), getMyProfile(), getCheerHistory(), getLeague(), getMyDuels()]);
+  preload(own);
+  const overview = await getFriendsOverview();
   const friendIds = overview.friends.map((f) => f.id);
-  const [activity, readingNow, lastActive, achievements, quotes, league, duels] = await Promise.all([
+  const [[viewer, inbox, me, cheers, league, duels], activity, readingNow, lastActive, achievements, quotes] = await Promise.all([
+    own,
     getFriendActivity(friendIds),
     getReadingNow(friendIds),
     getLastActive(friendIds),
-    getAchievementFeed(friendIds),
+    getAchievementFeed(overview.friends),
     getQuoteFeed(friendIds),
-    getLeague(),
-    getMyDuels(),
   ]);
   const myLeague = league.rows.find((r) => r.user_id === viewer?.id);
   const duelInvites = duels.filter((d) => d.status === "pending" && d.opponent_id === viewer?.id).length;

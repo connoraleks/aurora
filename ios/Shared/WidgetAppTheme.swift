@@ -27,6 +27,14 @@ struct WidgetAppTheme: Codable, Equatable {
     var accent: String?
     /// A lighter tone of the accent, for the end of progress bars (the app's accent hover).
     var accentHover: String?
+    /// Your backdrop's main color and your accent as picked, not toned for text: what the Bookshelf
+    /// widget paints its wall and its board with. Nil for the app's own (Book Worms and Book cover
+    /// have no main color), and in a file from an older build until the app next opens.
+    var mainColor: String?
+    var accentColor: String?
+
+    /// The app's own amber, for a theme (or no theme) that keeps it.
+    static let amber = "#f0b768"
 }
 
 #if DEBUG
@@ -34,13 +42,17 @@ extension WidgetAppTheme {
     /// Themes for the preview renderer (scripts/WidgetPreviews.swift), which runs without the
     /// app. WidgetThemeTests checks each one is exactly what WidgetThemeSync makes for its theme.
     static let previewNightSky = WidgetAppTheme(backdrop: .wash, wash: ["#222136", "#141527", "#0e0f1c", "#221c36"],
-                                                accent: "#b7a2e3", accentHover: "#c4b3e8")
+                                                accent: "#b7a2e3", accentHover: "#c4b3e8",
+                                                mainColor: "#3b3a6b", accentColor: "#b7a2e3")
     static let previewSunset = WidgetAppTheme(backdrop: .wash, wash: ["#45311e", "#3f211e", "#2c1b26"],
-                                              accent: "#efa198", accentHover: "#f2b2ab")
+                                              accent: "#efa198", accentHover: "#f2b2ab",
+                                              mainColor: "#f2a65a", accentColor: "#ec8d82")
     static let previewMeadow = WidgetAppTheme(backdrop: .wash, wash: ["#252e1f", "#1a231a", "#3a351f"],
-                                              accent: "#93c4a0", accentHover: "#a6cfb1")
+                                              accent: "#93c4a0", accentHover: "#a6cfb1",
+                                              mainColor: "#6f9a5e", accentColor: "#93c4a0")
     /// Custom: the default custom backdrop (#2f6f73) and accent (#5b8def).
     static let previewCustom = WidgetAppTheme(backdrop: .wash, wash: ["#293737", "#192c2c", "#131f1f"],
-                                              accent: "#97b7f5", accentHover: "#aac4f7")
+                                              accent: "#97b7f5", accentHover: "#aac4f7",
+                                              mainColor: "#2f6f73", accentColor: "#5b8def")
 }
 #endif

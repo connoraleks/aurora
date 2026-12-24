@@ -31,6 +31,7 @@ import { getBookQuotes } from "@/lib/quotes";
 import { MarkItem } from "@/components/marks";
 import { marksSummary } from "@/domain/marks";
 import { getBookMarks } from "@/lib/marks";
+import { preload } from "@/lib/preload";
 import { deleteProgressEventAction } from "../actions";
 import { AskFirstButton } from "@/components/ui/ask-first";
 import { ReadersFold } from "@/components/what-readers-say";
@@ -61,6 +62,15 @@ const ICON = {
 // ---------------------------------------------------------------------------
 // Header extras: genres and the headline rating load after the page (outside catalogs).
 // ---------------------------------------------------------------------------
+
+/**
+ * Starts the reads the sections in this file wait on, so they go to the database beside the
+ * page's own reads instead of a round later. Each loader is remembered for the request, so
+ * the section that asks again gets the same answer. Call it before the page's first await.
+ */
+export function preloadBookSections(bookId: string): void {
+  preload(getBookDetails(bookId), getBookRatings(bookId), getBookPeople(bookId), getBookQuotes(bookId), getBookMarks(bookId));
+}
 
 /** Up to three genre chips over the title; each opens Discover for that genre. */
 export async function HeroGenres({ bookId }: { bookId: string }) {

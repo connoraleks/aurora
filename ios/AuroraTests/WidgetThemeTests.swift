@@ -36,6 +36,20 @@ final class WidgetThemeTests: XCTestCase {
         XCTAssertEqual(WidgetThemeSync.make(theme("custom", "custom", accentColor: "#5b8def", backdropColor: "#2f6f73")), .previewCustom)
     }
 
+    /// The bookshelf paints with the colors as picked, not the ones toned for text.
+    func testTheShelfGetsYourColorsAsPicked() {
+        let made = WidgetThemeSync.make(theme("custom", "custom", accentColor: "#7a5c00", backdropColor: "#1f3f8f"))
+        XCTAssertEqual(made?.mainColor, "#1f3f8f")
+        XCTAssertEqual(made?.accentColor, "#7a5c00")
+        // The app's amber over your own colors; nothing to pass on for the app's own glow.
+        XCTAssertEqual(WidgetThemeSync.make(theme("rain", "cream"))?.accentColor, WidgetAppTheme.amber)
+        XCTAssertNil(WidgetThemeSync.make(theme("glow", "sage"))?.mainColor)
+        // A theme saved by an older build still opens.
+        let old = try? JSONDecoder().decode(WidgetAppTheme.self, from: Data(##"{"backdrop":"wash","wash":["#222136"],"accent":"#b7a2e3"}"##.utf8))
+        XCTAssertEqual(old?.accent, "#b7a2e3")
+        XCTAssertNil(old?.mainColor)
+    }
+
     /// Every preset and some hard custom colors: the faintest widget text and the accent read at
     /// 4.5:1 on every wash color and on the stat tiles over them.
     func testEveryThemeStaysReadable() {

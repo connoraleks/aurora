@@ -26,9 +26,11 @@ import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
 import { LibraryCardShare, LibraryCardSlot } from "@/components/library-card";
 import { ReaderPortraitPanel } from "@/components/reader-portrait";
 import { getViewerTimeZone } from "@/lib/time-zone";
-import { getMyProfile, getPerson } from "@/lib/data";
-import { getGuestbook, getMyAppTheme, getProfileSpace } from "@/lib/profile-space";
+import { findPerson, getMyProfile, getPerson } from "@/lib/data";
+import { preload } from "@/lib/preload";
+import { getGuestbook, getMyAppTheme, getProfileSpace, type GuestbookNote } from "@/lib/profile-space";
 import { washStops } from "@/domain/app-theme";
+import type { ReaderQuotes } from "@/domain/quotes";
 import { getReaderQuotes } from "@/lib/quotes";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { bookcasePalettes } from "@/lib/spine-colors";
@@ -45,16 +47,23 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const kind = parseKind(query.type);
   const stackId = typeof query.stack === "string" ? query.stack : null;
   const seriesKey = typeof query.series === "string" ? query.series : null;
-  const [page, viewer, me, cookieStore, timeZone] = await Promise.all([getPerson(username), getViewer(), getMyProfile(), cookies(), getViewerTimeZone()]);
+  // Two rounds to the database: whose page this is, then everything keyed by their id.
+  const [found, viewer, me, cookieStore, timeZone] = await Promise.all([findPerson(username), getViewer(), getMyProfile(), cookies(), getViewerTimeZone()]);
   // A blocked person's profile is invisible (RLS), so this 404s across a block either way.
-  if (!page) notFound();
+  if (!found) notFound();
+  // The guestbook and quotes are drawn further down, by their own sections. Their reads start
+  // here, beside the page's own, instead of after it. RLS decides what each one returns.
+  const guestbook = getGuestbook(found.id);
+  const quotes = getReaderQuotes(found.id, 12);
+  preload(guestbook, quotes);
   // getMyAppTheme is the layout's own read (cached for this request), so this costs nothing.
-  const [space, appTheme, palettes] = await Promise.all([
-    getProfileSpace(page.person.id),
-    getMyAppTheme(),
-    // The Spines view draws each book in its cover's colors.
-    view === "spines" && page.canSeeShelf ? createClient().then((supabase) => bookcasePalettes(supabase, page.shelf.map((e) => e.book.cover_url))) : undefined,
-  ]);
+  const [page, space, appTheme] = await Promise.all([getPerson(username), getProfileSpace(found.id), getMyAppTheme()]);
+  if (!page) notFound();
+  // The Spines view draws each book in its cover's colors, so it needs the shelf first.
+  const palettes =
+    view === "spines" && page.canSeeShelf
+      ? await createClient().then((supabase) => bookcasePalettes(supabase, page.shelf.map((e) => e.book.cover_url)))
+      : undefined;
   const filterProfanity = me?.filter_profanity ?? true;
   const firstName = page.person.display_name.split(" ")[0];
   const { person, isMe, friendship, sharedClubs, collections, canSeeShelf, acceptsFriendRequests, bookcase } = page;
@@ -195,12 +204,13 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
     ),
     quotes: (
       <Suspense fallback={null}>
-        <ProfileQuotes userId={person.id} firstName={person.display_name.split(" ")[0]} isMe={isMe} />
+        <ProfileQuotes quotes={quotes} firstName={person.display_name.split(" ")[0]} isMe={isMe} />
       </Suspense>
     ),
     guestbook: (isMe || canSeeShelf || friendship?.status === "accepted") && viewer && (
         <Suspense fallback={null}>
           <Guestbook
+            guestbook={guestbook}
             ownerId={person.id}
             viewerId={viewer.id}
             firstName={firstName}
@@ -301,6 +311,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
 
 /** Notes friends left on the page, newest first, with the sign form for friends. */
 async function Guestbook({
+  guestbook,
   ownerId,
   viewerId,
   firstName,
@@ -308,6 +319,8 @@ async function Guestbook({
   canSign,
   filterProfanity,
 }: {
+  /** The notes, already on their way (the page starts the read). */
+  guestbook: Promise<GuestbookNote[]>;
   ownerId: string;
   viewerId: string;
   firstName: string;
@@ -315,7 +328,7 @@ async function Guestbook({
   canSign: boolean;
   filterProfanity: boolean;
 }) {
-  const notes = await getGuestbook(ownerId);
+  const notes = await guestbook;
   if (notes.length === 0 && !canSign && !isMe) return null;
   return (
     <section id="guestbook" aria-labelledby="guestbook-title" className="flex scroll-mt-24 flex-col gap-4">
@@ -350,8 +363,8 @@ function StatFact({ label, value }: { label: string; value: number }) {
  * the newest. Covered when the person looking hasn't started the book; left out (and only
  * counted) when they're reading it and haven't got that far.
  */
-async function ProfileQuotes({ userId, firstName, isMe }: { userId: string; firstName: string; isMe: boolean }) {
-  const [data, me] = await Promise.all([getReaderQuotes(userId, 12), getMyProfile()]);
+async function ProfileQuotes({ quotes, firstName, isMe }: { quotes: Promise<ReaderQuotes>; firstName: string; isMe: boolean }) {
+  const [data, me] = await Promise.all([quotes, getMyProfile()]);
   const locked = lockedProfileMessage(data.lockedCount);
   if (data.quotes.length === 0 && !locked && !isMe) return null;
   const more = data.total - data.quotes.length;

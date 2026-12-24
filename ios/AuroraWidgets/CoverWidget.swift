@@ -10,9 +10,7 @@ import WidgetKit
 struct CoverWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "Cover", intent: CoverIntent.self, provider: CoverProvider()) { entry in
-            CoverWidgetView(entry: entry)
-                .environment(\.widgetPalette, entry.palette)
-                .containerBackground(for: .widget) { CoverArtBackground(book: entry.book) }
+            CoverWidgetTile(entry: entry)
         }
         .configurationDisplayName("Cover")
         .description("Your book's cover art, the chapter you're in, and a + to log without opening the app.")
@@ -27,6 +25,35 @@ struct CoverWidget: Widget {
         if #available(iOS 27.0, *) { families.append(.systemExtraLargePortrait) }
         #endif
         return families
+    }
+}
+
+/// The words over their background, on the Home Screen.
+private struct CoverWidgetTile: View {
+    let entry: SnapshotEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        CoverWidgetView(entry: entry)
+            .environment(\.widgetPalette, entry.palette)
+            .containerBackground(for: .widget) { CoverWidgetBackground(entry: entry, size: family) }
+    }
+}
+
+/// The art and, on My theme, the painted wall under the words. The wall belongs here and not
+/// behind the words themselves: iOS lights a widget's background (`ShelfWall.sheen`) and not what's
+/// in front of it, so a wall drawn with the words comes out darker than the Bookshelf's.
+struct CoverWidgetBackground: View {
+    let entry: SnapshotEntry
+    let size: WidgetFamily
+
+    var body: some View {
+        ZStack {
+            CoverArtBackground(book: entry.book)
+            CoverWidgetView(entry: entry, size: size, drawsWall: true)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
     }
 }
 
@@ -77,40 +104,50 @@ struct CoverWidgetView: View {
     let entry: SnapshotEntry
     /// Set to draw a size outside a widget (the preview renderer); nil follows the widget.
     var size: WidgetFamily?
+    /// Draws only the painted wall, and the words not at all: they're laid out to find where it goes.
+    var drawsWall = false
     @Environment(\.widgetFamily) private var widgetFamily
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
     @Environment(\.widgetPalette) private var palette
 
     private var family: WidgetFamily { size ?? widgetFamily }
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if drawsWall {
+            tile
+        } else {
+            tile
+                .foregroundStyle(ink)
+                // Only Continue opens the book; a tap anywhere else opens the app at Home (Connor, 2026-12-14).
+                .widgetURL(AuroraLink.home)
+        }
+    }
+
+    private var tile: some View {
         GeometryReader { geo in
             Group {
                 if let book = entry.book {
                     content(book, in: geo.size)
-                } else {
+                } else if !drawsWall {
                     SetupNote(text: entry.isSetUp ? "Nothing on the go. Start a book in Book Worms." : "Open Book Worms to see your book here.")
                         .padding(16)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
         }
-        .foregroundStyle(WidgetTheme.ink)
         .multilineTextAlignment(.leading)
-        // Only Continue opens the book; a tap anywhere else opens the app at Home (Connor, 2026-12-14).
-        .widgetURL(AuroraLink.home)
     }
 
     @ViewBuilder private func content(_ book: WidgetSnapshot.Book, in size: CGSize) -> some View {
         switch family {
         case .systemSmall:
-            panel(book, tile: size) { smallPanel(book) }
+            panel(book, tile: size, fade: Self.smallFade) { smallPanel(book) }
         case .systemMedium:
-            panel(book, tile: size) { mediumPanel(book) }
+            panel(book, tile: size, fade: Self.mediumFade) { mediumPanel(book) }
         default:
             // Large, and the tall size: the tall one has room for today's ring and the week.
             let tall = size.height > size.width * 1.3
-            panel(book, tile: size) { largePanel(book, tall: tall, width: size.width) }
+            panel(book, tile: size, fade: Self.largeFade(tall: tall)) { largePanel(book, tall: tall, width: size.width) }
         }
     }
 
@@ -122,45 +159,92 @@ struct CoverWidgetView: View {
     /// art, blurred ahead of time (a SwiftUI blur in a widget comes out blocky), lined up exactly
     /// with the art behind.
     ///
-    /// On My theme the frost loses nearly all its colour and your theme's colours cover it more
-    /// thickly, so a bright cover (neon green, say) can't drown the theme out; the art above the
-    /// panel stays as it is.
-    private func panel(_ book: WidgetSnapshot.Book, tile: CGSize, @ViewBuilder _ content: () -> some View) -> some View {
-        let themed = Self.themeWash(entry) != nil
-        return content()
+    /// On My theme the panel is your theme's main color, painted as the Bookshelf widget paints its
+    /// wall with it, so the two match side by side. That wall is in the widget's background
+    /// (`CoverWidgetBackground`), and the words here have nothing of their own behind them.
+    @ViewBuilder private func panel(_ book: WidgetSnapshot.Book, tile: CGSize, fade: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
+        let words = content()
+            .environment(\.widgetPalette, panelPalette)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                ZStack {
-                    if showsBackground {
-                        Color.clear
-                            .overlay(alignment: .bottom) { frosted(book, tile: tile).saturation(themed ? 0.08 : 1) }
-                            .clipped()
-                        washLayer(book).opacity(themed ? 0.86 : 0.72)
-                    }
-                    LinearGradient(colors: [.clear, .black.opacity(showsBackground ? 0.32 : 0.2)], startPoint: .top, endPoint: .bottom)
-                }
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.85), location: 0.3), .init(color: .black, location: 0.5)],
-                                     startPoint: .top, endPoint: .bottom))
+        if drawsWall {
+            words.hidden().background {
+                if let wall { painted(wall, book: book, tile: tile, fade: fade) }
             }
-    }
-
-    /// The panel's colour: your theme's colours corner to corner with Colors set to My theme (and a
-    /// theme with a backdrop), else the cover's own.
-    @ViewBuilder private func washLayer(_ book: WidgetSnapshot.Book) -> some View {
-        if let colors = Self.themeWash(entry) {
-            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
         } else {
-            Self.washColor(for: book)
+            words.background {
+                if wall == nil {
+                    ZStack {
+                        if showsBackground {
+                            Color.clear
+                                .overlay(alignment: .bottom) { frosted(book, tile: tile) }
+                                .clipped()
+                            Self.washColor(for: book).opacity(0.72)
+                        }
+                        LinearGradient(colors: [.clear, .black.opacity(showsBackground ? 0.32 : 0.2)], startPoint: .top, endPoint: .bottom)
+                    }
+                    .mask(Self.melt)
+                }
+            }
         }
     }
 
-    /// Your theme's backdrop colours, deepened like the cover's, or nil to use the cover's.
-    static func themeWash(_ entry: SnapshotEntry) -> [Color]? {
-        guard entry.backdrop == .theme, let theme = entry.theme, theme.backdrop == .wash else { return nil }
-        // The widget file holds them laid over night for flat backgrounds; on the poster they're
-        // lifted back to the same dusky strength as a cover's colour.
-        let colors = theme.wash.compactMap { Color(hex: $0) }.map { deepened(UIColor($0), lift: 0.36) }
-        return colors.isEmpty ? nil : colors
+    /// How a panel comes in over the art: soft from its top edge, solid halfway down.
+    private static let melt = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.85), location: 0.3), .init(color: .black, location: 0.5)],
+                                             startPoint: .top, endPoint: .bottom)
+
+    /// The wall on My theme. The art melts into it slowly, from above the panel to behind the title.
+    /// Where the words start, what's left of the art is multiplied by the wall, which can only
+    /// darken it, so the words read on any cover.
+    private func painted(_ wall: ShelfWall, book: WidgetSnapshot.Book, tile: CGSize, fade: CGFloat) -> some View {
+        GeometryReader { geo in
+            let lead = fade / 2
+            let height = max(1, geo.size.height + lead)
+            // The words' place in the wall, and where the last of the art is gone.
+            let words = lead + fade
+            let solid = words + min(fade, (height - words) / 2)
+            // The wall's own shading runs from the first words down, as it does on the Bookshelf.
+            let top = Color(hex: wall.top(startingAt: 1 - (height - words) / max(1, tile.height))) ?? .clear
+            ZStack {
+                Color.clear
+                    .overlay(alignment: .bottom) { frosted(book, tile: tile, sigma: 1.2).background(.black).saturation(0.6).colorMultiply(top) }
+                    .clipped()
+                    .mask(Self.ease(from: lead * 0.6, to: words, in: height))
+                LinearGradient(stops: [.init(color: top, location: words / height), .init(color: Color(hex: wall.bottom) ?? .clear, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .mask(Self.ease(from: 0, to: solid, in: height))
+            }
+            .frame(width: geo.size.width, height: height)
+            .offset(y: -lead)
+        }
+    }
+
+    /// Clear down to `start`, solid from `end`, with no visible edge at either.
+    private static func ease(from start: CGFloat, to end: CGFloat, in height: CGFloat) -> LinearGradient {
+        let stops = (0 ... 8).map { step -> Gradient.Stop in
+            let t = Double(step) / 8
+            return .init(color: .black.opacity(t * t * (3 - 2 * t)), location: (start + (end - start) * CGFloat(t)) / height)
+        }
+        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+    }
+
+    /// The panel on My theme; nil for the cover's own color: with Colors set to Cover, a theme with
+    /// no main color, and where iOS drops the background. The words are always cream here, so a
+    /// light main color is deepened until they read.
+    private var wall: ShelfWall? {
+        guard drawsWall || showsBackground, entry.backdrop == .theme, let theme = entry.theme else { return nil }
+        // A theme file from an older build has only the wash, until the app next opens.
+        return ShelfWall.painted(theme.mainColor ?? theme.wash.first, alwaysCream: true)
+    }
+
+    private var ink: Color { wall.flatMap { Color(hex: $0.ink) } ?? WidgetTheme.ink }
+    private var inkMuted: Color { wall.map { ink.opacity($0.mutedOpacity) } ?? WidgetTheme.inkMuted }
+
+    /// The accent stays; on the painted panel the buttons are a shade of it rather than a tint of
+    /// the accent, which would leave their text too faint.
+    private var panelPalette: WidgetPalette {
+        var palette = self.palette
+        if let pill = wall?.pill { palette.buttonFill = (pill.isBlack ? Color.black : .white).opacity(pill.opacity) }
+        return palette
     }
 
     /// The cover's main colour, deepened so cream text reads on it: kept rich (not grey), never
@@ -170,19 +254,19 @@ struct CoverWidgetView: View {
     }
 
     /// `base` deepened for cream text: near-greys stay grey, colours get a little richer, and
-    /// nothing is brighter than 0.42 (or darker than `lift`).
-    static func deepened(_ base: UIColor, lift: CGFloat = 0) -> Color {
+    /// nothing is brighter than 0.42.
+    static func deepened(_ base: UIColor) -> Color {
         var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         guard base.getHue(&h, saturation: &sat, brightness: &b, alpha: &a) else { return Color(base) }
         // Near-grey covers keep their grey; coloured ones get a little richer.
         let saturation = sat < 0.12 ? sat : min(0.85, max(sat, 0.55))
-        return Color(hue: Double(h), saturation: Double(saturation), brightness: Double(min(max(b, lift), 0.42)))
+        return Color(hue: Double(h), saturation: Double(saturation), brightness: Double(min(b, 0.42)))
     }
 
     /// The tile's art, blurred, at the tile's size and top-aligned like `CoverArtBackground`, so
     /// the glass shows the blurred version of exactly what's behind it.
-    @ViewBuilder private func frosted(_ book: WidgetSnapshot.Book, tile: CGSize) -> some View {
-        if let image = WidgetStore.coverImage(book.coverFile, maxPixels: 360).flatMap(CoverBlur.blurred) {
+    @ViewBuilder private func frosted(_ book: WidgetSnapshot.Book, tile: CGSize, sigma: Double = 7) -> some View {
+        if let image = WidgetStore.coverImage(book.coverFile, maxPixels: 360).flatMap({ CoverBlur.blurred($0, sigma: sigma) }) {
             Image(uiImage: image)
                 .resizable()
                 .interpolation(.high)
@@ -196,6 +280,11 @@ struct CoverWidgetView: View {
     }
 
     // MARK: Sizes
+
+    /// The space above the words, where the art melts into the panel.
+    private static let smallFade: CGFloat = 34
+    private static let mediumFade: CGFloat = 40
+    private static func largeFade(tall: Bool) -> CGFloat { tall ? 76 : 56 }
 
     private func smallPanel(_ book: WidgetSnapshot.Book) -> some View {
         HStack(spacing: 6) {
@@ -221,7 +310,7 @@ struct CoverWidgetView: View {
                 .frame(width: 29, height: 29)
         }
         .padding(.horizontal, 12)
-        .padding(.top, 34)
+        .padding(.top, Self.smallFade)
         .padding(.bottom, 12)
     }
 
@@ -235,7 +324,7 @@ struct CoverWidgetView: View {
                 if let place = book.placeLine ?? book.overline {
                     Text(place)
                         .font(.system(size: 11))
-                        .foregroundStyle(WidgetTheme.inkMuted)
+                        .foregroundStyle(inkMuted)
                         .lineLimit(1)
                 }
             }
@@ -245,7 +334,7 @@ struct CoverWidgetView: View {
         }
         .padding(.leading, 16)
         .padding(.trailing, 12)
-        .padding(.top, 40)
+        .padding(.top, Self.mediumFade)
         .padding(.bottom, 12)
     }
 
@@ -255,7 +344,7 @@ struct CoverWidgetView: View {
                 Text(over.uppercased())
                     .font(WidgetTheme.overline)
                     .tracking(1.4)
-                    .foregroundStyle(WidgetTheme.ink.opacity(0.78))
+                    .foregroundStyle(ink.opacity(max(0.78, wall?.mutedOpacity ?? 0)))
                     .lineLimit(1)
             }
             Text(book.title)
@@ -266,7 +355,7 @@ struct CoverWidgetView: View {
             if let place = book.placeLine {
                 Text(place)
                     .font(.system(size: 12))
-                    .foregroundStyle(WidgetTheme.inkMuted)
+                    .foregroundStyle(inkMuted)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     .padding(.top, 4)
@@ -278,7 +367,7 @@ struct CoverWidgetView: View {
                 if let left = book.leftInBook {
                     Text(left)
                         .font(.system(size: 12))
-                        .foregroundStyle(WidgetTheme.inkMuted)
+                        .foregroundStyle(inkMuted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -296,7 +385,7 @@ struct CoverWidgetView: View {
             }
         }
         .padding(.horizontal, 18)
-        .padding(.top, tall ? 76 : 56)
+        .padding(.top, Self.largeFade(tall: tall))
         .padding(.bottom, 16)
     }
 
@@ -307,12 +396,12 @@ struct CoverWidgetView: View {
         Link(destination: AuroraLink.book(book.bookId)) {
             Text(compact ? "Continue" : "Continue · \(book.percentText)")
                 .font(.system(size: compact ? 12 : 13, weight: .semibold))
-                .foregroundStyle(WidgetTheme.ink)
+                .foregroundStyle(ink)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, compact ? 11 : 14)
                 .frame(height: compact ? 30 : 32)
-                .background(Capsule().fill(palette.isThemed ? palette.accent.opacity(0.2) : Color.white.opacity(0.12)))
+                .background(Capsule().fill(panelPalette.buttonFill ?? (palette.isThemed ? palette.accent.opacity(0.2) : Color.white.opacity(0.12))))
                 .overlay(Capsule().strokeBorder(palette.isThemed ? palette.accent.opacity(0.8) : WidgetTheme.ink.opacity(0.55), lineWidth: 1))
                 .widgetAccentable()
         }
@@ -342,7 +431,7 @@ struct CoverWidgetView: View {
                         .lineLimit(1)
                     Text("Today")
                         .font(.system(size: 11))
-                        .foregroundStyle(WidgetTheme.inkMuted)
+                        .foregroundStyle(inkMuted)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -366,7 +455,7 @@ struct CoverWidgetView: View {
                             .widgetAccentable()
                         Text(WidgetSnapshot.dayLetter(day.date))
                             .font(.system(size: 8.5, weight: .semibold))
-                            .foregroundStyle(WidgetTheme.inkMuted)
+                            .foregroundStyle(inkMuted)
                     }
                 }
             }
@@ -391,12 +480,12 @@ struct CoverWidgetView: View {
 
 /// The cover blurred once on the CPU and kept small: drawn scaled up it's a smooth frost.
 enum CoverBlur {
-    static func blurred(_ image: UIImage) -> UIImage? {
+    static func blurred(_ image: UIImage, sigma: Double = 7) -> UIImage? {
         guard let cg = image.cgImage else { return nil }
         let source = CIImage(cgImage: cg)
         let scale = 120 / max(1, source.extent.width)
         let small = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-        let blurred = small.clampedToExtent().applyingGaussianBlur(sigma: 7).cropped(to: small.extent)
+        let blurred = small.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: small.extent)
         guard let out = CIContext().createCGImage(blurred, from: small.extent) else { return nil }
         return UIImage(cgImage: out)
     }
