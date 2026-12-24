@@ -44,9 +44,8 @@ final class ShelfModel {
     /// Counts loads and on-screen changes, so an answer that was asked for before a newer
     /// one (or before a change shown ahead of its save) never overwrites it.
     @ObservationIgnored private var loadGeneration = 0
-    /// Books with a picked status still being saved: the last status that did save, and how many
-    /// picks have no answer yet.
-    @ObservationIgnored private var statusPicks: [UUID: (saved: String, waiting: Int)] = [:]
+    /// Books with a picked status still being saved.
+    @ObservationIgnored private var statusPicks = StatusPicks()
     /// The newest load's stats, still on their way.
     @ObservationIgnored private var settling: Task<Void, Never>?
 
@@ -339,20 +338,16 @@ final class ShelfModel {
     func setStatus(entryId: UUID, status: String) {
         guard let i = entries.firstIndex(where: { $0.id == entryId }) else { return }
         loadGeneration += 1
-        let picks = statusPicks[entryId]
-        statusPicks[entryId] = (saved: picks?.saved ?? entries[i].status, waiting: (picks?.waiting ?? 0) + 1)
+        statusPicks.picked(entryId, showing: entries[i].status)
         entries[i].status = status
     }
 
     /// A picked status was saved, or wasn't. Once no pick on this book is still waiting, it
     /// shows the last one that did save, and this returns true: time to refresh.
     func statusAnswered(entryId: UUID, status: String, saved: Bool) -> Bool {
-        guard var picks = statusPicks[entryId] else { return true }
-        if saved { picks.saved = status }
-        picks.waiting -= 1
-        statusPicks[entryId] = picks.waiting > 0 ? picks : nil
-        guard picks.waiting == 0 else { return false }
-        if let i = entries.firstIndex(where: { $0.id == entryId }), entries[i].status != picks.saved { entries[i].status = picks.saved }
+        guard statusPicks.isWaiting(entryId) else { return true }
+        guard let show = statusPicks.answered(entryId, status: status, saved: saved) else { return false }
+        if let i = entries.firstIndex(where: { $0.id == entryId }), entries[i].status != show { entries[i].status = show }
         return true
     }
 
@@ -442,5 +437,30 @@ enum Greeting {
         let weekday = now.formatted(.dateTime.weekday(.wide))
         let part = hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"
         return ("\(weekday) \(part)", hour < 5 ? "Up late" : "Good \(part)")
+    }
+}
+
+/// Status picks shown before they are saved: for each book, the last status that did save and
+/// how many picks have no answer yet. Two quick picks that both fail end on the saved status,
+/// not on the first pick; a failed pick followed by one that saves ends on the one that saved.
+struct StatusPicks {
+    private var books: [UUID: (saved: String, waiting: Int)] = [:]
+
+    func isWaiting(_ entryId: UUID) -> Bool { books[entryId] != nil }
+
+    /// A pick is about to show over `showing`, the status on screen now.
+    mutating func picked(_ entryId: UUID, showing: String) {
+        let picks = books[entryId]
+        books[entryId] = (saved: picks?.saved ?? showing, waiting: (picks?.waiting ?? 0) + 1)
+    }
+
+    /// A pick was saved, or wasn't. While another pick on the book is still waiting this is
+    /// nil; once none is, it is the status to show: the last one that did save.
+    mutating func answered(_ entryId: UUID, status: String, saved: Bool) -> String? {
+        guard var picks = books[entryId] else { return nil }
+        if saved { picks.saved = status }
+        picks.waiting -= 1
+        books[entryId] = picks.waiting > 0 ? picks : nil
+        return picks.waiting > 0 ? nil : picks.saved
     }
 }
