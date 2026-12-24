@@ -7,6 +7,12 @@ extension View {
     func friendMenu(_ person: Person, bookId: UUID?, corner: CGFloat = 14, margin: CGFloat = 8) -> some View {
         heldMenu(corner: corner, margin: margin) { FriendMenuItems(person: person, bookId: bookId) }
     }
+
+    /// The same menu, lifting `preview` instead of the view itself.
+    func friendMenu(_ person: Person, bookId: UUID?, @ViewBuilder preview: @escaping () -> some View) -> some View {
+        contentShape(Rectangle())
+            .contextMenu { FriendMenuItems(person: person, bookId: bookId) } preview: { preview() }
+    }
 }
 
 private struct FriendMenuItems: View {
