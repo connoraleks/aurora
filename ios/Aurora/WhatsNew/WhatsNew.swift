@@ -266,6 +266,7 @@ struct WhatsNewListView: View {
                 ForEach(WhatsNewRelease.byDay(releases)) { day in
                     Section(day.label) {
                         WhatsNewItemsList(items: day.items) { route in links.pending = route }
+                            .onPage()
                             .listRowBackground(Color.clear)
                     }
                 }

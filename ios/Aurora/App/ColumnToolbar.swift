@@ -167,7 +167,15 @@ private struct ColumnButtonColor: DynamicProperty {
     @Environment(\.usesSideColumn) private var column
     @Environment(\.sheetClose) private var sheet
 
+    private let card = SchemeOnCard()
+
     var color: Color? { column && sheet == nil ? AppThemeStore.shared.barTint : nil }
+
+    /// The same for the buttons UIKit fills, in the window's light or dark: on a color you picked
+    /// that is the page's, so this is the cards' own.
+    var fill: Color? {
+        AppThemeStore.shared.shownSide == nil ? color : color.map(card.fixed)
+    }
 }
 
 /// iOS draws a toolbar button's glass itself, so the color goes in through the button's style.
@@ -176,8 +184,8 @@ private struct ColumnButtonTint: ViewModifier {
     private let themed = ColumnButtonColor()
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), let color = themed.color {
-            content.buttonStyle(.borderedProminent).tint(color)
+        if #available(iOS 26.0, *), let color = themed.fill {
+            content.buttonStyle(.borderedProminent).tint(color).onCard()
         } else {
             content
         }
@@ -221,7 +229,7 @@ private struct ColumnBackButton: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             if #available(iOS 26.0, *) {
-                BackButtonTint(color: themed.color.map { UIColor($0) })
+                BackButtonTint(color: themed.fill.map { UIColor($0) })
                     .frame(width: 0, height: 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

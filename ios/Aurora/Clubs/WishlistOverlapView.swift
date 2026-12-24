@@ -84,6 +84,7 @@ struct WishlistOverlapView: View {
                             .foregroundStyle(mine == nil ? Theme.primaryInk : Theme.ink)
                             .background(Capsule().fill(mine == nil ? AnyShapeStyle(Theme.primary) : AnyShapeStyle(Theme.surface)))
                             .overlay { if mine != nil { Capsule().stroke(Theme.line) } }
+                            .modifier(OnCardWhen(filled: mine != nil))
                     }
                     if mine != nil {
                         Button("Stop bringing it") { act { try await api.stopBringingWishlist(clubId: clubId) } }
@@ -257,6 +258,8 @@ private struct MiniAvatar: View {
     let name: String
     let size: CGFloat
 
+    @Environment(\.pageSide) private var pageSide
+
     var body: some View {
         ZStack {
             // Solid underneath, so a stacked avatar hides the one below it.
@@ -273,6 +276,8 @@ private struct MiniAvatar: View {
                 }
             }
         }
+        // The disc is the page's color, on a card too, so the initial is the page's.
+        .onPage(side: pageSide)
         .frame(width: size, height: size)
         .clipShape(Circle())
         .overlay(Circle().stroke(Theme.surfaceRaised, lineWidth: 1.5))

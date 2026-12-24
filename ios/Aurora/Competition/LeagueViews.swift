@@ -581,6 +581,7 @@ struct ChallengeSheet: View {
             .padding(.vertical, 4)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.line))
+            .onCard()
         }
         field("What decides it") {
             VStack(alignment: .leading, spacing: 8) {
@@ -622,6 +623,7 @@ struct ChallengeSheet: View {
                     .padding(.vertical, 4)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.line))
+                    .onCard()
                 }
             }
         } else {

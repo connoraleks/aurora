@@ -153,6 +153,7 @@ struct BookTagRibbons: View {
                                 Rectangle().fill(Theme.accent).frame(width: 3)
                             }
                             .clipShape(Self.shape)
+                            .onCard()
                             // Looks the same size, but taps land above and below (about 44pt in all).
                             .padding(.vertical, 9)
                             .contentShape(Rectangle())

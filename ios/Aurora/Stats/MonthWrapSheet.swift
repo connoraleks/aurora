@@ -87,6 +87,7 @@ struct MonthWrapSheet: View {
                     Label("See the picture", systemImage: "photo").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.pillWide)
+                .onPage()
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             }

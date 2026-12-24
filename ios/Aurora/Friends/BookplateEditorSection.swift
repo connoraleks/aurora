@@ -137,6 +137,7 @@ struct BookplateEditorSection: View {
                     .frame(minHeight: 44)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surface))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.fieldEdge))
+                    .onCard()
                     .accessibilityLabel("Initials")
                     .onChange(of: value.initials) { _, typed in
                         // Capitals and digits only, three at most: anything else typed is dropped.
