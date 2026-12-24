@@ -149,7 +149,7 @@ enum AudiobookImporter {
     }
 
     /// Copies one file, waiting for iCloud to download it first if it has to.
-    private static func copy(_ source: URL, to destination: URL) throws {
+    static func copy(_ source: URL, to destination: URL) throws {
         var coordinationError: NSError?
         var copyError: Error?
         NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &coordinationError) { readable in

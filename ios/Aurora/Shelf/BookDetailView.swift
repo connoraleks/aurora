@@ -41,6 +41,8 @@ struct BookDetailView: View {
     @State private var sheet: Sheet?
     @State private var openBook: LocalBook?
     @State private var confirmRemove = false
+    /// Adding your own file for this book, and the menu of the ones already here.
+    @State private var ownFile = OwnFileModel()
     /// "Recommend to a friend" in the share menu: opens the sheet on the Friends row.
     @State private var sharingWithFriends = false
     @State private var error: String?
@@ -210,6 +212,7 @@ struct BookDetailView: View {
         } message: {
             Text("Its progress history, rating and review go too. Books on this \(DeviceName.casual) stay in the reader.")
         }
+        .ownFiles(ownFile, entry: entry, api: api)
         .errorAlert($error)
     }
 
@@ -743,7 +746,7 @@ struct BookDetailView: View {
                         }
                     }
                 }
-                if !isIssue { timerButton(entry) }
+                smallActions(entry)
             }
         case "want_to_read":
             VStack(spacing: 10) {
@@ -764,6 +767,7 @@ struct BookDetailView: View {
                 if local != nil, let audio {
                     openButton(audio, title: "Listen", accessibilityLabel: "Listen to the audiobook", secondary: true)
                 }
+                if local == nil, audio == nil { AddOwnFileButton(model: ownFile, entry: entry, api: api) }
             }
         default:
             if local != nil || audio != nil {
@@ -780,6 +784,30 @@ struct BookDetailView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Under the two main buttons while you're reading: time a sitting, and until the book is
+    /// on this device, add your own file of it.
+    @ViewBuilder
+    private func smallActions(_ entry: ShelfEntry) -> some View {
+        let addsFile = local == nil && audio == nil
+        let timing = ReadingTimerStore.shared.timer?.userBookId == entry.id
+        if addsFile, !isIssue, !timing {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    timerButton(entry)
+                    AddOwnFileButton(model: ownFile, entry: entry, api: api)
+                }
+                VStack(spacing: 10) {
+                    timerButton(entry)
+                    AddOwnFileButton(model: ownFile, entry: entry, api: api)
+                }
+            }
+        } else if addsFile {
+            AddOwnFileButton(model: ownFile, entry: entry, api: api)
+        } else if !isIssue {
+            timerButton(entry)
         }
     }
 
@@ -865,14 +893,7 @@ struct BookDetailView: View {
         let file = try await FreeEbookDownloader.add(ebook, to: library)
         _ = try await api.shelve(bookId: bookId, status: "want_to_read", via: .bookPage)
         let entry = try await api.ensureShelfEntry(bookId: bookId)
-        if file.shelfEntryId == nil {
-            library.update(file.id) {
-                $0.shelfEntryId = entry.id
-                $0.auroraBookId = bookId
-                $0.lastSyncedPercent = entry.progressPercent
-                $0.lastSyncedAt = Date()
-            }
-        }
+        if file.shelfEntryId == nil { library.link(file.id, to: entry, api: api) }
         await shelf.refresh()
     }
 
@@ -881,13 +902,7 @@ struct BookDetailView: View {
         let file = try await FreeEbookDownloader.add(ebook, to: library)
         guard file.shelfEntryId != entry.id else { return }
         guard file.shelfEntryId == nil else { throw FreeEbookDownloader.Failure.linkedElsewhere(file.title) }
-        library.update(file.id) {
-            $0.shelfEntryId = entry.id
-            $0.auroraBookId = entry.bookId
-            // Start from the server's position so the first sync isn't a step backwards by accident.
-            $0.lastSyncedPercent = entry.progressPercent
-            $0.lastSyncedAt = Date()
-        }
+        library.link(file.id, to: entry, api: api)
     }
 
     // MARK: More
@@ -949,6 +964,10 @@ struct BookDetailView: View {
             )
             if entry.status != "want_to_read", let card = copies {
                 GetACopyCard(card: card, style: .row) { try await addFreeEbook($0, to: entry) }
+            }
+            // Before then, "Add your file" is by the main buttons.
+            if local != nil || audio != nil || entry.status == "finished" || entry.status == "did_not_finish" {
+                BookFilesRow(model: ownFile, entry: entry, api: api)
             }
             BookReadingLogRow(events: events, startedOn: entry.startedOn, today: today) { undo($0) }
         }

@@ -685,7 +685,7 @@ enum ShowcaseFixtures {
             "key": "audiobook", "title": "Audiobook", "purchase": true, "note": NSNull(),
             "links": [link("libro_fm", "Libro.fm", "L", "Every audiobook is DRM-free", "drm_free", "DRM-free")],
         ]
-        let footnote = "Bought a DRM‑free ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store."
+        let footnote = "Bought a DRM‑free ebook? Download the file on your iPhone, then import it with the + in your Library. Book Worms doesn't sell books; you buy from the store."
         switch args[i + 1] {
         case "free":
             let free: [String: Any] = [

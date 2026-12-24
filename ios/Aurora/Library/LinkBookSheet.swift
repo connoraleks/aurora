@@ -274,21 +274,7 @@ struct LinkBookSheet: View {
     }
 
     private func link(to entry: ShelfEntry) {
-        library.update(book.id) {
-            $0.shelfEntryId = entry.id
-            $0.auroraBookId = entry.bookId
-            // Start from the server's position so the first sync isn't a step backwards by accident.
-            $0.lastSyncedPercent = entry.progressPercent
-            $0.lastSyncedAt = Date()
-        }
-        if let audio = book.audio {
-            // The copy's length, so "3h 12m of 11h" shows on the book and listening time counts.
-            if entry.totalSeconds == nil {
-                let seconds = Int(audio.totalSeconds.rounded())
-                Task { try? await api.setListeningLength(entryId: entry.id, seconds: seconds) }
-            }
-            AudiobookPlayer.shared.linkChanged()
-        }
+        library.link(book.id, to: entry, api: api)
         dismiss()
     }
 

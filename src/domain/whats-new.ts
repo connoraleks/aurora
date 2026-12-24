@@ -41,6 +41,20 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-24d",
+    // Your own file from a book's page: when its pull request merges.
+    liveAt: "2026-12-24T14:00:00Z",
+    items: [
+      {
+        title: "Add your own file on a book's page",
+        how: "Downloaded the ebook, comic or audiobook? Open the book and tap Add your file. It joins the copy you're already tracking and opens where you are.",
+        icon: "download",
+        action: { label: "Open Library", to: "library" },
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
     id: "2026-12-24c",
     // Your theme inside the book and comic readers: when their pull request merges.
     liveAt: "2026-12-24T08:30:00Z",

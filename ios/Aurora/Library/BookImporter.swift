@@ -53,6 +53,7 @@ enum BookImporter {
     }
 
     static func importBook(from source: URL, into library: LibraryStore) async throws -> ImportResult {
+        defer { clearInbox([source]) }
         if AudiobookImporter.isAudiobook(source) { return try await AudiobookImporter.importAudiobook(from: [source], into: library) }
         if isFolder(source) { throw AudiobookImportError.noAudio }
         if isComic(source) { return try await importComic(from: source, into: library) }
@@ -63,9 +64,8 @@ enum BookImporter {
         // Files from the document picker or "Open in" are security-scoped.
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-        try FileManager.default.copyItem(at: source, to: destination)
-
         do {
+            try await Task.detached(priority: .userInitiated) { try AudiobookImporter.copy(source, to: destination) }.value
             let document = try await BookOpener.open(destination)
             let metadata = document.metadata
             let title = metadata.title?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
@@ -131,7 +131,16 @@ extension BookImporter {
     /// Imports one book: a single file or folder, or the audio files that make up an audiobook.
     static func importBook(from sources: [URL], into library: LibraryStore) async throws -> ImportResult {
         if sources.count == 1, let source = sources.first { return try await importBook(from: source, into: library) }
+        defer { clearInbox(sources) }
         return try await AudiobookImporter.importAudiobook(from: sources, into: library)
+    }
+
+    /// "Open in Book Worms" leaves the app a copy of its own, in Inbox. The Library has its
+    /// copy by now, and nothing else would ever delete this one.
+    private static func clearInbox(_ sources: [URL]) {
+        for source in sources where source.path.contains("/Documents/Inbox/") {
+            try? FileManager.default.removeItem(at: source)
+        }
     }
 
     static func isFolder(_ url: URL) -> Bool {
@@ -163,7 +172,7 @@ extension BookImporter {
             let document: ComicDocument = try await Task.detached(priority: .userInitiated) {
                 switch format {
                 case .rar: try ComicRarConverter.convert(rar: source, to: destination)
-                case .zip, .pdf: try FileManager.default.copyItem(at: source, to: destination)
+                case .zip, .pdf: try AudiobookImporter.copy(source, to: destination)
                 case nil: throw ComicImportError.unreadable
                 }
                 return try ComicDocument.open(url: destination)

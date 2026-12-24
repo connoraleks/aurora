@@ -33,5 +33,6 @@ struct OpenBookView: View {
         }
         // A book finished on its last page: the finish moment lands once the reader is closed.
         .onDisappear { FinishMoment.shared.readerClosed() }
+        .closesForIncomingFile()
     }
 }

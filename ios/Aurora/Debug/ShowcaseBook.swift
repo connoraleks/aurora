@@ -26,6 +26,34 @@ enum ShowcaseBook {
         library.add(book)
     }
 
+    /// `-showcaseFile <state>`: see ShowcaseRoot.
+    static var fileState: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let at = arguments.firstIndex(of: "-showcaseFile"), at + 1 < arguments.count else { return nil }
+        return arguments[at + 1]
+    }
+
+    /// Takes the book's file away, or only its link to the shelf entry.
+    @MainActor
+    static func unlink(in library: LibraryStore, keeping: Bool) {
+        for file in library.books where file.title == ShowcaseFixtures.lanternTitle {
+            if keeping {
+                library.update(file.id) { $0.shelfEntryId = nil; $0.auroraBookId = nil }
+            } else {
+                library.remove(file)
+            }
+        }
+    }
+
+    /// The EPUB as a file another app would hand over.
+    static func download() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("showcase-download", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("The Lantern Keeper.epub")
+        try epub().write(to: url)
+        return url
+    }
+
     static let chapters: [(String, [String])] = [
         ("The Light at Gull Point", [
             "Wren Abernathy was nine the winter her uncle first let her climb the lighthouse stairs alone. There were one hundred and twelve of them, iron and cold, and she counted every one out loud so the dark at her back would know she was not afraid of it.",
