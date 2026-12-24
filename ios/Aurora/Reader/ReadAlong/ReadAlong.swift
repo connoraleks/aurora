@@ -525,7 +525,14 @@ final class ReadAlong {
             asksStillReading = true
             return
         }
-        guard let read = pacer?.advance(by: passed) else { return }
+        guard let from = pacer?.word, let read = pacer?.advance(by: passed) else { return }
+        // One tick can finish the page and step over a short word at the top of the next one (a
+        // chapter's number, "I"): that word is still to be read, once the page has turned.
+        if read.words > 1, let first = (from + 1 ..< from + read.words).first(where: { word in
+            position(of: word).map { pages.narrationDistance(to: $0) != .onScreen } ?? false
+        }) {
+            pacer?.go(to: first, resting: 0)
+        }
         if training.read(seconds: read.seconds, words: read.words) { setPace(wordsPerMinute + ReadingPacer.step) }
     }
 
@@ -629,8 +636,12 @@ final class ReadAlong {
             return matcher.book.place(of: word).map { Position(index: $0.chapter, offset: $0.offset) }
         case .pace:
             guard let pacer, phase == .running || phase == .paused else { return nil }
-            return pacer.book.place(of: pacer.word).map { Position(index: $0.chapter, offset: $0.offset) }
+            return position(of: pacer.word)
         }
+    }
+
+    private func position(of word: Int) -> Position? {
+        pacer?.book.place(of: word).map { Position(index: $0.chapter, offset: $0.offset) }
     }
 
     /// The word the reader is hearing now, while listening.

@@ -416,6 +416,22 @@ final class ReadAlongTests: XCTestCase {
         along.stop()
     }
 
+    /// At a high speed one tick covers several words, some of them on the next page.
+    func testPacingNeverStepsOverTheTopOfAPage() async {
+        defaults.set(600, forKey: "readAlong.wordsPerMinute")
+        let along = await startPacing()
+        for page in 1 ... 12 {
+            while pages.page < page {
+                time += 0.5
+                along.tick()
+            }
+            along.tick()
+            let place = pages.mark.map { $0.index * 1000 + $0.offset } ?? 0
+            XCTAssertEqual(place, page * 100, accuracy: 6, "page \(page)")
+        }
+        along.stop()
+    }
+
     /// Whatever holds the page holds the pacer: nothing is read behind a menu or a closed cover.
     func testPacingWaitsWhileThePageIsntInView() async throws {
         let along = await startPacing()
