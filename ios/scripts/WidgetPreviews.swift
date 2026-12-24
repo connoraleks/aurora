@@ -54,6 +54,7 @@ enum WidgetPreviews {
         for (name, sizes) in [("large-phone", Sizes.large), ("small-phone", Sizes.small)] {
             try png(ShelfSettingsSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("bookshelf-settings-\(name).png"))
             try png(ShelfLooksSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("bookshelf-looks-\(name).png"))
+            try png(ShelfThemeColorsSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("bookshelf-theme-\(name).png"))
             try png(ShelfBackgroundsSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("bookshelf-backgrounds-\(name).png"))
         }
         // The four backgrounds of Book and stats and Continue reading, side by side.
@@ -260,6 +261,7 @@ struct ShelfSettingsSheet: View {
 private struct ShelfGrid: View {
     let sizes: Sizes
     let columns: Int
+    var theme: WidgetAppTheme? = .previewSunset
     let items: [(title: String, snapshot: WidgetSnapshot, setup: ShelfSetup)]
 
     var body: some View {
@@ -268,7 +270,7 @@ private struct ShelfGrid: View {
                 HStack(alignment: .top, spacing: 24) {
                     ForEach(first ..< min(first + columns, items.count), id: \.self) { i in
                         Labelled(title: items[i].title) {
-                            ShelfWidget(entry: SnapshotEntry(date: Date(), snapshot: items[i].snapshot, backdrop: .theme, theme: .previewSunset),
+                            ShelfWidget(entry: SnapshotEntry(date: Date(), snapshot: items[i].snapshot, backdrop: .theme, theme: theme),
                                         family: .systemMedium, size: sizes.medium, setup: items[i].setup)
                         }
                     }
@@ -284,8 +286,9 @@ struct ShelfLooksSheet: View {
     let sizes: Sizes
 
     var body: some View {
-        let shelves: [(ShelfStyle, String)] = [(.cozy, "Walnut (as today)"), (.oak, "Oak"), (.white, "White"), (.black, "Black"), (.sage, "Sage green"),
-                                               (.blue, "Midnight blue"), (.glassClear, "Glass"), (.plain, "No shelf")]
+        let shelves: [(ShelfStyle, String)] = [(.cozy, "Walnut (as today)"), (.oak, "Oak"), (.white, "White"), (.black, "Black"), (.blush, "Blush"),
+                                               (.mustard, "Mustard yellow"), (.terracotta, "Terracotta"), (.sage, "Sage green"), (.blue, "Midnight blue"),
+                                               (.burgundy, "Burgundy"), (.plum, "Plum"), (.glassClear, "Glass"), (.plain, "No shelf")]
         let mixes: [(String, ShelfSetup)] = [
             ("Walnut on Cream", ShelfSetup(style: .cozy, background: .cream)), ("White on Midnight blue", ShelfSetup(style: .white, background: .blue)),
             ("Black on Blush", ShelfSetup(style: .black, background: .blush)), ("Glass on Pale gray", ShelfSetup(style: .glassClear, background: .gray)),
@@ -305,13 +308,48 @@ struct ShelfLooksSheet: View {
     }
 }
 
+/// The shelf and background that follow your app theme: a blue one with a yellow accent, then a few
+/// of the app's own.
+struct ShelfThemeColorsSheet: View {
+    let sizes: Sizes
+
+    var body: some View {
+        let blueYellow = WidgetAppTheme(backdrop: .glow, wash: [], mainColor: "#2f5fb3", accentColor: "#f2c14e")
+        let accentShelf = ShelfSetup(style: .themeAccent), mainShelf = ShelfSetup(style: .themeMain)
+        VStack(alignment: .leading, spacing: 24) {
+            ShelfGrid(sizes: sizes, columns: 4, theme: blueYellow, items: [
+                ("Blue and yellow theme: accent shelf", Samples.shelves, accentShelf), ("Main color shelf", Samples.shelves, mainShelf),
+                ("Accent shelf, covers", Samples.shelves, ShelfSetup(faces: .covers, style: .themeAccent)),
+                ("Accent shelf, goal outlines", Samples.earlyYear, accentShelf),
+                ("Main color shelf on the main color", Samples.shelves, ShelfSetup(style: .themeMain, background: .themeMain)),
+                ("Accent shelf on Black", Samples.shelves, ShelfSetup(style: .themeAccent, background: .black)),
+                ("Glass on the main color", Samples.shelves, ShelfSetup(style: .glassClear, background: .themeMain)),
+                ("White on the accent", Samples.shelves, ShelfSetup(style: .white, background: .themeAccent)),
+            ])
+            ForEach([("Sunset", WidgetAppTheme.previewSunset), ("Meadow", .previewMeadow), ("Custom teal and blue", .previewCustom)], id: \.0) { name, theme in
+                ShelfGrid(sizes: sizes, columns: 4, theme: theme, items: [
+                    ("\(name): accent shelf", Samples.shelves, accentShelf), ("\(name): main color shelf", Samples.shelves, mainShelf),
+                    ("\(name): accent shelf, app theme behind", Samples.shelves, ShelfSetup(style: .themeAccent, background: .theme)),
+                    ("\(name): accent shelf, covers", Samples.shelves, ShelfSetup(faces: .covers, style: .themeAccent)),
+                ])
+            }
+            ShelfGrid(sizes: sizes, columns: 4, theme: nil, items: [
+                ("No theme: accent shelf", Samples.shelves, accentShelf), ("No theme: main color shelf", Samples.shelves, mainShelf),
+            ])
+        }
+        .padding(32)
+        .background(wallpaper)
+    }
+}
+
 /// Every background behind the same oak shelf.
 struct ShelfBackgroundsSheet: View {
     let sizes: Sizes
 
     var body: some View {
         let backgrounds: [(ShelfBackground, String)] = [
-            (.brown, "Dark brown"), (.black, "Black"), (.cream, "Cream"), (.gray, "Pale gray"), (.blush, "Blush"), (.sage, "Sage green"), (.blue, "Midnight blue"),
+            (.brown, "Dark brown"), (.black, "Black"), (.cream, "Cream"), (.gray, "Pale gray"), (.blush, "Blush"),
+            (.mustard, "Mustard yellow"), (.terracotta, "Terracotta"), (.sage, "Sage green"), (.blue, "Midnight blue"),
             (.burgundy, "Burgundy"), (.plum, "Plum"), (.smoked, "Smoked glass"), (.night, "Night glow"), (.cover, "Your book's cover"),
             (.softCover, "Your book's cover, muted"), (.theme, "My app theme (Sunset)"),
         ]

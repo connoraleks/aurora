@@ -362,7 +362,11 @@ final class WidgetShelvesTests: XCTestCase {
     }
 
     func testHeadingsReadOnEveryWall() throws {
-        for colors in ShelfWall.all {
+        // A theme's colors can be anything, mid tones the hardest.
+        let picked = ["#ffffff", "#000000", "#808080", "#ff0000", "#00ff00", "#0000ff", "#5b8def", "#2f5fb3", "#f2c14e", "#d9645a", "#5f7d95", "#6F9A5E"]
+        XCTAssertNil(ShelfWall.painted(nil))
+        XCTAssertNil(ShelfBoardColors.painted("blue"))
+        for colors in try ShelfWall.all + picked.map({ try XCTUnwrap(ShelfWall.painted($0)) }) {
             for wall in [colors.top, colors.bottom] {
                 let wall = try XCTUnwrap(SpineColour.RGB(hex: wall))
                 for ink in [colors.ink, colors.inkMuted] {

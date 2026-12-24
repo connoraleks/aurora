@@ -18,8 +18,28 @@ struct ShelfWall: Equatable {
     static let blue = ShelfWall(top: "#25355a", bottom: "#17223d", ink: "#f4efe4", inkMuted: "#bfc8dc")
     static let burgundy = ShelfWall(top: "#5a2430", bottom: "#3b151f", ink: "#f4efe4", inkMuted: "#dcc3c2")
     static let plum = ShelfWall(top: "#43305a", bottom: "#2a1d3b", ink: "#f4efe4", inkMuted: "#cfc3dc")
+    static let mustard = ShelfWall(top: "#dbad44", bottom: "#c89b35", ink: "#15110f", inkMuted: "#15110f", isLight: true)
+    static let terracotta = ShelfWall(top: "#ac583d", bottom: "#9b492f", ink: "#fdf8ee", inkMuted: "#fdf8ee")
 
-    static let all = [black, cream, gray, blush, sage, blue, burgundy, plum]
+    static let all = [black, cream, gray, blush, mustard, terracotta, sage, blue, burgundy, plum]
+
+    /// A wall painted `hex`, any color at all: near-black or cream ink, whichever reads better, and
+    /// the wall a little darker or lighter where neither reads at 4.5:1. Nil when it isn't a color.
+    static func painted(_ hex: String?) -> ShelfWall? {
+        guard var color = SpineColour.RGB(hex: hex), let dark = SpineColour.RGB(hex: "#15110f"), let cream = SpineColour.RGB(hex: "#fdf8ee") else { return nil }
+        let white = SpineColour.RGB(1, 1, 1), black = SpineColour.RGB(0, 0, 0)
+        let isLight = dark.contrast(with: color) >= cream.contrast(with: color)
+        let ink = isLight ? dark : cream
+        var wall = ShelfWall(top: "", bottom: "", ink: ink.hex, inkMuted: ink.hex, isLight: isLight)
+        for _ in 0 ..< 40 {
+            let top = color.mixed(with: white, 0.05), bottom = color.mixed(with: black, 0.08)
+            wall = ShelfWall(top: top.hex, bottom: bottom.hex, ink: ink.hex, inkMuted: ink.hex, isLight: isLight)
+            // A little over 4.5, as the hex rounds the color.
+            if min(ink.contrast(with: top), ink.contrast(with: bottom)) >= 4.55 { break }
+            color = color.mixed(with: isLight ? white : black, 0.03)
+        }
+        return wall
+    }
 }
 
 /// A light wood or painted board, seen slightly from above: its lit top edge, its front from top to
@@ -36,4 +56,17 @@ struct ShelfBoardColors: Equatable {
     static let black = ShelfBoardColors(light: "#5b5753", top: "#3d3a37", bottom: "#292725", edge: "#0a0909")
     static let sage = ShelfBoardColors(light: "#92a892", top: "#7b927c", bottom: "#5f7561", edge: "#28362b")
     static let blue = ShelfBoardColors(light: "#6d83b3", top: "#536a9b", bottom: "#3c4f7b", edge: "#0e1628")
+    static let blush = ShelfBoardColors(light: "#e4c0ba", top: "#dbaaa2", bottom: "#b28780", edge: "#6c524e")
+    static let mustard = ShelfBoardColors(light: "#e4c375", top: "#dbae46", bottom: "#b28b30", edge: "#6c541d")
+    static let terracotta = ShelfBoardColors(light: "#c88975", top: "#b56146", bottom: "#904730", edge: "#582c1d")
+    static let burgundy = ShelfBoardColors(light: "#a46f7b", top: "#853d4e", bottom: "#662837", edge: "#3e1822")
+    static let plum = ShelfBoardColors(light: "#9682ad", top: "#725791", bottom: "#563e71", edge: "#342645")
+
+    /// A board painted `hex`; nil when that isn't a color.
+    static func painted(_ hex: String?) -> ShelfBoardColors? {
+        guard let color = SpineColour.RGB(hex: hex) else { return nil }
+        let white = SpineColour.RGB(1, 1, 1), black = SpineColour.RGB(0, 0, 0)
+        return ShelfBoardColors(light: color.mixed(with: white, 0.3).hex, top: color.mixed(with: white, 0.06).hex,
+                                bottom: color.mixed(with: black, 0.18).hex, edge: color.mixed(with: black, 0.5).hex)
+    }
 }

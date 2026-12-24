@@ -35,6 +35,7 @@ enum WidgetThemeSync {
             let strength = washStrength(stops)
             return stops.map { AppTheme.mix(widgetBg, $0, strength) }
         } ?? []
+        let main = theme.backdrop == .custom ? theme.backdropColor : stops?.first
         let backdrop: WidgetAppTheme.Backdrop = !wash.isEmpty ? .wash : theme.backdrop == .cover ? .cover : .glow
 
         // Cream stays the app's own amber unless your colors are behind it (as resolveAccent).
@@ -44,10 +45,11 @@ enum WidgetThemeSync {
         } else if theme.accent != .cream || !wash.isEmpty {
             base = AppTheme.presetAccents[theme.accent]?.night
         }
-        guard let base else { return WidgetAppTheme(backdrop: backdrop, wash: wash) }
+        guard let base else { return WidgetAppTheme(backdrop: backdrop, wash: wash, mainColor: main) }
         let surfaces = (wash + [widgetBg]).flatMap { [$0, AppTheme.mix($0, "#ffffff", tileAlpha)] }
         let accent = AppTheme.fitAccent(base, .night, surfaces)
-        return WidgetAppTheme(backdrop: backdrop, wash: wash, accent: accent, accentHover: AppTheme.mix(accent, "#ffffff", hoverMix))
+        return WidgetAppTheme(backdrop: backdrop, wash: wash, accent: accent, accentHover: AppTheme.mix(accent, "#ffffff", hoverMix),
+                              mainColor: main, accentColor: base)
     }
 
     /// The strongest wash, in steps of 0.01, at which the widgets' faintest text still reads at

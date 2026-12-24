@@ -150,7 +150,7 @@ struct YearShelfBackground: View {
     var deepens = false
     /// The book you're reading, for Your book's cover.
     var book: WidgetSnapshot.Book?
-    /// Your app theme, for My app theme.
+    /// Your app theme, for the backgrounds that use it.
     var theme: WidgetAppTheme?
 
     var body: some View {
@@ -163,8 +163,6 @@ struct YearShelfBackground: View {
             case .cover: YearShelfBackground(background: .cover, deepens: deepens, book: book)
             case .glow, nil: AuroraNightBackground()
             }
-        case .match, .brown:
-            LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
         case .smoked:
             ClearGlassBackground()
         case .night:
@@ -185,9 +183,13 @@ struct YearShelfBackground: View {
                                       .init(color: .black.opacity(0.55), location: 1)],
                                startPoint: .top, endPoint: .bottom)
             }
-        case .black, .cream, .gray, .blush, .sage, .blue, .burgundy, .plum:
-            LinearGradient(colors: [background.wall?.top, background.wall?.bottom].compactMap { hex in hex.flatMap { Color(hex: $0) } },
-                           startPoint: .top, endPoint: .bottom)
+        default:
+            // A plain color, or walnut's brown.
+            if let wall = background.wall(theme) {
+                LinearGradient(colors: [Color(hex: wall.top) ?? .clear, Color(hex: wall.bottom) ?? .clear], startPoint: .top, endPoint: .bottom)
+            } else {
+                LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
+            }
         }
     }
 }
@@ -202,6 +204,10 @@ struct YearShelfView: View {
     private var family: WidgetFamily { size ?? widgetFamily }
     private var style: ShelfStyle { setup.style }
     private var backdrop: ShelfBackground { setup.backdrop }
+    private var wall: ShelfWall? { backdrop.wall(entry.theme) }
+    private var ink: Color { wall.flatMap { Color(hex: $0.ink) } ?? WidgetTheme.ink }
+    private var inkMuted: Color { wall.flatMap { Color(hex: $0.inkMuted) } ?? WidgetTheme.inkMuted }
+    private var onLight: Bool { wall?.isLight == true }
     private var rows: Int { family == .systemLarge ? 3 : 1 }
     private var showsHeader: Bool { setup.showsTitle || setup.showsCount }
     /// Between two shelves, and the height of the board under each.
@@ -214,10 +220,10 @@ struct YearShelfView: View {
                 bookcase(shelf)
             } else {
                 SetupNote(text: entry.snapshot?.shelves == nil ? "Open Book Worms to fill this shelf."
-                    : "This shelf isn't in your Library anymore. Hold the widget and tap Edit Widget to pick another.", ink: backdrop.inkMuted)
+                    : "This shelf isn't in your Library anymore. Hold the widget and tap Edit Widget to pick another.", ink: inkMuted)
             }
         }
-        .foregroundStyle(backdrop.ink)
+        .foregroundStyle(ink)
         .environment(\.widgetPalette, entry.palette)
         // Your books live in Library, so the shelf opens it.
         .widgetURL(AuroraLink.library)
@@ -264,11 +270,11 @@ struct YearShelfView: View {
 
     @ViewBuilder private var board: some View {
         if style.isGlass {
-            GlassLedge(onLight: backdrop.isLight)
+            GlassLedge(onLight: onLight)
         } else if style == .plain {
             Color.clear.frame(height: Self.boardHeight)
         } else {
-            Plank(board: style.board, onLight: backdrop.isLight)
+            Plank(board: style.board(entry.theme), onLight: onLight)
         }
     }
 
@@ -277,14 +283,14 @@ struct YearShelfView: View {
     @ViewBuilder private func count(_ text: String) -> some View {
         let label = Text(text).font(.system(size: 11, weight: .semibold)).lineLimit(1)
         if !style.isGlass {
-            label.foregroundStyle(backdrop.showsArt ? backdrop.ink : backdrop.inkMuted)
+            label.foregroundStyle(backdrop.showsArt ? ink : inkMuted)
         } else {
             label
                 .padding(.trailing, 2)
                 .background {
                     Capsule()
-                        .fill(backdrop.isLight ? Color.black.opacity(0.06) : Color.white.opacity(0.14))
-                        .overlay(Capsule().strokeBorder(backdrop.isLight ? Color.black.opacity(0.12) : Color.white.opacity(0.22), lineWidth: 0.5))
+                        .fill(onLight ? Color.black.opacity(0.06) : Color.white.opacity(0.14))
+                        .overlay(Capsule().strokeBorder(onLight ? Color.black.opacity(0.12) : Color.white.opacity(0.22), lineWidth: 0.5))
                         .padding(.horizontal, -8)
                         .padding(.vertical, -3)
                 }
@@ -348,7 +354,7 @@ struct YearShelfView: View {
     private var outline: some View {
         RoundedRectangle(cornerRadius: 2)
             .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            .foregroundStyle(backdrop.ink.opacity(backdrop.isLight ? 0.36 : 0.25))
+            .foregroundStyle(ink.opacity(onLight ? 0.36 : 0.25))
     }
 
     @ViewBuilder private func spine(_ slot: WidgetSpines.Slot, on contents: WidgetSnapshot.ShelfContents, height shelf: CGFloat, beforeOutline: Bool) -> some View {
