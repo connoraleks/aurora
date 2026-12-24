@@ -23,6 +23,17 @@ enum Motion {
     @MainActor static func run<Result>(_ change: () -> Result) -> Result {
         UIAccessibility.isReduceMotionEnabled ? change() : withAnimation(settle, change)
     }
+
+    /// The same, for a change something waits on (a sheet that opens once a row has slid shut):
+    /// `completion` runs when the change has settled, or right after it with Reduce Motion on.
+    @MainActor static func run(_ change: () -> Void, completion: @escaping () -> Void) {
+        if UIAccessibility.isReduceMotionEnabled {
+            change()
+            completion()
+        } else {
+            withAnimation(settle, change, completion: completion)
+        }
+    }
 }
 
 private struct RollsNumber<Value: Equatable>: ViewModifier {

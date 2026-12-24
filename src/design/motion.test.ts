@@ -36,7 +36,7 @@ const OWN_MOTION: Record<string, string> = {
 
 /** What each of those files may hold, so a new bare animation in one of them still fails. */
 const OWN_MOTION_COUNT: Record<string, number> = {
-  "Design/Motion.swift": 1,
+  "Design/Motion.swift": 2,
   "Design/FinishMomentViews.swift": 3,
   "Achievements/AchievementViews.swift": 3,
   "App/AuroraApp.swift": 4,
