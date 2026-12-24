@@ -6,11 +6,13 @@ needs iOS screen sharing and speech-to-text, and Apple may turn it down (App Rev
 
 1. Delete `ios/Aurora/Reader/ReadAlong/Listening/` and `ios/Aurora/Debug/RehearsalEar.swift`.
 2. `ios/Aurora/Info.plist`: remove `NSSpeechRecognitionUsageDescription`, and `screen-capture`
-   from `UIBackgroundModes` (keep `audio`, the audiobook player needs it).
+   from `UIBackgroundModes` (keep `audio`, the audiobook player needs it). Edit it by hand: `plutil`
+   reorders the file and drops its comments.
 3. `ios/Aurora/Reader/ReaderModel.swift`: `ReadAlong(canListen: false)`, `makeEar: { nil }`, and
    delete `checkListening()` with its two calls, and `textAhead()`.
 4. `ios/Aurora/Reader/ReadAlong/ReadAlongViews.swift`: delete the `navigationDestination` with
-   `SharingExplainer`, the `.task` that checks the switch, and `explainsSharing`.
+   `SharingExplainer`, the `.task` that checks the switch, and `explainsSharing` with its two
+   checks: the `if` at the top of `begin()` goes, and the last line of `version` is just `listen()`.
 5. `ios/Aurora/Debug/ShowcaseDriver.swift`: delete `readalong-listen` and `readalong-explain`.
 6. Take Listening out of the entry in `src/domain/whats-new.ts`, the read-along paragraph in
    `src/app/privacy/page.tsx`, and the App Store answers and notes for the reviewer.
