@@ -374,7 +374,7 @@ struct MeetingFormSheet: View {
     @State private var notes: String
     @State private var clubBookId: UUID?
     @State private var saving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     init(api: AuroraAPI, clubId: UUID, books: [ClubBook], meeting: Meeting?, onSaved: @escaping (UUID) async -> Void) {
         self.api = api
@@ -430,14 +430,13 @@ struct MeetingFormSheet: View {
                     Section("Notes") {
                         TextField("Chapters to cover, what to bring…", text: $notes, axis: .vertical).lineLimit(3 ... 8)
                     }
-                    if let error {
-                        Section { Text(error).foregroundStyle(Theme.danger) }
-                    }
+                    FormErrorSection(error)
                 }
                 .themedRows()
             }
             .scrollContentBackground(.hidden)
             .ambientBackground()
+            .showsFormError(error)
             .navigationTitle(meeting == nil ? "Schedule a meeting" : "Edit meeting")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -461,7 +460,7 @@ struct MeetingFormSheet: View {
     private func save() {
         let video = videoUrl.trimmingCharacters(in: .whitespaces)
         if !video.isEmpty, !video.hasPrefix("https://") || video.contains(" ") {
-            error = "Video links must start with https://"
+            error = FormError("Video links must start with https://")
             return
         }
         func optional(_ s: String, _ max: Int) -> String? {
@@ -487,7 +486,7 @@ struct MeetingFormSheet: View {
                 await onSaved(id)
                 dismiss()
             } catch {
-                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't save the meeting."
+                self.error = FormError((error as? SocialError)?.errorDescription ?? "Couldn't save the meeting.")
             }
             saving = false
         }

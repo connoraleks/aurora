@@ -436,7 +436,7 @@ private struct CommentComposer: View {
     /// Which chapter choice is picked; nil until the sheet appears.
     @State private var choice: Int?
     @State private var posting = false
-    @State private var error: String?
+    @State private var error: FormError?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -491,11 +491,12 @@ private struct CommentComposer: View {
                             TextField("Chapter (optional)", text: $chapter).glassField()
                         }
                     }
-                    if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+                    FormErrorText(error)
                 }
                 .padding(20)
             }
             .ambientBackground()
+            .showsFormError(error)
             .navigationTitle(parent == nil ? "New comment" : "Reply")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -540,7 +541,7 @@ private struct CommentComposer: View {
                 await onPosted()
                 dismiss()
             } catch {
-                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't post that."
+                self.error = FormError((error as? SocialError)?.errorDescription ?? "Couldn't post that.")
             }
             posting = false
         }
@@ -554,7 +555,7 @@ private struct EditCommentSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
     @State private var saving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     init(api: AuroraAPI, comment: DiscussionComment, onSaved: @escaping () async -> Void) {
         self.api = api
@@ -568,11 +569,12 @@ private struct EditCommentSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     TextField("Comment", text: $text, axis: .vertical).lineLimit(4 ... 14).glassField()
-                    if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+                    FormErrorText(error)
                 }
                 .padding(20)
             }
             .ambientBackground()
+            .showsFormError(error)
             .navigationTitle("Edit comment")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -586,7 +588,7 @@ private struct EditCommentSheet: View {
                                 await onSaved()
                                 dismiss()
                             } catch {
-                                self.error = "Couldn't save that edit."
+                                self.error = FormError("Couldn't save that edit.")
                             }
                             saving = false
                         }

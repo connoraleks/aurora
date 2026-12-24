@@ -161,7 +161,7 @@ struct AudibleSearchSheet: View {
     @State private var query: String
     @State private var results: [AudibleEdition]?
     @State private var busy = false
-    @State private var error: String?
+    @State private var error: FormError?
     @Environment(\.dismiss) private var dismiss
 
     init(api: AuroraAPI, bookId: UUID, initialQuery: String, onSaved: @escaping () async -> Void) {
@@ -200,9 +200,10 @@ struct AudibleSearchSheet: View {
                         }
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .themedForm()
+            .showsFormError(error)
             .navigationTitle("Audiobook chapters")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -227,9 +228,9 @@ struct AudibleSearchSheet: View {
             do {
                 let found = try await api.searchAudible(bookId: bookId, query: q)
                 results = found
-                if found.isEmpty { error = "No matches. Try the title alone, or paste the Audible link." }
+                if found.isEmpty { error = FormError("No matches. Try the title alone, or paste the Audible link.") }
             } catch {
-                self.error = "Audible search isn't responding. Try again."
+                self.error = FormError("Audible search isn't responding. Try again.")
             }
             busy = false
         }
@@ -244,7 +245,7 @@ struct AudibleSearchSheet: View {
                 await onSaved()
                 dismiss()
             } catch {
-                self.error = "Couldn't find chapter times for that edition. You can type them in instead."
+                self.error = FormError("Couldn't find chapter times for that edition. You can type them in instead.")
             }
             busy = false
         }
@@ -263,7 +264,7 @@ struct ChapterListEditor: View {
     @State private var lengthText: String
     @State private var saving = false
     @State private var message: String?
-    @State private var error: String?
+    @State private var error: FormError?
     @Environment(\.dismiss) private var dismiss
 
     init(api: AuroraAPI, bookId: UUID, lists: Chapters.Lists, totalPages: Int?, onSaved: @escaping () async -> Void) {
@@ -311,9 +312,10 @@ struct ChapterListEditor: View {
                     }
                 }
                 if let message { Section { Text(message).foregroundStyle(Theme.inkMuted) } }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .themedForm()
+            .showsFormError(error)
             .navigationTitle("Chapter lists")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -338,7 +340,7 @@ struct ChapterListEditor: View {
                 message = n > 0 ? "Saved \(Competition.plural(n, "chapter"))." : "Cleared."
                 await onSaved()
             } catch {
-                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't save the chapters. Try again."
+                self.error = FormError((error as? SocialError)?.errorDescription ?? "Couldn't save the chapters. Try again.")
             }
             saving = false
         }

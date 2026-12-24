@@ -22,7 +22,7 @@ struct BookDetailsSheet<CoverPicker: View>: View {
     @State private var kind: ComicKind?
     @State private var loaded = false
     @State private var choosingCover = false
-    @State private var error: String?
+    @State private var error: FormError?
     @State private var saving = false
 
     private var series: SeriesPlacement? { SeriesShelf.placement(entry.bookcaseSeries) }
@@ -36,9 +36,10 @@ struct BookDetailsSheet<CoverPicker: View>: View {
                 seriesSection
                 genreSection
                 if canSetComicKind { kindSection }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .themedForm()
+            .showsFormError(error)
             .navigationTitle("Edit details")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -142,7 +143,7 @@ struct BookDetailsSheet<CoverPicker: View>: View {
     /// Writes only what changed.
     private func save() {
         let edit = SeriesShelf.edit(entry.bookcaseSeries, name: name, number: number)
-        if case .problem(let message) = edit { error = message; return }
+        if case .problem(let message) = edit { error = FormError(message); return }
         saving = true
         error = nil
         let newKind = canSetComicKind && kind != comic?.kind ? kind : nil
@@ -156,7 +157,7 @@ struct BookDetailsSheet<CoverPicker: View>: View {
                 dismiss()
                 await onSaved(newKind != nil)
             } catch {
-                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't save that. \(ErrorText.reason(error))"
+                self.error = FormError((error as? SocialError)?.errorDescription ?? "Couldn't save that. \(ErrorText.reason(error))")
                 saving = false
             }
         }
