@@ -1,5 +1,6 @@
 import Photos
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A picture to share, drawn by the website: a quote (QuoteCardSheet) or a reading moment
 /// (ShareCardSheet). Square or tall, Night or Paper, remembered between pictures; this shows
@@ -17,10 +18,18 @@ struct SharePictureSheet: View {
     /// and what it is set to: the picture is drawn again when that changes.
     var options: AnyView? = nil
     var optionsKey = ""
+    /// Something the reader can change that isn't on the picture, under the buttons.
+    var extra: AnyView? = nil
+    /// A sticker: one shape cut out of its background, to go over the reader's own photo. It
+    /// starts on Paper, shows on a plain backing, and can be copied to paste into a story.
+    var isCutOut = false
     let draw: (QuoteCard.Shape, QuoteCard.Look) async throws -> Data
     @Environment(\.dismiss) private var dismiss
     @AppStorage("quoteCard.shape") private var shapeName = QuoteCard.Shape.square.rawValue
     @AppStorage("quoteCard.look") private var lookName = QuoteCard.Look.night.rawValue
+    /// A cut-out's look is its own: Paper stands out on most photos, whatever other pictures wear.
+    @State private var cutOutLook = QuoteCard.Look.paper.rawValue
+    @State private var copied = false
     @State private var image: UIImage?
     @State private var file: URL?
     @State private var drawnData: Data?
@@ -29,7 +38,14 @@ struct SharePictureSheet: View {
     @State private var error: String?
 
     private var shape: QuoteCard.Shape { QuoteCard.Shape(rawValue: shapeName) ?? .square }
-    private var look: QuoteCard.Look { QuoteCard.Look(rawValue: lookName) ?? .night }
+    private var lookChoice: Binding<String> { isCutOut ? $cutOutLook : $lookName }
+    private var look: QuoteCard.Look { QuoteCard.Look(rawValue: lookChoice.wrappedValue) ?? .night }
+    /// Wide over tall: the picture's own when it has one shape, else the shape picked.
+    private var aspect: CGFloat {
+        guard isCutOut else { return shape.aspect }
+        guard let image, image.size.height > 0 else { return 0.6 }
+        return image.size.width / image.size.height
+    }
 
     private struct Choice: Hashable {
         let shape: String
@@ -42,25 +58,37 @@ struct SharePictureSheet: View {
             ScrollView {
                 VStack(spacing: 18) {
                     preview
-                    Picker("Shape", selection: $shapeName) {
-                        ForEach(QuoteCard.Shape.allCases) { Text($0.label).tag($0.rawValue) }
+                    if !isCutOut {
+                        Picker("Shape", selection: $shapeName) {
+                            ForEach(QuoteCard.Shape.allCases) { Text($0.label).tag($0.rawValue) }
+                        }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
-                    Picker("Look", selection: $lookName) {
+                    Picker("Look", selection: lookChoice) {
                         ForEach(QuoteCard.Look.allCases) { Text($0.label).tag($0.rawValue) }
                     }
                     .pickerStyle(.segmented)
                     if let options { options }
+                    // The last picture's buttons stay in place, off, while the next one is drawn, so
+                    // changing a switch doesn't move the page.
                     if let file {
+                        if isCutOut {
+                            Button(action: copy) {
+                                Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.pillWide)
+                            .disabled(isDrawing)
+                        }
                         ShareLink(item: file, message: link.map { Text($0.absoluteString) }) {
                             Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.pillWide)
+                        .buttonStyle(PillButtonStyle(kind: isCutOut ? .secondary : .primary, fullWidth: true))
+                        .disabled(isDrawing)
                         Button { Task { await saveToPhotos() } } label: {
                             Label(saving.label, systemImage: saving.symbol).frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.pillSecondaryWide)
-                        .disabled(saving == .saving || saving == .saved)
+                        .disabled(isDrawing || saving == .saving || saving == .saved)
                         if case .failed(let reason) = saving {
                             Text(reason)
                                 .font(.footnote)
@@ -72,6 +100,7 @@ struct SharePictureSheet: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.inkFaint)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    if let extra { extra.glassPanel() }
                 }
                 .padding(20)
                 .readableColumn(520)
@@ -80,7 +109,7 @@ struct SharePictureSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(placement: .confirmationAction)
-            .task(id: Choice(shape: shapeName, look: lookName, options: optionsKey)) { await render() }
+            .task(id: Choice(shape: shapeName, look: lookChoice.wrappedValue, options: optionsKey)) { await render() }
         }
         .sheetClose("Done")
         .presentationDetents([.large])
@@ -89,12 +118,13 @@ struct SharePictureSheet: View {
     @ViewBuilder
     private var preview: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.surfaceSunken)
+            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(isCutOut ? Theme.accentSoft : Theme.surfaceSunken)
             if let image {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: isCutOut ? 0 : 18, style: .continuous))
+                    .padding(isCutOut ? 16 : 0)
                     .opacity(isDrawing ? 0.5 : 1)
                     .accessibilityLabel(accessibilityLabel)
             }
@@ -107,18 +137,21 @@ struct SharePictureSheet: View {
                     .padding(20)
             }
         }
-        .aspectRatio(shape.aspect, contentMode: .fit)
-        .frame(maxHeight: 440)
+        // The line goes on before the height limit: a tall picture is narrower than the sheet.
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.line))
+        .aspectRatio(aspect, contentMode: .fit)
+        .frame(maxHeight: 440)
     }
 
     private func render() async {
         error = nil
-        file = nil
-        drawnData = nil
         saving = .idle
+        copied = false
         if let reason = problem(shape) {
             image = nil
+            file = nil
+            drawnData = nil
+            isDrawing = false
             error = reason
             return
         }
@@ -142,8 +175,18 @@ struct SharePictureSheet: View {
             guard !Task.isCancelled else { return }
             isDrawing = false
             image = nil
+            file = nil
+            drawnData = nil
             self.error = (error as? SocialError)?.errorDescription ?? "The picture couldn't be drawn. Check your connection and try again."
         }
+    }
+
+    /// Puts the PNG itself on the clipboard, see-through parts and all, to paste over a photo.
+    private func copy() {
+        guard let data = drawnData else { return }
+        UIPasteboard.general.setData(data, forPasteboardType: UTType.png.identifier)
+        copied = true
+        UIAccessibility.post(notification: .announcement, argument: "Copied")
     }
 
     /// Adds the picture to Photos. The share sheet's own "Save Image" works too, but a button of
@@ -187,7 +230,8 @@ enum PhotoSave: Equatable {
     }
 }
 
-/// A reading moment as a picture: a finished book, a streak, a club's pick, a year in books.
+/// A reading moment as a picture: a finished book, a streak, a club's pick, a year in books,
+/// today's bookmark, a stack of finishes, a top shelf.
 struct ShareCardSheet: View {
     let api: AuroraAPI
     let request: ShareCard.Request
@@ -198,7 +242,8 @@ struct ShareCardSheet: View {
             footnote: request.footnote,
             fileName: request.fileName,
             accessibilityLabel: request.accessibilityLabel,
-            link: request.link
+            link: request.link,
+            isCutOut: request.isCutOut
         ) { shape, look in
             try await api.shareCard(request, shape: shape, look: look)
         }
@@ -211,6 +256,8 @@ struct LibraryCardSheet: View {
     let api: AuroraAPI
     let username: String
     @State private var named = true
+    /// Whether anyone can open the page the card points to; nil until it's read.
+    @State private var publicPage: PublicPageChoice?
 
     var body: some View {
         let request = ShareCard.Request(.libraryCard(username: username, named: named))
@@ -221,9 +268,19 @@ struct LibraryCardSheet: View {
             accessibilityLabel: request.accessibilityLabel,
             link: request.link,
             options: AnyView(Toggle("Show my name", isOn: $named).tint(Theme.accent).frame(minHeight: 44)),
-            optionsKey: named ? "named" : "nameless"
+            optionsKey: named ? "named" : "nameless",
+            // The card with your name has your page's address on it: without this, it leads to a
+            // sign-in. It stays when the name is off, so the switch above doesn't move the sheet.
+            extra: publicPage.map { choice in
+                AnyView(PublicPageToggle(
+                    api: api,
+                    isOn: Binding(get: { publicPage?.isOn ?? false }, set: { publicPage?.isOn = $0 }),
+                    shelfVisibility: choice.shelfVisibility
+                ))
+            }
         ) { shape, look in
             try await api.shareCard(request, shape: shape, look: look)
         }
+        .task { publicPage = try? await api.publicPageChoice() }
     }
 }

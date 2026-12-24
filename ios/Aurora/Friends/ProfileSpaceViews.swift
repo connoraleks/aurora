@@ -76,7 +76,7 @@ struct StatusLineView: View {
     }
 }
 
-/// Up to eight favorite books in the owner's order, four to a row.
+/// Up to eight favorite books in the owner's order.
 struct TopEightView: View {
     let books: [SpaceBook]
     let isMe: Bool
@@ -103,14 +103,15 @@ struct TopEightView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .glassPanel()
                 } else {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 4), spacing: 14) {
+                    CoverGridLayout.eight {
                         ForEach(Array(books.enumerated()), id: \.element.id) { index, book in
                             NavigationLink(value: BookRoute(bookId: book.id)) {
                                 BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)))
                                     .overlay(alignment: .topLeading) {
                                         Text("\(index + 1)")
-                                            .font(.caption.weight(.bold).monospacedDigit())
-                                            .foregroundStyle(Color(UIColor.hex(0x1D1611)))
+                                            // One digit in a circle on the cover: at one size, so it never spills out.
+                                            .font(.system(size: 12, weight: .bold).monospacedDigit())
+                                            .foregroundStyle(theme.tintInk)
                                             .frame(width: 24, height: 24)
                                             .background(Circle().fill(theme.tint))
                                             .offset(x: -6, y: -6)

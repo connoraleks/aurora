@@ -5,7 +5,7 @@ import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Privacy" };
 
-const updated = "December 19, 2026";
+const updated = "December 24, 2026";
 
 /** Plain-language privacy policy, linked from the landing page, the App Store and Google/Apple sign-in setup. */
 export default function PrivacyPage() {
@@ -85,6 +85,14 @@ export default function PrivacyPage() {
         quotes are hidden from members who haven&rsquo;t reached that point in the book. People you block
         can&rsquo;t see you. If someone reports something you posted, the people who run Book Worms can see it in
         order to review the report.
+        <p className="mt-2">
+          Your page needs an account to open unless you switch on &ldquo;Let anyone open my page&rdquo;, which is off
+          until you do. With it on, anyone with your page&rsquo;s link sees your name, username, photo, bookplate, the
+          year you joined, how many books you&rsquo;ve read, the kind of reader you are, your Top 8, what you&rsquo;re
+          reading with your progress, and your latest books with your ratings. They never see private books, reviews,
+          quotes, reading dates, friends or clubs. We ask search engines not to list these pages, and switching it off
+          closes yours again.
+        </p>
         <p className="mt-2">
           Profile photos and cover photos you upload are kept at unlisted web addresses. The app shows them only to
           the people above, but anyone who has a picture&rsquo;s exact address can open it.
