@@ -232,6 +232,7 @@ describe("every function that reads past the tables' rules", () => {
     ],
     "club members who put their wishlists in: private copies are left out": ["club_wishlist_overlap"],
     "answers with numbers that name no book (private copies count, as their reader's own numbers do)": [
+      "achievement_values", // whether you have ever started a book
       "book_reader_stats",
       "club_leaderboard",
       "club_superlatives",

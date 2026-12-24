@@ -56,7 +56,7 @@ describe("shelf look", () => {
     for (const raw of [null, "plant", ["plant"], 3]) expect(cleanSpots(raw)).toEqual({});
   });
 
-  it("keeps known keepsakes, none twice, six at most", () => {
+  it("keeps known keepsakes, none twice, seven at most", () => {
     expect(cleanKeepsakes(["cat", "cat", "plant", null, "dragon"])).toEqual(["cat", "plant"]);
     expect(cleanKeepsakes([...KEEPSAKES])).toHaveLength(MAX_KEEPSAKES);
   });
@@ -77,23 +77,25 @@ describe("keepsakes", () => {
       expect(keepsakeStampName(k), k).not.toBe("");
     }
     expect(keepsakeGoal("plant")).toBe("Read 7 days in a row");
+    expect(keepsakeGoal("bookend_left")).toBe("Start your first book");
     expect(keepsakeGoal("bookends")).toBe("Finish your first book");
     expect(keepsakeGoal("candle")).toBe("Read 1,000 pages, in any format");
   });
 
   it("are earned through their stamps", () => {
     expect(earnedKeepsakes([])).toEqual([]);
+    expect(earnedKeepsakes(["beginnings"])).toEqual(["bookend_left"]);
     expect(earnedKeepsakes(["regular", "bookworm", "night_owl"])).toEqual(["bookends", "cat"]);
   });
 
-  it("can be set out once earned, up to six, and put away", () => {
+  it("can be set out once earned, up to seven, and put away", () => {
     const earned = earnedKeepsakes(KEEPSAKES.map((k) => KEEPSAKE_INFO[k].stamp));
     expect(toggleKeepsake([], "plant", true, earned)).toEqual({ keepsakes: ["plant"] });
     expect(toggleKeepsake(["plant", "cat"], "plant", true, earned)).toEqual({ keepsakes: ["cat", "plant"] });
     expect(toggleKeepsake(["plant", "cat"], "plant", false, earned)).toEqual({ keepsakes: ["cat"] });
     expect(toggleKeepsake([], "plant", true, ["cat"])).toEqual({ error: "Plant comes with the On a roll stamp: read 7 days in a row." });
-    const six = KEEPSAKES.slice(0, 6);
-    expect(toggleKeepsake(six, "tome", true, earned)).toEqual({ error: "You can set out 6 keepsakes. Put one away first." });
+    const seven = KEEPSAKES.slice(0, 7);
+    expect(toggleKeepsake(seven, "tome", true, earned)).toEqual({ error: "You can set out 7 keepsakes. Put one away first." });
   });
 
   it("stand one to a section, coming back around", () => {
@@ -104,6 +106,26 @@ describe("keepsakes", () => {
   });
 
   // The same cases as ShelfLookTests on iPhone.
+  it("stand together as a pair of bookends until one is moved", () => {
+    // The left one came later in the list (it was added to shelves that had the pair): nobody else's turn changes.
+    expect(keepsakeSpots(["a", "b", "c"], ["plant", "bookends", "cat", "bookend_left"])).toEqual([["plant"], ["bookend_left", "bookends"], ["cat"]]);
+    // Whichever was set out first says where.
+    expect(keepsakeSpots(["a", "b"], ["bookend_left", "plant", "bookends"])).toEqual([["bookend_left", "bookends"], ["plant"]]);
+    // Either one alone finds its own shelf like the rest.
+    expect(keepsakeSpots(["a", "b"], ["plant", "bookend_left"])).toEqual([["plant"], ["bookend_left"]]);
+    expect(keepsakeSpots(["a", "b"], ["plant", "bookends"])).toEqual([["plant"], ["bookends"]]);
+    // Moving one leaves the other where it stood.
+    expect(keepsakeSpots(["a", "b"], ["bookends", "bookend_left"], { bookends: { section: "b" } })).toEqual([["bookend_left"], ["bookends"]]);
+    expect(keepsakeSpots(["a", "b"], ["bookends", "bookend_left"], { bookend_left: { section: "b" } })).toEqual([["bookends"], ["bookend_left"]]);
+    // A moved pair, as the migration leaves it: side by side in front of the same book.
+    const spots: KeepsakeSpots = { bookends: { section: "a", before: "2", order: 1.5 }, bookend_left: { section: "a", before: "2", order: 1.499 }, cat: { section: "a", before: "2", order: 1 } };
+    const [standing] = keepsakeSpots(["a"], ["cat", "bookends", "bookend_left"], spots);
+    expect(keepsakeGaps("a", [["1"], ["2"]], standing, spots)).toEqual([[], ["cat", "bookend_left", "bookends"], []]);
+    // One book between the two: the left one is let go in front of it.
+    const look = { keepsakes: ["bookends", "bookend_left"] as Keepsake[], spots: {} };
+    expect(placeKeepsake(look, "bookend_left", "a", [{ id: "1" }, { keepsake: "bookend_left" }, { keepsake: "bookends" }], 0)).toEqual({ section: "a", before: "1" });
+  });
+
   it("stand on the shelf they were moved to, and moving one never moves another", () => {
     expect(keepsakeSpots(["a", "b", "c"], ["plant", "cat", "mug"], { cat: { section: "a" } })).toEqual([["plant", "cat"], [], ["mug"]]);
     // Two on one shelf, in the order they were set out unless they were put in another.
@@ -226,7 +248,7 @@ describe("keepsakes", () => {
     // Before the back's migration is live the editor sends none, and the column is left alone.
     expect(shelfLookToStore({ shelf: "oak", keepsakes: [] }, [])).toEqual({ bookcase_shelf: "oak", bookcase_keepsakes: [] });
     expect(shelfLookToStore({ shelf: "oak", back: "blur", keepsakes: ["sword"] }, [])).toEqual({ error: "That keepsake isn't one we know." });
-    expect(shelfLookToStore({ shelf: "oak", back: "blur", keepsakes: [...KEEPSAKES] }, [])).toEqual({ error: "You can set out 6 keepsakes." });
+    expect(shelfLookToStore({ shelf: "oak", back: "blur", keepsakes: [...KEEPSAKES] }, [])).toEqual({ error: "You can set out 7 keepsakes." });
   });
 
   it("are drawn with move, line, curve and close only, inside their box", () => {
@@ -248,11 +270,12 @@ describe("keepsakes", () => {
 
   it("match the database's lists and the iPhone app's", () => {
     const sql = read("supabase/migrations/20270216000100_shelf_look.sql");
-    const pairs = [...sql.matchAll(/when '([a-z_]+)' then '([a-z_]+)'/g)].map((m) => [m[1], m[2]]);
+    const pairSql = read("supabase/migrations/20270321000900_bookend_pair.sql");
+    const pairs = [...pairSql.matchAll(/when '([a-z_]+)' then '([a-z_]+)'/g)].map((m) => [m[1], m[2]]);
     expect(pairs).toEqual(KEEPSAKES.map((k) => [k, KEEPSAKE_INFO[k].stamp]));
     const styles = [...sql.slice(sql.indexOf("bookcase_shelf in (")).split(")")[0].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
     expect(styles).toEqual([...SHELF_STYLES]);
-    expect(sql).toContain(`cardinality(p) <= ${MAX_KEEPSAKES}`);
+    expect(pairSql).toContain(`cardinality(p) <= ${MAX_KEEPSAKES}`);
     expect(read("supabase/migrations/20270309000100_keepsake_spots.sql")).toContain(`length(p ->> 'section') not between 1 and ${MAX_SPOT_LENGTH}`);
     expect(read("supabase/migrations/20270309000100_keepsake_spots.sql")).toContain(`length(p ->> 'before') not between 1 and ${MAX_BEFORE_LENGTH}`);
     expect(read("supabase/migrations/20270309000100_keepsake_spots.sql")).toContain(`abs((p ->> 'order')::numeric) > ${MAX_SPOT_ORDER}`);

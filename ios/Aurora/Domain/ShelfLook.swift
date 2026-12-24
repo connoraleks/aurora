@@ -2,15 +2,18 @@ import Foundation
 
 /// A small object set out among the books of a bookcase. Each comes with a stamp, and can
 /// only be set out once that stamp is earned. Mirrors KEEPSAKES in src/domain/shelf-look.ts
-/// and the list in the shelf look migration; tests on both sides compare them.
+/// and the list in the bookend pair migration; tests on both sides compare them. The bookends
+/// were one keepsake until they were split: `bookends` is the right one now, so apps that don't
+/// know the left one still show what they always did.
 enum Keepsake: String, CaseIterable, Identifiable {
-    case bookends, plant, candle, mug, hourglass, globe, inkwell, trophy, cat, tome
+    case bookend_left, bookends, plant, candle, mug, hourglass, globe, inkwell, trophy, cat, tome
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
-        case .bookends: "Bookends"
+        case .bookend_left: "Left bookend"
+        case .bookends: "Right bookend"
         case .plant: "Plant"
         case .candle: "Candle"
         case .mug: "Mug"
@@ -26,6 +29,7 @@ enum Keepsake: String, CaseIterable, Identifiable {
     /// The stamp (public.achievements.key) it comes with.
     var stamp: String {
         switch self {
+        case .bookend_left: "beginnings"
         case .bookends: "bookworm"
         case .plant: "on_a_roll"
         case .candle: "page_turner"
@@ -83,7 +87,7 @@ enum Keepsake: String, CaseIterable, Identifiable {
 }
 
 /// Shelf look and keepsakes: the boards your bookcase stands on (oak, walnut, white or glass;
-/// plain keeps today's look) and up to six keepsakes set out among your books. Stored in
+/// plain keeps today's look) and up to seven keepsakes set out among your books. Stored in
 /// user_settings.bookcase_shelf, bookcase_keepsakes and bookcase_keepsake_spots (the shelf
 /// each keepsake was moved to); other people get them from profile_bookcase(), which leaves
 /// out any keepsake whose stamp isn't held.
@@ -206,7 +210,7 @@ struct ShelfLook: Equatable {
     /// `spots(sections:keepsakes:chosen:)`).
     var spots: [Keepsake: Spot] = [:]
 
-    static let maxKeepsakes = 6
+    static let maxKeepsakes = 7
     /// The longest section id a spot can name (series and author ids come from names).
     static let maxSpotLength = 200
     /// The longest id of a book a keepsake can stand in front of.
@@ -219,7 +223,7 @@ struct ShelfLook: Equatable {
     static let boardHeight: CGFloat = 11
     static let boardTop: CGFloat = 2
 
-    /// Keepsakes as they are stored: known ones, none twice, at most six.
+    /// Keepsakes as they are stored: known ones, none twice, at most seven.
     static func clean(_ raw: [String]) -> [Keepsake] {
         var seen = Set<Keepsake>()
         return Array(raw.compactMap(Keepsake.init(rawValue:)).filter { seen.insert($0).inserted }.prefix(maxKeepsakes))
@@ -245,7 +249,7 @@ struct ShelfLook: Equatable {
         }
     }
 
-    /// Set a keepsake out, or put it away. Only earned ones can be set out, six at most.
+    /// Set a keepsake out, or put it away. Only earned ones can be set out, seven at most.
     func toggling(_ keepsake: Keepsake, on: Bool, earned: [Keepsake]) -> Result<ShelfLook, ToggleError> {
         var rest = keepsakes.filter { $0 != keepsake }
         if on {
@@ -279,23 +283,31 @@ struct ShelfLook: Equatable {
         init(from decoder: Decoder) throws { spot = try? Spot(from: decoder) }
     }
 
+    /// A keepsake's place in the order they were set out in. The two bookends share the earlier
+    /// of their places, the left one just before the right, so a pair nobody has moved stands
+    /// together.
+    private static func turn(_ k: Keepsake, keepsakes: [Keepsake]) -> Int {
+        guard k == .bookend_left || k == .bookends else { return keepsakes.firstIndex(of: k) ?? -1 }
+        return [Keepsake.bookend_left, .bookends].compactMap(keepsakes.firstIndex(of:)).min() ?? -1
+    }
+
     /// A keepsake's place among the others in a gap: its own order there, or the order it was set out in.
     private static func rank(_ k: Keepsake, in section: String, keepsakes: [Keepsake], spots: [Keepsake: Spot]) -> Double {
         if let spot = spots[k], spot.section == section, let order = spot.order { return order }
-        return Double(keepsakes.firstIndex(of: k) ?? -1)
+        return Double(turn(k, keepsakes: keepsakes)) - (k == .bookend_left ? 0.25 : 0)
     }
 
     /// Which section each keepsake stands in, given the ids of the sections that have books
     /// (in order). A keepsake moved to one of them stands there. The rest are dealt out by the
     /// order they were set out in, the first in the first section and so on, coming back
-    /// around, so moving one keepsake never moves another. A spot whose section isn't shown
-    /// counts as no spot. One list per section, in the order they stand.
+    /// around, so moving one keepsake never moves another; two bookends that weren't moved stand
+    /// side by side. A spot whose section isn't shown counts as no spot. One list per section, in the order they stand.
     static func spots(sections: [String], keepsakes: [Keepsake], chosen: [Keepsake: Spot] = [:]) -> [[Keepsake]] {
         guard !sections.isEmpty else { return [] }
         var spots = Array(repeating: [Keepsake](), count: sections.count)
-        for (n, keepsake) in keepsakes.enumerated() {
+        for keepsake in keepsakes {
             let i = chosen[keepsake].flatMap { sections.firstIndex(of: $0.section) }
-            spots[i ?? n % sections.count].append(keepsake)
+            spots[i ?? turn(keepsake, keepsakes: keepsakes) % sections.count].append(keepsake)
         }
         return zip(sections, spots).map { section, list in
             // Ties keep the order they were set out in.
