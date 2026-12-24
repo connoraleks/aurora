@@ -53,7 +53,8 @@ function FriendPicker({ friends, chosen, onChange, max }: { friends: NotePerson[
     <fieldset className="flex flex-col gap-2">
       <legend className="pb-2 text-sm font-medium text-ink">To</legend>
       {friends.length > 8 && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your friends" aria-label="Search your friends" />}
-      <ul className="flex max-h-64 flex-col overflow-y-auto">
+      {/* -mx-2: each row is padded 8px for its hover fill, so the checkboxes start under "To". */}
+      <ul className="-mx-2 flex max-h-64 flex-col overflow-y-auto">
         {shown.map((f) => {
           const on = chosen.has(f.id);
           const full = !on && max != null && chosen.size >= max;

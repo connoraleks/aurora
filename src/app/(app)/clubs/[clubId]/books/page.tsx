@@ -294,6 +294,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                       href={`/clubs/${club.id}/books/${cb.id}`}
                       size="sm"
                       variant={unread[cb.id] ? "secondary" : "ghost"}
+                      edge={unread[cb.id] ? undefined : "end"}
                     >
                       Discussion
                       {unread[cb.id] ? <NewCount n={unread[cb.id]} /> : null}
