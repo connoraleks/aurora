@@ -218,7 +218,7 @@ struct AuroraAPI {
         let userId = try await currentUserId()
         return try await client
             .from("user_books")
-            .select("user_id, status, rating, review, review_has_spoilers, moods, pace, profile:profiles(username, display_name, avatar_url)")
+            .select(Reads.bookReviewColumns)
             .eq("book_id", value: bookId.uuidString)
             .neq("user_id", value: userId.uuidString)
             .not("reviewed_at", operator: .is, value: "null")

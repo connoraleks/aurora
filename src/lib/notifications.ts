@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import type { NotificationRow } from "@/domain/notifications";
+import { NOTIFICATION_COLUMNS } from "@/lib/reads";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface NotificationBadges {
@@ -38,7 +39,7 @@ export const getMyNotifications = cache(async (limit = 60): Promise<Notification
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("notifications")
-    .select("id, kind, club_id, subject_id, data, created_at, updated_at, read_at")
+    .select(NOTIFICATION_COLUMNS)
     .order("updated_at", { ascending: false })
     .limit(limit);
   if (error) throw error;

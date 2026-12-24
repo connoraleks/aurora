@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import * as reads from "./reads";
 import { SHOWN_COVER } from "./shown-book";
 
 /**
@@ -49,7 +50,12 @@ function sources(dir: string, extensions: string[], out: string[] = []): string[
  * kept in a constant (`${BOOK_COLUMNS}`, `\(bookColumns)`) is checked like one typed in place.
  */
 export function expanded(source: string): string {
-  const constants = new Map<string, string>([["SHOWN_COVER", SHOWN_COVER]]);
+  // The lists both apps share (./reads.ts) count as written where they are used.
+  const constants = new Map<string, string>([["SHOWN_COVER", SHOWN_COVER], ...(Object.entries(reads) as [string, string][])]);
+  const swiftName = (name: string) => name.toLowerCase().replace(/_([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
+  for (const [name, list] of Object.entries(reads) as [string, string][]) {
+    source = source.replaceAll(`\\(Reads.${swiftName(name)})`, list).replaceAll(`Reads.${swiftName(name)}`, `"${list}"`);
+  }
   const declaration = /(?:const|let|var)\s+(\w+)(?::\s*String)?\s*=\s*(?:"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`)/g;
   for (const m of source.matchAll(declaration)) constants.set(m[1], m[2] ?? m[3]);
   // A constant handed over whole: `.select(BOOK_COLUMNS)`.
@@ -105,6 +111,9 @@ describe("the check itself", () => {
     expect(catalogCoverReads('const COLUMNS = "id, cover_url";\nq.select(`book:books(${COLUMNS})`)')).toBe(1);
     expect(catalogCoverReads('let columns = "id, title, cover_url"\n.select("book:books(\\(columns))")')).toBe(1);
     expect(catalogCoverReads('const COLUMNS = "id, cover_url";\nsupabase.from("books").select(COLUMNS)')).toBe(1);
+    // A list both apps share, used by name on either side.
+    expect(catalogCoverReads('supabase.from("books").select(SERIES_BOOK_COLUMNS)')).toBe(1);
+    expect(catalogCoverReads('client.from("books").select(Reads.seriesBookColumns)')).toBe(1);
   });
 
   it("lets the shared answer and other tables' own columns through", () => {
@@ -115,6 +124,8 @@ describe("the check itself", () => {
     expect(catalogCoverReads('supabase.from("user_books").select("id, cover_url")')).toBe(0);
     expect(catalogCoverReads('supabase.from("books").select("id, copies:user_books(cover_url)")')).toBe(0);
     expect(catalogCoverReads('supabase.from("books").select("page_count").eq("id", id)')).toBe(0);
+    expect(catalogCoverReads('supabase.from("books").select(BOOK_CARD_COLUMNS)')).toBe(0);
+    expect(catalogCoverReads('client.from("club_books").select(Reads.clubBookColumns)')).toBe(0);
   });
 });
 

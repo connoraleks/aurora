@@ -2,11 +2,10 @@ import "server-only";
 
 import type { DuelRow, LeagueRow, QuestRow } from "@/domain/competition";
 import type { PersonSummary } from "@/lib/data";
-import { SHOWN_COVER } from "@/lib/shown-book";
+import { BOOK_CARD_COLUMNS, PERSON } from "@/lib/reads";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 
-const PERSON = "id, username, display_name, avatar_url";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -79,7 +78,7 @@ export async function getMyDuels(): Promise<Duel[]> {
   const bookIds = [...new Set(rows.flatMap((d) => (d.book_id ? [d.book_id] : [])))];
   const [people, books] = await Promise.all([
     peopleById(supabase, rows.flatMap((d) => [d.challenger_id, d.opponent_id])),
-    bookIds.length ? supabase.from("books").select(`id, title, authors, ${SHOWN_COVER}`).in("id", bookIds) : Promise.resolve({ data: [] }),
+    bookIds.length ? supabase.from("books").select(BOOK_CARD_COLUMNS).in("id", bookIds) : Promise.resolve({ data: [] }),
   ]);
   const bookById = new Map(((books.data ?? []) as NonNullable<Duel["book"]>[]).map((b) => [b.id, b]));
   return rows.flatMap((d) => {

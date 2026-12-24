@@ -43,7 +43,7 @@ extension AuroraAPI {
         let since = Timestamp.string(Date().addingTimeInterval(-14 * 86_400))
         let rows: [Row] = try await client
             .from("quotes")
-            .select("id, created_at, user:profiles!quotes_user_id_fkey(id, username, display_name, avatar_url), book:shown_book(id, title, authors, cover_url)")
+            .select(Reads.friendQuoteColumns)
             .in("user_id", values: friendIds.map(\.uuidString))
             .eq("visibility", value: "shelf")
             .gte("created_at", value: since)
