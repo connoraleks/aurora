@@ -125,7 +125,7 @@ asks Open Library once per book for its free public-domain editions (Standard Eb
 Gutenberg, LibriVox) and its publishers, and saves them with `set_book_sources()`
 (`books.gutenberg_id`, `standard_ebooks_id`, `librivox_id`, `publishers`,
 `sources_checked_at`). `getACopy()` in `src/domain/get-a-copy.ts` turns that into the card:
-free copies, store links (plain title-and-author searches, no affiliate codes) and an honest
+free copies, store links (title-and-author searches, with a referral code where `src/domain/referrals.ts` has one) and an honest
 DRM label. No store publishes a per-book DRM flag, so only Libro.fm (always DRM-free) and
 publishers known to sell without DRM get a good label; everything else says to check before
 buying. Kindle, Audible and Apple Books come last, marked "Has DRM": their books only open

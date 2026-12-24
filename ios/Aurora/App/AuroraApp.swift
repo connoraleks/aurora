@@ -3,6 +3,8 @@ import SwiftUI
 
 @main
 struct AuroraApp: App {
+    /// First, so a crash while the rest gets ready is reported too.
+    private let crashReports: Void = CrashReports.start()
     /// Push tokens and notification taps.
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var services = AppServices.shared

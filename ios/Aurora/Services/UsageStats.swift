@@ -167,8 +167,11 @@ enum UsageStats {
 
     /// An error message shown to the reader, with the screen it was on. The message is never sent.
     static func errorShown() {
-        send(.errorShown, ["Screen.name": lock.withLock { lastScreen }])
+        send(.errorShown, ["Screen.name": currentScreen])
     }
+
+    /// The screen on show, by its name in `screens`.
+    static var currentScreen: String { lock.withLock { lastScreen } }
 
     static func onboardingFinished() {
         send(.onboardingFinished)
@@ -182,10 +185,11 @@ enum UsageStats {
     static func screen(_ name: String) {
         let screen = screens.contains(name) ? name : "Other"
         refreshDeviceDetails()
-        let who: String? = lock.withLock {
+        let (who, layout): (String?, String) = lock.withLock {
             lastScreen = screen
-            return clientUser.map { String($0.prefix(12)) }
+            return (clientUser.map { String($0.prefix(12)) }, self.layout)
         }
+        CrashReports.onScreen(screen, layout: layout)
         guard let who, !appID.isEmpty, !isOff else { return }
         let defaults = UserDefaults.standard
         let result = countScreenOnce(stored: defaults.string(forKey: screensSeenKey), screen: screen, day: today(), who: who)
@@ -250,6 +254,7 @@ enum UsageStats {
         } else {
             UserDefaults.standard.removeObject(forKey: optOutKey)
         }
+        CrashReports.followSwitch()
     }
 
     /// Copies the account's switch onto the device (AppearancePrefs.store). Waits until this

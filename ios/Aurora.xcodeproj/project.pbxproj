@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		35CCC59630FCF3EA2889402F /* ReaderKit in Frameworks */ = {isa = PBXBuildFile; productRef = 526BC782E8C0C9505A210ECD /* ReaderKit */; };
 		9FDD38F4D034BD941BAA9405 /* AuroraWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3CD536539F251B391C82D31E /* AuroraWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7A1C5E0D2B9F4E6A8C3D1F02 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 7A1C5E0D2B9F4E6A8C3D1F01 /* Sentry */; };
 		D1D5AFEB411E7EEE10F007F2 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = FA6FD3B4E93523FC307DD026 /* Supabase */; };
 		15B096C1A83F75E421C25030 /* AuroraShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E9825F3D8511184149A26153 /* AuroraShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		53E29345F23ED8FCDF60E255 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 3CF4649DFA0364435342D1DC /* Supabase */; };
@@ -144,6 +145,7 @@
 			files = (
 				35CCC59630FCF3EA2889402F /* ReaderKit in Frameworks */,
 				D1D5AFEB411E7EEE10F007F2 /* Supabase in Frameworks */,
+				7A1C5E0D2B9F4E6A8C3D1F02 /* Sentry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -225,6 +227,7 @@
 			packageProductDependencies = (
 				526BC782E8C0C9505A210ECD /* ReaderKit */,
 				FA6FD3B4E93523FC307DD026 /* Supabase */,
+				7A1C5E0D2B9F4E6A8C3D1F01 /* Sentry */,
 			);
 			productName = Aurora;
 			productReference = A078D712EDB91254FB4C65EB /* Aurora.app */;
@@ -329,6 +332,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				3950C969D6A456E70C2475B4 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+				7A1C5E0D2B9F4E6A8C3D1F00 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
 				D4ED5C8081EFE3B787D409AF /* XCLocalSwiftPackageReference "Packages/ReaderKit" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -764,6 +768,14 @@
 				minimumVersion = 2.55.7;
 			};
 		};
+		7A1C5E0D2B9F4E6A8C3D1F00 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 9.38.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -780,6 +792,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 3950C969D6A456E70C2475B4 /* XCRemoteSwiftPackageReference "supabase-swift" */;
 			productName = Supabase;
+		};
+		7A1C5E0D2B9F4E6A8C3D1F01 /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7A1C5E0D2B9F4E6A8C3D1F00 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
+			productName = Sentry;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
