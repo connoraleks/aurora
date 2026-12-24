@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
+import { opensElsewhere, scrollToTop } from "@/lib/scroll-to-top";
 
 export function SearchIcon({ className }: { className?: string }) {
   return (
@@ -77,6 +78,13 @@ export function MobileSearchButton() {
     <Link
       href="/search"
       aria-label="Search"
+      onClick={(e) => {
+        // Already on Search: to the top, then ready to type, as on the iPhone app.
+        if (!active || opensElsewhere(e)) return;
+        e.preventDefault();
+        if (window.scrollY > 0) scrollToTop();
+        else document.querySelector<HTMLInputElement>('main input[type="search"]')?.focus();
+      }}
       aria-current={active ? "page" : undefined}
       className={cn(
         "glass grid size-[52px] shrink-0 place-items-center rounded-full shadow-md transition-colors",

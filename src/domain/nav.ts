@@ -57,6 +57,18 @@ export function activeTab(pathname: string, me?: string): MainTab | null {
   }
 }
 
+/**
+ * What a tap on a tab does. On the tab's own first page it goes to the top of the page, like a
+ * second tap on an iPhone tab (TabReselect.swift); from any other page it's a plain link.
+ * Already at the top, the link loads the page afresh, except on Social: its first page is
+ * whichever half is open, and a tap shouldn't flip Clubs over to Friends.
+ */
+export function tabTap(tab: MainTab, pathname: string, scrolled: boolean, me?: string): "link" | "top" {
+  const page = pathname.toLowerCase();
+  if (tab === "social" && (page === "/clubs" || page === "/friends")) return "top";
+  return scrolled && page === tabHref(tab, me).toLowerCase() ? "top" : "link";
+}
+
 /** Unread counts as the nav shows them (see `notification_badges()`). */
 export interface NavBadges {
   friends: number;

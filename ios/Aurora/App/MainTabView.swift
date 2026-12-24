@@ -377,7 +377,7 @@ struct MainTabView: View {
                 fit: fit
             )
             DuoSearchButton(selected: selection == .search, side: searchSide) {
-                if selection == .search { reselect.reselect(.search) } else { selection = .search }
+                open(.search)
             }
             .frame(width: insets.trailing - 12)
             }
@@ -397,6 +397,12 @@ struct MainTabView: View {
         let loaded: Bool
     }
 
+    /// A tab picked on our own controls (the Duo's Search button, a keyboard shortcut): it
+    /// comes forward, or, already showing, goes back and to its top as from the tab bar.
+    private func open(_ tab: Tab) {
+        if selection == tab { reselect.reselect(tab) } else { selection = tab }
+    }
+
     /// Opens the Social tab on one of its halves.
     private func showSocial(_ section: SocialSection) {
         socialSection = section
@@ -407,11 +413,11 @@ struct MainTabView: View {
     /// hold-Command list and the menu bar).
     private var tabShortcuts: some View {
         Group {
-            Button("Home") { selection = .home }.keyboardShortcut("1", modifiers: .command)
-            Button("Library") { selection = .shelf }.keyboardShortcut("2", modifiers: .command)
-            Button("Social") { selection = .social }.keyboardShortcut("3", modifiers: .command)
-            Button("You") { selection = .you }.keyboardShortcut("4", modifiers: .command)
-            Button("Search") { selection = .search }.keyboardShortcut("5", modifiers: .command)
+            Button("Home") { open(.home) }.keyboardShortcut("1", modifiers: .command)
+            Button("Library") { open(.shelf) }.keyboardShortcut("2", modifiers: .command)
+            Button("Social") { open(.social) }.keyboardShortcut("3", modifiers: .command)
+            Button("You") { open(.you) }.keyboardShortcut("4", modifiers: .command)
+            Button("Search") { open(.search) }.keyboardShortcut("5", modifiers: .command)
         }
         .opacity(0)
         .allowsHitTesting(false)

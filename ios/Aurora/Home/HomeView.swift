@@ -354,6 +354,7 @@ struct HomeView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 32)
+                .toTopOnTabTap()
         }
         .environment(\.creaseSides, creaseOn)
     }
@@ -390,6 +391,7 @@ struct HomeView: View {
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 32)
+        .toTopOnTabTap()
     }
     }
 
