@@ -86,6 +86,24 @@ import XCTest
         XCTAssertEqual(page.contentOffset.y, 0, accuracy: 0.5)
     }
 
+    func testTheTitleBarIsHeldOpenOnlyForTheGlide() throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("the title bar minimizes from iOS 27") }
+        // Placed frame by frame, the page didn't bring its minimized bar back, and it landed
+        // with the big title still hidden.
+        let (page, _) = scrolledPage(to: 900)
+        let screen = UIViewController()
+        screen.view.addSubview(page)
+        screen.navigationItem.navigationBarMinimization.minimizationBehavior = .onScrollDown
+        window?.rootViewController = UINavigationController(rootViewController: screen)
+        window?.layoutIfNeeded()
+        let glide = TopGlide(page: page, animated: true)
+        glide.begin()
+        XCTAssertEqual(screen.navigationItem.navigationBarMinimization.minimizationBehavior, .never)
+        XCTAssertEqual(page.contentOffset.y, 900, accuracy: 0.5, "the bar coming back doesn't move the page")
+        glide.stop()
+        XCTAssertEqual(screen.navigationItem.navigationBarMinimization.minimizationBehavior, .onScrollDown)
+    }
+
     func testAPageAtItsTopStaysPut() {
         let (page, content) = scrolledPage(to: 0)
         TabTop.go(from: content, atTop: nil)

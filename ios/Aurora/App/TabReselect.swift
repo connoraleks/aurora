@@ -78,10 +78,10 @@ extension View {
         }
     }
 
-    /// Scrolls to the top, and follows the top if it moves on the way: from iOS 26 a title bar
-    /// that tucked itself away while you scrolled down comes back as the page nears its top,
-    /// and takes more room than it did when the scroll began. Aimed once, the page stopped
-    /// short and its first row sat under the bar. A finger on the page ends it.
+    /// Scrolls to the top with the title bar back at its full height, as iOS does for a tap on
+    /// the top of the screen: a bar that tucked itself away while you scrolled down comes back
+    /// first, then the page glides, following the top if it still moves. A finger on the page
+    /// ends it.
     static func glideToTop(_ page: UIScrollView) {
         glides[ObjectIdentifier(page)]?.stop()
         let glide = TopGlide(page: page, animated: !UIAccessibility.isReduceMotionEnabled) { glides[ObjectIdentifier(page)] = nil }
@@ -194,6 +194,9 @@ private extension UIView {
 /// restarted it from a standstill, and from a short way down the page crept up in small
 /// stop-and-start steps. Here the page is placed each frame between where it started and
 /// where the top is at that moment, so the motion is one curve wherever the top ends up.
+///
+/// A page placed this way doesn't bring back a minimized title bar (iOS 27 does that for a
+/// finger or its own scroll to top), so the glide asks for the bar itself (`restoreBar`).
 @MainActor
 final class TopGlide {
     /// About as long as iOS takes to scroll to the top.
@@ -207,6 +210,8 @@ final class TopGlide {
     private let onEnd: () -> Void
     private var began: TimeInterval?
     private var link: CADisplayLink?
+    /// Lets the title bar minimize again, as the screen had it, once the glide is over.
+    private var releaseBar: (() -> Void)?
 
     init(page: UIScrollView, animated: Bool, onEnd: @escaping () -> Void = {}) {
         self.page = page
@@ -217,8 +222,10 @@ final class TopGlide {
 
     func begin() {
         guard let page else { return }
-        // Ends a fling still under way, which would pull against the glide.
-        page.setContentOffset(page.contentOffset, animated: false)
+        restoreBar(over: page)
+        // Ends a fling still under way, which would pull against the glide, and undoes the
+        // nudge iOS gives the page when the bar above it grows.
+        page.setContentOffset(CGPoint(x: page.contentOffset.x, y: start), animated: false)
         // Reduce Motion: there at once, then kept there like any other glide.
         if duration == 0 { _ = step(now: CACurrentMediaTime()) }
         let link = CADisplayLink(target: self, selector: #selector(tick))
@@ -230,7 +237,20 @@ final class TopGlide {
         guard link != nil else { return }
         link?.invalidate()
         link = nil
+        releaseBar?()
+        releaseBar = nil
         onEnd()
+    }
+
+    /// Brings a minimized title bar back to its full height, before the page moves: told not to
+    /// minimize, it grows at once, and the glide then aims at the page's real top.
+    private func restoreBar(over page: UIScrollView) {
+        guard #available(iOS 27.0, *), let item = page.enclosingNavigationController?.topViewController?.navigationItem else { return }
+        let usual = item.navigationBarMinimization.minimizationBehavior
+        guard usual != .never else { return }
+        item.navigationBarMinimization.minimizationBehavior = .never
+        releaseBar = { [weak item] in item?.navigationBarMinimization.minimizationBehavior = usual }
+        page.window?.layoutIfNeeded()
     }
 
     @objc private func tick(_ link: CADisplayLink) {
