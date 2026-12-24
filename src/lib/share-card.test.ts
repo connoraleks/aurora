@@ -2,12 +2,46 @@ import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_SIZES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
+import { bookmarkCardData, stackCardData, topShelfCardData, type FinishedCopy } from "@/domain/reading-pictures";
+import type { DayActivity } from "@/domain/stats";
 import type { ShareCardInput } from "./share-card";
 
 vi.mock("server-only", () => ({}));
 const { renderShareCard } = await import("./share-card");
 
 const PNG = [0x89, 0x50, 0x4e, 0x47];
+
+const day = (over: Partial<DayActivity>): DayActivity => ({ date: "2026-12-24", pages: 0, seconds: 0, listenedPages: 0, percent: 0, minutes: 0, ...over });
+const copy = (title: string, pages: number, over: Partial<FinishedCopy> = {}): FinishedCopy => ({
+  bookId: title,
+  title,
+  author: "Ursula K. Le Guin",
+  genre: null,
+  coverUrl: null,
+  status: "finished",
+  format: "physical",
+  finishedOn: "2026-12-01",
+  rating: 9,
+  pages,
+  seconds: null,
+  isIssue: false,
+  ...over,
+});
+const genres = ["fantasy", "science-fiction", "horror", "thriller", "dystopian", "classics", "humor"];
+const shelf = ["Dune", "The Left Hand of Darkness", "Piranesi", "It", "A Wizard of Earthsea", "Frankenstein; or, The Modern Prometheus", "Hyperion"].map((title, i) => copy(title, [160, 5000, 90, 1200, 320, 40, 480][i], { genre: genres[i] }));
+
+/** The bookmark, the stack and the top shelf, full and nearly empty. */
+const readingPictures: ShareCardInput[] = [
+  { kind: "bookmark", data: bookmarkCardData(day({ pages: 42, percent: 15 }), [{ title: "Piranesi", coverUrl: null, hidden: false, day: day({ pages: 42, percent: 15 }), to: 76 }])! },
+  { kind: "bookmark", data: bookmarkCardData(day({ seconds: 4_800, listenedPages: 40, percent: 0.4 }), [{ title: "Frankenstein; or, The Modern Prometheus, Unabridged", coverUrl: null, hidden: false, day: day({ seconds: 4_800, percent: 0.4 }), to: 0.4 }])! },
+  // All of it in a private book: the amount alone.
+  { kind: "bookmark", data: bookmarkCardData(day({ pages: 1_240, percent: 80 }), [{ title: "Secret", coverUrl: null, hidden: true, day: day({ pages: 1_240, percent: 80 }), to: 80 }])! },
+  { kind: "stack", data: stackCardData(shelf)! },
+  { kind: "stack", data: stackCardData([copy("Dune", 612)])! },
+  { kind: "top_shelf", data: topShelfCardData(shelf, 1_204)! },
+  { kind: "top_shelf", data: topShelfCardData(shelf.slice(0, 3), 3)! },
+  { kind: "top_shelf", data: topShelfCardData(shelf.slice(0, 5), 9)! },
+];
 
 const cards: ShareCardInput[] = [
   {
@@ -81,6 +115,7 @@ const cards: ShareCardInput[] = [
   },
   // A new reader who switched their name off: no portrait yet, nothing finished, no favorites.
   { kind: "library_card", data: { name: "A Reader With A Very Long Name Indeed", username: "long_name", since: 2027, headline: null, books: 0, favorites: [] }, named: false },
+  ...readingPictures,
 ];
 
 describe("renderShareCard", () => {
@@ -92,11 +127,26 @@ describe("renderShareCard", () => {
           const bytes = new Uint8Array(await res.arrayBuffer());
           expect([...bytes.slice(0, 4)], `${card.kind} ${shape} ${theme}`).toEqual(PNG);
           const view = new DataView(bytes.buffer);
+          // The bookmark is as long as what's on it, whatever shape is asked for.
+          if (card.kind === "bookmark") continue;
           expect([view.getUint32(16), view.getUint32(20)]).toEqual([QUOTE_CARD_SIZES[shape].width, QUOTE_CARD_SIZES[shape].height]);
         }
       }
     }
   }, 60_000);
+
+  it("cuts the bookmark out of its background", async () => {
+    const [bookmark] = readingPictures;
+    const { data, info } = await sharp(Buffer.from(await (await renderShareCard(bookmark, "square", "paper")).arrayBuffer())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const alpha = (x: number, y: number) => data[(y * info.width + x) * 4 + 3];
+    const [middle, bottom] = [Math.round(info.width / 2), info.height - 60];
+    // The corners and the notch are see-through; the strip isn't.
+    expect([alpha(2, 2), alpha(2, info.height - 3), alpha(middle, bottom)]).toEqual([0, 0, 0]);
+    expect(alpha(70, Math.round(info.height / 2))).toBe(255);
+    // A private book leaves only the amount, on a shorter ribbon.
+    const alone = await sharp(Buffer.from(await (await renderShareCard(readingPictures[2], "square", "paper")).arrayBuffer())).metadata();
+    expect(alone.height!).toBeLessThan(info.height - 300);
+  });
 
   it("never fetches a cover from outside the catalogs", async () => {
     const fetched = vi.spyOn(globalThis, "fetch");

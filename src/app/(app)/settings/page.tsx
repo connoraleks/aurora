@@ -11,6 +11,7 @@ import { countOperatorOpenReports, getMyProfile, getMySettings, isOperator } fro
 import { getLeagueJoined } from "@/lib/competition";
 import { loadFinishMoment } from "@/lib/finish-moment";
 import { getNotifySettings } from "@/lib/notifications";
+import { loadPublicPageChoice } from "@/lib/public-page";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getMyAppTheme } from "@/lib/profile-space";
 import { usageStatsAppId } from "@/lib/usage-stats";
@@ -50,10 +51,11 @@ export default async function SettingsPage() {
   if (!profile || !viewer) return null;
 
   const supabase = await createClient();
-  const [{ data: auth }, finishMoment] = await Promise.all([
+  const [{ data: auth }, finishMoment, publicPage] = await Promise.all([
     // Fresh from the auth server: the token's copy of the metadata lags a password change.
     supabase.auth.getUser(),
     loadFinishMoment(supabase, viewer.id),
+    loadPublicPageChoice(supabase, viewer.id),
   ]);
 
   return (
@@ -121,7 +123,7 @@ export default async function SettingsPage() {
           </Link>
         </CardHeader>
         <CardBody>
-          <PrivacySettings initial={settings} />
+          <PrivacySettings initial={settings} publicPage={publicPage} />
           <div className="mt-6 border-t border-line pt-6">
             <LeagueSetting initial={leagueJoined} />
           </div>

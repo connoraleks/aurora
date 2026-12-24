@@ -24,10 +24,12 @@ import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel }
 import { guestbookTitle } from "@/domain/profile-space";
 import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
 import { LibraryCardSlot } from "@/components/library-card";
+import { PublicPageBooks } from "@/components/public-page";
 import { ReaderPortraitPanel } from "@/components/reader-portrait";
 import { getViewerTimeZone } from "@/lib/time-zone";
-import { findPerson, getMyProfile, getPerson } from "@/lib/data";
+import { findPerson, getMyProfile, getMySettings, getPerson } from "@/lib/data";
 import { preload } from "@/lib/preload";
+import { getPublicPage, loadPublicPageChoice } from "@/lib/public-page";
 import { getGuestbook, getMyAppTheme, getProfileSpace, type GuestbookNote } from "@/lib/profile-space";
 import { washStops } from "@/domain/app-theme";
 import type { ReaderQuotes } from "@/domain/quotes";
@@ -56,14 +58,19 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const guestbook = getGuestbook(found.id);
   const quotes = getReaderQuotes(found.id, 12);
   preload(guestbook, quotes);
-  // getMyAppTheme is the layout's own read (cached for this request), so this costs nothing.
-  const [page, space, appTheme] = await Promise.all([getPerson(username), getProfileSpace(found.id), getMyAppTheme()]);
+  // Your own page's library card offers to open your page to everyone.
+  const ownChoice = viewer?.id === found.id ? createClient().then((supabase) => loadPublicPageChoice(supabase, found.id)) : null;
+  // getMyAppTheme and getMySettings are the layout's own reads (cached for this request), so they cost nothing.
+  const [page, space, appTheme, settings, publicPageOn] = await Promise.all([getPerson(username), getProfileSpace(found.id), getMyAppTheme(), getMySettings(), ownChoice]);
   if (!page) notFound();
   // The Spines view draws each book in its cover's colors, so it needs the shelf first.
   const palettes =
     view === "spines" && page.canSeeShelf
       ? await createClient().then((supabase) => bookcasePalettes(supabase, page.shelf.map((e) => e.book.cover_url)))
       : undefined;
+  // Their reading isn't shared with you, but they may have opened their page to everyone: then
+  // you see what someone without an account sees.
+  const publicPage = page.canSeeShelf ? null : await getPublicPage(page.person.username);
   const filterProfanity = me?.filter_profanity ?? true;
   const firstName = page.person.display_name.split(" ")[0];
   const { person, isMe, friendship, sharedClubs, collections, canSeeShelf, acceptsFriendRequests, bookcase } = page;
@@ -150,7 +157,11 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         filterProfanity={filterProfanity}
       />
     ),
-    bookcase: (
+    bookcase: publicPage ? (
+      <div className="flex flex-col gap-6">
+        <PublicPageBooks page={publicPage} linked />
+      </div>
+    ) : (
       <section aria-labelledby="bookcase-title" className="flex flex-col gap-4">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="bookcase-title" className="font-page text-3xl font-semibold tracking-tight">
@@ -254,7 +265,15 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             </div>
           )}
         </div>
-        {isMe && <ProfileActions username={person.username} displayName={person.display_name} timeZone={timeZone} />}
+        {isMe && (
+          <ProfileActions
+            username={person.username}
+            displayName={person.display_name}
+            timeZone={timeZone}
+            publicPage={publicPageOn}
+            shelfVisibility={settings.shelf_visibility}
+          />
+        )}
         {!isMe && (
           <div className="flex flex-wrap items-start gap-2">
             {!friendship && acceptsFriendRequests && (

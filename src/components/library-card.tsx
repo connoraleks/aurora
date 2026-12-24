@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { PublicPageSwitch } from "@/components/public-page-switch";
 import { ShareLinkButton } from "@/components/share-link-button";
 import { SharePicturePanel } from "@/components/share-picture";
 import { PROFILE_LINK_LABEL, PROFILE_LINK_PROMPT, libraryCardLinkPath, libraryCardNote, shareCardFileName } from "@/domain/share-card";
@@ -21,12 +22,17 @@ export function LibraryCardShare({
   username,
   displayName,
   timeZone,
+  publicPage,
+  shelfVisibility,
   className,
   children,
 }: {
   username: string;
   displayName: string;
   timeZone: string;
+  /** Whether anyone can open the page the card points to. Null until that setting exists on the server. */
+  publicPage: boolean | null;
+  shelfVisibility: string;
   className: string;
   /** The button's icon and words. */
   children: ReactNode;
@@ -49,10 +55,14 @@ export function LibraryCardShare({
               alt: named ? "Your library card, with your name, on a picture to share" : "Your library card, without your name, on a picture to share",
             }}
             options={
-              <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
-                <input type="checkbox" role="switch" checked={named} onChange={(e) => setNamed(e.target.checked)} className="size-5 shrink-0 accent-accent" />
-                <span className="min-w-0">Show my name</span>
-              </label>
+              <div className="flex flex-col gap-3">
+                <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
+                  <input type="checkbox" role="switch" checked={named} onChange={(e) => setNamed(e.target.checked)} className="size-5 shrink-0 accent-accent" />
+                  <span className="min-w-0">Show my name</span>
+                </label>
+                {/* The card with your name has your page's address on it: without this, it leads to a sign-in. */}
+                {publicPage != null && <PublicPageSwitch initial={publicPage} shelfVisibility={shelfVisibility} />}
+              </div>
             }
             note={libraryCardNote(named)}
             footer={

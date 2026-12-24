@@ -107,7 +107,7 @@ const MAX_EVENTS = 20_000;
 // .limit() asks for, so events are read in pages.
 const PAGE_SIZE = 1_000;
 
-type EventRow = { user_book_id: string; format: string; percent: number | string; source: string; created_at: string };
+export type EventRow = { user_book_id: string; format: string; percent: number | string; source: string; created_at: string };
 
 /**
  * Progress events, oldest first. Newest are read first, so a cap drops the oldest. With
@@ -134,7 +134,7 @@ async function loadEvents(supabase: SupabaseClient, userId: string, onlyReading 
   return rows.reverse();
 }
 
-function toStatEvents(rows: EventRow[]): StatEvent[] {
+export function toStatEvents(rows: EventRow[]): StatEvent[] {
   return rows.map((e) => ({
     userBookId: e.user_book_id,
     format: e.format as StatEvent["format"],

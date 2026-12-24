@@ -47,6 +47,8 @@ extension PageTheme {
 
     /// The color for buttons, links and little touches: the fitted accent, or the app's own.
     var tint: Color { resolvedAccent?.color ?? Theme.baseAccent }
+    /// Small text on the tint.
+    var tintInk: Color { Theme.baseAccentInk }
 
     /// The fill and text of a primary button on this page.
     var primaryFill: Color { resolvedAccent?.color ?? Theme.basePrimary }

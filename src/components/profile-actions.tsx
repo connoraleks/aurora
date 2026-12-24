@@ -7,7 +7,20 @@ import { LibraryCardShare } from "./library-card";
  * (which also shares the page's link). On a phone they are one slim row along the bottom of
  * the card, edge to edge; beside the name there's room for two small pills instead.
  */
-export function ProfileActions({ username, displayName, timeZone }: { username: string; displayName: string; timeZone: string }) {
+export function ProfileActions({
+  username,
+  displayName,
+  timeZone,
+  publicPage,
+  shelfVisibility,
+}: {
+  username: string;
+  displayName: string;
+  timeZone: string;
+  /** For the library card's "Let anyone open my page". */
+  publicPage: boolean | null;
+  shelfVisibility: string;
+}) {
   return (
     // The row reaches the card's edges, over its padding; the card clips its corners.
     <div className="-mx-card -mb-card grid grid-cols-2 divide-x divide-line border-t border-line sm:mx-0 sm:mb-0 sm:flex sm:gap-2 sm:divide-x-0 sm:self-start sm:border-t-0">
@@ -18,7 +31,14 @@ export function ProfileActions({ username, displayName, timeZone }: { username: 
         </ActionIcon>
         Customize
       </Link>
-      <LibraryCardShare username={username} displayName={displayName} timeZone={timeZone} className={profileActionClasses}>
+      <LibraryCardShare
+        username={username}
+        displayName={displayName}
+        timeZone={timeZone}
+        publicPage={publicPage}
+        shelfVisibility={shelfVisibility}
+        className={profileActionClasses}
+      >
         <ActionIcon>
           <rect x="3" y="5" width="18" height="14" rx="2.5" />
           <circle cx="8.6" cy="10.4" r="1.7" />
