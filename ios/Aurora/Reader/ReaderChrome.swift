@@ -478,9 +478,9 @@ struct ReaderContentsSheet: View {
                     contentsRow(item, fraction: progress.fractions[safe: index] ?? 0, isCurrent: progress.current == index)
                 }
                 .id(item.id)
-                .themedRows()
+                .themedRows(edgeToEdge: true)
             }
-            .listStyle(.plain)
+            .themedList()
             .onAppear {
                 if let current = progress.current, items.indices.contains(current) {
                     proxy.scrollTo(items[current].id, anchor: .center)
@@ -554,13 +554,13 @@ struct ReaderContentsSheet: View {
                         .themedInk()
                         .padding(.vertical, 2)
                     }
-                    .themedRows()
+                    .themedRows(edgeToEdge: true)
                 }
                 .onDelete { offsets in
                     model.remove(offsets.map { marks[$0] })
                 }
             }
-            .listStyle(.plain)
+            .themedList()
         }
     }
 }
@@ -627,7 +627,7 @@ extension ReaderContentsSheet {
                     }
                 }
             }
-            .listStyle(.plain)
+            .themedList()
         }
     }
 
@@ -670,7 +670,7 @@ extension ReaderContentsSheet {
                 }
                 .tint(Theme.accent)
             }
-            .themedRows()
+            .themedRows(edgeToEdge: true)
         }
         .onDelete { offsets in
             model.remove(offsets.map { marks[$0] })
@@ -696,13 +696,13 @@ extension ReaderContentsSheet {
                     } label: {
                         SavedWordRow(word: word)
                     }
-                    .themedRows()
+                    .themedRows(edgeToEdge: true)
                 }
                 .onDelete { offsets in
                     model.remove(offsets.map { saved[$0] })
                 }
             }
-            .listStyle(.plain)
+            .themedList()
         }
     }
 }

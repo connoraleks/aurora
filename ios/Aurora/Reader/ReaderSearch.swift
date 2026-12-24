@@ -329,7 +329,7 @@ struct ReaderSearchSheet: View {
                 }
             }
         }
-        .listStyle(.plain)
+        .themedList()
         .scrollDismissesKeyboard(.immediately)
     }
 

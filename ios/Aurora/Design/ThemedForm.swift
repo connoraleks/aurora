@@ -16,6 +16,7 @@ struct Section<Header: View, Content: View, Footer: View>: View {
     private let content: Content
     private let footer: Footer
     @Environment(\.fillsRows) private var fillsRows
+    @Environment(\.widensRows) private var widensRows
 
     init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
         self.header = header()
@@ -32,7 +33,7 @@ struct Section<Header: View, Content: View, Footer: View>: View {
         } footer: {
             footer.modifier(ReadableTone(tone: tone))
         }
-        if fillsRows { section.themedRows() } else { section }
+        if fillsRows { section.themedRows(edgeToEdge: widensRows) } else { section }
     }
 }
 
@@ -158,7 +159,17 @@ private struct FillsRowsKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct WidensRowsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    /// Inside `themedList()`: rows run to the sheet's edges.
+    fileprivate var widensRows: Bool {
+        get { self[WidensRowsKey.self] }
+        set { self[WidensRowsKey.self] = newValue }
+    }
+
     /// Inside `themedForm()`: each `Section` fills its own rows.
     fileprivate var fillsRows: Bool {
         get { self[FillsRowsKey.self] }
@@ -199,10 +210,17 @@ extension View {
 
     /// Rows of a Form that sits on the app's backdrop: filled like your cards, tinted by your
     /// theme's color when those are see-through, or the system's own gray without either. Put it
-    /// on the sections.
-    func themedRows() -> some View {
+    /// on the sections. `edgeToEdge` is for the rows of a `themedList()`.
+    func themedRows(edgeToEdge: Bool = false) -> some View {
         let store = AppThemeStore.shared
-        return listRowBackground(store.fillsForms ? store.card ?? Theme.baseSurface : nil)
+        let fill = store.fillsForms ? store.card ?? Theme.baseSurface : nil
+        return listRowBackground(fill.map { $0.padding(.horizontal, edgeToEdge ? -120 : 0) })
+    }
+
+    /// A plain list, whose rows' color also reaches under the folded Duo's side column: the rows
+    /// stop short of it, which cut the color off in a straight line.
+    func themedList() -> some View {
+        listStyle(.plain).environment(\.widensRows, true)
     }
 
     /// `.primary`, `.secondary` and `.tertiary` inside this view as tones that read on your

@@ -113,13 +113,13 @@ struct ComicContentsSheet: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .themedRows()
+                    .themedRows(edgeToEdge: true)
                     .swipeActions {
                         Button("Remove", role: .destructive) { model.removeBookmark(page) }
                     }
                 }
             }
-            .listStyle(.plain)
+            .themedList()
         }
     }
 }

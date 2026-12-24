@@ -155,7 +155,7 @@ struct SavedWordsView: View {
                         words.removeAll { w in gone.contains { $0.id == w.id } }
                     }
                 }
-                .listStyle(.plain)
+                .themedList()
                 .searchable(text: $query, prompt: "Search words")
                 .searchHint("Search words", typed: query)
             }
