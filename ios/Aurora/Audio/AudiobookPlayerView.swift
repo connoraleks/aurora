@@ -628,7 +628,7 @@ private struct MiniPlayerInset: ViewModifier {
 
     @ViewBuilder private var playerScreen: some View {
         if let book = player.book {
-            AudiobookPlayerView(book: book, api: api)
+            AudiobookPlayerView(book: book, api: api).closesForIncomingFile()
         }
     }
 }

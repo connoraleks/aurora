@@ -465,6 +465,8 @@ struct UndoToast: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
         .floatingBar(in: Capsule())
+        // Over a card of the same tone the glass alone hardly shows.
+        .overlay(Capsule().stroke(Theme.fieldEdge))
         .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
         .padding(.horizontal, 20)
         .accessibilityElement(children: .combine)

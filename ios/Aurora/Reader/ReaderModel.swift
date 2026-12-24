@@ -189,7 +189,9 @@ final class ReaderModel {
             }
         }
         let percent = max(book.lastSyncedPercent ?? 0, book.percent)
-        if percent > 0 {
+        // At the end without ever being opened here: the file of a book already read (on paper,
+        // say) starts at the beginning, not on its last page.
+        if percent > 0, percent < 100 {
             await session.prepare()
             if let progress = session.progress { return progress.position(atPercent: percent) }
         }
