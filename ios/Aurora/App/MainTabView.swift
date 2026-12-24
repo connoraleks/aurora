@@ -210,6 +210,13 @@ struct MainTabView: View {
                 showSocial(.friends)
                 showFirstScreen(.social)
                 links.pending = nil
+            case .messages:
+                showSocial(.messages)
+                showFirstScreen(.social)
+                links.pending = nil
+            case .chat:
+                // SocialView pushes the chat over the Messages list and clears the link.
+                showSocial(.messages)
             case .you:
                 showFirstScreen(.you)
                 links.pending = nil
@@ -241,6 +248,10 @@ struct MainTabView: View {
                     showSocial(.clubs)
                     showFirstScreen(.social)
                     links.pending = nil
+                } else if destination == .messages {
+                    links.pending = .messages
+                } else if case .some(.chat(let id)) = destination {
+                    links.pending = .chat(.conversation(id))
                 } else if case .some(.club(let route)) = destination {
                     // Club screens open under the Social tab.
                     links.pending = .club(route)
@@ -469,7 +480,7 @@ struct MainTabView: View {
         reselect.reselect(tab)
     }
 
-    /// Opens the Social tab on one of its halves.
+    /// Opens the Social tab on Friends, Clubs or Messages.
     private func showSocial(_ section: SocialSection) {
         socialSection = section
         selection = .social

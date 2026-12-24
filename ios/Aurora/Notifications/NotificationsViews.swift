@@ -409,7 +409,9 @@ struct NotificationSettingsSection: View {
                     let row = stacks ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 20))
                     row {
                         Toggle("Push", isOn: binding(category.key, \.push)).fixedSize(horizontal: !stacks, vertical: true)
-                        Toggle("Email", isOn: binding(category.key, \.email)).fixedSize(horizontal: !stacks, vertical: true)
+                        if NotifyPrefs.canEmail(category.key) {
+                            Toggle("Email", isOn: binding(category.key, \.email)).fixedSize(horizontal: !stacks, vertical: true)
+                        }
                     }
                     .font(.subheadline)
                     .disabled(!loaded)

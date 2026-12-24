@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Debug-only: runs the real app, signed in as a fictional reader, against fixture data
 /// served in-process, for the website's showcase screenshots and clips. Launch with
-/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, history, goals, profile, library, social, friends, you, search, author, reader, book, book-finished, book-new,
+/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, history, goals, profile, library, social, friends, messages, chat, chat-friend, you, search, author, reader, book, book-finished, book-new,
 /// friend, league, club-books, club-people, club-polls, club-goal, club-wishlists)
 /// and `-showcaseScript <name>` to play a scripted interaction (ShowcaseDriver).
 /// and optionally `-showcaseTheme paper` (Night is the default) and `-showcaseReader sepia`
@@ -372,7 +372,7 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, Data("null".utf8), [:])
             }
-            if let value = ShowcaseFixtures.rpc(name, params: params) {
+            if let value = ShowcaseChats.rpc(name, params: params) ?? ShowcaseFixtures.rpc(name, params: params) {
                 log("RPC \(name) ok")
                 return (200, json(value), [:])
             }

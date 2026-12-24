@@ -105,7 +105,7 @@ export const ICON_SIZE_HINT =
   "Large makes the bell and settings buttons at the top of every page bigger. In the iPhone app it makes the toolbar icons bigger, and the tab rail on an iPhone Duo.";
 
 /** Under "Who can message me" (Settings → Privacy). The iPhone app says the same. */
-export const MESSAGES_FROM_HINT = "Only friends ever can. No one also stops you from writing to them. Your clubs' chats aren't affected.";
+export const MESSAGES_FROM_HINT = "Only friends can ever message you. No one also stops you from writing to them. Your clubs' chats aren't affected.";
 
 /** Under the "Picked for you each week" switch (Settings → Privacy). The iPhone app says the same. */
 export const WEEKLY_PICKS_HINT =

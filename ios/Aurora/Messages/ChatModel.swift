@@ -61,25 +61,10 @@ import Supabase
     private var again: Part?
     /// Messages go out in the order they were written, even when the first is slow.
     private var line: Task<Void, Never>?
-    private let isPreview: Bool
 
     init(api: AuroraAPI, route: ChatRoute) {
         self.api = api
         self.route = route
-        isPreview = false
-    }
-
-    /// A chat with what it holds already there, for pictures and tests.
-    init(api: AuroraAPI, conversation: Conversation, page: MessagePage, me: UUID?) {
-        self.api = api
-        route = .conversation(conversation.id)
-        isPreview = true
-        id = conversation.id
-        self.conversation = conversation
-        self.me = me
-        chat = Chat.Loaded(page)
-        phase = .open
-        arrange()
     }
 
     var name: String { conversation?.name ?? "" }
@@ -94,7 +79,7 @@ import Supabase
 
     /// Loads the chat the first time; after that it's current already, or the news says so.
     func open() async {
-        guard !isPreview, phase != .open else { return }
+        guard phase != .open else { return }
         phase = .loading
         do {
             if me == nil { me = try await api.currentUserId() }
@@ -121,7 +106,6 @@ import Supabase
 
     /// Something is new: here, or anywhere when there's no conversation with the news.
     func heard(_ conversation: UUID?) async {
-        guard !isPreview else { return }
         if conversation == nil { await refresh(.all) } else if conversation == id { await refresh(.messages) }
     }
 
@@ -169,7 +153,7 @@ import Supabase
     }
 
     func loadOlder() async {
-        guard !isPreview, let id, let start = chat.next, !loadingOlder else { return }
+        guard let id, let start = chat.next, !loadingOlder else { return }
         loadingOlder = true
         do {
             let page = try await api.messages(in: id, before: start)
@@ -186,7 +170,7 @@ import Supabase
 
     /// What's on screen has been seen.
     func markRead() async {
-        guard !isPreview, let id, newest != nil else { return }
+        guard let id, newest != nil else { return }
         try? await api.readConversation(id)
     }
 
@@ -225,7 +209,7 @@ import Supabase
     }
 
     private func deliver(_ message: Outgoing) {
-        guard !isPreview, let id else { return }
+        guard let id else { return }
         line = Task { [line] in
             await line?.value
             do {
@@ -283,7 +267,7 @@ import Supabase
     }
 
     func setMuted(_ muted: Bool) async {
-        guard !isPreview, let id else { return }
+        guard let id else { return }
         do {
             try await api.muteConversation(id, muted: muted)
             conversation?.muted = muted
@@ -294,7 +278,7 @@ import Supabase
 
     /// Blocks the friend this chat is with. True once it's done.
     func block() async -> Bool {
-        guard !isPreview, let friend = conversation?.friend else { return false }
+        guard let friend = conversation?.friend else { return false }
         do {
             try await api.block(friend.id)
             return true
@@ -306,7 +290,6 @@ import Supabase
 
     /// Changes a message, then shows it as the database has it.
     private func change(_ otherwise: String, _ work: @escaping () async throws -> Void) async {
-        guard !isPreview else { return }
         if case .failure = await result(work) { problem = otherwise }
         await refresh(.messages)
     }

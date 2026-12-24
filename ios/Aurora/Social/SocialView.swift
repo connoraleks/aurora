@@ -1,16 +1,18 @@
 import SwiftUI
 
-/// The Social tab: your friends and your clubs behind one switch, opening on Friends. One
-/// navigation stack for both, so a club, a profile or the league pushes the same way from
-/// either half. Matches the website, where Social is /clubs and /friends under one tab.
+/// The Social tab: your friends, your clubs and your messages behind one switch, opening on
+/// Friends. One navigation stack for all three, so a club, a profile or a chat pushes the same
+/// way from each. Matches the website, where Social is /friends, /clubs and /messages under one
+/// tab.
 struct SocialView: View {
     let api: AuroraAPI
-    /// Which half shows. Kept by MainTabView so links and notifications can pick it.
+    /// Which part shows. Kept by MainTabView so links and notifications can pick it.
     @Binding var section: SocialSection
     @State private var path = NavigationPath()
-    /// What each half last loaded, kept here so flipping the switch shows it at once.
+    /// What each part last loaded, kept here so flipping the switch shows it at once.
     @State private var clubs = ClubsData()
     @State private var friends = FriendsData()
+    @State private var messages = MessagesData()
     /// The gear at the top right: Settings, as from the You tab.
     @State private var showsSettings = false
     @Environment(\.usesSideColumn) private var usesSideColumn
@@ -22,10 +24,11 @@ struct SocialView: View {
                 switch section {
                 case .clubs: ClubsView(api: api, data: clubs, section: $section, path: $path)
                 case .friends: FriendsView(api: api, data: friends, section: $section)
+                case .messages: MessagesView(api: api, data: messages, section: $section, path: $path)
                 }
             }
             .navigationTitle("Social")
-            // Each half has its own big serif title in its header, as a book's page does.
+            // Each part has its own big serif title in its header, as a book's page does.
             .navigationBarTitleDisplayMode(.inline)
             // The bell and the gear, placed as on every tab, and nothing else: finding people
             // is Search's job (the round button on every tab), and the full list with
@@ -51,6 +54,11 @@ struct SocialView: View {
                     section = .friends
                     path = NavigationPath()
                     friends.showCheers += 1
+                case .chat(let chat):
+                    // A message's push, or "Message" on a page outside this tab.
+                    links.pending = nil
+                    section = .messages
+                    path = NavigationPath([chat])
                 default:
                     break
                 }
@@ -63,7 +71,7 @@ struct SocialView: View {
     }
 }
 
-/// Friends | Clubs, at the top of the Social tab. Each half shows how many new things wait
+/// Friends | Clubs | Messages, at the top of the Social tab. Each part shows how many new things wait
 /// there, so the badge on the tab always leads somewhere.
 struct SocialSwitch: View {
     @Binding var section: SocialSection
@@ -98,14 +106,7 @@ struct SocialSwitch: View {
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                if count > 0 {
-                    Text(count > 99 ? "99+" : "\(count)")
-                        .font(.caption2.weight(.bold)).monospacedDigit()
-                        .foregroundStyle(Theme.accentInk)
-                        .padding(.horizontal, 5)
-                        .frame(minWidth: 18, minHeight: 18)
-                        .background(Capsule().fill(Theme.accent))
-                }
+                if count > 0 { CountBadge(count: count).fixedSize() }
             }
             .foregroundStyle(selected ? Theme.primaryInk : Theme.inkMuted)
             // 40 here plus the 4pt rim: a 48pt target.

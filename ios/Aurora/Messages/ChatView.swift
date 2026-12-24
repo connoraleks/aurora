@@ -20,12 +20,6 @@ struct ChatView: View {
         _model = State(initialValue: ChatModel(api: api, route: route))
     }
 
-    /// A chat that's already loaded (ShowcaseHarness, StackUseTests).
-    init(api: AuroraAPI, preview: ChatModel) {
-        self.api = api
-        _model = State(initialValue: preview)
-    }
-
     var body: some View {
         screen
             .usageScreen("Chat")

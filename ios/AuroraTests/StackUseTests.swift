@@ -58,6 +58,19 @@ final class StackUseTests: XCTestCase {
         }
     }
 
+    /// Messages and a chat with every kind of message in it, and the club's page, which leads there.
+    func testMessagesAndClubsFitAPhonesStack() throws {
+        let reader = try sampleReader()
+        for size in [CGSize(width: 466, height: 678), CGSize(width: 951, height: 669)] {
+            let wide = "\(Int(size.width)) wide"
+            func page(_ screen: some View) -> some View { NavigationStack { screen } }
+            let list = MessagesView(api: reader.api, data: MessagesData(), section: .constant(.messages), path: .constant(NavigationPath()))
+            try check("Messages, \(wide)", page(list), reader, size: size, for: 1)
+            try check("Chat, \(wide)", page(ChatView(api: reader.api, route: .conversation(ShowcaseChats.club))), reader, size: size, for: 1.5)
+            try check("Club, \(wide)", page(ClubView(api: reader.api, clubId: ShowcaseFixtures.club)), reader, size: size, for: 1.5)
+        }
+    }
+
     private func check(_ name: String, _ screen: some View, _ reader: SampleReader, link: DeepLinks.Route? = nil,
                        size: CGSize, for seconds: TimeInterval) throws {
         let links = DeepLinks()

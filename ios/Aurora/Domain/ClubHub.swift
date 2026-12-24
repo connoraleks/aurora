@@ -38,6 +38,9 @@ enum ClubHub {
         open <= 0 ? "Ask the club a question" : "\(open) open \(open == 1 ? "poll" : "polls")"
     }
 
+    /// The Chat row: the last thing said, or an invitation to start.
+    static func chat(last: String?) -> String { last ?? "Say hello to the club" }
+
     /// The Reports row, there for admins while a report is open.
     static func reports(open: Int) -> String {
         "\(open) \(open == 1 ? "report" : "reports") to look at"
