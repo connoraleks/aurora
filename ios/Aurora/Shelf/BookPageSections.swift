@@ -1143,13 +1143,12 @@ struct BookReadingLogRow: View {
                    message: "It comes off your reading log, with its note.") { onUndo($0) }
     }
 
-    /// "+22 pages · 42%" for an entry, and its chapter.
-    private func detail(_ event: ProgressEvent, previous: ProgressEvent?) -> (numbers: String, chapter: String?) {
+    /// "+22 pages · 42%" for an entry, and what follows: its chapter and the time read.
+    private func detail(_ event: ProgressEvent, previous: ProgressEvent?) -> (numbers: String, rest: String?) {
         var parts: [String] = []
         if let delta = BookPageCopy.pagesDelta(page: event.page, previousPage: previous?.page) { parts.append(delta) }
         if event.page != nil || event.positionSeconds != nil { parts.append(Percent.text(event.percent)) }
-        let chapter = event.chapterLabel.flatMap { $0.isEmpty ? nil : $0 }
-        return (parts.joined(separator: " · "), chapter)
+        return (parts.joined(separator: " · "), BookPageCopy.logRest(chapter: event.chapterLabel, minutes: event.minutes))
     }
 
     private func detailText(_ text: String) -> some View {
@@ -1160,20 +1159,20 @@ struct BookReadingLogRow: View {
 
     private func row(_ event: ProgressEvent, previous: ProgressEvent?) -> some View {
         let extra = detail(event, previous: previous)
-        let line = [extra.numbers, extra.chapter ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        let line = [extra.numbers, extra.rest ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
         // The date and Undo are smaller text: they share the first line's baseline, not its top.
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                     .lineLimit(1).layoutPriority(1) // "Page 161" stays on one line
-                if let chapter = extra.chapter, !extra.numbers.isEmpty {
-                    // "+22 pages · 42% · Chapter 12" on one line when it fits; in a narrow
-                    // column the chapter takes its own line rather than being cut off.
+                if let rest = extra.rest, !extra.numbers.isEmpty {
+                    // "+22 pages · 42% · Chapter 12 · 25 min" on one line when it fits; in a narrow
+                    // column the chapter and time take their own line rather than being cut off.
                     ViewThatFits(in: .horizontal) {
                         Text(line).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
                         VStack(alignment: .leading, spacing: 2) {
                             detailText(extra.numbers)
-                            detailText(chapter)
+                            detailText(rest)
                         }
                     }
                 } else if !line.isEmpty {

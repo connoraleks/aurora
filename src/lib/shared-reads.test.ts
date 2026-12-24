@@ -55,7 +55,6 @@ const KNOWN_COLUMNS: Known[] = [
       "books.open_library_id",
       "club_books.cover_chosen",
       "club_books.cover_url",
-      "progress_events.minutes",
       "progress_events.source",
       "progress_events.user_book_id",
       "user_settings.daily_goal_minutes",

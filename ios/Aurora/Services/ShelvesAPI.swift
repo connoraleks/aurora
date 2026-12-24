@@ -53,9 +53,11 @@ struct ProgressEvent: Decodable, Identifiable {
     let chapterLabel: String?
     let note: String?
     let createdAt: String
+    /// Time read in this sitting, when it was timed or typed in.
+    let minutes: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, format, percent, page, note
+        case id, format, percent, page, note, minutes
         case positionSeconds = "position_seconds"
         case chapterLabel = "chapter_label"
         case createdAt = "created_at"
@@ -439,7 +441,7 @@ extension AuroraAPI {
     func progressEvents(shelfEntryId: UUID) async throws -> [ProgressEvent] {
         try await client
             .from("progress_events")
-            .select("id, format, percent, page, position_seconds, chapter_label, note, created_at")
+            .select("id, format, percent, page, position_seconds, chapter_label, note, created_at, minutes")
             .eq("user_book_id", value: shelfEntryId.uuidString)
             .order("created_at", ascending: false)
             .limit(50)
