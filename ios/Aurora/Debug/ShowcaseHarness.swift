@@ -328,6 +328,12 @@ enum ShowcaseRouter {
                 log("RPC \(name) -> \(byEntry.count)")
                 return (200, json(byEntry), [:])
             }
+            // `-showcaseUnlockAfterCheer`: giving a cheer earns Cheerleader (the cheer-unlock script).
+            if name == "sync_achievements", ProcessInfo.processInfo.arguments.contains("-showcaseUnlockAfterCheer") {
+                let given = lock.withLock { (store["cheers"] ?? []).contains { $0["progress_event_id"] != nil || $0["user_achievement_id"] != nil } }
+                log("RPC \(name) -> \(given ? "cheerleader" : "nothing new")")
+                return (200, json(given ? [["key": "cheerleader", "level": 1, "backfilled": false]] : [[String: Any]]()), [:])
+            }
             // The club's titles, following the switch on the club's row.
             if name == "club_superlatives" {
                 let on = lock.withLock { (store["clubs"]?.first?["superlatives"] as? Bool) ?? false }

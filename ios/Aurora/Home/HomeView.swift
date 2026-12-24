@@ -136,6 +136,13 @@ struct HomeView: View {
                 openLinkedBook()
                 runQuickAction()
             }
+            // A stamp just earned is no longer the one you're "almost there" on.
+            .onChange(of: AchievementCenter.shared.version) {
+                Task {
+                    guard let board = await myAchievements() else { return }
+                    Motion.run { almost = AlmostThereCard.pick(board) }
+                }
+            }
             // Reading the cheer notification (New for you, the list, Clear all) clears the cheers
             // line too, as it does on the server.
             .onChange(of: notifications.unreadItems.contains { $0.kind == "cheer" }) { had, has in

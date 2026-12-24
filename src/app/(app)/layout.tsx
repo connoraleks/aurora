@@ -40,6 +40,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   if (!profile) redirect("/sign-in");
   if (!profile.onboarded_at) redirect("/welcome");
 
+  // New each time the server draws this layout, which is after every save (see AchievementUnlocks).
+  const drawnAt = new Date().toISOString();
   const washes = !!appTheme && !!washStops(appTheme);
 
   return (
@@ -65,7 +67,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       <UsageStatsMount />
       <UnsavedTextGuard />
-      <AchievementUnlocks />
+      <AchievementUnlocks drawnAt={drawnAt} />
       <WhatsNewPopup releases={releasesFor("web")} joinedAt={profile.onboarded_at} />
       <UpdateReady />
       <AccountThemeSync theme={settings.saved ? settings.theme : null} />

@@ -138,6 +138,9 @@ enum ShowcaseDriver {
         // Social's Friends half, down at the activity: a name line over a sentence line.
         case "friends-activity":
             return [.wait(2.5), .scroll(760, 0.6), .wait(1)]
+        // A cheer that earns Cheerleader (`-showcaseUnlockAfterCheer`): its card comes up by itself.
+        case "cheer-unlock":
+            return [.wait(3), .scroll(760, 0.6), .wait(1), .mark("cheer"), .tapFirst(["Applause", "Celebrate", "On fire"]), .waitFor("ACHIEVEMENT UNLOCKED", 5), .wait(4)]
         // Search (`-showcaseSearch th`), Books only: a book put on Want to read, which then asks
         // "Reading it now?", and one moved on to Reading now.
         case "search-want":
