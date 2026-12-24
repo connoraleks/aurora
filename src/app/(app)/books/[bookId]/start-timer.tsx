@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { TIMER_WORDS } from "@/domain/reading-timer";
 import { startTimerAction } from "../timer-actions";
@@ -9,11 +9,27 @@ import { startTimerAction } from "../timer-actions";
 /**
  * "Start timer" beside Log progress: times a sitting with this book, however it's being read.
  * The timer then shows at the top of every page (and on the iPhone's Lock Screen).
+ *
+ * `auto`: the page was opened by the app icon's "Start timer" shortcut, so it starts by itself,
+ * once, and the address drops the request so a reload doesn't start another.
  */
-export function StartTimerButton({ shelfId, replacing }: { shelfId: string; replacing: boolean }) {
+export function StartTimerButton({ shelfId, replacing, auto = false }: { shelfId: string; replacing: boolean; auto?: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!auto || autoStarted.current) return;
+    autoStarted.current = true;
+    startTransition(async () => {
+      const result = await startTimerAction(shelfId);
+      if (result.error) setError(result.error);
+      else {
+        router.replace(window.location.pathname, { scroll: false });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+  }, [auto, shelfId, router]);
   return (
     <>
       <Button

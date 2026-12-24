@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { MouseEvent } from "react";
 import { useBadges } from "@/components/notification-badges";
-import { MAIN_TABS, MAIN_TAB_LABELS, activeTab, socialHasUnread, tabHref } from "@/domain/nav";
+import { MAIN_TABS, MAIN_TAB_LABELS, activeTab, socialHasUnread, tabHref, tabTap } from "@/domain/nav";
 import { cn } from "@/lib/cn";
+import { opensElsewhere, scrollToTop } from "@/lib/scroll-to-top";
 
 /**
  * Home, Library, Social, You: the same four as the iPhone app's tab bar. `me` is your
@@ -25,6 +27,11 @@ export function NavLinks({ mobile = false, me, photo }: { mobile?: boolean; me?:
           <li key={tab}>
             <Link
               href={tabHref(tab, me)}
+              onClick={(e: MouseEvent) => {
+                if (opensElsewhere(e) || tabTap(tab, pathname, window.scrollY > 0, me) === "link") return;
+                e.preventDefault();
+                scrollToTop();
+              }}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "relative flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors",

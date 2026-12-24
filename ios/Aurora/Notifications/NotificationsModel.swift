@@ -147,11 +147,23 @@ final class PushRegistration {
     func noteReceived() { received += 1 }
 }
 
-/// Receives the push token and notification taps (SwiftUI has no hook for either).
+/// Receives the push token, notification taps and Home Screen shortcuts (SwiftUI has no hook
+/// for any of them).
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // A Done button above every number pad.
+        NumberPadDone.install()
         return true
+    }
+
+    /// The scene keeps SwiftUI's own setup; the delegate class is added to hear a Home Screen
+    /// shortcut (see QuickActions).
+    func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        configuration.delegateClass = QuickActionSceneDelegate.self
+        return configuration
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {

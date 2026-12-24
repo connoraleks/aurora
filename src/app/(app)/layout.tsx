@@ -23,6 +23,7 @@ import { getMyAppTheme } from "@/lib/profile-space";
 import { cn } from "@/lib/cn";
 import { ReadingTimerBar } from "@/components/reading-timer-bar";
 import { getMyReadingTimer } from "@/lib/reading-timer";
+import { UnsavedTextGuard } from "@/components/unsaved-text-guard";
 import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -61,6 +62,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <BackTrail me={profile.username} />
       </Suspense>
       <UsageStatsMount />
+      <UnsavedTextGuard />
       <AchievementUnlocks />
       <WhatsNewPopup releases={releasesFor("web")} joinedAt={profile.onboarded_at} />
       <UpdateReady />

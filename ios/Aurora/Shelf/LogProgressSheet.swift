@@ -201,7 +201,7 @@ struct LogProgressSheet: View {
                 Task { await readScreenshot(item) }
             }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: TypedText.changed(noteText))
         .presentationDetents([.large])
         .tallSheetOnPad()
     }

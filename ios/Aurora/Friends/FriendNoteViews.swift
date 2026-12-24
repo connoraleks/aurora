@@ -396,7 +396,7 @@ struct ShareWithFriendsSheet: View {
             .task { await load() }
             .errorAlert($error)
         }
-        .sheetClose()
+        .sheetClose(unsaved: TypedText.changed(note))
         .sheet(isPresented: $findingFriends, onDismiss: { Task { await loadFriends() } }) { FindFriendsSheet(api: api) }
         .presentationDetents([.large])
     }

@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SHORTCUTS } from "@/domain/shortcuts";
 
 /**
  * Lets Chrome on Android (and desktop Chrome/Edge) install bookworms.live as an app on the
@@ -25,5 +26,11 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
+    // Hold the icon: the same four as the iPhone app's icon. /go/<id> finds your current book.
+    shortcuts: SHORTCUTS.map((s) => ({
+      name: s.name,
+      url: `/go/${s.id}`,
+      icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    })),
   };
 }

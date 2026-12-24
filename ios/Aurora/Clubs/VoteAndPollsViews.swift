@@ -522,7 +522,7 @@ struct NewPollSheet: View {
                 }
             }
         }
-        .sheetClose("Cancel")
+        .sheetClose("Cancel", unsaved: TypedText.changed(question) || options.contains { TypedText.changed($0) })
     }
 }
 
