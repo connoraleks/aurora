@@ -415,6 +415,11 @@ struct PollsView: View {
     @State private var loaded = false
     @State private var creating = false
     @State private var error: String?
+    /// The polls as last loaded, to go back to when a vote doesn't save.
+    @State private var saved: [Poll] = []
+    /// Votes tapped so far, and how many of them are still saving. See `load`.
+    @State private var voteTaps = 0
+    @State private var votesSaving = 0
 
     var body: some View {
         ScrollView {
@@ -452,10 +457,13 @@ struct PollsView: View {
     }
 
     private func load() async {
+        let taps = voteTaps
         me = try? await api.currentUserId()
         async let clubTask = api.club(clubId)
         do {
-            polls = try await api.polls(clubId: clubId, limit: 30)
+            let fresh = try await api.polls(clubId: clubId, limit: 30)
+            // A vote tapped since would blink off and back on. It reloads once it has saved.
+            if taps == voteTaps && votesSaving == 0 { polls = fresh; saved = fresh }
         } catch {
             if !loaded { self.error = "Couldn't load polls. Pull to try again." }
         }
@@ -463,8 +471,8 @@ struct PollsView: View {
         loaded = true
     }
 
-    /// A vote shows at once, like a reaction; the reload after saving puts the truth back if
-    /// it didn't save.
+    /// A vote shows at once, like a reaction, and goes back if it didn't save. The reload can't
+    /// be left to do that: offline, it fails too.
     private func vote(_ poll: Poll, option: UUID, on: Bool) {
         if let me, let i = polls.firstIndex(where: { $0.id == poll.id }) {
             var votes = polls[i].votes
@@ -477,7 +485,18 @@ struct PollsView: View {
             Haptics.tap()
             Motion.run { polls[i].votes = votes }
         }
-        act { try await api.vote(optionId: option, on: on) }
+        voteTaps += 1
+        votesSaving += 1
+        Task {
+            var failure: String?
+            await perform(Binding { failure } set: { failure = $0 }) { try await api.vote(optionId: option, on: on) }
+            votesSaving -= 1
+            if let failure {
+                error = failure
+                if votesSaving == 0 { Motion.run { polls = saved } }
+            }
+            await load()
+        }
     }
 
     private func act(_ work: @escaping () async throws -> Void) {
