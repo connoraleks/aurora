@@ -1,0 +1,458 @@
+import "server-only";
+
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { ReactNode } from "react";
+import { ImageResponse } from "next/og";
+import type { Bookplate } from "@/domain/bookplate";
+import { QUOTE_CARD_SIZES, type QuoteCardShape, type QuoteCardTheme } from "@/domain/quote-card";
+import {
+  TOP_SHELF_PLACES,
+  TOP_SHELF_TITLE,
+  bookmarkOthers,
+  bookmarkProgress,
+  stackEyebrow,
+  stackHeadline,
+  stackLine,
+  topShelfLine,
+  topShelfRows,
+  type BookmarkCardData,
+  type StackBook,
+  type StackCardData,
+  type TopShelfCardData,
+} from "@/domain/reading-pictures";
+import { SPINE_TYPE, titleHash, type SpineStyle } from "@/domain/spines";
+import { CARD_LOOKS, CardBrand, CoverTile, cardFonts, clip, loadCover, toArrayBuffer, type CardLook } from "@/lib/card-art";
+
+/**
+ * Draws the bookmark, the stack and the top shelf (src/domain/reading-pictures.ts holds their
+ * wording and arithmetic). Each is a thing with a wall behind it (or, for the bookmark, with
+ * nothing behind it at all), so each lays itself out instead of using the panel the other
+ * pictures share (src/lib/share-card.tsx). A picture, not a page: its colors are fixed here.
+ */
+
+export type ReadingPictureInput =
+  | { kind: "bookmark"; data: BookmarkCardData }
+  | { kind: "stack"; data: StackCardData }
+  | { kind: "top_shelf"; data: TopShelfCardData };
+
+export const isReadingPicture = (input: { kind: string }): input is ReadingPictureInput => input.kind === "bookmark" || input.kind === "stack" || input.kind === "top_shelf";
+
+/** Stories lay their own controls over the top and bottom of a tall picture; nothing that matters goes there. */
+const STORY_TOP = 250;
+const STORY_BOTTOM = 220;
+
+interface Drawing {
+  body: ReactNode;
+  width: number;
+  height: number;
+  /** The wall. None for a cut-out. */
+  background?: string;
+  spineFonts?: SpineStyle[];
+}
+
+/** A block placed on the picture. */
+function At({ x, y, width, height, children, style }: { x: number; y: number; width: number; height?: number; children?: ReactNode; style?: React.CSSProperties }) {
+  return <div style={{ display: "flex", position: "absolute", left: x, top: y, width, ...(height != null ? { height } : {}), ...style }}>{children}</div>;
+}
+
+/** The address, centered, with the reader's bookplate in front when they have one. */
+function Address({ look, y, width, size, plate }: { look: CardLook; y: number; width: number; size: number; plate: Bookplate | null }) {
+  return (
+    <At x={0} y={y} width={width} style={{ justifyContent: "center" }}>
+      <CardBrand look={look} size={size} plate={plate} />
+    </At>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Bookmark
+// ---------------------------------------------------------------------------
+
+const BOOKMARK_LOOKS: Record<QuoteCardTheme, { strip: string; band: string; hole: string; track: string; before: string; look: CardLook }> = {
+  paper: {
+    strip: "#f6eee0",
+    band: "#c65b45",
+    hole: "#2a1d18",
+    track: "#dccfba",
+    before: "#b3a184",
+    look: { ...CARD_LOOKS.paper, ink: "#2a1d18", soft: "#6a5a4c", mark: "#c65b45", edge: "rgba(42,29,24,0.16)", well: "#e9ddc8" },
+  },
+  night: {
+    strip: "#211c1a",
+    band: "#e8a44a",
+    hole: "#f4efe4",
+    track: "#40372f",
+    before: "#85745c",
+    look: { ...CARD_LOOKS.night, ink: "#f4efe4", soft: "#cbbfae", mark: "#f0b768", edge: "rgba(255,255,255,0.18)", well: "#332c28" },
+  },
+};
+
+const RIBBON = { x: 50, y: 120, width: 560, notch: 110 } as const;
+
+/** A ribbon with nothing behind it: every pixel outside it is see-through. */
+function bookmark(data: BookmarkCardData, theme: QuoteCardTheme, cover: string | null, plate: Bookplate | null): Drawing {
+  const { strip, band, hole, track, before, look } = BOOKMARK_LOOKS[theme];
+  const { book } = data;
+  const others = bookmarkOthers(data.others);
+  const title = book ? clip(book.title.trim(), 48) : "";
+  const amountSize = data.amount.length <= 3 ? 236 : data.amount.length <= 5 ? 170 : 132;
+  const titleSize = title.length > 26 ? 38 : 46;
+  // Worked out here, because the ribbon is as long as what's on it.
+  const words = Math.round(amountSize * 1.02) + 76;
+  const bookBlock = book ? 52 + 384 + 30 + Math.ceil((title.length * titleSize * 0.5) / 440) * Math.round(titleSize * 1.14) + 30 + 20 + 18 + 44 : 0;
+  const foot = (others ? 46 : 0) + 52 + (plate ? 100 : 40);
+  const top = 118;
+  const length = top + words + bookBlock + foot + 44 + RIBBON.notch;
+  const [w, r] = [RIBBON.width, 30];
+  const bar = 410;
+  const width = RIBBON.width + RIBBON.x * 2;
+  const height = RIBBON.y + length + 40;
+  const outline = `M${r} 0H${w - r}A${r} ${r} 0 0 1 ${w} ${r}V${length}L${w / 2} ${length - RIBBON.notch}L0 ${length}V${r}A${r} ${r} 0 0 1 ${r} 0Z`;
+  return {
+    width,
+    height,
+    body: (
+      <div style={{ display: "flex", width, height, position: "relative" }}>
+        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", left: 0, top: 0 }}>
+          <g transform={`translate(${RIBBON.x} ${RIBBON.y})`}>
+            <path d={outline} fill={strip} stroke={look.edge} strokeWidth={2} />
+            <path d={`M${r} 0H${w - r}A${r} ${r} 0 0 1 ${w} ${r}V44H0V${r}A${r} ${r} 0 0 1 ${r} 0Z`} fill={band} />
+            <circle cx={w / 2} cy={84} r={18} fill={hole} />
+            <path d={`M${w / 2} 84C${w / 2 - 16} 20 ${w / 2 + 34} -40 ${w / 2 - 4} -108`} stroke={band} strokeWidth={11} strokeLinecap="round" fill="none" />
+          </g>
+        </svg>
+        <div
+          style={{
+            display: "flex",
+            position: "absolute",
+            left: RIBBON.x,
+            top: RIBBON.y + top,
+            width: w,
+            flexDirection: "column",
+            alignItems: "center",
+            color: look.ink,
+          }}
+        >
+          <div style={{ display: "flex", fontSize: amountSize, fontWeight: 600, lineHeight: 1.02, letterSpacing: "-0.02em" }}>{data.amount}</div>
+          <div style={{ display: "flex", height: 76, fontSize: 54, fontWeight: 600, lineHeight: 1.2 }}>{data.label}</div>
+          {book && (
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 52 }}>
+              <CoverTile look={look} src={cover} title={book.title} width={256} />
+              <div style={{ display: "flex", width: 470, justifyContent: "center", marginTop: 30, fontSize: titleSize, fontWeight: 600, lineHeight: 1.14, textAlign: "center" }}>{title}</div>
+              <div style={{ display: "flex", position: "relative", width: bar, height: 20, marginTop: 30, borderRadius: 10, overflow: "hidden", backgroundColor: track }}>
+                <div style={{ position: "absolute", left: 0, top: 0, height: 20, width: Math.round((bar * book.from) / 100), backgroundColor: before }} />
+                {/* Today's own part, never thinner than can be seen. */}
+                <div
+                  style={{
+                    position: "absolute",
+                    left: Math.min(bar - 8, Math.round((bar * book.from) / 100)),
+                    top: 0,
+                    height: 20,
+                    width: Math.max(8, Math.round((bar * (book.to - book.from)) / 100)),
+                    backgroundColor: band,
+                  }}
+                />
+              </div>
+              <div style={{ display: "flex", height: 44, marginTop: 18, fontSize: 34, fontWeight: 600 }}>{bookmarkProgress(book)}</div>
+            </div>
+          )}
+          {others && <div style={{ display: "flex", height: 46, fontSize: 32, color: look.soft }}>{others}</div>}
+          <div style={{ display: "flex", marginTop: 52 }}>
+            <CardBrand look={look} size={32} plate={plate} />
+          </div>
+        </div>
+      </div>
+    ),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The stack
+// ---------------------------------------------------------------------------
+
+const STACK_LOOKS: Record<QuoteCardTheme, { wall: string; rule: string; look: CardLook }> = {
+  night: {
+    wall: "linear-gradient(180deg, #1f4a3d, #193b31)",
+    rule: "#e9dcbc",
+    look: { ...CARD_LOOKS.night, ink: "#f6eedb", soft: "#cfe0cf", mark: "#b9d3bd" },
+  },
+  paper: {
+    wall: "linear-gradient(180deg, #dfe8da, #cfdccb)",
+    rule: "#4b5f50",
+    look: { ...CARD_LOOKS.paper, ink: "#1f3329", soft: "#43574a", mark: "#3f6b55" },
+  },
+};
+
+/** A wooden top seen from the front: a lit edge, then its face. */
+const TABLE = "linear-gradient(180deg, #a8733f, #a8733f 22px, #7c5029 22px, #6d4522)";
+/** What sits on the wood is always read off dark brown. */
+const ON_WOOD: CardLook = { ...CARD_LOOKS.night, soft: "#f6eedb" };
+
+const SPINE_FAMILY: Record<SpineStyle, string> = {
+  engraved: "Cinzel",
+  tech: "Exo 2",
+  condensed: "Oswald",
+  poster: "Bebas Neue",
+  heavy: "Anton",
+  bookish: "Libre Baskerville",
+  rounded: "Fredoka",
+  plain: "Fraunces",
+};
+
+/** One book lying down: its bands at the left, its title along it, its author's name at the end. */
+function LyingSpine({ book, x, y, longest, thickness }: { book: StackBook; x: number; y: number; longest: number; thickness: number }) {
+  const { base, accent, ink } = book.palette;
+  const type = SPINE_TYPE[book.style];
+  const length = Math.round(longest * book.length);
+  const authorSize = Math.min(26, Math.round(thickness * 0.34));
+  const author = book.author && thickness >= 44 ? clip(book.author, 14) : null;
+  const room = length - 84 - 36 - (author ? author.length * authorSize * 0.56 + 28 : 0);
+  // As large as the spine's thickness and the title's length allow; past the smallest, it's cut.
+  const biggest = Math.min(thickness * 0.56, 62) * type.scale;
+  const smallest = Math.min(biggest, 24);
+  const size = Math.max(smallest, Math.min(biggest, room / (book.title.length * type.advance)));
+  const title = clip(book.title, Math.max(6, Math.floor(room / (size * type.advance) + 0.01)));
+  return (
+    <div
+      style={{
+        display: "flex",
+        position: "absolute",
+        left: x,
+        top: y,
+        width: length,
+        height: thickness,
+        alignItems: "center",
+        justifyContent: "space-between",
+        paddingLeft: 84,
+        paddingRight: 36,
+        borderRadius: Math.min(7, Math.round(thickness / 6)),
+        backgroundColor: base,
+        // Round along its length: light from above, shade underneath. The line keeps two dark books apart.
+        backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.24), rgba(255,255,255,0.03) 26%, rgba(0,0,0,0.06) 62%, rgba(0,0,0,0.36))",
+        borderTop: "1px solid rgba(255,255,255,0.22)",
+        color: ink,
+      }}
+    >
+      <div style={{ position: "absolute", left: 32, top: 0, width: 9, height: thickness, backgroundColor: accent, opacity: 0.9 }} />
+      <div style={{ position: "absolute", left: 48, top: 0, width: 4, height: thickness, backgroundColor: accent, opacity: 0.6 }} />
+      <div style={{ display: "flex", fontFamily: SPINE_FAMILY[book.style], fontSize: size, fontWeight: 600, lineHeight: 1, letterSpacing: type.upper ? "0.03em" : "0", whiteSpace: "nowrap" }}>
+        {type.upper ? title.toUpperCase() : title}
+      </div>
+      {author && <div style={{ display: "flex", fontSize: authorSize, fontWeight: 600, lineHeight: 1, whiteSpace: "nowrap" }}>{author}</div>}
+    </div>
+  );
+}
+
+function stack(data: StackCardData, shape: QuoteCardShape, theme: QuoteCardTheme, plate: Bookplate | null): Drawing {
+  const { width, height } = QUOTE_CARD_SIZES[shape];
+  const tall = shape === "tall";
+  const { wall, rule, look } = STACK_LOOKS[theme];
+  const table = tall ? height - STORY_BOTTOM - 180 : 914;
+  const words = tall ? STORY_TOP : 64;
+  // Under the words, down to the table. A short stack isn't blown up past what a book looks like.
+  const wordsHeight = tall ? 490 : 244;
+  const perInch = Math.min(tall ? 150 : 130, (table - words - wordsHeight) / data.inches);
+  const left = tall ? 190 : 180;
+  const longest = width - left - 60;
+  const [big, small] = stackHeadline(data.inches);
+
+  // Built up from the table, so rounding never leaves a gap between two books.
+  const tops: { book: StackBook; y: number; thickness: number }[] = [];
+  let measured = 0;
+  for (const book of [...data.books].reverse()) {
+    const bottom = Math.round(table - measured * perInch);
+    measured += book.inches;
+    const y = Math.round(table - measured * perInch);
+    tops.push({ book, y, thickness: bottom - y });
+  }
+  const stackTop = Math.round(table - measured * perInch);
+  const everyLabel = perInch >= 44 ? 1 : 2;
+  const marks = Array.from({ length: Math.floor(data.inches * 2) }, (_, i) => (i + 1) / 2);
+
+  return {
+    width,
+    height,
+    background: wall,
+    spineFonts: data.books.map((b) => b.style),
+    body: (
+      <div style={{ display: "flex", width, height, position: "relative" }}>
+        <At x={tall ? 84 : 72} y={words} width={width - 150} style={{ flexDirection: "column" }}>
+          <div style={{ display: "flex", fontSize: tall ? 48 : 36, color: look.mark }}>{stackEyebrow(data.books.length)}</div>
+          <div style={{ display: "flex", flexDirection: tall ? "column" : "row", marginTop: tall ? 10 : 4, fontSize: tall ? 128 : 84, fontWeight: 600, lineHeight: 1.04, letterSpacing: "-0.02em", color: look.ink }}>
+            <div style={{ display: "flex", marginRight: 22 }}>{big}</div>
+            <div style={{ display: "flex" }}>{small}</div>
+          </div>
+          <div style={{ display: "flex", marginTop: tall ? 26 : 12, fontSize: tall ? 38 : 30, color: look.soft }}>{stackLine(data)}</div>
+        </At>
+
+        {/* The ruler stands on the table beside the stack and is as tall as it. */}
+        <At x={left - 50} y={stackTop} width={4} height={table - stackTop} style={{ backgroundColor: rule }} />
+        {marks.map((inch) => {
+          const whole = Number.isInteger(inch);
+          const y = Math.round(table - inch * perInch);
+          return (
+            <At key={inch} x={left - 50 - (whole ? 34 : 18)} y={y} width={whole ? 34 : 18} height={3} style={{ backgroundColor: rule }}>
+              {whole && inch % everyLabel === 0 && (
+                <div style={{ display: "flex", position: "absolute", left: -54, top: -20, width: 44, height: 40, justifyContent: "flex-end", alignItems: "center", fontSize: 30, fontWeight: 600, color: rule }}>{inch}</div>
+              )}
+            </At>
+          );
+        })}
+
+        {tops.map(({ book, y, thickness }, i) => (
+          <LyingSpine key={i} book={book} x={left + Math.round(titleHash(`${book.title}.`) * longest * (1 - book.length))} y={y} longest={longest} thickness={thickness} />
+        ))}
+
+        <At x={0} y={table} width={width} height={height - table} style={{ backgroundImage: TABLE }} />
+        <Address look={ON_WOOD} y={table + (tall ? 90 : 62) - (plate ? 30 : 0)} width={width} size={tall ? 36 : 30} plate={plate} />
+      </div>
+    ),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Top shelf
+// ---------------------------------------------------------------------------
+
+const SHELF_LOOKS: Record<QuoteCardTheme, { wall: string; look: CardLook }> = {
+  night: {
+    wall: "radial-gradient(circle at 50% 30%, #a84c2a, #6e2b1c 72%)",
+    look: { ...CARD_LOOKS.night, ink: "#fff3dc", soft: "#f6d9b8", well: "#7d3a26" },
+  },
+  paper: {
+    wall: "radial-gradient(circle at 50% 30%, #fbf5ea, #ecdfc9 78%)",
+    look: { ...CARD_LOOKS.paper, ink: "#33230f", soft: "#6b553a", well: "#e2d2b6" },
+  },
+};
+const BOARD = "linear-gradient(180deg, #d9a066, #d9a066 26%, #a86c39 26%, #a86c39 80%, #6f4320 80%)";
+const BRASS = "linear-gradient(180deg, #f0d48b, #c99b42)";
+const ON_BRASS = "#33230a";
+
+/** A cover standing on a board, with its brass plate when it placed. */
+interface Standing {
+  /** Which book, best first. */
+  at: number;
+  /** The middle of the cover. */
+  x: number;
+  width: number;
+}
+
+function topShelf(data: TopShelfCardData, shape: QuoteCardShape, theme: QuoteCardTheme, covers: (string | null)[], plate: Bookplate | null): Drawing {
+  const { width, height } = QUOTE_CARD_SIZES[shape];
+  const tall = shape === "tall";
+  const { wall, look } = SHELF_LOOKS[theme];
+  const boardHeight = 40;
+  const inset = 60;
+  const middle = width / 2;
+
+  // Tall: first place alone, then two, then four. Square has no room for that, so its top
+  // shelf is a podium of three with first place in the middle, and the rest stand below.
+  const shelves: Standing[][] = tall
+    ? topShelfRows(data.books).map((row, r) => {
+        const w = [252, 188, 154][r];
+        const gap = [0, 320, 222][r];
+        const first = [0, 1, 3][r];
+        return row.map((_, i) => ({ at: first + i, x: middle + (i - (row.length - 1) / 2) * gap, width: w }));
+      })
+    : [
+        [
+          { at: 0, x: middle, width: 250 },
+          { at: 1, x: middle - 290, width: 196 },
+          { at: 2, x: middle + 290, width: 196 },
+        ],
+        data.books.slice(3).map((_, i, rest) => ({ at: 3 + i, x: middle + (i - (rest.length - 1) / 2) * 214, width: 146 })),
+      ].filter((row) => row.length > 0);
+
+  const words = tall ? STORY_TOP : 58;
+  const foot = height - (tall ? STORY_BOTTOM : 40) - (plate ? 100 : 48);
+  const rowHeight = (row: Standing[]) => Math.round(Math.max(...row.map((s) => s.width)) * 1.5);
+  const from = words + (tall ? 210 : 158);
+  const needed = shelves.reduce((sum, row) => sum + rowHeight(row) + boardHeight, 0);
+  // What's left over goes between the shelves, evenly.
+  const gap = Math.max(10, Math.min(tall ? 150 : 110, (foot - from - needed) / (shelves.length + 0.6)));
+  const boards = shelves.reduce<number[]>((done, row, r) => [...done, Math.round((r ? done[r - 1] + boardHeight : from) + gap + rowHeight(row))], []);
+
+  return {
+    width,
+    height,
+    background: wall,
+    body: (
+      <div style={{ display: "flex", width, height, position: "relative" }}>
+        <At x={0} y={words} width={width} style={{ flexDirection: "column", alignItems: "center" }}>
+          <div style={{ display: "flex", fontSize: tall ? 108 : 80, fontWeight: 600, lineHeight: 1.1, letterSpacing: "-0.015em", color: look.ink }}>{TOP_SHELF_TITLE}</div>
+          <div style={{ display: "flex", marginTop: tall ? 10 : 4, fontSize: tall ? 40 : 32, color: look.soft }}>{topShelfLine(data.outOf)}</div>
+        </At>
+        {shelves.map((row, r) => {
+          const board = boards[r];
+          return (
+            <div key={r} style={{ display: "flex", position: "absolute", left: 0, top: 0, width, height }}>
+              {row.map((s) => (
+                <At key={s.at} x={Math.round(s.x - s.width / 2)} y={board - Math.round(s.width * 1.5)} width={s.width}>
+                  <CoverTile look={look} src={covers[s.at] ?? null} title={data.books[s.at].title} width={s.width} shadow="0 16px 30px rgba(0,0,0,0.4)" />
+                </At>
+              ))}
+              <At x={inset} y={board} width={width - inset * 2} height={boardHeight} style={{ backgroundImage: BOARD, borderRadius: 4 }} />
+              <At x={inset} y={board + boardHeight} width={width - inset * 2} height={44} style={{ backgroundImage: "linear-gradient(180deg, rgba(0,0,0,0.34), rgba(0,0,0,0))" }} />
+              {row
+                .filter((s) => s.at < TOP_SHELF_PLACES.length)
+                .map((s) => (
+                  <At key={s.at} x={Math.round(s.x - 48)} y={board - 1} width={96} height={42} style={{ alignItems: "center", justifyContent: "center", borderRadius: 6, backgroundImage: BRASS, fontSize: 30, fontWeight: 600, color: ON_BRASS }}>
+                    {TOP_SHELF_PLACES[s.at]}
+                  </At>
+                ))}
+            </div>
+          );
+        })}
+        <Address look={look} y={foot} width={width} size={tall ? 36 : 30} plate={plate} />
+      </div>
+    ),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Fonts
+// ---------------------------------------------------------------------------
+
+// The spines' faces (SIL Open Font License, src/assets/fonts), the same files the iPhone app
+// bundles. Each address is written out so the build knows to ship the file, and each is read
+// the first time a stack needs it.
+const SPINE_FONT_FILES: Record<Exclude<SpineStyle, "plain">, () => Promise<Buffer>> = {
+  engraved: () => readFile(join(process.cwd(), "src/assets/fonts/Cinzel-Bold.ttf")),
+  tech: () => readFile(join(process.cwd(), "src/assets/fonts/Exo2-Bold.ttf")),
+  condensed: () => readFile(join(process.cwd(), "src/assets/fonts/Oswald-SemiBold.ttf")),
+  poster: () => readFile(join(process.cwd(), "src/assets/fonts/BebasNeue-Regular.ttf")),
+  heavy: () => readFile(join(process.cwd(), "src/assets/fonts/Anton-Regular.ttf")),
+  bookish: () => readFile(join(process.cwd(), "src/assets/fonts/LibreBaskerville-Bold.ttf")),
+  rounded: () => readFile(join(process.cwd(), "src/assets/fonts/Fredoka-SemiBold.ttf")),
+};
+const spineFontFiles = new Map<SpineStyle, Promise<Buffer>>();
+
+async function spineFonts(styles: readonly SpineStyle[]) {
+  const wanted = [...new Set(styles)].filter((s): s is Exclude<SpineStyle, "plain"> => s !== "plain");
+  return Promise.all(
+    wanted.map(async (style) => {
+      const file = spineFontFiles.get(style) ?? SPINE_FONT_FILES[style]();
+      spineFontFiles.set(style, file);
+      return { name: SPINE_FAMILY[style], data: toArrayBuffer(await file), weight: 600 as const, style: "normal" as const };
+    }),
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+/** The picture as a PNG response. The bookmark is one cut-out whatever the shape asked for. */
+export async function renderReadingPicture(input: ReadingPictureInput, shape: QuoteCardShape, theme: QuoteCardTheme, plate: Bookplate | null = null): Promise<ImageResponse> {
+  let drawing: Drawing;
+  if (input.kind === "bookmark") drawing = bookmark(input.data, theme, await loadCover(input.data.book?.coverUrl ?? null), plate);
+  else if (input.kind === "stack") drawing = stack(input.data, shape, theme, plate);
+  else drawing = topShelf(input.data, shape, theme, await Promise.all(input.data.books.map((b) => loadCover(b.coverUrl))), plate);
+
+  const [fonts, extra] = await Promise.all([cardFonts(), spineFonts(drawing.spineFonts ?? [])]);
+  return new ImageResponse(
+    (
+      <div style={{ display: "flex", width: "100%", height: "100%", fontFamily: "Fraunces", ...(drawing.background ? { backgroundImage: drawing.background } : {}) }}>{drawing.body}</div>
+    ),
+    { width: drawing.width, height: drawing.height, fonts: [...fonts, ...extra], headers: { "Cache-Control": "private, no-store" } },
+  );
+}

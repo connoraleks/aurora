@@ -1,7 +1,8 @@
 /**
  * Reading moments as pictures to share: a finished book, a reading streak, a club's pick, a
  * year in books, a month in books (the monthly wrap, src/domain/month-wrap.ts), a reader
- * portrait and a library card. Square for feeds or tall for stories, Night or Paper, the same sizes and looks
+ * portrait and a library card; and three drawn as things, a bookmark, a stack and a top shelf
+ * (src/domain/reading-pictures.ts). Square for feeds or tall for stories, Night or Paper, the same sizes and looks
  * as the quote card (src/domain/quote-card.ts). The website draws them (src/lib/share-card.tsx,
  * POST /api/v1/share-card) from the reader's own data, so the numbers on a picture are the
  * ones the app shows; this module holds the wording, so the web and iPhone ask for the same
@@ -17,7 +18,7 @@ import type { ClubLook } from "./club-look";
 import { hasPortrait, portraitFacts, portraitHeadline, type ReaderPortrait } from "./reader-portrait";
 import { addDays, daysBetween, formatCount, formatHours, type DayActivity, type Streaks } from "./stats";
 
-export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "year", "month", "portrait", "library_card"] as const;
+export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "year", "month", "portrait", "library_card", "bookmark", "stack", "top_shelf"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
 
 /** Days of the streak picture's strip: four weeks. */
@@ -374,7 +375,7 @@ function slug(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "2026-in-books.png", "november-2026-in-books.png", "reader-portrait.png", "library-card.png" */
+/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "2026-in-books.png", "november-2026-in-books.png", "reader-portrait.png", "library-card.png", "bookmark.png", "book-stack.png", "top-shelf.png" */
 export function shareCardFileName(kind: ShareCardKind, name: string | number = ""): string {
   switch (kind) {
     case "finished":
@@ -392,6 +393,12 @@ export function shareCardFileName(kind: ShareCardKind, name: string | number = "
       return "reader-portrait.png";
     case "library_card":
       return "library-card.png";
+    case "bookmark":
+      return "bookmark.png";
+    case "stack":
+      return "book-stack.png";
+    case "top_shelf":
+      return "top-shelf.png";
   }
 }
 
@@ -407,4 +414,7 @@ export const SHARE_CARD_EMPTY: Record<ShareCardKind, string> = {
   month: "Nothing was logged or finished that month.",
   portrait: "Finish three books to get your reader portrait.",
   library_card: "Your library card couldn't be made. Try again.",
+  bookmark: "Log some reading today to get your bookmark.",
+  stack: "Finish a book to start your stack.",
+  top_shelf: "Rate three finished books to fill your top shelf.",
 };

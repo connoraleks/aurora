@@ -98,15 +98,23 @@ struct StatsView: View {
         .glassPanel()
     }
 
-    /// The streak, the year and a month as pictures to share (drawn by the website).
+    /// Today's bookmark, the stack, the top shelf, the streak, the year and a month as pictures
+    /// to share (drawn by the website).
     @ViewBuilder private func sharePanel(_ stats: ReadingStats) -> some View {
         let years = ShareCard.shareableYears(booksThisYear: stats.year.booksFinished)
         // A month to wrap needs something logged or finished; which months have any is the sheet's to find out.
         let hasMonths = stats.hasActivity || stats.allTime.booksFinished > 0
-        if stats.streaks.current > 0 || !years.isEmpty || hasMonths {
+        let pictures = ReadingPicture.offered(today: stats.lastSevenDays.last, finished: stats.allTime.booksFinished)
+        if !pictures.isEmpty || stats.streaks.current > 0 || !years.isEmpty || hasMonths {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Share as a picture").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 FlowLayout(spacing: 8) {
+                    ForEach(pictures) { kind in
+                        Button { picture = ShareCard.Request(.reading(kind)) } label: {
+                            Label(kind.label, systemImage: kind.symbol)
+                        }
+                        .buttonStyle(.smallPill)
+                    }
                     if stats.streaks.current > 0 {
                         Button { picture = ShareCard.Request(.streak(days: stats.streaks.current)) } label: {
                             Label("My \(stats.streaks.current)-day streak", systemImage: "flame")

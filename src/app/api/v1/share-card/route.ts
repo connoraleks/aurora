@@ -5,7 +5,19 @@ import { WRAP_STATS, isWrapMonth, pickWrapStats, wrapMonthTitle } from "@/domain
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
 import { SHARE_CARD_EMPTY, SHARE_CARD_PRIVATE, shareCardFileName } from "@/domain/share-card";
 import { loadPrivateBookIds } from "@/lib/private-books";
-import { loadCardBookplate, loadClubPickCard, loadFinishedCard, loadLibraryCard, loadMonthCard, loadPortraitCard, loadStreakCard, loadYearCard } from "@/lib/share-cards";
+import {
+  loadBookmarkCard,
+  loadCardBookplate,
+  loadClubPickCard,
+  loadFinishedCard,
+  loadLibraryCard,
+  loadMonthCard,
+  loadPortraitCard,
+  loadStackCard,
+  loadStreakCard,
+  loadTopShelfCard,
+  loadYearCard,
+} from "@/lib/share-cards";
 import { renderShareCard, type ShareCardInput } from "@/lib/share-card";
 import { authenticateRequest } from "@/lib/supabase/request";
 
@@ -28,6 +40,9 @@ const Body = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("portrait"), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("library_card"), tz: z.string().max(64).default("UTC"), named: z.boolean().default(true), ...Look }),
+  z.object({ kind: z.literal("bookmark"), tz: z.string().max(64).default("UTC"), ...Look }),
+  z.object({ kind: z.literal("stack"), ...Look }),
+  z.object({ kind: z.literal("top_shelf"), tz: z.string().max(64).default("UTC"), ...Look }),
 ]);
 
 /**
@@ -44,13 +59,18 @@ const Body = z.discriminatedUnion("kind", [
  *   { kind: "library_card", tz, named }
  *                                     your library card: bookplate, Top 8, your portrait's headline and,
  *                                     unless `named` is false, your name, handle and page address
+ *   { kind: "bookmark", tz }          what you read today, on a bookmark cut out of its background (one
+ *                                     shape, whatever `shape` says)
+ *   { kind: "stack" }                 your latest finishes as a stack of spines, measured in inches
+ *   { kind: "top_shelf", tz }         your best-rated books on a bookcase
  * plus shape ("square" | "tall") and theme ("night" | "paper").
  *
  * A reading moment drawn as a picture to share, for the website and the iPhone app. The
  * numbers come from the reader's own data, read under RLS; nothing is stored. The reader's
  * bookplate, when they made one, is stamped beside the address on their own moments. 422 with a
  * message when there's nothing to draw (a book not finished, no streak, an empty year or month, a
- * portrait before three books).
+ * portrait before three books, a bookmark before today's reading is logged, a top shelf before
+ * three ratings).
  */
 export async function POST(request: Request) {
   const auth = await authenticateRequest(request);
@@ -58,7 +78,7 @@ export async function POST(request: Request) {
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const input = parsed.data;
-  if ((input.kind === "streak" || input.kind === "portrait" || input.kind === "library_card" || input.kind === "month") && !isValidTimeZone(input.tz)) return NextResponse.json({ error: "invalid_time_zone" }, { status: 400 });
+  if ("tz" in input && !isValidTimeZone(input.tz)) return NextResponse.json({ error: "invalid_time_zone" }, { status: 400 });
 
   let card: ShareCardInput | null = null;
   let fileName = "";
@@ -93,6 +113,18 @@ export async function POST(request: Request) {
       const data = await loadLibraryCard(auth.supabase, auth.userId, input.tz);
       card = data && { kind: "library_card", data, named: input.named };
       fileName = shareCardFileName("library_card");
+    } else if (input.kind === "bookmark") {
+      const data = await loadBookmarkCard(auth.supabase, auth.userId, input.tz);
+      card = data && { kind: "bookmark", data };
+      fileName = shareCardFileName("bookmark");
+    } else if (input.kind === "stack") {
+      const data = await loadStackCard(auth.supabase, auth.userId);
+      card = data && { kind: "stack", data };
+      fileName = shareCardFileName("stack");
+    } else if (input.kind === "top_shelf") {
+      const data = await loadTopShelfCard(auth.supabase, auth.userId, input.tz);
+      card = data && { kind: "top_shelf", data };
+      fileName = shareCardFileName("top_shelf");
     } else {
       const data = await loadYearCard(auth.supabase, auth.userId, input.year);
       card = data && { kind: "year", data };
