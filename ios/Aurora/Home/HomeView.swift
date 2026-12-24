@@ -459,7 +459,7 @@ struct HomeView: View {
                 // Wide (the Duo open sideways, iPad): two independent columns, the news and
                 // your other books under Continue reading, your clubs under This week.
                 let pairsTop = HomeLayout.pairsTopCards(hasBook: !shelf.reading.isEmpty, hasStats: hasStats,
-                                                        largeText: typeSize.isAccessibilitySize)
+                                                        largeText: typeSize > .xLarge)
                 if pairsTop {
                     // The two cards on top end on the same line, so what's under them starts
                     // level too. This week is the compact card here: at its full height it ran
@@ -1283,6 +1283,7 @@ struct ContinueReadingCard: View {
             AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
                 Text(Percent.text(entry.progressPercent)).monospacedDigit()
                     .rollsNumber(Percent.whole(entry.progressPercent))
+                    .font(.body)
                 if !stacked { Spacer() }
                 if let estimate {
                     Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
@@ -1379,11 +1380,12 @@ enum HomeLayout {
     /// full card, with a line for each thing.
     static func compactWeek(width: CGFloat, largeText: Bool) -> Bool { stackedColumns(width: width) && !largeText }
     /// In two wide columns, Continue reading and This week share one height when both are there.
-    /// Between books the first-day card leads, and large text grows the two too differently.
+    /// Between books the first-day card leads, and past xLarge text This week grows so much more
+    /// than the book's card that matching it left a hole there.
     static func pairsTopCards(hasBook: Bool, hasStats: Bool, largeText: Bool) -> Bool { hasBook && hasStats && !largeText }
     /// Continue reading's cover beside the compact This week: with the yearly goal and Almost
     /// there on that card, the two come out the same height.
-    static let pairedCoverWidth: CGFloat = 112
+    static let pairedCoverWidth: CGFloat = 118
     /// How many clubs get a full card on Home before "See all".
     static let clubCards = 3
 }
@@ -1429,15 +1431,10 @@ struct ThisWeekCard: View {
         VStack(alignment: .leading, spacing: spacing) {
             if isCompact {
                 VStack(alignment: .leading, spacing: 4) {
-                    SectionHeaderRow {
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            title
-                            amount
-                        }
-                    } trailing: {
+                    SectionHeaderRow { title } trailing: {
                         if showsLink { MoreLabel("See all stats") }
                     }
-                    streak
+                    SectionHeaderRow { streak } trailing: { amount }
                 }
                 WeekBars(days: stats.lastSevenDays, today: stats.today, height: nil)
                     .frame(minHeight: WeekBars.compactHeight, idealHeight: WeekBars.compactHeight,
