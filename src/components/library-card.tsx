@@ -53,7 +53,7 @@ export function LibraryCardShare({
                   <span className="min-w-0">Show my name</span>
                 </label>
                 {/* The card with your name has your page's address on it: without this, it leads to a sign-in. */}
-                {named && publicPage != null && <PublicPageSwitch initial={publicPage} shelfVisibility={shelfVisibility} />}
+                {publicPage != null && <PublicPageSwitch initial={publicPage} shelfVisibility={shelfVisibility} />}
               </div>
             }
             note={libraryCardNote(named)}

@@ -269,14 +269,15 @@ struct LibraryCardSheet: View {
             link: request.link,
             options: AnyView(Toggle("Show my name", isOn: $named).tint(Theme.accent).frame(minHeight: 44)),
             optionsKey: named ? "named" : "nameless",
-            // The card with your name has your page's address on it: without this, it leads to a sign-in.
-            extra: named ? publicPage.map { choice in
+            // The card with your name has your page's address on it: without this, it leads to a
+            // sign-in. It stays when the name is off, so the switch above doesn't move the sheet.
+            extra: publicPage.map { choice in
                 AnyView(PublicPageToggle(
                     api: api,
                     isOn: Binding(get: { publicPage?.isOn ?? false }, set: { publicPage?.isOn = $0 }),
                     shelfVisibility: choice.shelfVisibility
                 ))
-            } : nil
+            }
         ) { shape, look in
             try await api.shareCard(request, shape: shape, look: look)
         }
