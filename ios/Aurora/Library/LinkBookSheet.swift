@@ -15,7 +15,7 @@ struct LinkBookSheet: View {
     @State private var shelf: [ShelfEntry] = []
     @State private var isLoading = true
     @State private var isWorking = false
-    @State private var error: String?
+    @State private var error: FormError?
     @State private var libraryQuery = ""
 
     // Comics: the comic database's matches.
@@ -114,11 +114,10 @@ struct LinkBookSheet: View {
                     }
                 }
 
-                if let error {
-                    Section { Text(error).foregroundStyle(Theme.danger) }
-                }
+                FormErrorSection(error)
             }
             .themedForm()
+            .showsFormError(error)
             .navigationTitle("Link to Book Worms")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -243,7 +242,7 @@ struct LinkBookSheet: View {
                 library.update(book.id) { $0.title = issue.title }
                 link(to: entry)
             } catch {
-                self.error = "Couldn't add it. \(ErrorText.reason(error))"
+                self.error = FormError("Couldn't add it. \(ErrorText.reason(error))")
             }
             isWorking = false
         }
@@ -269,7 +268,7 @@ struct LinkBookSheet: View {
         do {
             shelf = try await api.shelf()
         } catch {
-            self.error = "Couldn't load your library. \(ErrorText.reason(error))"
+            self.error = FormError("Couldn't load your library. \(ErrorText.reason(error))")
         }
         isLoading = false
     }
@@ -292,7 +291,7 @@ struct LinkBookSheet: View {
                 }
                 link(to: entry)
             } catch {
-                self.error = "Couldn't add it. \(ErrorText.reason(error))"
+                self.error = FormError("Couldn't add it. \(ErrorText.reason(error))")
             }
             isWorking = false
         }

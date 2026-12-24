@@ -11,7 +11,7 @@ struct MarkNoteSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
     @FocusState private var focused: Bool
 
     init(excerpt: String, colour: HighlightColour, note: String?, onSave: @escaping (String?) async throws -> Void) {
@@ -58,10 +58,11 @@ struct MarkNoteSheet: View {
                         }
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .readableColumn()
             .themedForm(plain: Color(.systemGroupedBackground))
+            .showsFormError(error)
             .navigationTitle(note?.isEmpty == false ? "Edit note" : "Add a note")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -84,7 +85,7 @@ struct MarkNoteSheet: View {
                 try await onSave(BookMarksCopy.cleanNote(text))
                 dismiss()
             } catch {
-                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't save the note. Try again."
+                self.error = FormError((error as? SocialError)?.errorDescription ?? "Couldn't save the note. Try again.")
             }
             isSaving = false
         }

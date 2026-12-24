@@ -1066,7 +1066,7 @@ struct ShelfNameSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var description = ""
-    @State private var error: String?
+    @State private var error: FormError?
     @State private var saving = false
 
     var body: some View {
@@ -1085,9 +1085,10 @@ struct ShelfNameSheet: View {
                         TextField("Optional", text: $description, axis: .vertical).lineLimit(2 ... 5)
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                FormErrorSection(error)
             }
             .themedForm()
+            .showsFormError(error)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
@@ -1106,7 +1107,7 @@ struct ShelfNameSheet: View {
     private func submit() {
         switch Bookcase.validateShelfName(name, existing: existing) {
         case .failure(let e):
-            error = e.localizedDescription
+            error = FormError(e.localizedDescription)
         case .success(let clean):
             saving = true
             let desc = description.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1115,7 +1116,7 @@ struct ShelfNameSheet: View {
                     try await save(clean, desc.isEmpty ? nil : String(desc.prefix(300)))
                     dismiss()
                 } catch {
-                    self.error = "Couldn't save that shelf. \(ErrorText.reason(error))"
+                    self.error = FormError("Couldn't save that shelf. \(ErrorText.reason(error))")
                 }
                 saving = false
             }

@@ -1318,7 +1318,7 @@ struct ReviewSheet: View {
     @State private var moods: Set<String>
     @State private var pace: String
     @State private var isSaving = false
-    @State private var error: String?
+    @State private var error: FormError?
 
     init(api: AuroraAPI, entry: ShelfEntry, onSaved: @escaping () async -> Void, onRemoveBook: (() -> Void)? = nil) {
         self.api = api
@@ -1375,15 +1375,16 @@ struct ReviewSheet: View {
                     TextEditor(text: $review).frame(minHeight: 120)
                     Toggle("Contains spoilers", isOn: $spoilers)
                 }
+                FormErrorSection(error)
                 if hasSaved {
                     Section {
                         DestructiveButton("Remove rating and review") { confirmClear = true }
                             .disabled(isSaving)
                     }
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
             .themedForm()
+            .showsFormError(error)
             .confirmationDialog("Remove your rating and review?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Remove rating and review", role: .destructive, action: clear)
                 if let onRemoveBook {
@@ -1419,7 +1420,7 @@ struct ReviewSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = "Couldn't remove your review. \(ErrorText.reason(error))"
+                self.error = FormError("Couldn't remove your review. \(ErrorText.reason(error))")
             }
             isSaving = false
         }
@@ -1442,7 +1443,7 @@ struct ReviewSheet: View {
                 dismiss()
                 await onSaved()
             } catch {
-                self.error = "Couldn't save your review. \(ErrorText.reason(error))"
+                self.error = FormError("Couldn't save your review. \(ErrorText.reason(error))")
             }
             isSaving = false
         }
