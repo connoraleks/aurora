@@ -337,7 +337,7 @@ struct CoverWidgetView: View {
                 }
                 .frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(today.closed ? "Goal done" : "\(today.target - today.value) pages to go")
+                    Text(today.closed ? "Goal done" : "\(today.target - today.value) \(today.target - today.value == 1 ? "page" : "pages") to go")
                         .font(.system(size: 12, weight: .semibold))
                         .lineLimit(1)
                     Text("Today")

@@ -398,6 +398,8 @@ struct NotificationSettingsSection: View {
                     }
                     .font(.subheadline)
                     .disabled(!loaded)
+                    // The switches are taller than the text: without this they touch the caption.
+                    .padding(.top, 4)
                 }
                 .padding(.vertical, 2)
             }

@@ -624,7 +624,7 @@ struct HomeView: View {
             } onAutomate: {
                 path.append(HomeRoute.audibleSetup)
             } onHide: {
-                nudgeHiddenUntil = Date().addingTimeInterval(ListeningNudge.hideFor).timeIntervalSince1970
+                Motion.run { nudgeHiddenUntil = Date().addingTimeInterval(ListeningNudge.hideFor).timeIntervalSince1970 }
             } onTurnOff: {
                 withAnimation(.snappy) { nudgeEnabled = false }
                 bookActions.show("Won't ask again. You can turn it back on in Settings.") {

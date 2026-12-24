@@ -86,12 +86,12 @@ export function ChaptersPanel({
       <ul className="flex flex-col gap-1 text-ink-muted">
         <li>
           <span className="font-medium text-ink">Book:</span>{" "}
-          {textCount ? `${textCount} chapters, ${SOURCE_LABEL[textSource ?? "manual"]}` : "no chapter list yet. Open the book in the Aurora iPhone reader to add one."}
+          {textCount ? `${textCount} ${textCount === 1 ? "chapter" : "chapters"}, ${SOURCE_LABEL[textSource ?? "manual"]}` : "no chapter list yet. Open the book in the Aurora iPhone reader to add one."}
         </li>
         <li>
           <span className="font-medium text-ink">Audiobook:</span>{" "}
           {audioCount
-            ? `${audioCount} chapters, ${formatDuration(lists.audioSeconds ?? 0)}, ${SOURCE_LABEL[audioSource ?? "manual"]}${audibleAsin ? ` (${audibleAsin})` : ""}`
+            ? `${audioCount} ${audioCount === 1 ? "chapter" : "chapters"}, ${formatDuration(lists.audioSeconds ?? 0)}, ${SOURCE_LABEL[audioSource ?? "manual"]}${audibleAsin ? ` (${audibleAsin})` : ""}`
             : "no chapter times yet."}
         </li>
       </ul>

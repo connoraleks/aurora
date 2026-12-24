@@ -322,7 +322,8 @@ struct StackedPicker: View {
                     Text(current).multilineTextAlignment(.leading)
                     Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).accessibilityHidden(true)
                 }
-                .foregroundStyle(Theme.inkMuted)
+                // Gold like the value in every other menu row here.
+                .foregroundStyle(Theme.accent)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())

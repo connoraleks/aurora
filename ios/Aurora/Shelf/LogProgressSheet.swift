@@ -389,7 +389,7 @@ struct LogProgressSheet: View {
             timeText = Self.hm(Int((Double(left) * (r.speed ?? 1)).rounded()))
             photoNote = read + " Add the audiobook's length to finish (it's on the book's page in Audible)."
         } else if let title = r.chapterTitle {
-            photoNote = "Found \"\(title)\" but not the book's time left. Show the whole title's time left in Audible's player settings, or add this book's chapters on the website."
+            photoNote = "Found \"\(title)\" but not the book's time left. Show the whole title's time left in Audible's player settings, or add this book's chapters on its page."
         } else {
             photoNote = "Couldn't find the chapter or time left. Screenshot the full player screen."
         }

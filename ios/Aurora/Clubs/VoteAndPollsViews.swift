@@ -176,10 +176,13 @@ struct VoteView: View {
         async let clubTask = api.club(clubId)
         do {
             let rounds = try await api.rounds(clubId: clubId)
-            open = nil
-            last = nil
-            if let o = rounds.first(where: { $0.status != "closed" }) { open = try await api.round(o.id) }
-            if let l = rounds.first(where: { $0.status == "closed" }) { last = try await api.round(l.id) }
+            // Both are swapped in once they're here: clearing them first flashed "No round open"
+            // after every vote.
+            var current: RoundDetail?, previous: RoundDetail?
+            if let o = rounds.first(where: { $0.status != "closed" }) { current = try await api.round(o.id) }
+            if let l = rounds.first(where: { $0.status == "closed" }) { previous = try await api.round(l.id) }
+            open = current
+            last = previous
             if let open, open.round.status == "voting" {
                 // Saved order first, then anything nominated since.
                 let ids = open.nominations.map(\.id)

@@ -170,6 +170,15 @@ struct LeaderboardView: View {
     let rows: [BoardRow]
     let club: AuroraAPI.ClubDetail
     let me: UUID?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At accessibility sizes the numbers take the whole line, which cut every name to "…",
+    /// so the name gets a line of its own with its numbers underneath.
+    private var rowLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 12))
+    }
 
     var body: some View {
         if rows.isEmpty {
@@ -189,7 +198,7 @@ struct LeaderboardView: View {
                 .font(.caption)
                 .foregroundStyle(Theme.inkFaint)
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    HStack(spacing: 12) {
+                    rowLayout {
                         HStack(spacing: 8) {
                             Text("\(index + 1)").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint).frame(width: 16, alignment: .leading)
                             let member = club.members.first { $0.userId == row.userId }
@@ -206,21 +215,23 @@ struct LeaderboardView: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        column(.days) { Text("\(row.daysThisWeek)/7") }
-                        // The flame stays put and the number is right-aligned in a two-digit slot, so the
-                        // flames line up down the column whatever the streak.
-                        column(.streak) {
-                            HStack(spacing: 4) {
-                                Text(row.streak > 0 ? "🔥" : " ").font(.footnote)
-                                ZStack(alignment: .trailing) {
-                                    Text("00").hidden()
-                                    Text(row.streak > 0 ? "\(row.streak)" : "–")
+                        HStack(spacing: 12) {
+                            column(.days) { Text("\(row.daysThisWeek)/7") }
+                            // The flame stays put and the number is right-aligned in a two-digit slot, so the
+                            // flames line up down the column whatever the streak.
+                            column(.streak) {
+                                HStack(spacing: 4) {
+                                    Text(row.streak > 0 ? "🔥" : " ").font(.footnote)
+                                    ZStack(alignment: .trailing) {
+                                        Text("00").hidden()
+                                        Text(row.streak > 0 ? "\(row.streak)" : "–")
+                                    }
                                 }
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(row.streak > 0 ? "\(row.streak)-day streak" : "No streak")
                             }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(row.streak > 0 ? "\(row.streak)-day streak" : "No streak")
+                            column(.books) { Text("\(row.booksThisYear)") }
                         }
-                        column(.books) { Text("\(row.booksThisYear)") }
                     }
                     .font(.subheadline.monospacedDigit().weight(row.userId == me ? .semibold : .regular))
                     .foregroundStyle(Theme.ink)

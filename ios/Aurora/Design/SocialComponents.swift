@@ -14,6 +14,9 @@ struct SectionCard<Trailing: View, Content: View>: View {
             SectionHeaderRow {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(Theme.display(22)).foregroundStyle(Theme.ink)
+                        // A one-word title shrinks to fit rather than breaking ("Leaderboa/rd").
+                        .lineLimit(title.contains(" ") ? nil : 1)
+                        .minimumScaleFactor(title.contains(" ") ? 1 : 0.6)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Theme.inkFaint) }
                 }
