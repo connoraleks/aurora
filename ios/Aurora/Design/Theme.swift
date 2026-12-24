@@ -370,6 +370,7 @@ extension View {
     func ambientBackground(cover: UIImage? = nil, shelf: [UIImage] = [], ignoresAppTheme: Bool = false) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(AmbientBackground(cover: cover, shelf: shelf, ignoresAppTheme: ignoresAppTheme))
+            .columnBackButton()
     }
 }
 

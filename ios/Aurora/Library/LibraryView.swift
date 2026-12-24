@@ -47,7 +47,7 @@ struct PhoneBooksView: View {
             ToolbarItem(placement: .primaryAction) {
                 // An image label, as on the other pages: iOS builds a title-and-symbol
                 // button itself and never says where it ended up in the column.
-                Button { showsFolders = true } label: { Image(systemName: "folder") }
+                Button { showsFolders = true } label: { Image(systemName: "folder").columnGlyph() }
                     .accessibilityLabel("Folders")
                     .columnToolbarMeasured("phone-folders")
             }
