@@ -478,7 +478,7 @@ struct AudiobookChaptersSheet: View {
             .themedForm()
             .navigationTitle("Chapters")
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
         }
         .sheetClose("Done") { isPresented = false }
         .followsAppTheme()

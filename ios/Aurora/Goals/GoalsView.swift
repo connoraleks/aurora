@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Everything you're aiming for, in one place: the year, every day, books to finish by a date,
-/// books to read, and your clubs. The one screen where your goals are set; Home, your profile,
+/// books to read, reading a little more, and your clubs. The one screen where your goals are set; Home, your profile,
 /// Stats and Search show them and lead here. The website has the same page at /goals. (A club's goal has its own screen, ClubGoalView.)
 struct GoalsView: View {
     let api: AuroraAPI
@@ -47,6 +47,9 @@ struct GoalsView: View {
             }
             if stats.shelfGoals != nil {
                 ShelfGoalsPanel(api: api, stats: stats) { await shelf.refreshEverything() }
+            }
+            if let weeks = stats.weekAverages {
+                PaceGoalPanel(api: api, stats: stats, weeks: weeks) { await shelf.refreshEverything() }
             }
         } else if shelf.isLoading || shelf.loadedAt == nil {
             // The year's goal, today's goals, and the books with a date.

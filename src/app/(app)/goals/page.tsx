@@ -7,6 +7,7 @@ import { ClubGoalSummary } from "@/components/club-goal";
 import { DailyGoal } from "@/components/daily-goal";
 import { FinishBooks } from "@/components/finish-by";
 import { ShelfGoals } from "@/components/shelf-goals";
+import { ReadMore } from "@/components/pace-goal";
 import { ReadingGoal } from "@/components/reading-goal";
 import { clubGoalPath } from "@/domain/club-goals";
 import { getClubGoals } from "@/lib/club-goals";
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: "Goals" };
 
 /**
  * Everything you're aiming for, in one place: the year, every day, books to finish by a date,
- * books to read, and your clubs. The one page where goals are set; Home and your profile show
+ * books to read, reading a little more, and your clubs. The one page where goals are set; Home and your profile show
  * them and lead here. The iPhone app has the same
  * page (ios/Aurora/Goals/GoalsView.swift). A club's own goal page is /clubs/[id]/goal.
  */
@@ -108,6 +109,15 @@ export default async function GoalsPage() {
               }))}
               today={stats.today}
             />
+          </CardBody>
+        </Card>
+
+        <Card id="more" className="scroll-mt-24">
+          <CardHeader>
+            <CardTitle>Read a little more</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <ReadMore goal={stats.paceGoal} weeks={stats.weekAverages} average={stats.dailyAverage} unit={stats.dailyGoalUnit} today={stats.today} />
           </CardBody>
         </Card>
 

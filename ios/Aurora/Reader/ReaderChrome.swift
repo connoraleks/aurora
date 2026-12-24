@@ -452,7 +452,7 @@ struct ReaderContentsSheet: View {
                 .padding(.bottom, 8)
                 .themedBar()
             }
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
             .task { await model.loadQuotes() }
             .sheet(item: $quoteDraft) { draft in
                 if let api = model.quoteAPI {

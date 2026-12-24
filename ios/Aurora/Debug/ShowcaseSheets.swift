@@ -65,6 +65,11 @@ enum ShowcaseSheets {
                 today: ShowcaseFixtures.day(0), average: DailyAverage(pages: 21, minutes: 25)
             ) {}
         case "shelfgoal": WithShelf(api: api) { ShelfGoalSheet(api: api, goal: nil, today: ShowcaseFixtures.day(0)) {} }
+        case "pacegoal":
+            PaceGoalSheet(
+                api: api, goal: PaceGoal(unit: .pages, from: 18, target: 22, endsOn: ShowcaseFixtures.day(38)),
+                fresh: false, start: 18, unit: .pages, today: ShowcaseFixtures.day(0)
+            ) {}
         case "delete": DeleteAccountSheet(api: api, username: "wren")
         case "picker": LibraryBookPicker(books: LayoutHarness.shelfBooks, exclude: [], title: "Pick a book") { _ in }
         case "report": ReportSheet(api: api, subject: .user, subjectId: UUID(), title: "Report Ana")

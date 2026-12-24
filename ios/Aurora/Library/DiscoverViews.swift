@@ -805,7 +805,7 @@ struct DiscoverFilterSheet: View {
             .themedSheet()
             .navigationTitle("Filter")
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if genre != nil || length != nil {

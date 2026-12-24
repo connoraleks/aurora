@@ -207,7 +207,7 @@ struct AchievementDetailSheet: View {
         NavigationStack {
             details
                 .navigationBarTitleDisplayMode(.inline)
-                .sheetCloseToolbarItem(placement: .confirmationAction)
+                .sheetCloseToolbarItem(.trailing)
         }
         .sheetClose("Done")
     }

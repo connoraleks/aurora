@@ -18,7 +18,7 @@ import SwiftUI
 ///   bookcover: the reader's folded cover screen (book mode) with its Close; add
 ///            -bookCoverClosed for the "folded mid-read" version
 ///   sheetclose: a long settings-like sheet with `sheetClose("Done")`, scrolled down after 2s,
-///            to check where its Done sits (side column on a folded Duo, top bar elsewhere);
+///            to check where its ✕ sits (top of the side column on a folded Duo, top bar elsewhere);
 ///            tapping Done closes it. bookcover shows "CLOSE tapped" / "READ HERE tapped".
 ///   welcome: "Make it yours" as a new account sees it, with the "How did you hear about
 ///            Book Worms?" choices, keyboard put away (nothing is saved: the client points at
@@ -266,7 +266,7 @@ private struct SheetCloseHarness: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
         }
-        // Closes the sheet: a screenshot after tapping Done shows a black screen.
+        // Closes the sheet: a screenshot after tapping the ✕ shows a black screen.
         .sheetClose("Done")
     }
 }

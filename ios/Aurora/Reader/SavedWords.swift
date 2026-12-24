@@ -82,7 +82,7 @@ struct WordSheet: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .themedForm()
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
             .sheet(isPresented: $showsDictionary) {
                 DictionaryView(term: picked.word).ignoresSafeArea()
             }

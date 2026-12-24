@@ -50,7 +50,7 @@ struct PickVoteSheet: View {
             .ambientBackground()
             .navigationTitle(PickVote.title)
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
             .refreshable { await load() }
         }
         .sheetClose("Done")

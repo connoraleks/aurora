@@ -141,4 +141,23 @@ extension AuroraAPI {
             .eq("collection_id", value: shelfId.uuidString)
             .execute()
     }
+
+    /// Sets or changes the goal to read a little more a day. There is one at a time, and only the
+    /// reader ever sees it.
+    func savePaceGoal(_ goal: PaceGoal) async throws {
+        let userId = try await currentUserId()
+        struct Row: Encodable { let user_id: UUID; let unit: String; let from_amount: Int; let target: Int; let ends_on: String }
+        try await client
+            .from("pace_goals")
+            .upsert(
+                Row(user_id: userId, unit: goal.unit.rawValue, from_amount: goal.from, target: goal.target, ends_on: goal.endsOn),
+                onConflict: "user_id"
+            )
+            .execute()
+    }
+
+    func removePaceGoal() async throws {
+        let userId = try await currentUserId()
+        try await client.from("pace_goals").delete().eq("user_id", value: userId.uuidString).execute()
+    }
 }

@@ -196,7 +196,7 @@ struct FriendsListSheet: View {
             .ambientBackground()
             .navigationTitle("Friends")
             .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
+            .sheetCloseToolbarItem(.trailing)
             .socialDestinations(api: api)
         }
         .sheetClose("Done")
