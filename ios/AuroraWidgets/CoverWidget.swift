@@ -133,9 +133,10 @@ struct CoverWidgetView: View {
                 if let wall {
                     ZStack {
                         // Blurred art under the start of the fade, so the picture melts into the
-                        // color. Nearly grey, or a neon cover would glow through.
+                        // color. In shades of the color itself: a neon cover's own would glow
+                        // through, and plain grey leaves a pale haze.
                         Color.clear
-                            .overlay(alignment: .bottom) { frosted(book, tile: tile).saturation(0.08) }
+                            .overlay(alignment: .bottom) { frosted(book, tile: tile).saturation(0).colorMultiply(Color(hex: wall.top) ?? .white) }
                             .clipped()
                             .mask(fadeIn(over: fade * 0.6))
                         LinearGradient(colors: [Color(hex: wall.top) ?? .clear, Color(hex: wall.bottom) ?? .clear], startPoint: .top, endPoint: .bottom)
