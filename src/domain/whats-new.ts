@@ -41,7 +41,7 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
-    id: "2026-12-24m",
+    id: "2026-12-24n",
     // Read along (#411): about when its pull request merges.
     liveAt: "2026-12-24T22:00:00Z",
     items: [
@@ -51,6 +51,19 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         icon: "book",
         action: { label: "Open your library", to: "library" },
         platforms: ["ios"],
+      },
+    ],
+  },
+  {
+    id: "2026-12-24m",
+    // Shelf back: about when its pull request merges.
+    liveAt: "2026-12-24T20:20:00Z",
+    items: [
+      {
+        title: "A back for your shelves",
+        how: "Shelves now have a soft back, so pale keepsakes and covers stand out from the page. Pick Blur, Wood, Color or None under Bookcase look, next to your shelf style.",
+        icon: "sparkles",
+        action: { label: "Open your Library", to: "library" },
       },
     ],
   },

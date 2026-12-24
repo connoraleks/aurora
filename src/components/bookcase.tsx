@@ -50,14 +50,14 @@ import { ProfileArrangeMenu } from "@/components/profile-arrange-menu";
 import { genreOf, needsGenreLookup } from "@/domain/genres";
 import { pinChoices, pinSections, type ProfileBookcase } from "@/domain/profile-bookcase";
 import type { TagCount } from "@/domain/book-tags";
-import { keepsakeGaps, keepsakeSpots, keepsakeStand, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
+import { DEFAULT_SHELF_LOOK, keepsakeGaps, keepsakeSpots, keepsakeStand, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
 import { seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { KeepsakeButton } from "./keepsake-card";
 import { KeepsakeDragProvider, KeepsakeSection } from "./keepsake-dnd";
-import { ShelfPlank, shelfVars } from "./shelf-look";
+import { ShelfPlank, shelfProps } from "./shelf-look";
 import { MissingSpine, SpineFace, SpineLink, SpineShelf } from "./spine-shelf";
 import { spineLayout, spinePages, type SpinePalette } from "@/domain/spines";
 
@@ -342,7 +342,7 @@ export function Bookcase({
     return (
       <KeepsakeButton
         keepsake={keepsake}
-        shelf={shelfLook?.shelf ?? "none"}
+        look={shelfLook ?? DEFAULT_SHELF_LOOK}
         standsOn={section}
         chosen={chosen && keepsakeShelves.some((s) => s.key === chosen) ? chosen : null}
         shelves={keepsakeShelves}
@@ -502,7 +502,7 @@ export function Bookcase({
               named={!!selected}
             >
               {itemsOf(section).length === 0 && !section.series?.missing.length ? null : view === "spines" && section.key !== FACE_OUT_SECTION ? (
-                <SpineShelf shelf={shelved ? shelfLook?.shelf : undefined} style={shelved && shelfLook ? shelfVars(shelfLook.shelf) : undefined}>
+                <SpineShelf look={shelfLook}>
                   {standingIn(section).map((tile) => {
                     if (tile.kind === "keepsake")
                       return (
@@ -582,8 +582,7 @@ export function Bookcase({
                 <ul
                   className={cn("cover-shelf grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6", shelved && "shelved")}
                   data-shelf-tiles
-                  data-shelf={shelved ? shelfLook?.shelf : undefined}
-                  style={shelved && shelfLook ? shelfVars(shelfLook.shelf) : undefined}
+                  {...(shelfLook && shelfProps(shelfLook))}
                 >
                   {standingIn(section).map((tile) => {
                     if (tile.kind === "keepsake")
@@ -705,7 +704,7 @@ function seriesNumber(entry: Entry): number | null {
 function MissingTile({ book }: { book: MissingBook }) {
   return (
     <Link href={`/books/${book.id}`} className="group flex flex-col gap-2" title={`Add ${book.title}`}>
-      <span className="shelf-stand flex aspect-[2/3] w-full flex-col items-center justify-center gap-1.5 rounded-md border-[1.5px] border-dashed border-line-strong p-2 text-center text-xs text-ink-muted transition-colors group-hover:border-ink-muted group-hover:text-ink">
+      <span className="shelf-stand shelf-empty relative flex aspect-[2/3] w-full flex-col items-center justify-center gap-1.5 rounded-md border-[1.5px] border-dashed border-line-strong p-2 text-center text-xs text-ink-muted transition-colors group-hover:border-ink-muted group-hover:text-ink">
         {book.position != null && <span className="text-ink-faint">#{book.position}</span>}
         <span className="line-clamp-3">{book.title}</span>
         <span className="font-semibold text-ink">+ Add</span>
