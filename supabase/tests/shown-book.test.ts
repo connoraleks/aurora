@@ -205,6 +205,7 @@ describe("every function that touches a cover is accounted for", () => {
     "public.sent_friend_notes(p_book uuid)": ASKS,
     "app.message_json(m messages, p_place numeric)": ASKS,
     "app.conversation_json(c conversations)": ASKS,
+    "public.conversation(p_conversation uuid)": ASKS,
     "public.waiting_notes(p_book uuid)": ASKS,
 
     "app.profile_book_json(p_user uuid, p_book uuid)": OWN_JOIN,

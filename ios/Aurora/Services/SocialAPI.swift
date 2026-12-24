@@ -1039,11 +1039,22 @@ enum DiscussionCopy {
     }
 
     // Client-side profanity filter (App Store 1.2), same list as src/domain/moderation.ts.
-    private static let blocklist = ["fuck", "fucking", "shit", "bitch", "cunt", "asshole", "bastard", "dick", "motherfucker", "slut", "whore"]
+    static let blocklist = [
+        "fuck", "fucks", "fucked", "fucker", "fuckers", "fucking", "fuckin", "motherfucker", "motherfuckers",
+        "motherfucking", "shit", "shits", "shitty", "bullshit", "bitch", "bitches", "cunt", "cunts",
+        "asshole", "assholes", "arsehole", "arseholes", "bastard", "bastards", "dick", "dicks", "dickhead",
+        "dickheads", "cocksucker", "cocksuckers", "twat", "twats", "wanker", "wankers",
+        "pussy", "slut", "sluts", "slutty", "whore", "whores", "blowjob", "blowjobs", "handjob", "handjobs",
+        "dumbass", "dumbasses", "nigger", "niggers", "nigga", "niggas", "faggot", "faggots", "fag", "fags",
+        "dyke", "dykes", "tranny", "trannies", "retard", "retards", "retarded", "kike", "kikes", "spic",
+        "spics", "gook", "gooks", "wetback", "wetbacks", "paki", "pakis", "raghead", "ragheads", "towelhead",
+        "towelheads", "kys",
+    ]
     private static let pattern = try? NSRegularExpression(pattern: "\\b(\(blocklist.joined(separator: "|")))\\b", options: .caseInsensitive)
     /// Words that are also names. Capitalized they are left alone, because in a book app that
-    /// is nearly always a title or an author ("Moby-Dick", "Philip K. Dick", "Gentleman Bastard").
-    private static let alsoNames: Set<String> = ["dick", "bastard"]
+    /// is nearly always a title or an author ("Moby-Dick", "Philip K. Dick", "Gentleman Bastard",
+    /// "Van Dyke").
+    static let alsoNames: Set<String> = ["dick", "bastard", "dyke"]
 
     static func display(_ text: String, filter: Bool) -> String {
         guard filter, let pattern else { return text }

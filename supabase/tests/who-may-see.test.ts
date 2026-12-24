@@ -251,6 +251,7 @@ describe("every function that reads past the tables' rules", () => {
     "only the caller's own copies": [
       "book_tags_tidy",
       "chat_place", // how far the caller may read messages about a book
+      "conversation", // the books its reader can pick for a message
       "confirm_import_match",
       "create_duel",
       "import_book",

@@ -39,13 +39,13 @@ interface Conversation {
   club: { id: string; name: string } | null;
   friend: { id: string } | null;
 }
-interface Extra { reply?: string; book?: string; percent?: number; label?: string; client?: string }
+interface Extra { reply?: string; book?: string; percent?: number; client?: string }
 
 const send = async (from: string, chat: string, body: string, x: Extra = {}) =>
   (
     await db.as(from, (q) =>
-      q<{ id: string }>("select public.send_message($1, $2, $3, $4, $5, $6, $7) as id", [
-        chat, body, x.client ?? randomUUID(), x.reply ?? null, x.book ?? null, x.percent ?? null, x.label ?? null,
+      q<{ id: string }>("select public.send_message($1, $2, $3, $4, $5, $6) as id", [
+        chat, body, x.client ?? randomUUID(), x.reply ?? null, x.book ?? null, x.percent ?? null,
       ]),
     )
   )[0].id;
@@ -351,6 +351,21 @@ describe("the list, and where you were", () => {
       next = p.next;
     } while (next);
     expect(got).toEqual(all);
+  });
+
+  it("finds a club's chat for its members, and nobody else", async () => {
+    const chat = async (who: string) => (await db.as(who, (q) => q<{ c: { id: string } | null }>("select public.club_chat($1) as c", [club])))[0].c;
+    expect((await chat(ben))?.id).toBe(clubChat);
+    expect(await chat(stranger)).toBeNull();
+  });
+
+  it("offers the books a message can be about, with your own place", async () => {
+    const header = async (who: string, id: string) =>
+      (await db.as(who, (q) => q<{ c: { books: { title: string; percent: number }[] } | null }>("select public.conversation($1) as c", [id])))[0].c;
+    expect((await header(ben, clubChat))?.books).toMatchObject([{ title: "Piranesi", percent: 60 }]);
+    const mine = (await header(ana, await open(ana, ben)))?.books.map((b) => b.title);
+    expect([...(mine ?? [])].sort()).toEqual(["Dune", "Piranesi"]);
+    expect(await header(stranger, clubChat)).toBeNull();
   });
 
   it("remembers a mute", async () => {

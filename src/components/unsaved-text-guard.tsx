@@ -9,7 +9,8 @@ import { opensElsewhere } from "@/lib/scroll-to-top";
  * Mounted once in the app layout, it watches every big text box on the page, so a form needs
  * nothing of its own:
  * - a box counts once you've typed in it and its words differ from when you clicked into it;
- * - sending the form (Save, Post) clears it, and so does a box that goes away (Cancel);
+ * - sending the form (Save, Post) clears it, and so does a box that goes away (Cancel) or
+ *   empties itself once it's sent (a chat);
  * - a link to another page of the site asks "Discard what you wrote?"; closing or reloading
  *   the tab, or leaving the site, gets the browser's own question.
  * The browser's Back button isn't asked about (a page can't hold it reliably).
@@ -19,11 +20,12 @@ export function UnsavedTextGuard() {
   useEffect(() => {
     // What each box held when you first clicked into it.
     let starts = new WeakMap<HTMLTextAreaElement, string>();
+    const sent = new WeakSet<HTMLTextAreaElement>();
 
     const unsaved = () =>
       Array.from(document.querySelectorAll("textarea")).some((box) => {
         const start = starts.get(box);
-        return start !== undefined && textChanged(box.value, start);
+        return start !== undefined && textChanged(box.value, start) && !(sent.has(box) && !box.value.trim());
       });
 
     const onFocus = (e: FocusEvent) => {
@@ -34,7 +36,10 @@ export function UnsavedTextGuard() {
     // Save or Post: what's in the form's boxes is on its way to being kept.
     const onSubmit = (e: SubmitEvent) => {
       if (!(e.target instanceof HTMLFormElement)) return;
-      for (const box of e.target.querySelectorAll("textarea")) starts.set(box, box.value);
+      for (const box of e.target.querySelectorAll("textarea")) {
+        starts.set(box, box.value);
+        sent.add(box);
+      }
     };
 
     const onClick = (e: MouseEvent) => {

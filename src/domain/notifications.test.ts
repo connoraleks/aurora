@@ -205,3 +205,30 @@ describe("newForYouRows", () => {
     expect(newForYouRows(rows, false).map((n) => n.id)).toEqual([1, 2, 3]);
   });
 });
+
+describe("messages", () => {
+  const data = { actor_name: "Ana", club_name: "Night Owls", snippet: "see you there" };
+  const say = (kind: string, d: object = data) => describeNotification({ kind, club_id: null, subject_id: "c1", data: d });
+
+  it("name who wrote and where, and open the conversation", () => {
+    expect(say("message")).toEqual({ title: "Ana", body: "see you there", href: "/messages/c1" });
+    expect(say("club_message").title).toBe("Ana in Night Owls");
+    expect(say("message_reply").title).toBe("Ana replied to you in Night Owls");
+  });
+
+  it("carry no words when they're about a book", () => {
+    expect(say("message", { actor_name: "Ana" }).body).toBe("Sent a message about a book");
+  });
+
+  it("mask what the reader filters", () => {
+    expect(say("message", { ...data, snippet: "oh shit" }).body).toBe("oh s•••");
+  });
+
+  it("have their own switch, and never go by email", () => {
+    expect(categoryOf("club_message")).toBe("messages");
+    const prefs = notifyPrefs({ messages: { push: false, email: true } });
+    expect(wants(prefs, "message", "push")).toBe(false);
+    expect(wants(prefs, "message", "email")).toBe(false);
+    expect(wants(notifyPrefs({}), "message", "push")).toBe(true);
+  });
+});

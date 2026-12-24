@@ -7,6 +7,9 @@ import { authenticateRequest } from "@/lib/supabase/request";
  */
 const FRIEND_NOTE_COLUMNS = "id, kind, percent, body, created_at, reached_at, outcome, book:books(title, authors, isbn13)";
 
+/** Messages you wrote, paged like the rest; far more than anyone has written. */
+const MAX_MESSAGES = 200_000;
+
 /** The account holds 100,000 marks at most (20270305000300_annotations.sql). */
 const MAX_MARKS = 100_000;
 
@@ -18,7 +21,7 @@ export async function GET(request: Request) {
   const [
     profile, settings, shelf, collections, goals, measureGoals, friendships, clubs, comments, rsvps, ballots, pollVotes, cheers, quotes,
     page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices, lastActive, streakFixes,
-    notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer, finishGoals, shelfGoals, paceGoal,
+    notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer, finishGoals, shelfGoals, paceGoal, chats, messageReactions,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
@@ -91,6 +94,9 @@ export async function GET(request: Request) {
     supabase.from("shelf_goals").select("collection_id, finish_by, created_at").eq("user_id", userId),
     // Your goal to read a little more a day.
     supabase.from("pace_goals").select("unit, from_amount, target, ends_on, created_at").eq("user_id", userId).maybeSingle(),
+    // Your own side of each chat: whether you muted it, and when you last read it.
+    supabase.from("conversation_state").select("conversation_id, last_read_at, muted").eq("user_id", userId).limit(10_000),
+    supabase.from("message_reactions").select("message_id, kind, created_at").eq("user_id", userId).limit(10_000),
   ]);
   // Progress is paged: the Data API caps a response at 1000 rows.
   const events: unknown[] = [];
@@ -122,10 +128,25 @@ export async function GET(request: Request) {
     if (data.length < 1000) break;
   }
 
+  // Messages you wrote, in club chats and to friends. What others wrote to you is theirs.
+  const messages: unknown[] = [];
+  for (let from = 0; from < MAX_MESSAGES; from += 1000) {
+    const { data, error } = await supabase
+      .from("messages")
+      .select("id, conversation_id, body, reply_to, percent, created_at, edited_at, deleted_at, book:books(title, authors, isbn13)")
+      .eq("author_id", userId)
+      .order("created_at")
+      .order("id")
+      .range(from, from + 999);
+    if (error || !data?.length) break;
+    messages.push(...data);
+    if (data.length < 1000) break;
+  }
+
   const body = {
     exported_at: new Date().toISOString(),
     note:
-      "Book files are never stored on Book Worms, so none are included. Photos you uploaded are linked from your profile and shelf entries. Feedback you sent us isn't in this file; email us for a copy.",
+      "Book files are never stored on Book Worms, so none are included. Photos you uploaded are linked from your profile and shelf entries. Feedback you sent us isn't in this file; email us for a copy. Messages other people sent you aren't in it either: they're theirs.",
     profile: profile.data,
     settings: settings.data,
     shelf: shelf.data ?? [],
@@ -169,6 +190,9 @@ export async function GET(request: Request) {
     finish_goals: finishGoals.data ?? [],
     shelf_goals: shelfGoals.data ?? [],
     pace_goal: paceGoal.data ?? null,
+    messages_sent: messages,
+    message_reactions: messageReactions.data ?? [],
+    chats: chats.data ?? [],
   };
 
   const date = new Date().toISOString().slice(0, 10);

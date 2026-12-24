@@ -11,16 +11,18 @@ import { cn } from "@/lib/cn";
 const tabs: { id: SocialSection; href: string; label: string }[] = [
   { id: "friends", href: "/friends", label: "Friends" },
   { id: "clubs", href: "/clubs", label: "Clubs" },
+  { id: "messages", href: "/messages", label: "Messages" },
 ];
 
 /**
- * Social's two halves: your friends (where it opens), and your clubs. Each shows how many new things wait
- * there, so the dot on the Social tab always leads somewhere. Same switch as the iPhone
+ * Social's three parts: your friends (where it opens), your clubs and your messages. Each shows how
+ * many new things wait there, so the dot on the Social tab always leads somewhere. Same switch as the iPhone
  * app's Social tab (SocialSwitch).
  */
 export function SocialTabs({ active }: { active: SocialSection }) {
   const unread = socialUnread(useBadges());
-  useFreshSocial(unread[active]);
+  // Messages keeps itself current (messages/use-inbox.ts).
+  useFreshSocial(active === "messages" ? 0 : unread[active]);
   return (
     <nav aria-label="Social" className="mb-5">
       <ul className="glass inline-flex rounded-full p-1">
@@ -33,7 +35,7 @@ export function SocialTabs({ active }: { active: SocialSection }) {
                 href={t.href}
                 aria-current={active === t.id ? "page" : undefined}
                 className={cn(
-                  "flex min-h-11 items-center gap-1.5 rounded-full px-5 text-sm font-medium transition-colors sm:min-h-9",
+                  "flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium min-[400px]:px-5 transition-colors sm:min-h-9",
                   active === t.id ? "bg-primary text-primary-ink" : "text-ink-muted hover:text-ink",
                 )}
               >
@@ -55,7 +57,7 @@ export function SocialTabs({ active }: { active: SocialSection }) {
 
 /**
  * Keeps an open Social page current without a reload: when the browser tab comes back to the
- * front (unless the page loaded moments ago), and when this half's count goes up (a friend
+ * front (unless the page loaded moments ago), and when this part's count goes up (a friend
  * request, a club invite). Moving between pages already loads them fresh. Same rule as the
  * iPhone app's Social tab (Freshness.swift).
  */

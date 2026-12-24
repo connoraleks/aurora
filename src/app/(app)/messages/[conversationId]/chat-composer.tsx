@@ -1,0 +1,149 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { BookCover } from "@/components/ui/book-cover";
+import { Popover } from "@/components/ui/popover";
+import { Textarea } from "@/components/ui/field";
+import { menuHeading, menuItem } from "@/components/ui/menu";
+import { coverHint, MESSAGE_LIMIT, type ChatMessage, type ChatPlace } from "@/domain/chat";
+import { wholePercent } from "@/domain/progress";
+import { cn } from "@/lib/cn";
+
+/**
+ * The box to write in. The book button ties a message to a book: whoever hasn't reached your
+ * place in it sees that something is waiting, not the words. The book stays picked for the next
+ * message, since one spoiler tends to follow another; the line above the box always says so.
+ */
+export function ChatComposer({
+  name,
+  books,
+  reply,
+  onCancelReply,
+  onSend,
+}: {
+  name: string;
+  books: ChatPlace[];
+  reply: ChatMessage | null;
+  onCancelReply: () => void;
+  onSend: (body: string, book: ChatPlace | null) => void;
+}) {
+  const [body, setBody] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const book = books.find((b) => b.id === picked) ?? null;
+  const ready = body.trim().length > 0;
+
+  useEffect(() => {
+    if (reply) box.current?.focus();
+  }, [reply]);
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ready) return;
+        onSend(body.trim(), book);
+        setBody("");
+        box.current?.focus();
+      }}
+      className="flex flex-col gap-2 border-t border-line pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+    >
+      {reply && (
+        <Strip label="Stop replying" onClear={onCancelReply}>
+          <span className="font-medium text-ink">Replying to {reply.author?.display_name ?? "Former member"}</span>
+          <span className="truncate">{reply.body}</span>
+        </Strip>
+      )}
+      {book && (
+        <Strip label={`Not about ${book.title}`} onClear={() => setPicked(null)}>
+          <span className="truncate font-medium text-ink">About {book.title}</span>
+          <span>{coverHint(book.percent)}</span>
+        </Strip>
+      )}
+      <div className="flex items-end gap-2">
+        {books.length > 0 && (
+          <BookButton books={books} picked={book} onPick={setPicked} />
+        )}
+        <Textarea
+          ref={box}
+          name="message"
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          // Return sends where there's a keyboard; on a phone it starts a new line, as in the iPhone app.
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || !window.matchMedia("(pointer: fine)").matches) return;
+            e.preventDefault();
+            e.currentTarget.form?.requestSubmit();
+          }}
+          rows={1}
+          maxLength={MESSAGE_LIMIT}
+          placeholder={`Message ${name}`}
+          aria-label={`Message ${name}`}
+          className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none rounded-[22px] py-2.5"
+        />
+        <button
+          type="submit"
+          disabled={!ready}
+          aria-label="Send"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-ink transition-[opacity,scale] active:scale-95 disabled:opacity-40"
+        >
+          <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+          </svg>
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function BookButton({ books, picked, onPick }: { books: ChatPlace[]; picked: ChatPlace | null; onPick: (id: string | null) => void }) {
+  return (
+    <Popover
+      ariaLabel={picked ? `About ${picked.title}. Change the book` : "Say which book this is about"}
+      align="left"
+      floating
+      menu
+      panelClassName="w-72"
+      buttonClassName={cn(
+        "grid size-11 shrink-0 place-items-center rounded-full border transition-colors",
+        picked ? "border-transparent bg-accent-soft text-accent" : "border-line text-ink-muted hover:border-line-strong hover:text-ink",
+      )}
+      label={
+        <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20" />
+        </svg>
+      }
+    >
+      <p className={menuHeading}>Which book is this about?</p>
+      {books.map((b) => (
+        <button key={b.id} type="button" role="menuitemradio" aria-checked={picked?.id === b.id} data-menu-close onClick={() => onPick(b.id)} className={menuItem}>
+          <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-8" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate font-medium">{b.title}</span>
+            <span className="text-xs text-ink-muted">{b.percent >= 100 ? "You've finished it" : b.percent > 0 ? `You're at ${wholePercent(b.percent)}%` : "Not started"}</span>
+          </span>
+          {picked?.id === b.id && <span aria-hidden>✓</span>}
+        </button>
+      ))}
+      {picked && (
+        <button type="button" role="menuitem" data-menu-close onClick={() => onPick(null)} className={menuItem}>
+          Not about a book
+        </button>
+      )}
+    </Popover>
+  );
+}
+
+/** A line above the box about the message being written, with a way to take it off. */
+function Strip({ label, onClear, children }: { label: string; onClear: () => void; children: React.ReactNode }) {
+  return (
+    <div className="flex animate-settle-in items-center gap-2 rounded-xl bg-surface-sunken py-1.5 pr-1.5 pl-3.5 text-xs text-ink-muted">
+      <span className="flex min-w-0 flex-1 flex-col">{children}</span>
+      <button type="button" aria-label={label} onClick={onClear} className="tap-target grid size-8 shrink-0 place-items-center rounded-full hover:bg-surface-sunken hover:text-ink">
+        <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="m5 5 10 10M15 5 5 15" />
+        </svg>
+      </button>
+    </div>
+  );
+}

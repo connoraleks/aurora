@@ -58,6 +58,11 @@ export function pollsStatus(openPolls: number): string {
   return `${openPolls} open ${openPolls === 1 ? "poll" : "polls"}`;
 }
 
+/** The Chat row, first in the list: the last thing said, or an invitation to start. */
+export function chatStatus(last: string | null): string {
+  return last ?? "Say hello to the club";
+}
+
 /** The Reports row, there for admins while a report is open. */
 export function reportsStatus(open: number): string {
   return `${open} ${open === 1 ? "report" : "reports"} to look at`;

@@ -10,6 +10,8 @@ import {
   FRIEND_REQUESTS,
   ICON_SIZES,
   LABELS,
+  MESSAGES_FROM,
+  MESSAGES_FROM_HINT,
   PROGRESS_UNITS,
   SHELF_VISIBILITY,
   ICON_SIZE_HINT,
@@ -262,6 +264,14 @@ export function PrivacySettings({ initial, publicPage }: { initial: UserSettings
         options={FRIEND_REQUESTS}
         labels={LABELS.friend_requests_from}
         onChange={(friend_requests_from) => update({ friend_requests_from })}
+      />
+      <Choice
+        label="Who can message me"
+        value={values.messages_from}
+        options={MESSAGES_FROM}
+        labels={LABELS.messages_from}
+        onChange={(messages_from) => update({ messages_from })}
+        hint={MESSAGES_FROM_HINT}
       />
       <Toggle
         label="Show when I'm reading"

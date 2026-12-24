@@ -58,7 +58,6 @@ create table public.messages (
   -- Tied to a book: covered for whoever hasn't reached `percent` of it.
   book_id uuid references public.books (id) on delete cascade,
   percent numeric(5, 2),
-  place_label text,
   -- Who covered it, when that wasn't the writer.
   covered_by uuid references public.profiles (id) on delete set null,
   -- Made up by the app for each message it sends, so trying again never sends it twice.
@@ -73,8 +72,7 @@ create table public.messages (
     or (kind = 'event' and event is not null and body is null and book_id is null)
   ),
   constraint messages_body check (body is null or (char_length(body) between 1 and 2000 and body = btrim(body))),
-  constraint messages_place check ((book_id is null) = (percent is null) and (percent is null or percent between 0 and 100)),
-  constraint messages_place_label check (place_label is null or (book_id is not null and char_length(place_label) between 1 and 80))
+  constraint messages_place check ((book_id is null) = (percent is null) and (percent is null or percent between 0 and 100))
 );
 
 create index messages_conversation on public.messages (conversation_id, created_at desc, id desc);
@@ -130,7 +128,7 @@ create policy message_reactions_select_own on public.message_reactions for selec
 create policy conversation_state_select_own on public.conversation_state for select to authenticated
   using (user_id = (select auth.uid()));
 
-grant select (id, conversation_id, author_id, kind, body, reply_to, book_id, percent, place_label, created_at, edited_at, deleted_at)
+grant select (id, conversation_id, author_id, kind, body, reply_to, book_id, percent, created_at, edited_at, deleted_at)
   on public.messages to authenticated;
 grant select on public.message_reactions, public.conversation_state to authenticated;
 grant all on public.conversations, public.messages, public.message_reactions, public.conversation_state, public.message_reveals to service_role;
@@ -277,6 +275,8 @@ begin
       from public.profiles p where p.id = m.author_id
     ),
     'body', case when v_open then m.body end,
+    -- So the app that sent it can swap its own "Sending" copy for this one.
+    'client_id', case when m.author_id = auth.uid() then m.client_id end,
     'event', case when v_open then m.event end,
     -- An admin reading what they took down for everyone else.
     'hidden', m.hidden_at is not null,
@@ -285,7 +285,6 @@ begin
       from public.books b where b.id = m.book_id
     ) end,
     'percent', case when v_state in ('open', 'covered') then m.percent end,
-    'place_label', case when v_open then m.place_label end,
     'covered_by_other', m.covered_by is not null and m.covered_by <> m.author_id,
     'can_reveal', v_state = 'covered' and p_place is null,
     'reply', case when v_reply in ('open', 'covered', 'deleted', 'hidden') then jsonb_build_object(
@@ -412,7 +411,11 @@ as $$
   from page join public.conversations c on c.id = page.id;
 $$;
 
-/** One conversation's header, or null when it isn't yours to read. */
+/**
+ * One conversation's header, or null when it isn't yours to read. `books` is what the book
+ * button offers, each with your own place: a club's current reads; with a friend, what you are
+ * reading and then what you finished last.
+ */
 create function public.conversation(p_conversation uuid)
 returns jsonb
 language sql
@@ -420,8 +423,39 @@ stable
 security definer
 set search_path = ''
 as $$
-  select app.conversation_json(c) from public.conversations c
+  select app.conversation_json(c) || jsonb_build_object('books', coalesce((
+    select jsonb_agg(
+      jsonb_build_object(
+        'id', b.id, 'title', b.title, 'authors', b.authors, 'cover_url', public.cover_for(b.id, auth.uid()),
+        'percent', coalesce(app.reader_position(auth.uid(), b.id), 0)
+      ) order by pick.n
+    )
+    from (
+      select cb.book_id, row_number() over (order by cb.created_at desc) as n
+      from public.club_books cb
+      where c.kind = 'club' and cb.club_id = c.club_id and cb.status = 'current'
+      union all
+      (select ub.book_id, row_number() over (order by ub.status = 'reading' desc, ub.updated_at desc) as n
+      from public.user_books ub
+      where c.kind = 'friends' and ub.user_id = auth.uid() and ub.status in ('reading', 'finished')
+      order by n limit 12)
+    ) pick
+    join public.books b on b.id = pick.book_id
+  ), '[]'::jsonb))
+  from public.conversations c
   where c.id = p_conversation and app.can_read_conversation(c.id);
+$$;
+
+/** A club's chat, for the Chat row on its page: null when it's off or you aren't a member. */
+create function public.club_chat(p_club uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select app.conversation_json(c) from public.conversations c
+  where c.club_id = p_club and app.can_read_conversation(c.id);
 $$;
 
 /**
@@ -549,8 +583,7 @@ create function public.send_message(
   p_client_id uuid,
   p_reply_to uuid default null,
   p_book uuid default null,
-  p_percent numeric default null,
-  p_place_label text default null
+  p_percent numeric default null
 )
 returns uuid
 language plpgsql
@@ -563,7 +596,6 @@ declare
   v_writing text;
   v_book uuid := p_book;
   v_percent numeric := p_percent;
-  v_label text := nullif(left(btrim(coalesce(p_place_label, '')), 80), '');
   r public.messages;
 begin
   if me is null then
@@ -599,7 +631,6 @@ begin
     v_percent := coalesce(v_percent, app.reader_position(me, v_book), 0);
   else
     v_percent := null;
-    v_label := null;
   end if;
 
   if p_reply_to is not null then
@@ -612,15 +643,13 @@ begin
     if r.book_id is not null and (v_book is null or app.book_key(v_book) is distinct from app.book_key(r.book_id)) then
       v_book := r.book_id;
       v_percent := r.percent;
-      v_label := r.place_label;
     elsif r.book_id is not null and r.percent > v_percent then
       v_percent := r.percent;
-      v_label := r.place_label;
     end if;
   end if;
 
-  insert into public.messages (conversation_id, author_id, body, reply_to, book_id, percent, place_label, client_id, created_at)
-  values (p_conversation, me, btrim(p_body), p_reply_to, v_book, v_percent, v_label, p_client_id, clock_timestamp())
+  insert into public.messages (conversation_id, author_id, body, reply_to, book_id, percent, client_id, created_at)
+  values (p_conversation, me, btrim(p_body), p_reply_to, v_book, v_percent, p_client_id, clock_timestamp())
   returning id into v_id;
   return v_id;
 end;
@@ -707,7 +736,7 @@ begin
     v_percent := app.shared_position(m.author_id, v_book);
   end if;
   v_percent := coalesce(nullif(v_percent, 0), nullif(app.reader_position(me, v_book), 0), 100);
-  update public.messages set book_id = v_book, percent = v_percent, place_label = null, covered_by = me where id = m.id;
+  update public.messages set book_id = v_book, percent = v_percent, covered_by = me where id = m.id;
 end;
 $$;
 
@@ -726,7 +755,7 @@ begin
      and not (m.covered_by is not null and m.covered_by <> m.author_id and v_club is not null and app.is_club_admin(v_club)) then
     raise exception 'only the writer can uncover a message' using errcode = '42501';
   end if;
-  update public.messages set book_id = null, percent = null, place_label = null, covered_by = null
+  update public.messages set book_id = null, percent = null, covered_by = null
   where id = m.id and book_id is not null;
 end;
 $$;
@@ -932,9 +961,9 @@ begin
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
   foreach f in array array[
-    'public.my_conversations(timestamptz, int, text)', 'public.conversation(uuid)',
+    'public.my_conversations(timestamptz, int, text)', 'public.conversation(uuid)', 'public.club_chat(uuid)',
     'public.chat_messages(uuid, timestamptz, uuid, int)', 'public.open_conversation(uuid)',
-    'public.send_message(uuid, text, uuid, uuid, uuid, numeric, text)', 'public.edit_message(uuid, text)',
+    'public.send_message(uuid, text, uuid, uuid, uuid, numeric)', 'public.edit_message(uuid, text)',
     'public.delete_message(uuid)', 'public.cover_message(uuid, uuid)', 'public.uncover_message(uuid)',
     'public.reveal_message(uuid)', 'public.react_to_message(uuid, text, boolean)', 'public.hide_message(uuid, boolean)',
     'public.read_conversation(uuid)', 'public.mute_conversation(uuid, boolean)'
