@@ -1898,7 +1898,7 @@ extension AuroraAPI {
         }
         let rows: [Row] = try await client
             .from("club_books")
-            .select("id, club_id, status, book_id, finish_by, book:shown_book!inner(id, title, authors, cover_url)")
+            .select(Reads.discussionBookColumns)
             .eq("id", value: clubBookId.uuidString)
             .limit(1)
             .execute()
@@ -2107,7 +2107,7 @@ extension AuroraAPI {
         struct Params: Encodable { let p_round: UUID }
         async let noms: [Nomination] = client
             .from("round_nominations")
-            .select("id, book_id, nominated_by, pitch, book:books!inner(id, title, authors, cover_url:shown_cover), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)")
+            .select(Reads.nominationColumns)
             .eq("round_id", value: id.uuidString)
             .order("created_at")
             .execute()
