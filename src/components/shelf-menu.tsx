@@ -7,14 +7,13 @@ import { deleteShelfAction, reorderShelvesAction } from "@/app/(app)/shelf/actio
 import { MakeShelfForm, RenameShelfForm } from "@/components/shelf-forms";
 import { Button } from "@/components/ui/button";
 import { menuItem } from "@/components/ui/menu";
-import { Check, Chevron } from "@/components/ui/menu-icons";
+import { Books, Check, PickOne } from "@/components/ui/menu-icons";
 import { MoreMenuDivider, MoreMenuItem } from "@/components/ui/more-menu";
 import { Popover } from "@/components/ui/popover";
 import { useDialogFocus } from "@/components/ui/use-dialog-focus";
-import { cn } from "@/lib/cn";
 
 /**
- * The open shelf's name at the top of a bookcase, which is also the way to the others: every
+ * The open shelf's name at the top of a bookcase, a pill that is also the way to the others: every
  * shelf with its count, and in your own Library making, ordering, renaming and deleting them
  * (each opens a small dialog). On a profile with no shelves it's only a name. Matches the
  * iPhone Library's shelf menu.
@@ -47,8 +46,8 @@ export function ShelfMenu({
       <span className="font-normal text-ink-faint">{now.count}</span>
     </>
   );
-  const nameLook = "flex min-w-0 items-center gap-2 text-lg font-semibold text-ink";
-  if (!own && shelves.length === 0) return <p className={nameLook}>{name}</p>;
+  if (!own && shelves.length === 0)
+    return <p className="flex min-w-0 items-center gap-2 text-lg font-semibold text-ink">{name}</p>;
   return (
     <div ref={root} className="min-w-0">
       <Popover
@@ -56,11 +55,14 @@ export function ShelfMenu({
         menu
         ariaLabel={`${now.name} ${now.count}, choose a shelf`}
         panelClassName="w-[min(18rem,calc(100vw-1rem))]"
-        buttonClassName={cn(nameLook, "tap-target group h-10 max-w-full lg:h-9")}
+        // A pill like the round buttons beside it, with up and down arrows for "pick one": a bare
+        // name with a down arrow read as one more heading that folds (Reading now, Read).
+        buttonClassName="tap-target glass flex h-10 max-w-full items-center gap-2 rounded-full border border-line-strong pr-3 pl-3.5 font-semibold text-ink transition-colors hover:border-ink-faint lg:h-9"
         label={
           <>
+            <Books />
             {name}
-            <Chevron />
+            <PickOne />
           </>
         }
       >

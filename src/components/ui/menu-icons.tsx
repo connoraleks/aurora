@@ -71,3 +71,39 @@ export function Forward() {
     </svg>
   );
 }
+
+/** Up and down arrows: this button shows one choice from a list. Headings that fold use Chevron. */
+export function PickOne() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 14 20"
+      className="h-4 w-3 shrink-0 text-ink-muted"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 7.5 7 3.5l4 4M3 12.5l4 4 4-4" />
+    </svg>
+  );
+}
+
+/** Books standing on a shelf. */
+export function Books() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      className="size-4 shrink-0 text-ink-muted"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 3.5h3.6v13H3zM6.6 5.5h3.6v11H6.6zM11.7 5.6l2.9-.8 2.9 10.8-2.9.8z" />
+    </svg>
+  );
+}

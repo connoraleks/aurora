@@ -92,7 +92,7 @@ struct FilterNote: View {
     }
 }
 
-/// The open shelf's name and count, which is also the way to your other shelves: tap it for all
+/// The open shelf's name and count, a pill that is also the way to your other shelves: tap it for all
 /// of them and, in your own Library, for making, ordering, renaming and deleting them. On a
 /// profile without shelves it's only a name. Matches the website (src/components/shelf-menu.tsx).
 struct ShelfNameMenu: View {
@@ -105,6 +105,7 @@ struct ShelfNameMenu: View {
     @Binding var selected: UUID?
     /// Your own Library only.
     var actions: Actions? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     struct Actions {
         let new: () -> Void
@@ -153,18 +154,31 @@ struct ShelfNameMenu: View {
         }
     }
 
+    /// With shelves to pick from it's a pill like the round buttons beside it, with up and down
+    /// arrows for "pick one": a bare name with a down arrow read as one more heading that folds.
     private func name(menu: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 7) {
-            Text(open?.name ?? allLabel).font(.title3.weight(.semibold)).foregroundStyle(Theme.ink)
-            Text("\(open.map(count) ?? total)").font(.title3).monospacedDigit().foregroundStyle(Theme.inkFaint)
+        HStack(alignment: .firstTextBaseline, spacing: menu ? 8 : 7) {
+            // The name needs the room at the largest text sizes.
+            if menu && !typeSize.isAccessibilitySize {
+                Image(systemName: "books.vertical").font(.subheadline.weight(.medium)).foregroundStyle(Theme.inkMuted)
+                    .accessibilityHidden(true)
+            }
+            Text(open?.name ?? allLabel).font(menu ? .body.weight(.semibold) : .title3.weight(.semibold)).foregroundStyle(Theme.ink)
+            Text("\(open.map(count) ?? total)").font(menu ? .body : .title3).monospacedDigit().foregroundStyle(Theme.inkFaint)
+                .layoutPriority(1)
             if menu {
-                Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
                     .accessibilityHidden(true)
             }
         }
         .lineLimit(1)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, menu ? 14 : 0)
         .frame(minHeight: 44)
+        .background { if menu { Capsule().fill(Theme.surface) } }
+        .overlay { if menu { Capsule().stroke(Theme.lineStrong) } }
+        // Not a Capsule: the closing menu clips its button to this shape at the old name's
+        // width, which cut a longer name off for a second.
         .contentShape(Rectangle())
     }
 }
