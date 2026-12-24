@@ -160,6 +160,8 @@ enum ShowcaseFixtures {
             "own_series_position": NSNull(), "book": book(b), "started_on": started ?? NSNull(), "stack_id": NSNull(),
             // For the book page's reviews: only rows with a rating or review count as reviewed.
             "reviewed_at": rating != nil || review != nil ? ago(minutes: updated) : NSNull(), "profile": person(user),
+            // Said outright: a filter on a field a row lacks matches it, so every book would count as private.
+            "private": false,
         ]
     }
 

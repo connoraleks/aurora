@@ -104,7 +104,7 @@ struct PickVoteSheet: View {
             Button { picked.removeAll { $0.id == book.id } } label: {
                 VStack(spacing: 6) {
                     BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)))
-                    Text("Remove").font(.caption.weight(.medium)).foregroundStyle(Theme.inkMuted).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("Remove").font(.caption.weight(.medium)).foregroundStyle(Theme.inkMuted).lineLimit(1).minimumScaleFactor(0.4)
                 }
                 .contentShape(Rectangle())
             }
@@ -116,7 +116,7 @@ struct PickVoteSheet: View {
                     emptyPlace.overlay {
                         Image(systemName: "plus").font(.title3.weight(.semibold)).foregroundStyle(Theme.accent)
                     }
-                    Text("Add").font(.caption.weight(.medium)).foregroundStyle(Theme.accent).lineLimit(1)
+                    Text("Add").font(.caption.weight(.medium)).foregroundStyle(Theme.accent).lineLimit(1).minimumScaleFactor(0.4)
                 }
                 .contentShape(Rectangle())
             }

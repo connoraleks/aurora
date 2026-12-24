@@ -52,7 +52,7 @@ enum ShowcaseSheets {
         case "topshelf": ShareCardSheet(api: api, request: ShareCard.Request(.reading(.topShelf)))
         case "yearcolor": ShareCardSheet(api: api, request: ShareCard.Request(.yearColor(2026)))
         case "clubfinish": ShareCardSheet(api: api, request: ShareCard.Request(.clubFinish(clubBookId: UUID(), bookId: entry.bookId, clubName: "The Night Owls")))
-        case "pick": PickVoteSheet(api: api)
+        case "pick": WithShelf(api: api) { PickVoteSheet(api: api) }
         case "librarycard": LibraryCardSheet(api: api, username: "wren")
         case "readingmatch": ReadingMatchSheet(api: api, friendId: UUID())
         case "checkoutcard": LibraryCardSheet(api: api, username: "wren", side: .back)
@@ -77,6 +77,22 @@ enum ShowcaseSheets {
             NavigationStack { SavedWordsView() }
         default: Text("No sheet named \(name)")
         }
+    }
+}
+
+/// The Library model that MainTabView gives every screen: these sheets open outside the tabs, so
+/// one that reads it needs its own.
+private struct WithShelf<Content: View>: View {
+    @State private var shelf: ShelfModel
+    private let content: Content
+
+    init(api: AuroraAPI, @ViewBuilder content: () -> Content) {
+        _shelf = State(initialValue: ShelfModel(api: api))
+        self.content = content()
+    }
+
+    var body: some View {
+        content.environment(shelf).task { await shelf.load(force: true) }
     }
 }
 #endif

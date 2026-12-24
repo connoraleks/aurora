@@ -518,7 +518,7 @@ function yearColor(data: YearColorData, shape: QuoteCardShape, theme: QuoteCardT
           {most && (
             <div style={{ display: "flex", height: tall ? 62 : 56, alignItems: "center", fontSize: tall ? 34 : 29, color: look.soft }}>
               <div style={{ width: 30, height: 30, borderRadius: 6, marginRight: 16, backgroundColor: squareColor(most.palette, ground) }} />
-              {`${most.days} of them with ${clip(most.title.trim(), tall ? 32 : 28)}`}
+              {`${most.days} ${most.days === 1 ? "day" : "days"} with ${clip(most.title.trim(), tall ? 32 : 28)}`}
             </div>
           )}
         </At>

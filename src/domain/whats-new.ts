@@ -41,9 +41,9 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
-    id: "2026-12-25a",
-    // Help me pick, the year in color, club ratings, the checkout card and the reading match: when their pull request merges.
-    liveAt: "2026-12-25T14:00:00Z",
+    id: "2026-12-24h",
+    // Help me pick, the year in color, club ratings, the checkout card, the reading match and the card in Apple Wallet: when their pull request merges.
+    liveAt: "2026-12-24T21:00:00Z",
     items: [
       {
         title: "Let friends pick your next read",
@@ -61,6 +61,12 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         title: "Turn your library card over",
         how: "On your profile, open Library card and pick Back: your latest finishes, stamped in with their dates and your stars.",
         icon: "book",
+      },
+      {
+        title: "Your library card in Apple Wallet",
+        how: "On your profile, open Library card and tap Add to Apple Wallet. It has a code that opens your page. Add it again whenever you want newer numbers on it.",
+        icon: "star",
+        platforms: ["ios"],
       },
       {
         title: "See how well you match a friend",
