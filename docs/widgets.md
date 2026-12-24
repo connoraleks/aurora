@@ -7,6 +7,7 @@ Aurora ships these widgets in the `AuroraWidgets` extension (`ios/AuroraWidgets`
 | Continue reading | Small, Medium, Large, Lock Screen inline + rectangular | Cover, %, time left, finish estimate; Large adds "Also reading". Long-press → Edit Widget to pin one book. | The book (the reader if the file is on the phone, else its page) |
 | Book and stats | Small, Medium, Large, Lock Screen inline + rectangular | Cover, title and % next to the streak, this week's pages or listening time, and the yearly goal as a count (a percent when the goal is in pages or hours); Large adds a bar for each of the last seven days. For looking only: no buttons. Long-press → Edit Widget to pin one book. | The book; the stats open Stats on Medium and Large |
 | Bookshelf | Medium, Large | This year's finished books as spines drawn by the same rules as the Library's Spines view (its cover's colors, its genre's lettering, as thick as it is long), the current book leaning at the end and outlines for the rest of the goal. Long-press → Edit Widget for the settings below | Library |
+| Cover | Small, Medium, Large, and the tall size on an unfolded iPhone Duo | The book's art edge to edge, melting into a panel with where you are, Continue and +. Long-press → Edit Widget for the book, the + steps and Colors (your app theme, or the cover's own) | Continue opens the book; the rest opens Home |
 | Reading goal | Small, Lock Screen circular | Yearly goal ring + streak | Stats |
 | Reading streak | Lock Screen circular + inline | Streak days; "read today" when it's at risk | Stats |
 
@@ -45,6 +46,9 @@ Previews: [settings](widgets/bookshelf-settings-large-phone.jpg), [shelves](widg
 - The theme's main color (a custom backdrop's color, or a preset's first) and accent reach the widget as
   picked in `WidgetAppTheme`, which the app rewrites when the theme changes. Match the shelf puts each on
   the other (and mustard and terracotta on cream). `ShelfWall.painted` picks dark or cream ink for any color.
+- The Cover widget's panel on My theme is the same main color, painted by the same `ShelfWall.painted`, so the
+  two match side by side ([previews](widgets/cover-my-theme.jpg)). Its words are always cream, so a light
+  main color is deepened there until they read, and only then do the two differ.
 - The heading's ink follows the background. A new plain color goes in `ShelfWall.all`, whose contrast is tested.
 - The app writes every shelf into the snapshot (`shelves`, up to 72 books each, over one shared list,
   `shelfBooks`), so picking another one in Edit Widget works without opening the app.

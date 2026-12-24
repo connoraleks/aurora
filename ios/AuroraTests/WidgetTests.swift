@@ -380,6 +380,24 @@ final class WidgetShelvesTests: XCTestCase {
         }
     }
 
+    /// The Cover widget's panel on My theme: always cream, and the bookshelf's very wall when that
+    /// one is cream too, so the two widgets match.
+    func testCoverPanelMatchesTheShelfAndReads() throws {
+        for color in ["#547b7f", "#2f5fb3", "#2f6f73", "#3b3a6b"] {
+            XCTAssertEqual(ShelfWall.painted(color, alwaysCream: true), ShelfWall.painted(color), color)
+        }
+        for color in ["#547b7f", "#2f5fb3", "#3b3a6b", "#f2a65a", "#6f9a5e", "#f2c14e", "#ffffff", "#00ff00", "#000000"] {
+            let panel = try XCTUnwrap(ShelfWall.painted(color, alwaysCream: true))
+            XCTAssertFalse(panel.isLight)
+            let ink = try XCTUnwrap(SpineColour.RGB(hex: panel.ink))
+            for wall in try [panel.top, panel.bottom].map({ try XCTUnwrap(SpineColour.RGB(hex: $0)) }) {
+                XCTAssertGreaterThanOrEqual(wall.mixed(with: ink, panel.mutedOpacity).contrast(with: wall), 4.5, "small text on \(color)")
+                let button = wall.mixed(with: panel.pill.isBlack ? SpineColour.RGB(0, 0, 0) : SpineColour.RGB(1, 1, 1), panel.pill.opacity)
+                XCTAssertGreaterThanOrEqual(ink.contrast(with: button), 4.5, "a button on \(color)")
+            }
+        }
+    }
+
     func testSnapshotsKeepTheirShelves() throws {
         let s = snapshot()
         let read = try WidgetStore.decoder.decode(WidgetSnapshot.self, from: WidgetStore.encoder.encode(s))

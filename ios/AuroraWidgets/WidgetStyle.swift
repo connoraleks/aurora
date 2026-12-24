@@ -34,6 +34,8 @@ struct WidgetPalette {
     var auroraColors: [Color]
     /// True for your theme's accent: the Cover widget's see-through buttons take it too.
     var isThemed = false
+    /// What a see-through button is filled with where the usual tint would leave its text too faint.
+    var buttonFill: Color?
     var aurora: LinearGradient { LinearGradient(colors: auroraColors, startPoint: .leading, endPoint: .trailing) }
 
     static let standard = WidgetPalette(accent: WidgetTheme.accent, auroraColors: WidgetTheme.auroraColors)
@@ -54,7 +56,7 @@ struct WidgetPalette {
     }
 
     /// A see-through button's fill and edge: frosted white, or your accent on My theme.
-    var quietFill: Color { isThemed ? accent.opacity(0.24) : Color.white.opacity(0.18) }
+    var quietFill: Color { buttonFill ?? (isThemed ? accent.opacity(0.24) : Color.white.opacity(0.18)) }
     var quietEdge: Color { isThemed ? accent.opacity(0.7) : Color.white.opacity(0.25) }
 }
 

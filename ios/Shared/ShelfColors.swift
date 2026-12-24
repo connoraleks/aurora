@@ -1,7 +1,8 @@
 import Foundation
 
-/// A plain wall behind the bookshelf widget's books, and the ink of the heading on it. In Shared so
-/// the tests can check the heading reads on every wall.
+/// A plain wall behind the bookshelf widget's books, and the ink of the heading on it. The Cover
+/// widget's panel is painted the same way on My theme. In Shared so the tests can check the
+/// heading reads on every wall.
 struct ShelfWall: Equatable {
     let top: String
     let bottom: String
@@ -34,12 +35,23 @@ struct ShelfWall: Equatable {
         return reads ? usual : (isBlack: !usual.isBlack, opacity: 0.16)
     }
 
+    /// How much of the ink smaller lines need: as soft as the widgets' muted text where that reads
+    /// on the wall, up to all of it.
+    var mutedOpacity: Double {
+        guard let ink = SpineColour.RGB(hex: self.ink) else { return 1 }
+        let walls = [top, bottom].compactMap { SpineColour.RGB(hex: $0) }
+        return stride(from: 0.66, to: 1, by: 0.02).first { share in
+            walls.allSatisfy { $0.mixed(with: ink, share).contrast(with: $0) >= 4.55 }
+        } ?? 1
+    }
+
     /// A wall painted `hex`, any color at all: near-black or cream ink, whichever reads better, and
     /// the wall a little darker or lighter where neither reads at 4.5:1. Nil when it isn't a color.
-    static func painted(_ hex: String?) -> ShelfWall? {
+    /// `alwaysCream` keeps the ink cream, on a light color deepened until it reads.
+    static func painted(_ hex: String?, alwaysCream: Bool = false) -> ShelfWall? {
         guard var color = SpineColour.RGB(hex: hex), let dark = SpineColour.RGB(hex: "#15110f"), let cream = SpineColour.RGB(hex: "#fdf8ee") else { return nil }
         let white = SpineColour.RGB(1, 1, 1), black = SpineColour.RGB(0, 0, 0)
-        let isLight = dark.contrast(with: color) >= cream.contrast(with: color)
+        let isLight = !alwaysCream && dark.contrast(with: color) >= cream.contrast(with: color)
         let ink = isLight ? dark : cream
         var wall = ShelfWall(top: "", bottom: "", ink: ink.hex, inkMuted: ink.hex, isLight: isLight)
         for _ in 0 ..< 40 {
