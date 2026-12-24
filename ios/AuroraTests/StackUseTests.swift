@@ -46,16 +46,45 @@ final class StackUseTests: XCTestCase {
         let reader = try sampleReader()
         for size in [CGSize(width: 466, height: 678), CGSize(width: 951, height: 669)] {
             for layout in BookcaseLayout.allCases {
-                // On boards with keepsakes out, the most a shelf draws.
-                let settings = try XCTUnwrap(UserDefaults(suiteName: "StackUseTests"))
-                settings.set(layout.rawValue, forKey: "shelf.layout")
-                settings.set("oak|plant,bookends,cat", forKey: ShelfLook.storageKey)
-                addTeardownBlock { settings.removePersistentDomain(forName: "StackUseTests") }
-                let library = ShelfView(api: reader.api).defaultAppStorage(settings)
-                try check("Library, \(layout.rawValue), \(Int(size.width)) wide", library, reader, size: size, for: 1)
+                try check("Library, \(layout.rawValue), \(Int(size.width)) wide", library(reader, layout), reader, size: size, for: 1)
             }
             try check("Discover, \(Int(size.width)) wide", ShelfView(api: reader.api), reader, link: .discover, size: size, for: 1)
         }
+    }
+
+    /// A background color you picked wraps what's on the page and on its cards once more
+    /// (PageGround.swift). Folded, where every page uses the most, with each shelf back.
+    func testAPickedColorFitsAPhonesStack() throws {
+        let reader = try sampleReader()
+        let folded = CGSize(width: 466, height: 678)
+        addTeardownBlock { @MainActor in
+            AppThemeStore.shared.update(theme: PageTheme(), appWide: false)
+            AppearancePrefs.applyToWindows(nil, onPage: false)
+        }
+        for cards in [PageCards.match, .custom] {
+            let theme = PageTheme(backdrop: .custom, accent: .custom, accentColor: "#c1fffe", backdropColor: "#005871",
+                                  cards: cards, cardColor: cards == .custom ? AppTheme.defaultCustomCard : nil)
+            AppThemeStore.shared.update(theme: theme, appWide: true)
+            XCTAssertNotNil(AppThemeStore.shared.side, "the page isn't drawn as a color you picked")
+            for back in ShelfLook.Back.allCases {
+                for layout in [BookcaseLayout.covers, .spines] {
+                    let name = "Library, \(layout.rawValue), \(back.rawValue) back, picked color, \(cards.rawValue) cards"
+                    try check(name, library(reader, layout, back: back).carriesAppThemeColors(), reader, size: folded, for: 1)
+                }
+            }
+            // The list has no shelves, so no back.
+            try check("Library, list, picked color, \(cards.rawValue) cards", library(reader, .list).carriesAppThemeColors(), reader, size: folded, for: 1)
+            try check("Home, picked color, \(cards.rawValue) cards", HomeView(api: reader.api).carriesAppThemeColors(), reader, size: folded, for: 1.5)
+        }
+    }
+
+    /// The Library on boards with keepsakes out, the most a shelf draws.
+    private func library(_ reader: SampleReader, _ layout: BookcaseLayout, back: ShelfLook.Back = .blur) throws -> some View {
+        let settings = try XCTUnwrap(UserDefaults(suiteName: "StackUseTests"))
+        settings.set(layout.rawValue, forKey: "shelf.layout")
+        settings.set(ShelfLook(shelf: .oak, back: back, keepsakes: [.plant, .bookend_left, .bookends, .cat]).stored, forKey: ShelfLook.storageKey)
+        addTeardownBlock { settings.removePersistentDomain(forName: "StackUseTests") }
+        return ShelfView(api: reader.api).defaultAppStorage(settings)
     }
 
     private func check(_ name: String, _ screen: some View, _ reader: SampleReader, link: DeepLinks.Route? = nil,
