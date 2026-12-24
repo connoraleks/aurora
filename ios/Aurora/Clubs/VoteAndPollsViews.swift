@@ -253,16 +253,22 @@ private struct RoundResults: View {
                         BookPageLink(bookId: n.bookId) {
                             HStack(spacing: 10) {
                                 BookCoverView(title: n.book.title, author: n.book.authors.first, url: n.book.coverURL, width: 30)
+                                // The title has the row's whole width and two lines. The badge and
+                                // the points used to share its line, which cut a long title to a
+                                // few letters on a narrow screen.
                                 VStack(alignment: .leading, spacing: 4) {
-                                    HStack(spacing: 6) {
-                                        Text(n.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                                        if i == 0 { TagBadge(text: "Winner", accent: true) }
-                                    }
+                                    Text(n.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                        .lineLimit(2).multilineTextAlignment(.leading)
                                     AuroraProgressBar(fraction: r.points / top, height: 5)
+                                    HStack(spacing: 6) {
+                                        if i == 0 { TagBadge(text: "Winner", accent: true) }
+                                        Text("\(Int(r.points)) pts · \(r.firstPlace) first")
+                                            .font(.caption2.monospacedDigit()).foregroundStyle(Theme.inkMuted)
+                                    }
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
-                        Text("\(Int(r.points)) pts · \(r.firstPlace) first").font(.caption2.monospacedDigit()).foregroundStyle(Theme.inkMuted)
                     }
                 }
             }

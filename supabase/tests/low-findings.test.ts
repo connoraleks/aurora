@@ -243,12 +243,19 @@ describe("take_rate_limit (F26, F36)", () => {
   it("allows 20 comic lookups a minute per reader", async () => {
     const take = (user: string) =>
       db.as(user, async (q) => (await q<{ ok: boolean }>("select public.take_rate_limit('comics') as ok"))[0].ok);
+    // The limit counts per clock minute. Started in a minute's last seconds, the 21st call
+    // landed in a fresh minute and was allowed, which failed this test now and then. So the
+    // calls only start with most of a minute still ahead of them.
+    const [{ left }] = await db.admin<{ left: number }>(
+      "select (60 - extract(second from now()))::float8 as left",
+    );
+    if (left < 10) await new Promise((resolve) => setTimeout(resolve, (left + 1) * 1000));
     for (let i = 0; i < 20; i++) expect(await take(member)).toBe(true);
     expect(await take(member)).toBe(false);
     expect(await take(other)).toBe(true);
     await expect(db.as(member, (q) => q("select public.take_rate_limit('nope')"))).rejects.toThrow();
     await expect(db.as(member, (q) => q("select * from app.rate_counters"))).rejects.toThrow();
-  });
+  }, 30_000);
 
   it("stops a reader at the daily cap", async () => {
     await db.admin(

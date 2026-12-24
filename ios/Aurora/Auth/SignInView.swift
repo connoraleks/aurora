@@ -31,7 +31,10 @@ struct SignInView: View {
     @State private var code = ""
     @State private var isWorking = false
     @State private var error: String?
-    @FocusState private var focused: Bool
+    /// The field being typed in. Each field takes the cursor as it appears: with one yes or no
+    /// for all three, the keyboard closed with the old field at every step.
+    @FocusState private var focused: Field?
+    private enum Field { case email, password, code }
 
     var body: some View {
         ScrollView {
@@ -79,7 +82,6 @@ struct SignInView: View {
         // Dragging the page down pulls the keyboard with it; tapping off the field puts it
         // away too (KeyboardDismissal, app-wide), so it can't sit on top of Continue.
         .scrollDismissesKeyboard(.interactively)
-        .onAppear { focused = true }
         .task { await auth.loadProviders() }
         .pendingInvitePreview(api: api, preview: $invite)
         .watchesClipboardForLink($clipboardHasLink)
@@ -121,7 +123,6 @@ struct SignInView: View {
             password = ""
             code = ""
             error = nil
-            focused = true
         }
         .font(.body.weight(.semibold))
         .foregroundStyle(Theme.ink)
@@ -137,7 +138,8 @@ struct SignInView: View {
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .focused($focused)
+                .focused($focused, equals: .email)
+                .onAppear { focused = .email }
                 .submitLabel(.continue)
                 .onSubmit(continueWithEmail)
                 .glassField()
@@ -199,7 +201,8 @@ struct SignInView: View {
                 .accessibilityHidden(true)
             SecureField("Password", text: $password)
                 .textContentType(.password)
-                .focused($focused)
+                .focused($focused, equals: .password)
+                .onAppear { focused = .password }
                 .submitLabel(.go)
                 .onSubmit { signIn(address) }
                 .glassField()
@@ -221,7 +224,8 @@ struct SignInView: View {
                 .textContentType(.oneTimeCode)
                 .keyboardType(.numberPad)
                 .font(.system(.title2, design: .monospaced))
-                .focused($focused)
+                .focused($focused, equals: .code)
+                .onAppear { focused = .code }
                 .glassField()
                 .onChange(of: code) { _, value in
                     let digits = String(value.filter(\.isNumber).prefix(6))
@@ -264,7 +268,6 @@ struct SignInView: View {
                 try await auth.sendCode(to: address)
                 step = .code(email: address)
             }
-            focused = true
         }
     }
 
@@ -285,7 +288,7 @@ struct SignInView: View {
             try await auth.sendCode(to: address)
             code = ""
             step = .code(email: address)
-            focused = true
+            focused = .code
         }
     }
 
