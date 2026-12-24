@@ -15,7 +15,8 @@ enum CoverPreviews {
         }
         try WidgetPreviews.png(CoverSheet(), scale: 3).write(to: out.appendingPathComponent("cover-duo.png"))
         try WidgetPreviews.png(CoverStatesSheet(), scale: 3).write(to: out.appendingPathComponent("cover-books.png"))
-        try WidgetPreviews.png(CoverThemeSheet(), scale: 3).write(to: out.appendingPathComponent("cover-my-theme.png"))
+        // At 2x: its seven themes are wider than the renderer can draw (8192 px) at 3x.
+        try WidgetPreviews.png(CoverThemeSheet(), scale: 2).write(to: out.appendingPathComponent("cover-my-theme.png"))
     }
 }
 
