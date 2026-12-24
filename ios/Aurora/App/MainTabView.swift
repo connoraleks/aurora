@@ -188,8 +188,8 @@ struct MainTabView: View {
         }
         .onChange(of: links.pending, initial: true) { _, route in
             switch route {
-            case .stats:
-                // HomeView pushes the stats page and clears the link.
+            case .stats, .goals:
+                // HomeView pushes the page and clears the link.
                 selection = .home
             case .home:
                 showFirstScreen(.home)

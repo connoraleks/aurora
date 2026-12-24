@@ -440,6 +440,14 @@ export function upcomingGoalYear(today: string): number | null {
   return today.slice(5, 7) === "12" ? Number(today.slice(0, 4)) + 1 : null;
 }
 
+/**
+ * Which year's goal to show first where both can be set: this year's, or next year's when it
+ * can be set and this year has none.
+ */
+export function goalYearFirst(year: number, goal: GoalChoice | null, upcoming: UpcomingGoal | null): number {
+  return !goal && upcoming ? upcoming.year : year;
+}
+
 /** "24 books", "5,000 pages", "1 hour". */
 export function goalTargetText(goal: GoalChoice): string {
   return `${formatCount(goal.target)} ${goalUnitName(goal.unit, goal.target)}`;

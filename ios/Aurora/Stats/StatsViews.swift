@@ -99,6 +99,39 @@ struct WeekBars: View {
     }
 }
 
+/// A ring that fills toward a goal, with a few characters in the middle: every goal in the app
+/// (the year's, today's, a club's, a profile's) is drawn with this one.
+struct GoalRing: View {
+    let fraction: Double
+    let text: String
+    var size: CGFloat = 56
+    var lineWidth: CGFloat = 6
+    var font: Font = .caption
+    var style: AnyShapeStyle = AnyShapeStyle(Theme.aurora)
+
+    var body: some View {
+        ZStack {
+            // Drawn inside the frame: a plain stroke sticks out half its width, which put
+            // the ring 3 points left of the text above and below it.
+            Circle().strokeBorder(Theme.surfaceSunken, lineWidth: lineWidth)
+            Circle()
+                .inset(by: lineWidth / 2)
+                .trim(from: 0, to: max(0, min(1, fraction)))
+                .stroke(style, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .fills(fraction)
+            // The ring has a fixed size, so the label stops growing at xxLarge and shrinks to
+            // fit rather than truncating to "8…".
+            Text(text).font(font.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .padding(.horizontal, 8)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
 /// "14 of 24 books" with a ring and the pace line.
 struct GoalSummary: View {
     let goal: ReadingStats.GoalPace
@@ -109,25 +142,7 @@ struct GoalSummary: View {
         // At accessibility sizes the words go under the ring, not squeezed into a column
         // beside it.
         AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))) {
-            ZStack {
-                // Drawn inside the frame: a plain stroke sticks out half its width, which put
-                // the ring 3 points left of the text above and below it.
-                Circle().strokeBorder(Theme.surfaceSunken, lineWidth: 6)
-                Circle()
-                    .inset(by: 3)
-                    .trim(from: 0, to: Double(goal.percent) / 100)
-                    .stroke(Theme.aurora, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .fills(goal.percent)
-                // The ring is a fixed 56 pt, so the label stops growing at xxLarge and
-                // shrinks to fit rather than truncating to "8…".
-                Text("\(goal.percent)%").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .padding(.horizontal, 8)
-            }
-            .frame(width: 56, height: 56)
+            GoalRing(fraction: Double(goal.percent) / 100, text: "\(goal.percent)%")
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(goal.countText) in \(String(year))")
                     .font(Theme.display(17))

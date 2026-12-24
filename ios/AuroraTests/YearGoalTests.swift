@@ -45,6 +45,51 @@ final class YearGoalTests: XCTestCase {
         XCTAssertNil(unset.choice)
     }
 
+    /// The same cases as "which year's goal comes first" in src/domain/stats.test.ts.
+    func testSettingsShowsOneGoalForBothYears() {
+        let books = YearGoalChoice(unit: .books, target: 30)
+        let pages = YearGoalChoice(unit: .pages, target: 5000)
+        func december(_ now: YearGoalChoice?, _ next: YearGoalChoice?) -> [GoalYear] {
+            [GoalYear(year: 2026, goal: now), GoalYear(year: 2027, goal: next, startsLater: true)]
+        }
+        XCTAssertEqual(december(books, pages).firstShown?.year, 2026)
+        XCTAssertEqual(december(books, nil).firstShown?.year, 2026)
+        XCTAssertEqual(december(nil, pages).firstShown?.year, 2027)
+        XCTAssertEqual(december(nil, nil).firstShown?.year, 2027)
+    }
+
+    func testAGoalDraftKnowsWhatChanged() {
+        var draft = GoalDraft(YearGoalChoice(unit: .books, target: 30))
+        XCTAssertFalse(draft.isChanged)
+        draft.count(in: .pages)
+        XCTAssertEqual(draft.target, GoalUnit.pages.suggest)
+        XCTAssertTrue(draft.isChanged)
+        draft.count(in: .books)
+        XCTAssertEqual(draft.target, 30)
+        XCTAssertFalse(draft.isChanged)
+        // A number you changed is still there after a look at another unit.
+        draft.target = 42
+        draft.count(in: .hours)
+        draft.count(in: .books)
+        XCTAssertEqual(draft.target, 42)
+        XCTAssertTrue(draft.isChanged)
+        draft.target = 5000
+        XCTAssertEqual(draft.choice, YearGoalChoice(unit: .books, target: GoalUnit.books.max))
+        XCTAssertFalse(GoalDraft(nil).isChanged)
+        XCTAssertEqual(GoalDraft(nil).choice, YearGoalChoice(unit: .books, target: GoalUnit.books.suggest))
+    }
+
+    func testSavingWritesOnlyTheYearsThatChanged() {
+        var now = GoalDraft(YearGoalChoice(unit: .books, target: 30))
+        var next = GoalDraft(nil)
+        XCTAssertEqual(GoalDraft.yearsToSave([2026: now, 2027: next], shown: 2027), [2027])
+        // This year's goal changed, then a look at next year: next year still has no goal.
+        now.target = 31
+        XCTAssertEqual(GoalDraft.yearsToSave([2026: now, 2027: next], shown: 2027), [2026])
+        next.target = 40
+        XCTAssertEqual(GoalDraft.yearsToSave([2026: now, 2027: next], shown: 2026), [2026, 2027])
+    }
+
     func testAGoalWithoutAUnitCountsBooks() throws {
         // What servers from before goals had units send.
         let behind = try pace(#"{"target":24,"finished":9,"percent":37,"delta":-2,"status":"behind","perMonthNeeded":2.5,"daysLeft":183}"#)

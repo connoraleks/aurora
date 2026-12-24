@@ -120,8 +120,6 @@ struct SearchView: View {
             .navigationDestination(for: SearchPlace.self) { place in
                 switch place {
                 case .whatsNew: WhatsNewListView()
-                // Your yearly and daily goals are set on the Stats page.
-                case .stats, .readingGoal: StatsView(api: api)
                 case .audible: AudibleAutoLogView()
                 // The rest open a sheet or another tab (see `go`).
                 default: EmptyView()
@@ -541,7 +539,9 @@ struct SearchView: View {
     private func go(to place: SearchPlace) {
         remember()
         switch place {
-        case .whatsNew, .stats, .readingGoal, .audible: path.append(place)
+        case .whatsNew, .audible: path.append(place)
+        case .stats: path.append(ReadingRoute.stats)
+        case .readingGoal: path.append(ReadingRoute.goals)
         // Here and not under Social, so its way back leads to what you searched for.
         case .clubGoal: path.append(ClubRoute.goals)
         case .notifications: path.append(NotificationsRoute())

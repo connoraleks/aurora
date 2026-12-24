@@ -434,7 +434,8 @@ enum ShowcaseFixtures {
         switch name {
         case "my_blocks": return [Any]()
         case "reader_goal":
-            // The year's goal with its progress, in the unit `-showcaseGoal` picks.
+            // The year's goal with its progress, in the unit `-showcaseGoal` picks. Next year's isn't set.
+            if let year = params["p_year"] as? Int, year > Calendar.current.component(.year, from: Date()) { return [Any]() }
             let g = yearGoal
             return [["unit": g["unit"] ?? "books", "target": g["target"] ?? 0, "done": g["finished"] ?? 0]]
         case "profile_bookcase":
@@ -963,6 +964,7 @@ enum ShowcaseFixtures {
     static func route(for screen: String) -> DeepLinks.Route? {
         switch screen {
         case "stats": return .stats
+        case "goals": return .goals
         case "reader": return .book(lantern)
         // The book page: a club read in progress, a finished book, and one not in the library.
         case "book": return .notification("books/\(s(lantern))")

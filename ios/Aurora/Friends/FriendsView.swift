@@ -579,8 +579,13 @@ extension ActivityRow where Below == EmptyView {
     }
 }
 
+/// Your own reading pages, which any stack can push. Always open them with a link to one of
+/// these: a screen pushed directly (`NavigationLink { … }`) leaves the stack's path behind, and
+/// links on it, like a club's goal on Goals, then do nothing.
+enum ReadingRoute: String, Hashable, Codable { case stats, goals }
+
 extension View {
-    /// Lets any navigation stack push profiles and club screens.
+    /// Lets any navigation stack push profiles, club screens and your reading pages.
     func socialDestinations(api: AuroraAPI) -> some View {
         navigationDestination(for: PersonRoute.self) { route in
             PersonView(api: api, username: route.username, opensAt: route.section)
@@ -599,6 +604,12 @@ extension View {
         }
         .navigationDestination(for: LeagueRoute.self) { route in
             LeagueView(api: api, startsOnLastWeek: route.lastWeek)
+        }
+        .navigationDestination(for: ReadingRoute.self) { route in
+            switch route {
+            case .stats: StatsView(api: api)
+            case .goals: GoalsView(api: api)
+            }
         }
         .navigationDestination(for: ClubRoute.self) { route in
             switch route {

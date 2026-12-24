@@ -21,6 +21,13 @@ export interface ClubGoalRow {
   leaders: { user_id: string; amount: number }[];
 }
 
+/** One of your clubs and its goal, for a list of them. */
+export interface ClubWithGoal {
+  id: string;
+  name: string;
+  goal: ClubGoalRow | null;
+}
+
 /** The universal link an App Store event or a share points at: it opens your club's goal. */
 export const CLUB_GOAL_PATH = "/goal";
 export const clubGoalPath = (clubId: string) => `/clubs/${clubId}/goal`;

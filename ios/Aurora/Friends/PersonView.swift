@@ -460,23 +460,16 @@ struct PersonView: View {
     }
 
     /// Goal ring plus this year, streak, this week and all time. Friends see it when they can
-    /// see the library; your own adds a link to the full stats page.
+    /// see the library; your own adds links to your goals and the full stats page.
     private func readingPanel(_ page: PersonPage) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeaderRow {
                 Text("Reading").pageHeading(22).foregroundStyle(Theme.ink)
             } trailing: {
                 if page.isMe {
-                    NavigationLink {
-                        StatsView(api: api)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("See all stats")
-                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.pageAccent)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    HStack(spacing: 16) {
+                        NavigationLink(value: ReadingRoute.goals) { MoreLabel("Goals", color: .pageAccent) }
+                        NavigationLink(value: ReadingRoute.stats) { MoreLabel("All stats", color: .pageAccent) }
                     }
                 }
             }
@@ -485,20 +478,9 @@ struct PersonView: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                     : AnyLayout(HStackLayout(spacing: 14))
                 goalRow {
-                    ZStack {
-                        Circle().strokeBorder(Theme.surfaceSunken, lineWidth: 6)
-                        Circle()
-                            .inset(by: 3)
-                            .trim(from: 0, to: goal.fraction)
-                            .stroke(space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                        // A count of books fits the ring; pages and hours show how far along they are.
-                        Text(goal.ringText).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .padding(.horizontal, 8)
-                    }
-                    .frame(width: 52, height: 52)
+                    // A count of books fits the ring; pages and hours show how far along they are.
+                    GoalRing(fraction: goal.fraction, text: goal.ringText, size: 52, font: .subheadline,
+                             style: space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora))
                     Text("\(goal.countText) toward \(page.isMe ? "your" : "their") \(String(goal.year)) goal")
                         .font(.subheadline)
                         .foregroundStyle(Theme.ink)

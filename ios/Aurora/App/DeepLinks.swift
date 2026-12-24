@@ -10,6 +10,8 @@ final class DeepLinks {
     enum Route: Equatable {
         case home
         case stats
+        /// Your goals (aurora://goals, the Reading goal widget): a page on Home, like stats.
+        case goals
         /// An Aurora book id: Home opens it (the reader if the file is on this device).
         case book(UUID)
         /// Switch to Library (Home's getting-started steps, and the Year bookshelf widget's
@@ -72,6 +74,7 @@ final class DeepLinks {
         switch url.host {
         case "home": return .home
         case "stats": return .stats
+        case "goals": return .goals
         case "library": return .shelf
         case "book":
             guard let id = url.pathComponents.dropFirst().first.flatMap(UUID.init(uuidString:)) else { return nil }
