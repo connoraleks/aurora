@@ -329,7 +329,7 @@ export function PageEditor({
         <span>
           <span className="block text-sm font-medium text-ink">Use these colors across the app</span>
           <span className="block text-sm text-ink-muted">
-            Your Home, Library, Social and You take your backdrop, cards, accent and font too. Only you see them there; friends see them on your page. Books you read keep their own Paper or Night.
+            Your Home, Library, Social and You take your backdrop, cards, accent and font too. Only you see them there; friends see them on your page. In the iPhone app the reader&apos;s buttons and menus match too, and the page you read keeps its own Paper or Night.
           </span>
         </span>
         <input type="checkbox" role="switch" checked={appWide} onChange={(e) => setAppWide(e.target.checked)} className="mt-1 size-5 shrink-0 accent-accent" />
