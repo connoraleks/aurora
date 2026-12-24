@@ -5,7 +5,7 @@ import { displayText } from "@/domain/moderation";
 import { CoverBackdrop, GlowLayers } from "@/components/cover-backdrop";
 import { backdropBooks, statusAge, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
-import { OWN_PLAIN, cardFill, customBackdropCss, isWashed, pageStops, resolveAccent, washCss, washPlain, washStops } from "@/domain/app-theme";
+import { ACCENT_INK, CARD_BASE, SUNKEN_COLOR, cardFill, cardTint, customBackdropCss, isWashed, mix, pageColors, pagePlain, resolveAccent, textMode, textTones, trueColor, washStops } from "@/domain/app-theme";
 import { BookMenu } from "@/components/book-menu";
 
 /**
@@ -14,7 +14,7 @@ import { BookMenu } from "@/components/book-menu";
  */
 export function themeClasses(theme: PageTheme, scope: "page" | "app" = "page"): string {
   const accent = resolveAccent(theme) ? "custom" : "cream";
-  return `${scope}-themed page-backdrop-${theme.backdrop} page-accent-${accent} page-font-${theme.font}${isWashed(theme) ? " washed" : ""}${washStops(theme) ? " color-filled" : ""}${theme.cards !== "match" ? " carded" : ""}`;
+  return `${scope}-themed page-backdrop-${theme.backdrop} page-accent-${accent} page-font-${theme.font}${isWashed(theme) ? " washed" : ""}${washStops(theme) ? " color-filled" : ""}${theme.cards !== "match" || trueColor(theme) ? " carded" : ""}${trueColor(theme) ? " true-color" : ""}`;
 }
 
 /** The theme's colors as CSS variables: the readable accent, the page's color and the cards' for each mode, a custom backdrop. */
@@ -26,18 +26,54 @@ export function themeStyle(theme: PageTheme): CSSProperties {
     style["--pa-paper"] = accent.paper;
   }
   if (theme.backdrop === "custom" && theme.backdropColor) style["--page-backdrop"] = customBackdropCss(theme.backdropColor);
-  const stops = pageStops(theme);
   for (const mode of ["night", "paper"] as const) {
     if (isWashed(theme)) {
-      const plain = stops ? washPlain(stops, mode) : OWN_PLAIN[mode];
+      const plain = pagePlain(theme, mode);
       style[`--wash-bg-${mode}`] = plain.bg;
       style[`--wash-raised-${mode}`] = plain.raised;
     }
-    if (stops) style[`--wash-${mode}`] = washCss(stops, mode);
+    const page = pageColors(theme, mode);
+    if (page) style[`--wash-${mode}`] = `linear-gradient(140deg, ${page.join(", ")})`;
     const card = cardFill(theme, mode);
     if (card) style[`--card-${mode}`] = card;
   }
+  const own = trueColor(theme);
+  if (own) Object.assign(style, trueColorStyle(theme, own));
   return style as CSSProperties;
+}
+
+/** The page's text over a color you picked, the same in Night and Paper (`.true-color` in globals.css), and its see-through cards. */
+function trueColorStyle(theme: PageTheme, own: string): Record<string, string> {
+  const mode = textMode(own);
+  const tones = textTones(theme, "page")!;
+  const accent = resolveAccent(theme)?.page ?? tones.ink;
+  const share = (color: string, alpha: number) => `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`;
+  // softOn() in app-theme.ts, as a see-through color.
+  const soft = (color: string) => share(mode === "night" ? mix("#000000", color, 0.3) : color, tones.soft);
+  const style: Record<string, string> = {
+    "--on-scheme": mode === "night" ? "dark" : "light",
+    "--on-ink": tones.ink,
+    "--on-ink-muted": share(tones.ink, tones.muted),
+    "--on-ink-faint": share(tones.ink, tones.faint),
+    "--on-field-edge": share(tones.ink, tones.edge),
+    "--on-surface-sunken": share(SUNKEN_COLOR[mode], tones.sunken),
+    "--on-success": tones.success,
+    "--on-success-soft": soft(tones.success),
+    "--on-warning": tones.warning,
+    "--on-warning-soft": soft(tones.warning),
+    "--on-danger": tones.danger,
+    "--on-danger-soft": soft(tones.danger),
+    "--on-accent": accent,
+    "--on-accent-hover": mode === "night" ? mix(accent, "#ffffff", 0.18) : mix(accent, "#000000", 0.15),
+    "--on-accent-ink": ACCENT_INK[mode],
+    "--on-accent-soft": soft(accent),
+    "--on-focus": tones.focus,
+    "--on-ring-streak": tones.ring,
+  };
+  // A pane of Night's or Paper's own card color, so the cover glow still shows through.
+  if (theme.cards === "match")
+    for (const m of ["night", "paper"] as const) style[`--card-${m}`] = share(CARD_BASE[m], 1 - cardTint(own, m));
+  return style;
 }
 
 /**

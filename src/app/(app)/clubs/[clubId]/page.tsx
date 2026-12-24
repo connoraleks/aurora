@@ -282,7 +282,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                       <span className="truncate text-xs text-ink-muted">{row.status}</span>
                     </span>
                     {row.badge && (
-                      <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-bg">
+                      <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
                         {row.badge}
                       </span>
                     )}

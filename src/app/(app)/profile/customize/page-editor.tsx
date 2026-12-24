@@ -19,6 +19,7 @@ import {
   normalizeHex,
   presetFor,
   resolveAccent,
+  textMode,
   washStops,
 } from "@/domain/app-theme";
 import {
@@ -157,7 +158,11 @@ export function PageEditor({
   const preset = presetFor(shownTheme);
   const resolved = resolveAccent(shownTheme);
   const nudged = resolved?.picked
-    ? [resolved.night !== resolved.picked && "lighter on Night", resolved.paper !== resolved.picked && "darker on Paper"].filter(Boolean)
+    ? [
+        resolved.night !== resolved.picked && `lighter on Night${resolved.page ? " cards" : ""}`,
+        resolved.paper !== resolved.picked && `darker on Paper${resolved.page ? " cards" : ""}`,
+        resolved.page && resolved.page !== resolved.picked && `${textMode(backdropColor) === "night" ? "lighter" : "darker"} on the page`,
+      ].filter((s) => !!s)
     : [];
 
   function changeLook(changes: Partial<AppLook>) {
@@ -273,7 +278,7 @@ export function PageEditor({
           }}
         />
         <p className="text-sm text-ink-muted">
-          {theme.backdrop === "custom" ? "Your own color fills the page." : `Now: ${BACKDROP_LABELS[theme.backdrop]}, from the ready-made themes. Pick a color to use your own.`}
+          {theme.backdrop === "custom" ? "Your own color fills the page, exactly as you picked it. Night or Paper changes the cards." : `Now: ${BACKDROP_LABELS[theme.backdrop]}, from the ready-made themes. Pick a color to use your own.`}
         </p>
       </fieldset>
       {page.cardsReady && (
@@ -291,7 +296,7 @@ export function PageEditor({
           {theme.cards === "custom" && <ColorField label="Card color" value={cardColor} onChange={setCardColor} />}
         </fieldset>
       )}
-      <div className={themeClasses(shownTheme)} style={themeStyle(shownTheme)}>
+      <div className={cn(themeClasses(shownTheme), "on-card")} style={themeStyle(shownTheme)}>
         <GlowPicker value={look} washes={washStops(shownTheme) !== null} onChange={changeLook} />
       </div>
       <fieldset className="flex flex-col gap-2">
@@ -308,7 +313,7 @@ export function PageEditor({
           {theme.accent !== "custom"
             ? `Now: ${ACCENT_LABELS[theme.accent]}, from the ready-made themes. Pick a color to use your own.`
             : nudged.length > 0
-              ? `We made your color a little ${nudged.join(" and ")} so buttons and links stay easy to read. The hue stays yours.`
+              ? `We made your color a little ${nudged.join(", ").replace(/, ([^,]*)$/, " and $1")} so buttons and links stay easy to read. The hue stays yours.`
               : "The color of buttons, links and little touches."}
         </p>
       </fieldset>

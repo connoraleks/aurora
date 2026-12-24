@@ -496,7 +496,7 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
           type="button"
           disabled={!count || pending}
           onClick={() => run(removeBooksAction, {}, `Removed ${n}`)}
-          className="h-10 rounded-full bg-danger px-4 text-sm font-medium text-white disabled:opacity-50"
+          className="h-10 rounded-full bg-danger px-4 text-sm font-medium text-bg disabled:opacity-50"
         >
           Remove {n}?
         </button>

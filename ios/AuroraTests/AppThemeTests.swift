@@ -15,6 +15,8 @@ final class AppThemeTests: XCTestCase {
         var cardColor: String? = nil
         let night: String?
         let paper: String?
+        /// Straight on the page, over a color you picked.
+        var page: String? = nil
 
         var theme: PageTheme {
             PageTheme(rawBackdrop: backdrop, rawAccent: accent, rawFont: "serif", accentColor: accentColor, backdropColor: backdropColor, rawCards: cards, cardColor: cardColor)
@@ -30,17 +32,17 @@ final class AppThemeTests: XCTestCase {
         Case(backdrop: "night", accent: "lilac", accentColor: nil, backdropColor: nil, night: "#c0aee7", paper: "#513f80"),
         Case(backdrop: "meadow", accent: "sage", accentColor: nil, backdropColor: nil, night: "#b1d4ba", paper: "#2e5139"),
         Case(backdrop: "sunset", accent: "rose", accentColor: nil, backdropColor: nil, night: "#f4bdb7", paper: "#80302a"),
-        Case(backdrop: "custom", accent: "custom", accentColor: "#5b8def", backdropColor: "#2f6f73", night: "#b8cef8", paper: "#1043a6"),
+        Case(backdrop: "custom", accent: "custom", accentColor: "#5b8def", backdropColor: "#2f6f73", night: "#80a7f3", paper: "#124cbd", page: "#d8e4fb"),
         Case(backdrop: "glow", accent: "custom", accentColor: "#ffeb3b", backdropColor: nil, night: "#ffeb3b", paper: "#827500"),
         Case(backdrop: "glow", accent: "custom", accentColor: "#1a1a1a", backdropColor: nil, night: "#838383", paper: "#1a1a1a"),
         Case(backdrop: "sunset", accent: "custom", accentColor: "#ff0000", backdropColor: nil, night: "#ffb8b8", paper: "#990000"),
         Case(backdrop: "night", accent: "custom", accentColor: "#808080", backdropColor: nil, night: "#b6b6b6", paper: "#4a4a4a"),
         Case(backdrop: "library", accent: "cream", accentColor: nil, backdropColor: nil, night: "#f2c27f", paper: "#79381c"),
-        Case(backdrop: "custom", accent: "sky", accentColor: nil, backdropColor: "#f5e6c8", night: "#afd0ec", paper: "#275176"),
+        Case(backdrop: "custom", accent: "sky", accentColor: nil, backdropColor: "#f5e6c8", night: "#abceeb", paper: "#2c5c85", page: "#29577d"),
         // Cards with a look of their own.
-        Case(backdrop: "custom", accent: "custom", accentColor: "#e8b86b", backdropColor: "#4f787c", cards: "accent", cardColor: nil, night: "#ecc585", paper: "#63430f"),
-        Case(backdrop: "custom", accent: "custom", accentColor: "#e8b86b", backdropColor: "#4f787c", cards: "custom", cardColor: "#6b4a7a", night: "#ecc585", paper: "#63430f"),
-        Case(backdrop: "custom", accent: "custom", accentColor: "#e8b86b", backdropColor: "#4f787c", cards: "plain", cardColor: nil, night: "#ecc585", paper: "#63430f"),
+        Case(backdrop: "custom", accent: "custom", accentColor: "#e8b86b", backdropColor: "#4f787c", cards: "accent", cardColor: nil, night: "#e8b86b", paper: "#684610", page: "#fcf5eb"),
+        Case(backdrop: "custom", accent: "custom", accentColor: "#e8b86b", backdropColor: "#4f787c", cards: "custom", cardColor: "#6b4a7a", night: "#e8b86b", paper: "#52370d", page: "#fcf5eb"),
+        Case(backdrop: "custom", accent: "custom", accentColor: "#e8b86b", backdropColor: "#4f787c", cards: "plain", cardColor: nil, night: "#e8b86b", paper: "#825814", page: "#fcf5eb"),
         Case(backdrop: "glow", accent: "cream", accentColor: nil, backdropColor: nil, cards: "plain", cardColor: nil, night: nil, paper: nil),
         Case(backdrop: "glow", accent: "cream", accentColor: nil, backdropColor: nil, cards: "custom", cardColor: "#6b4a7a", night: "#f2c27f", paper: "#75361b"),
         Case(backdrop: "rain", accent: "sky", accentColor: nil, backdropColor: nil, cards: "accent", cardColor: nil, night: "#afd0ec", paper: "#244c6e"),
@@ -48,11 +50,67 @@ final class AppThemeTests: XCTestCase {
     ]
     // app-theme cases: end
 
+    /// Text over a color you picked, on Night's cards, Paper's and the page itself: the card's fill
+    /// (or which mode's text the page takes), then the tones in the order of `describe` below.
+    struct ToneCase {
+        let color: String
+        let cards: String
+        let night: String
+        let paper: String
+        let page: String
+    }
+
+    // text tones: start
+    static let toneCases: [ToneCase] = [
+        ToneCase(color: "#005871", cards: "match",
+                 night: "#063643 #f4efe4 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d",
+                 paper: "#e0e9e9 #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c",
+                 page: "night #ffffff 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d"),
+        ToneCase(color: "#f5e6c8", cards: "match",
+                 night: "#5a5449 #ffffff 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d",
+                 paper: "#fefaf3 #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c",
+                 page: "paper #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c"),
+        ToneCase(color: "#7a7a7a", cards: "match",
+                 night: "#494948 #f4efe4 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d",
+                 paper: "#efedea #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c",
+                 page: "paper #000000 100 100 70 6 4 #000000 #000000 #000000 #2e2449 #3f2605"),
+        ToneCase(color: "#ff0000", cards: "match",
+                 night: "#930505 #f4efe4 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d",
+                 paper: "#ffdfdb #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c",
+                 page: "paper #000000 88 88 70 6 8 #000000 #000000 #000000 #332750 #442906"),
+        ToneCase(color: "#10131f", cards: "match",
+                 night: "#0f1016 #f4efe4 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d",
+                 paper: "#e2e1df #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c",
+                 page: "night #f4efe4 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d"),
+        ToneCase(color: "#4f787c", cards: "accent",
+                 night: "#4f4028 #f4efe4 84 76 56 18 50 #99dab3 #f3c484 #f8c1b9 #d5c8ed #f28b7d",
+                 paper: "#f0dab6 #211d18 84 78 70 6 14 #205336 #663f09 #901c13 #513f80 #8a540c",
+                 page: "night #ffffff 94 94 64 18 50 #eff9f3 #fdf5ea #fef6f5 #d5c8ed #f8bdb5"),
+    ]
+    // text tones: end
+
+    func testTextOverAPickedColorMatchesTheWebsite() {
+        func percent(_ share: Double) -> String { String(Int((share * 100).rounded())) }
+        for c in Self.toneCases {
+            let theme = PageTheme(rawBackdrop: "custom", rawAccent: "custom", rawFont: "serif", accentColor: "#e8b86b", backdropColor: c.color, rawCards: c.cards, cardColor: nil)
+            func describe(_ place: AppTheme.Place) throws -> String {
+                let t = try XCTUnwrap(AppTheme.textTones(theme, place))
+                let ground = try XCTUnwrap(AppTheme.ground(theme, place))
+                let first = place == .page ? (ground.mode == .night ? "night" : "paper") : ground.surface
+                return ([first, t.ink] + [t.muted, t.faint, t.edge, t.sunken, t.soft].map(percent) + [t.success, t.warning, t.danger, t.focus, t.ring]).joined(separator: " ")
+            }
+            XCTAssertEqual(try describe(.night), c.night, "\(c.color) Night cards")
+            XCTAssertEqual(try describe(.paper), c.paper, "\(c.color) Paper cards")
+            XCTAssertEqual(try describe(.page), c.page, "\(c.color) page")
+        }
+    }
+
     func testPicksTheSameColorsAsTheWebsite() {
         for c in Self.cases {
             let r = AppTheme.resolveAccent(c.theme)
             XCTAssertEqual(r?.night, c.night, "\(c.backdrop)/\(c.accent)/\(c.accentColor ?? "-")/\(c.cards) Night")
             XCTAssertEqual(r?.paper, c.paper, "\(c.backdrop)/\(c.accent)/\(c.accentColor ?? "-")/\(c.cards) Paper")
+            XCTAssertEqual(r?.page, c.page, "\(c.backdrop)/\(c.accent)/\(c.accentColor ?? "-")/\(c.cards) page")
         }
     }
 
