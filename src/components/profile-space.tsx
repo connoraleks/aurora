@@ -110,7 +110,7 @@ export function TopBooks({ books, children }: { books: SpaceBook[]; children: (b
           {children(b)}
           <span
             aria-hidden
-            className="bg-page-accent absolute -left-1.5 -top-1.5 flex size-6 items-center justify-center rounded-full text-xs font-bold text-[color:var(--stamp-ink)] shadow-md"
+            className="bg-page-accent absolute -left-1.5 -top-1.5 flex size-6 items-center justify-center rounded-full text-xs font-bold text-accent-ink shadow-md"
           >
             {i + 1}
           </span>

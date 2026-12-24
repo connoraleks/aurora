@@ -53,6 +53,7 @@ struct PublicPageBooks: View {
     let page: PublicPage
     let firstName: String
     let theme: PageTheme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -74,7 +75,7 @@ struct PublicPageBooks: View {
             if !page.finished.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
                     PageSectionTitle(text: page.finishedHeading, theme: theme)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 4), spacing: 14) {
+                    CoverGridLayout.eight {
                         ForEach(page.finished) { finishedBook($0) }
                     }
                 }
@@ -83,13 +84,15 @@ struct PublicPageBooks: View {
     }
 
     private func readingRow(_ item: PublicPage.ReadingBook) -> some View {
-        BookPageLink(bookId: item.book.id) {
-            HStack(spacing: 14) {
-                cover(item.book, width: 56)
+        let large = typeSize.isAccessibilitySize
+        return BookPageLink(bookId: item.book.id) {
+            AnyLayout(large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))) {
+                // The text beside it says the same.
+                cover(item.book, width: 56).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(item.book.title).pageHeading(18).foregroundStyle(Theme.ink).lineLimit(2)
+                    Text(item.book.title).pageHeading(18).foregroundStyle(Theme.ink).lineLimit(large ? nil : 2)
                     if let author = item.book.authors.first {
-                        Text(author).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                        Text(author).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(large ? nil : 1)
                     }
                     HStack(spacing: 10) {
                         AuroraProgressBar(fraction: Double(item.percent) / 100)

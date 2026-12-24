@@ -69,22 +69,26 @@ struct SharePictureSheet: View {
                     }
                     .pickerStyle(.segmented)
                     if let options { options }
+                    // The last picture's buttons stay in place, off, while the next one is drawn, so
+                    // changing a switch doesn't move the page.
                     if let file {
                         if isCutOut {
                             Button(action: copy) {
                                 Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.pillWide)
+                            .disabled(isDrawing)
                         }
                         ShareLink(item: file, message: link.map { Text($0.absoluteString) }) {
                             Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(PillButtonStyle(kind: isCutOut ? .secondary : .primary, fullWidth: true))
+                        .disabled(isDrawing)
                         Button { Task { await saveToPhotos() } } label: {
                             Label(saving.label, systemImage: saving.symbol).frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.pillSecondaryWide)
-                        .disabled(saving == .saving || saving == .saved)
+                        .disabled(isDrawing || saving == .saving || saving == .saved)
                         if case .failed(let reason) = saving {
                             Text(reason)
                                 .font(.footnote)
@@ -133,19 +137,21 @@ struct SharePictureSheet: View {
                     .padding(20)
             }
         }
+        // The line goes on before the height limit: a tall picture is narrower than the sheet.
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.line))
         .aspectRatio(aspect, contentMode: .fit)
         .frame(maxHeight: 440)
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.line))
     }
 
     private func render() async {
         error = nil
-        file = nil
-        drawnData = nil
         saving = .idle
         copied = false
         if let reason = problem(shape) {
             image = nil
+            file = nil
+            drawnData = nil
+            isDrawing = false
             error = reason
             return
         }
@@ -169,6 +175,8 @@ struct SharePictureSheet: View {
             guard !Task.isCancelled else { return }
             isDrawing = false
             image = nil
+            file = nil
+            drawnData = nil
             self.error = (error as? SocialError)?.errorDescription ?? "The picture couldn't be drawn. Check your connection and try again."
         }
     }

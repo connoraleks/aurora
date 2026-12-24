@@ -184,7 +184,7 @@ struct SettingsView: View {
         } header: {
             Text("Profile")
         } footer: {
-            Text("Your name, username, photo and bio are visible to people signed in to Book Worms.")
+            Text("Your name, username, photo and bio are visible to people signed in to Book Worms. If you let anyone open your page, people without an account see your name, username and photo too.")
         }
     }
 

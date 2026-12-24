@@ -275,7 +275,7 @@ export function PrivacySettings({ initial, publicPage }: { initial: UserSettings
         checked={values.weekly_picks}
         onChange={(weekly_picks) => update({ weekly_picks })}
       />
-      <p className="text-sm text-ink-muted">Your name, username, photo and bio are visible to people signed in to Book Worms.</p>
+      <p className="text-sm text-ink-muted">Your name, username, photo and bio are visible to people signed in to Book Worms. If you let anyone open your page, people without an account see your name, username and photo too.</p>
       {indicator}
     </div>
   );
