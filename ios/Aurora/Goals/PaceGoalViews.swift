@@ -74,6 +74,9 @@ private struct PaceWeekBars: View {
                             .font(.footnote.weight(.semibold)).monospacedDigit()
                             .foregroundStyle(isNow ? Theme.ink : Theme.inkMuted)
                             .rollsNumber(amount)
+                            .padding(.horizontal, 4)
+                            // Clears the goal's line behind the number, so it never runs through it.
+                            .background { Rectangle().blendMode(.destinationOut) }
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(isNow ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Theme.lineStrong))
                             .frame(width: 36, height: max(3, CGFloat(amount) / top * Self.height))
@@ -82,12 +85,15 @@ private struct PaceWeekBars: View {
                     .frame(maxWidth: .infinity)
                 }
             }
+            // Room for the line when every bar is well below it.
+            .frame(minHeight: Self.height, alignment: .bottom)
             .background(alignment: .bottom) {
                 GoalLine()
                     .stroke(Theme.fieldEdge, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
                     .frame(height: 1)
                     .padding(.bottom, CGFloat(target) / top * Self.height)
             }
+            .compositingGroup()
             HStack(spacing: 0) {
                 ForEach(weeks) { week in
                     Text(week.label(today: today)).font(.caption).foregroundStyle(Theme.inkMuted).frame(maxWidth: .infinity)
