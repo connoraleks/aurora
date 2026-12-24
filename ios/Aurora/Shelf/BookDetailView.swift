@@ -120,7 +120,7 @@ struct BookDetailView: View {
                     if let book = pageBook, width > 0 {
                         VStack(alignment: .leading, spacing: 0) {
                             page(book, proxy: proxy)
-                            card(.moreLike, book)
+                            moreLike(book)
                         }
                             .padding(.horizontal, 20)
                             .padding(.top, 8)
@@ -226,22 +226,6 @@ struct BookDetailView: View {
 
     // MARK: Layout
 
-    private enum Card { case state, about, copy, people, comic, more, moreLike }
-
-    /// One card of the page. Every card goes through here, because each has to be boxed: with
-    /// all of them inside the page's own value, building it ran an iPhone out of stack (`boxed`).
-    private func card(_ card: Card, _ book: PageBook) -> AnyView {
-        switch card {
-        case .state: stateCard(book).boxed()
-        case .about: aboutCard(book).boxed()
-        case .copy: getCopyCard(book).boxed()
-        case .people: peopleCard(book).boxed()
-        case .comic: comicCard(book).boxed()
-        case .more: moreCard(book).boxed()
-        case .moreLike: moreLike(book).boxed()
-        }
-    }
-
     /// Half open like a laptop: the book and what it's about on the top half, and where you
     /// are with it (Continue, Log progress) and everything else below the crease, so no
     /// button lands on the fold. Each half scrolls on its own.
@@ -250,7 +234,7 @@ struct BookDetailView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     hero(book, proxy: proxy, wide: false)
-                    card(.about, book)
+                    aboutCard(book)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -259,12 +243,12 @@ struct BookDetailView: View {
         } second: {
             ScrollView {
                 VStack(spacing: 16) {
-                    card(.state, book)
-                    card(.copy, book)
-                    card(.people, book)
-                    card(.comic, book)
-                    card(.more, book)
-                    card(.moreLike, book)
+                    stateCard(book)
+                    getCopyCard(book)
+                    peopleCard(book)
+                    comicCard(book)
+                    moreCard(book)
+                    moreLike(book)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
@@ -290,13 +274,13 @@ struct BookDetailView: View {
         case .single:
             VStack(spacing: 16) {
                 hero(book, proxy: proxy, wide: false)
-                card(.state, book)
+                stateCard(book)
                 allCards(book)
             }
         case .twoCards:
             VStack(spacing: 16) {
                 hero(book, proxy: proxy, wide: true)
-                card(.state, book)
+                stateCard(book)
                 cardColumns(book)
             }
         case .sideBySide(let twoCards):
@@ -304,21 +288,21 @@ struct BookDetailView: View {
             PageColumns {
                 VStack(spacing: 16) {
                     hero(book, proxy: proxy, wide: false)
-                    card(.state, book)
+                    stateCard(book)
                     // With one column of cards beside the header (the unfolded Duo held
                     // sideways), "More" goes under the progress card: the two sides come out
                     // about the same height, so the left half isn't empty as you scroll.
-                    if !twoCards { card(.more, book) }
+                    if !twoCards { moreCard(book) }
                 }
             } trailing: {
                 if twoCards {
                     cardColumns(book)
                 } else {
                     VStack(spacing: 16) {
-                        card(.about, book)
-                        card(.copy, book)
-                        card(.people, book)
-                        card(.comic, book)
+                        aboutCard(book)
+                        getCopyCard(book)
+                        peopleCard(book)
+                        comicCard(book)
                     }
                 }
             }
@@ -328,11 +312,11 @@ struct BookDetailView: View {
     /// The cards in reading order, for one column.
     @ViewBuilder
     private func allCards(_ book: PageBook) -> some View {
-        card(.about, book)
-        card(.copy, book)
-        card(.people, book)
-        card(.comic, book)
-        card(.more, book)
+        aboutCard(book)
+        getCopyCard(book)
+        peopleCard(book)
+        comicCard(book)
+        moreCard(book)
     }
 
     /// The same cards dealt into two columns, keeping that order within each. "More" goes
@@ -341,14 +325,14 @@ struct BookDetailView: View {
         let copyCard = showsCopyCard(book)
         return HStack(alignment: .top, spacing: 16) {
             VStack(spacing: 16) {
-                card(.about, book)
-                if copyCard { card(.copy, book) } else { card(.more, book) }
+                aboutCard(book)
+                if copyCard { getCopyCard(book) } else { moreCard(book) }
             }
             .frame(maxWidth: .infinity)
             VStack(spacing: 16) {
-                card(.people, book)
-                card(.comic, book)
-                if copyCard { card(.more, book) }
+                peopleCard(book)
+                comicCard(book)
+                if copyCard { moreCard(book) }
             }
             .frame(maxWidth: .infinity)
         }
@@ -487,15 +471,15 @@ struct BookDetailView: View {
     private func statePanel(_ entry: ShelfEntry) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             switch entry.status {
-            case "reading": readingState(entry).boxed()
-            case "want_to_read": wantState(entry).boxed()
-            default: doneState(entry).boxed()
+            case "reading": readingState(entry)
+            case "want_to_read": wantState(entry)
+            default: doneState(entry)
             }
             if showsReview(entry) {
                 RowDivider()
-                reviewPanel(entry).boxed()
+                reviewPanel(entry)
             }
-            actions(entry).boxed()
+            actions(entry)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
@@ -957,9 +941,9 @@ struct BookDetailView: View {
 
     private func moreCard(_ entry: ShelfEntry) -> some View {
         BookMoreCard {
-            wordsRows(entry).boxed()
-            placeRows(entry).boxed()
-            copyRows(entry).boxed()
+            wordsRows(entry)
+            placeRows(entry)
+            copyRows(entry)
         }
     }
 
