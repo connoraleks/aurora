@@ -100,6 +100,8 @@ struct ReaderBarButton: View {
             Image(systemName: systemImage)
                 .font(.system(size: size > 44 ? 19 : 17, weight: .semibold))
                 .foregroundStyle(isOn ? Theme.accent : Color.primary)
+                // A bookmark fills in place instead of blinking to the other picture.
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: size, height: size)
                 .contentShape(Circle())
                 .readerGlass(in: Circle(), interactive: true)

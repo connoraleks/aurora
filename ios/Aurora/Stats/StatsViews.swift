@@ -136,6 +136,7 @@ struct StatTile: View {
             // One line, so the numbers in a row of tiles sit at the same height.
             Overline(label, lines: 1)
             Text(value).font(Theme.display(30)).monospacedDigit().foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
+                .rollsNumber(value)
             if let hint { Text(hint).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1).minimumScaleFactor(0.8) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

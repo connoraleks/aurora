@@ -105,7 +105,7 @@ export function Ballot({
       {state.ok && !pending && <Alert tone="success">{state.ok}</Alert>}
       <div>
         <Button type="submit" disabled={pending || ranked.length === 0}>
-          {pending ? "Saving…" : initial ? "Update my vote" : "Submit my vote"}
+          {pending ? "Saving…" : initial ? "Update my vote" : "Cast my vote"}
         </Button>
       </div>
     </form>

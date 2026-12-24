@@ -604,6 +604,7 @@ struct AuroraProgressBar: View {
                 Capsule()
                     .fill(Theme.aurora)
                     .frame(width: max(0, min(1, fraction)) * geo.size.width)
+                    .fills(fraction)
             }
         }
         .frame(height: height)

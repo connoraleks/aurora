@@ -529,6 +529,7 @@ struct BookDetailView: View {
                 // The number never breaks ("41" / "%"); the page line wraps instead.
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
+                .rollsNumber(Int(entry.progressPercent.rounded(.down)))
             Text(place(entry)).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)

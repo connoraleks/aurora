@@ -253,7 +253,7 @@ struct PushPromptCard: View {
                 AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout())) {
                     Button("Turn on notifications") { Task { await push.request() } }
                         .buttonStyle(PillButtonStyle(fullWidth: typeSize.isAccessibilitySize))
-                    Button("Not now") { dismissed = true }
+                    Button("Not now") { Motion.run { dismissed = true } }
                         .buttonStyle(PillButtonStyle(kind: .secondary, fullWidth: typeSize.isAccessibilitySize))
                 }
             }

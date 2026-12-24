@@ -989,7 +989,7 @@ struct GettingStartedCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Getting started").font(Theme.display(22)).foregroundStyle(Theme.ink)
                     Spacer()
-                    CardCloseButton(label: "Hide getting started") { dismissed = true }
+                    CardCloseButton(label: "Hide getting started") { Motion.run { dismissed = true } }
                 }
                 step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .findBook }
                 if !hasBook, let onImport {
@@ -1276,6 +1276,7 @@ struct ContinueReadingCard: View {
             let stacked = ax || fillsHeight
             AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
                 Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
+                    .rollsNumber(Int(entry.progressPercent.rounded(.down)))
                     .font(large ? Theme.display(30) : nil)
                     .foregroundStyle(large ? Theme.ink : Theme.inkMuted)
                 if !stacked { Spacer() }
@@ -1334,6 +1335,7 @@ struct ShelfRow: View {
                     HStack(spacing: 8) {
                         AuroraProgressBar(fraction: entry.progressPercent / 100)
                         Text("\(Int(entry.progressPercent.rounded(.down)))%").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
+                            .rollsNumber(Int(entry.progressPercent.rounded(.down)))
                     }
                     if let estimate, let text = today.flatMap(estimate.finishText) ?? Optional(estimate.remaining) {
                         Text(text).font(.caption2).foregroundStyle(Theme.inkFaint)

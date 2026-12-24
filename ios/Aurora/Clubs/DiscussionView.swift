@@ -265,7 +265,8 @@ struct DiscussionView: View {
             list.removeAll { $0.kind == kind && $0.userId == me }
             if on { list.append(DiscussionComment.Reaction(kind: kind, userId: me)) }
             d.comments[i].reactions = list
-            discussion = d
+            Haptics.tap()
+            Motion.run { discussion = d }
         }
         act { try await api.setReaction(commentId: comment.id, kind: kind, on: on) }
     }
@@ -368,7 +369,7 @@ private struct CommentRow: View {
                         ForEach(tally.filter { $0.count > 0 }) { t in
                             let label = DiscussionCopy.reactionLabels[t.kind] ?? t.kind
                             Button { onReact(t.kind, !t.mine) } label: {
-                                Text("\(label) \(t.count)").font(.caption.weight(.semibold))
+                                Text("\(label) \(t.count)").font(.caption.weight(.semibold)).rollsNumber(t.count)
                             }
                             .buttonStyle(.smallPill(selected: t.mine))
                             .accessibilityLabel("\(label), \(t.count)")

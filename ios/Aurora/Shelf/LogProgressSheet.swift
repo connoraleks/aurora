@@ -488,6 +488,7 @@ struct LogProgressSheet: View {
                     )
                     // Saved: close now; the shelf catches up behind the sheet.
                     Perf.mark("log.saved")
+                    Haptics.success()
                     dismiss()
                     await onSaved()
                 } catch {
@@ -509,6 +510,7 @@ struct LogProgressSheet: View {
         Task {
             do {
                 try await api.finishToday(entry, via: via, minutes: minutes)
+                Haptics.success()
                 dismiss()
                 await onSaved()
             } catch {

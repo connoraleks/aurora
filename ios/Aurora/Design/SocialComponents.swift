@@ -429,8 +429,8 @@ struct CheerBar: View {
                     onToggle(c.cheer, !c.mine)
                 } label: {
                     HStack(spacing: 3) {
-                        Text(c.cheer.emoji)
-                        if c.count > 0 { Text("\(c.count)").font(.caption.monospacedDigit()) }
+                        Text(c.cheer.emoji).pops(on: c.mine)
+                        if c.count > 0 { Text("\(c.count)").font(.caption.monospacedDigit()).rollsNumber(c.count) }
                     }
                     .font(.subheadline)
                     // Stops growing at the first accessibility size, and the capsule grows with
