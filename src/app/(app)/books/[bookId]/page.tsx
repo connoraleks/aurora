@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Chevron } from "@/components/ui/menu-icons";
 import { BookFriendsRow } from "@/components/friend-notes-sections";
 import { buddiesHidingReviews, getBookFriendNotes } from "@/lib/friend-notes";
+import { preload } from "@/lib/preload";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
@@ -68,7 +69,7 @@ import { StartTimerButton } from "./start-timer";
 import { getMyReadingTimer } from "@/lib/reading-timer";
 import { timerElapsedSeconds, timerMinutes } from "@/domain/reading-timer";
 import { MORE_ICON, MoreControlRow, MoreList, MoreRow, MoreRowLoading } from "./more-list";
-import { AboutCard, HeroGenres, HeroPeople, HeroRating, HighlightsRow, PeopleCard, QuotesRow, ReadingLogRow, Section, type ClubContext } from "./sections";
+import { AboutCard, HeroGenres, HeroPeople, HeroRating, HighlightsRow, PeopleCard, QuotesRow, ReadingLogRow, Section, preloadBookSections, type ClubContext } from "./sections";
 import { LogPanel, ReviewPanel } from "./state-panels";
 import { TagsEditor } from "./tags-row";
 
@@ -123,6 +124,10 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     getMyReadingTimer(),
     // Whether you keep this book to yourself (shared while the column isn't deployed yet).
     privateCopy(bookId),
+    // Nothing to collect from these two. They start the reads the cards further down wait
+    // on (by book id alone), so those run beside the page's own instead of a round later.
+    preloadBookSections(bookId),
+    preload(getBookFriendNotes(bookId)),
   ]);
   if (!page) notFound();
   // An old link to an entry that was joined into another one.
