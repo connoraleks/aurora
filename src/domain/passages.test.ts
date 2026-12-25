@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildThreads } from "./discussion";
 import { aboutChoices, arrangeDiscussion, opensText, pagesSpot, pagesText, passagePlace, passageReaction, percentSpot, PASSAGE_REACTIONS, type Passage } from "./passages";
@@ -116,4 +117,13 @@ it("knows every reaction once, and not one from a newer app", () => {
   expect(new Set(PASSAGE_REACTIONS.map((r) => r.emoji)).size).toBe(PASSAGE_REACTIONS.length);
   expect(passageReaction("wow")?.emoji).toBe("😮");
   expect(passageReaction("newer")).toBeNull();
+});
+
+it("offers the same reactions, in the same order, on the iPhone and in the database", () => {
+  const swift = readFileSync("ios/Aurora/Domain/Passages.swift", "utf8");
+  const onIPhone = [...swift.matchAll(/PassageReaction\(kind: "(\w+)", emoji: "([^"]+)", label: "([^"]+)"\)/g)].map(([, kind, emoji, label]) => ({ kind, emoji, label }));
+  expect(onIPhone).toEqual(PASSAGE_REACTIONS.map(({ kind, emoji, label }) => ({ kind, emoji, label })));
+  const sql = readFileSync("supabase/migrations/20270325000500_passages.sql", "utf8");
+  const check = sql.match(/constraint passage_reactions_kind check \(kind in \(([^)]+)\)/)![1];
+  expect([...check.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort()).toEqual(PASSAGE_REACTIONS.map((r) => r.kind).sort());
 });

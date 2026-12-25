@@ -108,6 +108,22 @@ enum ShowcaseDriver {
             return [.wait(3), .tap("Themes and settings"), .wait(1.5), .scroll(9000, 0.6), .wait(1)]
         case "reader-story":
             return [.wait(3), .tap("The Story So Far"), .wait(3)]
+        // What the club said on the page: the comment button's menu, a comment on the page, a
+        // chip opened, and the switches. The panel by selected words: `-readerSearch <words>`
+        // with "reader-search" (it selects them).
+        case "reader-club-menu":
+            return [.wait(4), .tap("Comment to your club"), .wait(2)]
+        case "reader-club-comment":
+            return [.wait(4), .tap("Comment to your club"), .wait(1.5), .tap("This page…"), .wait(2.5)]
+        case "reader-club-open":
+            return [.wait(4), .tapFirst(["2 club comments", "1 club comment", "3 club reactions"]), .wait(2.5)]
+        case "reader-club-settings":
+            return [.wait(4), .tap("Comment to your club"), .wait(1.5), .tap("Club marks"), .wait(2.5)]
+        // The same in the player (`-audioFile <path> -audioClub 41.02`).
+        case "player-club-comment":
+            return [.wait(8), .tap("Comment"), .wait(2.5)]
+        case "player-club-open":
+            return [.wait(8), .tapFirst(["1 club comment", "2 club comments"]), .wait(2.5)]
         case "reader-contents":
             return [.wait(3), .tap("Contents, bookmarks, highlights, quotes and words"), .wait(2)]
         case "reader-bookmarks", "reader-highlights", "reader-words":

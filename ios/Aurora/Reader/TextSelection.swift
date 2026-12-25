@@ -83,6 +83,10 @@ enum SelectionAction: Equatable {
     case saveQuote(SelectedText)
     /// Share the passage as a picture (the share card), without saving it.
     case shareCard(SelectedText)
+    /// Leave an emoji on the words for the reader's club.
+    case react(SelectedText, String)
+    /// Write to the club about the words.
+    case comment(SelectedText)
 }
 
 /// The arithmetic of a selection, apart from any view, so it can be tested.

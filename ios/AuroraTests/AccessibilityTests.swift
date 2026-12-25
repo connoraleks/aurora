@@ -19,6 +19,7 @@ final class AccessibilityTests: XCTestCase {
         }
 
         func accessibilityShowControls() { controlsShown += 1 }
+        func accessibilityOpenClubMark(_ id: UUID) {}
     }
 
     /// A page of plain text. The storage is returned too: the layout manager doesn't keep it alive.

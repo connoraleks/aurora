@@ -17,14 +17,22 @@ struct AudiobookPlayerView: View {
     @State private var showsChapters = false
     @State private var linkingBook: LocalBook?
     @State private var confirmsRemove = false
-    @State private var notice: String?
+    @State private var notice: Notice?
     /// Opening happens once: coming back from the chapter list mustn't start it playing again.
     @State private var didOpen = false
+    @State private var club: AudioClub
+
+    /// A line under the buttons for a moment.
+    private struct Notice: Equatable {
+        let text: String
+        var symbol = "mappin.and.ellipse"
+    }
 
     init(book: LocalBook, api: AuroraAPI?, startsPlaying: Bool = false) {
         self.book = book
         self.api = api
         self.startsPlaying = startsPlaying
+        _club = State(initialValue: AudioClub(api: api))
     }
 
     /// The book as the library has it now (linked since it opened, say).
@@ -84,6 +92,13 @@ struct AudiobookPlayerView: View {
             UsageStats.readerOpened(.audiobook)
         }
         .onDisappear { player.screenDisappeared() }
+        // What the clubs say, for this book and as the audio reaches it.
+        .task(id: current.auroraBookId) { club.start(bookId: current.auroraBookId) }
+        .onChange(of: Int(player.position / 5)) { if isLoaded { club.feed.moved() } }
+        .modifier(PassageSheets(feed: club.feed, totalPages: nil, draft: $club.draft, opened: $club.opened) { club in
+            show("Posted to \(club.club.name)", symbol: "bubble.left")
+            self.club.feed.refresh()
+        })
         .sheet(isPresented: $showsChapters) {
             AudiobookChaptersSheet(isPresented: $showsChapters)
         }
@@ -102,9 +117,16 @@ struct AudiobookPlayerView: View {
 
     // MARK: - Cover
 
+    private func cover(maxSide: CGFloat) -> some View {
+        art(maxSide: maxSide)
+            .overlay(alignment: .bottomTrailing) {
+                if isLoaded { ClubGoingBy(club: club).padding(8) }
+            }
+    }
+
     /// Audiobook art is usually square, so it's shown whole rather than cut to a book's shape.
     @ViewBuilder
-    private func cover(maxSide: CGFloat) -> some View {
+    private func art(maxSide: CGFloat) -> some View {
         let side = max(120, min(maxSide, 420))
         if let image = library.coverImage(for: current) {
             Image(uiImage: image)
@@ -276,35 +298,57 @@ struct AudiobookPlayerView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// Speed, sleep timer and chapters: each its own button.
+    /// Speed, sleep timer and a comment to the club: each its own button. Beside the cover on
+    /// the unfolded phone three don't fit in a row.
     private var tools: some View {
-        HStack(spacing: 10) {
-            Menu {
-                ForEach(PlaybackSpeed.choices, id: \.self) { rate in
-                    Button {
-                        player.setSpeed(rate)
-                    } label: {
-                        if rate == player.speed {
-                            Label(PlaybackSpeed.label(rate), systemImage: "checkmark")
-                        } else {
-                            Text(PlaybackSpeed.label(rate))
-                        }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                playingTools
+                commentTool
+            }
+            VStack(spacing: 10) {
+                HStack(spacing: 10) { playingTools }
+                commentTool
+            }
+        }
+    }
+
+    @ViewBuilder private var commentTool: some View {
+        if club.isOn {
+            Button { club.comment() } label: {
+                toolLabel(symbol: "bubble.left", text: "Comment", isOn: club.draft != nil)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Tells your club what you thought of what you just heard")
+        }
+    }
+
+    @ViewBuilder private var playingTools: some View {
+        Menu {
+            ForEach(PlaybackSpeed.choices, id: \.self) { rate in
+                Button {
+                    player.setSpeed(rate)
+                } label: {
+                    if rate == player.speed {
+                        Label(PlaybackSpeed.label(rate), systemImage: "checkmark")
+                    } else {
+                        Text(PlaybackSpeed.label(rate))
                     }
                 }
-            } label: {
-                toolLabel(symbol: "gauge.with.dots.needle.50percent", text: PlaybackSpeed.label(player.speed), isOn: player.speed != 1)
             }
-            .accessibilityLabel("Speed, \(PlaybackSpeed.label(player.speed))")
-
-            Menu {
-                sleepChoice(.off)
-                ForEach(SleepTimer.minuteChoices, id: \.self) { sleepChoice(.minutes($0)) }
-                if !player.chapters.isEmpty { sleepChoice(.endOfChapter) }
-            } label: {
-                toolLabel(symbol: player.sleepTimer == .off ? "moon.zzz" : "moon.zzz.fill", text: sleepText, isOn: player.sleepTimer != .off)
-            }
-            .accessibilityLabel(player.sleepTimer == .off ? "Sleep timer" : "Sleep timer, \(sleepText) left")
+        } label: {
+            toolLabel(symbol: "gauge.with.dots.needle.50percent", text: PlaybackSpeed.label(player.speed), isOn: player.speed != 1)
         }
+        .accessibilityLabel("Speed, \(PlaybackSpeed.label(player.speed))")
+
+        Menu {
+            sleepChoice(.off)
+            ForEach(SleepTimer.minuteChoices, id: \.self) { sleepChoice(.minutes($0)) }
+            if !player.chapters.isEmpty { sleepChoice(.endOfChapter) }
+        } label: {
+            toolLabel(symbol: player.sleepTimer == .off ? "moon.zzz" : "moon.zzz.fill", text: sleepText, isOn: player.sleepTimer != .off)
+        }
+        .accessibilityLabel(player.sleepTimer == .off ? "Sleep timer" : "Sleep timer, \(sleepText) left")
     }
 
     private var sleepText: String {
@@ -327,7 +371,7 @@ struct AudiobookPlayerView: View {
     private func toolLabel(symbol: String, text: String, isOn: Bool = false) -> some View {
         HStack(spacing: 7) {
             Image(systemName: symbol)
-            Text(text).monospacedDigit()
+            Text(text).monospacedDigit().lineLimit(1)
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(isOn ? Theme.accent : Theme.ink)
@@ -354,7 +398,7 @@ struct AudiobookPlayerView: View {
             )
         }
         if let notice {
-            Label(notice, systemImage: "mappin.and.ellipse")
+            Label(notice.text, systemImage: notice.symbol)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.ink)
                 .transition(.opacity)
@@ -400,11 +444,12 @@ struct AudiobookPlayerView: View {
         }
     }
 
-    private func show(_ text: String) {
-        notice = text
+    private func show(_ text: String, symbol: String = "mappin.and.ellipse") {
+        let shown = Notice(text: text, symbol: symbol)
+        notice = shown
         Task {
             try? await Task.sleep(for: .seconds(3))
-            if notice == text { notice = nil }
+            if notice == shown { notice = nil }
         }
     }
 

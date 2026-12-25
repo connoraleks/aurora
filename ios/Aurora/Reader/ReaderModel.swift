@@ -76,6 +76,9 @@ final class ReaderModel {
     /// The reader's saved quotes from this book, for the list beside the highlights.
     private(set) var quotes: [SavedQuote] = []
 
+    /// What the reader's clubs said on these pages, and saying something back.
+    let clubMarks: ClubMarks
+
     /// Reading along with the audiobook playing in another app.
     let readAlong = ReadAlong(canListen: NarrationEars.canListen)
 
@@ -113,6 +116,7 @@ final class ReaderModel {
         self.sessions = sessions
         syncer = api.map { ProgressSyncer(api: $0, library: library, bookId: book.id) }
         self.api = api
+        clubMarks = ClubMarks(api: api)
         let saved = UserDefaults.standard.double(forKey: Self.paceKey)
         pace = PaceTracker(secondsPerPosition: saved > 0 ? saved : nil)
     }
@@ -163,6 +167,7 @@ final class ReaderModel {
                 refreshProgress()
                 shareChapterMap()
                 prepareRecaps()
+                startClubMarks(session)
             }
         } catch {
             loadState = .failed(ErrorText.reason(error))
@@ -220,7 +225,9 @@ final class ReaderModel {
         // A peek elsewhere in the book (contents, a link) isn't saved or synced until the
         // reader settles in there; closing the book returns them to their place.
         let readingPercent = library.book(id: bookId)?.percent ?? percent
-        guard browsing.record(percent: percent, readingPercent: readingPercent, isJump: info.isJump) else { return }
+        let isReading = browsing.record(percent: percent, readingPercent: readingPercent, isJump: info.isJump)
+        clubMarks.pageChanged(clubPage(info))
+        guard isReading else { return }
         let json = PositionCodec.encode(position)
         let percent = percent
         let chapter = chapter
@@ -289,6 +296,28 @@ final class ReaderModel {
             last = percent
         }
         return chapters
+    }
+
+    // MARK: - Club marks
+
+    private func startClubMarks(_ session: BookSession) {
+        if let lastInfo { clubMarks.pageChanged(clubPage(lastInfo)) }
+        clubMarks.start(
+            session: session, bookId: auroraBookId,
+            place: { [weak self] in self?.readingPercent ?? 0 },
+            chapters: { [weak self] in
+                guard let self, let progress = session.progress, progress.total > 0 else { return [] }
+                return textChapters(progress) { session.cachedContent(at: $0)?.anchors[$1] }
+            },
+            chapterTitle: { [weak self] in self?.chapterTitle(for: $0) },
+            pageBefore: { [weak self] in self?.controller?.pageStart(before: $0) },
+            redraw: { [weak self] in self?.controller?.reloadClubMarks() }
+        )
+    }
+
+    private func clubPage(_ info: PageInfo) -> ClubMarks.Page {
+        ClubMarks.Page(chapter: info.chapter, text: info.visibleText, pages: info.visiblePages, isBrowsing: browsing.isBrowsing,
+                       number: info.bookPage.map { $0 + 1 }, count: info.bookPageCount)
     }
 
     // MARK: - Reading along
@@ -381,6 +410,7 @@ final class ReaderModel {
             keepAwakeIfNeeded()
             Task { await checkListening() }
         }
+        clubMarks.resume()
         pingPresence()
         prepareRecaps()
     }
@@ -708,6 +738,12 @@ final class ReaderModel {
         case .saveQuote(let selected):
             // Opens the quote sheet; the page's highlights are untouched.
             quoteDraft = makeQuoteDraft(for: selected)
+            return
+        case .react(let selected, let kind):
+            clubMarks.react(kind, to: selected)
+            return
+        case .comment(let selected):
+            clubMarks.comment(on: selected)
             return
         case .shareCard(let selected):
             quoteCard = QuoteCard.Request(body: QuoteCopy.clean(selected.text), title: title, author: author)

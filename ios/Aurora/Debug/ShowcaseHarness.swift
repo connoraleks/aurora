@@ -204,6 +204,7 @@ struct ShowcaseRoot: View {
     @State private var links = DeepLinks()
     @State private var logEntry: ShelfEntry?
     @State private var showsSheet = false
+    @State private var listening: LocalBook?
 
     var body: some View {
         Group {
@@ -220,6 +221,9 @@ struct ShowcaseRoot: View {
         // The log sheet on the audiobook, as Home's "Log progress" opens it.
         .sheet(item: $logEntry) { entry in
             LogProgressSheet(api: AuroraAPI(client: client), entry: entry, via: .other) {}
+        }
+        .sheet(item: $listening) { book in
+            AudiobookPlayerView(book: book, api: AuroraAPI(client: client)).environment(library).environment(sessions)
         }
         // `-showcaseSheet <name>` (ShowcaseSheets).
         .sheet(isPresented: $showsSheet) {
@@ -255,11 +259,26 @@ struct ShowcaseRoot: View {
             }
             if ShowcaseSheets.startsTimer, let entry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern) { await ReadingTimerStore.shared.start(entry) }
             // `-audioFile <path>`: that audiobook loaded and paused, so its bar shows above the tabs.
+            // `-audioClub <percent>` makes it Sam's copy of The Lantern Keeper and opens the player
+            // there, with what the club said.
             if let path = AudiobookHarness.argument("-audioFile") {
                 let player = AudiobookPlayer.shared
                 player.connect(library: library, sessions: sessions, api: AuroraAPI(client: client))
                 switch try? await BookImporter.importBook(from: URL(fileURLWithPath: path), into: library) {
-                case .added(let book), .alreadyInLibrary(let book): player.open(book, play: false)
+                case .added(let book), .alreadyInLibrary(let book):
+                    let percent = AudiobookHarness.argument("-audioClub").flatMap(Double.init)
+                    if let percent {
+                        library.update(book.id) {
+                            $0.auroraBookId = ShowcaseFixtures.lantern
+                            $0.shelfEntryId = ShowcaseFixtures.eLantern
+                            $0.percent = percent
+                            $0.lastSyncedPercent = percent
+                            $0.lastNotedShelfPercent = percent
+                            $0.audio?.position = ($0.audio?.totalSeconds ?? 0) * percent / 100
+                        }
+                    }
+                    player.open(library.book(id: book.id) ?? book, play: false)
+                    if percent != nil { listening = library.book(id: book.id) }
                 case nil: AudiobookHarness.log("FAIL import: \(path)")
                 }
             }

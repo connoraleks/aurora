@@ -84,6 +84,46 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["Rose"].firstMatch.isSelected, "it doesn't open on rose")
     }
 
+    /// Reading a club's book: an emoji and a comment on selected words, a comment on the page, and
+    /// opening what clubmates said.
+    func testCommentAndReactWhileReading() {
+        open("reader")
+        let comment = app.buttons["Comment to your club"].firstMatch
+        XCTAssertTrue(comment.waitForExistence(timeout: 40), "no comment button on a club's book")
+        // Press a word and drag: the panel has the emoji and Comment.
+        func select() {
+            let page = app.windows.firstMatch
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4))
+                .press(forDuration: 0.8, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.44)))
+        }
+        select()
+        let wow = app.buttons["React: Wow"].firstMatch
+        XCTAssertTrue(wow.waitForExistence(timeout: 10), "selecting words doesn't bring up the emoji")
+        keepPicture("reader-club-panel")
+        wow.tap()
+        XCTAssertTrue(wow.waitForNonExistence(timeout: 10), "the panel stayed up")
+        XCTAssertTrue(text("club reaction").waitForExistence(timeout: 20), "the reaction isn't on the page")
+        keepPicture("reader-club-reacted")
+
+        // A comment on the page, from the button.
+        if !comment.isHittable { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap() }
+        comment.tap()
+        let thisPage = text("This page")
+        XCTAssertTrue(thisPage.waitForExistence(timeout: 10))
+        keepPicture("reader-club-menu")
+        thisPage.tap()
+        let post = app.buttons["Post"].firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 20), "no sheet to write in")
+        XCTAssertFalse(post.isEnabled, "nothing is written yet")
+        app.typeText("What a storm.")
+        keepPicture("reader-club-comment")
+        post.tap()
+        XCTAssertTrue(post.waitForNonExistence(timeout: 20), "the comment didn't post")
+        let chip = app.buttons.matching(NSPredicate(format: "label CONTAINS 'club comment'")).firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 20), "the comment isn't marked on the page")
+        keepPicture("reader-club-marks")
+    }
+
     /// Make it yours: a drawing tapped on the picture step opens the picture sheet on it.
     func testPickAPictureInMakeItYours() {
         open("home", ["-showcaseSheet", "makeityours", "-makeItYoursStep", "picture"])

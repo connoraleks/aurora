@@ -674,3 +674,37 @@ struct ClubMarksSheet: View {
         }
     }
 }
+
+/// A mark that was tapped, on the page or in the player.
+struct OpenedMark: Identifiable {
+    let passage: Passage
+    let club: BookClubRead
+    /// How far the reader was, as the database was asked with.
+    let reached: Double?
+    var id: UUID { passage.id }
+}
+
+/// The two sheets the reader and the audiobook player share: writing a comment, and opening
+/// what clubmates said.
+struct PassageSheets: ViewModifier {
+    let feed: ClubFeed
+    let totalPages: Int?
+    @Binding var draft: PassageDraft?
+    @Binding var opened: OpenedMark?
+    let onPosted: (BookClubRead) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $draft) { draft in
+                if let api = feed.api {
+                    PassageCommentSheet(api: api, draft: draft, clubs: feed.clubs) { club, _ in onPosted(club) }
+                }
+            }
+            .sheet(item: $opened) { mark in
+                if let api = feed.api {
+                    PassageSheet(api: api, club: mark.club, passage: mark.passage, totalPages: totalPages, reached: mark.reached,
+                                 onChange: feed.changed)
+                }
+            }
+    }
+}
