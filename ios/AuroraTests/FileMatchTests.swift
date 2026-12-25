@@ -151,6 +151,17 @@ final class FileMatchTests: XCTestCase {
         XCTAssertTrue(dune.isLinked)
     }
 
+    /// A file added or linked again starts with nothing sent; the first save must not lower the shelf.
+    func testAFileLinkedAgainNeverLowersTheShelf() throws {
+        var dune = file("Dune")
+        dune.percent = 0.18
+        LibraryStore.tie(&dune, to: try entry("Dune", status: "reading", percent: 14.77))
+        for force in [false, true] {
+            XCTAssertFalse(ProgressPolicy().shouldSync(percent: 0.18, lastSyncedPercent: dune.furthestKnownPercent,
+                                                       lastSyncedAt: .distantPast, force: force))
+        }
+    }
+
     func testAFinishedBooksFileStartsAtTheBeginning() throws {
         var dune = file("Dune")
         LibraryStore.tie(&dune, to: try entry("Dune", status: "finished", percent: 100))
