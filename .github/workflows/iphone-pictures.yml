@@ -18,7 +18,7 @@ on:
         description: "Text size: normal, largest, or both with a comma"
         default: normal
       fold:
-        description: "The iPhone Duo folded, unfolded, or both with a comma"
+        description: "The iPhone Duo folded, unfolded, or unfolded-tall (that turned upright), with commas"
         default: folded
       pages:
         description: "Screenfuls down each page"

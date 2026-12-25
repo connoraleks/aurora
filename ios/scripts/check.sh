@@ -16,8 +16,8 @@
 #      SCREENS (names from AuroraUITests/SampleScreens.swift, default all of them; "you:you-theme"
 #        plays that ShowcaseDriver script first, to open a sheet),
 #      THEMES (night, paper, or an app theme such as rain; default night),
-#      FOLD (folded, unfolded; default folded. Unfolding presses a button in Device Hub, so it takes
-#        over the pointer: for GitHub's Macs),
+#      FOLD (folded, unfolded, unfolded-tall for that turned upright; default folded. Unfolding
+#        presses a button in Device Hub, so it takes over the pointer: for GitHub's Macs),
 #      TEXT (normal, largest; default normal), PAGES (screenfuls down the page, default 1),
 #      OPTIONS (more ShowcaseHarness arguments, with spaces, such as "-showcaseCovers").
 set -euo pipefail
@@ -88,6 +88,16 @@ run() {
   return $status
 }
 
+# Takes a picture of display $1 whenever PictureTests asks for one.
+camera() {
+  while sleep 0.2; do
+    [ -f "$OUT/camera/ask" ] || continue
+    xcrun simctl io "$(cat "$OUT/simulator")" screenshot --display="$1" "$OUT/camera/taking.png" >"$OUT/camera.log" 2>&1 &&
+      mv "$OUT/camera/taking.png" "$OUT/camera/look.png" || true
+    rm -f "$OUT/camera/ask"
+  done
+}
+
 # A test that hangs fails by itself after 15 minutes, and the next one starts.
 LIMIT=(-test-timeouts-enabled YES -default-test-execution-time-allowance 900)
 
@@ -113,30 +123,21 @@ case "${1:-}" in
     # xcodebuild hands a TEST_RUNNER_ setting to the tests without the prefix.
     export TEST_RUNNER_PICTURES_SCREENS="${SCREENS:-}" TEST_RUNNER_PICTURES_THEMES="${THEMES:-}" TEST_RUNNER_PICTURES_TEXT="${TEXT:-}"
     export TEST_RUNNER_PICTURES_PAGES="${PAGES:-}" TEST_RUNNER_PICTURES_OPTIONS="${OPTIONS:-}"
-    status=0
-    rm -rf "$OUT/pictures"; mkdir "$OUT/pictures"
+    export TEST_RUNNER_PICTURES_OUT="$OUT"
+    status=0 posed=folded # the simulator starts folded
+    rm -rf "$OUT/pictures" "$OUT/camera"; mkdir "$OUT/pictures" "$OUT/camera"
     for fold in $(tr ',' ' ' <<<"${FOLD:-folded}"); do
-      # The simulator starts folded.
-      if [ "$fold" != folded ] || [ -n "${posed:-}" ]; then
-        posed=yes
-        pose "$fold" || { status=1; continue; }
+      if [ "${fold%-tall}" != "$posed" ]; then
+        pose "${fold%-tall}" || { status=1; continue; }
+        posed="${fold%-tall}"
       fi
+      # The Duo's outer screen is display 1, the inner one 3. Only the one in use is lit.
+      if [ "$posed" = unfolded ]; then camera 3 & else camera 1 & fi
       export TEST_RUNNER_PICTURES_FOLD="$fold"
       run AuroraUITests "Pictures-$fold" -only-testing:AuroraUITests/PictureTests || status=$?
-      rm -rf "$OUT/attachments"
-      xcrun xcresulttool export attachments --path "$OUT/Pictures-$fold.xcresult" --output-path "$OUT/attachments" >/dev/null
-      python3 - "$OUT/attachments" "$OUT/pictures" <<'PY'
-import json, os, re, shutil, sys
-source, target = sys.argv[1:]
-for test in json.load(open(os.path.join(source, "manifest.json"))):
-    for item in test["attachments"]:
-        # "book-night-normal-1_0_<id>.png" is how Xcode writes the name the test gave it.
-        name = re.sub(r"_\d+_[0-9A-F-]{36}(?=\.)", "", item["suggestedHumanReadableName"])
-        if name.endswith(".png"):
-            shutil.copy(os.path.join(source, item["exportedFileName"]), os.path.join(target, name))
-            print(name)
-PY
+      kill %% && wait %% 2>/dev/null || true
     done
+    ls "$OUT/pictures"
     exit $status
     ;;
   reader)
