@@ -2,7 +2,7 @@ import XCTest
 
 /// The screens the sample library can open on (`-layoutHarness showcase-<screen>`), each with words
 /// only that screen has. Every launch passes through Home, and what Home says too ("Hollow Pines")
-/// would pass before the screen opened.
+/// would pass before the screen opened. The goal is last: it needs its own launch (`open`).
 enum SampleScreens {
     static let all: [(screen: String, says: String)] = [
         ("home", "Log"), ("library", "All books"), ("social", "Join with a code"), ("friends", "Dana Whitfield"), ("you", "Sam Lee"),
@@ -11,8 +11,9 @@ enum SampleScreens {
         ("log", "Log progress"), ("reader", "Themes and settings"),
         ("stats", "Stats"), ("history", "Reading history"), ("goals", "Goals"),
         ("club", "Next book vote"), ("discussion", "Add a comment"), ("club-books", "Where everyone is"), ("club-people", "Ana Reyes"),
-        ("club-polls", "Snack theme for Thursday?"), ("club-goal", "Who's adding to it"), ("club-wishlists", "Wishlist overlap"),
+        ("club-polls", "Snack theme for Thursday?"), ("club-wishlists", "Wishlist overlap"),
         ("profile", "Sam Lee"), ("friend", "Challenge to a duel"), ("league", "League and duels"),
+        ("club-goal", "Who's adding to it"),
     ]
 }
 
@@ -24,6 +25,15 @@ extension XCUIApplication {
         // The sample club has a goal only when asked for one.
         if screen == "club-goal" { launchArguments += ["-showcaseHome", "sociable"] }
         launch()
+    }
+
+    /// Goes on to the next of the screens the app was launched with (`-showcaseNext`), without the
+    /// ten or more seconds a launch takes.
+    func openNext() {
+        let signal = CFNotificationName("com.connoraleks.aurora.showcase.next" as CFString)
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), signal, nil, nil, true)
+        // Long enough for the last screen to be gone.
+        Thread.sleep(forTimeInterval: 1)
     }
 
     /// Anything on screen whose label has these words.

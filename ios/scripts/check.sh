@@ -44,10 +44,23 @@ app() {
     CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
 }
 
+# Starts the simulator and waits until it has: a launch on one still starting up times out.
+ready() {
+  xcrun simctl list devices available -j | python3 -c '
+import json, re, sys
+name, os = sys.argv[1:]
+version = lambda key: [int(n) for n in re.findall(r"\d+", key.split("iOS")[-1])]
+found = [(version(key), d["udid"]) for key, ds in json.load(sys.stdin)["devices"].items() if "iOS" in key for d in ds if d["name"] == name]
+if os != "latest": found = [f for f in found if f[0] == [int(n) for n in os.split(".")]]
+print(max(found)[1] if found else "")' "${DEVICE:-iPhone Duo}" "${OS:-latest}" >"$OUT/simulator"
+  [ -s "$OUT/simulator" ] && xcrun simctl bootstatus "$(cat "$OUT/simulator")" -b >"$OUT/boot.log" 2>&1 || true
+}
+
 # Runs a scheme's tests; the results go to <name>.xcresult and their totals to <name>.json.
 run() {
   local scheme="$1" name="$2" status=0; shift 2
   rm -rf "$OUT/$name.xcresult"
+  ready
   quietly "$name" app "$scheme" test-without-building -resultBundlePath "$OUT/$name.xcresult" -parallel-testing-enabled NO "$@" || status=$?
   [ -d "$OUT/$name.xcresult" ] && xcrun xcresulttool get test-results summary --path "$OUT/$name.xcresult" >"$OUT/$name.json" || true
   return $status

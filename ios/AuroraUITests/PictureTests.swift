@@ -38,7 +38,7 @@ final class PictureTests: XCTestCase {
             // Its steps wait a few seconds between taps.
             Thread.sleep(forTimeInterval: 8)
         } else if let says = SampleScreens.all.first(where: { $0.screen == screen })?.says {
-            XCTAssertTrue(app.text(says).waitForExistence(timeout: 20), "\(screen) doesn't show “\(says)”")
+            XCTAssertTrue(app.text(says).waitForExistence(timeout: 40), "\(screen) doesn't show “\(says)”")
         }
         var last: Data?
         for page in 1 ... (Int(setting("PAGES") ?? "") ?? 1) {

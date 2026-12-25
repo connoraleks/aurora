@@ -157,7 +157,7 @@ struct LayoutHarnessView: View {
 
     var body: some View {
         if let screen = Showcase.screen(from: mode) {
-            ShowcaseRoot(screen: screen)
+            ShowcaseScreens(first: screen)
         } else if mode == "profile" {
             NavigationStack {
                 PersonView(api: LayoutHarness.api, username: "connoraleks", preview: LayoutHarness.page, previewSpace: LayoutHarness.showcaseSpace)

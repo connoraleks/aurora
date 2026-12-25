@@ -15,7 +15,7 @@ final class ClickThroughTests: XCTestCase {
 
     func testSignInAsksForEmailAndSaysWhenItCannotConnect() {
         app.launch()
-        XCTAssertTrue(text("Sign in or create an account.").waitForExistence(timeout: 20))
+        XCTAssertTrue(text("Sign in or create an account.").waitForExistence(timeout: 40))
         let email = app.textFields["Email"]
         email.tap()
         email.typeText("robin@example.com")
@@ -32,7 +32,7 @@ final class ClickThroughTests: XCTestCase {
         let want = app.buttons["Want to read The Mapmaker's Daughter"].firstMatch
         reach(want)
         want.tap()
-        XCTAssertTrue(text("Added to Want to read").waitForExistence(timeout: 10))
+        XCTAssertTrue(text("Added to Want to read").waitForExistence(timeout: 20))
     }
 
     func testLogPagesFromTheBookPage() {
@@ -40,16 +40,16 @@ final class ClickThroughTests: XCTestCase {
         let log = app.buttons["Log progress"].firstMatch
         reach(log)
         log.tap()
-        XCTAssertTrue(app.navigationBars["Log progress"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Log progress"].waitForExistence(timeout: 20))
         app.buttons["Page"].firstMatch.tap()
         let ten = app.buttons["Add 10 pages"].firstMatch
         reach(ten)
         ten.tap()
         ten.tap()
         app.buttons["Save"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Log progress"].waitForNonExistence(timeout: 10), "the log sheet stayed open")
+        XCTAssertTrue(app.navigationBars["Log progress"].waitForNonExistence(timeout: 20), "the log sheet stayed open")
         // Page 161 of 384 and twenty more.
-        XCTAssertTrue(text("47%").waitForExistence(timeout: 10), "the book page doesn't show the new place")
+        XCTAssertTrue(text("47%").waitForExistence(timeout: 20), "the book page doesn't show the new place")
     }
 
     // MARK: Clubs
@@ -57,14 +57,14 @@ final class ClickThroughTests: XCTestCase {
     func testCommentInAClubDiscussion() {
         open("discussion")
         let add = app.buttons["Add a comment"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 20))
+        XCTAssertTrue(add.waitForExistence(timeout: 40))
         add.tap()
         let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "What did you think so far?")).firstMatch
-        XCTAssertTrue(box.waitForExistence(timeout: 10))
+        XCTAssertTrue(box.waitForExistence(timeout: 20))
         box.tap()
         box.typeText("The lamp is the best character.")
         app.buttons["Post"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["New comment"].waitForNonExistence(timeout: 10), "the comment sheet stayed open")
+        XCTAssertTrue(app.navigationBars["New comment"].waitForNonExistence(timeout: 20), "the comment sheet stayed open")
         let posted = text("The lamp is the best character.")
         reach(posted)
     }
@@ -80,8 +80,8 @@ final class ClickThroughTests: XCTestCase {
         let cast = app.buttons["Cast my vote"].firstMatch
         reach(cast)
         cast.tap()
-        XCTAssertTrue(text("Vote saved.").waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Update my vote"].waitForExistence(timeout: 10))
+        XCTAssertTrue(text("Vote saved.").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Update my vote"].waitForExistence(timeout: 20))
     }
 
     // MARK: Every screen
@@ -90,15 +90,33 @@ final class ClickThroughTests: XCTestCase {
     /// for a phone closes the app here, as the book page did on 2026-12-24.
     func testEveryScreenOpens() {
         continueAfterFailure = true
-        for (screen, says) in SampleScreens.all {
+        let names = SampleScreens.all.map(\.screen)
+        var running = false
+        for (place, (screen, says)) in SampleScreens.all.enumerated() {
             XCTContext.runActivity(named: screen) { _ in
-                open(screen)
-                XCTAssertTrue(text(says).waitForExistence(timeout: 20), "\(screen) doesn't show “\(says)”")
+                if running, screen != "club-goal" {
+                    app.openNext()
+                } else {
+                    app.open(screen, ["-showcaseNext", names[(place + 1)...].joined(separator: ",")])
+                }
+                XCTAssertTrue(text(says).waitForExistence(timeout: 40), "\(screen) doesn't show “\(says)”")
                 keepPicture(screen)
-                for _ in 0 ..< 3 where app.state == .runningForeground { app.swipeUp(velocity: .fast) }
+                running = scrollDown()
                 XCTAssertEqual(app.state, .runningForeground, "\(screen) closed the app")
             }
         }
+    }
+
+    /// Three swipes. False when the app has to be started again: it closed, or XCTest lost track of
+    /// its animations and now waits a full minute around every tap.
+    private func scrollDown() -> Bool {
+        for _ in 0 ..< 3 {
+            guard app.state == .runningForeground else { return false }
+            let start = Date()
+            app.swipeUp(velocity: .fast)
+            if Date().timeIntervalSince(start) > 45 { return false }
+        }
+        return app.state == .runningForeground
     }
 
     // MARK: Helpers
@@ -113,8 +131,11 @@ final class ClickThroughTests: XCTestCase {
 
     /// Waits for it, then scrolls down until it can be tapped.
     private func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        _ = element.waitForExistence(timeout: 20)
-        for _ in 0 ..< 8 where !(element.exists && element.isHittable) { app.swipeUp() }
+        _ = element.waitForExistence(timeout: 40)
+        for _ in 0 ..< 8 {
+            if element.exists, element.isHittable { return }
+            app.swipeUp()
+        }
         XCTAssertTrue(element.exists && element.isHittable, "can't reach \(element)", file: file, line: line)
     }
 }
