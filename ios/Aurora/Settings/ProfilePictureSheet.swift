@@ -99,9 +99,9 @@ struct ProfilePictureSheet: View {
     private var top: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 20))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
         return layout {
-            preview.frame(width: 112, height: 112)
+            preview.frame(width: 104, height: 104)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { ways }
                 VStack(alignment: .leading, spacing: 8) { ways }
@@ -122,9 +122,14 @@ struct ProfilePictureSheet: View {
         }
     }
 
+    /// Small enough that the longer button fits beside the picture on the folded Duo. At the
+    /// pill's own size it shrank there, and the two buttons' words came out different sizes.
+    private static let wayFont = Font.subheadline.weight(.semibold)
+
     @ViewBuilder private var ways: some View {
         PhotosPicker(selection: $photoItem, matching: .images) {
             Label(isReadingPhoto ? "Opening…" : "Upload a photo", systemImage: "camera")
+                .font(Self.wayFont)
         }
         .buttonStyle(.pillSecondary)
         .disabled(isSaving || isReadingPhoto)
@@ -134,6 +139,7 @@ struct ProfilePictureSheet: View {
                     BookplateView(plate: plate, decorative: true).frame(width: 22, height: 22)
                     Text("Use my bookplate")
                 }
+                .font(Self.wayFont)
             }
             .buttonStyle(.pillSecondary)
             .overlay { if choice == .bookplate { Capsule().strokeBorder(Theme.ink, lineWidth: 2) } }
