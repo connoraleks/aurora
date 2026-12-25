@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { walletTheme } from "@/domain/card-theme";
 import { isValidTimeZone } from "@/domain/meetings";
 import { dayKey } from "@/domain/stats";
 import { WALLET_CARD, WALLET_SPINES } from "@/domain/wallet-card";
 import { publicEnv } from "@/lib/env";
-import { loadLibraryCard, loadStackCard } from "@/lib/share-cards";
+import { loadCardTheme, loadLibraryCard, loadStackCard } from "@/lib/share-cards";
 import { authenticateRequest } from "@/lib/supabase/request";
 import { makeWalletCard, walletPassConfigured } from "@/lib/wallet-pass";
 
@@ -26,16 +27,18 @@ export async function GET(request: Request) {
   const timeZone = new URL(request.url).searchParams.get("tz") ?? "UTC";
   if (!isValidTimeZone(timeZone)) return NextResponse.json({ error: "invalid_time_zone" }, { status: 400 });
   try {
-    const [card, stack] = await Promise.all([
+    const [card, stack, theme] = await Promise.all([
       loadLibraryCard(auth.supabase, auth.userId, timeZone),
       // The spines are an extra: a card without them is still a card.
       loadStackCard(auth.supabase, auth.userId, WALLET_SPINES).catch(() => null),
+      loadCardTheme(auth.supabase, auth.userId),
     ]);
     if (!card) return NextResponse.json({ error: "failed", message: WALLET_CARD.failed }, { status: 500 });
     const pass = await makeWalletCard(card, stack, {
       serial: auth.userId,
       pageUrl: `${publicEnv().NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/people/${card.username}`,
       madeOn: dayKey(new Date(), timeZone),
+      colors: theme && walletTheme(theme),
     });
     return new Response(pass as BodyInit, {
       headers: {

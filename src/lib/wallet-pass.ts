@@ -66,7 +66,7 @@ export async function makeWalletCard(card: LibraryCardData, stack: StackCardData
   const [certificates, key] = [pem("WALLET_PASS_CERTIFICATES"), pem("WALLET_PASS_KEY")];
   if (!certificates || !key) throw new Error("Wallet cards aren't set up");
   const signer = walletSigner(certificates, key);
-  const [strips, pictures] = await Promise.all([renderWalletStrip(stack), Promise.all(Object.entries(PICTURES).map(async ([name, read]): Promise<[string, Uint8Array]> => [name, await read()]))]);
+  const [strips, pictures] = await Promise.all([renderWalletStrip(stack, options.colors?.wall), Promise.all(Object.entries(PICTURES).map(async ([name, read]): Promise<[string, Uint8Array]> => [name, await read()]))]);
   const pass = Buffer.from(JSON.stringify(walletPass(card, { ...options, passType: signer.passType, teamId: signer.teamId })));
   return packPass(new Map<string, Uint8Array>([["pass.json", pass], ...pictures, ...strips]), signer);
 }

@@ -22,6 +22,12 @@ const THEMES: { value: QuoteCardTheme; label: string }[] = [
   { value: "paper", label: "Paper" },
 ];
 
+/** Night or Paper as the app wears it now (System asks the device). Only once the page is up: a panel somebody opened. */
+export function appLookNow(): QuoteCardTheme {
+  const theme = document.documentElement.dataset.theme;
+  return theme === "paper" || (theme === "system" && window.matchMedia("(prefers-color-scheme: light)").matches) ? "paper" : "night";
+}
+
 export interface SharePictureRequest {
   endpoint: "/api/v1/quote-card" | "/api/v1/share-card";
   /** Everything but the shape and look, which the panel adds. */
@@ -60,10 +66,11 @@ export function NameSwitch({ label, on, onChange }: { label: string; on: boolean
 /**
  * `options`: choices of the picture's own (a switch for what it shows), under the shape and look.
  * `footer`: something else to do from here (send a link instead), under the picture's buttons.
+ * `startLook`: the look it opens in, when that isn't Night (or Paper for a cut-out).
  */
-export function SharePicturePanel({ request, note, options, footer, onDone }: { request: SharePictureRequest; note?: ReactNode; options?: ReactNode; footer?: ReactNode; onDone: () => void }) {
+export function SharePicturePanel({ request, note, options, footer, startLook, onDone }: { request: SharePictureRequest; note?: ReactNode; options?: ReactNode; footer?: ReactNode; startLook?: QuoteCardTheme; onDone: () => void }) {
   const [shape, setShape] = useState<QuoteCardShape>("square");
-  const [theme, setTheme] = useState<QuoteCardTheme>(request.cutOut ? "paper" : "night");
+  const [theme, setTheme] = useState<QuoteCardTheme>(startLook ?? (request.cutOut ? "paper" : "night"));
   const [card, setCard] = useState<{ key: string; url: string; file: File } | null>(null);
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);

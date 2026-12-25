@@ -5,7 +5,9 @@ import { join } from "node:path";
 import type { ReactNode } from "react";
 import { ImageResponse } from "next/og";
 import type { Bookplate } from "@/domain/bookplate";
+import { checkoutTheme } from "@/domain/card-theme";
 import { CHECKOUT_COLUMNS, CHECKOUT_HOLDER, CHECKOUT_LINES, checkoutCount, checkoutHolder, checkoutNumber, stampDate, type CheckoutCardData } from "@/domain/checkout-card";
+import type { PageTheme } from "@/domain/profile-space";
 import { QUOTE_CARD_SIZES, type QuoteCardShape, type QuoteCardTheme } from "@/domain/quote-card";
 import {
   TOP_SHELF_PLACES,
@@ -44,7 +46,8 @@ export type ReadingPictureInput =
   | { kind: "top_shelf"; data: TopShelfCardData }
   | { kind: "year_color"; data: YearColorData }
   /** `named`: the reader's name and page address are drawn. */
-  | { kind: "checkout_card"; data: CheckoutCardData; named: boolean }
+  /** `theme`: the reader's page theme, as on the card's front. */
+  | { kind: "checkout_card"; data: CheckoutCardData; named: boolean; theme?: PageTheme | null }
   /** `named`: both readers' first names are drawn. */
   | { kind: "reading_match"; data: ReadingMatchData; named: boolean };
 
@@ -541,12 +544,17 @@ const CHECKOUT_LOOKS: Record<QuoteCardTheme, { wall: string; card: string; ink: 
 const STAMPED = "Special Elite";
 const TYPED = "Courier Prime, Courier Prime Ext, Fraunces";
 
-/** The card, a little crooked, standing in its pocket. */
-function checkoutCard(data: CheckoutCardData, named: boolean, shape: QuoteCardShape, theme: QuoteCardTheme, plate: Bookplate | null): Drawing {
+type CheckoutLook = (typeof CHECKOUT_LOOKS)[QuoteCardTheme] & { accent?: string };
+
+/** The card, a little crooked, standing in its pocket. In a theme of the reader's own, the wall and pocket are its page and cards. */
+function checkoutCard(data: CheckoutCardData, named: boolean, shape: QuoteCardShape, theme: QuoteCardTheme, plate: Bookplate | null, own: PageTheme | null): Drawing {
   const { width, height } = QUOTE_CARD_SIZES[shape];
   const tall = shape === "tall";
-  const c = CHECKOUT_LOOKS[theme];
-  const look: CardLook = { ...CARD_LOOKS.paper, ink: c.onPocket, soft: c.onPocket, mark: c.red, well: "rgba(43,38,32,0.1)", edge: "rgba(43,38,32,0.12)" };
+  const themed = own && checkoutTheme(own, theme, CHECKOUT_LOOKS[theme].card);
+  const c: CheckoutLook = themed
+    ? { ...CHECKOUT_LOOKS[theme], ...themed, wall: `linear-gradient(140deg, ${themed.wall.join(", ")})`, stamps: [themed.red, themed.stamp, themed.stamp] }
+    : CHECKOUT_LOOKS[theme];
+  const look: CardLook = { ...CARD_LOOKS.paper, ink: c.onPocket, soft: c.onPocket, mark: c.red, well: "rgba(43,38,32,0.1)", edge: "rgba(43,38,32,0.12)", accent: c.accent };
   const lines = CHECKOUT_LINES[shape];
   const row = tall ? 86 : 72;
   const card = { x: tall ? 84 : 92, y: tall ? 214 : 44, width: width - (tall ? 168 : 184), pad: 46 };
@@ -796,7 +804,7 @@ export async function renderReadingPicture(input: ReadingPictureInput, shape: Qu
   if (input.kind === "bookmark") drawing = bookmark(input.data, theme, await loadCover(input.data.book?.coverUrl ?? null), plate);
   else if (input.kind === "stack") drawing = stack(input.data, shape, theme, plate);
   else if (input.kind === "year_color") drawing = yearColor(input.data, shape, theme, plate);
-  else if (input.kind === "checkout_card") drawing = checkoutCard(input.data, input.named, shape, theme, plate);
+  else if (input.kind === "checkout_card") drawing = checkoutCard(input.data, input.named, shape, theme, plate, input.theme ?? null);
   else if (input.kind === "reading_match") {
     const { loved, argument } = input.data;
     const [disputed, ...covers] = await Promise.all([argument?.coverUrl ?? null, ...(loved?.books ?? []).map((b) => b.coverUrl)].map(loadCover));

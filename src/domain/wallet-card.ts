@@ -9,6 +9,7 @@
  * goes out of date in a day (what they're reading, their streak). Adding it again replaces it.
  */
 
+import type { WalletTheme } from "./card-theme";
 import type { LibraryCardData } from "./share-card";
 import { formatCount } from "./stats";
 
@@ -22,6 +23,8 @@ export interface WalletCardOptions {
   pageUrl: string;
   /** The reader's day, "2026-12-24". */
   madeOn: string;
+  /** The reader's own colors; without them the card is the app's red. */
+  colors?: WalletTheme | null;
 }
 
 /** The strip across a store card, in points. */
@@ -39,7 +42,8 @@ function rgb(hex: string): string {
 const longDay = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /** The card's pass.json. */
-export function walletPass(d: LibraryCardData, { passType, teamId, serial, pageUrl, madeOn }: WalletCardOptions) {
+export function walletPass(d: LibraryCardData, { passType, teamId, serial, pageUrl, madeOn, colors }: WalletCardOptions) {
+  const { card, ink, label } = colors ?? WALLET_COLORS;
   const address = pageUrl.replace(/^https?:\/\//, "");
   return {
     formatVersion: 1,
@@ -49,9 +53,9 @@ export function walletPass(d: LibraryCardData, { passType, teamId, serial, pageU
     organizationName: "Book Worms",
     description: `${d.name}'s library card`,
     logoText: "Library card",
-    backgroundColor: rgb(WALLET_COLORS.card),
-    foregroundColor: rgb(WALLET_COLORS.ink),
-    labelColor: rgb(WALLET_COLORS.label),
+    backgroundColor: rgb(card),
+    foregroundColor: rgb(ink),
+    labelColor: rgb(label),
     storeCard: {
       headerFields: [{ key: "books", label: "BOOKS READ", value: formatCount(d.books) }],
       secondaryFields: [

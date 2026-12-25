@@ -39,6 +39,8 @@ export interface CardLook {
   edge: string;
   /** A quiet fill: an empty day, a cover slot with no picture. */
   well: string;
+  /** Your theme's accent, on the title and the app's mark in place of the brand's colors (the library card). */
+  accent?: string;
 }
 
 export const CARD_LOOKS: Record<QuoteCardTheme, CardLook> = {
@@ -191,7 +193,7 @@ export function CardBrand({ look, size = 28, plate, address = "bookworms.live" }
           height: size + 2,
           borderRadius: Math.round(size / 3),
           marginRight: Math.round(size / 2),
-          backgroundImage: "linear-gradient(100deg, #e8a44a, #d9645a 48%, #7b5ea7)",
+          ...(look.accent ? { backgroundColor: look.accent } : { backgroundImage: "linear-gradient(100deg, #e8a44a, #d9645a 48%, #7b5ea7)" }),
         }}
       />
       {address}
