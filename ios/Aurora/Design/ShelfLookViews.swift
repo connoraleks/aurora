@@ -301,6 +301,8 @@ struct ShelfEdgeLabel: View {
                     Text(end).fixedSize()
                 }
             }
+            // One height for stars, bar and words, so the names along a shelf line up.
+            .frame(height: face.labelHeight * 0.42)
             .foregroundStyle(quiet)
         }
         .font(.caption2)
