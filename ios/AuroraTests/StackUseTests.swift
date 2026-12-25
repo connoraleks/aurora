@@ -98,6 +98,28 @@ final class StackUseTests: XCTestCase {
         }
     }
 
+    /// Every step of Make it yours, with a theme of your own so its color wells show.
+    func testMakeItYoursFitsAPhonesStack() throws {
+        let reader = try sampleReader()
+        var settings = MyPageSettings()
+        settings.look = AppearancePrefs.deviceLook
+        settings.shelfLookReady = true
+        settings.shelfBackReady = true
+        settings.shelfLook = ShelfLook(shelf: .oak, keepsakes: [.plant])
+        settings.theme = PageTheme(backdrop: .custom, accent: .custom, accentColor: "#c1fffe", backdropColor: "#005871")
+        let shelfBefore = UserDefaults.standard.string(forKey: ShelfLook.storageKey)
+        addTeardownBlock { @MainActor in
+            AppThemeStore.shared.update(theme: PageTheme(), appWide: false)
+            AppearancePrefs.applyToWindows(nil, onPage: false)
+            UserDefaults.standard.set(shelfBefore, forKey: ShelfLook.storageKey)
+        }
+        for step in MakeItYoursStep.allCases {
+            let model = MakeItYoursModel(load: { settings }, send: { _, _ in })
+            try check("Make it yours, \(step.rawValue)", MakeItYoursView(api: reader.api, model: model, step: step), reader,
+                      size: CGSize(width: 466, height: 678), for: 0.8)
+        }
+    }
+
     /// A background color you picked wraps what's on the page and on its cards once more
     /// (PageGround.swift). Folded, where every page uses the most, with each shelf back.
     func testAPickedColorFitsAPhonesStack() throws {

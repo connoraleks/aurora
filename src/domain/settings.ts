@@ -34,7 +34,7 @@ export interface UserSettings {
   friend_requests_from: (typeof FRIEND_REQUESTS)[number];
   /** Private messages: friends only, or nobody. A club's chat is for its members either way. */
   messages_from: (typeof MESSAGES_FROM)[number];
-  /** Friends see a green ring on your photo while you read or just after you log, and when you were last active. */
+  /** Friends see a green ring on your picture while you read or just after you log, and when you were last active. */
   show_reading_now: boolean;
   /** Anonymous usage stats (Settings → Help improve Book Worms). One switch for every device. */
   share_usage_stats: boolean;

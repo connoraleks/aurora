@@ -1046,8 +1046,9 @@ struct HomeView: View {
     }
 }
 
-/// First-day steps on Home: add a book, join a club, add a friend. Each step's button
-/// jumps to where you do it; the card goes away once all three are done, or when dismissed.
+/// First-day steps on Home: add a book, make the app yours, join a club, add a friend. Each step's
+/// button jumps to where you do it; the card goes away once the book, club and friend are there
+/// (nobody has to pick a theme to be done), or when dismissed.
 struct GettingStartedCard: View {
     let hasBook: Bool
     let hasClub: Bool
@@ -1058,6 +1059,7 @@ struct GettingStartedCard: View {
     let onFindFriends: () -> Void
     @Environment(DeepLinks.self) private var links
     @AppStorage("home.gettingStarted.dismissed") private var dismissed = false
+    @AppStorage(MakeItYours.openedKey) private var openedMakeItYours = false
 
     var body: some View {
         if !dismissed, !(hasBook && hasClub && hasFriend) {
@@ -1076,6 +1078,9 @@ struct GettingStartedCard: View {
                     }
                     .padding(.leading, 36)
                 }
+                step("Make it yours",
+                     detail: UIApplication.shared.supportsAlternateIcons ? "Pick a theme, a bookcase and an app icon." : "Pick a theme and a bookcase.",
+                     done: openedMakeItYours || AppThemeStore.shared.theme != nil, action: "Choose") { links.pending = .makeItYours }
                 step("Join or start a club", detail: "Got an invite code? Use Join with a code.", done: hasClub, action: "Clubs") { links.pending = .clubs }
                 step("Add a friend", detail: "Friends see what you're reading and can cheer you on.", done: hasFriend, action: "Find", go: onFindFriends)
             }

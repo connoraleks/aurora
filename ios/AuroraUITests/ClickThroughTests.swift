@@ -52,6 +52,56 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(text("47%").waitForExistence(timeout: 20), "the book page doesn't show the new place")
     }
 
+    // MARK: You
+
+    func testPickAReadyMadePicture() {
+        open("you")
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 40))
+        settings.tap()
+        let add = app.buttons["Add a picture"].firstMatch
+        reach(add)
+        add.tap()
+        let picker = app.navigationBars["Profile picture"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 20))
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertFalse(save.isEnabled, "nothing is picked yet")
+        keepPicture("picture-none")
+        app.buttons["Rose"].firstMatch.tap()
+        let owl = app.buttons["Owl"].firstMatch
+        reach(owl)
+        owl.tap()
+        keepPicture("picture-owl")
+        save.tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 20), "the picture sheet stayed open")
+        // The picker opens on what was saved.
+        let change = app.buttons["Change picture"].firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout: 20))
+        keepPicture("picture-saved")
+        change.tap()
+        XCTAssertTrue(app.buttons["Owl"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Owl"].firstMatch.isSelected, "it doesn't open on the owl")
+        XCTAssertTrue(app.buttons["Rose"].firstMatch.isSelected, "it doesn't open on rose")
+    }
+
+    /// Make it yours: a drawing tapped on the picture step opens the picture sheet on it.
+    func testPickAPictureInMakeItYours() {
+        open("home", ["-showcaseSheet", "makeityours", "-makeItYoursStep", "picture"])
+        XCTAssertTrue(text("Choose your picture").waitForExistence(timeout: 40))
+        keepPicture("make-it-yours-picture")
+        let fox = app.buttons["Fox on ink"].firstMatch
+        reach(fox)
+        fox.tap()
+        let picker = app.navigationBars["Profile picture"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Fox"].firstMatch.isSelected, "it doesn't open on the fox")
+        XCTAssertTrue(app.buttons["Ink"].firstMatch.isSelected, "it doesn't open on ink")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 20), "the picture sheet stayed open")
+        XCTAssertTrue(app.buttons["Change picture"].firstMatch.waitForExistence(timeout: 20))
+        keepPicture("make-it-yours-picture-saved")
+    }
+
     // MARK: Clubs
 
     func testCommentInAClubDiscussion() {
@@ -121,8 +171,8 @@ final class ClickThroughTests: XCTestCase {
 
     // MARK: Helpers
 
-    private func open(_ screen: String) {
-        app.open(screen)
+    private func open(_ screen: String, _ more: [String] = []) {
+        app.open(screen, more)
     }
 
     private func text(_ words: String) -> XCUIElement {

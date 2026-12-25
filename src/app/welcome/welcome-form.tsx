@@ -1,18 +1,23 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { PicturePicker } from "@/components/picture-picker";
+import { ProfilePictureMark } from "@/components/profile-picture";
 import { Alert } from "@/components/ui/alert";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { starterPicture } from "@/domain/profile-picture";
 import { HEARD_FROM } from "@/domain/signup-answers";
 import { completeProfileAction, type WelcomeState } from "./actions";
 
-export function WelcomeForm({ username, displayName, next }: { username: string; displayName: string; next: string }) {
+export function WelcomeForm({ userId, username, displayName, pictureUrl, next }: { userId: string; username: string; displayName: string; pictureUrl: string | null; next: string }) {
   const [state, action, pending] = useActionState<WelcomeState, FormData>(completeProfileAction, {});
   return (
     <form action={action} className="flex flex-col gap-5">
       <input type="hidden" name="next" value={next} />
       {state.error && <Alert tone="danger">{state.error}</Alert>}
+      <PictureField userId={userId} name={displayName} initialUrl={pictureUrl} />
       <Field label="Your name" error={state.fieldErrors?.display_name}>
         {(props) => <Input {...props} name="display_name" defaultValue={displayName} maxLength={60} required autoComplete="name" />}
       </Field>
@@ -29,6 +34,41 @@ export function WelcomeForm({ username, displayName, next }: { username: string;
         {pending ? "Saving…" : "Continue"}
       </Button>
     </form>
+  );
+}
+
+/**
+ * A new member starts with a drawing, already chosen for them: Continue keeps it, and "Change
+ * picture" opens the same picker Settings has, which saves what they pick right away.
+ */
+function PictureField({ userId, name, initialUrl }: { userId: string; name: string; initialUrl: string | null }) {
+  const [url, setUrl] = useState(initialUrl);
+  const [picking, setPicking] = useState(false);
+  const starter = starterPicture(userId);
+  return (
+    <div className="flex items-center gap-4">
+      {url ? <Avatar name={name} src={url} className="size-20" /> : <ProfilePictureMark pick={starter} className="size-20" />}
+      <div className="flex flex-col items-start gap-2">
+        <span className="text-sm font-medium text-ink">Your picture</span>
+        <Button size="sm" variant="secondary" onClick={() => setPicking(true)}>
+          Change picture
+        </Button>
+      </div>
+      {picking && (
+        <PicturePicker
+          name={name}
+          userId={userId}
+          url={url}
+          starter={starter}
+          plate={null}
+          onClose={() => setPicking(false)}
+          onSaved={(saved) => {
+            setUrl(saved);
+            setPicking(false);
+          }}
+        />
+      )}
+    </div>
   );
 }
 

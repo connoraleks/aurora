@@ -21,6 +21,10 @@ final class DeepLinks {
         case shelf, clubs, friends, messages
         /// In-app only: the You tab (your own profile and account).
         case you
+        /// In-app only: Settings, over the tab you're on (a "What's new" button).
+        case settings
+        /// In-app only: the Make it yours walkthrough, over the tab you're on.
+        case makeItYours
         /// League and duels: the app switches to Social's Friends half and pushes the page.
         case league
         /// In-app only: Social's Friends half, scrolled to Friend activity (Home's cheers line,

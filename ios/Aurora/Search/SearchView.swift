@@ -121,6 +121,7 @@ struct SearchView: View {
                 switch place {
                 case .whatsNew: WhatsNewListView()
                 case .audible: AudibleAutoLogView()
+                case .widgets: WidgetsPage()
                 // The rest open a sheet or another tab (see `go`).
                 default: EmptyView()
                 }
@@ -539,7 +540,7 @@ struct SearchView: View {
     private func go(to place: SearchPlace) {
         remember()
         switch place {
-        case .whatsNew, .audible: path.append(place)
+        case .whatsNew, .audible, .widgets: path.append(place)
         case .stats: path.append(ReadingRoute.stats)
         case .readingGoal: path.append(ReadingRoute.goals)
         // Here and not under Social, so its way back leads to what you searched for.
@@ -547,6 +548,7 @@ struct SearchView: View {
         case .notifications: path.append(NotificationsRoute())
         case .settings: showsSettings = true
         case .theme: customizingTheme = true
+        case .makeItYours: links.pending = .makeItYours
         case .startClub: startingClub = true
         case .discover: links.pending = .discover
         case .messages: links.pending = .messages

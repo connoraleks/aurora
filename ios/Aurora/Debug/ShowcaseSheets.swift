@@ -28,6 +28,18 @@ enum ShowcaseSheets {
         }
     }
 
+    /// 1.3's What's new: a lead, and a list behind it.
+    private static var personalizationUpdate: WhatsNewUpdate {
+        let lead = WhatsNewItem(
+            title: "The personalization update",
+            how: "Every color choice is in one place now, and there are more shelves, keepsakes, app icons and widgets to choose from.",
+            icon: "sparkles", action: .init(label: "Make it yours", to: "make-it-yours"), lead: true
+        )
+        let rest = WhatsNewItem(title: "Message your friends", how: "Social has a third tab, Messages. Pick a friend and write.", icon: "people",
+                                action: .init(label: "Open Messages", to: "messages"))
+        return WhatsNewUpdate([WhatsNewRelease(id: "2026-12-25b", liveAt: .now, items: [lead, rest])])!
+    }
+
     @MainActor @ViewBuilder
     static func sheet(_ name: String, api: AuroraAPI) -> some View {
         let entry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern)!
@@ -81,6 +93,14 @@ enum ShowcaseSheets {
         case "gift":
             GiveBookSheet(api: api, gift: .init(bookId: entry.bookId, title: title, author: entry.book.authors.first,
                                                 coverURL: entry.coverUrl.flatMap(URL.init(string:)), friend: GiftFriend(username: "priya", firstName: "Priya")))
+        case "makeityours":
+            // `-makeItYoursStep bookcase` starts on that step.
+            WithShelf(api: api) {
+                MakeItYoursView(api: api, model: MakeItYoursModel(load: { LayoutHarness.customizePreview.settings }, send: { _, _ in }),
+                                step: UserDefaults.standard.string(forKey: "makeItYoursStep").flatMap(MakeItYoursStep.init(rawValue:)) ?? .theme)
+            }
+        case "widgets": NavigationStack { WidgetsPage() }
+        case "whatsnew": WhatsNewSheet(update: Self.personalizationUpdate) { _ in }
         case "words":
             let _ = saveWords()
             NavigationStack { SavedWordsView() }

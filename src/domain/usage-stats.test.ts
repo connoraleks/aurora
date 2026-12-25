@@ -27,6 +27,7 @@ describe("usage stats", () => {
     expect(screenName("/people/connor")).toBe("Profile");
     expect(screenName("/friends/people")).toBe("People");
     expect(screenName("/profile/customize")).toBe("Customize page");
+    expect(screenName("/make-it-yours")).toBe("Make it yours");
     expect(screenName("/goals")).toBe("Goals");
     expect(screenName("/join/ABCD-1234")).toBe("Join a club");
     expect(screenName("/shelf?q=dune&status=reading")).toBe("Library");

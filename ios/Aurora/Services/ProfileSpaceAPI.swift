@@ -436,7 +436,11 @@ extension AuroraAPI {
         // Favorite genres live on your profile (Settings edits the same list).
         if s.showcaseReady { try await setFavoriteGenres(Array(s.favoriteGenres.prefix(ProfileShowcaseRules.genresMax))) }
         // So does your bookplate.
-        if s.bookplateReady { try await setBookplate(s.bookplate) }
+        if s.bookplateReady {
+            try await setBookplate(s.bookplate)
+            // Your picture is a copy of it when you chose to use it. Your page is saved either way.
+            try? await refreshBookplatePicture(s.bookplate)
+        }
         // Your shelf style and keepsakes live with your other bookcase settings.
         if s.shelfLookReady { try await saveShelfLook(s.shelfLook, earned: s.keepsakesEarned, backReady: s.shelfBackReady) }
         if let look { try await saveAppLook(look) }

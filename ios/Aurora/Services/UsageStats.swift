@@ -46,7 +46,7 @@ enum UsageStats {
         "Landing", "Sign in", "Welcome", "Join a club", "Home", "Library", "Find a book", "Search", "Author", "Book", "Give a book",
         "Discover", "Help me pick", "Import", "Stats", "Reading history", "Goals", "Clubs", "Club", "Club discussion", "Club meetings",
         "Club vote", "Club polls", "Club settings", "Club wishlists", "Club goal", "Club books", "Club members", "Friends", "League", "Buddy read",
-        "Messages", "Chat", "People", "Profile", "Customize page", "Notifications", "Settings", "Send feedback", "Acknowledgements",
+        "Messages", "Chat", "People", "Profile", "Customize page", "Make it yours", "Widgets", "Notifications", "Settings", "Send feedback", "Acknowledgements",
         "What's new", "Reports inbox", "Reader", "Story so far", "Other",
     ]
 

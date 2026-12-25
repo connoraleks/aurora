@@ -2,7 +2,7 @@ import "server-only";
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { bookplateFrame, bookplateLayout, contentTone, motifPath, toneColor, type Bookplate } from "@/domain/bookplate";
+import { BOOKPLATE_SMALL, bookplateFrame, bookplateLayout, contentTone, motifPath, toneColor, type Bookplate } from "@/domain/bookplate";
 import { quoteCardCoverAllowed, quoteCardCoverNext, type QuoteCardTheme } from "@/domain/quote-card";
 import { storedCoverCopyUrl } from "@/domain/stored-covers";
 
@@ -64,17 +64,18 @@ export const CARD_LOOKS: Record<QuoteCardTheme, CardLook> = {
 
 /**
  * A reader's bookplate, as the pages draw it (src/components/bookplate.tsx). The frame and
- * drawing are one small SVG; the initials are lettered over it in the card's own font.
+ * drawing are one small SVG; the initials are lettered over it in the card's own font. `small`
+ * draws it as it looks a thumbnail across, at any size (a profile picture).
  */
-export function CardBookplate({ plate, size }: { plate: Bookplate; size: number }) {
-  const layout = bookplateLayout(plate, size);
+export function CardBookplate({ plate, size, small = false }: { plate: Bookplate; size: number; small?: boolean }) {
+  const layout = bookplateLayout(plate, small ? BOOKPLATE_SMALL - 1 : size);
   const content = toneColor(contentTone(plate.frame), plate.ink);
   const unit = size / 100;
   const paint = (tone: "paper" | "ink" | undefined) => (tone ? toneColor(tone, plate.ink) : "none");
   return (
     <div style={{ display: "flex", position: "relative", width: size, height: size }}>
       <svg width={size} height={size} viewBox="0 0 100 100" style={{ position: "absolute", left: 0, top: 0 }}>
-        {bookplateFrame(plate.frame, false).map((shape, i) =>
+        {bookplateFrame(plate.frame, small).map((shape, i) =>
           shape.kind === "circle" ? (
             <circle key={i} cx={shape.cx} cy={shape.cy} r={shape.r} fill={paint(shape.fill)} stroke={paint(shape.stroke)} strokeWidth={shape.width ?? 0} />
           ) : (

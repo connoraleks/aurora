@@ -49,12 +49,14 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
 /// The App icon row of Settings → Appearance: every icon as a small tile, the one in use
 /// outlined. A tap changes the Home Screen icon at once (iOS confirms it with its own alert).
 struct AppIconPickerRow: View {
+    /// Off where the page's own title says it (Make it yours).
+    var showsTitle = true
     @State private var current = AppIconChoice.shelf
     @State private var failed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("App icon")
+            if showsTitle { Text("App icon") }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 10, alignment: .top)], spacing: 12) {
                 ForEach(AppIconChoice.allCases) { choice in
                     Button { pick(choice) } label: { tile(choice) }

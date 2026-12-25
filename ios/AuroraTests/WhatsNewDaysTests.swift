@@ -70,4 +70,35 @@ final class WhatsNewDaysTests: XCTestCase {
     func testTheSheetListsSixAndOneOrTwoMoreRatherThanAButtonForThem() {
         XCTAssertEqual([1, 6, 7, 8, 9, 33].map(WhatsNew.popupFirst), [1, 6, 7, 8, 6, 6])
     }
+
+    private func highlights(_ count: Int, headlines: Set<Int>) -> [WhatsNewItem] {
+        (0 ..< count).map { WhatsNewItem(title: "\($0)", how: "", icon: "star", action: nil, headline: headlines.contains($0) ? true : nil) }
+    }
+
+    func testTheHeadlinesLeadOnlyWhenTheRestWaitBehindAButton() {
+        XCTAssertEqual(WhatsNew.popupOrder(highlights(8, headlines: [5])).map(\.title), (0 ..< 8).map(String.init))
+        XCTAssertEqual(WhatsNew.popupOrder(highlights(9, headlines: [4, 7])).map(\.title), ["4", "7", "0", "1", "2", "3", "5", "6", "8"])
+    }
+
+    func testAnOpenSettingsButtonHasSomewhereToGo() {
+        let action = WhatsNewItem.Action(label: "Open Settings", to: "settings")
+        XCTAssertEqual(WhatsNewItem(title: "T", how: "", icon: "star", action: action).route, .settings)
+    }
+
+    func testALeadHasTheSheetToItself() {
+        let action = WhatsNewItem.Action(label: "Make it yours", to: "make-it-yours")
+        let lead = WhatsNewItem(title: "The personalization update", how: "", icon: "star", action: action, lead: true)
+        let told = WhatsNew.popupLead([highlights(1, headlines: [])[0], lead])
+        XCTAssertEqual(told.lead, lead)
+        XCTAssertEqual(told.rest.map(\.title), ["0"])
+        XCTAssertEqual(lead.route, .makeItYours)
+        XCTAssertNil(WhatsNew.popupLead(highlights(3, headlines: [1])).lead)
+        XCTAssertEqual(WhatsNew.popupLead(highlights(3, headlines: [1])).rest.count, 3)
+    }
+
+    func testAHeadlineIsOptionalInTheList() throws {
+        let json = #"[{"title":"A","how":"","icon":"star","headline":true},{"title":"B","how":"","icon":"star"}]"#
+        let items = try JSONDecoder().decode([WhatsNewItem].self, from: Data(json.utf8))
+        XCTAssertEqual(items.map(\.headline), [true, nil])
+    }
 }
