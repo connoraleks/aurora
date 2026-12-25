@@ -57,7 +57,7 @@ type Choice = { kind: "as-is" } | { kind: "photo"; photo: Blob; preview: string 
 
 /**
  * The one place to choose your picture: a photo, a ready-made drawing in a color, or your
- * bookplate. Opened from Settings and from signing up. Matches the iPhone app's
+ * bookplate. Opened from Settings, Make it yours and signing up. Matches the iPhone app's
  * ProfilePictureSheet.
  */
 export function PicturePicker({
@@ -65,6 +65,7 @@ export function PicturePicker({
   userId,
   url,
   starter,
+  first,
   plate,
   onClose,
   onSaved,
@@ -75,6 +76,8 @@ export function PicturePicker({
   url: string | null;
   /** The drawing a new member is about to start with (signing up): the picker opens on it. */
   starter?: ReadyPicture;
+  /** The drawing somebody just tapped to get here (Make it yours): picked already, for them to save. */
+  first?: ReadyPicture;
   /** Your bookplate, when you have one. */
   plate: Bookplate | null;
   onClose: () => void;
@@ -82,8 +85,8 @@ export function PicturePicker({
 }) {
   const now = pictureKind(url);
   const opened = now.kind === "ready" ? now : now.kind === "none" ? starter : undefined;
-  const [choice, setChoice] = useState<Choice>(opened ? { kind: "ready", picture: opened.picture } : now.kind === "bookplate" && plate ? { kind: "bookplate" } : { kind: "as-is" });
-  const [color, setColor] = useState<PictureColor>(opened?.color ?? starterPicture(userId).color);
+  const [choice, setChoice] = useState<Choice>(first ? { kind: "ready", picture: first.picture } : opened ? { kind: "ready", picture: opened.picture } : now.kind === "bookplate" && plate ? { kind: "bookplate" } : { kind: "as-is" });
+  const [color, setColor] = useState<PictureColor>(first?.color ?? opened?.color ?? starterPicture(userId).color);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement>(null);

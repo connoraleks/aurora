@@ -55,6 +55,7 @@ struct SettingsView: View {
     @State private var showsDelete = false
     @State private var showsPassword = false
     @State private var customizingTheme = false
+    @State private var makingItYours = false
     @State private var importingBooks = false
     @State private var confirmSignOut = false
     /// Open reports, when this account runs Book Worms; nil for everyone else.
@@ -122,6 +123,11 @@ struct SettingsView: View {
                     // Keep this sheet's copy in step, or its next save would put the old look back.
                     if let look = saved.look { settings.look = look }
                 }, startStep: .theme)
+            }
+            .sheet(isPresented: $makingItYours) {
+                MakeItYoursView(api: api, onPicture: showPicture) { saved in
+                    if let look = saved.look { settings.look = look }
+                }
             }
             .sheet(isPresented: $importingBooks) {
                 ImportBooksView(api: api) { await shelf.refresh() }
@@ -192,30 +198,45 @@ struct SettingsView: View {
         Section {
             // Night or Paper, the cover glow and your colors are all picked on your page
             // (Customize your page > Theme). This opens that step alone and comes back here.
-            Button { customizingTheme = true } label: {
-                HStack(spacing: 8) {
-                    LabeledContent("Theme and colors") {
-                        Text(settings.look.name(with: AppThemeStore.shared.theme)).foregroundStyle(Theme.inkMuted)
-                    }
-                    // A long value goes under the title; the arrow still belongs at the edge.
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.inkFaint)
-                        .accessibilityHidden(true)
+            opensSheet({ customizingTheme = true }) {
+                LabeledContent("Theme and colors") {
+                    Text(settings.look.name(with: AppThemeStore.shared.theme)).foregroundStyle(Theme.inkMuted)
                 }
             }
-            .foregroundStyle(Theme.ink)
+            opensSheet({ makingItYours = true }) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Make it yours")
+                    Text("A few quick picks: a theme, your picture, a bookcase, and where to find the rest.")
+                        .font(.footnote).foregroundStyle(Theme.inkMuted)
+                }
+            }
             Picker("Icon size", selection: setting(\.iconSize)) {
                 ForEach(IconSize.allCases) { Text($0.label).tag($0.rawValue) }
             }
             // The Home Screen icon: this phone only, so it isn't part of the account.
             if UIApplication.shared.supportsAlternateIcons { AppIconPickerRow() }
+            NavigationLink("Widgets") { WidgetsPage() }
         } header: {
             Text("Appearance")
         } footer: {
-            Text("Night or Paper, your colors and the glow are all picked on your profile, and the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo. The app icon is for this device only.")
+            Text("Night or Paper, your colors and the glow are all in Theme and colors, and the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo. The app icon is for this device only.")
         }
+    }
+
+    /// A row that opens a sheet, with the arrow of the rows that open a page.
+    private func opensSheet<Words: View>(_ open: @escaping () -> Void, @ViewBuilder label: () -> Words) -> some View {
+        let label = label()
+        return Button(action: open) {
+            HStack(spacing: 8) {
+                // A long value goes under the title; the arrow still belongs at the edge.
+                label.frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.inkFaint)
+                    .accessibilityHidden(true)
+            }
+        }
+        .foregroundStyle(Theme.ink)
     }
 
     private var readingSection: some View {
@@ -354,7 +375,7 @@ struct SettingsView: View {
                 Text(auth.hasPassword ? "Sign in with your password or a code sent to your email." : "You sign in with a code sent to your email. Add a password to sign in without waiting for it.")
             }
             Section {
-                NavigationLink("What's new") { WhatsNewListView(inSettings: true).environment(\.auroraAPI, api) }
+                NavigationLink("What's new") { WhatsNewListView(inSettings: true, makeItYours: { makingItYours = true }).environment(\.auroraAPI, api) }
                 if let exportURL {
                     ShareLink("Share my data", item: exportURL).accentWords()
                 } else {

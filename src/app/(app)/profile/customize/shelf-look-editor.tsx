@@ -23,13 +23,71 @@ const HINT =
   "The boards your books stand on, what's behind them, and small keepsakes set out among them. They show on your profile and in your own Library. Each keepsake comes with a stamp.";
 
 /** Three book spines, to show a board with something on it. */
-function Spines() {
+export function Spines() {
   return (
     <>
       <span aria-hidden className="h-9 w-2.5 rounded-[2px] bg-ink-muted" />
       <span aria-hidden className="h-11 w-3 rounded-[2px] bg-accent" />
       <span aria-hidden className="h-8 w-2.5 rounded-[2px] bg-ink-faint" />
     </>
+  );
+}
+
+/** Which boards your books stand on. */
+export function ShelfStylePicker({ value, onChange }: { value: ShelfLook; onChange: (next: ShelfLook) => void }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="pb-2 text-sm font-medium text-ink">Shelf style</legend>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        {SHELF_STYLES.map((shelf) => (
+          <button
+            key={shelf}
+            type="button"
+            aria-pressed={value.shelf === shelf}
+            onClick={() => onChange({ ...value, shelf })}
+            className={cn(
+              "flex min-h-11 flex-col items-center gap-2 rounded-xl border px-2 pb-2 pt-3 text-xs transition-colors",
+              value.shelf === shelf ? "border-ink bg-surface text-ink" : "border-line text-ink-muted hover:border-line-strong",
+            )}
+          >
+            <ShelfSample shelf={shelf} className="w-full px-2">
+              <Spines />
+            </ShelfSample>
+            {SHELF_LABELS[shelf]}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** What's behind the shelves: only offered with a shelf style, since a back needs a board to end on. */
+export function ShelfBackPicker({ value, onChange }: { value: ShelfLook; onChange: (next: ShelfLook) => void }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="pb-2 text-sm font-medium text-ink">Shelf back</legend>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {SHELF_BACKS.map((back) => (
+          <button
+            key={back}
+            type="button"
+            aria-pressed={value.back === back}
+            onClick={() => onChange({ ...value, back })}
+            className={cn(
+              "flex min-h-11 flex-col items-center gap-2 rounded-xl border px-2 pb-2 pt-2 text-xs transition-colors",
+              value.back === back ? "border-ink bg-surface text-ink" : "border-line text-ink-muted hover:border-line-strong",
+            )}
+          >
+            <ShelfSample shelf={value.shelf} back={back} className="w-full px-2 pt-2">
+              <Spines />
+              <KeepsakeMark keepsake="hourglass" className="w-9" />
+            </ShelfSample>
+            {SHELF_BACK_LABELS[back]}
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-ink-muted">What&rsquo;s behind your books and keepsakes, so pale ones stand out. Blur follows your background color, and Color your cards.</p>
+    </fieldset>
   );
 }
 
@@ -70,55 +128,8 @@ export function ShelfLookSection({
         ))}
       </ShelfSample>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="pb-2 text-sm font-medium text-ink">Shelf style</legend>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-          {SHELF_STYLES.map((shelf) => (
-            <button
-              key={shelf}
-              type="button"
-              aria-pressed={value.shelf === shelf}
-              onClick={() => onChange({ ...value, shelf })}
-              className={cn(
-                "flex min-h-11 flex-col items-center gap-2 rounded-xl border px-2 pb-2 pt-3 text-xs transition-colors",
-                value.shelf === shelf ? "border-ink bg-surface text-ink" : "border-line text-ink-muted hover:border-line-strong",
-              )}
-            >
-              <ShelfSample shelf={shelf} className="w-full px-2">
-                <Spines />
-              </ShelfSample>
-              {SHELF_LABELS[shelf]}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      {backReady && value.shelf !== "none" && (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="pb-2 text-sm font-medium text-ink">Shelf back</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {SHELF_BACKS.map((back) => (
-              <button
-                key={back}
-                type="button"
-                aria-pressed={value.back === back}
-                onClick={() => onChange({ ...value, back })}
-                className={cn(
-                  "flex min-h-11 flex-col items-center gap-2 rounded-xl border px-2 pb-2 pt-2 text-xs transition-colors",
-                  value.back === back ? "border-ink bg-surface text-ink" : "border-line text-ink-muted hover:border-line-strong",
-                )}
-              >
-                <ShelfSample shelf={value.shelf} back={back} className="w-full px-2 pt-2">
-                  <Spines />
-                  <KeepsakeMark keepsake="hourglass" className="w-9" />
-                </ShelfSample>
-                {SHELF_BACK_LABELS[back]}
-              </button>
-            ))}
-          </div>
-          <p className="text-sm text-ink-muted">What&rsquo;s behind your books and keepsakes, so pale ones stand out. Blur follows your background color, and Color your cards.</p>
-        </fieldset>
-      )}
+      <ShelfStylePicker value={value} onChange={onChange} />
+      {backReady && value.shelf !== "none" && <ShelfBackPicker value={value} onChange={onChange} />}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="pb-2 text-sm font-medium text-ink">

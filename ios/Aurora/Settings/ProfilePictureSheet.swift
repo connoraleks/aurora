@@ -2,7 +2,7 @@ import PhotosUI
 import SwiftUI
 
 /// The one place to choose your picture: a photo, a ready-made drawing in a color, or your
-/// bookplate. Opened from Settings and from "Make it yours". Matches the website's
+/// bookplate. Opened from Settings, the Make it yours walkthrough and signing up. Matches the website's
 /// PicturePicker (src/components/picture-picker.tsx).
 struct ProfilePictureSheet: View {
     let api: AuroraAPI
@@ -34,15 +34,17 @@ struct ProfilePictureSheet: View {
     @State private var error: String?
     @State private var width: CGFloat = 0
 
-    init(api: AuroraAPI, name: String, url: String?, starter: ProfilePicture? = nil, plate: Bookplate? = nil, onSaved: @escaping (String?) -> Void) {
+    /// `first`: the drawing somebody just tapped to get here (Make it yours), picked already for
+    /// them to save.
+    init(api: AuroraAPI, name: String, url: String?, starter: ProfilePicture? = nil, first: ProfilePicture? = nil, plate: Bookplate? = nil, onSaved: @escaping (String?) -> Void) {
         self.api = api
         self.name = name
         self.url = url
         self.starter = starter
         self.onSaved = onSaved
         let opened = Self.opened(url: url, starter: starter)
-        _choice = State(initialValue: opened.map { Choice.ready($0.drawing) } ?? Choice.asIs)
-        _tint = State(initialValue: opened?.tint ?? .plum)
+        _choice = State(initialValue: (first ?? opened).map { Choice.ready($0.drawing) } ?? Choice.asIs)
+        _tint = State(initialValue: (first ?? opened)?.tint ?? .plum)
         _plate = State(initialValue: plate)
     }
 

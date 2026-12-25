@@ -84,6 +84,24 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["Rose"].firstMatch.isSelected, "it doesn't open on rose")
     }
 
+    /// Make it yours: a drawing tapped on the picture step opens the picture sheet on it.
+    func testPickAPictureInMakeItYours() {
+        open("home", ["-showcaseSheet", "makeityours", "-makeItYoursStep", "picture"])
+        XCTAssertTrue(text("Choose your picture").waitForExistence(timeout: 20))
+        keepPicture("make-it-yours-picture")
+        let fox = app.buttons["Fox on ink"].firstMatch
+        reach(fox)
+        fox.tap()
+        let picker = app.navigationBars["Profile picture"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Fox"].firstMatch.isSelected, "it doesn't open on the fox")
+        XCTAssertTrue(app.buttons["Ink"].firstMatch.isSelected, "it doesn't open on ink")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 10), "the picture sheet stayed open")
+        XCTAssertTrue(app.buttons["Change picture"].firstMatch.waitForExistence(timeout: 10))
+        keepPicture("make-it-yours-picture-saved")
+    }
+
     // MARK: Clubs
 
     func testCommentInAClubDiscussion() {
@@ -147,9 +165,9 @@ final class ClickThroughTests: XCTestCase {
 
     // MARK: Helpers
 
-    private func open(_ screen: String) {
+    private func open(_ screen: String, _ more: [String] = []) {
         // The reader's own controls start out hidden, so its test asks for them.
-        app.launchArguments = ["-layoutHarness", "showcase-\(screen)", "-readerChrome", "1"]
+        app.launchArguments = ["-layoutHarness", "showcase-\(screen)", "-readerChrome", "1"] + more
         // The sample club has a goal only when asked for one.
         if screen == "club-goal" { app.launchArguments += ["-showcaseHome", "sociable"] }
         app.launch()

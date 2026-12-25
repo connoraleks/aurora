@@ -51,6 +51,7 @@ export function activeTab(pathname: string, me?: string): MainTab | null {
       // Bookcase look, opened from your books.
       return third === "bookcase" ? "library" : "you";
     case "settings":
+    case "make-it-yours":
     case "whats-new":
     case "goals":
       return "you";

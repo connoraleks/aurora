@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useWayBack } from "@/components/back-trail";
 import { BookCover } from "@/components/ui/book-cover";
 import { Alert } from "@/components/ui/alert";
-import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { themeClasses, themeStyle } from "@/components/profile-space";
 import {
@@ -15,8 +15,6 @@ import {
   DEFAULT_CUSTOM_CARD,
   PRESETS,
   PRESET_ACCENTS,
-  customBackdropCss,
-  normalizeHex,
   presetFor,
   resolveAccent,
   textMode,
@@ -40,7 +38,6 @@ import {
 } from "@/domain/profile-space";
 import type { PagePanels, PromptAnswer } from "@/domain/profile-showcase";
 import { LABELS, sameLook, type AppLook } from "@/domain/settings";
-import { storedCoverSrc } from "@/domain/stored-covers";
 import { cn } from "@/lib/cn";
 import type { MyPage } from "@/lib/profile-space";
 import type { Bookplate } from "@/domain/bookplate";
@@ -50,44 +47,12 @@ import { BookplateSection } from "./bookplate-editor";
 import { Choice, LibraryPicker, Part, Section, SingleStep, StepList } from "./editor-parts";
 import { GlowPicker, ModePicker, useLookPreview } from "./look-editor";
 import { ShelfLookSection } from "./shelf-look-editor";
+import { ColorField, PresetPicker, ThemeSample } from "./theme-picker";
 import { ArrangeSection, FavoritesSection, FeaturedSection, PromptsSection } from "./showcase-editor";
 
 /** Save stays in reach while the page scrolls, above the phone's tab bar. */
 const saveBar =
   "sticky bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.5rem)] z-10 flex w-fit flex-wrap gap-2 rounded-full border border-line bg-surface-raised p-1.5 shadow-lg sm:bottom-4";
-
-/** A color well plus its hex, for a custom accent or backdrop. */
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
-  const [text, setText] = useState(value);
-  const [shown, setShown] = useState(value);
-  if (value !== shown) {
-    setShown(value);
-    setText(value);
-  }
-  return (
-    <div className="flex items-center gap-2">
-      <input
-        type="color"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-label={label}
-        className="size-11 shrink-0 cursor-pointer rounded-xl border border-line bg-transparent p-1"
-      />
-      <Input
-        value={text}
-        maxLength={7}
-        onChange={(e) => {
-          setText(e.target.value);
-          const hex = normalizeHex(e.target.value);
-          if (hex) onChange(hex);
-        }}
-        aria-label={`${label}, as a hex code`}
-        className="w-28 font-mono"
-        spellCheck={false}
-      />
-    </div>
-  );
-}
 
 /** A scrap of your page with one card on it, as each choice would look. */
 function CardSwatch({ theme }: { theme: PageTheme }) {
@@ -220,26 +185,7 @@ export function PageEditor({
       value={[LABELS.theme[look.theme], PRESETS.find((p) => p.id === preset)?.label ?? "Your own", themeBook?.title].filter(Boolean).join(", ")}
       hint="How Book Worms looks, all in one place. Friends see the backdrop, cards, accent and font on your page. Night or Paper and the cover glow are only for you."
     >
-      <div className={cn("relative isolate overflow-hidden rounded-2xl border border-line p-5", themeClasses(shownTheme))} style={themeStyle(shownTheme)}>
-        {theme.backdrop === "cover" && coverBook?.cover_url ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a blurred wash of a catalog cover, like CoverBackdrop
-          <img src={storedCoverSrc(coverBook.cover_url)} alt="" aria-hidden className="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-60 blur-2xl saturate-150" />
-        ) : (
-          <div aria-hidden className={cn("absolute inset-0 -z-10", washStops(shownTheme) ? "bg-page-wash" : "bg-page-backdrop opacity-(--theme-wash)")} />
-        )}
-        <p className="font-page text-2xl font-semibold text-ink">How your page looks</p>
-        <div className="glass mt-3 flex flex-col gap-3 rounded-2xl p-4">
-          <p className="flex items-center gap-2 text-sm italic text-ink">
-            <span aria-hidden className="bg-page-accent size-2.5 rounded-full" />
-            {status.trim() || "Your status line"}
-          </p>
-          <p className="text-sm text-ink-muted">Small text on a card</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className={buttonClasses({ size: "sm" })}>A button</span>
-            <span className="text-sm font-semibold text-accent underline underline-offset-2">A link</span>
-          </div>
-        </div>
-      </div>
+      <ThemeSample theme={shownTheme} cover={coverBook?.cover_url ?? null} status={status.trim()} />
       {theme.backdrop === "cover" && (
         <p className="text-sm text-ink-muted">
           {coverBook
@@ -248,25 +194,7 @@ export function PageEditor({
         </p>
       )}
       <ModePicker value={look.theme} onChange={(mode) => changeLook({ theme: mode })} />
-      <fieldset className="flex flex-col gap-2">
-        <legend className="pb-2 text-sm font-medium text-ink">Ready-made themes</legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {PRESETS.map((p) => (
-            <Choice key={p.id} selected={preset === p.id} onClick={() => setTheme({ ...theme, ...p.theme })}>
-              <span aria-hidden className={cn("bg-page-backdrop relative h-10 w-full rounded-lg", `page-backdrop-${p.theme.backdrop}`)}>
-                <span className={cn("bg-page-accent absolute right-1.5 bottom-1.5 size-4 rounded-full ring-2 ring-surface", `page-accent-${p.theme.accent}`)} />
-              </span>
-              {p.label}
-            </Choice>
-          ))}
-          <Choice selected={preset === null} onClick={() => setTheme({ ...theme, accent: "custom", backdrop: "custom" })}>
-            <span aria-hidden className="relative h-10 w-full rounded-lg" style={{ backgroundImage: customBackdropCss(backdropColor) }}>
-              <span className="absolute right-1.5 bottom-1.5 size-4 rounded-full ring-2 ring-surface" style={{ backgroundColor: accentColor }} />
-            </span>
-            Your own
-          </Choice>
-        </div>
-      </fieldset>
+      <PresetPicker theme={shownTheme} accentColor={accentColor} backdropColor={backdropColor} onPick={(changes) => setTheme({ ...theme, ...changes })} />
       <fieldset className="flex flex-col gap-2">
         <legend className="pb-2 text-sm font-medium text-ink">Backdrop</legend>
         <ColorField

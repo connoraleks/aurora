@@ -424,7 +424,6 @@ struct CustomizePageSheet: View {
     /// With the Theme step: start at the theme book, at the bottom of it.
     var startsAtThemeBook = false
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var settings = MyPageSettings()
     @State private var original = MyPageSettings()
     @State private var library: [SpaceBook] = []
@@ -682,38 +681,20 @@ struct CustomizePageSheet: View {
 
     private var themeSection: some View {
         Section {
-            // A small sample of the page: backdrop, heading font, and a card with a button and a link.
-            VStack(alignment: .leading, spacing: 12) {
-                Text("How your page looks").font(settings.theme.font.font(22)).foregroundStyle(settings.theme.ink)
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Circle().fill(settings.theme.tint).frame(width: 9, height: 9)
-                        Text(settings.statusText.isEmpty ? "Your status line" : settings.statusText).italic().foregroundStyle(Theme.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .font(.subheadline)
-                    Text("Small text on a card").font(.footnote).foregroundStyle(settings.theme.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 12) { sampleButton; sampleLink }
-                        VStack(alignment: .leading, spacing: 8) { sampleButton; sampleLink }
-                    }
-                    .padding(.top, 2)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassPanel(cornerRadius: 16, padding: 14)
-                .environment(\.pageTheme, settings.theme)
+            ThemeSample(theme: settings.theme, statusText: settings.statusText, cover: coverBook?.coverUrl.flatMap(URL.init(string:)))
+                .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+
+            if let look = settings.look {
+                ThemeModeGrid(look: look) { settings.look?.theme = $0.id }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .background(ThemePreviewBackground(theme: settings.theme, cover: coverBook?.coverUrl.flatMap(URL.init(string:))))
-            .onPage(side: settings.theme.side)
-            .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-            .accessibilityElement(children: .combine)
 
-            if let look = settings.look { modeGrid(look) }
-
-            presetGrid
+            // One tap sets backdrop, accent and heading font together, and leaves your cards alone;
+            // "Your own" switches both colors to Custom.
+            ThemePresetGrid(theme: settings.theme, customAccent: customAccent, customBackdrop: customBackdrop) { backdrop, accent, font in
+                pickBackdrop(backdrop)
+                pickAccent(accent)
+                if let font { settings.theme.font = font }
+            }
 
             colorChoice("Backdrop", hex: shownBackdrop, hint: backdropHint) {
                 customBackdrop = $0
@@ -744,34 +725,6 @@ struct CustomizePageSheet: View {
             }
         } footer: {
             Text("How Book Worms looks, all in one place. Friends see the backdrop, cards, accent and font on your page. Night or Paper and the cover glow are only for you.")
-        }
-    }
-
-    private var sampleButton: some View {
-        Text("A button")
-            .font(.footnote.weight(.semibold))
-            .padding(.horizontal, 14).padding(.vertical, 7)
-            .foregroundStyle(settings.theme.primaryInk)
-            .background(Capsule().fill(settings.theme.primaryFill))
-    }
-
-    private var sampleLink: some View {
-        Text("A link").font(.footnote.weight(.semibold)).underline().foregroundStyle(settings.theme.tint)
-    }
-
-    /// Night, Paper, or whatever this device is set to.
-    private func modeGrid(_ look: AppLook) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            choiceGrid("Night or Paper", AppLook.modes, selected: look.mode, label: \.label) { mode in
-                HStack(spacing: 0) {
-                    if mode.id != "paper" { ModeSwatch(scheme: .dark) }
-                    if mode.id != "night" { ModeSwatch(scheme: .light) }
-                }
-                .frame(height: 40)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line, lineWidth: 1))
-            } pick: { settings.look?.theme = $0.id }
-            Text(AppLook.modeHint).font(.footnote).foregroundStyle(Theme.inkMuted)
         }
     }
 
@@ -823,85 +776,6 @@ struct CustomizePageSheet: View {
                 .accessibilityValue("\(look.backdropIntensity)%")
             }
         }
-    }
-
-    /// One tap sets backdrop, accent and heading font together, and leaves your cards alone;
-    /// "Your own" switches both colors to Custom.
-    private var presetGrid: some View {
-        let current = AppTheme.preset(for: settings.theme)?.id
-        return VStack(alignment: .leading, spacing: 10) {
-            gridTitle("Ready-made themes")
-            LazyVGrid(columns: tileColumns(100), spacing: 8) {
-                ForEach(AppTheme.presets) { preset in
-                    presetButton(label: preset.label, selected: current == preset.id,
-                                 backdrop: preset.backdrop.gradient, accent: preset.accent.color) {
-                        pickBackdrop(preset.backdrop)
-                        pickAccent(preset.accent)
-                        settings.theme.font = preset.font
-                    }
-                }
-                presetButton(label: "Your own", selected: current == nil,
-                             backdrop: AppThemeStore.gradient(AppTheme.customStops(customBackdrop)), accent: Color(UIColor(hex: customAccent))) {
-                    pickBackdrop(.custom)
-                    pickAccent(.custom)
-                }
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
-    /// What a grid of choices is for, as on the website.
-    private func gridTitle(_ text: String) -> some View {
-        Text(text)
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(Theme.ink)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private func presetButton(label: String, selected: Bool, backdrop: LinearGradient, accent: Color, action: @escaping () -> Void) -> some View {
-        tile(label, selected: selected, action: action) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(backdrop)
-                .frame(height: 36)
-                .overlay(alignment: .bottomTrailing) {
-                    Circle().fill(accent).frame(width: 14, height: 14)
-                        .overlay(Circle().stroke(Theme.surfaceRaised, lineWidth: 2))
-                        .padding(6)
-                }
-        }
-    }
-
-    /// A grid's columns: as many as fit, or one at accessibility text sizes, where a name like
-    /// "Typewriter" needs the whole width.
-    private func tileColumns(_ minWidth: CGFloat) -> [GridItem] {
-        typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: minWidth), spacing: 8)]
-    }
-
-    /// One choice in a grid: its swatch over its name, or beside it at accessibility text sizes.
-    private func tile<Swatch: View>(_ label: String, selected: Bool, action: @escaping () -> Void, @ViewBuilder swatch: () -> Swatch) -> some View {
-        let name = Text(label).font(.caption).foregroundStyle(selected ? Theme.ink : Theme.inkMuted)
-        return Button(action: action) {
-            Group {
-                if typeSize.isAccessibilitySize {
-                    HStack(spacing: 12) {
-                        swatch().frame(width: 72)
-                        name.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                } else {
-                    VStack(spacing: 6) {
-                        swatch()
-                        name
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .padding(8)
-            .background(RoundedRectangle(cornerRadius: 12).stroke(selected ? Theme.ink : Theme.line, lineWidth: selected ? 2 : 1))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func pickBackdrop(_ b: PageBackdrop) {
@@ -959,16 +833,12 @@ struct CustomizePageSheet: View {
         _ title: String, _ items: [T], selected: T, label: KeyPath<T, String>, minWidth: CGFloat = 100,
         @ViewBuilder swatch: @escaping (T) -> Swatch, pick: @escaping (T) -> Void
     ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            gridTitle(title)
-            // The same columns as the ready-made themes, so names like "Match device" stay on one line.
-            LazyVGrid(columns: tileColumns(minWidth), spacing: 8) {
-                ForEach(items) { item in
-                    tile(item[keyPath: label], selected: item == selected) { pick(item) } swatch: { swatch(item) }
-                }
+        // The same columns as the ready-made themes, so names like "Match device" stay on one line.
+        ChoiceTileGrid(title: title, minWidth: minWidth) {
+            ForEach(items) { item in
+                ChoiceTile(label: item[keyPath: label], selected: item == selected, action: { pick(item) }) { swatch(item) }
             }
         }
-        .padding(.vertical, 4)
     }
 
     private var themeBookSection: some View {
@@ -1246,23 +1116,6 @@ struct CustomizePageSheet: View {
     }
 }
 
-/// A scrap of the page in Night or Paper, in that mode's own colors whatever you're using now.
-private struct ModeSwatch: View {
-    let scheme: ColorScheme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            // At most 24 wide: Match device puts two of these in one tile, which must still fit its column.
-            Capsule().fill(Theme.ink).frame(maxWidth: 24).frame(height: 5)
-            Capsule().fill(Theme.baseInkFaint).frame(height: 5)
-        }
-        .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(Theme.baseBg)
-        .environment(\.colorScheme, scheme)
-    }
-}
-
 /// A scrap of your page with one card on it, as each choice would look.
 private struct CardSwatch: View {
     let theme: PageTheme
@@ -1391,7 +1244,7 @@ struct LibraryBookPicker: View {
 /// A color's name and the system's color well showing `hex`; what's picked comes back as
 /// "#rrggbb". It looks like SwiftUI's ColorPicker, whose well is only 28 points: this one
 /// takes taps across 44.
-private struct ColorRow: View {
+struct ColorRow: View {
     let title: String
     let hex: String
     let pick: (String) -> Void

@@ -8,6 +8,7 @@ import {
   PICTURE_FILE_SIZE,
   PICTURE_LABELS,
   PICTURE_PAINTS,
+  PICTURE_SHOWN_IN,
   PROFILE_PICTURES,
   bookplateIsPicture,
   bookplatePictureFile,
@@ -87,6 +88,8 @@ describe("the iPhone app's copy", () => {
     const swift = read("ios/Aurora/Domain/ProfilePicture.swift");
     expect(swift).toContain(`case ${PROFILE_PICTURES.join(", ")}\n`);
     expect(swift).toContain(`case ${PICTURE_COLORS.join(", ")}\n`);
+    const shownIn = swift.slice(swift.indexOf("var shownIn: Tint"));
+    for (const picture of PROFILE_PICTURES) expect(shownIn).toContain(`case .${picture}: .${PICTURE_SHOWN_IN[picture]}\n`);
     expect(swift).toContain(`static let fileSize = ${PICTURE_FILE_SIZE}`);
     for (const p of PROFILE_PICTURES) expect(swift, p).toContain(`case .${p}: "${PICTURE_LABELS[p]}"`);
     for (const c of PICTURE_COLORS) {

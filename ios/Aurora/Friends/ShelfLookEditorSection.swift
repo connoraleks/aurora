@@ -20,8 +20,8 @@ struct ShelfLookEditorSection: View {
     var body: some View {
         Section {
             preview
-            styles
-            if backReady, look.shelf != .plain { backs }
+            ShelfStyleChoices(look: $look)
+            if backReady, look.shelf != .plain { ShelfBackChoices(look: $look) }
             keepsakes
         } header: {
             if showsTitle { Text("Bookcase look") }
@@ -46,55 +46,13 @@ struct ShelfLookEditorSection: View {
         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 
-    private var styles: some View {
-        choices("Shelf style") {
-            // Three across and then two: five would squeeze the names on a phone.
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                ForEach(ShelfLook.Style.allCases) { style in
-                    pick(style.label, selected: look.shelf == style) { look.shelf = style } label: {
-                        VStack(spacing: 6) {
-                            ShelfSample(style: style) { ShelfSpines() }.padding(.horizontal, 8)
-                            Text(style.label).font(.caption).foregroundStyle(look.shelf == style ? Theme.ink : Theme.inkMuted)
-                        }
-                        .padding(.top, 4)
-                    }
-                }
-            }
-        }
-    }
-
-    /// What's behind the shelves: only with a shelf style, since a back needs a board to end on.
-    private var backs: some View {
-        choices("Shelf back") {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
-                ForEach(ShelfLook.Back.allCases) { back in
-                    pick(back.label, selected: look.back == back) { look.back = back } label: {
-                        VStack(spacing: 6) {
-                            ShelfSample(style: look.shelf, back: back) {
-                                ShelfSpines()
-                                KeepsakeView(keepsake: .hourglass, decorative: true).frame(width: 22, height: 33)
-                            }
-                            .padding(.horizontal, 8)
-                            Text(back.label).font(.caption).foregroundStyle(look.back == back ? Theme.ink : Theme.inkMuted)
-                        }
-                        .padding(.top, 4)
-                    }
-                }
-            }
-            Text("What's behind your books and keepsakes, so pale ones stand out. Blur follows your background color, and Color your cards.")
-                .font(.footnote)
-                .foregroundStyle(Theme.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
     private var keepsakes: some View {
-        choices("Keepsakes", detail: "\(look.keepsakes.count) of \(ShelfLook.maxKeepsakes) set out") {
+        ChoiceGroup(title: "Keepsakes", detail: "\(look.keepsakes.count) of \(ShelfLook.maxKeepsakes) set out") {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 2), spacing: 8) {
                 ForEach(Keepsake.allCases) { keepsake in
                     let has = earned.contains(keepsake)
                     let at = look.keepsakes.firstIndex(of: keepsake)
-                    pick(label(keepsake, has: has, at: at), selected: at != nil) { toggle(keepsake) } label: {
+                    OutlinedChoice(label: label(keepsake, has: has, at: at), selected: at != nil, action: { toggle(keepsake) }) {
                         VStack(spacing: 2) {
                             KeepsakeView(keepsake: keepsake, decorative: true)
                                 .frame(width: 44, height: 66)
@@ -143,33 +101,5 @@ struct ShelfLookEditorSection: View {
             note = why.message
             UIAccessibility.post(notification: .announcement, argument: why.message)
         }
-    }
-
-    /// A titled group of choices in one row of the form.
-    private func choices<Content: View>(_ title: String, detail: String? = nil, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
-                if let detail { Text(detail).font(.subheadline).foregroundStyle(Theme.inkMuted) }
-            }
-            content()
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(detail.map { "\(title), \($0)" } ?? title)
-    }
-
-    /// One choice: at least 44 points each way, outlined, with a heavier outline when picked.
-    private func pick<Content: View>(_ label: String, selected: Bool, action: @escaping () -> Void, @ViewBuilder label content: () -> Content) -> some View {
-        Button(action: action) {
-            content()
-                .frame(minWidth: 44, maxWidth: .infinity, minHeight: 44)
-                .padding(6)
-                .background(RoundedRectangle(cornerRadius: 12).stroke(selected ? Theme.ink : Theme.line, lineWidth: selected ? 2 : 1))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

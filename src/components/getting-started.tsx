@@ -24,8 +24,9 @@ function remember() {
 }
 
 /**
- * First-day steps on Home: add a book, join a club, add a friend, like the iPhone app's
- * card. Goes away once all three are done, or when closed (remembered on this device in a
+ * First-day steps on Home: add a book, make the app yours, join a club, add a friend, like the
+ * iPhone app's card. Goes away once the book, club and friend are there (nobody has to pick a
+ * theme to be done), or when closed (remembered on this device in a
  * cookie, so Home arrives knowing and can leave out the empty cards that repeat these steps
  * while it shows). `closed` is what the server read from that cookie.
  */
@@ -33,11 +34,14 @@ export function GettingStarted({
   hasBook,
   hasClub,
   hasFriend,
+  isYours,
   closed,
 }: {
   hasBook: boolean;
   hasClub: boolean;
   hasFriend: boolean;
+  /** Has a theme, or opened the walkthrough on this device. */
+  isYours: boolean;
   closed: boolean;
 }) {
   const router = useRouter();
@@ -69,6 +73,7 @@ export function GettingStarted({
       </CardHeader>
       <CardBody className="flex flex-col gap-4">
         <Step done={hasBook} title="Add a book you're reading" detail="Any format: paper, e-reader or audiobook." action="Add" href="/search?type=books" />
+        <Step done={isYours} title="Make it yours" detail="Pick a theme and a bookcase." action="Choose" href="/make-it-yours" />
         <Step done={hasClub} title="Join or start a club" detail="Got an invite link? Open it to join." action="Clubs" href="/clubs" />
         <Step done={hasFriend} title="Add a friend" detail="Friends see what you're reading and can cheer you on." action="Find" href="/friends/people" />
       </CardBody>

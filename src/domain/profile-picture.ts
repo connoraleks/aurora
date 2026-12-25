@@ -67,6 +67,22 @@ const has = <T extends string>(list: readonly T[], value: unknown): value is T =
 
 export const isReadyPicture = (raw: { picture: unknown; color: unknown }): raw is ReadyPicture => has(PROFILE_PICTURES, raw.picture) && has(PICTURE_COLORS, raw.color);
 
+/** The color each drawing is shown in where all twelve stand together and none is picked yet (Make it yours). */
+export const PICTURE_SHOWN_IN: Record<ProfilePicture, PictureColor> = {
+  worm: "plum",
+  cat: "teal",
+  owl: "rose",
+  fox: "ink",
+  dragon: "amber",
+  ghost: "blue",
+  tea: "brick",
+  lamp: "moss",
+  moon: "ink",
+  phones: "rose",
+  mushroom: "teal",
+  stack: "plum",
+};
+
 /** A layer's paint as a color: one of the picked color's own, or the fixed color it names. */
 function paint(value: PictureLayer["fill"], color: PictureColor): string {
   if (!value) return "none";

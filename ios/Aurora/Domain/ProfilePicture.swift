@@ -26,6 +26,23 @@ struct ProfilePicture: Equatable, Hashable {
             case .stack: "Book stack"
             }
         }
+        /// The color it is shown in where all twelve stand together and none is picked yet (Make it yours).
+        var shownIn: Tint {
+            switch self {
+            case .worm: .plum
+            case .cat: .teal
+            case .owl: .rose
+            case .fox: .ink
+            case .dragon: .amber
+            case .ghost: .blue
+            case .tea: .brick
+            case .lamp: .moss
+            case .moon: .ink
+            case .phones: .rose
+            case .mushroom: .teal
+            case .stack: .plum
+            }
+        }
     }
 
     /// The background, and what the parts of a drawing that go with it are painted in. A

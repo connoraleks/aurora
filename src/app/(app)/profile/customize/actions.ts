@@ -22,9 +22,8 @@ const hex = z
   .transform((v) => v.toLowerCase())
   .nullable();
 
-const pageSchema = z.object({
-  status: z.string().max(400),
-  pinned: z.boolean(),
+/** Your theme, as the editor and the Make it yours walkthrough both save it. */
+const themeShape = {
   backdrop: z.enum([...BACKDROPS, "custom"]),
   accent: z.enum([...ACCENTS, "custom"]),
   font: z.enum(HEADING_FONTS),
@@ -33,6 +32,15 @@ const pageSchema = z.object({
   /** Your cards; left out before that migration is live. */
   cards: z.object({ style: z.enum(CARD_STYLES), color: hex }).optional(),
   appWide: z.boolean(),
+};
+
+/** Shelf style, its back and keepsakes; left out before that migration is live (the back before its own is). */
+const shelfLookSchema = z.object({ shelf: z.enum(SHELF_STYLES), back: z.enum(SHELF_BACKS).optional(), keepsakes: z.array(z.enum(KEEPSAKES)).max(KEEPSAKES.length) });
+
+const pageSchema = z.object({
+  status: z.string().max(400),
+  pinned: z.boolean(),
+  ...themeShape,
   /** Night or Paper and the cover glow (your account's settings); left out when they didn't change. */
   look: appLookSchema.optional(),
   themeBookId: z.union([z.literal(""), z.uuid()]),
@@ -48,8 +56,7 @@ const pageSchema = z.object({
     })
     .nullable()
     .optional(),
-  /** Shelf style, its back and keepsakes; left out before that migration is live (the back before its own is). */
-  shelfLook: z.object({ shelf: z.enum(SHELF_STYLES), back: z.enum(SHELF_BACKS).optional(), keepsakes: z.array(z.enum(KEEPSAKES)).max(KEEPSAKES.length) }).optional(),
+  shelfLook: shelfLookSchema.optional(),
   /** Showcases and favorites; left out before that migration is live. */
   showcase: z
     .object({
@@ -69,6 +76,36 @@ const pageSchema = z.object({
 
 export type PageInput = z.input<typeof pageSchema>;
 
+/** What one tap in the walkthrough changed: only that is written. */
+const picksSchema = z.object({ theme: z.object(themeShape).optional(), look: appLookSchema.optional(), shelfLook: shelfLookSchema.optional() });
+
+export type PicksInput = z.input<typeof picksSchema>;
+
+type ThemeInput = z.output<z.ZodObject<typeof themeShape>>;
+
+/** A color of your own was chosen but none was sent. */
+const lacksColor = (t: ThemeInput) => (t.accent === "custom" && !t.accentColor) || (t.backdrop === "custom" && !t.backdropColor) || (t.cards?.style === "custom" && !t.cards.color);
+
+/** Your theme as `profile_pages` keeps it: a color only while it's in use. */
+const themeRow = (t: ThemeInput) => ({
+  backdrop: t.backdrop,
+  accent: t.accent,
+  heading_font: t.font,
+  accent_color: t.accent === "custom" ? t.accentColor : null,
+  backdrop_color: t.backdrop === "custom" ? t.backdropColor : null,
+  ...(t.cards ? { card_style: t.cards.style, card_color: t.cards.style === "custom" ? t.cards.color : null } : {}),
+  app_wide: t.appWide,
+});
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+/** Your shelf look as `user_settings` keeps it. Keepsakes come with stamps: only ones you've earned can be set out. */
+async function shelfLookRow(supabase: Supabase, userId: string, look: z.output<typeof shelfLookSchema>) {
+  const stamps = look.keepsakes.length ? await supabase.from("user_achievements").select("key").eq("user_id", userId) : { data: [], error: null };
+  if (stamps.error) return { error: "Couldn't save your page. Try again." };
+  return shelfLookToStore(look, ((stamps.data ?? []) as { key: string }[]).map((r) => r.key));
+}
+
 /** Saves everything on the Customize your page screen at once. */
 export async function savePageAction(input: PageInput): Promise<PageFormState> {
   const viewer = await getViewer();
@@ -76,23 +113,14 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
   const parsed = pageSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Couldn't save your page." };
   const p = parsed.data;
-  if ((p.accent === "custom" && !p.accentColor) || (p.backdrop === "custom" && !p.backdropColor) || (p.cards?.style === "custom" && !p.cards.color)) return { error: "Pick a color." };
+  if (lacksColor(p)) return { error: "Pick a color." };
   const bookplate = p.bookplate as Bookplate | null | undefined;
   const problem = bookplateProblem(bookplate ?? null);
   if (problem) return { error: problem };
   const status = cleanLine(p.status, STATUS_MAX);
   const supabase = await createClient();
-  // Keepsakes come with stamps: only ones you've earned can be set out.
-  let shelfLook: { bookcase_shelf: string; bookcase_back?: string; bookcase_keepsakes: string[] } | null = null;
-  if (p.shelfLook) {
-    const stamps = p.shelfLook.keepsakes.length
-      ? await supabase.from("user_achievements").select("key").eq("user_id", viewer.id)
-      : { data: [], error: null };
-    if (stamps.error) return { error: "Couldn't save your page. Try again." };
-    const parsedLook = shelfLookToStore(p.shelfLook, ((stamps.data ?? []) as { key: string }[]).map((r) => r.key));
-    if ("error" in parsedLook) return { error: parsedLook.error };
-    shelfLook = parsedLook;
-  }
+  const shelfLook = p.shelfLook ? await shelfLookRow(supabase, viewer.id, p.shelfLook) : null;
+  if (shelfLook && "error" in shelfLook) return { error: shelfLook.error };
   const panels = p.showcase ? panelsToStore(resolvePanels(p.showcase.panelOrder, p.showcase.panelsHidden)) : null;
   const showcase = p.showcase && panels
     ? {
@@ -119,13 +147,7 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
         ...showcase,
         status_text: status || null,
         status_pinned: !!status && p.pinned,
-        backdrop: p.backdrop,
-        accent: p.accent,
-        heading_font: p.font,
-        accent_color: p.accent === "custom" ? p.accentColor : null,
-        backdrop_color: p.backdrop === "custom" ? p.backdropColor : null,
-        ...(p.cards ? { card_style: p.cards.style, card_color: p.cards.style === "custom" ? p.cards.color : null } : {}),
-        app_wide: p.appWide,
+        ...themeRow(p),
         theme_book_id: p.themeBookId || null,
         theme_note: p.themeBookId ? cleanLine(p.themeNote, THEME_NOTE_MAX) || null : null,
       },
@@ -139,6 +161,31 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
   // Your picture is a copy of the bookplate when you chose to use it: keep the two the same.
   if (bookplate !== undefined) await refreshBookplatePicture(supabase, viewer.id);
   // Your theme can color every screen of your app, so refresh them all.
+  revalidatePath("/", "layout");
+  return { saved: Date.now() };
+}
+
+/**
+ * Saves what was just picked in the Make it yours walkthrough, as it's picked: your theme, Night
+ * or Paper, or your shelves. The rest of your page isn't sent, so it can't be put back to how it
+ * was when the walkthrough opened.
+ */
+export async function savePicksAction(input: PicksInput): Promise<PageFormState> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in first." };
+  const parsed = picksSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Couldn't save that. Try again." };
+  const p = parsed.data;
+  if (p.theme && lacksColor(p.theme)) return { error: "Pick a color." };
+  const supabase = await createClient();
+  const shelfLook = p.shelfLook ? await shelfLookRow(supabase, viewer.id, p.shelfLook) : null;
+  if (shelfLook && "error" in shelfLook) return { error: shelfLook.error };
+  const settings = { ...shelfLook, ...p.look };
+  const saved = await Promise.all([
+    p.theme ? supabase.from("profile_pages").upsert({ user_id: viewer.id, ...themeRow(p.theme) }, { onConflict: "user_id" }) : null,
+    Object.keys(settings).length ? supabase.from("user_settings").upsert({ user_id: viewer.id, ...settings }, { onConflict: "user_id" }) : null,
+  ]);
+  if (saved.some((r) => r?.error)) return { error: "Couldn't save that. Try again." };
   revalidatePath("/", "layout");
   return { saved: Date.now() };
 }
