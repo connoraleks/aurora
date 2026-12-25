@@ -53,7 +53,8 @@ enum RingColors {
         switch key {
         case "today": WidgetTheme.accent
         case "week": Color(red: 0.36, green: 0.69, blue: 0.45)
-        default: Color(red: 0.91, green: 0.64, blue: 0.29)
+        // Coral, as the app's streak ring on Night (DailyRing.color): amber is Today's.
+        default: Color(red: 242 / 255, green: 139 / 255, blue: 125 / 255)
         }
     }
 }

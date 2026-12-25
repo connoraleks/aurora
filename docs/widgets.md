@@ -21,6 +21,11 @@ and `ios/Shared/WidgetSpines.swift` (fitting them on a shelf half as tall). The 
 `ios/Aurora/Resources/Fonts` and are members of the widget extension too, listed in its `UIAppFonts`:
 a new face needs both.
 
+A background that several widgets offer has the same name on each (Smoked glass, Night glow, Your book's cover,
+Your book's cover, muted, My app theme); `src/design/widget-names.test.ts` checks it. Side by side, drawn by the
+same script with the light iOS lays over them: [following your theme](widgets/themes-follow.jpg),
+[the shared backgrounds](widgets/themes-choices.jpg), [as first added](widgets/themes-defaults.jpg).
+
 ## The Bookshelf's settings
 
 `ios/AuroraWidgets/ShelfWidgetSettings.swift` holds what Edit Widget offers; every default is how the
@@ -31,8 +36,8 @@ widget looked before the setting existed, so a widget already on a Home Screen n
 | Books | Finished this year, All the books I've read, My favorites (4.5 or 5 stars), Reading now, Want to read, or any of the reader's own shelves |
 | Order | Shelf order, Newest finished first, Author, Series, Title, Color |
 | Show | Spines or Covers |
-| Shelf | Walnut, Oak, White, Black, My theme's main color, My theme's accent, Blush, Mustard yellow, Terracotta, Sage green, Midnight blue, Burgundy, Plum, Glass, No shelf, and four older glass looks (night, soft cover, cover color, my theme) |
-| Background | Match the shelf, eleven plain colors, My theme's main color, My theme's accent, Smoked glass, Night glow, the book's cover (full color or muted), My app theme |
+| Shelf | Walnut, Oak, White, Black, My app theme's main color, My app theme's accent, Blush, Mustard yellow, Terracotta, Sage green, Midnight blue, Burgundy, Plum, Glass, No shelf, and four older glass looks (night glow, your book's cover, the same muted, my app theme) |
+| Background | Match the shelf, eleven plain colors, My app theme's main color, My app theme's accent, Smoked glass, Night glow, Your book's cover, Your book's cover, muted, My app theme |
 | Custom title, Show title, Show book count | The heading over the shelf |
 | Outline books left in your goal | The dashed outlines on the year's shelf |
 

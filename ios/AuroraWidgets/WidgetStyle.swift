@@ -179,16 +179,19 @@ struct NightBackground: View {
 /// was the only look before there was a choice, so widgets already on a Home Screen keep it.
 /// Real see-through glass is Apple's own Clear Home Screen look (Edit › Customize › Clear),
 /// which swaps any of these for system glass; widgets can't show the wallpaper on their own.
+/// The same background has the same name on every widget: `ShelfBackground` and `CoverColors` share
+/// these words. iOS reads the names from the source, so they can't share a constant;
+/// src/design/widget-names.test.ts keeps them equal.
 enum WidgetBackdrop: String, AppEnum {
     case clear, night, softCover, cover, theme
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Background"
     static var caseDisplayRepresentations: [WidgetBackdrop: DisplayRepresentation] = [
-        .clear: "Clear: neutral smoked glass",
-        .night: "Night: dark with an aurora glow",
-        .softCover: "Soft cover: your book's art, muted",
-        .cover: "Cover color: your book's art",
-        .theme: "My theme: your app's colors",
+        .clear: "Smoked glass",
+        .night: "Night glow",
+        .softCover: "Your book's cover, muted",
+        .cover: "Your book's cover",
+        .theme: "My app theme",
     ]
 }
 
