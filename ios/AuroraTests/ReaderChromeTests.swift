@@ -35,11 +35,63 @@ final class JumpBackTests: XCTestCase {
         XCTAssertEqual(back.title, "Back to page 400")
     }
 
+    func testMovingThePlaceOffersTheOldOne() {
+        let old = JumpBack.Place(position: Position(index: 12, offset: 40), label: "14%")
+        var undo = JumpBack()
+        undo.placeMoved(from: old, percent: 14.77, to: 0.18)
+        XCTAssertEqual(undo.undoTitle, "Undo, back to 14%")
+        XCTAssertEqual(undo.place?.position, Position(index: 12, offset: 40))
+
+        // Set again on the same page: nothing worth taking back.
+        undo.placeMoved(from: home, percent: 0.18, to: 0.3)
+        XCTAssertNil(undo.undoTitle)
+    }
+
     func testClear() {
         var back = JumpBack()
         back.willJump(from: home)
         back.clear()
         XCTAssertNil(back.title)
+    }
+}
+
+@MainActor
+final class SetPlaceTests: XCTestCase {
+    /// One stray tap on "Set my place here" at the start of a book lost the reader's place.
+    func testUndoPutsThePlaceBack() async throws {
+        let library = LibraryStore()
+        ShowcaseBook.install(in: library, entryId: ShowcaseFixtures.eLantern, bookId: ShowcaseFixtures.lantern, percent: 0)
+        defer { ShowcaseBook.unlink(in: library, keeping: false) }
+        let book = try XCTUnwrap(library.books.first { $0.title == ShowcaseFixtures.lanternTitle })
+        let model = ReaderModel(book: book, library: library, sessions: SessionLog(), api: nil)
+        await model.load()
+        guard case let .ready(session) = model.loadState else { return XCTFail("the book didn't open") }
+        await session.prepare()
+        let place = try XCTUnwrap(model.position(atPercent: 60))
+        func saved() -> LocalBook? { library.book(id: book.id) }
+
+        // Reading at 60%, then a peek at the first page: the place stays.
+        model.positionChanged(place, info: info(place))
+        let percent = try XCTUnwrap(saved()?.percent), json = saved()?.lastLocatorJSON
+        XCTAssertEqual(percent, 60, accuracy: 1)
+        let start = Position(index: 0, offset: 0)
+        model.positionChanged(start, info: info(start, isJump: true))
+        XCTAssertEqual(saved()?.percent, percent)
+        XCTAssertNil(model.placeUndo.undoTitle)
+
+        model.setPlaceHere()
+        XCTAssertEqual(try XCTUnwrap(saved()?.percent), 0, accuracy: 1)
+        XCTAssertEqual(model.placeUndo.undoTitle, "Undo, back to \(Percent.text(percent))")
+
+        model.undoSetPlace()
+        XCTAssertEqual(saved()?.percent, percent)
+        XCTAssertEqual(saved()?.lastLocatorJSON, json)
+        XCTAssertNil(model.placeUndo.undoTitle)
+        XCTAssertNil(model.jumpBack.title)
+    }
+
+    private func info(_ position: Position, isJump: Bool = false) -> PageInfo {
+        PageInfo(pageInChapter: 0, chapterPageCount: 1, isEstimate: false, isJump: isJump, chapter: position.index)
     }
 }
 

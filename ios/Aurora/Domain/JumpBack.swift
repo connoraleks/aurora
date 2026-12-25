@@ -22,6 +22,12 @@ struct JumpBack: Equatable {
         turnsSinceJump = 0
     }
 
+    /// "Set my place here" moved the saved place: remembers the old one, so a stray tap can be
+    /// undone. A move of a point or less is the page they were on anyway.
+    mutating func placeMoved(from old: Place, percent oldPercent: Double, to newPercent: Double) {
+        if abs(oldPercent - newPercent) > 1 { willJump(from: old) } else { clear() }
+    }
+
     /// A page turn (not a jump).
     mutating func didTurnPage() {
         guard place != nil else { return }
@@ -36,4 +42,7 @@ struct JumpBack: Equatable {
 
     /// "Back to page 212".
     var title: String? { place.map { "Back to \($0.label)" } }
+
+    /// "Undo, back to 14%", for a place that was moved.
+    var undoTitle: String? { place.map { "Undo, back to \($0.label)" } }
 }
