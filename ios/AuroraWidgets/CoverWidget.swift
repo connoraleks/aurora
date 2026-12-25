@@ -130,6 +130,7 @@ struct CoverWidgetView: View {
                     content(book, in: geo.size)
                 } else if !drawsWall {
                     SetupNote(text: entry.isSetUp ? "Nothing on the go. Start a book in Book Worms." : "Open Book Worms to see your book here.")
+                        .environment(\.widgetPalette, palette.onNight)
                         .padding(16)
                 }
             }
@@ -159,8 +160,8 @@ struct CoverWidgetView: View {
     /// art, blurred ahead of time (a SwiftUI blur in a widget comes out blocky), lined up exactly
     /// with the art behind.
     ///
-    /// On My theme the panel is your theme's main color, painted as the Bookshelf widget paints its
-    /// wall with it, so the two match side by side. That wall is in the widget's background
+    /// On My theme the panel is the app's page in your theme (`WidgetAppTheme.wall`), as on the other
+    /// widgets, so they match side by side. That wall is in the widget's background
     /// (`CoverWidgetBackground`), and the words here have nothing of their own behind them.
     @ViewBuilder private func panel(_ book: WidgetSnapshot.Book, tile: CGSize, fade: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
         let words = content()
@@ -194,7 +195,8 @@ struct CoverWidgetView: View {
 
     /// The wall on My theme. The art melts into it slowly, from above the panel to behind the title.
     /// Where the words start, what's left of the art is multiplied by the wall, which can only
-    /// darken it, so the words read on any cover.
+    /// darken it, so the words read on any cover. Under dark words it's screened, which can only
+    /// lighten it.
     private func painted(_ wall: ShelfWall, book: WidgetSnapshot.Book, tile: CGSize, fade: CGFloat) -> some View {
         GeometryReader { geo in
             let lead = fade / 2
@@ -206,7 +208,14 @@ struct CoverWidgetView: View {
             let top = Color(hex: wall.top(startingAt: 1 - (height - words) / max(1, tile.height))) ?? .clear
             ZStack {
                 Color.clear
-                    .overlay(alignment: .bottom) { frosted(book, tile: tile, sigma: 1.2).background(.black).saturation(0.6).colorMultiply(top) }
+                    .overlay(alignment: .bottom) {
+                        let art = frosted(book, tile: tile, sigma: 1.2).background(wall.isLight ? Color.white : Color.black).saturation(0.6)
+                        if wall.isLight {
+                            art.colorInvert().colorMultiply(Self.inverse(of: wall.top)).colorInvert()
+                        } else {
+                            art.colorMultiply(top)
+                        }
+                    }
                     .clipped()
                     .mask(Self.ease(from: lead * 0.6, to: words, in: height))
                 LinearGradient(stops: [.init(color: top, location: words / height), .init(color: Color(hex: wall.bottom) ?? .clear, location: 1)],
@@ -216,6 +225,11 @@ struct CoverWidgetView: View {
             .frame(width: geo.size.width, height: height)
             .offset(y: -lead)
         }
+    }
+
+    private static func inverse(of hex: String) -> Color {
+        guard let color = SpineColour.RGB(hex: hex) else { return .white }
+        return Color(SpineColour.RGB(1 - color.r, 1 - color.g, 1 - color.b))
     }
 
     /// Clear down to `start`, solid from `end`, with no visible edge at either.
@@ -228,12 +242,10 @@ struct CoverWidgetView: View {
     }
 
     /// The panel on My theme; nil for the cover's own color: with Colors set to Cover, a theme with
-    /// no main color, and where iOS drops the background. The words are always cream here, so a
-    /// light main color is deepened until they read.
+    /// no color of its own, and where iOS drops the background.
     private var wall: ShelfWall? {
-        guard drawsWall || showsBackground, entry.backdrop == .theme, let theme = entry.theme else { return nil }
-        // A theme file from an older build has only the wash, until the app next opens.
-        return ShelfWall.painted(theme.mainColor ?? theme.wash.first, alwaysCream: true)
+        guard drawsWall || showsBackground, entry.backdrop == .theme else { return nil }
+        return entry.theme?.wall
     }
 
     private var ink: Color { wall.flatMap { Color(hex: $0.ink) } ?? WidgetTheme.ink }
@@ -242,7 +254,7 @@ struct CoverWidgetView: View {
     /// The accent stays; on the painted panel the buttons are a shade of it rather than a tint of
     /// the accent, which would leave their text too faint.
     private var panelPalette: WidgetPalette {
-        var palette = self.palette
+        var palette = wall == nil ? self.palette.onNight : self.palette
         if let pill = wall?.pill { palette.buttonFill = (pill.isBlack ? Color.black : .white).opacity(pill.opacity) }
         return palette
     }
@@ -299,9 +311,9 @@ struct CoverWidgetView: View {
             Link(destination: AuroraLink.book(book.bookId)) {
                 Image(systemName: "play.fill")
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color(red: 26 / 255, green: 21 / 255, blue: 18 / 255))
+                    .foregroundStyle(panelPalette.onInk)
                     .frame(width: 29, height: 29)
-                    .background(Circle().fill(WidgetTheme.ink))
+                    .background(Circle().fill(panelPalette.ink))
                     .widgetAccentable()
             }
             .accessibilityLabel("Continue \(book.title)")
@@ -402,7 +414,7 @@ struct CoverWidgetView: View {
                 .padding(.horizontal, compact ? 11 : 14)
                 .frame(height: compact ? 30 : 32)
                 .background(Capsule().fill(panelPalette.buttonFill ?? (palette.isThemed ? palette.accent.opacity(0.2) : Color.white.opacity(0.12))))
-                .overlay(Capsule().strokeBorder(palette.isThemed ? palette.accent.opacity(0.8) : WidgetTheme.ink.opacity(0.55), lineWidth: 1))
+                .overlay(Capsule().strokeBorder(palette.isThemed ? panelPalette.accent.opacity(0.8) : ink.opacity(0.55), lineWidth: 1))
                 .widgetAccentable()
         }
         .accessibilityLabel("Continue \(book.title), \(book.percentText) read")
@@ -413,14 +425,14 @@ struct CoverWidgetView: View {
         if let today = entry.rings.first(where: { $0.key == "today" }) {
             HStack(spacing: 9) {
                 ZStack {
-                    Circle().stroke(Color.white.opacity(0.18), lineWidth: 4)
+                    Circle().stroke(panelPalette.isLight ? panelPalette.track : .white.opacity(0.18), lineWidth: 4)
                     if today.fraction == 0 {
                         // Nothing yet today: a dot where the ring starts, so it reads as a ring.
-                        Circle().fill(palette.accent).frame(width: 4, height: 4).offset(y: -14)
+                        Circle().fill(panelPalette.accent).frame(width: 4, height: 4).offset(y: -14)
                     }
                     Circle()
                         .trim(from: 0, to: today.fraction)
-                        .stroke(palette.aurora, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .stroke(panelPalette.aurora, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .widgetAccentable()
                 }
@@ -446,9 +458,9 @@ struct CoverWidgetView: View {
                     let isToday = index == days.count - 1
                     VStack(spacing: 3) {
                         Circle()
-                            .fill(day.isActive ? palette.accent : Color.clear)
+                            .fill(day.isActive ? panelPalette.accent : Color.clear)
                             .overlay(
-                                Circle().strokeBorder(day.isActive ? palette.accent : WidgetTheme.ink.opacity(isToday ? 0.8 : 0.35),
+                                Circle().strokeBorder(day.isActive ? panelPalette.accent : ink.opacity(isToday ? 0.8 : 0.35),
                                                       style: StrokeStyle(lineWidth: 1.5, dash: isToday && !day.isActive ? [2, 2] : []))
                             )
                             .frame(width: 11, height: 11)

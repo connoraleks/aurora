@@ -27,8 +27,8 @@ enum WidgetTheme {
 }
 
 /// The accent colors a widget draws with: the app's amber and aurora, or your theme's accent
-/// when the widget's background is "My theme". Set on a widget's root view and read by the
-/// shared pieces (progress bars, the streak flame, the + button's Undo).
+/// when the widget's background is "My theme", and the ink that reads on it. Set on a widget's root
+/// view (`widgetColors`) and read by its words and the shared pieces.
 struct WidgetPalette {
     var accent: Color
     var auroraColors: [Color]
@@ -36,6 +36,23 @@ struct WidgetPalette {
     var isThemed = false
     /// What a see-through button is filled with where the usual tint would leave its text too faint.
     var buttonFill: Color?
+    /// Words: cream, or dark on a light page.
+    var ink = WidgetTheme.ink
+    var mutedShare = 0.66
+    var isLight = false
+    /// Behind a stat, and a button that isn't filled with the ink.
+    var tile = Color.white.opacity(0.09)
+    var button = Color.white.opacity(0.14)
+    /// The week's green and the streak ring (the app's DailyRing.color).
+    var week = Color(red: 0.36, green: 0.69, blue: 0.45)
+    var streak = Color(red: 242 / 255, green: 139 / 255, blue: 125 / 255)
+
+    var inkMuted: Color { ink.opacity(mutedShare) }
+    /// Words on a button filled with the ink.
+    var onInk: Color { isLight ? WidgetTheme.ink : Color(red: 26 / 255, green: 21 / 255, blue: 18 / 255) }
+    var track: Color { isLight ? .black.opacity(0.12) : WidgetTheme.track }
+    /// The same where the page isn't drawn (StandBy, the Lock Screen): dark ink would be lost there.
+    var onNight: WidgetPalette { isLight ? .standard : self }
     var aurora: LinearGradient { LinearGradient(colors: auroraColors, startPoint: .leading, endPoint: .trailing) }
 
     static let standard = WidgetPalette(accent: WidgetTheme.accent, auroraColors: WidgetTheme.auroraColors)
@@ -47,6 +64,14 @@ struct WidgetPalette {
         } else {
             self = .standard
         }
+        guard let page = theme?.page, let ink = Color(hex: page.ink), let shade = Color(hex: page.tile) else { return }
+        self.ink = ink
+        mutedShare = page.muted
+        isLight = page.isLight
+        tile = shade.opacity(page.tileShare)
+        button = shade.opacity(max(page.tileShare, page.isLight ? 0.09 : 0.14))
+        week = Color(hex: page.week) ?? week
+        streak = Color(hex: page.streak) ?? streak
     }
 
     init(accent: Color, auroraColors: [Color], isThemed: Bool = false) {
@@ -69,6 +94,21 @@ extension EnvironmentValues {
         get { self[WidgetPaletteKey.self] }
         set { self[WidgetPaletteKey.self] = newValue }
     }
+}
+
+/// Hands a widget its colors: your theme's while its page is behind the words, else ones that read on black.
+private struct WidgetColors: ViewModifier {
+    let palette: WidgetPalette
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    func body(content: Content) -> some View {
+        content.environment(\.widgetPalette, showsBackground && renderingMode == .fullColor ? palette : palette.onNight)
+    }
+}
+
+extension View {
+    func widgetColors(_ palette: WidgetPalette) -> some View { modifier(WidgetColors(palette: palette)) }
 }
 
 /// A book cover from the App Group, else a tinted placeholder with the title (as in the app).
@@ -137,7 +177,7 @@ struct AuroraBar: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(WidgetTheme.track)
+                Capsule().fill(palette.track)
                 Capsule()
                     .fill(palette.aurora)
                     .frame(width: max(height, geo.size.width * min(max(percent, 0), 100) / 100))
@@ -179,16 +219,19 @@ struct NightBackground: View {
 /// was the only look before there was a choice, so widgets already on a Home Screen keep it.
 /// Real see-through glass is Apple's own Clear Home Screen look (Edit › Customize › Clear),
 /// which swaps any of these for system glass; widgets can't show the wallpaper on their own.
+/// The same background has the same name on every widget: `ShelfBackground` and `CoverColors` share
+/// these words. iOS reads the names from the source, so they can't share a constant;
+/// src/design/widget-names.test.ts keeps them equal.
 enum WidgetBackdrop: String, AppEnum {
     case clear, night, softCover, cover, theme
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Background"
     static var caseDisplayRepresentations: [WidgetBackdrop: DisplayRepresentation] = [
-        .clear: "Clear: neutral smoked glass",
-        .night: "Night: dark with an aurora glow",
-        .softCover: "Soft cover: your book's art, muted",
-        .cover: "Cover color: your book's art",
-        .theme: "My theme: your app's colors",
+        .clear: "Smoked glass",
+        .night: "Night glow",
+        .softCover: "Your book's cover, muted",
+        .cover: "Your book's cover",
+        .theme: "My app theme",
     ]
 }
 
@@ -217,9 +260,9 @@ struct BackdropView: View {
     }
 }
 
-/// "My theme": your backdrop's colors corner to corner, like the wash behind the app's screens.
-/// The app already mixed them over the widget's night only as strongly as keeps every bit of
-/// widget text readable (WidgetThemeSync), so nothing darkens them here.
+/// "My theme": the app's page. A color you picked runs top to bottom, exactly as the Bookshelf and
+/// the Cover paint it; a ready-made theme's colors go corner to corner, as behind the app's screens.
+/// The app already worked out which words read on them (WidgetThemeSync), so nothing darkens them here.
 struct ThemeWashBackground: View {
     let colors: [String]
 
@@ -228,7 +271,7 @@ struct ThemeWashBackground: View {
         ZStack {
             WidgetTheme.bg
             if !stops.isEmpty {
-                LinearGradient(colors: stops, startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: stops, startPoint: stops.count == 2 ? .top : .topLeading, endPoint: stops.count == 2 ? .bottom : .bottomTrailing)
             }
         }
     }
@@ -264,7 +307,8 @@ struct AuroraNightBackground: View {
 /// Shown before the app has written a snapshot (signed out, first launch, or no App Group).
 struct SetupNote: View {
     var text = "Open Book Worms to see your reading here."
-    var ink = WidgetTheme.inkMuted
+    /// Nil for the widget's own quiet ink.
+    var ink: Color?
     @Environment(\.widgetPalette) private var palette
 
     var body: some View {
@@ -275,7 +319,7 @@ struct SetupNote: View {
             Spacer(minLength: 0)
             Text(text)
                 .font(.caption)
-                .foregroundStyle(ink)
+                .foregroundStyle(ink ?? palette.inkMuted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
@@ -327,7 +371,7 @@ struct LogButton: View {
                 } else {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark").foregroundStyle(palette.accent)
-                        Text(undo.text).foregroundStyle(WidgetTheme.ink)
+                        Text(undo.text).foregroundStyle(palette.ink)
                         Text("Undo").underline()
                     }
                     .font(.system(size: 12, weight: .semibold))
@@ -353,10 +397,10 @@ struct LogButton: View {
     private func pill(_ content: some View, primary: Bool) -> some View {
         content
             .font(.system(size: compact ? 17 : 12, weight: .semibold))
-            .foregroundStyle(primary ? Color(red: 26 / 255, green: 21 / 255, blue: 18 / 255) : WidgetTheme.ink)
+            .foregroundStyle(primary ? palette.onInk : palette.ink)
             .padding(.horizontal, compact ? 0 : 12)
             .frame(width: compact ? 34 : nil, height: compact ? 34 : 28)
-            .background(Capsule().fill(primary ? WidgetTheme.ink : quiet ? palette.quietFill : Color.white.opacity(0.14)))
+            .background(Capsule().fill(primary ? palette.ink : quiet ? palette.quietFill : palette.button))
             .overlay(Capsule().strokeBorder(quiet && !primary ? palette.quietEdge : .clear, lineWidth: 1))
             .widgetAccentable()
     }
@@ -370,7 +414,7 @@ struct StreakChip: View {
     var body: some View {
         if let streak, streak.current > 0 {
             HStack(spacing: 2) {
-                Image(systemName: "flame.fill").foregroundStyle(streak.atRisk ? WidgetTheme.inkMuted : palette.accent)
+                Image(systemName: "flame.fill").foregroundStyle(streak.atRisk ? palette.inkMuted : palette.accent)
                 Text("\(streak.current)").fontWeight(.semibold)
             }
             .font(.system(size: 11))

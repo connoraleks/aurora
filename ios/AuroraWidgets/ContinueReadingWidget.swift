@@ -6,7 +6,7 @@ struct ContinueReadingWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "ContinueReading", intent: ContinueReadingIntent.self, provider: ContinueReadingProvider()) { entry in
             ContinueReadingView(entry: entry)
-                .environment(\.widgetPalette, entry.palette)
+                .widgetColors(entry.palette)
                 .containerBackground(for: .widget) { BackdropView(backdrop: entry.backdrop, book: entry.book, theme: entry.theme) }
         }
         .configurationDisplayName("Continue reading")
@@ -17,7 +17,12 @@ struct ContinueReadingWidget: Widget {
 
 struct ContinueReadingView: View {
     let entry: SnapshotEntry
-    @Environment(\.widgetFamily) private var family
+    /// Set to draw a size outside a widget (the preview renderer); nil follows the widget.
+    var size: WidgetFamily?
+    @Environment(\.widgetFamily) private var widgetFamily
+    @Environment(\.widgetPalette) private var palette
+
+    private var family: WidgetFamily { size ?? widgetFamily }
 
     var body: some View {
         Group {
@@ -34,7 +39,7 @@ struct ContinueReadingView: View {
                 empty
             }
         }
-        .foregroundStyle(WidgetTheme.ink)
+        .foregroundStyle(palette.ink)
         .widgetURL(entry.book.map { AuroraLink.book($0.bookId) } ?? AuroraLink.home)
     }
 
@@ -54,7 +59,7 @@ struct ContinueReadingView: View {
             HStack(spacing: 4) {
                 Text(book.percentText).fontWeight(.semibold)
                 if let remaining = book.remaining {
-                    Text("· \(remaining)").foregroundStyle(WidgetTheme.inkMuted)
+                    Text("· \(remaining)").foregroundStyle(palette.inkMuted)
                 }
             }
             .font(.system(size: 11))
@@ -84,7 +89,7 @@ struct ContinueReadingView: View {
                     Text("ALSO READING")
                         .font(WidgetTheme.overline)
                         .tracking(1.2)
-                        .foregroundStyle(WidgetTheme.inkMuted)
+                        .foregroundStyle(palette.inkMuted)
                     ForEach(entry.otherBooks.prefix(3)) { other in
                         HStack(spacing: 10) {
                             Link(destination: AuroraLink.book(other.bookId)) { row(other) }
@@ -103,7 +108,7 @@ struct ContinueReadingView: View {
                 Text("READING NOW")
                     .font(WidgetTheme.overline)
                     .tracking(1.2)
-                    .foregroundStyle(WidgetTheme.inkMuted)
+                    .foregroundStyle(palette.inkMuted)
                 Spacer(minLength: 4)
                 StreakChip(streak: entry.streak)
             }
@@ -114,7 +119,7 @@ struct ContinueReadingView: View {
             if !book.authorLine.isEmpty {
                 Text(book.authorLine)
                     .font(.caption)
-                    .foregroundStyle(WidgetTheme.inkMuted)
+                    .foregroundStyle(palette.inkMuted)
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
@@ -122,7 +127,7 @@ struct ContinueReadingView: View {
                 Text(book.percentText).fontWeight(.semibold)
                 Spacer()
                 if let detail = book.finishText ?? book.remaining {
-                    Text(detail).foregroundStyle(WidgetTheme.inkMuted).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(detail).foregroundStyle(palette.inkMuted).lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
             .font(.system(size: 11))
@@ -145,7 +150,7 @@ struct ContinueReadingView: View {
                 .font(.system(size: 12, weight: .semibold))
                 .padding(.horizontal, 12)
                 .frame(height: 28)
-                .background(Capsule().fill(Color.white.opacity(0.14)))
+                .background(Capsule().fill(palette.button))
         }
     }
 
@@ -156,7 +161,7 @@ struct ContinueReadingView: View {
                 HStack {
                     Text(book.title).font(.subheadline.weight(.medium)).lineLimit(1)
                     Spacer()
-                    Text(book.percentText).font(.caption).foregroundStyle(WidgetTheme.inkMuted)
+                    Text(book.percentText).font(.caption).foregroundStyle(palette.inkMuted)
                 }
                 AuroraBar(percent: book.percent, height: 3)
             }
