@@ -43,6 +43,8 @@ struct WhatsNewItem: Decodable, Hashable {
     let how: String
     let icon: String
     let action: Action?
+    /// Listed first when the sheet has more highlights than it shows at once (`popupOrder`).
+    var headline: Bool?
 
     var symbol: String {
         switch icon {
@@ -74,13 +76,14 @@ struct WhatsNewItem: Decodable, Hashable {
         case "league": .league
         case "stats": .stats
         case "goals": .goals
+        case "settings": .settings
         default: nil
         }
     }
 }
 
 /// What the sheet shows after an update: the highlights of every release new to this phone,
-/// newest first, under the date of the newest.
+/// newest first (the big ones first when there are many), under the date of the newest.
 struct WhatsNewUpdate: Identifiable, Hashable {
     let newest: WhatsNewRelease
     let items: [WhatsNewItem]
@@ -93,7 +96,7 @@ struct WhatsNewUpdate: Identifiable, Hashable {
         self.newest = newest
         // A highlight is told once, even if two releases carry the same words.
         var seen = Set<WhatsNewItem>()
-        items = releases.flatMap(\.items).filter { seen.insert($0).inserted }
+        items = WhatsNew.popupOrder(releases.flatMap(\.items).filter { seen.insert($0).inserted })
     }
 }
 
@@ -120,6 +123,13 @@ enum WhatsNew {
     /// or two more than the usual number are simply shown.
     static func popupFirst(_ total: Int) -> Int {
         total <= popupItems + 2 ? total : popupItems
+    }
+
+    /// The order the sheet lists its highlights in (popupOrder on the website): as they come when
+    /// they all show, and the headlines first when most wait behind "Show N more".
+    static func popupOrder(_ items: [WhatsNewItem]) -> [WhatsNewItem] {
+        guard popupFirst(items.count) < items.count else { return items }
+        return items.filter { $0.headline == true } + items.filter { $0.headline != true }
     }
 
     /// Same rule as releasesToShow on the website: every release this build has, newer than the
@@ -256,8 +266,11 @@ struct WhatsNewSheet: View {
 
 /// Every update's highlights, newest first (Settings and the Account sheet).
 struct WhatsNewListView: View {
+    /// Opened from Settings: "Open Settings" goes back to it instead of closing and reopening it.
+    var inSettings = false
     @Environment(\.auroraAPI) private var api
     @Environment(DeepLinks.self) private var links
+    @Environment(\.dismiss) private var dismiss
     @State private var releases: [WhatsNewRelease]?
     @State private var failed = false
 
@@ -266,7 +279,9 @@ struct WhatsNewListView: View {
             if let releases {
                 ForEach(WhatsNewRelease.byDay(releases)) { day in
                     Section(day.label) {
-                        WhatsNewItemsList(items: day.items) { route in links.pending = route }
+                        WhatsNewItemsList(items: day.items) { route in
+                            if inSettings, route == .settings { dismiss() } else { links.pending = route }
+                        }
                             .onPage()
                             .listRowBackground(Color.clear)
                     }
