@@ -287,9 +287,13 @@ describe("every function that reads past the tables' rules", () => {
       "progress_events_unapply",
       "queue_finish_reminders", // the morning job: reminds only the reader who set the goal
       "reading_to_front",
+      "books_series_found", // puts a copy in its own reader's stack
+      "series_catch_up_batch",
+      "series_stack", // only asked about the copy's own reader
       "trade_link_batch",
       "user_books_cover_to_clubs",
       "user_books_defaults",
+      "user_books_join_series_stack", // puts a copy in its own reader's stack
       "user_books_private_presence",
       "user_books_reading_to_front",
       "user_books_stack_cleanup",
