@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { BookplateMark } from "@/components/bookplate";
 import { Wordmark } from "@/components/brand";
 import { PageBackdrop, ThemedHeader, themeClasses, themeStyle } from "@/components/profile-space";
 import { MakeYourOwn } from "@/components/make-your-own";
 import { PublicPageBooks } from "@/components/public-page";
-import { Avatar } from "@/components/ui/avatar";
+import { ReaderPicture } from "@/components/reader-picture";
 import { ButtonLink } from "@/components/ui/button";
 import { inviteDevice, type InviteDevice } from "@/domain/invites";
-import { bookplateIsPicture } from "@/domain/profile-picture";
 import { publicLibraryCard, usernameFromPath, type PublicPage } from "@/domain/public-page";
 import { libraryCardFacts } from "@/domain/share-card";
 import { SUPPORT_EMAIL, appStoreBanner } from "@/domain/site";
@@ -85,9 +83,8 @@ function PublicHeader({ page }: { page: PublicPage }) {
   return (
     <ThemedHeader>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="flex shrink-0 items-center gap-3">
-          {!(page.bookplate && bookplateIsPicture(page.avatarUrl)) && <Avatar name={page.name} src={page.avatarUrl} size="lg" />}
-          {page.bookplate && <BookplateMark plate={page.bookplate} size={56} owner={page.name} />}
+        <div className="flex shrink-0">
+          <ReaderPicture name={page.name} src={page.avatarUrl} plate={page.bookplate} size="lg" />
         </div>
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="font-page text-3xl font-semibold tracking-tight">{page.name}</h1>

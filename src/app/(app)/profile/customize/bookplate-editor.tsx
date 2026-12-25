@@ -22,7 +22,7 @@ import {
 import { cn } from "@/lib/cn";
 import { Section } from "./editor-parts";
 
-const HINT = "A little emblem of your own. It signs your guestbook notes, stamps the pictures you share and sits beside your picture on your page. To use it as your picture too, choose Change picture in Settings.";
+const HINT = "A little emblem of your own. It signs your guestbook notes and stamps the pictures you share, like your library card. To use it as your picture too, choose Change picture in Settings.";
 
 function Pick({ selected, label, onClick, children }: { selected: boolean; label: string; onClick: () => void; children: React.ReactNode }) {
   return (

@@ -305,20 +305,16 @@ struct PersonView: View {
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                             : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
                         header {
-                            // A bookplate sits beside your picture, or takes its place when it is
+                            // One picture, never two: a bookplate shows here only while it is
                             // your picture or you have none.
-                            let plateIsPicture = ProfilePicture.bookplateIsPicture(page.person.avatarUrl)
-                            HStack(spacing: 10) {
-                                if !plateIsPicture || page.bookplate == nil {
-                                    AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
-                                        .frame(width: 76, height: 76)
-                                }
-                                if let plate = page.bookplate {
-                                    let side: CGFloat = plateIsPicture ? 76 : 56
+                            Group {
+                                if let plate = page.bookplate, ProfilePicture.bookplateIsPicture(page.person.avatarUrl) {
                                     BookplateView(plate: plate, owner: page.person.displayName)
-                                        .frame(width: side, height: side)
+                                } else {
+                                    AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
                                 }
                             }
+                            .frame(width: 76, height: 76)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(page.person.displayName).font(space.theme.font.font(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
                                 Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
