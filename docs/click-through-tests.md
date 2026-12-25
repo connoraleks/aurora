@@ -17,6 +17,7 @@ npx supabase stop                             # when done: the script leaves Sup
 | `reading.spec.ts` | Add a book, log progress, finish it |
 | `club.spec.ts` | Comments that wait for a reader's place, a vote and its winner, meetings and answers |
 | `friends.spec.ts` | Ask, accept, see each other |
+| `picture.spec.ts` | Pick a ready-made profile picture, come back to it, remove it |
 | `pages.spec.ts` | Every main page opens, with a heading, no error and no sideways scroll |
 
 Every test also fails when a page throws, is drawn twice (a hydration error) or gets a 5xx

@@ -288,6 +288,8 @@ final class ShowcaseURLProtocol: URLProtocol {
 enum ShowcaseRouter {
     private static let lock = NSLock()
     private static var store = ShowcaseFixtures.tables()
+    /// Pictures saved while it runs, by their public address's path.
+    private static var pictures: [String: Data] = [:]
 
     private static let startedAt = ProcessInfo.processInfo.systemUptime
 
@@ -405,6 +407,21 @@ enum ShowcaseRouter {
                 return (200, json(first), headers)
             }
             return (200, json(rows), headers)
+        }
+        // Your picture: kept while the app runs, and given back at the address it was saved under.
+        if path.hasPrefix("/storage/v1/object/") {
+            let file = String(path.dropFirst("/storage/v1/object/".count))
+            log("STORAGE \(method) \(file)")
+            if method == "GET" {
+                guard let png = lock.withLock({ pictures[file] }) else { return (404, Data(), [:]) }
+                return (200, png, ["Content-Type": "image/png"])
+            }
+            if file.hasPrefix("list/") || method == "DELETE" { return (200, json([Any]()), [:]) }
+            // The image is one part of a form: it starts at the PNG's own first bytes.
+            if let start = body?.range(of: Data([0x89, 0x50, 0x4E, 0x47])), let body {
+                lock.withLock { pictures["public/" + file] = body.suffix(from: start.lowerBound) }
+            }
+            return (200, json(["Key": file, "Id": UUID().uuidString.lowercased()]), [:])
         }
         // The button only: a card needs Apple's signature, so tapping it says it couldn't be made.
         if path == "/api/v1/wallet-card", method == "HEAD" { return (204, Data(), [:]) }
