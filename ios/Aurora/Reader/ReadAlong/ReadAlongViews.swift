@@ -145,6 +145,7 @@ struct ReadAlongPill: View {
             if !isPacing {
                 Button { readAlong.followInstead() } label: {
                     Text("Follow along")
+                        .fontWeight(.semibold)
                         .foregroundStyle(Theme.accent)
                         .padding(.horizontal, 10)
                         .frame(minHeight: Self.height)
@@ -229,7 +230,7 @@ struct ReadAlongSheet: View {
                                 Text(Self.speedLabel(readAlong.speed)).monospacedDigit().foregroundStyle(Theme.quietInk)
                             }
                         }
-                        Button("Start from the top of this page") {
+                        AccentButton("Start from the top of this page") {
                             begin()
                             model.readAlongFromHere()
                         }
