@@ -14,11 +14,19 @@ export function TimeZoneSync({ saved }: { saved?: string | null }) {
   const router = useRouter();
   useEffect(() => {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (zone && saved !== undefined && zone !== saved) void saveTimeZoneAction(zone);
+    if (!zone) return;
     const current = document.cookie.match(/(?:^|;\s*)tz=([^;]*)/)?.[1];
-    if (!zone || (current && decodeURIComponent(current) === zone)) return;
-    document.cookie = `tz=${encodeURIComponent(zone)}; path=/; max-age=31536000; samesite=lax`;
-    router.refresh();
+    const changed = !current || decodeURIComponent(current) !== zone;
+    if (changed) document.cookie = `tz=${encodeURIComponent(zone)}; path=/; max-age=31536000; samesite=lax`;
+    const refresh = () => {
+      // A page that sends you elsewhere (Home, to Make it yours) loads the next one in full, which a
+      // refresh would call off. Next.js's own timer for it would then take you there a second later,
+      // wherever you are by then. The page it loads reads the cookie anyway.
+      if (changed && !document.getElementById("__next-page-redirect")) router.refresh();
+    };
+    // Not both at once: a refresh waiting for the save would run after the page has sent you on.
+    if (saved !== undefined && zone !== saved) void saveTimeZoneAction(zone).catch(() => undefined).then(refresh);
+    else refresh();
   }, [router, saved]);
   return null;
 }

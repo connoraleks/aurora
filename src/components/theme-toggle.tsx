@@ -1,15 +1,12 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { THEME_KEY } from "@/domain/theme-script";
 import { cn } from "@/lib/cn";
 
 export type Theme = "night" | "paper" | "system";
 const THEMES: Theme[] = ["night", "paper", "system"];
 const LABELS: Record<Theme, string> = { night: "Night", paper: "Paper", system: "Match device" };
-const KEY = "aurora-theme";
-
-/** Runs in <head> before paint so the saved theme never flashes. */
-export const THEME_SCRIPT = `try{var t=localStorage.getItem("${KEY}");if(t==="paper"||t==="system")document.documentElement.dataset.theme=t}catch(e){}`;
 
 const listeners = new Set<() => void>();
 function subscribe(fn: () => void) {
@@ -30,7 +27,7 @@ export function previewTheme(theme: Theme) {
 export function setTheme(theme: Theme) {
   previewTheme(theme);
   try {
-    localStorage.setItem(KEY, theme);
+    localStorage.setItem(THEME_KEY, theme);
   } catch {}
 }
 

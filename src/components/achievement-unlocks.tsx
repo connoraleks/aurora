@@ -111,7 +111,8 @@ export function AchievementUnlocks({ drawnAt }: { drawnAt: string }) {
   return (
     <div
       ref={dialog}
-      className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-bg/70 p-6 backdrop-blur-sm"
+      // One above the menus and panels (z-50): it can come up while one of them is open.
+      className="fixed inset-0 z-60 flex animate-fade-in items-center justify-center bg-bg/70 p-6 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="unlock-title"

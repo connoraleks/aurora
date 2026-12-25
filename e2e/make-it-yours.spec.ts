@@ -19,6 +19,17 @@ test("an account that hasn't had Make it yours gets it once, and closing it is e
   await expect(page).toHaveURL(/\/home$/);
 });
 
+test("Make it yours opens once, not again a second later", async ({ reader }) => {
+  const { page } = await reader("Robin Tester", { walked: false });
+  await expect(page).toHaveURL(/\/make-it-yours/);
+  await walkthroughWorks(page);
+  // Home sent them here with a timer behind it, for a browser whose scripts don't run. It has to be
+  // off by now: it takes the reader back here from wherever they are.
+  await page.evaluate(() => void Object.assign(window, { samePage: true }));
+  await page.waitForTimeout(1_500);
+  expect(await page.evaluate(() => "samePage" in window), "the page was still the one that opened").toBe(true);
+});
+
 test("Make it yours doesn't cover a link, and closes even when the account can't be told", async ({ reader }) => {
   const { page } = await reader("Robin Tester", {
     walked: false,
