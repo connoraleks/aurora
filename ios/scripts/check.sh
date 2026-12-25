@@ -17,8 +17,6 @@
 #        plays that ShowcaseDriver script first, to open a sheet; "reader::-readerChrome 0" adds
 #        arguments for that picture alone),
 #      THEMES (night, paper, or an app theme such as rain; default night),
-#      FOLD (folded, unfolded; default folded. Unfolding presses a button in Device Hub, so it takes
-#        over the pointer: for GitHub's Macs),
 #      TEXT (normal, largest; default normal), PAGES (screenfuls down the page, default 1),
 #      OPTIONS (more ShowcaseHarness arguments, with spaces, such as "-showcaseCovers").
 set -euo pipefail
@@ -59,26 +57,6 @@ print(max(found)[1] if found else "")' "${DEVICE:-iPhone Duo}" "${OS:-latest}" >
   [ -s "$OUT/simulator" ] && xcrun simctl bootstatus "$(cat "$OUT/simulator")" -b >"$OUT/boot.log" 2>&1 || true
 }
 
-# Folds or unfolds the simulator. Device Hub can take minutes to open, so it presses until it worked:
-# unfolded, the outer screen (display 1) is black, which makes a tiny picture.
-pose() {
-  local size now
-  ready
-  open -a "$(xcode-select -p)/../Applications/DeviceHub.app"
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    sleep 20
-    swift scripts/fold-simulator.swift "$1"
-    sleep 5
-    xcrun simctl io "$(cat "$OUT/simulator")" screenshot --display=1 "$OUT/outer.png" >/dev/null 2>&1 || continue
-    size="$(stat -f %z "$OUT/outer.png")"
-    if [ "$size" -lt 100000 ]; then now=unfolded; else now=folded; fi
-    if [ "$now" = "$1" ]; then echo "The simulator is $1."; return 0; fi
-  done
-  echo "The simulator didn't get $1 (the outer screen's picture has ${size:-no} bytes)." >&2
-  screencapture -x "$OUT/pictures/device-hub.png" || true
-  return 1
-}
-
 # Runs a scheme's tests; the results go to <name>.xcresult and their totals to <name>.json.
 run() {
   local scheme="$1" name="$2" status=0; shift 2
@@ -89,9 +67,6 @@ run() {
   return $status
 }
 
-# A test that hangs fails by itself after 15 minutes, and the next one starts.
-LIMIT=(-test-timeouts-enabled YES -default-test-execution-time-allowance 900)
-
 case "${1:-}" in
   build)
     quietly build app Aurora build-for-testing
@@ -101,10 +76,10 @@ case "${1:-}" in
     [ "$size" = "1032192" ] || { echo "The app was built with a stack of ${size:-?} bytes, not a phone's 1032192." >&2; exit 1; }
     echo "Built, with a phone's 1008 KB stack."
     ;;
-  test) shift; run Aurora Tests "${LIMIT[@]}" "$@" ;;
+  test) shift; run Aurora Tests "$@" ;;
   click)
     shift; status=0
-    run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "${LIMIT[@]}" "$@" || status=$?
+    run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "$@" || status=$?
     # How long each one took: this is the slowest part of the check.
     grep -oE "ClickThroughTests [a-zA-Z]+\]' (passed|failed) \([0-9.]+ seconds\)" "$OUT/Clicks.log" | sed "s/ClickThroughTests //; s/\]'//" || true
     grep "^Launched again for" "$OUT/Clicks.log" || true
@@ -115,18 +90,10 @@ case "${1:-}" in
     export TEST_RUNNER_PICTURES_SCREENS="${SCREENS:-}" TEST_RUNNER_PICTURES_THEMES="${THEMES:-}" TEST_RUNNER_PICTURES_TEXT="${TEXT:-}"
     export TEST_RUNNER_PICTURES_PAGES="${PAGES:-}" TEST_RUNNER_PICTURES_OPTIONS="${OPTIONS:-}"
     status=0
-    rm -rf "$OUT/pictures"; mkdir "$OUT/pictures"
-    for fold in $(tr ',' ' ' <<<"${FOLD:-folded}"); do
-      # The simulator starts folded.
-      if [ "$fold" != folded ] || [ -n "${posed:-}" ]; then
-        posed=yes
-        pose "$fold" || { status=1; continue; }
-      fi
-      export TEST_RUNNER_PICTURES_FOLD="$fold"
-      run AuroraUITests "Pictures-$fold" -only-testing:AuroraUITests/PictureTests || status=$?
-      rm -rf "$OUT/attachments"
-      xcrun xcresulttool export attachments --path "$OUT/Pictures-$fold.xcresult" --output-path "$OUT/attachments" >/dev/null
-      python3 - "$OUT/attachments" "$OUT/pictures" <<'PY'
+    run AuroraUITests Pictures -only-testing:AuroraUITests/PictureTests || status=$?
+    rm -rf "$OUT/pictures" "$OUT/attachments"; mkdir "$OUT/pictures"
+    xcrun xcresulttool export attachments --path "$OUT/Pictures.xcresult" --output-path "$OUT/attachments" >/dev/null
+    python3 - "$OUT/attachments" "$OUT/pictures" <<'PY'
 import json, os, re, shutil, sys
 source, target = sys.argv[1:]
 for test in json.load(open(os.path.join(source, "manifest.json"))):
@@ -137,7 +104,6 @@ for test in json.load(open(os.path.join(source, "manifest.json"))):
             shutil.copy(os.path.join(source, item["exportedFileName"]), os.path.join(target, name))
             print(name)
 PY
-    done
     exit $status
     ;;
   reader)

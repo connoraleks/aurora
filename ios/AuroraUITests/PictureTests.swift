@@ -18,7 +18,7 @@ final class PictureTests: XCTestCase {
             let more = parts.count > 2 ? parts[2].split(separator: " ").map(String.init) : []
             for theme in list("THEMES", "night") {
                 for text in list("TEXT", "normal") {
-                    let name = "\(item.replacingOccurrences(of: "[^A-Za-z0-9.-]+", with: "+", options: .regularExpression))-\(theme)-\(text)\(unfolded ? "-unfolded" : "")"
+                    let name = "\(item.replacingOccurrences(of: "[^A-Za-z0-9.-]+", with: "+", options: .regularExpression))-\(theme)-\(text)"
                     XCTContext.runActivity(named: name) { _ in
                         app.open(parts[0], arguments(theme: theme, text: text, script: script) + more)
                         take(name, screen: parts[0], scripted: parts.count > 1)
@@ -43,8 +43,6 @@ final class PictureTests: XCTestCase {
         } else if let says = SampleScreens.all.first(where: { $0.screen == screen })?.says {
             XCTAssertTrue(app.text(says).waitForExistence(timeout: 40), "\(screen) doesn't show “\(says)”")
         }
-        // The Duo is 466 points wide folded, and at least 600 either way up unfolded.
-        XCTAssertEqual(app.frame.width > 560, unfolded, "the simulator didn't fold or unfold: the app is \(app.frame.size)")
         var last: Data?
         for page in 1 ... (Int(setting("PAGES") ?? "") ?? 1) {
             if page > 1 { app.swipeUp(velocity: .slow) }
@@ -56,15 +54,12 @@ final class PictureTests: XCTestCase {
         }
     }
 
-    private var unfolded: Bool { setting("FOLD") == "unfolded" }
-
-    /// The app once two looks in a row are the same, or after eight seconds for one that keeps moving.
-    /// Not the main screen's picture: the Duo has two, and which one is lit depends on the fold.
+    /// The screen once two looks in a row are the same, or after eight seconds for one that keeps moving.
     private func settled() -> XCUIScreenshot {
-        var picture = app.screenshot()
+        var picture = XCUIScreen.main.screenshot()
         for _ in 0 ..< 8 {
             Thread.sleep(forTimeInterval: 1)
-            let next = app.screenshot()
+            let next = XCUIScreen.main.screenshot()
             if next.pngRepresentation == picture.pngRepresentation { return next }
             picture = next
         }
