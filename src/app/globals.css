@@ -1121,6 +1121,8 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 .shelf-label-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-ink); font-weight: 600; }
 .shelf-label-quiet { color: var(--label-quiet); }
 .shelf-label-second { display: flex; align-items: center; gap: 0.25rem; min-width: 0; height: 0.875rem; white-space: nowrap; }
+/* Under a very narrow cover the year wraps out of sight rather than cutting into the stars. */
+.shelf-label-second:has(> [role="img"]) { flex-wrap: wrap; align-content: start; overflow: hidden; }
 /* A board casts its own shadow, so the soft one under each cover goes. */
 .shelved .shelf-shadow { display: none; }
 .shelf-plank {

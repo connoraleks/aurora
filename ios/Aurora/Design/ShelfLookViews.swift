@@ -282,7 +282,15 @@ struct ShelfEdgeLabel: View {
             Text(title).foregroundStyle(face.colors.ink.color).lineLimit(1)
             HStack(spacing: 4) {
                 switch label.second {
-                case .stars(let rating): Stars(rating: rating, size: 9 * face.labelHeight / 32, on: star, off: quiet.opacity(0.7))
+                case .stars(let rating):
+                    // As large as the words while they fit under the cover, else smaller.
+                    let largest = 9 * face.labelHeight / 32
+                    ViewThatFits(in: .horizontal) {
+                        ForEach([largest] + [12, 9, 7].filter { $0 < largest }, id: \.self) { size in
+                            Stars(rating: rating, size: size, on: star, off: quiet.opacity(0.7))
+                        }
+                    }
+                    .layoutPriority(1)
                 case .progress(let percent):
                     AuroraProgressBar(fraction: percent / 100, height: 4, fill: AnyShapeStyle(star), track: quiet.opacity(0.28))
                     Text(Percent.text(percent)).monospacedDigit().fixedSize()
@@ -297,7 +305,8 @@ struct ShelfEdgeLabel: View {
         }
         .font(.caption2)
         .padding(.horizontal, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Never wider than its cover: a tile that grew would stand on a board of its own.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .frame(height: face.labelHeight)
         // Sunk into the wood: a shadow along its top edge and a little light on the one below.
         .background { shape.fill(face.colors.fill.color.shadow(.inner(color: .black.opacity(0.45), radius: 1.5, y: 1))) }

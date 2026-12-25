@@ -60,7 +60,7 @@ export function ShelfEdgeLabel({ label, named = false }: { label: ShelfLabel; na
       </span>
       <span className="shelf-label-second">
         {second.kind === "stars" ? (
-          <Stars rating={second.rating} starClassName="size-[0.6875rem]" />
+          <Stars rating={second.rating} className="h-full" starClassName="size-[0.6875rem]" />
         ) : second.kind === "progress" ? (
           <>
             <ProgressBar value={second.percent} label={`${label.title} progress`} className="h-1 min-w-0 flex-1" />

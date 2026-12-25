@@ -49,4 +49,19 @@ final class ShelfLabelTests: XCTestCase {
         XCTAssertLessThan(heights[1], heights[2])
         XCTAssertEqual(heights[2], heights[3])
     }
+
+    /// A label wider than its cover widens the whole tile, which then stands on a board of its own.
+    @MainActor
+    func testALabelIsNeverWiderThanItsCover() {
+        for typeSize in [DynamicTypeSize.large, .accessibility1, .accessibility5] {
+            let face = ShelfFace(style: .walnut, typeSize: typeSize)!
+            let labels = [label(rating: 10), label(rating: 10, note: BookNote(number: 12, year: "2025")), label(), label(status: "reading", percent: 57)]
+            for label in labels {
+                let host = UIHostingController(rootView: ShelfEdgeLabel(label: label, face: face).dynamicTypeSize(typeSize))
+                let size = host.sizeThatFits(in: CGSize(width: 96, height: 1000))
+                XCTAssertLessThanOrEqual(size.width, 96, "\(label) at \(typeSize)")
+                XCTAssertEqual(size.height, face.height, accuracy: 0.5)
+            }
+        }
+    }
 }
