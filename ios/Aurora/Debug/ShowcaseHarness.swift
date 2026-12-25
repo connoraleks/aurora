@@ -204,6 +204,7 @@ struct ShowcaseRoot: View {
     @State private var links = DeepLinks()
     @State private var logEntry: ShelfEntry?
     @State private var showsSheet = false
+    @State private var listening: LocalBook?
 
     var body: some View {
         Group {
@@ -220,6 +221,9 @@ struct ShowcaseRoot: View {
         // The log sheet on the audiobook, as Home's "Log progress" opens it.
         .sheet(item: $logEntry) { entry in
             LogProgressSheet(api: AuroraAPI(client: client), entry: entry, via: .other) {}
+        }
+        .sheet(item: $listening) { book in
+            AudiobookPlayerView(book: book, api: AuroraAPI(client: client)).environment(library).environment(sessions)
         }
         // `-showcaseSheet <name>` (ShowcaseSheets).
         .sheet(isPresented: $showsSheet) {
@@ -261,12 +265,28 @@ struct ShowcaseRoot: View {
             }
             if ShowcaseSheets.startsTimer, let entry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern) { await ReadingTimerStore.shared.start(entry) }
             // `-audioFile <path>`: that audiobook loaded and paused, so its bar shows above the tabs.
-            if let path = AudiobookHarness.argument("-audioFile") {
+            // `-audioClub <percent>` makes it Sam's copy of The Lantern Keeper and opens the player
+            // there, with what the club said.
+            if let audio = try? AudiobookHarness.file() {
                 let player = AudiobookPlayer.shared
                 player.connect(library: library, sessions: sessions, api: AuroraAPI(client: client))
-                switch try? await BookImporter.importBook(from: URL(fileURLWithPath: path), into: library) {
-                case .added(let book), .alreadyInLibrary(let book): player.open(book, play: false)
-                case nil: AudiobookHarness.log("FAIL import: \(path)")
+                switch try? await BookImporter.importBook(from: audio, into: library) {
+                case .added(let book), .alreadyInLibrary(let book):
+                    let percent = AudiobookHarness.argument("-audioClub").flatMap(Double.init)
+                    if let percent {
+                        let seconds = library.book(id: book.id)?.audio?.totalSeconds ?? 0
+                        library.update(book.id) {
+                            $0.auroraBookId = ShowcaseFixtures.lantern
+                            $0.shelfEntryId = ShowcaseFixtures.eLantern
+                            $0.percent = percent
+                            $0.lastSyncedPercent = percent
+                            $0.lastNotedShelfPercent = percent
+                            $0.audio?.position = seconds * percent / 100
+                        }
+                    }
+                    player.open(library.book(id: book.id) ?? book, play: false)
+                    if percent != nil { listening = library.book(id: book.id) }
+                case nil: AudiobookHarness.log("FAIL import: \(audio.path)")
                 }
             }
             if ShowcaseSheets.name != nil {
@@ -416,6 +436,11 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, Data("null".utf8), [:])
             }
+            // Comments and emoji on the book's own words, kept as they're left.
+            if let value = lock.withLock({ ShowcasePassages.rpc(name, params: params, store: &store) }) {
+                log("RPC \(name) ok")
+                return (200, value is NSNull ? Data("null".utf8) : json(value), [:])
+            }
             if let value = ShowcaseChats.rpc(name, params: params) ?? ShowcaseFixtures.rpc(name, params: params) {
                 log("RPC \(name) ok")
                 return (200, json(value), [:])
@@ -430,6 +455,7 @@ enum ShowcaseRouter {
                 return write(table: table, method: method, items: items, body: body, wantsObject: wantsObject)
             }
             var rows = query(table: table, items: items)
+            if table == "comments" { rows = lock.withLock { ShowcasePassages.readable(rows, store: store) } }
             if Showcase.homeState.contains("noclubs"), table == "club_memberships" { rows = [] }
             if Showcase.homeState.contains("onebook"), table == "user_books" {
                 var keptReading = false

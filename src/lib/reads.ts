@@ -136,7 +136,7 @@ export const MEETING_COLUMNS =
 
 /** A comment in a club's discussion of a book, with its reactions. */
 export const COMMENT_COLUMNS =
-  "id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url), reactions:comment_reactions(kind, user_id)";
+  "id, parent_id, passage_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url), reactions:comment_reactions(kind, user_id)";
 
 /** A round of voting on a club's next book. */
 export const ROUND_COLUMNS = "id, club_id, title, status, nominations_per_member, winner_book_id, created_at, closed_at";

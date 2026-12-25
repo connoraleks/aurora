@@ -116,7 +116,7 @@ export const PROGRESS_MODES = ["page", "percent", "chapter", "time", "left", "fi
 export const PROGRESS_VIA = ["home", "book page", "club", "screenshot", "shortcut", "timer", "other"] as const;
 export const READER_KINDS = ["book", "comic", "audiobook"] as const;
 export const CLUB_VIA = ["invite link", "in-app invite", "created"] as const;
-export const DISCUSSION_KINDS = ["comment", "reply"] as const;
+export const DISCUSSION_KINDS = ["comment", "reply", "reaction"] as const;
 export const SEARCH_KINDS = ["book", "comic", "people"] as const;
 /** The Get a copy links (ids from src/domain/get-a-copy.ts), plus the free downloads. */
 export const STORE_NAMES = [

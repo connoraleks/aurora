@@ -141,7 +141,7 @@ const KNOWN_FUNCTIONS: Known[] = [
   { why: "Friends vote on a Help me pick page of the website, from a link, signed in or not", website: ["cast_pick_vote"] },
   {
     why: "The reader and push notifications are on the iPhone only",
-    iPhone: ["annotations_since", "register_push_device", "set_reading_now", "unregister_push_device"],
+    iPhone: ["annotations_since", "passage_thread", "register_push_device", "set_reading_now", "unregister_push_device"],
   },
 ];
 
@@ -155,6 +155,7 @@ const IPHONE_OWN_READS: { file: string; table: string; reads: number; why: strin
   { file: "ios/Aurora/Services/AuroraAPI.swift", table: "user_books", reads: 3, why: "Your library: the row and the book's fields are the shared lists (MY_SHELF_COLUMNS, SHELF_BOOK_COLUMNS); only the book under the row differs, the catalog's (books) where the website asks shown_book, so the catalog's cover and your pick stay apart (see shown-book.test.ts)" },
   { file: "ios/Aurora/Services/ShelvesAPI.swift", table: "user_books", reads: 1, why: "A friend's bookcase read straight from the table, only for the moment before the profile_shelf function is live; both apps read it through that function" },
   { file: "ios/Aurora/Services/ShelvesAPI.swift", table: "progress_events", reads: 1, why: "A book's log history, with each entry's page, time and note; the website's book page reads the whole row" },
+  { file: "ios/Aurora/Services/SocialAPI.swift", table: "user_books", reads: 1, why: "Your own row on a club's discussion page: where you are, your copy's pages and your spoiler shield; the website reads every member's row there at once" },
   { file: "ios/Aurora/Services/QuotesAPI.swift", table: "quotes", reads: 1, why: "Your own quotes: the website reads them through a database function" },
   { file: "ios/Aurora/Services/AccountAPI.swift", table: "profiles", reads: 1, why: "The profile editor: only the fields you can change" },
   { file: "ios/Aurora/Services/ComicsAPI.swift", table: "books", reads: 1, why: `What a comic collects ${ROLLOUT}` },

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { REACTIONS, postProblem } from "@/domain/discussion";
+import { PASSAGE_REACTION_KINDS } from "@/domain/passages";
 import { createClient } from "@/lib/supabase/server";
 import { trackUsage } from "@/lib/usage-stats";
 
@@ -17,6 +18,11 @@ const postSchema = z.object({
   clubBookId: z.uuid(),
   parentId: z.union([z.literal(""), z.uuid()]).transform((v) => v || null),
   body: z.string().trim().min(1, "Write something first.").max(4000, "Keep it under 4,000 characters."),
+  /** The passage it answers, when it's written under one. */
+  passageId: z.union([z.literal(""), z.uuid()]).transform((v) => v || null),
+  /** What a new comment is about: pages or a chapter become a passage, `book` is the discussion itself. */
+  about: z.enum(["book", "pages", "chapter"]),
+  fromPercent: z.coerce.number().min(0).max(100),
   anchorPercent: z.coerce.number().min(0).max(100),
   anchorLabel: z
     .string()
@@ -32,6 +38,9 @@ export async function postCommentAction(_prev: CommentFormState, formData: FormD
     clubId: formData.get("clubId"),
     clubBookId: formData.get("clubBookId"),
     parentId: formData.get("parentId") ?? "",
+    passageId: formData.get("passageId") ?? "",
+    about: formData.get("about") ?? "book",
+    fromPercent: formData.get("fromPercent") ?? 0,
     body: formData.get("body") ?? "",
     anchorPercent: formData.get("anchorPercent") ?? 0,
     anchorLabel: formData.get("anchorLabel") ?? "",
@@ -39,14 +48,27 @@ export async function postCommentAction(_prev: CommentFormState, formData: FormD
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check your comment." };
   const p = parsed.data;
   const supabase = await createClient();
-  // club_id, book_id and author are filled by the database; a reply's anchor is raised to its parent's.
-  const { error } = await supabase.from("comments").insert({
-    club_book_id: p.clubBookId,
-    parent_id: p.parentId,
-    body: p.body,
-    anchor_percent: Math.round(p.anchorPercent * 100) / 100,
-    anchor_label: p.anchorLabel,
-  });
+  // club_id, book_id and author are filled by the database; a comment's anchor is raised to its
+  // parent's and its passage's.
+  const { error } =
+    p.about === "book" || p.parentId || p.passageId
+      ? await supabase.from("comments").insert({
+          club_book_id: p.clubBookId,
+          parent_id: p.parentId,
+          passage_id: p.passageId,
+          body: p.body,
+          anchor_percent: Math.round(p.anchorPercent * 100) / 100,
+          anchor_label: p.anchorLabel,
+        })
+      : await supabase.rpc("mark_passage", {
+          p_club_book: p.clubBookId,
+          p_kind: p.about,
+          p_quote: null,
+          p_from: p.fromPercent,
+          p_to: p.anchorPercent,
+          p_label: p.anchorLabel,
+          p_comment: p.body,
+        });
   if (error) return { error: postProblem(error.code) };
   revalidatePath(path(p.clubId, p.clubBookId));
   await trackUsage("Discussion.posted", { "Discussion.kind": p.parentId ? "reply" : "comment" });
@@ -112,4 +134,21 @@ export async function toggleReactionAction(formData: FormData) {
     if (user) await supabase.from("comment_reactions").delete().eq("comment_id", p.commentId).eq("kind", p.kind).eq("user_id", user.id);
   }
   revalidatePath(path(p.clubId, p.clubBookId));
+}
+
+const passageReactionSchema = z.object({
+  clubId: z.uuid(),
+  clubBookId: z.uuid(),
+  passageId: z.uuid(),
+  kind: z.enum(PASSAGE_REACTION_KINDS),
+  on: z.enum(["0", "1"]),
+});
+
+/** Add or take back your emoji on a passage. The database only allows it on ones you can see. */
+export async function togglePassageReactionAction(formData: FormData) {
+  const p = passageReactionSchema.parse(Object.fromEntries(formData));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_passage_reaction", { p_passage: p.passageId, p_kind: p.kind, p_on: p.on === "1" });
+  revalidatePath(path(p.clubId, p.clubBookId));
+  if (!error && p.on === "1") await trackUsage("Discussion.posted", { "Discussion.kind": "reaction" });
 }

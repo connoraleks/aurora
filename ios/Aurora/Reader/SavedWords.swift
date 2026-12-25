@@ -20,7 +20,7 @@ func sentenceText(_ sentence: String, word: String) -> Text {
         + Text(sentence[range.upperBound...])
 }
 
-/// What a long press on a word opens: the word in its sentence, Look Up, Save, and a way
+/// What Look Up on one selected word opens: the word in its sentence, Look Up, Save, and a way
 /// on to selecting a passage from it.
 struct WordSheet: View {
     let model: ReaderModel
@@ -142,7 +142,7 @@ struct SavedWordsView: View {
                 ContentUnavailableView(
                     "No saved words yet",
                     systemImage: "character.book.closed",
-                    description: Text("While reading, press and hold a word to look it up and save it.").foregroundStyle(Theme.secondaryText)
+                    description: Text("While reading, press and hold a word, then tap Look Up to save it.").foregroundStyle(Theme.secondaryText)
                 )
             } else {
                 List {

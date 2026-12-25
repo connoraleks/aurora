@@ -1,4 +1,5 @@
 #if DEBUG
+import AVFoundation
 import SwiftUI
 import UIKit
 
@@ -24,6 +25,22 @@ enum AudiobookHarness {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
         return args[i + 1]
+    }
+
+    /// `-audioFile <path>`, or an hour of quiet made here for `-audioFile silence`, for a Mac with
+    /// no audiobook at hand.
+    static func file() throws -> URL? {
+        guard let path = argument("-audioFile") else { return nil }
+        guard path == "silence" else { return URL(fileURLWithPath: path) }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("silence.m4a")
+        try? FileManager.default.removeItem(at: url)
+        let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 16000, AVNumberOfChannelsKey: 1]
+        let file = try AVAudioFile(forWriting: url, settings: settings)
+        let minute = AVAudioFrameCount(16000 * 60)
+        guard let quiet = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: minute) else { return nil }
+        quiet.frameLength = minute
+        for _ in 0 ..< 65 { try file.write(from: quiet) }
+        return url
     }
 
     static var screen: String { argument("-audioScreen") ?? "player" }

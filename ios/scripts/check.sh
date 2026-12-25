@@ -14,7 +14,8 @@
 #      DEVICE (a simulator's name, default "iPhone Duo"), OS (its iOS, default the newest).
 # Env for pictures, each a list with commas:
 #      SCREENS (names from AuroraUITests/SampleScreens.swift, default all of them; "you:you-theme"
-#        plays that ShowcaseDriver script first, to open a sheet),
+#        plays that ShowcaseDriver script first, to open a sheet; "reader::-readerChrome 0" adds
+#        arguments for that picture alone),
 #      THEMES (night, paper, or an app theme such as rain; default night),
 #      FOLD (folded, unfolded, unfolded-tall for that turned upright; default folded. Unfolding
 #        presses a button in Device Hub, so it takes over the pointer: for GitHub's Macs),

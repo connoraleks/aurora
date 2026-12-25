@@ -8,6 +8,8 @@ protocol PageAccessibilityHost: AnyObject {
     func accessibilityTurnPage(forward: Bool) -> Bool
     /// Shows or hides the reader's controls, like a tap in the middle of the page.
     func accessibilityShowControls()
+    /// Opens what clubmates said at a spot on the page.
+    func accessibilityOpenClubMark(_ id: UUID)
 }
 
 /// One page of a laid-out chapter: the page's text drawn straight from its text container,
@@ -81,6 +83,8 @@ final class PageViewController: UIViewController {
         )
         pageView.highlightsOnDark = theme.isDark
         pageView.highlights = highlights
+        pageView.clubMarks = clubMarks.map(\.range)
+        pageView.clubMarkColour = PagedReaderController.placeMarkerColour(dark: theme.isDark)
         pageView.accessibilityHost = accessibilityHost
         root.addSubview(pageView)
         self.pageView = pageView
@@ -102,6 +106,7 @@ final class PageViewController: UIViewController {
         headerLabel.lineBreakMode = .byTruncatingTail
         headerLabel.isHidden = true
         root.addSubview(headerLabel)
+        makeClubChips()
     }
 
     override func viewDidLayoutSubviews() {
@@ -121,6 +126,7 @@ final class PageViewController: UIViewController {
         } else {
             headerLabel.isHidden = true
         }
+        placeClubChips()
     }
 
     /// Loads the view, lays it out at `size` and draws the page now, so a page turn that
@@ -186,6 +192,91 @@ final class PageViewController: UIViewController {
             guard NSIntersectionRange(range, shown).length > 0 else { return nil }
             return PageHighlight(id: span.id, range: range, colour: span.colour)
         }
+    }
+
+    // MARK: - Club marks
+
+    /// What clubmates said about words or places on this page.
+    private(set) var clubMarks: [PageClubMark] = []
+    private var clubChips: [ClubMarkChipView] = []
+    private var hidesClubChips = false
+
+    /// Takes the chapter's club marks and keeps the ones on this page. Answers whether this
+    /// page now looks different.
+    @discardableResult
+    func setClubMarks(_ spans: [ClubMarkSpan]) -> Bool {
+        guard !isBlank else { return false }
+        let shown = renderedRange
+        let map = layout.text.offsetMap
+        let marks = spans.compactMap { span -> PageClubMark? in
+            let start = map.rendered(fromCanonical: span.range.location)
+            guard span.range.length > 0 else {
+                return NSLocationInRange(start, shown) ? PageClubMark(id: span.id, range: NSRange(location: start, length: 0), chip: span.chip) : nil
+            }
+            let end = map.rendered(fromCanonical: NSMaxRange(span.range) - 1) + 1
+            let range = NSRange(location: start, length: max(0, end - start))
+            guard NSIntersectionRange(range, shown).length > 0 else { return nil }
+            return PageClubMark(id: span.id, range: range, chip: span.chip)
+        }
+        guard marks != clubMarks else { return false }
+        clubMarks = marks
+        pageView?.clubMarks = marks.map(\.range)
+        if isViewLoaded { makeClubChips() }
+        return true
+    }
+
+    private func makeClubChips() {
+        clubChips.forEach { $0.removeFromSuperview() }
+        // Words that run over a page break have their chip where they end: that's when it opened.
+        let shown = renderedRange
+        clubChips = clubMarks.filter { $0.range.length == 0 || NSMaxRange($0.range) <= NSMaxRange(shown) }.map { mark in
+            ClubMarkChipView(mark: mark, theme: theme) { [weak self] in self?.accessibilityHost?.accessibilityOpenClubMark(mark.id) }
+        }
+        for chip in clubChips {
+            chip.alpha = hidesClubChips ? 0 : 1
+            view.addSubview(chip)
+        }
+        placeClubChips()
+    }
+
+    func setClubChips(hidden: Bool, animated: Bool) {
+        guard hidden != hidesClubChips else { return }
+        hidesClubChips = hidden
+        let show = { [clubChips] in for chip in clubChips { chip.alpha = hidden ? 0 : 1 } }
+        if animated { UIView.animate(withDuration: 0.2, animations: show) } else { show() }
+    }
+
+    /// Chips sit in the right margin, level with their words.
+    private func placeClubChips() {
+        guard let pageView, !clubChips.isEmpty, view.bounds.width > 0 else { return }
+        let centers = clubChips.map { chip -> CGFloat in
+            guard let mark = clubMarks.first(where: { $0.id == chip.id }) else { return pageView.frame.midY }
+            let rects = mark.range.length > 0
+                ? textRects(forRendered: mark.range)
+                : [pageView.lineRect(forCharacter: mark.range.location).map { pageView.convert($0, to: view) }].compactMap { $0 }
+            guard let first = rects.first, let last = rects.last else { return pageView.frame.midY }
+            return (first.minY + last.maxY) / 2
+        }
+        let middles = ClubMarkLayout.spread(centers, height: ClubMarkChipView.height, within: pageView.frame.minY ... max(pageView.frame.minY, pageView.frame.maxY))
+        for (chip, middle) in zip(clubChips, middles) {
+            chip.frame.origin = CGPoint(x: view.bounds.width - ClubMarkLayout.edge - chip.bounds.width, y: (middle - chip.bounds.height / 2).rounded())
+        }
+    }
+
+    /// The mark whose chip is under a point in this page's view.
+    func clubChip(at point: CGPoint) -> UUID? {
+        guard !hidesClubChips else { return nil }
+        return clubChips
+            .filter { $0.frame.insetBy(dx: -6, dy: -7).contains(point) }
+            .min { abs($0.frame.midY - point.y) < abs($1.frame.midY - point.y) }?.id
+    }
+
+    /// The mark whose words are under a point in this page's view: the shortest, where some
+    /// lie inside others.
+    func clubMark(at point: CGPoint) -> UUID? {
+        clubMarks
+            .filter { mark in mark.range.length > 0 && textRects(forRendered: mark.range).contains { $0.insetBy(dx: -3, dy: -4).contains(point) } }
+            .min { $0.range.length < $1.range.length }?.id
     }
 
     /// Boxes around the lines of a stretch of the chapter (rendered offsets) on this page,
@@ -283,6 +374,11 @@ final class PageTextView: UIView {
         didSet { if highlights != oldValue { setNeedsDisplay() } }
     }
     var highlightsOnDark = false
+    /// Words clubmates commented on or reacted to (rendered offsets), underlined with dots.
+    var clubMarks: [NSRange] = [] {
+        didSet { if clubMarks != oldValue { setNeedsDisplay() } }
+    }
+    var clubMarkColour = UIColor.clear
 
     init(manager: NSLayoutManager, container: NSTextContainer, size: CGSize, storageStart: Int = 0) {
         self.manager = manager
@@ -310,6 +406,7 @@ final class PageTextView: UIView {
         // attributes the typesetter set, so the layout manager draws the page as laid out.
         manager.drawBackground(forGlyphRange: range, at: .zero)
         drawHighlights()
+        for mark in clubMarks { ClubMarkUnderline.draw(under: textRects(forRendered: mark), colour: clubMarkColour) }
         manager.drawGlyphs(forGlyphRange: range, at: .zero)
     }
 
@@ -663,7 +760,7 @@ final class SpreadViewController: UIViewController {
     }
 }
 
-/// A word the reader long-pressed: what it says, the sentence around it, and where it is.
+/// A word on the page: what it says, the sentence around it, and where it is.
 struct PickedWord: Equatable {
     var word: String
     var sentence: String

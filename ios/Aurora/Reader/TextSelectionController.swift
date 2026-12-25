@@ -1,13 +1,16 @@
 import ReaderKit
+import SwiftUI
 import UIKit
 
 /// Text selection in the paged reader.
 ///
 /// Press and hold a word, then drag: the selection grows word by word from the word first
-/// pressed. Lifting without dragging opens the word sheet instead (Look Up, Save word), as
-/// a long press always has. A finished selection has a handle at each end to adjust it by
-/// the letter, and a menu: Copy, Look Up, Highlight, Share. Tapping a saved highlight
-/// selects it, with a menu to recolour or remove it.
+/// pressed. Lifting without dragging leaves that one word selected, ready to be dragged out to
+/// a sentence. A finished selection has a handle at each end to adjust it by the letter, and a
+/// menu: Copy, Look Up, Highlight, Share (for one word, Look Up opens the word sheet, with Save
+/// word). When one of the reader's clubs is on this book, that menu is a panel with emoji and
+/// Comment too (`SelectionPanel`). Tapping a saved highlight selects it, with a menu to
+/// recolour or remove it.
 ///
 /// Dragging beyond the last line of the page and holding there turns the page and carries
 /// the selection on, so a passage can run over a page break (within a chapter).
@@ -30,7 +33,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
 
     private enum Drag {
         /// Press and drag: whole words, from the word first pressed.
-        case words(anchor: NSRange, picked: PickedWord)
+        case words(anchor: NSRange)
         /// A handle: by the letter, the other end staying put. `offset` is from the finger
         /// to the middle of the handle's line, so the handle doesn't jump under the finger.
         case handle(fixed: Int, movingEnd: Bool, offset: CGPoint)
@@ -45,6 +48,9 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
     private var drag: Drag?
     private var lastTouch = CGPoint.zero
     private var loupe: UITextLoupeSession?
+    /// The emoji, Comment and the rest, for a reader whose club is on this book (in place of
+    /// the system's menu, which has no room for them).
+    private var panel: UIHostingController<SelectionPanel>?
 
     /// Takes hold of a handle the moment a finger lands on it.
     let handlePress = UILongPressGestureRecognizer()
@@ -111,17 +117,16 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
 
     /// The reader's long press. `began` fires after the hold, `changed` as the finger moves.
     func longPress(_ gesture: UILongPressGestureRecognizer) {
-        guard let host, let view = host.view else { return }
+        guard let view = host?.view else { return }
         let point = gesture.location(in: view)
         switch gesture.state {
         case .began:
             clear()
             for page in pages {
-                guard var hit = page.wordHit(at: view.convert(point, to: page.view)) else { continue }
-                hit.picked.rectInView = page.view.convert(hit.picked.rectInView, to: view)
+                guard let hit = page.wordHit(at: view.convert(point, to: page.view)) else { continue }
                 layout = page.layout
                 selection = Selection(chapter: page.ref.chapter, range: hit.rendered)
-                drag = .words(anchor: hit.rendered, picked: hit.picked)
+                drag = .words(anchor: hit.rendered)
                 lastTouch = point
                 edgeArmed = true
                 UISelectionFeedbackGenerator().selectionChanged()
@@ -134,14 +139,8 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
             lastTouch = point
             applyDrag()
         case .ended:
-            guard case .words(let anchor, let picked) = drag else { return }
-            // Lifted on the word it started on: the word sheet, as before.
-            if !isTurning, selection?.range == anchor {
-                clear()
-                host.onPickWord?(picked)
-            } else {
-                finishDrag()
-            }
+            guard case .words = drag else { return }
+            finishDrag()
         case .cancelled, .failed:
             if case .words = drag { clear() }
         default:
@@ -179,6 +178,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
             guard let selection, let movingEnd = grabbedHandle(at: point),
                   let bar = movingEnd ? overlay.endBar : overlay.startBar else { return }
             menu.dismissMenu()
+            dismissPanel()
             let fixed = movingEnd ? selection.range.location : NSMaxRange(selection.range)
             drag = .handle(fixed: fixed, movingEnd: movingEnd, offset: CGPoint(x: bar.midX - point.x, y: bar.midY - point.y))
             lastTouch = point
@@ -214,7 +214,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         guard let page = page(near: probe) else { return }
         let local = view.convert(probe, to: page.view)
         switch drag {
-        case .words(let anchor, _):
+        case .words(let anchor):
             guard let focus = page.wordRange(near: local) else { return }
             selection.range = SelectionMath.extend(anchor: anchor, to: focus)
         case .handle(let fixed, let movingEnd, _):
@@ -382,6 +382,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         overlay.isHidden = false
         overlay.show(rects: [], startLine: nil, endLine: nil)
         menu.dismissMenu()
+        dismissPanel()
     }
 
     /// The colours follow the page: amber on dark pages, terracotta on light ones.
@@ -455,12 +456,79 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         return SelectedText(chapter: selection.chapter, offset: start, length: end - start, text: text)
     }
 
+    private var selectsOneWord: Bool { selectedText().flatMap { QuoteText.singleWord($0.text) } != nil }
+
     // MARK: - Menu
 
     private func presentMenu() {
-        guard selection != nil, drag == nil, let box = overlay.bounding, host?.view.window != nil else { return }
+        guard let selection, drag == nil, let box = overlay.bounding, host?.view.window != nil else { return }
+        // A saved highlight keeps its own menu (color, note, remove), with Comment in it.
+        if selection.highlight == nil, host?.offersClubPanel?() == true { return showPanel(by: box) }
         let configuration = UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: box.midX, y: box.minY))
         menu.presentEditMenu(with: configuration)
+    }
+
+    // MARK: - The club's panel
+
+    private func showPanel(by box: CGRect) {
+        guard let host, let view = host.view else { return }
+        dismissPanel()
+        host.onClubPanel?()
+        let isWord = selectsOneWord
+        let shown = UIHostingController(rootView: SelectionPanel(
+            isWord: isWord,
+            isDarkPage: host.theme.isDark,
+            canSharePicture: host.canShareCard?() == true,
+            act: { [weak self] in self?.perform($0) }
+        ))
+        shown.view.backgroundColor = .clear
+        shown.safeAreaRegions = []
+        shown.overrideUserInterfaceStyle = host.theme.isDark ? .dark : .light
+        host.addChild(shown)
+        view.addSubview(shown.view)
+        let room = CGSize(width: min(SelectionPanelPlace.width, view.bounds.width - 2 * SelectionPanelPlace.margin), height: view.bounds.height)
+        let size = CGSize(width: room.width, height: shown.sizeThatFits(in: room).height)
+        shown.view.frame = SelectionPanelPlace.frame(size: size, selection: box, isWord: isWord, in: view.bounds, insets: view.safeAreaInsets)
+        shown.didMove(toParent: host)
+        panel = shown
+        if !UIAccessibility.isReduceMotionEnabled {
+            shown.view.alpha = 0
+            UIView.animate(withDuration: 0.15, delay: 0, options: [.allowUserInteraction, .curveEaseOut]) { shown.view.alpha = 1 }
+        }
+        UIAccessibility.post(notification: .screenChanged, argument: shown.view)
+    }
+
+    private func dismissPanel() {
+        guard let gone = panel else { return }
+        panel = nil
+        gone.presentedViewController?.dismiss(animated: true)
+        gone.willMove(toParent: nil)
+        gone.view.removeFromSuperview()
+        gone.removeFromParent()
+    }
+
+    /// Whether a touch landed on the panel rather than the page under it.
+    func isInPanel(_ view: UIView?) -> Bool {
+        guard let panel, let view else { return false }
+        return view.isDescendant(of: panel.view)
+    }
+
+    private func perform(_ choice: SelectionPanel.Choice) {
+        switch choice {
+        case .copy: return copy()
+        case .lookUp: return lookUp()
+        case .shareText: return share()
+        default: break
+        }
+        guard let text = selectedText() else { return clear() }
+        switch choice {
+        case .react(let kind): send(.react(text, kind))
+        case .comment: send(.comment(text))
+        case .highlight(let colour): send(.highlight(text, colour ?? HighlightColour.lastUsed))
+        case .quote: send(.saveQuote(text))
+        case .sharePicture: send(.shareCard(text))
+        case .copy, .lookUp, .shareText: break
+        }
     }
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {
@@ -485,6 +553,13 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
             self.send(.saveQuote(text))
         }
 
+        let comment: [UIMenuElement] = host?.offersClubPanel?() != true ? [] : [
+            UIAction(title: "Comment", image: UIImage(systemName: "bubble.left")) { [weak self] _ in
+                guard let self, let text = self.selectedText() else { return }
+                self.send(.comment(text))
+            },
+        ]
+
         if let id = selection.highlight, !selection.isResized {
             let current = host?.highlightColour(id)
             let colours = HighlightColour.allCases.map { colour in
@@ -499,20 +574,20 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
             let note = UIAction(title: "Note", image: UIImage(systemName: "note.text")) { [weak self] _ in
                 self?.send(.note(id))
             }
-            return UIMenu(children: [copy, colour, note, saveQuote, share, remove])
+            return UIMenu(children: [copy] + comment + [colour, note, saveQuote, share, remove])
         }
         if let id = selection.highlight {
             let update = UIAction(title: "Update Highlight", image: UIImage(systemName: "highlighter")) { [weak self] _ in
                 guard let self, let text = self.selectedText() else { return }
                 self.send(.resize(id, text))
             }
-            return UIMenu(children: [copy, update, saveQuote, share])
+            return UIMenu(children: [copy, update] + comment + [saveQuote, share])
         }
         let highlight = UIAction(title: "Highlight", image: UIImage(systemName: "highlighter")) { [weak self] _ in
             guard let self, let text = self.selectedText() else { return }
             self.send(.highlight(text, HighlightColour.lastUsed))
         }
-        return UIMenu(children: [copy, lookUp, highlight, saveQuote, share])
+        return UIMenu(children: (selectsOneWord ? [lookUp, copy] : [copy, lookUp]) + [highlight, saveQuote, share])
     }
 
     private static func dot(_ colour: HighlightColour) -> UIImage? {

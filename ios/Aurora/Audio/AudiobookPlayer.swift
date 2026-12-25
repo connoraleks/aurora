@@ -134,6 +134,9 @@ final class AudiobookPlayer {
     /// 0–100 of the whole book, where the audio is now.
     var percent: Double { place.percent(at: position) }
 
+    /// The same for any second of the audio, not rounded.
+    func exactPercent(at seconds: Double) -> Double { place.exactPercent(at: seconds) }
+
     /// Whether chapters line this audiobook up with the book's text (else it goes by time).
     var followsChapters: Bool { place.followsChapters }
 

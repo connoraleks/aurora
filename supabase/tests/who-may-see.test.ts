@@ -390,6 +390,8 @@ describe("no read-only function shows a hidden book", () => {
     sign_in_method: "which sign-in an email uses",
     operator_feedback: "operators only",
     operator_reports: "operators only",
+    club_passages: "one club book's passages by id, members only: the club's own words about a book on its page; see passages.test.ts",
+    passage_thread: "one passage by id, members only; see passages.test.ts",
     club_message_reports: "a club's admins only: reported chat messages; see chat.test.ts",
   };
 

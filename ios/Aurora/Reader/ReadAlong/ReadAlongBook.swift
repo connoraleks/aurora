@@ -17,6 +17,13 @@ enum ReadAlongBook {
         }.value
     }
 
+    /// One chapter's words, read there and then. Call it off the main thread.
+    nonisolated static func words(of document: EPUBDocument, in chapter: Int) -> [SpokenWord]? {
+        autoreleasepool {
+            content(of: document, at: chapter).map { SpokenText.words(in: $0.canonicalText, paragraphs: $0.blocks.map(\.canonicalRange)) }
+        }
+    }
+
     /// Where the named places (contents entries) in these chapters are.
     static func anchors(of document: EPUBDocument, in chapters: Set<Int>) async -> [Int: [String: Int]] {
         guard !chapters.isEmpty else { return [:] }

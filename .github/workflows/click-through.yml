@@ -27,6 +27,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # The local Supabase's ports are in the range Linux hands out for outgoing connections, so now
+      # and then one was taken ("address already in use") and nothing started.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: npm run test:e2e
       - name: Keep the pictures
         if: failure()

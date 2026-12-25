@@ -84,6 +84,86 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["Rose"].firstMatch.isSelected, "it doesn't open on rose")
     }
 
+    /// Reading a club's book: an emoji and a comment on selected words, a comment on the page, and
+    /// opening what clubmates said.
+    func testCommentAndReactWhileReading() {
+        open("reader")
+        let comment = app.buttons["Comment to your club"].firstMatch
+        XCTAssertTrue(comment.waitForExistence(timeout: 40), "no comment button on a club's book")
+        // Press a word and drag: the panel has the emoji and Comment.
+        func select() {
+            let page = app.windows.firstMatch
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4))
+                .press(forDuration: 0.8, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.44)))
+        }
+        select()
+        let wow = app.buttons["React: Wow"].firstMatch
+        XCTAssertTrue(wow.waitForExistence(timeout: 10), "selecting words doesn't bring up the emoji")
+        keepPicture("reader-club-panel")
+        wow.tap()
+        XCTAssertTrue(wow.waitForNonExistence(timeout: 10), "the panel stayed up")
+        XCTAssertTrue(app.buttons["1 club reaction"].firstMatch.waitForExistence(timeout: 20), "the reaction isn't on the page")
+        keepPicture("reader-club-reacted")
+        let marked = app.buttons.matching(NSPredicate(format: "label CONTAINS 'club comment'"))
+        let before = marked.count
+
+        // A comment on the page, from the button. The panel put the controls away; a tap at the
+        // page's foot brings them back.
+        let foot = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93))
+        foot.tap()
+        XCTAssertTrue(comment.waitForExistence(timeout: 10))
+        comment.tap()
+        let thisPage = text("This page")
+        XCTAssertTrue(thisPage.waitForExistence(timeout: 10))
+        keepPicture("reader-club-menu")
+        thisPage.tap()
+        let post = app.buttons["Post"].firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 20), "no sheet to write in")
+        XCTAssertFalse(post.isEnabled, "nothing is written yet")
+        app.typeText("What a storm.")
+        keepPicture("reader-club-comment")
+        post.tap()
+        XCTAssertTrue(post.waitForNonExistence(timeout: 20), "the comment didn't post")
+        // Its chip shows once the controls are away again.
+        foot.tap()
+        XCTAssertTrue(marked.element(boundBy: before).waitForExistence(timeout: 20), "the comment isn't marked on the page")
+        keepPicture("reader-club-marks")
+    }
+
+    /// Holding one word selects it, and its end can be dragged on to take in a sentence. Look Up
+    /// on one word still opens the word sheet, where it can be saved.
+    func testDragOneWordOutToASentence() {
+        open("reader")
+        XCTAssertTrue(app.buttons["Comment to your club"].firstMatch.waitForExistence(timeout: 40))
+        let page = app.windows.firstMatch
+        let word = page.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4))
+        let lookUp = app.buttons["Look Up"].firstMatch, saveWord = app.buttons["Save word"].firstMatch
+        word.press(forDuration: 0.8)
+        XCTAssertTrue(lookUp.waitForExistence(timeout: 10), "holding a word doesn't select it")
+        XCTAssertFalse(saveWord.exists, "holding a word opens the word sheet over the page")
+        keepPicture("reader-one-word")
+
+        lookUp.tap()
+        XCTAssertTrue(saveWord.waitForExistence(timeout: 20), "Look Up on a word doesn't open the word sheet")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(saveWord.waitForNonExistence(timeout: 20))
+
+        word.press(forDuration: 0.8)
+        XCTAssertTrue(lookUp.waitForExistence(timeout: 10))
+        let end = app.descendants(matching: .any)["End of selection"].firstMatch
+        XCTAssertTrue(end.waitForExistence(timeout: 10))
+        end.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.2, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)))
+        // More than a word: Quote is where Look Up was.
+        XCTAssertTrue(app.buttons["Quote"].firstMatch.waitForExistence(timeout: 10), "the word didn't grow into a sentence")
+        XCTAssertFalse(lookUp.exists)
+        keepPicture("reader-sentence")
+        app.buttons["Comment"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Post"].firstMatch.waitForExistence(timeout: 20))
+        let quote = text("“").label
+        XCTAssertGreaterThan(quote.split(separator: " ").count, 4, "only “\(quote)” was selected")
+    }
+
     /// Make it yours opens by itself for an account that hasn't had it, says why, and closes.
     func testMakeItYoursOpensByItselfAndCloses() {
         open("home", ["-makeItYoursDue"])
@@ -120,10 +200,10 @@ final class ClickThroughTests: XCTestCase {
 
     func testCommentInAClubDiscussion() {
         open("discussion")
-        let add = app.buttons["Add a comment"].firstMatch
+        let add = app.buttons["What did you think?"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 40))
         add.tap()
-        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "What did you think so far?")).firstMatch
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "What did you think?")).firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 20))
         box.tap()
         box.typeText("The lamp is the best character.")

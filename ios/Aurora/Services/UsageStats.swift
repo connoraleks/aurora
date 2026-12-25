@@ -114,6 +114,8 @@ enum UsageStats {
     enum DiscussionKind: String, CaseIterable {
         case comment
         case reply
+        /// An emoji on a passage.
+        case reaction
     }
 
     enum SearchKind: String, CaseIterable {
@@ -147,8 +149,8 @@ enum UsageStats {
         send(.clubJoined, ["Club.via": via.rawValue])
     }
 
-    static func discussionPosted(reply: Bool) {
-        send(.discussionPosted, ["Discussion.kind": (reply ? DiscussionKind.reply : DiscussionKind.comment).rawValue])
+    static func discussionPosted(_ kind: DiscussionKind) {
+        send(.discussionPosted, ["Discussion.kind": kind.rawValue])
     }
 
     static func friendRequested() {

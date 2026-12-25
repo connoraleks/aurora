@@ -45,7 +45,10 @@ export default function PrivacyPage() {
             Your page: your status line, the look you pick for it, your Top 8 and theme book, and guestbook notes
             (the ones friends leave on your page and the ones you leave on theirs).
           </li>
-          <li>Club activity: clubs you join, comments, reactions, votes, polls and meetings.</li>
+          <li>
+            Club activity: clubs you join, comments, reactions, votes, polls and meetings. When you comment on or
+            react to a passage of a book, the short passage you picked and where it is, never the book itself.
+          </li>
           <li>
             What you tell Discover: genres you like or avoid, the length you prefer, and the picks you turn down,
             with your reason if you give one.

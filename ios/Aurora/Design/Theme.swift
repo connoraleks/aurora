@@ -408,7 +408,7 @@ extension View {
 }
 
 extension View {
-    /// A floating action pinned above the bottom edge (Discussion's "Add a comment"). The
+    /// A floating action pinned above the bottom edge (the box in a chat, Make it yours's steps). The
     /// content scrolling under it fades out on iOS 26 and later, and sits behind a soft
     /// material before that, so the button never lands on top of readable text. On a Duo
     /// half open like a book the button centres in one pane instead of on the crease.

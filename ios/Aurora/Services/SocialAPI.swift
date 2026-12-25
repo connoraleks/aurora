@@ -719,6 +719,8 @@ struct DiscussionComment: Decodable, Identifiable, Hashable {
     let author: Author?
     /// Reactions from readers you can see. Nil where the query doesn't ask for them.
     var reactions: [Reaction]? = nil
+    /// The passage it is about, when it's about one.
+    var passageId: UUID? = nil
     /// The discussion it's in. Nil where the query doesn't ask for it (a club's reports do).
     var clubBookId: UUID? = nil
 
@@ -745,6 +747,7 @@ struct DiscussionComment: Decodable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey {
         case id, body, author, reactions
         case clubBookId = "club_book_id"
+        case passageId = "passage_id"
         case parentId = "parent_id"
         case authorId = "author_id"
         case anchorPercent = "anchor_percent"
@@ -778,11 +781,16 @@ struct Discussion {
     let clubBook: ClubBook
     let clubId: UUID
     var comments: [DiscussionComment]
+    /// The spots members marked, with everyone's reactions.
+    var passages: [Passage]
     let summary: DiscussionSummary
     /// The reader's own shelf entry for the book, if they've started it.
     let myShelf: MyShelfPosition?
     /// What counts as new this sitting.
     var news: DiscussionNews = .none
+
+    /// Pages in the reader's own copy, else in the book as the club reads it. Nil when nobody knows.
+    var totalPages: Int? { myShelf?.totalPages ?? clubBook.book.pageCount }
 }
 
 /// What "new" means for this sitting, from visit_discussion().
@@ -821,9 +829,12 @@ struct MyShelfPosition: Decodable {
     let status: String
     let progressPercent: Double
     let spoilerShield: Bool
+    /// Pages in the reader's own copy.
+    let totalPages: Int?
 
     enum CodingKeys: String, CodingKey {
         case id, status
+        case totalPages = "total_pages"
         case progressPercent = "progress_percent"
         case spoilerShield = "spoiler_shield"
     }
@@ -1959,10 +1970,11 @@ extension AuroraAPI {
             .execute()
             .value
         async let summary: [DiscussionSummary] = client.rpc("discussion_summary", params: Params(p_club_book: clubBookId)).execute().value
+        async let passages = clubPassages(clubBookId: clubBookId)
         async let news = visitDiscussion(clubBookId: clubBookId)
         async let shelf: [MyShelfPosition] = client
             .from("user_books")
-            .select("id, status, progress_percent, spoiler_shield")
+            .select("id, status, progress_percent, spoiler_shield, total_pages")
             .eq("user_id", value: me.uuidString)
             .eq("book_id", value: row.bookId.uuidString)
             .limit(1)
@@ -1972,6 +1984,7 @@ extension AuroraAPI {
             clubBook: ClubBook(id: row.id, status: row.status, bookId: row.bookId, finishBy: row.finishBy, book: row.book),
             clubId: row.clubId,
             comments: try await comments,
+            passages: try await passages.passages,
             summary: (try? await summary)?.first ?? .empty,
             myShelf: (try? await shelf)?.first,
             news: await news
@@ -2003,11 +2016,13 @@ extension AuroraAPI {
         }
     }
 
-    /// Club, book and author are filled in by the database; a reply's anchor is raised to its parent's.
-    func postComment(clubBookId: UUID, parentId: UUID?, body: String, anchorPercent: Double, anchorLabel: String?) async throws {
+    /// Club, book and author are filled in by the database; a comment's anchor is raised to its
+    /// parent's and its passage's.
+    func postComment(clubBookId: UUID, parentId: UUID?, passageId: UUID? = nil, body: String, anchorPercent: Double, anchorLabel: String?) async throws {
         struct New: Encodable {
             let club_book_id: UUID
             let parent_id: UUID?
+            let passage_id: UUID?
             let body: String
             let anchor_percent: Double
             let anchor_label: String?
@@ -2017,6 +2032,7 @@ extension AuroraAPI {
             try await client.from("comments").insert(New(
                 club_book_id: clubBookId,
                 parent_id: parentId,
+                passage_id: passageId,
                 body: String(body.trimmingCharacters(in: .whitespacesAndNewlines).prefix(4000)),
                 anchor_percent: (min(100, max(0, anchorPercent)) * 100).rounded() / 100,
                 anchor_label: label?.isEmpty == false ? String(label!.prefix(200)) : nil
@@ -2024,7 +2040,7 @@ extension AuroraAPI {
         } catch {
             throw SocialError.message(DiscussionCopy.postProblem(error, code: (error as? PostgrestError)?.code))
         }
-        UsageStats.discussionPosted(reply: parentId != nil)
+        UsageStats.discussionPosted(parentId != nil ? .reply : .comment)
     }
 
     func editComment(_ id: UUID, body: String) async throws {

@@ -79,6 +79,7 @@ struct ReaderView: View {
         ZStack {
             // The Save Quote sheet hangs here, off the long chain of modifiers below.
             pageBackground.ignoresSafeArea().modifier(ReaderQuoteSheets(model: model))
+                .modifier(ClubMarkSheets(marks: model.clubMarks))
 
             switch model.loadState {
             case .loading:
@@ -97,7 +98,9 @@ struct ReaderView: View {
                     // With the controls over the page, a tap puts them away first.
                     picksLines: !showsChrome || laptopCrease != nil,
                     wantsLine: model.readAlong.phase == .needsLine,
-                    hidesPageNumbers: pillFillsFoot
+                    hidesPageNumbers: pillFillsFoot,
+                    hidesClubChips: showsChrome && laptopCrease == nil,
+                    onClubPanel: hideControls
                 ) {
                     withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
                 }
@@ -150,6 +153,9 @@ struct ReaderView: View {
                 }
             }
             .ignoresSafeArea()
+        }
+        .overlay(alignment: .bottom) {
+            ClubMarkNotice(marks: model.clubMarks).padding(.horizontal, 24).padding(.bottom, showsChrome ? 150 : 44)
         }
         // Book mode: the closed book, over everything else.
         .overlay { bookCoverOverlay }
@@ -352,6 +358,7 @@ struct ReaderView: View {
                 .frame(maxWidth: 320)
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
+                clubButton(size: 44)
                 bookmarkButton
             }
         }
@@ -470,6 +477,12 @@ struct ReaderView: View {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             model.toggleBookmark()
         }
+    }
+
+    /// Comment on whole pages, beside the bookmark, when one of the reader's clubs is on the book.
+    @ViewBuilder
+    private func clubButton(size: CGFloat) -> some View {
+        if model.clubMarks.isOn { ClubCommentButton(marks: model.clubMarks, size: size) }
     }
 
     /// Quick light/dark pages, like Apple Books' theme switch.
@@ -631,6 +644,8 @@ struct ReaderView: View {
         let button = rail.button
         let columnTrailing = rail.columnTrailing
         let spread = rail.spread
+        // The bookmark's corner, with the comment button in it for a club's book.
+        let corner = model.clubMarks.isOn ? button * 2 + 8 : button
         return ZStack {
             ReaderRailFades(page: pageBackground, column: column, top: top, bottom: max(insets.bottom, 14) + 2 + 96, spread: spread)
 
@@ -650,11 +665,14 @@ struct ReaderView: View {
                     }
                     .accessibilityElement(children: .combine)
                     .frame(height: button)
-                    .padding(.leading, 20 + button + 12)
-                    .padding(.trailing, spread ? 20 + button + 12 : column + 12)
+                    .padding(.leading, 20 + corner + 12)
+                    .padding(.trailing, spread ? 20 + corner + 12 : column + 12)
                     .frame(maxWidth: .infinity)
-                    bookmarkButton(size: button)
-                        .padding(.leading, 20)
+                    HStack(spacing: 8) {
+                        bookmarkButton(size: button)
+                        clubButton(size: button)
+                    }
+                    .padding(.leading, 20)
                 }
             }
             .padding(.top, top)
@@ -812,6 +830,8 @@ struct PagedReaderHost: UIViewControllerRepresentable {
     /// The page asks for that line: a tap on text near its edges picks one as well.
     let wantsLine: Bool
     let hidesPageNumbers: Bool
+    let hidesClubChips: Bool
+    let onClubPanel: () -> Void
     let onTapCenter: () -> Void
 
     private var tapLine: ((Position) -> Bool)? {
@@ -833,6 +853,9 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.onPickWord = { [weak model] picked in model?.pickedWord = picked }
         controller.onSelectionAction = { [weak model] action in model?.perform(action) }
         controller.highlightsProvider = { [weak model] chapter in model?.highlightSpans(inChapter: chapter) ?? [] }
+        controller.clubMarksProvider = { [weak model] chapter in model?.clubMarks.spans(inChapter: chapter) ?? [] }
+        controller.onOpenClubMark = { [weak model] id in model?.clubMarks.open(id) }
+        controller.offersClubPanel = { [weak model] in model?.clubMarks.isOn ?? false }
         controller.quoteSource = { [weak model] in (model?.title ?? "", model?.author) }
         controller.runningTitleProvider = { [weak model] start, before in
             model?.runningTitle(at: start, before: before) ?? ""
@@ -840,6 +863,8 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.onTapLine = tapLine
         controller.wantsLine = wantsLine
         controller.hidesPageNumbers = hidesPageNumbers
+        controller.hidesClubChips = hidesClubChips
+        controller.onClubPanel = onClubPanel
         controller.onReaderMoved = { [weak model] in model?.readAlong.readerMoved() }
         controller.canShareCard = { [weak model] in model?.quoteAPI != nil }
         model.controller = controller
@@ -852,6 +877,8 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.onTapLine = tapLine
         controller.wantsLine = wantsLine
         controller.hidesPageNumbers = hidesPageNumbers
+        controller.hidesClubChips = hidesClubChips
+        controller.onClubPanel = onClubPanel
         controller.apply(style: style, theme: theme)
         controller.apply(pageTurn: pageTurn, allowsSpreads: allowsSpreads)
     }

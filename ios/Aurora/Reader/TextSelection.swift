@@ -83,6 +83,10 @@ enum SelectionAction: Equatable {
     case saveQuote(SelectedText)
     /// Share the passage as a picture (the share card), without saving it.
     case shareCard(SelectedText)
+    /// Leave an emoji on the words for the reader's club.
+    case react(SelectedText, String)
+    /// Write to the club about the words.
+    case comment(SelectedText)
 }
 
 /// The arithmetic of a selection, apart from any view, so it can be tested.
@@ -216,6 +220,15 @@ final class SelectionOverlayView: UIView {
         self.rects = rects
         self.startLine = startLine
         self.endLine = endLine
+        accessibilityElements = [(false, "Start of selection"), (true, "End of selection")].compactMap { end, label in
+            grabZone(end: end).map { zone in
+                let handle = UIAccessibilityElement(accessibilityContainer: self)
+                handle.accessibilityLabel = label
+                handle.accessibilityHint = "Double tap, hold and drag to change what's selected"
+                handle.accessibilityFrameInContainerSpace = zone
+                return handle
+            }
+        }
         setNeedsDisplay()
     }
 

@@ -39,7 +39,7 @@ The tracking plan, with the seven questions the stats answer, is `.telemetry/tra
 | `Progress.logged` | `Progress.format`, `.mode`, `.via`, `.finished` | Progress logged by hand (not the reader saving its place) |
 | `Reader.opened` | `Reader.kind` | A book or comic opened in the iPhone reader |
 | `Club.joined` | `Club.via` | Joined by link, by in-app invite, or by starting the club |
-| `Discussion.posted` | `Discussion.kind` | A club comment or reply |
+| `Discussion.posted` | `Discussion.kind` | A club comment, a reply, or an emoji on a passage |
 | `Friend.requested` | | A new friend request (not accepting one) |
 | `Store.opened` | `Store.name` | A Get a copy link followed |
 | `Search.noResults` | `Search.kind` | A book, comic or people search that stayed empty for 2 seconds |

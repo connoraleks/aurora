@@ -23,7 +23,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private(set) var allowsSpreads: Bool
     var onPositionChange: ((Position, PageInfo) -> Void)?
     var onTapCenter: (() -> Void)?
-    /// A long press on a word: Look Up and save it.
+    /// Look Up on one selected word: the word sheet, where it can be saved.
     var onPickWord: ((PickedWord) -> Void)?
     /// Called just before a jump, while the reader is still at the place they're leaving.
     var onWillJump: (() -> Void)?
@@ -31,6 +31,15 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     var onSelectionAction: ((SelectionAction) -> Void)?
     /// A chapter's saved highlights, for its pages to draw.
     var highlightsProvider: ((Int) -> [HighlightSpan])?
+    /// What clubmates said in a chapter, for its pages to mark.
+    var clubMarksProvider: ((Int) -> [ClubMarkSpan])?
+    /// A tap on a club mark: its chip, or the words themselves.
+    var onOpenClubMark: ((UUID) -> Void)?
+    /// Whether one of the reader's clubs is reading this book, so a selection offers the panel
+    /// with the emoji and Comment.
+    var offersClubPanel: (() -> Bool)?
+    /// That panel came up: the controls get out of its way.
+    var onClubPanel: (() -> Void)?
     /// The line over a page that starts at the first place; the second is where the page
     /// before it starts (nil for a chapter's first page). See `RunningTitle`.
     var runningTitleProvider: ((Position, Position?) -> String)?
@@ -52,6 +61,18 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             for page in pages.values { page.hidesFooter = hidesPageNumbers }
         }
     }
+    /// The controls are over the page: the Duo's stand right where the chips are, so the chips
+    /// step aside, and a tap there is for the controls. The dotted lines stay.
+    var hidesClubChips = false {
+        didSet {
+            guard hidesClubChips != oldValue else { return }
+            for page in pages.values { page.setClubChips(hidden: hidesClubChips, animated: page.isViewLoaded && page.view.window != nil) }
+            // The turn's pictures of those pages have the chips in them.
+            guard pages.values.contains(where: { !$0.clubMarks.isEmpty }) else { return }
+            curlTextures.removeAll()
+            prepareNeighboursSoon()
+        }
+    }
     /// Where the reader is: the start of the first page shown, or the exact place they jumped to.
     private(set) var currentPosition: Position?
 
@@ -70,7 +91,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     private var pager: UIPageViewController?
     private var mode: Mode?
-    /// Press and hold: a word for the word sheet, or the start of a text selection.
+    /// Press and hold: selects a word, the start of a text selection.
     private let press = UILongPressGestureRecognizer()
     /// Text selection: the overlay, the handles and the menu (see `TextSelectionController`).
     private(set) lazy var textSelection = TextSelectionController(host: self)
@@ -747,6 +768,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         onTapCenter?()
     }
 
+    func accessibilityOpenClubMark(_ id: UUID) {
+        onOpenClubMark?(id)
+    }
+
     private func clearPlaceMarker() {
         placeMarker?.removeFromSuperview()
         placeMarker = nil
@@ -754,7 +779,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     }
 
     /// The app's accent for the page colour: amber on dark pages, terracotta on light ones.
-    private static func placeMarkerColour(dark: Bool) -> UIColor {
+    static func placeMarkerColour(dark: Bool) -> UIColor {
         dark ? .hex(0xF0B768) : .hex(0xA24B26)
     }
 
@@ -1011,6 +1036,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             cached.titleInset = titleInset
             cached.accessibilityHost = self
             cached.hidesFooter = hidesPageNumbers
+            cached.setClubChips(hidden: hidesClubChips, animated: false)
             return cached
         }
         let footer = page < layout.pageCount && layout.pageCount > 1 ? "\(page + 1) of \(layout.pageCount)" : ""
@@ -1024,8 +1050,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             titleInset: titleInset
         )
         controller.setHighlights(highlightsProvider?(chapter) ?? [])
+        controller.setClubMarks(clubMarksProvider?(chapter) ?? [])
         controller.accessibilityHost = self
         controller.hidesFooter = hidesPageNumbers
+        controller.setClubChips(hidden: hidesClubChips, animated: false)
         pages[key] = controller
         return controller
     }
@@ -1052,6 +1080,30 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         // The pictures of pages kept for the curl were taken with the old highlights.
         curlTextures.removeAll()
         prepareNeighboursSoon()
+    }
+
+    /// What clubmates said changed: redraw the pages it shows on.
+    func reloadClubMarks() {
+        var spans: [Int: [ClubMarkSpan]] = [:]
+        var changed = false
+        for page in pages.values where !page.isBlank {
+            let chapter = page.ref.chapter
+            let marks = spans[chapter] ?? clubMarksProvider?(chapter) ?? []
+            spans[chapter] = marks
+            guard page.setClubMarks(marks) else { continue }
+            changed = true
+            curlTextures[ObjectIdentifier(page)] = nil
+        }
+        if changed { prepareNeighboursSoon() }
+    }
+
+    /// Where the text before this place starts, one page of this size back in the chapter; nil
+    /// on its first page.
+    func pageStart(before position: Position) -> Position? {
+        guard let page = shownPages.first(where: { !$0.isBlank && $0.ref.chapter == position.index }) else { return nil }
+        let at = page.layout.page(containingCanonical: position.offset)
+        guard at > 0 else { return nil }
+        return Position(index: position.index, offset: page.layout.canonicalStart(ofPage: at - 1), href: position.href)
     }
 
     /// The colour of a highlight on screen.
@@ -1595,6 +1647,13 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             textSelection.tapped(at: point)
             return
         }
+        // A chip sits where a tap would turn the page.
+        for page in shownPages where page.isViewLoaded && page.view.window != nil {
+            if let mark = page.clubChip(at: view.convert(point, to: page.view)) {
+                onOpenClubMark?(mark)
+                return
+            }
+        }
         for page in shownPages where page.isViewLoaded && page.view.window != nil {
             if let link = page.link(at: view.convert(point, to: page.view)) {
                 follow(link)
@@ -1617,6 +1676,16 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
                 return
             }
         }
+        // A tap on words clubmates marked opens what they said. At the sides it still turns the
+        // page: a long passage would leave nowhere to do that.
+        if x >= edge, x <= 1 - edge {
+            for page in shownPages where page.isViewLoaded && page.view.window != nil {
+                if let mark = page.clubMark(at: view.convert(point, to: page.view)) {
+                    onOpenClubMark?(mark)
+                    return
+                }
+            }
+        }
         if x < edge {
             goBackward()
         } else if x > 1 - edge {
@@ -1626,8 +1695,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         }
     }
 
-    /// Press and hold a word: lifting opens the word sheet (`onPickWord`); dragging first
-    /// selects a passage from it.
+    /// Press and hold a word to select it; dragging on selects a passage from it.
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
         textSelection.longPress(gesture)
     }
@@ -1641,6 +1709,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         Task {
             if let position = await session.position(forLink: link) { go(to: position, animated: false) }
         }
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        // The selection's panel floats over the page: what's tapped there isn't the page.
+        !textSelection.isInPanel(touch.view)
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {

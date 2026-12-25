@@ -72,7 +72,7 @@ enum ShowcaseDriver {
         // Search inside the book (`-readerSearch <words>` opens the sheet with them): pick the
         // first result, which closes the sheet, jumps there and selects the words.
         case "reader-search":
-            return [.wait(3), .tap("Page…"), .wait(2.5)]
+            return [.wait(7), .tap("Page…"), .wait(2.5)]
         // Reading along with an audiobook: its button (with `-readerChrome 1`), the panel, follow
         // along waiting for a line, a line tapped, and pages turning by themselves (at 3.5×).
         // Listening needs `-readAlongEar words`, which reads the book out loud, in a way.
@@ -108,6 +108,22 @@ enum ShowcaseDriver {
             return [.wait(3), .tap("Themes and settings"), .wait(1.5), .scroll(9000, 0.6), .wait(1)]
         case "reader-story":
             return [.wait(3), .tap("The Story So Far"), .wait(3)]
+        // What the club said on the page: the comment button's menu, a comment on the page, a
+        // chip opened, and the switches. The panel by selected words: `-readerSearch <words>`
+        // with "reader-search" (it selects them).
+        case "reader-club-menu":
+            return [.wait(4), .tap("Comment to your club"), .wait(2)]
+        case "reader-club-comment":
+            return [.wait(4), .tap("Comment to your club"), .wait(1.5), .tap("This page…"), .wait(2.5)]
+        case "reader-club-open":
+            return [.wait(4), .tapFirst(["2 club comments", "1 club comment", "3 club reactions"]), .wait(2.5)]
+        case "reader-club-settings":
+            return [.wait(4), .tap("Comment to your club"), .wait(1.5), .tap("Club marks"), .wait(2.5)]
+        // The same in the player (`-audioFile <path> -audioClub 41.02`).
+        case "player-club-comment":
+            return [.wait(8), .tap("Comment"), .wait(2.5)]
+        case "player-club-open":
+            return [.wait(8), .tapFirst(["1 club comment", "2 club comments"]), .wait(2.5)]
         case "reader-contents":
             return [.wait(3), .tap("Contents, bookmarks, highlights, quotes and words"), .wait(2)]
         case "reader-bookmarks", "reader-highlights", "reader-words":
@@ -301,6 +317,7 @@ enum ShowcaseDriver {
             case .wait(let seconds):
                 try? await Task.sleep(for: .seconds(seconds))
             case .tap(let label):
+                await drawn([label])
                 if !tap(label) {
                     var labels: [String] = []
                     for w in windows { collect(w, into: &labels, depth: 0) }
@@ -311,6 +328,7 @@ enum ShowcaseDriver {
             case .turnPage:
                 topController()?.descendants.compactMap { $0 as? PagedReaderController }.first?.goForward()
             case .tapFirst(let labels):
+                await drawn(labels)
                 if let label = labels.first(where: { tap($0) }) {
                     ShowcaseRouter.log("DRIVER pressed \(label)")
                 } else {
@@ -422,6 +440,14 @@ enum ShowcaseDriver {
         if let top = topController()?.view { roots.append(top) }
         roots += windows.reversed()
         return roots.contains { find(label, in: $0, depth: 0) != nil }
+    }
+
+    /// Waits up to eight seconds for any of these: a slow Mac may not have drawn it yet.
+    private static func drawn(_ labels: [String]) async {
+        for _ in 0 ..< 20 {
+            if labels.contains(where: { isOnScreen($0) }) { return }
+            try? await Task.sleep(for: .milliseconds(400))
+        }
     }
 
     /// Checks every few milliseconds until `condition` holds; false if it never did in time.
