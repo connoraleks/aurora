@@ -12,12 +12,15 @@ final class PictureTests: XCTestCase {
         let every = SampleScreens.all.map(\.screen).joined(separator: ",")
         for item in list("SCREENS", every) {
             // "you:you-theme" plays a script on the screen first (ShowcaseDriver), to open a sheet.
-            let parts = item.split(separator: ":", maxSplits: 1).map(String.init)
+            // "reader::-readerChrome 0" adds arguments for that one picture, after a second colon.
+            let parts = item.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
+            let script = parts.count > 1 && !parts[1].isEmpty ? parts[1] : nil
+            let more = parts.count > 2 ? parts[2].split(separator: " ").map(String.init) : []
             for theme in list("THEMES", "night") {
                 for text in list("TEXT", "normal") {
-                    let name = "\(item.replacingOccurrences(of: ":", with: "+"))-\(theme)-\(text)"
+                    let name = "\(item.replacingOccurrences(of: "[^A-Za-z0-9.-]+", with: "+", options: .regularExpression))-\(theme)-\(text)"
                     XCTContext.runActivity(named: name) { _ in
-                        app.open(parts[0], arguments(theme: theme, text: text, script: parts.dropFirst().first))
+                        app.open(parts[0], arguments(theme: theme, text: text, script: script) + more)
                         take(name, screen: parts[0], scripted: parts.count > 1)
                     }
                 }

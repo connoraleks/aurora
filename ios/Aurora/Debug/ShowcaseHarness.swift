@@ -261,10 +261,10 @@ struct ShowcaseRoot: View {
             // `-audioFile <path>`: that audiobook loaded and paused, so its bar shows above the tabs.
             // `-audioClub <percent>` makes it Sam's copy of The Lantern Keeper and opens the player
             // there, with what the club said.
-            if let path = AudiobookHarness.argument("-audioFile") {
+            if let audio = try? AudiobookHarness.file() {
                 let player = AudiobookPlayer.shared
                 player.connect(library: library, sessions: sessions, api: AuroraAPI(client: client))
-                switch try? await BookImporter.importBook(from: URL(fileURLWithPath: path), into: library) {
+                switch try? await BookImporter.importBook(from: audio, into: library) {
                 case .added(let book), .alreadyInLibrary(let book):
                     let percent = AudiobookHarness.argument("-audioClub").flatMap(Double.init)
                     if let percent {
@@ -280,7 +280,7 @@ struct ShowcaseRoot: View {
                     }
                     player.open(library.book(id: book.id) ?? book, play: false)
                     if percent != nil { listening = library.book(id: book.id) }
-                case nil: AudiobookHarness.log("FAIL import: \(path)")
+                case nil: AudiobookHarness.log("FAIL import: \(audio.path)")
                 }
             }
             if ShowcaseSheets.name != nil {

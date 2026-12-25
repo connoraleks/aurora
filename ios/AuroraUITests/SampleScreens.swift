@@ -22,7 +22,7 @@ extension XCUIApplication {
     /// Launches signed in on the sample library, at one of its screens.
     func open(_ screen: String, _ more: [String] = []) {
         // The reader's own controls start out hidden, so its test asks for them.
-        launchArguments = ["-layoutHarness", "showcase-\(screen)", "-readerChrome", "1"] + more
+        launchArguments = ["-layoutHarness", "showcase-\(screen)"] + (more.contains("-readerChrome") ? [] : ["-readerChrome", "1"]) + more
         // The sample club has a goal only when asked for one.
         if screen == "club-goal" { launchArguments += ["-showcaseHome", "sociable"] }
         launch()
