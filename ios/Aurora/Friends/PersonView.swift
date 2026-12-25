@@ -257,7 +257,7 @@ struct PersonView: View {
     }
 
     /// Edit (your own page, opened from somewhere other than You) or unfriend/report/block
-    /// (someone else's). Customize and the library card sit in the header card (ProfileHeaderActions)
+    /// (someone else's). What you do often sits in the header card (ProfileHeaderActions, friendActions)
     /// and the bookcase's view options on the bookcase, with their names, not here as icons.
     @ViewBuilder
     private func actions(_ page: PersonPage) -> some View {
@@ -334,6 +334,8 @@ struct PersonView: View {
                             onCustomize: { customizing = .list },
                             onLibraryCard: { showsLibraryCard = true }
                         )
+                    } else {
+                        ProfileActionRow(actions: friendActions(page))
                     }
                 }
                 .background(ThemedHeaderBackground(theme: space.theme))
@@ -348,7 +350,6 @@ struct PersonView: View {
                         }
                     }
                 }
-                if !page.isMe { friendActions(page) }
 
                 ForEach(columns.leading) { panelView($0, page, firstName: firstName) }
             }
@@ -659,46 +660,38 @@ struct PersonView: View {
         return entries.isEmpty ? [] : [Bookcase.Section(id: chosen.id.uuidString, title: chosen.name, entries: entries)]
     }
 
-    @ViewBuilder
-    private func friendActions(_ page: PersonPage) -> some View {
-        // Two buttons can be wider than a folded Duo: stack them when they don't fit.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { friendButtons(page) }
-            VStack(alignment: .leading, spacing: 10) { friendButtons(page) }
-        }
-    }
-
-    @ViewBuilder
-    private func friendButtons(_ page: PersonPage) -> some View {
+    /// The row along the bottom of someone else's header card. None when you aren't friends and
+    /// they don't take requests.
+    private func friendActions(_ page: PersonPage) -> [ProfileAction] {
         // What a tap asked for shows at once; the server's answer follows (see `FriendTaps`).
-        if let f = taps.shown(page.friendship, of: page.person.id) {
-            if f.status == "pending" && f.incoming {
-                Button("Accept request") { act(showing: .accept(f.id)) { try await api.acceptFriend(friendshipId: f.id) } }
-                    .buttonStyle(.pill)
-            }
-            if f.status == "accepted" {
-                NavigationLink(value: ChatRoute.friend(page.person.username)) { Text("Message") }
-                    .buttonStyle(.pill)
-                Button("Challenge to a duel") { challenging = true }
-                    .buttonStyle(.pillSecondary)
-                if page.canSeeShelf {
-                    Button(ReadingMatch.label) { showsMatch = true }
-                        .buttonStyle(.pillSecondary)
-                }
-            }
-            // Unfriend is in the ••• menu, as on the website, and asks first.
-            if f.status != "accepted" {
-                Button(f.incoming ? "Decline" : "Cancel request") {
-                    act(showing: .remove(f.id)) { try await api.removeFriendship(f.id) }
-                }
-                .buttonStyle(.pillSecondary)
-                // A request still on its way has no friendship to cancel yet.
-                .disabled(f.id == FriendTaps.unsent)
-            }
-        } else if page.acceptsFriendRequests {
-            Button("Add friend") { act(showing: .request(page.person.id)) { try await api.addFriend(page.person.id) } }
-                .buttonStyle(.pill)
+        guard let f = taps.shown(page.friendship, of: page.person.id) else {
+            guard page.acceptsFriendRequests else { return [] }
+            return [ProfileAction("Add friend", symbol: "person.badge.plus") {
+                act(showing: .request(page.person.id)) { try await api.addFriend(page.person.id) }
+            }]
         }
+        // Unfriend is in the ••• menu, as on the website, and asks first.
+        if f.status == "accepted" {
+            var actions = [
+                ProfileAction("Message", symbol: "bubble.left", opens: .friend(page.person.username)),
+                ProfileAction("Duel", symbol: "flag.checkered", spoken: "Challenge to a duel") { challenging = true },
+            ]
+            if page.canSeeShelf {
+                actions.append(ProfileAction(ReadingMatch.label, symbol: "star.leadinghalf.filled") { showsMatch = true })
+            }
+            return actions
+        }
+        var actions: [ProfileAction] = []
+        if f.status == "pending" && f.incoming {
+            actions.append(ProfileAction("Accept request", symbol: "checkmark") {
+                act(showing: .accept(f.id)) { try await api.acceptFriend(friendshipId: f.id) }
+            })
+        }
+        // A request still on its way has no friendship to cancel yet.
+        actions.append(ProfileAction(f.incoming ? "Decline" : "Cancel request", symbol: "xmark", enabled: f.id != FriendTaps.unsent) {
+            act(showing: .remove(f.id)) { try await api.removeFriendship(f.id) }
+        })
+        return actions
     }
 
     /// Changes when a book of yours changes status, finish date, shelf or stack (nil on anyone

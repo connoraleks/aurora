@@ -8,7 +8,6 @@ import { ProfileActions } from "@/components/profile-actions";
 import { TrophyCase } from "@/components/trophy-case";
 import { ReaderPicture } from "@/components/reader-picture";
 import { Badge } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
 import { GoalRing } from "@/components/reading-goal";
 import { Card, CardBody } from "@/components/ui/card";
 import { describe, showcase } from "@/domain/achievements";
@@ -22,10 +21,10 @@ import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEigh
 import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel } from "@/components/profile-showcase";
 import { guestbookTitle } from "@/domain/profile-space";
 import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
+import { FriendActions, hasFriendActions } from "@/components/friend-actions";
 import { HeaderPictureSlot } from "@/components/header-picture";
 import { PublicPageBooks } from "@/components/public-page";
 import { ReaderPortraitPanel } from "@/components/reader-portrait";
-import { ReadingMatchShare } from "@/components/reading-match-share";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { findPerson, getMyProfile, getMySettings, getPerson } from "@/lib/data";
 import { preload } from "@/lib/preload";
@@ -36,7 +35,6 @@ import type { ReaderQuotes } from "@/domain/quotes";
 import { getReaderQuotes } from "@/lib/quotes";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { bookcasePalettes } from "@/lib/spine-colors";
-import { respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
 import { PersonMenu } from "./person-menu";
 import { wholePercent } from "@/domain/progress";
 
@@ -275,52 +273,23 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           />
         )}
         {!isMe && (
-          <div className="flex flex-wrap items-start gap-2">
-            {!friendship && acceptsFriendRequests && (
-              <form action={sendFriendRequestAction}>
-                <input type="hidden" name="userId" value={person.id} />
-                <input type="hidden" name="username" value={person.username} />
-                <Button type="submit">Add friend</Button>
-              </form>
-            )}
-            {friendship?.status === "pending" && friendship.incoming && (
-              <form action={respondFriendAction}>
-                <input type="hidden" name="friendshipId" value={friendship.id} />
-                <input type="hidden" name="op" value="accept" />
-                <input type="hidden" name="username" value={person.username} />
-                <Button type="submit">Accept request</Button>
-              </form>
-            )}
-            {friendship?.status === "accepted" && (
-              <ButtonLink href={`/messages/with/${person.username}`} prefetch={false}>
-                Message
-              </ButtonLink>
-            )}
-            {friendship?.status === "accepted" && (
-              <ButtonLink href={`/friends/league?challenge=${person.id}#challenge`} variant="secondary">
-                Challenge to a duel
-              </ButtonLink>
-            )}
-            {friendship?.status === "accepted" && canSeeShelf && <ReadingMatchShare friendId={person.id} />}
-            {friendship && friendship.status !== "accepted" && (
-              <form action={respondFriendAction}>
-                <input type="hidden" name="friendshipId" value={friendship.id} />
-                <input type="hidden" name="op" value="remove" />
-                <input type="hidden" name="username" value={person.username} />
-                <Button type="submit" variant="secondary">
-                  {friendship.incoming ? "Decline" : "Cancel request"}
-                </Button>
-              </form>
-            )}
-            {/* Unfriend, Block and Report: behind three dots, as in the iPhone app. */}
-            <PersonMenu
-              person={{ id: person.id, username: person.username, display_name: person.display_name }}
-              friendshipId={friendship?.status === "accepted" ? friendship.id : null}
-            />
-          </div>
+          <FriendActions
+            person={{ id: person.id, username: person.username }}
+            firstName={firstName}
+            friendship={friendship}
+            acceptsFriendRequests={acceptsFriendRequests}
+            canSeeShelf={canSeeShelf}
+          />
+        )}
+        {/* Unfriend, Block and Report: behind three dots, as in the iPhone app. */}
+        {!isMe && (
+          <PersonMenu
+            person={{ id: person.id, username: person.username, display_name: person.display_name }}
+            friendshipId={friendship?.status === "accepted" ? friendship.id : null}
+          />
         )}
       </div>
-      <HeaderPictureSlot underActions={isMe} />
+      <HeaderPictureSlot underActions={isMe || hasFriendActions(friendship, acceptsFriendRequests)} />
       </ThemedHeader>
 
       {panels.map((key) => (

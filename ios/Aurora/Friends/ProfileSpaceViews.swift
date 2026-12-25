@@ -16,44 +16,98 @@ struct ThemedHeaderBackground: View {
     }
 }
 
-/// Your own page's two buttons, one slim row along the bottom of its header card: make it
-/// yours, and its library card (which also shares the page's link). One above the other at the
-/// largest text sizes, where half the card is too narrow for "Library card".
+/// Your own page's two buttons: make it yours, and its library card (which also shares the
+/// page's link).
 struct ProfileHeaderActions: View {
     let onCustomize: () -> Void
     let onLibraryCard: () -> Void
+
+    var body: some View {
+        ProfileActionRow(actions: [
+            ProfileAction("Customize", symbol: "paintbrush", spoken: "Customize your page", run: onCustomize),
+            ProfileAction("Library card", symbol: "person.text.rectangle", run: onLibraryCard),
+        ])
+    }
+}
+
+/// One button in a profile's `ProfileActionRow`: something it does, or a page it opens.
+struct ProfileAction: Identifiable {
+    enum Tap {
+        case run(() -> Void)
+        case open(ChatRoute)
+    }
+
+    let title: String
+    let symbol: String
+    /// What VoiceOver says, where the word alone is too short. Voice Control takes either.
+    let spoken: String?
+    let enabled: Bool
+    let tap: Tap
+    var id: String { title }
+
+    init(_ title: String, symbol: String, spoken: String? = nil, enabled: Bool = true, run: @escaping () -> Void) {
+        self.title = title
+        self.symbol = symbol
+        self.spoken = spoken
+        self.enabled = enabled
+        tap = .run(run)
+    }
+
+    init(_ title: String, symbol: String, opens route: ChatRoute) {
+        self.title = title
+        self.symbol = symbol
+        spoken = nil
+        enabled = true
+        tap = .open(route)
+    }
+}
+
+/// A profile's buttons, one slim row of equal parts along the bottom of its header card. One
+/// above the other at the largest text sizes, where a part is too narrow for its words. Draws
+/// nothing without buttons.
+struct ProfileActionRow: View {
+    let actions: [ProfileAction]
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let stacked = typeSize.isAccessibilitySize
-        VStack(spacing: 0) {
-            line(across: true)
-            if stacked {
-                customize
+        if !actions.isEmpty {
+            let stacked = typeSize.isAccessibilitySize
+            // A third of a folded Duo's card is too narrow for a word beside its icon.
+            let iconAbove = actions.count > 2 && !stacked
+            VStack(spacing: 0) {
                 line(across: true)
-                libraryCard
-            } else {
-                HStack(spacing: 0) {
-                    customize
-                    line(across: false).padding(.vertical, 10)
-                    libraryCard
+                if stacked {
+                    ForEach(actions) { action in
+                        if action.id != actions.first?.id { line(across: true) }
+                        button(action, iconAbove: false)
+                    }
+                } else {
+                    HStack(spacing: 0) {
+                        ForEach(actions) { action in
+                            if action.id != actions.first?.id { line(across: false).padding(.vertical, 10) }
+                            button(action, iconAbove: iconAbove)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .fixedSize(horizontal: false, vertical: true)
+            }
+            // A pressed part fills to the card's own corners.
+            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous))
+        }
+    }
+
+    private func button(_ action: ProfileAction, iconAbove: Bool) -> some View {
+        let label = ProfileActionLabel(title: action.title, symbol: action.symbol, iconAbove: iconAbove)
+        return Group {
+            switch action.tap {
+            case .run(let run): Button(action: run) { label }
+            case .open(let route): NavigationLink(value: route) { label }
             }
         }
-        // A pressed half fills to the card's own corners.
-        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous))
-    }
-
-    private var customize: some View {
-        Button(action: onCustomize) { ProfileActionLabel(title: "Customize", symbol: "paintbrush") }
-            .buttonStyle(ProfileActionStyle())
-            .accessibilityLabel("Customize your page")
-    }
-
-    private var libraryCard: some View {
-        Button(action: onLibraryCard) { ProfileActionLabel(title: "Library card", symbol: "person.text.rectangle") }
-            .buttonStyle(ProfileActionStyle())
+        .buttonStyle(ProfileActionStyle())
+        .disabled(!action.enabled)
+        .accessibilityLabel(action.spoken ?? action.title)
+        .accessibilityInputLabels([action.title, action.spoken ?? action.title])
     }
 
     @ViewBuilder private func line(across: Bool) -> some View {
@@ -65,30 +119,42 @@ struct ProfileHeaderActions: View {
     }
 }
 
-/// Its icon sits in a box of one size, so words beside different symbols line up. Not a Label:
-/// that lines the words up with each symbol's own baseline, which differs from symbol to symbol.
+/// Its icon sits in a box of one size, so words beside (or under) different symbols line up. Not
+/// a Label: that lines the words up with each symbol's own baseline, which differs from symbol
+/// to symbol.
 private struct ProfileActionLabel: View {
     let title: String
     let symbol: String
-    /// Taller than either symbol, and grows with the text.
+    let iconAbove: Bool
+    /// Taller than any of the symbols, and grows with the text.
     @ScaledMetric(relativeTo: .subheadline) private var iconBox: CGFloat = 22
 
     var body: some View {
-        HStack(alignment: .center, spacing: 7) {
-            Image(systemName: symbol).frame(width: iconBox, height: iconBox).accessibilityHidden(true)
-            Text(title).lineLimit(1).minimumScaleFactor(0.75)
+        let layout = iconAbove ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(alignment: .center, spacing: 7))
+        layout {
+            Image(systemName: symbol)
+                .font(.subheadline.weight(.semibold))
+                .frame(width: iconBox, height: iconBox)
+                .accessibilityHidden(true)
+            Text(title)
+                .font((iconAbove ? Font.footnote : .subheadline).weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
-        .font(.subheadline.weight(.semibold))
     }
 }
 
-/// Half of the row (the whole of it at the largest text sizes), tappable edge to edge.
+/// One part of the row (the whole of it at the largest text sizes), tappable edge to edge.
 private struct ProfileActionStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 11)
+            .opacity(isEnabled ? 1 : Theme.fadedOpacity(scheme))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 46)
             .background(configuration.isPressed ? AnyShapeStyle(Theme.surfaceSunken) : AnyShapeStyle(.clear))
             .contentShape(Rectangle())
