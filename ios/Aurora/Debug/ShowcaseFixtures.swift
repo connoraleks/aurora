@@ -207,7 +207,10 @@ enum ShowcaseFixtures {
             entry(ePines, book: pines, status: "finished", format: "physical", percent: 100, pages: 296, rating: 8, finished: day(-9), started: day(-20), updated: 60 * 24 * 9),
             entry(eSalt, book: salt, status: "finished", format: "ebook", percent: 100, pages: 352, rating: 10, finished: day(-30), updated: 60 * 24 * 30),
         ] + extraEntries(Showcase.extraBooks)
-        if Showcase.spines { t["user_books"] = spineEntries() }
+        if Showcase.spines {
+            t["user_books"] = spineEntries()
+            t["book_stacks"] = [["id": s(spineStack), "user_id": s(me), "name": "Hyperion Cantos"]]
+        }
         t["profiles"] = people.map { p in
             var row = person(p.0)
             row["bio"] = p.0 == me ? "Mysteries on the train, fantasy before bed." : NSNull()
