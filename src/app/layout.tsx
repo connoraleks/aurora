@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import { AmbientGlow } from "@/components/ambient-glow";
-import { THEME_SCRIPT } from "@/components/theme-toggle";
 import { appStoreBanner } from "@/domain/site";
+import { THEME_SCRIPT } from "@/domain/theme-script";
 import { SITE_OPEN_GRAPH } from "@/lib/link-preview";
 import "./globals.css";
 
