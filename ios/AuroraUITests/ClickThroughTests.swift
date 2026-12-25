@@ -164,6 +164,20 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertGreaterThan(quote.split(separator: " ").count, 4, "only “\(quote)” was selected")
     }
 
+    /// Make it yours opens by itself for an account that hasn't had it, says why, and closes.
+    func testMakeItYoursOpensByItselfAndCloses() {
+        open("home", ["-makeItYoursDue"])
+        let intro = text("A few quick ways")
+        XCTAssertTrue(intro.waitForExistence(timeout: 40))
+        XCTAssertTrue(text("Pick a theme").exists)
+        keepPicture("make-it-yours-by-itself")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(intro.waitForNonExistence(timeout: 20), "it didn't close")
+        XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 20))
+        // Nothing takes its place, and it doesn't come back.
+        XCTAssertFalse(intro.waitForExistence(timeout: 4))
+    }
+
     /// Make it yours: a drawing tapped on the picture step opens the picture sheet on it.
     func testPickAPictureInMakeItYours() {
         open("home", ["-showcaseSheet", "makeityours", "-makeItYoursStep", "picture"])

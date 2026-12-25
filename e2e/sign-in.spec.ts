@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { emailedCode, expect, signInWithPassword, test } from "./readers";
+import { closeWalkthrough, emailedCode, expect, signInWithPassword, test } from "./readers";
 
 test("a new reader signs up with an emailed code, then comes back with a password", async ({ visitor: page }) => {
   const email = `new-${randomUUID()}@example.com`;
@@ -18,6 +18,9 @@ test("a new reader signs up with an emailed code, then comes back with a passwor
   await page.waitForURL("**/welcome**");
   await page.getByLabel("Your name").fill("Robin Tester");
   await page.getByRole("button", { name: "Continue" }).click();
+  // The walkthrough comes once, right after signing up.
+  await expect(page.getByRole("heading", { level: 1, name: "Pick a theme" })).toBeVisible();
+  await closeWalkthrough(page);
   await expect(page.getByRole("heading", { level: 1, name: /Robin/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Getting started" })).toBeVisible();
 
@@ -27,6 +30,8 @@ test("a new reader signs up with an emailed code, then comes back with a passwor
   await page.goto("/home");
   await expect(page).toHaveURL(/sign-in/);
 
+  // As on another device: the account remembers the walkthrough, not only this browser.
+  await page.context().clearCookies();
   await signInWithPassword({ page, email, password });
   await expect(page.getByRole("heading", { level: 1, name: /Robin/ })).toBeVisible();
 });

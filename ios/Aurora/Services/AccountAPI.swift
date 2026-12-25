@@ -156,7 +156,7 @@ extension AuroraAPI {
         }
     }
 
-    /// Whether the reader has picked their name and username ("Make it yours"). Find people
+    /// Whether the reader has picked their name and username ("Set up your profile"). Find people
     /// only lists readers who have, so the app asks new readers right after sign-up.
     func isOnboarded() async throws -> Bool {
         struct Row: Decodable { let onboarded_at: String? }
@@ -171,7 +171,7 @@ extension AuroraAPI {
         return row.onboarded_at != nil
     }
 
-    /// Saves the name and username picked on "Make it yours" and marks setup done, like the
+    /// Saves the name and username picked on "Set up your profile" and marks setup done, like the
     /// website's Welcome page. Throws `usernameTaken`.
     func completeProfile(username: String, displayName: String) async throws {
         let userId = try await currentUserId()
@@ -195,7 +195,7 @@ extension AuroraAPI {
         }
     }
 
-    /// "How did you hear about Book Worms?" from Make it yours, kept private to the reader
+    /// "How did you hear about Book Worms?" from Set up your profile, kept private to the reader
     /// (public.signup_answers). Optional, so callers ignore a failure.
     func saveHeardFrom(_ answer: HeardFrom) async throws {
         let userId = try await currentUserId()
@@ -229,6 +229,32 @@ extension AuroraAPI {
         try await client
             .from("signup_answers")
             .upsert(Row(user_id: userId, invite_prompt_done_at: ISO8601DateFormatter().string(from: Date())), onConflict: "user_id")
+            .execute()
+    }
+
+    /// Whether the Make it yours walkthrough has been opened, on any device or the website.
+    func hasSeenMakeItYours() async throws -> Bool {
+        let userId = try await currentUserId()
+        struct Row: Decodable { let make_it_yours_seen_at: String? }
+        let rows: [Row] = try await client
+            .from("signup_answers")
+            .select("make_it_yours_seen_at")
+            .eq("user_id", value: userId.uuidString)
+            .execute()
+            .value
+        return rows.first?.make_it_yours_seen_at != nil
+    }
+
+    /// It has: it won't open by itself again.
+    func saveMakeItYoursSeen() async throws {
+        let userId = try await currentUserId()
+        struct Row: Encodable {
+            let user_id: UUID
+            let make_it_yours_seen_at: String
+        }
+        try await client
+            .from("signup_answers")
+            .upsert(Row(user_id: userId, make_it_yours_seen_at: ISO8601DateFormatter().string(from: Date())), onConflict: "user_id")
             .execute()
     }
 

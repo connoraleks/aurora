@@ -12,10 +12,6 @@
  *
  * Mark the one or two biggest things of a busy stretch `headline: true`: somebody who skipped many
  * updates (one App Store version to the next) gets those first, not whatever merged last.
- *
- * `lead: true` is for a release with a theme of its own (1.3, the personalization update): while
- * it's unseen the pop-up opens on that one item, with its own words and button, and "See what else
- * is new" turns to the list. At most one per platform at a time.
  */
 
 /** Where an entry's button goes. Each platform maps these to its own screens. */
@@ -38,8 +34,6 @@ export type WhatsNewItem = {
   platforms?: WhatsNewPlatform[];
   /** Listed first when the pop-up has more highlights than it shows at once (`popupOrder`). */
   headline?: boolean;
-  /** Fills the pop-up by itself first, with the rest behind a button (`popupLead`). */
-  lead?: boolean;
 };
 
 export type WhatsNewRelease = {
@@ -75,26 +69,12 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-25c",
-    // Ready-made profile pictures, part of the personalization update just below.
-    liveAt: "2026-12-25T04:00:00Z",
-    items: [
-      {
-        title: "Pick a ready-made profile picture",
-        headline: true,
-        how: "In Settings, choose Add a picture or Change picture. Pick one of twelve drawings and a color, upload a photo, or use your bookplate.",
-        icon: "sparkles",
-        action: { label: "Open Settings", to: "settings" },
-      },
-    ],
-  },
-  {
-    id: "2026-12-25b",
-    // Make it yours: about when its pull request merges.
+    // The personalization update: Make it yours, and ready-made profile pictures.
     liveAt: "2026-12-25T04:00:00Z",
     items: [
       {
         title: "The personalization update",
-        lead: true,
+        headline: true,
         how: "Every color choice is in one place now, with ready-made profile pictures and more shelves, keepsakes, app icons and widgets to choose from.",
         icon: "sparkles",
         action: { label: "Make it yours", to: "make-it-yours" },
@@ -102,11 +82,18 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       },
       {
         title: "The personalization update",
-        lead: true,
+        headline: true,
         how: "Every color choice is in one place now, with ready-made profile pictures and more shelves and keepsakes to choose from.",
         icon: "sparkles",
         action: { label: "Make it yours", to: "make-it-yours" },
         platforms: ["web"],
+      },
+      {
+        title: "Pick a ready-made profile picture",
+        headline: true,
+        how: "In Settings, choose Add a picture or Change picture. Pick one of twelve drawings and a color, upload a photo, or use your bookplate.",
+        icon: "sparkles",
+        action: { label: "Open Settings", to: "settings" },
       },
     ],
   },
@@ -923,15 +910,6 @@ export function popupFirst(total: number): number {
 export function popupOrder<T extends Pick<WhatsNewItem, "headline">>(items: T[]): T[] {
   if (popupFirst(items.length) === items.length) return items;
   return [...items.filter((i) => i.headline), ...items.filter((i) => !i.headline)];
-}
-
-/**
- * What the pop-up opens on by itself, and the highlights behind "See what else is new". No lead
- * among them: the list, as usual.
- */
-export function popupLead<T extends Pick<WhatsNewItem, "lead">>(items: T[]): { lead: T | null; rest: T[] } {
-  const lead = items.find((i) => i.lead) ?? null;
-  return { lead, rest: lead ? items.filter((i) => i !== lead) : items };
 }
 
 /**
