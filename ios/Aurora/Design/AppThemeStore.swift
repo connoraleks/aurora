@@ -53,7 +53,7 @@ final class AppThemeStore {
     /// color, and that color needs the firmer text tones.
     var fillsForms: Bool { wash != nil || card != nil }
     var washesApp: Bool { tones.washed }
-    /// What glass and floating buttons are tinted with (the readers' controls, the Duo's rail, a
+    /// The color of glass and floating buttons (the readers' controls, the Duo's rail, a
     /// cover's buttons): your page's color, or your cards' when only those have one. Nil leaves
     /// them the system's own glass.
     var barTint: Color? { washesApp ? wash?.bar ?? card : nil }

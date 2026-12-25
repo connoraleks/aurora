@@ -315,6 +315,16 @@ extension View {
         let color = store.onWash ? store.wash?.bar : nil
         return background(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.regularMaterial), in: shape).onCard()
     }
+
+    /// Liquid Glass in your theme's color when it has one: the Duo's tab bar and the readers'
+    /// controls. The color is painted on the glass, never given to it as a tint: glass strengthens
+    /// a tint's color, more so over a dark page, which turned Paper's warm white cards yellow.
+    @available(iOS 26.0, *)
+    func themedGlass(in shape: some Shape, interactive: Bool = false) -> some View {
+        background(AppThemeStore.shared.barTint ?? .clear, in: shape)
+            .glassEffect(.regular.interactive(interactive), in: shape)
+            .onCard()
+    }
 }
 
 extension View {
