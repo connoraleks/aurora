@@ -1,0 +1,116 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+let due: Record<string, unknown>[] = [];
+const saved: { id: string; values: Record<string, unknown> }[] = [];
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    rpc: async () => ({ data: due, error: null }),
+    from: () => ({
+      update: (values: Record<string, unknown>) => ({
+        eq: (_: string, id: string) => ({
+          is: async () => {
+            saved.push({ id, values });
+            return { error: null };
+          },
+        }),
+      }),
+    }),
+  }),
+}));
+
+const butcher = { id: "b5", title: "The Butcher’s Masquerade", authors: ["Matt Dinniman"], isbn13: "9782487700383", audible_asin: "B09ZJ82C7Y" };
+const link = { position: 5, featured: true, series: { id: 7, name: "Dungeon Crawler Carl", slug: "dungeon-crawler-carl", books_count: 9, primary_books_count: 8 } };
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+interface Catalogs {
+  isbn?: unknown[];
+  /** Books on Hardcover by exact title. */
+  titles?: Record<string, unknown[]>;
+  hardcoverStatus?: number;
+  audible?: unknown;
+  audibleStatus?: number;
+}
+
+function stubCatalogs(c: Catalogs) {
+  const seen: string[] = [];
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+    const url = new URL(String(input));
+    seen.push(url.host);
+    if (url.host === "api.audible.com") return json(c.audible ?? {}, c.audibleStatus ?? (c.audible ? 200 : 404));
+    if (c.hardcoverStatus) return json({}, c.hardcoverStatus);
+    const { variables } = JSON.parse(String(init?.body)) as { variables: { titles?: string[] } };
+    return variables.titles
+      ? json({ data: { books: variables.titles.flatMap((t) => c.titles?.[t] ?? []) } })
+      : json({ data: { editions: c.isbn ?? [] } });
+  });
+  return seen;
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.useFakeTimers({ toFake: ["setTimeout"], shouldAdvanceTime: true, advanceTimeDelta: 200 });
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  saved.length = 0;
+  due = [butcher];
+  vi.stubEnv("HARDCOVER_API_TOKEN", "t");
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+const run = async () => (await import("./book-series")).catchUpSeries();
+
+describe("looking up the series of books on people's shelves", () => {
+  it("takes Hardcover's answer for the book's own ISBN, and asks nobody else", async () => {
+    const seen = stubCatalogs({ isbn: [{ isbn_13: butcher.isbn13, book: { book_series: [link] } }] });
+    expect(await run()).toEqual({ configured: true, checked: 1, found: 1, failed: 0 });
+    expect(saved[0]).toMatchObject({
+      id: "b5",
+      values: { series_name: "Dungeon Crawler Carl", series_position: 5, series_count: 8, series_slug: "dungeon-crawler-carl", hardcover_series_id: "7" },
+    });
+    expect(seen).toEqual(["api.hardcover.app"]);
+  });
+
+  it("finds a title written with the other apostrophe, by the same author only", async () => {
+    const by = (name: string, series: unknown) => ({ contributions: [{ author: { name } }], book_series: [series] });
+    stubCatalogs({
+      titles: { "The Butcher's Masquerade": [by("Somebody Else", { ...link, series: { ...link.series, name: "Other" } }), by("Matt Dinniman", link)] },
+    });
+    await run();
+    expect(saved[0].values).toMatchObject({ series_name: "Dungeon Crawler Carl", series_position: 5 });
+  });
+
+  it("falls back to Audible when Hardcover has nothing or is down", async () => {
+    const audible = { product: { asin: butcher.audible_asin, title: "The Butcher's Masquerade", series: [{ title: "Dungeon Crawler Carl", sequence: "5" }] } };
+    stubCatalogs({ audible });
+    await run();
+    stubCatalogs({ hardcoverStatus: 500, audible });
+    await run();
+    expect(saved.map((s) => s.values)).toEqual([
+      expect.objectContaining({ series_name: "Dungeon Crawler Carl", series_position: 5, hardcover_series_id: null }),
+      expect.objectContaining({ series_name: "Dungeon Crawler Carl", series_position: 5, hardcover_series_id: null }),
+    ]);
+  });
+
+  it("remembers a book that is in no series, but not one a catalog couldn't answer for", async () => {
+    stubCatalogs({});
+    expect(await run()).toEqual({ configured: true, checked: 1, found: 0, failed: 0 });
+    expect(Object.keys(saved[0].values)).toEqual(["series_checked_at"]);
+    saved.length = 0;
+    stubCatalogs({ hardcoverStatus: 500 });
+    expect(await run()).toEqual({ configured: true, checked: 0, found: 0, failed: 1 });
+    expect(saved).toEqual([]);
+  });
+
+  it("stops asking when the catalogs keep failing", async () => {
+    due = Array.from({ length: 30 }, (_, i) => ({ ...butcher, id: `b${i}` }));
+    stubCatalogs({ hardcoverStatus: 429, audibleStatus: 503 });
+    expect(await run()).toMatchObject({ checked: 0, failed: 10 });
+  });
+});

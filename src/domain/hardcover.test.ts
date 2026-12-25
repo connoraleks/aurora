@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { describeSeries, pickSeries } from "./hardcover";
+import { describeSeries, pickSeries, titleSpellings } from "./hardcover";
 
 describe("Hardcover series", () => {
   it("picks a series", () => {
     expect(pickSeries([])).toBeNull();
     expect(pickSeries([{ position: null, series: { id: 1, name: "X", slug: null, books_count: 2, primary_books_count: null } }])?.series?.name).toBe("X");
+  });
+
+  it("asks for a title the ways it may be written", () => {
+    expect(titleSpellings("The Butcher’s Masquerade")).toEqual(["The Butcher’s Masquerade", "The Butcher's Masquerade"]);
+    expect(titleSpellings("Words of Radiance (The Stormlight Archive, #2)")).toEqual(["Words of Radiance (The Stormlight Archive, #2)", "Words of Radiance"]);
+    expect(titleSpellings("(500)")).toEqual(["(500)"]);
   });
 });
 

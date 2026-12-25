@@ -1,21 +1,30 @@
 import "server-only";
 
-import { pickSeries, type HardcoverSeriesLink } from "@/domain/hardcover";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { pickSeries, titleSpellings, type HardcoverSeriesLink } from "@/domain/hardcover";
+import { audibleProductOrThrow } from "@/lib/audible";
 import { call } from "@/lib/hardcover";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Fill in the series of catalog books that don't have one yet, from Hardcover (the app's own
- * key, HARDCOVER_API_TOKEN), so a stack of "Dungeon Crawler Carl" books is named after the
- * series rather than the author. By ISBN first, else by exact title and first author. Each
- * book is asked about at most once a month (books.series_checked_at), found or not.
- * Only catalog fields are written (series name, number, count, slug, Hardcover id), with the
- * service role, because readers can't edit the shared catalog. Never throws.
+ * Fill in the series of catalog books that don't have one yet, so books of one series can
+ * stand together: Hardcover first (the app's own key, HARDCOVER_API_TOKEN), by ISBN, else by
+ * exact title and first author; then Audible's public catalog, for a book whose audiobook is
+ * known. Two ways in:
+ *  - fillBookSeries: the books of a stack that needs a name, while its reader waits;
+ *  - catchUpSeries: twice an hour (woken by the database), books on anyone's shelf.
+ * Each book is asked about at most once a month (books.series_checked_at), found or not; one
+ * nobody could answer for (a timeout) stays due. Only catalog fields are written, with the
+ * service role, because readers can't edit the shared catalog. Saving a series also puts
+ * copies already read into their reader's stack of it (the books_series_found trigger).
  */
 
 const RECHECK_MS = 30 * 86_400_000;
 const TIMEOUT_MS = 2500;
 const MAX_BOOKS = 20;
+/** The job has nobody waiting, so it gives the catalogs longer. */
+const JOB_TIMEOUT_MS = 8000;
+const AT_ONCE = 5;
 
 const SERIES = "book_series { position featured series { id name slug books_count primary_books_count } }";
 
@@ -23,8 +32,8 @@ const BY_ISBN = `query SeriesByIsbn($isbns: [String!]!) {
   editions(where: {isbn_13: {_in: $isbns}}, limit: 100) { isbn_13 book { ${SERIES} } }
 }`;
 
-const BY_TITLE = `query SeriesByTitle($title: String!) {
-  books(where: {title: {_eq: $title}}, order_by: {users_count: desc}, limit: 5) {
+const BY_TITLE = `query SeriesByTitle($titles: [String!]!) {
+  books(where: {title: {_in: $titles}}, order_by: {users_count: desc}, limit: 5) {
     contributions { author { name } }
     ${SERIES}
   }
@@ -35,95 +44,187 @@ interface CatalogBook {
   title: string;
   authors: string[];
   isbn13: string | null;
+  audible_asin: string | null;
+}
+
+/** What a catalog said about a book's series, as the columns it's saved in. */
+interface FoundSeries {
+  series_name: string;
+  series_position: number | null;
+  series_count: number | null;
+  series_slug: string | null;
+  hardcover_series_id: string | null;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-async function withTimeout<T>(p: Promise<T>): Promise<T> {
-  return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS))]);
+async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      p,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timeout")), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-async function lookup(key: string, books: CatalogBook[]): Promise<Map<string, HardcoverSeriesLink | null>> {
-  const out = new Map<string, HardcoverSeriesLink | null>();
+function fromHardcover(link: HardcoverSeriesLink | null): FoundSeries | null {
+  const series = link?.series;
+  const name = series?.name.trim().slice(0, 300);
+  if (!series || !name) return null;
+  return {
+    series_name: name,
+    series_position: link.position ?? null,
+    series_count: series.primary_books_count || series.books_count || null,
+    series_slug: series.slug && /^[a-z0-9-]{1,200}$/.test(series.slug) ? series.slug : null,
+    hardcover_series_id: String(series.id),
+  };
+}
+
+async function byIsbn(key: string, books: CatalogBook[], ms: number): Promise<Map<string, FoundSeries>> {
+  const out = new Map<string, FoundSeries>();
   const isbns = [...new Set(books.map((b) => b.isbn13).filter((i): i is string => !!i))];
-  if (isbns.length) {
-    const data = await withTimeout(
-      call<{ editions: { isbn_13: string | null; book: { book_series: HardcoverSeriesLink[] | null } | null }[] }>(
-        key,
-        BY_ISBN,
-        { isbns },
-      ),
-    );
-    for (const e of data.editions ?? []) {
-      const series = pickSeries(e.book?.book_series);
-      for (const b of books) if (b.isbn13 && b.isbn13 === e.isbn_13 && series && !out.get(b.id)) out.set(b.id, series);
-    }
-  }
-  await Promise.all(
-    books
-      .filter((b) => !out.get(b.id))
-      .map(async (b) => {
-        const data = await withTimeout(
-          call<{ books: { contributions: { author: { name: string } | null }[] | null; book_series: HardcoverSeriesLink[] | null }[] }>(
-            key,
-            BY_TITLE,
-            { title: b.title },
-          ),
-        ).catch(() => ({ books: [] }));
-        const author = b.authors[0] ? norm(b.authors[0]) : null;
-        const hit = (data.books ?? []).find(
-          (h) => !author || (h.contributions ?? []).some((c) => c.author?.name && norm(c.author.name) === author),
-        );
-        out.set(b.id, hit ? pickSeries(hit.book_series) : null);
-      }),
+  if (!isbns.length) return out;
+  const data = await withTimeout(
+    call<{ editions: { isbn_13: string | null; book: { book_series: HardcoverSeriesLink[] | null } | null }[] }>(key, BY_ISBN, { isbns }),
+    ms,
   );
+  for (const e of data.editions ?? []) {
+    const series = fromHardcover(pickSeries(e.book?.book_series));
+    for (const b of books) if (series && b.isbn13 && b.isbn13 === e.isbn_13 && !out.has(b.id)) out.set(b.id, series);
+  }
   return out;
 }
 
-/** Look up and save the series of these catalog books (those without one). Returns how many were found. */
-export async function fillBookSeries(bookIds: readonly string[]): Promise<number> {
+async function byTitle(key: string, book: CatalogBook, ms: number): Promise<FoundSeries | null> {
+  const data = await withTimeout(
+    call<{ books: { contributions: { author: { name: string } | null }[] | null; book_series: HardcoverSeriesLink[] | null }[] }>(key, BY_TITLE, {
+      titles: titleSpellings(book.title),
+    }),
+    ms,
+  );
+  const author = book.authors[0] ? norm(book.authors[0]) : null;
+  const hit = (data.books ?? []).find(
+    (h) => !author || (h.contributions ?? []).some((c) => c.author?.name && norm(c.author.name) === author),
+  );
+  return hit ? fromHardcover(pickSeries(hit.book_series)) : null;
+}
+
+async function fromAudible(asin: string, ms: number): Promise<FoundSeries | null> {
+  const product = await withTimeout(audibleProductOrThrow(asin), ms);
+  const name = product?.seriesName?.trim();
+  if (!product || !name) return null;
+  return { series_name: name, series_position: product.seriesPosition, series_count: null, series_slug: null, hardcover_series_id: null };
+}
+
+interface Looked {
+  checked: number;
+  found: number;
+  failed: number;
+}
+
+/** Looks these books up and saves the answers. A book no catalog answered for isn't marked as checked. */
+async function lookUp(admin: SupabaseClient, books: CatalogBook[], ms: number): Promise<Looked> {
   const key = process.env.HARDCOVER_API_TOKEN?.trim();
+  const report: Looked = { checked: 0, found: 0, failed: 0 };
+  const warn = (error: unknown) => console.warn("Series lookup failed", error instanceof Error ? error.message : error);
+  const known = key
+    ? await byIsbn(key, books, ms).catch((error) => {
+        warn(error);
+        return new Map<string, FoundSeries>();
+      })
+    : new Map<string, FoundSeries>();
+  await Promise.all(
+    books.map(async (b) => {
+      let series = known.get(b.id) ?? null;
+      let unanswered = false;
+      const ask = async (question: () => Promise<FoundSeries | null>) => {
+        if (series) return;
+        try {
+          series = await question();
+        } catch (error) {
+          warn(error);
+          unanswered = true;
+        }
+      };
+      if (key) await ask(() => byTitle(key, b, ms));
+      if (b.audible_asin) await ask(() => fromAudible(b.audible_asin!, ms));
+      if (!series && unanswered) {
+        report.failed += 1;
+        return;
+      }
+      const { error } = await admin
+        .from("books")
+        .update({ ...(series ?? {}), series_checked_at: new Date().toISOString() })
+        .eq("id", b.id)
+        .is("series_name", null);
+      if (error) {
+        warn(error);
+        report.failed += 1;
+        return;
+      }
+      report.checked += 1;
+      if (series) report.found += 1;
+    }),
+  );
+  return report;
+}
+
+/** Look up and save the series of these catalog books (those without one). Returns how many were found. Never throws. */
+export async function fillBookSeries(bookIds: readonly string[]): Promise<number> {
   const admin = createAdminClient();
-  if (!key || !admin || !bookIds.length) return 0;
+  if (!admin || !bookIds.length) return 0;
   try {
     const since = new Date(Date.now() - RECHECK_MS).toISOString();
     const { data } = await admin
       .from("books")
-      .select("id, title, authors, isbn13")
+      .select("id, title, authors, isbn13, audible_asin")
       .in("id", [...new Set(bookIds)].slice(0, MAX_BOOKS))
       .is("series_name", null)
       .or(`series_checked_at.is.null,series_checked_at.lt.${since}`);
     const books = (data ?? []) as CatalogBook[];
-    if (!books.length) return 0;
-    const found = await lookup(key, books);
-    const now = new Date().toISOString();
-    let filled = 0;
-    await Promise.all(
-      books.map(async (b) => {
-        const link = found.get(b.id) ?? null;
-        const series = link?.series;
-        if (series?.name) filled++;
-        await admin
-          .from("books")
-          .update(
-            series?.name
-              ? {
-                  series_name: series.name.trim().slice(0, 300),
-                  series_position: link?.position ?? null,
-                  series_count: series.primary_books_count || series.books_count || null,
-                  series_slug: series.slug && /^[a-z0-9-]{1,200}$/.test(series.slug) ? series.slug : null,
-                  hardcover_series_id: String(series.id),
-                  series_checked_at: now,
-                }
-              : { series_checked_at: now },
-          )
-          .eq("id", b.id)
-          .is("series_name", null);
-      }),
-    );
-    return filled;
+    return books.length ? (await lookUp(admin, books, TIMEOUT_MS)).found : 0;
   } catch (error) {
     console.warn("Series lookup failed", (error as Error).message);
     return 0;
   }
+}
+
+export interface SeriesCatchUp extends Looked {
+  configured: boolean;
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The job: up to `limit` books, a few at a time with a pause between (Hardcover takes 60
+ * questions a minute from us, covers included), until `budgetMs` runs out or two groups
+ * in a row go unanswered. The next run picks up where this one stopped.
+ */
+export async function catchUpSeries({ budgetMs = 45_000, limit = 40 } = {}): Promise<SeriesCatchUp> {
+  const admin = createAdminClient();
+  const report: SeriesCatchUp = { configured: !!admin, checked: 0, found: 0, failed: 0 };
+  if (!admin) return report;
+
+  const { data, error } = await admin.rpc("series_catch_up_batch", { p_limit: limit });
+  if (error) {
+    console.error("series_catch_up_batch failed", error.message);
+    return report;
+  }
+  const books = (data ?? []) as CatalogBook[];
+  const started = Date.now();
+  let unanswered = 0;
+  for (let i = 0; i < books.length && unanswered < 2 && Date.now() - started < budgetMs; i += AT_ONCE) {
+    if (i > 0) await pause(1000);
+    const group = await lookUp(admin, books.slice(i, i + AT_ONCE), JOB_TIMEOUT_MS);
+    report.checked += group.checked;
+    report.found += group.found;
+    report.failed += group.failed;
+    unanswered = group.checked === 0 ? unanswered + 1 : 0;
+  }
+  return report;
 }
