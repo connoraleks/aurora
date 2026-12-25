@@ -1,4 +1,4 @@
-import { closeWalkthrough, expect, test } from "./readers";
+import { closeWalkthrough, expect, test, walkthroughWorks } from "./readers";
 
 test("an account that hasn't had Make it yours gets it once, and closing it is enough", async ({ reader }) => {
   const { page } = await reader("Robin Tester", { walked: false });
@@ -25,6 +25,7 @@ test("Make it yours doesn't cover a link, and closes even when the account can't
     // Nothing the walkthrough saves gets through, as if the connection had dropped.
     before: (p) => p.route("**/make-it-yours**", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback())),
   });
+  await walkthroughWorks(page);
   // A browser that knows nothing of it, going straight somewhere else.
   await page.context().clearCookies({ name: "make_it_yours_seen" });
   await page.goto("/clubs/new");

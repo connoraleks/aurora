@@ -100,10 +100,19 @@ export async function signInWithPassword({ page, email, password }: Pick<Reader,
   await page.waitForURL(/\/(home|make-it-yours)\b/);
 }
 
+/**
+ * Waits for Make it yours to answer a press. Its words are there before the page's scripts are,
+ * and a press before then does nothing; it notes that it opened as soon as its buttons work.
+ */
+export async function walkthroughWorks(page: Page) {
+  await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === "make_it_yours_seen")).toBe(true);
+}
+
 /** Make it yours opened by itself, for someone who hasn't had it: closes it. */
 export async function closeWalkthrough(page: Page) {
   await expect(page).toHaveURL(/\/make-it-yours/);
   await expect(page.getByText("A few quick ways to make Book Worms yours.")).toBeVisible();
+  await walkthroughWorks(page);
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.waitForURL("**/home");
 }
