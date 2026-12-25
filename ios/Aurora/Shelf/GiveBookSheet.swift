@@ -17,6 +17,7 @@ struct GiveBookSheet: View {
     let gift: Gift
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var ways: BookGift?
     @State private var failed = false
 
@@ -54,7 +55,8 @@ struct GiveBookSheet: View {
     }
 
     private var header: some View {
-        HStack(spacing: 16) {
+        // At accessibility sizes the title runs long, so the cover stays beside its first line.
+        HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 16) {
             BookCoverView(title: gift.title, author: gift.author, url: gift.coverURL, width: 64)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
@@ -98,7 +100,7 @@ struct GiveBookSheet: View {
             }
         } label: {
             StoreRowLabel(monogram: choice.monogram,
-                          name: Text(choice.kind) + Text(" · \(choice.store)").fontWeight(.regular).foregroundStyle(Theme.inkMuted),
+                          name: Text(choice.kind) + Text((typeSize.isAccessibilitySize ? "\n" : " · ") + choice.store).fontWeight(.regular).foregroundStyle(Theme.inkMuted),
                           detail: choice.detail) {}
         }
         .buttonStyle(.plain)
