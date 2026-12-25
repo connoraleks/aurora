@@ -318,7 +318,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       },
       {
         title: "Widgets in your theme's colors",
-        how: "In Edit Widget, set Shelf or Background to your theme's main color or accent. The Cover widget now uses the same main color, so the two match side by side.",
+        how: "Hold a widget, tap Edit Widget and set Background to My app theme (Colors, on the Cover). It then looks like your app, on Today's rings and Reading goal too.",
         icon: "sparkles",
         platforms: ["ios"],
       },
