@@ -47,7 +47,8 @@ function webLibraries() {
   const lock = JSON.parse(read("package-lock.json"));
   const libraries = new Map();
   for (const [path, entry] of Object.entries(lock.packages)) {
-    if (!path || entry.dev || entry.link) continue;
+    // devOptional: a test tool of ours that a library would also accept (Next.js and Playwright).
+    if (!path || entry.dev || entry.devOptional || entry.link) continue;
     const name = path.slice(path.lastIndexOf("node_modules/") + "node_modules/".length);
     const license = entry.license ?? "See package";
     // Optional packages differ by computer, so they are named but their files aren't read:

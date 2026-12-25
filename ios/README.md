@@ -86,8 +86,13 @@ simulator needed:
 cd ios/Packages/ReaderKit && swift test
 ```
 
+`ios/scripts/check.sh` is what GitHub runs on every pull request that touches `ios/`: `build`, `test`
+(the tests above), `click` (AuroraUITests: uses the app by tapping and typing, and opens every
+screen) and `reader`. It gives the app a phone's amount of stack, so a page that would only crash
+on a real phone fails there.
+
 `Aurora.xcodeproj` is committed and is the project's only definition (no XcodeGen). Its source
-folders (`Aurora`, `Shared`, `AuroraWidgets`, `AuroraTests`) are Xcode synchronized folders: new,
+folders (`Aurora`, `Shared`, `AuroraWidgets`, `AuroraTests`, `AuroraUITests`) are Xcode synchronized folders: new,
 moved or deleted files are picked up automatically, so after a `git pull` you just build.
 Targets, packages and build settings are changed in Xcode (or in `project.pbxproj`) and
 committed; Info.plist keys live in `Aurora/Info.plist` and `AuroraWidgets/Info.plist`.

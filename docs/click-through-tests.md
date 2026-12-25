@@ -1,0 +1,32 @@
+# Click-through tests
+
+`npm run test:e2e` opens the built website in a real browser, signs readers up and has them do
+the main things readers do. It needs Docker, because it runs against a local Supabase with every
+migration applied. Nothing reaches the live site or its database.
+
+```bash
+npm run test:e2e                              # everything, at both sizes
+npm run test:e2e -- club --project=phone      # one file, at the phone size
+SKIP_BUILD=1 npm run test:e2e                 # only the tests changed, not the website
+npx supabase stop                             # when done: the script leaves Supabase running
+```
+
+| File | What it does |
+| --- | --- |
+| `sign-in.spec.ts` | Sign up with an emailed code, then come back with a password |
+| `reading.spec.ts` | Add a book, log progress, finish it |
+| `club.spec.ts` | Comments that wait for a reader's place, a vote and its winner, meetings and answers |
+| `friends.spec.ts` | Ask, accept, see each other |
+| `pages.spec.ts` | Every main page opens, with a heading, no error and no sideways scroll |
+
+Every test also fails when a page throws, is drawn twice (a hydration error) or gets a 5xx
+answer. A problem that is known and not fixed yet goes in `KNOWN` in `e2e/readers.ts` with its
+date and reason, and comes out with the fix.
+
+- Tests make their own readers and clubs, so they run side by side and in any order.
+- `e2e/outside-world.mjs` answers for the services the website asks (book search gets two made-up
+  books, everything else a 404), and the browser may only talk to this machine.
+- Sizes: 466 x 678 with touch, and 1280 x 800. The browser is in New York and the server is not.
+- On GitHub this is the "Click-through" workflow. A failed run keeps pictures of the pages.
+- Adding a page: list it in `pages.spec.ts`. Adding something readers do: give it a test here, and
+  one for the iPhone app.
