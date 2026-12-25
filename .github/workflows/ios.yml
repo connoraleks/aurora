@@ -39,7 +39,7 @@ jobs:
     needs: touched
     if: needs.touched.outputs.ios == 'true'
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       OUT: ${{ github.workspace }}/ios/build/check
@@ -58,17 +58,25 @@ jobs:
           key: ios-packages-${{ hashFiles('ios/Aurora.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Build
         run: ios/scripts/check.sh build
+      # Each has its own time limit, about three times the usual, so one that hangs still leaves a log.
       - name: Tests
+        timeout-minutes: 35
         run: ios/scripts/check.sh test
       - name: Click through the app
         if: success() || failure()
+        timeout-minutes: 35
         run: ios/scripts/check.sh click
       - name: Reading engine tests
         if: success() || failure()
+        timeout-minutes: 20
         run: ios/scripts/check.sh reader
       - name: Totals
         if: always()
-        run: cat "$OUT/Tests.json" "$OUT/Clicks.json" || true
+        run: |
+          for part in Tests Clicks; do
+            # Without totals it was stopped halfway: what it was doing.
+            cat "$OUT/$part.json" || tail -40 "$OUT/$part.log" || true
+          done
       - name: Keep the logs
         if: failure()
         uses: actions/upload-artifact@v4
