@@ -16,9 +16,10 @@ final class PictureTests: XCTestCase {
         for item in list("SCREENS", every) {
             // "you:you-theme" plays a script on the screen first (ShowcaseDriver), to open a sheet.
             // "reader::-readerChrome 0" adds arguments for that one picture, after a second colon.
+            // An underscore is a space inside one: "reader:reader-search:-readerSearch harbor_master".
             let parts = item.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
             let script = parts.count > 1 && !parts[1].isEmpty ? parts[1] : nil
-            let more = parts.count > 2 ? parts[2].split(separator: " ").map(String.init) : []
+            let more = parts.count > 2 ? parts[2].split(separator: " ").map { $0.replacingOccurrences(of: "_", with: " ") } : []
             for theme in list("THEMES", "night") {
                 for text in list("TEXT", "normal") {
                     let name = "\(item.replacingOccurrences(of: "[^A-Za-z0-9.-]+", with: "+", options: .regularExpression))-\(theme)-\(text)\(fold == "folded" ? "" : "-\(fold)")"
