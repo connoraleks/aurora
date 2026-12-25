@@ -1,0 +1,416 @@
+import SwiftUI
+
+/// The Make it yours sheet: one step at a time, each pick saved as it's made. ✕ closes it on any
+/// step, and Settings, under Appearance, opens it again. See MakeItYoursStep.
+struct MakeItYoursView: View {
+    let api: AuroraAPI
+    /// Gets what was saved, for a screen behind that keeps its own copy (Settings).
+    var onSaved: (MyPageSettings) -> Void = { _ in }
+    @State private var model: MakeItYoursModel
+    @State private var step: MakeItYoursStep
+    @State private var closing = false
+    @State private var opened: Opened?
+    @State private var customAccent = AppTheme.defaultCustomAccent
+    @State private var customBackdrop = AppTheme.defaultCustomBackdrop
+    /// Library's Covers or Spines, on this device. The same key ShelfView keeps.
+    @AppStorage("shelf.layout") private var layout: BookcaseLayout = .covers
+    @AppStorage(HomeArrangement.storageKey) private var arrangementCache = ""
+    @AppStorage(MakeItYours.openedKey) private var wasOpened = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(ShelfModel.self) private var shelf
+    @Environment(LibraryStore.self) private var library
+    @AccessibilityFocusState private var titleFocused: Bool
+
+    /// What a row of the last step opens over this sheet.
+    private enum Opened: String, Identifiable {
+        case page, keepsakes, home
+        var id: String { rawValue }
+    }
+
+    private struct FinishMomentRoute: Hashable {}
+
+    /// `model` and `step` are for the layout harness and tests.
+    init(api: AuroraAPI, model: MakeItYoursModel? = nil, step: MakeItYoursStep = .theme, onSaved: @escaping (MyPageSettings) -> Void = { _ in }) {
+        self.api = api
+        self.onSaved = onSaved
+        _model = State(initialValue: model ?? MakeItYoursModel(api: api))
+        _step = State(initialValue: step)
+    }
+
+    private var steps: [MakeItYoursStep] {
+        MakeItYoursStep.steps(shelfLook: model.settings.shelfLookReady, icons: UIApplication.shared.supportsAlternateIcons)
+    }
+
+    private var at: Int { steps.firstIndex(of: step) ?? 0 }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if model.loaded { walkthrough } else { waiting }
+            }
+            .ambientBackground()
+            .navigationTitle("Make it yours")
+            .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem(.trailing)
+            .navigationDestination(for: FinishMomentRoute.self) { _ in
+                Form { FinishMomentSection(api: api).themedRows() }
+                    .themedForm()
+                    .navigationTitle("When you finish a book")
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+        .task {
+            wasOpened = true
+            await model.start()
+            rememberCustomColors()
+        }
+        // Leaving the app: don't wait out the pause.
+        .onChange(of: scenePhase) { _, phase in if phase == .background { Task { await model.save() } } }
+        .sheet(item: $opened) { place in
+            switch place {
+            case .page: CustomizePageSheet(api: api, onSaved: adopt)
+            case .keepsakes: CustomizePageSheet(api: api, onSaved: adopt, startStep: .shelfLook)
+            case .home:
+                ArrangeHomeSheet(api: api, current: HomeArrangement(cached: arrangementCache)) { saved in
+                    arrangementCache = saved.cached
+                }
+                .followsAppTheme()
+            }
+        }
+        // A pick that couldn't be saved asks before it's dropped; anything else is saved on the way out.
+        .sheetClose("Close", disabled: closing, unsaved: model.error != nil && model.isUnsaved, question: .changes(save: close)) {
+            if model.error != nil { model.revert() }
+            close()
+        }
+        .onDisappear(perform: tellTheApp)
+        .followsAppTheme()
+        // "See it again" plays the finish moment over this sheet.
+        .showsFinishMoment(inSheet: true)
+        .usageScreen("Make it yours")
+    }
+
+    // MARK: The frame
+
+    @ViewBuilder private var waiting: some View {
+        if let error = model.error {
+            VStack(spacing: 14) {
+                Text(error).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                Button("Try again") {
+                    Task {
+                        await model.start()
+                        rememberCustomColors()
+                    }
+                }
+                .buttonStyle(.pill)
+            }
+            .padding(24)
+        } else {
+            ProgressView()
+        }
+    }
+
+    private var walkthrough: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                header
+                content
+                if model.error != nil { problem }
+            }
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 20)
+        }
+        // Each step starts at its top.
+        .id(step)
+        .bottomActionBar { bar }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Step \(at + 1) of \(steps.count)").font(.footnote).foregroundStyle(Theme.inkMuted)
+            Text(step.title).font(Theme.display(30)).foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($titleFocused)
+            Text(detail).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var detail: String {
+        if step == .theme, !model.settings.appWide {
+            return "Friends see it on your page. Your own app stays as it is: \u{201C}Use these colors across the app\u{201D} is off."
+        }
+        return step.detail
+    }
+
+    private var problem: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(model.error ?? "").font(.subheadline).foregroundStyle(Theme.danger)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Try again") { Task { await model.save() } }.buttonStyle(.smallPill)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+    }
+
+    /// Back, where you are, and on. The same place on every step, on a solid pill so the step
+    /// scrolling under it doesn't show through.
+    private var bar: some View {
+        HStack(spacing: 12) {
+            // On the first step it only holds its place, so the dots don't jump on the second.
+            if at > 0 || !typeSize.isAccessibilitySize {
+                Button("Back") { go(to: at - 1) }
+                    .buttonStyle(.pillSecondary)
+                    .opacity(at == 0 ? 0 : 1)
+                    .disabled(at == 0)
+                    .accessibilityHidden(at == 0)
+            }
+            Spacer(minLength: 0)
+            // At the largest text sizes the buttons need the room, and the step is written above.
+            if !typeSize.isAccessibilitySize {
+                HStack(spacing: 7) {
+                    ForEach(steps) { s in
+                        Capsule().fill(s == step ? Theme.accent : Theme.inkFaint).frame(width: s == step ? 18 : 7, height: 7)
+                    }
+                }
+                .accessibilityHidden(true)
+                Spacer(minLength: 0)
+            }
+            Button(at == steps.count - 1 ? "Finish" : "Next") {
+                if at == steps.count - 1 { close() } else { go(to: at + 1) }
+            }
+            .buttonStyle(.pill)
+            .disabled(closing)
+        }
+        .padding(6)
+        .background(Theme.surfaceRaised, in: Capsule())
+        .overlay { Capsule().strokeBorder(Theme.line) }
+        .onCard()
+        .padding(.horizontal, 20)
+        .padding(.bottom, 10)
+        .settles(on: step)
+    }
+
+    private func go(to index: Int) {
+        guard steps.indices.contains(index) else { return }
+        Task { await model.save() }
+        Motion.run { step = steps[index] }
+        // Once the new step is there, VoiceOver starts at its title.
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            titleFocused = true
+        }
+    }
+
+    /// Saves what's still waiting, then closes. When that fails the sheet stays, saying so.
+    private func close() {
+        guard !closing else { return }
+        closing = true
+        Task {
+            if await model.save() { dismiss() }
+            closing = false
+        }
+    }
+
+    /// Closed, by the ✕ or a swipe down: whatever the swipe left waiting is saved, and open profile
+    /// pages, Home and Settings hear about it.
+    private func tellTheApp() {
+        Task {
+            if !(await model.save()) { model.revert() }
+            guard model.hasSaved else { return }
+            onSaved(model.settings)
+            NotificationCenter.default.post(name: .auroraProfileChanged, object: nil)
+        }
+    }
+
+    private func adopt(_ saved: MyPageSettings) {
+        model.adopt(saved)
+        rememberCustomColors()
+    }
+
+    private func rememberCustomColors() {
+        if let c = model.settings.theme.accentColor { customAccent = c }
+        if let c = model.settings.theme.backdropColor { customBackdrop = c }
+    }
+
+    // MARK: The steps
+
+    @ViewBuilder private var content: some View {
+        switch step {
+        case .theme: themeStep
+        case .bookcase: bookcaseStep
+        case .icon: AppIconPickerRow(showsTitle: false).glassPanel()
+        case .widgets: WidgetGallery()
+        case .more: moreStep
+        }
+    }
+
+    // MARK: Theme
+
+    private var themeStep: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 16) {
+                if let look = model.settings.look {
+                    ThemeModeGrid(look: look) { mode in model.change { $0.look?.theme = mode.id } }
+                }
+                ThemePresetGrid(theme: model.settings.theme, customAccent: customAccent, customBackdrop: customBackdrop, pick: pickTheme)
+                if AppTheme.preset(for: model.settings.theme) == nil { ownColors }
+            }
+            .glassPanel()
+            .settles(on: AppTheme.preset(for: model.settings.theme) == nil)
+            .boxed()
+            ThemeSample(theme: model.settings.theme, statusText: model.settings.statusText,
+                        cover: (model.settings.themeBook ?? model.settings.topBooks.first)?.coverUrl.flatMap(URL.init(string:)))
+                .boxed()
+        }
+    }
+
+    private var ownColors: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ColorRow(title: "Backdrop", hex: customBackdrop) { hex in
+                customBackdrop = hex
+                pickTheme(.custom, model.settings.theme.accent, nil)
+            }
+            ColorRow(title: "Accent", hex: customAccent) { hex in
+                customAccent = hex
+                pickTheme(model.settings.theme.backdrop, .custom, nil)
+            }
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(Theme.ink)
+    }
+
+    private func pickTheme(_ backdrop: PageBackdrop, _ accent: PageAccent, _ font: PageFont?) {
+        model.change { settings in
+            settings.theme.backdrop = backdrop
+            settings.theme.backdropColor = backdrop == .custom ? customBackdrop : nil
+            settings.theme.accent = accent
+            settings.theme.accentColor = accent == .custom ? customAccent : nil
+            if let font { settings.theme.font = font }
+        }
+    }
+
+    // MARK: Bookcase
+
+    private var shelfLook: Binding<ShelfLook> {
+        Binding(get: { model.settings.shelfLook }, set: { look in model.change { $0.shelfLook = look } })
+    }
+
+    private var bookcaseStep: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            shelfSample.boxed()
+            VStack(alignment: .leading, spacing: 16) {
+                ShelfStyleChoices(look: shelfLook)
+                if model.settings.shelfBackReady, model.settings.shelfLook.shelf != .plain {
+                    ShelfBackChoices(look: shelfLook)
+                }
+                ChoiceGroup(title: "Show books as") {
+                    HStack(spacing: 8) {
+                        ForEach([BookcaseLayout.covers, .spines]) { choice in
+                            OutlinedChoice(label: choice.label, selected: layout == choice, action: { layout = choice }) {
+                                Text(choice.label).font(.subheadline).foregroundStyle(layout == choice ? Theme.ink : Theme.inkMuted)
+                            }
+                        }
+                    }
+                }
+            }
+            .glassPanel()
+            .settles(on: model.settings.shelfLook.shelf == .plain)
+            .boxed()
+        }
+    }
+
+    /// Your own books on the shelf as picked so far, with a keepsake or two you've set out.
+    private var shelfSample: some View {
+        let look = model.settings.shelfLook
+        return ShelfSample(style: look.shelf, back: model.settings.shelfBackReady ? look.back : .plain) {
+            if layout == .spines || shelf.entries.isEmpty {
+                ShelfSpines()
+                ShelfSpines()
+            } else {
+                HStack(alignment: .bottom, spacing: 10) {
+                    ForEach(Bookcase.byRecentActivity(shelf.entries).prefix(4)) { entry in
+                        BookCoverView(title: entry.book.title, author: entry.book.authors.first, image: library.entryCover(for: entry),
+                                      url: entry.coverUrl.flatMap(URL.init(string:)), width: 52)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+            ForEach(look.keepsakes.prefix(1)) { keepsake in
+                KeepsakeView(keepsake: keepsake).frame(width: 40, height: 60)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .bottom)
+        .glassPanel()
+    }
+
+    // MARK: More
+
+    private struct Place: Identifiable {
+        let title: String
+        let detail: String
+        let symbol: String
+        /// Nil: the finish moment, a page of this sheet.
+        let opens: Opened?
+        var id: String { title }
+    }
+
+    /// The website lists the same places (MORE in make-it-yours/walkthrough.tsx).
+    private static let places = [
+        Place(title: "Your page", detail: "Your Top 8, status line, bookplate and favorites", symbol: "person.crop.rectangle", opens: .page),
+        Place(title: "Keepsakes", detail: "Earn them with stamps and set them out among your books", symbol: "gift", opens: .keepsakes),
+        Place(title: "Home", detail: "Put its cards in your order, or switch some off", symbol: "house", opens: .home),
+        Place(title: "When you finish a book", detail: "A stamp, confetti or nothing", symbol: "checkmark.seal", opens: nil),
+    ]
+
+    private var moreStep: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            DividedRows(Self.places) { place in
+                if let opens = place.opens {
+                    Button { open(opens) } label: { row(place) }.buttonStyle(.plain)
+                } else {
+                    NavigationLink(value: FinishMomentRoute()) { row(place) }.buttonStyle(.plain)
+                }
+            }
+            .glassPanel()
+            Text("The reader has looks of its own: in a book, tap the page, then Aa.")
+                .font(.footnote).foregroundStyle(Theme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func row(_ place: Place) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: place.symbol)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(place.title).font(.body.weight(.medium)).foregroundStyle(Theme.ink)
+                Text(place.detail).font(.footnote).foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.inkFaint)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 6)
+        .frame(minHeight: 56)
+        .contentShape(Rectangle())
+    }
+
+    /// What this sheet still has to save goes first: the page that opens reads it back.
+    private func open(_ place: Opened) {
+        Task {
+            if await model.save() { opened = place }
+        }
+    }
+}

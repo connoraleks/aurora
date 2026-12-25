@@ -22,6 +22,7 @@ struct MainTabView: View {
     @State private var windowSize = CGSize.zero
     @State private var reselect = TabReselect()
     @State private var showsSettings = false
+    @State private var showsMakeItYours = false
     /// Where each tab's toolbar buttons end in the Duo's side column, so the rail keeps clear.
     @State private var columnToolbar = ColumnToolbarMetrics()
     /// What the front camera takes of the side column's foot (see CameraFoot).
@@ -105,6 +106,8 @@ struct MainTabView: View {
         }
         // Settings from a "What's new" button, over the tab you're on.
         .settingsSheet(isPresented: $showsSettings, api: api)
+        // The walkthrough of the ways to customize the app, from What's new, Search or Getting started.
+        .sheet(isPresented: $showsMakeItYours) { MakeItYoursView(api: api) }
         .environment(shelf)
         .environment(notifications)
         // Stop on the reading timer (bar or Lock Screen): the book's log form with the time read.
@@ -226,6 +229,9 @@ struct MainTabView: View {
             case .settings:
                 links.pending = nil
                 showsSettings = true
+            case .makeItYours:
+                links.pending = nil
+                showsMakeItYours = true
             case .search, .findBook, .author:
                 // SearchView puts the words in its box, gets ready to find a book or opens the
                 // author, and clears the link.

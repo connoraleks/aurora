@@ -150,6 +150,25 @@ function FinishMomentSetting({ initial }: { initial: FinishMoment }) {
   );
 }
 
+/** A row that opens the page where something is chosen, with what's chosen now if there is one thing to say. */
+function PageLinkRow({ href, title, value, detail, action }: { href: string; title: string; value?: string; detail: string; action: string }) {
+  return (
+    <Link href={href} className="group flex items-center justify-between gap-4 rounded-2xl border border-line p-4 transition-colors hover:border-line-strong">
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-ink">{title}</span>
+        {value && <span className="block text-sm text-ink">{value}</span>}
+        <span className="block pt-1 text-sm text-ink-muted">{detail}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-2 text-sm font-medium text-ink">
+        {action}
+        <svg aria-hidden viewBox="0 0 20 20" className="size-4 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M7.5 4.5 13 10l-5.5 5.5" />
+        </svg>
+      </span>
+    </Link>
+  );
+}
+
 /**
  * Your theme is picked on your page (Customize your page > Theme), Night or Paper and the cover
  * glow included. This row says what's chosen and goes there; what's left here isn't about color.
@@ -159,19 +178,14 @@ export function AppearanceSettings({ initial, theme, finishMoment }: { initial: 
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/profile/customize/theme" className="group flex items-center justify-between gap-4 rounded-2xl border border-line p-4 transition-colors hover:border-line-strong">
-        <span className="min-w-0">
-          <span className="block text-sm font-medium text-ink">Theme and colors</span>
-          <span className="block text-sm text-ink">{theme}</span>
-          <span className="block pt-1 text-sm text-ink-muted">Night or Paper, your colors and the glow are all picked on your profile.</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2 text-sm font-medium text-ink">
-          Change
-          <svg aria-hidden viewBox="0 0 20 20" className="size-4 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M7.5 4.5 13 10l-5.5 5.5" />
-          </svg>
-        </span>
-      </Link>
+      <PageLinkRow
+        href="/profile/customize/theme"
+        title="Theme and colors"
+        value={theme}
+        detail="Night or Paper, your colors and the glow."
+        action="Change"
+      />
+      <PageLinkRow href="/make-it-yours" title="Make it yours" detail="A few quick picks: a theme, a bookcase, and where to find the rest." action="Open" />
       <Choice
         label="Icon size"
         value={values.icon_size}

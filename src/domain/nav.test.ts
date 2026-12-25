@@ -36,6 +36,7 @@ describe("activeTab", () => {
     expect(activeTab("/people/Sam", "sam")).toBe("you");
     expect(activeTab("/settings", "sam")).toBe("you");
     expect(activeTab("/profile/customize", "sam")).toBe("you");
+    expect(activeTab("/make-it-yours", "sam")).toBe("you");
     expect(activeTab("/whats-new", "sam")).toBe("you");
     expect(activeTab("/goals", "sam")).toBe("you");
   });

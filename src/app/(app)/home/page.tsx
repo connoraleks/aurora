@@ -7,6 +7,7 @@ import { ContinueReading } from "@/components/continue-reading";
 import { NewForYou } from "@/components/new-for-you";
 import { ClearableCheers } from "@/components/clear-cheers";
 import { getMyNotifications } from "@/lib/notifications";
+import { getMyAppTheme } from "@/lib/profile-space";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
 import { ShelfItem } from "@/components/shelf-item";
@@ -30,6 +31,7 @@ import {
 import { byRecentActivity } from "@/domain/bookcase";
 import { GettingStarted } from "@/components/getting-started";
 import { InvitePrompt } from "@/components/invite-prompt";
+import { MAKE_IT_YOURS_COOKIE } from "@/domain/make-it-yours";
 import { inviteClubTarget, showsInvitePrompt } from "@/domain/signup-answers";
 import { ReadingNowStrip } from "@/components/reading-now";
 import { CHEER_EMOJI } from "@/domain/social";
@@ -104,6 +106,7 @@ export default async function HomePage() {
     invitePrompt,
     arranged,
     clubLooks,
+    appTheme,
   ] = await Promise.all([
     getMyProfile(),
     getMyClubs(),
@@ -135,6 +138,8 @@ export default async function HomePage() {
       : null,
     // Each club's emblem, for its card (none while the columns aren't deployed yet).
     loadClubLooks(supabase),
+    // The layout's own read (cached for this request): a theme ticks off Make it yours.
+    getMyAppTheme(),
   ]);
   // The achievement closest to its next level, for the This week card.
   const almost = nearest(achievements.map(describe), 0.5);
@@ -406,6 +411,7 @@ export default async function HomePage() {
         hasBook={shelf.length > 0}
         hasClub={clubs.length > 0}
         hasFriend={hasFriend}
+        isYours={appTheme !== null || cookieStore.get(MAKE_IT_YOURS_COOKIE)?.value === "1"}
         closed={gettingStartedClosed}
       />
     );
