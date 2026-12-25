@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
-const PANEL = "header-picture-panel";
+export const PANEL = "header-picture-panel";
 
 /**
  * A button among a profile's other buttons that makes a picture (the library card, a reading
@@ -38,8 +38,8 @@ export function HeaderPictureButton({ label, className, children }: { label: Rea
 }
 
 /**
- * Where the picture opens. Empty until then. `underActions`: on a phone your own page's row of
- * buttons hangs over the card's padding, so the panel starts that much further down.
+ * Where the picture opens, and the form that reports someone (`PersonMenu`). Empty until then.
+ * `underActions`: on a phone the row of buttons (`ProfileActionRow`) hangs over the card's padding, so the panel starts that much further down.
  */
 export function HeaderPictureSlot({ underActions = false }: { underActions?: boolean }) {
   return <div id={PANEL} className={cn("empty:hidden", underActions ? "mt-[calc(var(--spacing-card)*2)] sm:mt-4" : "mt-4")} />;
