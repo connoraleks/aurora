@@ -93,10 +93,19 @@ turn() {
 
 # Runs a scheme's tests; the results go to <name>.xcresult and their totals to <name>.json.
 run() {
-  local scheme="$1" name="$2" status=0; shift 2
-  rm -rf "$OUT/$name.xcresult"
-  ready
-  quietly "$name" app "$scheme" test-without-building -resultBundlePath "$OUT/$name.xcresult" -parallel-testing-enabled NO "$@" || status=$?
+  local scheme="$1" name="$2" status=0 try; shift 2
+  for try in 1 2; do
+    status=0
+    rm -rf "$OUT/$name.xcresult"
+    ready
+    quietly "$name" app "$scheme" test-without-building -resultBundlePath "$OUT/$name.xcresult" -parallel-testing-enabled NO "$@" || status=$?
+    # On a slow Mac the click-through runner, an app of its own, can crash before it begins a test.
+    # That says nothing about our app, so it's started once more. Any other failure stays one.
+    [ $status != 0 ] && [ $try = 1 ] && ! grep -q "^Test Case .* started" "$OUT/$name.log" &&
+      grep -q "AuroraUITests-Runner .*while preparing to run tests" "$OUT/$name.log" || break
+    cp "$OUT/$name.log" "$OUT/$name-first.log"
+    echo "The runner crashed before any test began. Starting it once more."
+  done
   [ -d "$OUT/$name.xcresult" ] && xcrun xcresulttool get test-results summary --path "$OUT/$name.xcresult" >"$OUT/$name.json" || true
   return $status
 }
