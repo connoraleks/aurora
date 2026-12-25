@@ -26,6 +26,8 @@ describe("activeTab", () => {
     expect(activeTab("/clubs/abc/books/def", "sam")).toBe("social");
     expect(activeTab("/friends", "sam")).toBe("social");
     expect(activeTab("/friends/league", "sam")).toBe("social");
+    expect(activeTab("/messages", "sam")).toBe("social");
+    expect(activeTab("/messages/abc", "sam")).toBe("social");
     expect(activeTab("/people/priya", "sam")).toBe("social");
   });
 
@@ -50,15 +52,16 @@ describe("activeTab", () => {
 });
 
 describe("social badges", () => {
-  it("lists Friends before Clubs", () => {
-    expect(SOCIAL_SECTIONS).toEqual(["friends", "clubs"]);
+  it("lists Friends, Clubs, then Messages", () => {
+    expect(SOCIAL_SECTIONS).toEqual(["friends", "clubs", "messages"]);
   });
 
-  it("counts each half and shows the dot when either has something new", () => {
-    expect(socialUnread({ friends: 2, clubs: { a: 1, b: 3 } })).toEqual({ clubs: 4, friends: 2 });
-    expect(socialHasUnread({ friends: 0, clubs: { a: 0 } })).toBe(false);
-    expect(socialHasUnread({ friends: 1, clubs: {} })).toBe(true);
-    expect(socialHasUnread({ friends: 0, clubs: { a: 2 } })).toBe(true);
+  it("counts each part and shows the dot when any has something new", () => {
+    expect(socialUnread({ friends: 2, clubs: { a: 1, b: 3 }, messages: 5 })).toEqual({ clubs: 4, friends: 2, messages: 5 });
+    expect(socialHasUnread({ friends: 0, clubs: { a: 0 }, messages: 0 })).toBe(false);
+    expect(socialHasUnread({ friends: 1, clubs: {}, messages: 0 })).toBe(true);
+    expect(socialHasUnread({ friends: 0, clubs: { a: 2 }, messages: 0 })).toBe(true);
+    expect(socialHasUnread({ friends: 0, clubs: {}, messages: 1 })).toBe(true);
   });
 });
 
@@ -85,10 +88,11 @@ describe("tabTap", () => {
     expect(tabTap("library", "/shelf", false, "sam")).toBe("link");
   });
 
-  it("stays on the half of Social that's open", () => {
+  it("stays on the part of Social that's open", () => {
     for (const scrolled of [true, false]) {
       expect(tabTap("social", "/clubs", scrolled, "sam")).toBe("top");
       expect(tabTap("social", "/friends", scrolled, "sam")).toBe("top");
+      expect(tabTap("social", "/messages", scrolled, "sam")).toBe("top");
     }
   });
 });

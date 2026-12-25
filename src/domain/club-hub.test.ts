@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   booksStatus,
+  chatStatus,
   clubStanding,
   meetingsStatus,
   peopleStatus,
@@ -112,5 +113,10 @@ describe("row statuses", () => {
       ),
     ).toBe("4 members");
     expect(peopleStatus(1, [], "me", nameOf)).toBe("1 member");
+  });
+
+  it("Chat says the latest message, or invites the first one", () => {
+    expect(chatStatus("Maya: See you Saturday")).toBe("Maya: See you Saturday");
+    expect(chatStatus(null)).toBe("Say hello to the club");
   });
 });

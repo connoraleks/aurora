@@ -1434,7 +1434,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
 
 export interface ReportRow {
   id: string;
-  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note";
+  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message";
   subject_id: string;
   reason: string;
   details: string | null;
@@ -1444,7 +1444,19 @@ export interface ReportRow {
 }
 
 /** Reports about a club's content, for its admins (RLS returns nothing to others). */
-export async function getClubReports(clubId: string): Promise<{ reports: ReportRow[]; comments: Map<string, CommentRow & { club_book_id: string }> }> {
+/** A reported message's words, as they were when it was reported. */
+export interface ReportedMessage {
+  report_id: string;
+  message_id: string;
+  author_name: string;
+  body: string;
+  hidden: boolean;
+  gone: boolean;
+}
+
+export async function getClubReports(
+  clubId: string,
+): Promise<{ reports: ReportRow[]; comments: Map<string, CommentRow & { club_book_id: string }>; messages: Map<string, ReportedMessage> }> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("reports")
@@ -1466,12 +1478,17 @@ export async function getClubReports(clubId: string): Promise<{ reports: ReportR
       .in("id", commentIds);
     for (const c of (rows ?? []) as unknown as (CommentRow & { club_book_id: string })[]) comments.set(c.id, c);
   }
-  return { reports, comments };
+  const messages = new Map<string, ReportedMessage>();
+  if (reports.some((r) => r.subject_type === "message" && r.status === "open")) {
+    const { data: rows } = await supabase.rpc("club_message_reports", { p_club: clubId });
+    for (const m of (rows ?? []) as ReportedMessage[]) messages.set(m.report_id, m);
+  }
+  return { reports, comments, messages };
 }
 
 export interface OperatorReport {
   id: string;
-  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note";
+  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message";
   subject_id: string;
   reason: string;
   details: string | null;

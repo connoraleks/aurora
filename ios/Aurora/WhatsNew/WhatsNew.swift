@@ -70,6 +70,7 @@ struct WhatsNewItem: Decodable, Hashable {
         case "search": .search("")
         case "clubs": .clubs
         case "friends": .friends
+        case "messages": .messages
         case "league": .league
         case "stats": .stats
         case "goals": .goals

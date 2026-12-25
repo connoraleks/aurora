@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { saveNotifyPrefsAction } from "@/app/(app)/notifications/actions";
-import { CATEGORY_LABELS, NOTIFY_CATEGORIES, type NotifyChannel, type NotifyPrefs } from "@/domain/notifications";
+import { CATEGORY_LABELS, EMAILED_CATEGORIES, NOTIFY_CATEGORIES, type NotifyChannel, type NotifyPrefs } from "@/domain/notifications";
 import { cn } from "@/lib/cn";
 
 /** "Notify me about": one row per kind, a switch for iPhone push and one for email. */
@@ -43,17 +43,24 @@ export function NotificationSettings({ initial, email }: { initial: NotifyPrefs;
               </td>
               {(["push", "email"] as const).map((channel) => (
                 <td key={channel} className="py-3 text-center align-top">
-                  {/* The label is the 44px tap area around the 20px box. */}
-                  <label className="-mt-2 -mb-3 inline-grid size-11 cursor-pointer place-items-center">
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      aria-label={`${CATEGORY_LABELS[category].label}: ${channel === "push" ? "iPhone" : "email"}`}
-                      checked={prefs[category][channel]}
-                      onChange={(e) => toggle(category, channel, e.target.checked)}
-                      className="size-5 accent-accent"
-                    />
-                  </label>
+                  {channel === "email" && !EMAILED_CATEGORIES.includes(category) ? (
+                    <span className="text-ink-faint">
+                      <span aria-hidden>–</span>
+                      <span className="sr-only">Never emailed</span>
+                    </span>
+                  ) : (
+                    // The label is the 44px tap area around the 20px box.
+                    <label className="-mt-2 -mb-3 inline-grid size-11 cursor-pointer place-items-center">
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        aria-label={`${CATEGORY_LABELS[category].label}: ${channel === "push" ? "iPhone" : "email"}`}
+                        checked={prefs[category][channel]}
+                        onChange={(e) => toggle(category, channel, e.target.checked)}
+                        className="size-5 accent-accent"
+                      />
+                    </label>
+                  )}
                 </td>
               ))}
             </tr>

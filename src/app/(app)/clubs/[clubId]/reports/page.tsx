@@ -18,14 +18,14 @@ export default async function ReportsPage({ params }: PageProps<"/clubs/[clubId]
   const { clubId } = await params;
   const club = await getClub(clubId);
   if (!club || club.myRole === "member") notFound();
-  const { reports, comments } = await getClubReports(clubId);
+  const { reports, comments, messages } = await getClubReports(clubId);
 
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
         back={{ href: `/clubs/${club.id}`, label: club.name }}
         title="Reports"
-        description="Reports members made about comments and meetings in this club. Reports about people or whole clubs go to the Book Worms team."
+        description="Reports members made about messages, comments and meetings in this club. Reports about people or whole clubs go to the Book Worms team."
       />
       {reports.length === 0 ? (
         <EmptyState title="All clear">Nothing has been reported.</EmptyState>
@@ -33,6 +33,7 @@ export default async function ReportsPage({ params }: PageProps<"/clubs/[clubId]
         <ul className="flex flex-col gap-4">
           {reports.map((r) => {
             const comment = r.subject_type === "comment" ? comments.get(r.subject_id) : undefined;
+            const message = messages.get(r.id);
             return (
               <li key={r.id}>
                 <Card className={r.status === "open" ? undefined : "opacity-70"}>
@@ -56,6 +57,12 @@ export default async function ReportsPage({ params }: PageProps<"/clubs/[clubId]
                           Open discussion
                         </Link>
                       </blockquote>
+                    ) : message ? (
+                      // As it was when it was reported, even if its writer took it back since.
+                      <blockquote className="rounded-md border-l-2 border-line-strong bg-surface-sunken px-3 py-2 text-sm">
+                        <span className="font-medium">{message.author_name}:</span> {message.body}
+                        {message.gone ? <Badge className="ml-2">deleted since</Badge> : message.hidden && <Badge className="ml-2">hidden</Badge>}
+                      </blockquote>
                     ) : r.subject_type === "comment" ? (
                       <p className="text-xs text-ink-faint">You can&apos;t see this comment yet: it&apos;s past where you are in the book.</p>
                     ) : r.subject_type === "meeting" ? (
@@ -73,6 +80,17 @@ export default async function ReportsPage({ params }: PageProps<"/clubs/[clubId]
                             <input type="hidden" name="hideCommentId" value={comment.id} />
                             <Button type="submit" size="sm" variant="ghost" className="text-danger">
                               Hide comment
+                            </Button>
+                          </form>
+                        )}
+                        {message && !message.hidden && !message.gone && (
+                          <form action={resolveReportAction}>
+                            <input type="hidden" name="clubId" value={club.id} />
+                            <input type="hidden" name="reportId" value={r.id} />
+                            <input type="hidden" name="status" value="actioned" />
+                            <input type="hidden" name="hideMessageId" value={message.message_id} />
+                            <Button type="submit" size="sm" variant="ghost" className="text-danger">
+                              Hide message
                             </Button>
                           </form>
                         )}

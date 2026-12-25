@@ -34,6 +34,7 @@ Sign-in emails go to the local Inbucket UI (http://127.0.0.1:54324) when running
 ```bash
 npm test          # domain logic (src/**/*.test.ts)
 npm run test:db   # schema + RLS policies against a real Postgres (supabase/tests)
+npm run test:e2e  # the website in a real browser, doing what readers do (needs Docker)
 ```
 
 `test:db` needs `TEST_DATABASE_URL` pointing at any Postgres 15+ where the user can create databases.

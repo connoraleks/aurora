@@ -32,6 +32,9 @@ export function FriendMenu({
           <Link role="menuitem" href={profile} onClick={close} className={menuItemClass}>
             View profile
           </Link>
+          <Link role="menuitem" href={`/messages/with/${person.username}`} prefetch={false} onClick={close} className={menuItemClass}>
+            Message
+          </Link>
           {book && (
             <Link role="menuitem" href={`/books/${book.id}`} onClick={close} className={menuItemClass}>
               View book

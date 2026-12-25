@@ -133,6 +133,7 @@ export const SEARCH_PLACES: readonly SearchPlace[] = [
   { id: "settings", title: "Settings", href: "/settings", words: "account profile photo password" },
   { id: "theme", title: "Theme and colors", href: "/profile/customize/theme", words: "theme dark light mode night paper background backdrop glow accent color font" },
   { id: "discover", title: "Discover", href: "/shelf/discover", words: "suggestions recommendations" },
+  { id: "messages", title: "Messages", href: "/messages", words: "chat message friend dm text inbox" },
   { id: "notifications", title: "Notifications", href: "/notifications", words: "alerts" },
   { id: "whats-new", title: "What's new", href: "/whats-new", words: "updates changes" },
   { id: "new-club", title: "Start a club", href: "/clubs/new", words: "new create club" },

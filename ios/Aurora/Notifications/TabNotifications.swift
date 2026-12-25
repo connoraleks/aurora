@@ -26,7 +26,7 @@ private struct TabNotificationsView: View {
     }
 
     /// Where a tapped notification goes, as from Home's list. Anything with a page of its own
-    /// opens on this stack, over the list, so Back returns to it. Only Social's two halves are
+    /// opens on this stack, over the list, so Back returns to it. Only Social's own lists are
     /// a tab away; coming back to this tab still shows the list.
     private func open(_ n: AppNotification) {
         model.markRead(n)
@@ -39,6 +39,8 @@ private struct TabNotificationsView: View {
         case .friends: goToTab(.friends)
         case .cheers: goToTab(.cheers)
         case .clubs: goToTab(.clubs)
+        case .chat(let id): path.append(ChatRoute.conversation(id))
+        case .messages: goToTab(.messages)
         case .list: break
         case .web(let webPath): openURL(AppConfig.webURL.appending(path: webPath))
         case .audibleSetup:

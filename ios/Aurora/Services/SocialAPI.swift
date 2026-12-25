@@ -852,6 +852,33 @@ struct ClubReport: Decodable, Identifiable {
     }
 }
 
+/// A reported message as it was then, for the club's admins (club_message_reports).
+struct ReportedMessage: Decodable {
+    let reportId: UUID
+    let messageId: UUID
+    let authorName: String
+    let body: String
+    let hidden: Bool
+    /// Its writer deleted it since.
+    let gone: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case body, hidden, gone
+        case reportId = "report_id"
+        case messageId = "message_id"
+        case authorName = "author_name"
+    }
+}
+
+/// What a club's admins look through: the reports, and what was reported.
+struct ClubReports {
+    var reports: [ClubReport] = []
+    /// By the comment's id.
+    var comments: [UUID: DiscussionComment] = [:]
+    /// By the report's id, while the report is open.
+    var messages: [UUID: ReportedMessage] = [:]
+}
+
 /// A search result from Open Library / Google Books (src/domain/book-search.ts).
 struct BookCandidate: Codable, Hashable, Identifiable {
     let title: String
@@ -906,7 +933,7 @@ enum ShelveOutcome: Equatable {
 
 /// What a report is about.
 enum ReportSubject: String {
-    case user, comment, club, meeting, quote, guestbook
+    case user, comment, club, meeting, quote, guestbook, message
     /// A recommendation or a note at a spot between friends.
     case friendNote = "friend_note"
 }
@@ -1039,11 +1066,22 @@ enum DiscussionCopy {
     }
 
     // Client-side profanity filter (App Store 1.2), same list as src/domain/moderation.ts.
-    private static let blocklist = ["fuck", "fucking", "shit", "bitch", "cunt", "asshole", "bastard", "dick", "motherfucker", "slut", "whore"]
+    static let blocklist = [
+        "fuck", "fucks", "fucked", "fucker", "fuckers", "fucking", "fuckin", "motherfucker", "motherfuckers",
+        "motherfucking", "shit", "shits", "shitty", "bullshit", "bitch", "bitches", "cunt", "cunts",
+        "asshole", "assholes", "arsehole", "arseholes", "bastard", "bastards", "dick", "dicks", "dickhead",
+        "dickheads", "cocksucker", "cocksuckers", "twat", "twats", "wanker", "wankers",
+        "pussy", "slut", "sluts", "slutty", "whore", "whores", "blowjob", "blowjobs", "handjob", "handjobs",
+        "dumbass", "dumbasses", "nigger", "niggers", "nigga", "niggas", "faggot", "faggots", "fag", "fags",
+        "dyke", "dykes", "tranny", "trannies", "retard", "retards", "retarded", "kike", "kikes", "spic",
+        "spics", "gook", "gooks", "wetback", "wetbacks", "paki", "pakis", "raghead", "ragheads", "towelhead",
+        "towelheads", "kys",
+    ]
     private static let pattern = try? NSRegularExpression(pattern: "\\b(\(blocklist.joined(separator: "|")))\\b", options: .caseInsensitive)
     /// Words that are also names. Capitalized they are left alone, because in a book app that
-    /// is nearly always a title or an author ("Moby-Dick", "Philip K. Dick", "Gentleman Bastard").
-    private static let alsoNames: Set<String> = ["dick", "bastard"]
+    /// is nearly always a title or an author ("Moby-Dick", "Philip K. Dick", "Gentleman Bastard",
+    /// "Van Dyke").
+    static let alsoNames: Set<String> = ["dick", "bastard", "dyke"]
 
     static func display(_ text: String, filter: Bool) -> String {
         guard filter, let pattern else { return text }
@@ -2248,7 +2286,7 @@ extension AuroraAPI {
     // MARK: Club moderation
 
     /// Reports about a club's content, for its admins (RLS returns nothing to others).
-    func clubReports(clubId: UUID) async throws -> (reports: [ClubReport], comments: [UUID: DiscussionComment]) {
+    func clubReports(clubId: UUID) async throws -> ClubReports {
         let reports: [ClubReport] = try await client
             .from("reports")
             .select(Reads.reportColumns)
@@ -2269,7 +2307,16 @@ extension AuroraAPI {
                 .value) ?? []
             for c in rows { comments[c.id] = c }
         }
-        return (reports, comments)
+        var messages: [UUID: ReportedMessage] = [:]
+        if reports.contains(where: { $0.subjectType == "message" && $0.status == "open" }) {
+            struct Params: Encodable { let p_club: UUID }
+            let rows: [ReportedMessage] = (try? await client
+                .rpc("club_message_reports", params: Params(p_club: clubId))
+                .execute()
+                .value) ?? []
+            for m in rows { messages[m.reportId] = m }
+        }
+        return ClubReports(reports: reports, comments: comments, messages: messages)
     }
 
     func openReportCount(clubId: UUID) async -> Int {
@@ -2278,9 +2325,10 @@ extension AuroraAPI {
         return count ?? 0
     }
 
-    /// Club admins close a report, optionally hiding the comment it's about.
-    func resolveReport(_ id: UUID, clubId: UUID, status: String, hideComment: UUID?) async throws {
+    /// Club admins close a report, optionally hiding the comment or message it's about.
+    func resolveReport(_ id: UUID, clubId: UUID, status: String, hideComment: UUID? = nil, hideMessage: UUID? = nil) async throws {
         if let hideComment { try await moderateComment(hideComment, op: "hide") }
+        if let hideMessage { try await self.hideMessage(hideMessage, hidden: true) }
         struct Status: Encodable { let status: String }
         try await client.from("reports").update(Status(status: status), returning: .minimal)
             .eq("id", value: id.uuidString).eq("club_id", value: clubId.uuidString).execute()

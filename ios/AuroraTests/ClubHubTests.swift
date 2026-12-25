@@ -26,6 +26,8 @@ final class ClubHubTests: XCTestCase {
     }
 
     func testRowStatuses() {
+        XCTAssertEqual(ClubHub.chat(last: "Maya: See you Saturday"), "Maya: See you Saturday")
+        XCTAssertEqual(ClubHub.chat(last: nil), "Say hello to the club")
         XCTAssertEqual(ClubHub.reports(open: 1), "1 report to look at")
         XCTAssertEqual(ClubHub.reports(open: 2), "2 reports to look at")
         XCTAssertEqual(ClubHub.vote(title: nil, status: nil).line, "No round open")

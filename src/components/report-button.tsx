@@ -16,12 +16,12 @@ const REASONS = [
   { value: "other", label: "Something else" },
 ];
 
-type Subject = "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note";
+type Subject = "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note" | "message";
 
 /**
  * The report form by itself, for a "Report" row in a three-dot menu: the menu row opens it
- * where there is room, and `onCancel` puts it away. Comment and meeting reports go to the
- * club's admins.
+ * where there is room, and `onCancel` puts it away. Comment and meeting reports, and those
+ * about a message in a club's chat, go to the club's admins.
  */
 export function ReportForm({ subjectType, subjectId, onCancel }: { subjectType: Subject; subjectId: string; onCancel: () => void }) {
   const [state, action, pending] = useActionState<ReportState, FormData>(reportAction, {});
@@ -53,7 +53,7 @@ export function ReportForm({ subjectType, subjectId, onCancel }: { subjectType: 
   );
 }
 
-/** Report a comment, person, meeting, club, quote or guestbook note, as a button that opens the form in place. */
+/** Report a comment, message, person, meeting, club, quote or guestbook note, as a button that opens the form in place. */
 export function ReportButton({
   subjectType,
   subjectId,

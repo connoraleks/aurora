@@ -56,6 +56,28 @@ extension AuroraAPI {
         if rows.isEmpty { throw SocialError.message("Only the owner and admins can switch superlatives on or off.") }
     }
 
+    /// Whether the club has its chat, for the switch in its settings. Nil when that can't be asked.
+    func clubChatOn(_ clubId: UUID) async -> Bool? {
+        struct Row: Decodable { let chat_on: Bool }
+        let rows: [Row]? = try? await client.from("clubs").select("chat_on").eq("id", value: clubId.uuidString).limit(1).execute().value
+        return rows?.first?.chat_on
+    }
+
+    /// Switches the club's chat on or off. Throws the words to show when you may not change
+    /// the club.
+    func saveClubChat(_ clubId: UUID, on: Bool) async throws {
+        struct Update: Encodable { let chat_on: Bool }
+        struct Row: Decodable { let id: UUID }
+        let rows: [Row] = try await client
+            .from("clubs")
+            .update(Update(chat_on: on))
+            .eq("id", value: clubId.uuidString)
+            .select("id")
+            .execute()
+            .value
+        if rows.isEmpty { throw SocialError.message("Only the owner and admins can switch the chat on or off.") }
+    }
+
     /// The looks of every club you're in, keyed by club (clubs without one are left out).
     func clubLooks() async -> [UUID: ClubLook] {
         struct Row: Decodable {

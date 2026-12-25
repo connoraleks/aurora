@@ -126,6 +126,8 @@ enum ShowcaseDriver {
             return [.wait(2), .tap("Books…"), .wait(2)]
         case "club-books-more":
             return [.wait(2), .tap("Books…"), .wait(2), .scroll(620, 0.6)]
+        case "club-chat":
+            return [.wait(2), .tap("Chat…"), .wait(2.5)]
         case "club-people":
             return [.wait(2), .tap("People…"), .wait(2)]
         // Ways from a club to a book's page: the club page's title, an up next book, a book in

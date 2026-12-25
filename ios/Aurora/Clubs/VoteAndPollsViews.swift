@@ -575,24 +575,23 @@ struct NewPollSheet: View {
 
 // MARK: - Reports (club admins)
 
-/// Reports about this club's comments and meetings, for its admins.
+/// Reports about this club's messages, comments and meetings, for its admins.
 struct ClubReportsView: View {
     let api: AuroraAPI
     let clubId: UUID
-    @State private var reports: [ClubReport] = []
-    @State private var comments: [UUID: DiscussionComment] = [:]
+    @State private var found = ClubReports()
     @State private var loaded = false
     @State private var error: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Reports about comments and meetings in this club. Hiding a comment keeps it from everyone but admins.")
+                Text("Reports about messages, comments and meetings in this club. Hiding a message or comment keeps it from everyone but admins.")
                     .font(.subheadline).foregroundStyle(Theme.inkMuted)
-                if reports.isEmpty && loaded {
+                if found.reports.isEmpty && loaded {
                     EmptyNote("Nothing reported", detail: "When a member reports something here, it shows up for admins.").glassPanel()
                 }
-                ForEach(reports) { r in
+                ForEach(found.reports) { r in
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             TagBadge(text: ReportReason(rawValue: r.reason)?.label ?? r.reason, accent: r.status == "open")
@@ -606,20 +605,18 @@ struct ClubReportsView: View {
                             Text("“\(details)”").font(.footnote).italic().foregroundStyle(Theme.inkMuted)
                         }
                         if r.subjectType == "comment" {
-                            if let c = comments[r.subjectId] {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(c.authorName + (c.hiddenAt != nil ? " · hidden" : "")).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink)
-                                    Text(c.body).font(.footnote).foregroundStyle(Theme.ink)
-                                }
-                                .padding(10)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surfaceSunken))
+                            if let c = found.comments[r.subjectId] {
+                                words(c.body, by: c.authorName, note: c.hiddenAt != nil ? "hidden" : nil)
                             } else {
                                 Text("The comment is past where you've read, or was deleted.").font(.caption).foregroundStyle(Theme.inkFaint)
                             }
                         }
+                        // As it was when it was reported, even if its writer took it back since.
+                        if let m = found.messages[r.id] {
+                            words(m.body, by: m.authorName, note: m.gone ? "deleted since" : m.hidden ? "hidden" : nil)
+                        }
                         // What was reported, where it was said (as on the website).
-                        if r.subjectType == "comment", let clubBookId = comments[r.subjectId]?.clubBookId {
+                        if r.subjectType == "comment", let clubBookId = found.comments[r.subjectId]?.clubBookId {
                             NavigationLink(value: ClubRoute.discussion(clubId: clubId, clubBookId: clubBookId)) { Text("Open discussion") }
                                 .buttonStyle(.smallPill)
                         } else if r.subjectType == "meeting" {
@@ -628,14 +625,17 @@ struct ClubReportsView: View {
                         }
                         if r.status == "open" {
                             HStack(spacing: 8) {
-                                if r.subjectType == "comment", let c = comments[r.subjectId], c.hiddenAt == nil {
+                                if r.subjectType == "comment", let c = found.comments[r.subjectId], c.hiddenAt == nil {
                                     Button("Hide comment") { act { try await api.resolveReport(r.id, clubId: clubId, status: "actioned", hideComment: c.id) } }
                                         .buttonStyle(.smallPill(selected: true))
+                                } else if let m = found.messages[r.id], !m.hidden, !m.gone {
+                                    Button("Hide message") { act { try await api.resolveReport(r.id, clubId: clubId, status: "actioned", hideMessage: m.messageId) } }
+                                        .buttonStyle(.smallPill(selected: true))
                                 } else {
-                                    Button("Mark handled") { act { try await api.resolveReport(r.id, clubId: clubId, status: "actioned", hideComment: nil) } }
+                                    Button("Mark handled") { act { try await api.resolveReport(r.id, clubId: clubId, status: "actioned") } }
                                         .buttonStyle(.smallPill(selected: true))
                                 }
-                                Button("Dismiss") { act { try await api.resolveReport(r.id, clubId: clubId, status: "dismissed", hideComment: nil) } }
+                                Button("Dismiss") { act { try await api.resolveReport(r.id, clubId: clubId, status: "dismissed") } }
                                     .buttonStyle(.smallPill)
                             }
                         }
@@ -657,11 +657,20 @@ struct ClubReportsView: View {
         .errorAlert($error)
     }
 
+    /// What was reported, in its writer's words.
+    private func words(_ body: String, by author: String, note: String?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(author + (note.map { " · \($0)" } ?? "")).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink)
+            Text(body).font(.footnote).foregroundStyle(Theme.ink)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surfaceSunken))
+    }
+
     private func load() async {
         do {
-            let result = try await api.clubReports(clubId: clubId)
-            reports = result.reports
-            comments = result.comments
+            found = try await api.clubReports(clubId: clubId)
         } catch {
             if !loaded { self.error = "Couldn't load reports." }
         }

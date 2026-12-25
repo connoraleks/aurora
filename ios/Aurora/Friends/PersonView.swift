@@ -679,8 +679,10 @@ struct PersonView: View {
                     .buttonStyle(.pill)
             }
             if f.status == "accepted" {
-                Button("Challenge to a duel") { challenging = true }
+                NavigationLink(value: ChatRoute.friend(page.person.username)) { Text("Message") }
                     .buttonStyle(.pill)
+                Button("Challenge to a duel") { challenging = true }
+                    .buttonStyle(.pillSecondary)
                 if page.canSeeShelf {
                     Button(ReadingMatch.label) { showsMatch = true }
                         .buttonStyle(.pillSecondary)
