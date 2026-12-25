@@ -410,6 +410,11 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, Data("null".utf8), [:])
             }
+            // Comments and emoji on the book's own words, kept as they're left.
+            if let value = lock.withLock({ ShowcasePassages.rpc(name, params: params, store: &store) }) {
+                log("RPC \(name) ok")
+                return (200, value is NSNull ? Data("null".utf8) : json(value), [:])
+            }
             if let value = ShowcaseChats.rpc(name, params: params) ?? ShowcaseFixtures.rpc(name, params: params) {
                 log("RPC \(name) ok")
                 return (200, json(value), [:])
@@ -424,6 +429,7 @@ enum ShowcaseRouter {
                 return write(table: table, method: method, items: items, body: body, wantsObject: wantsObject)
             }
             var rows = query(table: table, items: items)
+            if table == "comments" { rows = lock.withLock { ShowcasePassages.readable(rows, store: store) } }
             if Showcase.homeState.contains("noclubs"), table == "club_memberships" { rows = [] }
             if Showcase.homeState.contains("onebook"), table == "user_books" {
                 var keptReading = false

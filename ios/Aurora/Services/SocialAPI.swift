@@ -788,6 +788,9 @@ struct Discussion {
     let myShelf: MyShelfPosition?
     /// What counts as new this sitting.
     var news: DiscussionNews = .none
+
+    /// Pages in the reader's own copy, else in the book as the club reads it. Nil when nobody knows.
+    var totalPages: Int? { myShelf?.totalPages ?? clubBook.book.pageCount }
 }
 
 /// What "new" means for this sitting, from visit_discussion().

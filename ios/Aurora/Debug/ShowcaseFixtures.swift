@@ -350,16 +350,18 @@ enum ShowcaseFixtures {
             "details": NSNull(), "status": "open", "created_at": ago(minutes: 30), "reporter": person(ana),
         ]]
         func comment(_ n: Int, _ author: UUID, _ at: Double, _ label: String, _ body: String, parent: Int? = nil,
-                     minutes: Double, reactions: [(String, UUID)] = []) -> [String: Any] {
+                     passage: Int? = nil, minutes: Double, reactions: [(String, UUID)] = []) -> [String: Any] {
             let p = people.first { $0.0 == author }!
             return [
                 "id": s(id(n)), "club_book_id": s(cbLantern), "parent_id": parent.map { s(id($0)) } ?? NSNull(), "author_id": s(author),
+                "passage_id": passage.map { s(id($0)) } ?? NSNull(),
                 "body": body, "anchor_percent": at, "anchor_label": label, "created_at": ago(minutes: minutes),
                 "edited_at": NSNull(), "deleted_at": NSNull(), "hidden_at": NSNull(),
                 "author": ["display_name": p.2, "username": p.1, "avatar_url": NSNull()],
                 "reactions": reactions.map { ["kind": $0.0, "user_id": s($0.1)] },
             ]
         }
+        t["passages"] = ShowcasePassages.seed { ago(minutes: $0) }
         t["comments"] = [
             comment(601, priya, 9, "Chapter 3", "The map on the endpaper is doing a lot of work. Anyone else flipping back to it every few pages?",
                     minutes: 60 * 24 * 6, reactions: [("heart", leo), ("heart", ana)]),
@@ -369,6 +371,11 @@ enum ShowcaseFixtures {
             comment(604, leo, 38, "Chapter 11", "I didn't trust the harbor master from the start, and now I really don't.",
                     minutes: 60 * 26, reactions: [("laugh", priya)]),
             comment(605, priya, 38, "Chapter 11", "Same. Why does he keep the lamp oil locked up?", parent: 604, minutes: 60 * 3),
+            comment(606, ana, 25.8, "2. The Map on the Wall", "The oilskin sliding off by itself got me. That map wants to be read.", passage: 621, minutes: 60 * 60),
+            comment(607, priya, 39.2, "3. Weather", "He's lying to her, and he knows she knows.", passage: 622, minutes: 60 * 30),
+            comment(608, leo, 41, "3. Weather", "The narrator drops to a whisper here. Chills.", passage: 623, minutes: 60 * 20),
+            comment(609, priya, 46.04, "3. Weather", "I read this line three times. The storm was the safe part.", passage: 624, minutes: 60 * 2),
+            comment(610, leo, 46.04, "3. Weather", "And he's asleep with the logbook open. On purpose?", parent: 609, passage: 624, minutes: 52),
         ]
         t["comment_reactions"] = []
         t["reading_goals"] = [["user_id": s(me), "year": Calendar.current.component(.year, from: Date()), "books": 30]]
@@ -1217,7 +1224,7 @@ enum ShowcaseFixtures {
                 "id": s(UUID()), "author_id": s(me), "created_at": ago(minutes: 0), "edited_at": NSNull(), "deleted_at": NSNull(), "hidden_at": NSNull(),
                 "author": ["display_name": "Sam Lee", "username": "samlee", "avatar_url": NSNull()], "reactions": [Any](),
             ]) { _, new in new }
-            for key in ["parent_id", "anchor_label"] where row[key] == nil { row[key] = NSNull() }
+            for key in ["parent_id", "passage_id", "anchor_label"] where row[key] == nil { row[key] = NSNull() }
             store["comments", default: []].append(row)
             return []
         }

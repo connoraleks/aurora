@@ -106,10 +106,10 @@ final class ClickThroughTests: XCTestCase {
 
     func testCommentInAClubDiscussion() {
         open("discussion")
-        let add = app.buttons["Add a comment"].firstMatch
+        let add = app.buttons["What did you think?"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 40))
         add.tap()
-        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "What did you think so far?")).firstMatch
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "What did you think?")).firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 20))
         box.tap()
         box.typeText("The lamp is the best character.")

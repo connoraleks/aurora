@@ -11,7 +11,7 @@ enum SampleScreens {
         ("book", "Log progress"), ("book-finished", "Write a review"), ("book-new", "The Tidewater Almanac"),
         ("search", "The Mapmaker's Daughter"), ("log", "Log progress"), ("reader", "Themes and settings"),
         ("stats", "Stats"), ("history", "Reading history"), ("goals", "Goals"),
-        ("club", "Next book vote"), ("discussion", "Add a comment"), ("club-books", "Where everyone is"), ("club-people", "Ana Reyes"),
+        ("club", "Next book vote"), ("discussion", "What did you think?"), ("club-books", "Where everyone is"), ("club-people", "Ana Reyes"),
         ("club-polls", "Snack theme for Thursday?"), ("club-wishlists", "Wishlist overlap"),
         ("profile", "Sam Lee"), ("friend", "Challenge to a duel"), ("league", "League and duels"),
         ("club-goal", "Who's adding to it"),

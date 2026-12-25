@@ -36,48 +36,14 @@ struct ChatComposer: View {
     }
 
     private var field: some View {
-        TextField("Message \(name)", text: $text, axis: .vertical)
-            .lineLimit(1 ... 6)
-            .focused($focused)
-            .font(.callout)
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 11)
-            .frame(minHeight: 44)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.surface))
-            // Messages pass behind the box and its buttons.
-            .background(Theme.frost, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.fieldEdge))
-            .onCard()
+        WritingField("Message \(name)", text: $text, focused: $focused, onReturn: sendIt)
             .onChange(of: text) { _, now in
                 if now.count > Chat.messageLimit { text = String(now.prefix(Chat.messageLimit)) }
-            }
-            // Return sends from a keyboard you can touch-type on, as on the website; the one on
-            // screen starts a new line.
-            .onKeyPress(keys: [.return], phases: .down) { press in
-                guard !press.modifiers.contains(.shift) else { return .ignored }
-                sendIt()
-                return .handled
             }
     }
 
     private var sendButton: some View {
-        Button {
-            KeyboardDismissal.keepOpen()
-            sendIt()
-        } label: {
-            Image(systemName: "arrow.up")
-                .font(.body.weight(.bold))
-                .staysInCircle()
-                .foregroundStyle(.pagePrimaryInk)
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(.pagePrimary))
-        }
-        .buttonStyle(.plain)
-        .disabled(words.isEmpty)
-        .opacity(words.isEmpty ? 0.4 : 1)
-        .background(Theme.frost, in: Circle())
-        .accessibilityLabel("Send")
+        SendArrow(enabled: !words.isEmpty, action: sendIt)
     }
 
     private var bookButton: some View {
@@ -138,6 +104,69 @@ struct ChatComposer: View {
         send(words, book?.id)
         text = ""
         reply = nil
+    }
+}
+
+/// The round box to write a message or a reply in, over a page that scrolls behind it.
+struct WritingField: View {
+    let hint: String
+    @Binding var text: String
+    let focused: FocusState<Bool>.Binding
+    let onReturn: () -> Void
+
+    init(_ hint: String, text: Binding<String>, focused: FocusState<Bool>.Binding, onReturn: @escaping () -> Void) {
+        self.hint = hint
+        _text = text
+        self.focused = focused
+        self.onReturn = onReturn
+    }
+
+    var body: some View {
+        TextField(hint, text: $text, axis: .vertical)
+            .lineLimit(1 ... 6)
+            .focused(focused)
+            .font(.callout)
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
+            .frame(minHeight: 44)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.surface))
+            // Messages pass behind the box and its buttons.
+            .background(Theme.frost, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.fieldEdge))
+            .onCard()
+            // Return sends from a keyboard you can touch-type on, as on the website; the one on
+            // screen starts a new line.
+            .onKeyPress(keys: [.return], phases: .down) { press in
+                guard !press.modifiers.contains(.shift) else { return .ignored }
+                onReturn()
+                return .handled
+            }
+    }
+}
+
+/// The round arrow that sends what's in a `WritingField`. The keyboard stays up for the next one.
+struct SendArrow: View {
+    let enabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            KeyboardDismissal.keepOpen()
+            action()
+        } label: {
+            Image(systemName: "arrow.up")
+                .font(.body.weight(.bold))
+                .staysInCircle()
+                .foregroundStyle(.pagePrimaryInk)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(.pagePrimary))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
+        .background(Theme.frost, in: Circle())
+        .accessibilityLabel("Send")
     }
 }
 

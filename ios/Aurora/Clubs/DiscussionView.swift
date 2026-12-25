@@ -27,11 +27,17 @@ struct DiscussionView: View {
     @State private var picture: ShareCard.Request?
     /// The book's chapters, when it has a list: comments are tagged by chapter instead of percent.
     @State private var chapters: [Chapters.Chapter] = []
+    /// What a new comment is about: nil is where you are.
+    @State private var about: String?
 
     struct ComposeTarget: Identifiable {
         let parent: DiscussionComment?
         let floor: Double
-        var id: String { parent?.id.uuidString ?? "root" }
+        /// The passage it is written under, which says where it opens.
+        var passage: Passage?
+        /// What the "About" on the page was set to.
+        var about: String?
+        var id: String { parent?.id.uuidString ?? passage?.id.uuidString ?? "root" }
     }
 
     var body: some View {
@@ -59,15 +65,6 @@ struct DiscussionView: View {
         .navigationTitle("Discussion")
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
-        .bottomActionBar {
-            if discussion != nil {
-                Button { composing = ComposeTarget(parent: nil, floor: 0) } label: {
-                    Label("Add a comment", systemImage: "square.and.pencil")
-                }
-                .buttonStyle(.pill)
-                .padding(.bottom, 10)
-            }
-        }
         .task { await load() }
         .task { notificationsModel?.seen(clubBook: clubBookId) }
         .refreshable { await load() }
@@ -79,9 +76,15 @@ struct DiscussionView: View {
                     bookId: discussion.clubBook.bookId,
                     viewerPercent: discussion.summary.viewerPercent,
                     chapters: chapters,
+                    totalPages: discussion.totalPages,
                     parent: target.parent,
-                    floor: target.floor
-                ) { await load() }
+                    floor: target.floor,
+                    passage: target.passage,
+                    about: target.about
+                ) {
+                    about = nil
+                    await load()
+                }
             }
         }
         .sheet(isPresented: $choosingCover) {
@@ -114,7 +117,7 @@ struct DiscussionView: View {
     }
 
     private func content(_ d: Discussion) -> some View {
-        let threads = CommentThread.build(d.comments)
+        let items = Passages.arrange(CommentThread.build(d.comments), d.passages)
         let locked = DiscussionCopy.locked(count: Int(d.summary.lockedCount), next: d.summary.nextLockedPercent)
         let unlocked = DiscussionCopy.unlocked(d.comments, news: d.news, me: me)
         return VStack(alignment: .leading, spacing: 20) {
@@ -191,52 +194,129 @@ struct DiscussionView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassPanel()
 
-            if threads.isEmpty {
+            writeCard(d)
+
+            if items.isEmpty {
                 EmptyNote(locked == nil ? "No comments yet" : "Nothing you can see yet",
                           detail: locked == nil ? "Start the conversation. Your comment is tagged with where you are, so nobody behind you sees spoilers." : "Comments further along unlock as you read.")
                     .glassPanel()
             }
-            ForEach(threads) { thread in
-                VStack(alignment: .leading, spacing: 14) {
-                    CommentRow(
-                        comment: thread.comment,
-                        note: thread.orphan ? "Reply to a comment you can't see" : nil,
-                        mine: thread.comment.authorId == me,
-                        isNew: DiscussionCopy.isNew(thread.comment, news: d.news, me: me),
-                        tally: DiscussionCopy.tally(thread.comment.reactions ?? [], me: me),
-                        isAdmin: isAdmin,
-                        filter: filterProfanity,
-                        onReact: { kind, on in react(thread.comment, kind: kind, on: on) },
-                        onReply: { composing = ComposeTarget(parent: thread.comment, floor: thread.comment.anchorPercent) },
-                        onEdit: { editing = thread.comment },
-                        onModerate: { op in act { try await api.moderateComment(thread.comment.id, op: op) } },
-                        onReport: { reporting = thread.comment }
-                    )
-                    if !thread.replies.isEmpty {
-                        VStack(alignment: .leading, spacing: 14) {
-                            ForEach(thread.replies) { reply in
-                                CommentRow(
-                                    comment: reply,
-                                    note: nil,
-                                    mine: reply.authorId == me,
-                                    isNew: DiscussionCopy.isNew(reply, news: d.news, me: me),
-                                    tally: DiscussionCopy.tally(reply.reactions ?? [], me: me),
-                                    isAdmin: isAdmin,
-                                    filter: filterProfanity,
-                                    onReact: { kind, on in react(reply, kind: kind, on: on) },
-                                    onReply: { composing = ComposeTarget(parent: reply, floor: max(thread.comment.anchorPercent, reply.anchorPercent)) },
-                                    onEdit: { editing = reply },
-                                    onModerate: { op in act { try await api.moderateComment(reply.id, op: op) } },
-                                    onReport: { reporting = reply }
-                                )
-                            }
-                        }
-                        .padding(.leading, 18)
-                        .overlay(alignment: .leading) { Rectangle().fill(Theme.line).frame(width: 2) }
+            ForEach(items) { item in
+                Group {
+                    if let passage = item.passage {
+                        passageCard(passage, threads: item.threads, d)
+                    } else if let thread = item.threads.first {
+                        threadCard(thread, d)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glassPanel()
+                .boxed()
+            }
+        }
+    }
+
+    /// The way to say something, first on the page: what it's about can be picked before writing.
+    private func writeCard(_ d: Discussion) -> some View {
+        let choices = Passages.aboutChoices(chapters, viewerPercent: d.summary.viewerPercent, totalPages: d.totalPages)
+        let picked = choices.first { $0.key == about } ?? choices[0]
+        func write(_ key: String?) { composing = ComposeTarget(parent: nil, floor: 0, about: key) }
+        return VStack(alignment: .leading, spacing: 12) {
+            Button { write(about) } label: {
+                Text("What did you think?")
+                    .foregroundStyle(Theme.inkFaint)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassField()
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Write a comment for the club")
+            HStack(spacing: 12) {
+                Text("About").font(.subheadline).foregroundStyle(Theme.inkMuted).accessibilityHidden(true)
+                Spacer(minLength: 0)
+                AboutMenu(choices: choices, picked: picked) { choice in
+                    about = choice.key
+                    // Pages or a place still have to be named, which happens where it's written.
+                    if choice.spot == nil { write(choice.key) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+        .boxed()
+    }
+
+    /// A spot the club marked: its words, what was said, the emoji, and Reply.
+    private func passageCard(_ passage: Passage, threads: [CommentThread], _ d: Discussion) -> some View {
+        let comments = threads.flatMap { [$0.comment] + $0.replies }.filter { $0.deletedAt == nil }.sorted { $0.createdAt < $1.createdAt }
+        return VStack(alignment: .leading, spacing: 14) {
+            PassageHeading(passage: passage, totalPages: d.totalPages, filterProfanity: filterProfanity)
+            ForEach(comments) { comment in
+                PassageCommentRow(
+                    comment: comment,
+                    detail: DiscussionCopy.chip(comment.anchorPercent, label: comment.anchorLabel),
+                    mine: comment.authorId == me,
+                    isNew: DiscussionCopy.isNew(comment, news: d.news, me: me),
+                    linksPeople: true,
+                    isAdmin: isAdmin,
+                    filter: filterProfanity,
+                    onReply: { composing = ComposeTarget(parent: comment, floor: comment.anchorPercent, passage: passage) },
+                    onEdit: { editing = comment },
+                    onModerate: { op in act { try await api.moderateComment(comment.id, op: op) } },
+                    onReport: { reporting = comment },
+                    tally: DiscussionCopy.tally(comment.reactions ?? [], me: me),
+                    onReact: { kind, on in react(comment, kind: kind, on: on) }
+                )
+            }
+            PassageReactions(reactions: passage.reactions) { kind, on in
+                react(passage, kind: kind, on: on)
+            } trailing: {
+                Button(comments.isEmpty ? "Comment" : "Reply") {
+                    composing = ComposeTarget(parent: comments.first, floor: passage.anchorPercent, passage: passage)
+                }
+                .buttonStyle(.smallPill)
+                .frame(minHeight: 44)
+            }
+        }
+    }
+
+    private func threadCard(_ thread: CommentThread, _ d: Discussion) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            CommentRow(
+                comment: thread.comment,
+                note: thread.orphan ? "Reply to a comment you can't see" : nil,
+                mine: thread.comment.authorId == me,
+                isNew: DiscussionCopy.isNew(thread.comment, news: d.news, me: me),
+                tally: DiscussionCopy.tally(thread.comment.reactions ?? [], me: me),
+                isAdmin: isAdmin,
+                filter: filterProfanity,
+                onReact: { kind, on in react(thread.comment, kind: kind, on: on) },
+                onReply: { composing = ComposeTarget(parent: thread.comment, floor: thread.comment.anchorPercent) },
+                onEdit: { editing = thread.comment },
+                onModerate: { op in act { try await api.moderateComment(thread.comment.id, op: op) } },
+                onReport: { reporting = thread.comment }
+            )
+            if !thread.replies.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(thread.replies) { reply in
+                        CommentRow(
+                            comment: reply,
+                            note: nil,
+                            mine: reply.authorId == me,
+                            isNew: DiscussionCopy.isNew(reply, news: d.news, me: me),
+                            tally: DiscussionCopy.tally(reply.reactions ?? [], me: me),
+                            isAdmin: isAdmin,
+                            filter: filterProfanity,
+                            onReact: { kind, on in react(reply, kind: kind, on: on) },
+                            onReply: { composing = ComposeTarget(parent: reply, floor: max(thread.comment.anchorPercent, reply.anchorPercent)) },
+                            onEdit: { editing = reply },
+                            onModerate: { op in act { try await api.moderateComment(reply.id, op: op) } },
+                            onReport: { reporting = reply }
+                        )
+                    }
+                }
+                .padding(.leading, 18)
+                .overlay(alignment: .leading) { Rectangle().fill(Theme.line).frame(width: 2) }
             }
         }
     }
@@ -283,6 +363,14 @@ struct DiscussionView: View {
         act { try await api.setReaction(commentId: comment.id, kind: kind, on: on) }
     }
 
+    private func react(_ passage: Passage, kind: String, on: Bool) {
+        if let i = discussion?.passages.firstIndex(where: { $0.id == passage.id }) {
+            Haptics.tap()
+            Motion.run { discussion?.passages[i] = passage.reacting(kind, on: on) }
+        }
+        act { try await api.setPassageReaction(passage.id, kind: kind, on: on) }
+    }
+
     private func act(_ work: @escaping () async throws -> Void) {
         Task {
             await perform($error, work)
@@ -307,23 +395,10 @@ private struct CommentRow: View {
     var onReport: () -> Void
     @State private var deleting = false
 
-    /// What the ⋯ offers, and holding the comment too (as holding a book opens the book's menu).
-    @ViewBuilder private var menuItems: some View {
-        Button("Reply", systemImage: "arrowshape.turn.up.left") { onReply() }
-        Button("Copy", systemImage: "doc.on.doc") {
-            UIPasteboard.general.string = mine ? comment.body : DiscussionCopy.display(comment.body, filter: filter)
-        }
-        if mine {
-            Button("Edit", systemImage: "pencil") { onEdit() }
-            Button("Delete", systemImage: "trash", role: .destructive) { deleting = true }
-        } else {
-            if isAdmin {
-                Button(comment.hiddenAt == nil ? "Hide" : "Unhide", systemImage: comment.hiddenAt == nil ? "eye.slash" : "eye") {
-                    onModerate(comment.hiddenAt == nil ? "hide" : "unhide")
-                }
-            }
-            Button("Report", systemImage: "flag") { onReport() }
-        }
+    /// The ⋯, and holding the comment too (as holding a book opens the book's menu).
+    private var menuItems: some View {
+        CommentMenuItems(comment: comment, mine: mine, isAdmin: isAdmin, filter: filter, onReply: onReply, onEdit: onEdit,
+                         onDelete: { deleting = true }, onModerate: onModerate, onReport: onReport)
     }
 
     var body: some View {
@@ -378,15 +453,7 @@ private struct CommentRow: View {
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     FlowLayout(spacing: 8) {
-                        ForEach(tally.filter { $0.count > 0 }) { t in
-                            let label = DiscussionCopy.reactionLabels[t.kind] ?? t.kind
-                            Button { onReact(t.kind, !t.mine) } label: {
-                                Text("\(label) \(t.count)").font(.caption.weight(.semibold)).rollsNumber(t.count)
-                            }
-                            .buttonStyle(.smallPill(selected: t.mine))
-                            .accessibilityLabel("\(label), \(t.count)")
-                            .accessibilityAddTraits(t.mine ? .isSelected : [])
-                        }
+                        WordReactions(tally: tally, onReact: onReact)
                         // The kinds nobody has picked yet, so the row stays short.
                         let rest = tally.filter { $0.count == 0 }
                         if !rest.isEmpty {
@@ -416,9 +483,10 @@ private struct CommentRow: View {
     }
 }
 
-/// New comment or reply. The spoiler level is a chapter when the book has a chapter list
-/// ("Safe to read after Chapter 12"), starting on the chapter the writer is in; clubmates see
-/// the comment once they finish it. Books without chapters fall back to a percent slider.
+/// New comment or reply. A new comment says what it is about (where you are, pages, a chapter),
+/// which is when it opens for everyone else. One under a passage opens when that does. A reply in
+/// a plain thread picks a chapter when the book has a chapter list ("Safe to read after
+/// Chapter 12"), else a percent.
 private struct CommentComposer: View {
     let api: AuroraAPI
     let clubBookId: UUID
@@ -426,13 +494,18 @@ private struct CommentComposer: View {
     let viewerPercent: Double
     /// The book's chapters, if it has a list.
     let chapters: [Chapters.Chapter]
+    let totalPages: Int?
     let parent: DiscussionComment?
     let floor: Double
+    let passage: Passage?
+    /// The "About" picked on the page (an `AboutChoice` key).
+    @State var about: String?
     var onPosted: () async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var anchor: Double = 0
-    @State private var chapter = ""
+    @State private var firstPage = ""
+    @State private var lastPage = ""
     /// Which chapter choice is picked; nil until the sheet appears.
     @State private var choice: Int?
     @State private var posting = false
@@ -443,17 +516,22 @@ private struct CommentComposer: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if let passage { PassageHeading(passage: passage, totalPages: totalPages) }
                     if let parent {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Replying to \(parent.authorName)").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkMuted)
                             Text(parent.body).font(.footnote).foregroundStyle(Theme.inkMuted).lineLimit(3)
                         }
                     }
-                    TextField(parent == nil ? "What did you think so far?" : "Write a reply…", text: $text, axis: .vertical)
+                    TextField(parent == nil ? "What did you think?" : "Write a reply…", text: $text, axis: .vertical)
                         .lineLimit(4 ... 12)
                         .focused($focused)
                         .glassField()
-                    if let picked {
+                    if let passage {
+                        OpensLine(spot: PassageSpot(kind: PassageSpot.Kind(rawValue: passage.kind) ?? .pages, from: passage.fromPercent, to: passage.anchorPercent))
+                    } else if parent == nil {
+                        aboutPanel
+                    } else if let picked {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Safe to read after").font(.subheadline).foregroundStyle(Theme.inkMuted)
                             Menu {
@@ -475,21 +553,10 @@ private struct CommentComposer: View {
                         .glassPanel(padding: 16)
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("Spoilers up to").font(.subheadline).foregroundStyle(Theme.inkMuted)
-                                Spacer()
-                                Text(DiscussionCopy.anchor(anchor, label: nil)).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
-                            }
-                            Slider(value: $anchor, in: minAnchor ... 100, step: 1).tint(Theme.accent)
-                            if anchor > viewerPercent && viewerPercent < 100 {
-                                Text("That's past where you are, so you're tagging it for readers further along.")
-                                    .font(.caption).foregroundStyle(Theme.accent)
-                            }
+                            place("Spoilers up to")
+                            if anchor > viewerPercent && viewerPercent < 100 { pastYou }
                         }
                         .glassPanel(padding: 16)
-                        if parent == nil {
-                            TextField("Chapter (optional)", text: $chapter).glassField()
-                        }
                     }
                     FormErrorText(error)
                 }
@@ -508,11 +575,76 @@ private struct CommentComposer: View {
             }
             .onAppear {
                 anchor = max(minAnchor, viewerPercent.rounded(.down))
+                let page = totalPages.map { max(1, QuoteCopy.page(at: viewerPercent, totalPages: $0)) } ?? 1
+                firstPage = String(page)
+                lastPage = String(page)
                 focused = true
             }
         }
         .sheetClose("Cancel", unsaved: TypedText.changed(text))
     }
+
+    /// Percent picked with a slider, and what it comes to.
+    @ViewBuilder private func place(_ title: LocalizedStringKey) -> some View {
+        HStack {
+            Text(title).font(.subheadline).foregroundStyle(Theme.inkMuted)
+            Spacer()
+            Text(DiscussionCopy.anchor(anchor, label: nil)).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
+        }
+        Slider(value: $anchor, in: minAnchor ... 100, step: 1).tint(Theme.accent)
+            .accessibilityLabel("Place in the book")
+            .accessibilityValue(DiscussionCopy.anchor(anchor, label: nil))
+    }
+
+    private var pastYou: some View {
+        Text("That's past where you are, so you're tagging it for readers further along.")
+            .font(.caption).foregroundStyle(Theme.accent)
+    }
+
+    // MARK: What a new comment is about
+
+    private var aboutPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Text("About").font(.subheadline).foregroundStyle(Theme.inkMuted).accessibilityHidden(true)
+                Spacer(minLength: 0)
+                AboutMenu(choices: aboutChoices, picked: aboutChoice) { about = $0.key }
+            }
+            if aboutChoice.key == "pages" {
+                HStack(spacing: 10) {
+                    pageField("First page", text: $firstPage)
+                    Text("to").font(.subheadline).foregroundStyle(Theme.inkMuted)
+                    pageField("Last page", text: $lastPage)
+                }
+            } else if aboutChoice.key == "percent" {
+                place("Place in the book")
+            }
+            OpensLine(spot: spot)
+            if aboutChoice.spot == nil, spot.to > viewerPercent, viewerPercent < 100 { pastYou }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(padding: 16)
+    }
+
+    private func pageField(_ title: LocalizedStringKey, text: Binding<String>) -> some View {
+        TextField(title, text: Binding(get: { text.wrappedValue }, set: { text.wrappedValue = String($0.filter(\.isNumber).prefix(6)) }))
+            .keyboardType(.numberPad)
+            .multilineTextAlignment(.center)
+            .glassField()
+            .accessibilityLabel(title)
+    }
+
+    private var aboutChoices: [AboutChoice] { Passages.aboutChoices(chapters, viewerPercent: viewerPercent, totalPages: totalPages) }
+    private var aboutChoice: AboutChoice { aboutChoices.first { $0.key == about } ?? aboutChoices[0] }
+
+    private var spot: PassageSpot {
+        if let spot = aboutChoice.spot { return spot }
+        guard let totalPages, totalPages > 0 else { return Passages.percentSpot(anchor, chapters: chapters) }
+        func page(_ text: String) -> Int { min(totalPages, max(1, Int(text) ?? 1)) }
+        return Passages.pagesSpot(page(firstPage), page(lastPage), totalPages: totalPages, chapters: chapters)
+    }
+
+    // MARK: How far a reply spoils
 
     private var minAnchor: Double { min(100, floor.rounded(.up)) }
 
@@ -534,10 +666,22 @@ private struct CommentComposer: View {
         error = nil
         Task {
             do {
-                // By chapter: visible once readers finish it. Otherwise the percent on the slider.
-                let level = picked.map { max(minAnchor, $0.anchor) } ?? anchor
-                let label = picked?.title ?? (parent == nil ? chapter : nil)
-                try await api.postComment(clubBookId: clubBookId, parentId: parent?.id, body: text, anchorPercent: level, anchorLabel: label)
+                if let passage {
+                    // The database keeps it as locked as the passage and what it answers.
+                    try await api.postComment(clubBookId: clubBookId, parentId: parent?.id, passageId: passage.id, body: text,
+                                              anchorPercent: passage.anchorPercent, anchorLabel: passage.label)
+                } else if parent == nil {
+                    let spot = self.spot
+                    if spot.kind == .book {
+                        try await api.postComment(clubBookId: clubBookId, parentId: nil, body: text, anchorPercent: spot.to, anchorLabel: spot.label)
+                    } else {
+                        try await api.markPassage(clubBookId: clubBookId, spot: spot, comment: text)
+                    }
+                } else {
+                    // By chapter: visible once readers finish it. Otherwise the percent on the slider.
+                    let level = picked.map { max(minAnchor, $0.anchor) } ?? anchor
+                    try await api.postComment(clubBookId: clubBookId, parentId: parent?.id, body: text, anchorPercent: level, anchorLabel: picked?.title)
+                }
                 await onPosted()
                 dismiss()
             } catch {
@@ -548,7 +692,7 @@ private struct CommentComposer: View {
     }
 }
 
-private struct EditCommentSheet: View {
+struct EditCommentSheet: View {
     let api: AuroraAPI
     let comment: DiscussionComment
     var onSaved: () async -> Void
