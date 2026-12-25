@@ -18,12 +18,13 @@ import { DEFAULT_CUSTOM_ACCENT, DEFAULT_CUSTOM_BACKDROP, presetFor } from "@/dom
 import { MAKE_IT_YOURS_INTRO, type MakeItYoursStep } from "@/domain/make-it-yours";
 import type { Bookplate } from "@/domain/bookplate";
 import { PICTURE_SHOWN_IN, PROFILE_PICTURES, readyPictureLabel, type ReadyPicture } from "@/domain/profile-picture";
-import type { PageTheme, SpaceBook } from "@/domain/profile-space";
+import { TOP_BOOKS_MAX, addFavorite, type PageTheme, type SpaceBook } from "@/domain/profile-space";
 import type { AppLook } from "@/domain/settings";
 import type { ShelfLook } from "@/domain/shelf-look";
 import { APP_STORE_URL } from "@/domain/site";
 import { cn } from "@/lib/cn";
 import { savePicksAction, type PicksInput } from "../profile/customize/actions";
+import { FavoriteBookPicker, FavoriteCovers, GenreChips } from "../profile/customize/favorites-picker";
 import { ModePicker, useLookPreview } from "../profile/customize/look-editor";
 import { ShelfBackPicker, ShelfStylePicker, Spines } from "../profile/customize/shelf-look-editor";
 import { ColorField, PresetPicker, ThemeSample } from "../profile/customize/theme-picker";
@@ -31,9 +32,11 @@ import { markMakeItYoursSeenAction } from "./actions";
 
 /** Whose picture it is: their picture now, and their bookplate when they have one. */
 type Me = { id: string; name: string; picture: string | null; plate: Bookplate | null };
-type Picks = { theme: PageTheme; look: AppLook; shelfLook: ShelfLook };
+type Picks = { genres: string[]; topBooks: SpaceBook[]; theme: PageTheme; look: AppLook; shelfLook: ShelfLook };
 
 const WORDS: Record<MakeItYoursStep, { title: string; detail: string }> = {
+  genres: { title: "What do you like to read?", detail: "Your favorites show on your page, and Discover looks for more like them." },
+  books: { title: "Pick your favorite books", detail: "Up to eight, for your page's Top 8. They don't go in your Library, so add what you've read there whenever you like." },
   theme: { title: "Pick a theme", detail: "It colors the whole app, and friends see it on your page." },
   picture: { title: "Choose your picture", detail: "Friends and clubs see it beside your name." },
   bookcase: { title: "Set up your bookcase", detail: "Your Library stands on these shelves, and friends see them on your page." },
@@ -41,7 +44,7 @@ const WORDS: Record<MakeItYoursStep, { title: string; detail: string }> = {
 };
 
 const MORE: { title: string; detail: string; href: string }[] = [
-  { title: "Your page", detail: "Your Top 8, status line, bookplate and favorites", href: "/profile/customize" },
+  { title: "Your page", detail: "Your status line, bookplate, favorite authors and more", href: "/profile/customize" },
   { title: "Keepsakes", detail: "Earn them with stamps and set them out among your books", href: "/profile/customize/bookcase" },
   { title: "Home", detail: "Put its cards in your order, or switch some off", href: "/home/arrange" },
   { title: "When you finish a book", detail: "A stamp, confetti or nothing", href: "/settings#appearance" },
@@ -51,18 +54,22 @@ const MORE: { title: string; detail: string; href: string }[] = [
 export function Walkthrough({
   byItself,
   me,
+  genres: savedGenres,
+  topBooks: savedTopBooks,
   theme: savedTheme,
   appWide,
   look: savedLook,
   shelfLook: savedShelfLook,
   ready,
   status,
-  cover,
-  books,
+  themeCover,
+  library,
 }: {
   /** Nobody asked for it: Home led here, once. */
   byItself: boolean;
   me: Me;
+  genres: string[];
+  topBooks: SpaceBook[];
   theme: PageTheme;
   /** "Use these colors across the app". Off: a theme picked here shows on your page only. */
   appWide: boolean;
@@ -71,16 +78,18 @@ export function Walkthrough({
   /** What can be saved yet: a step or choice waits for its migration. */
   ready: { cards: boolean; shelf: boolean; back: boolean };
   status: string;
-  /** What the Book cover theme glows with. */
-  cover: string | null;
-  /** A few of your books, to stand on the shelf. */
-  books: SpaceBook[];
+  /** Your theme book's cover, which the Book cover theme glows with. Without one it's your first favorite's. */
+  themeCover: string | null;
+  /** Your books, most recent first. */
+  library: SpaceBook[];
 }) {
   const router = useRouter();
   const back = useWayBack({ href: "/home", label: "Home" });
-  const steps: MakeItYoursStep[] = ready.shelf ? ["theme", "picture", "bookcase", "more"] : ["theme", "picture", "more"];
+  const steps: MakeItYoursStep[] = ["genres", "books", "theme", "picture", ...(ready.shelf ? (["bookcase"] as const) : []), "more"];
   const [at, setAt] = useState(0);
   const step = steps[at];
+  const [genres, setGenres] = useState(savedGenres);
+  const [topBooks, setTopBooks] = useState(savedTopBooks);
   const [theme, setTheme] = useState(savedTheme);
   const [look, setLook] = useState(savedLook);
   const [shelfLook, setShelfLook] = useState(savedShelfLook);
@@ -115,6 +124,17 @@ export function Walkthrough({
     else router.push(back.href);
   };
 
+  // On the shelf: your Library, or the favorites you just picked while it's still empty.
+  const books = (library.length > 0 ? library : topBooks).slice(0, 4);
+
+  const pickGenres = (next: string[]) => {
+    setGenres(next);
+    save({ genres: next });
+  };
+  const pickBooks = (next: SpaceBook[]) => {
+    setTopBooks(next);
+    save({ topBooks: next });
+  };
   const pickTheme = (changes: Partial<PageTheme>, colors: { accent?: string; backdrop?: string } = {}) => {
     const accent = colors.accent ?? accentColor;
     const backdrop = colors.backdrop ?? backdropColor;
@@ -155,6 +175,19 @@ export function Walkthrough({
           <CardCloseButton label="Close" onClick={leave} />
         </header>
 
+        {step === "genres" && <GenreChips genres={genres} onChange={pickGenres} />}
+
+        {step === "books" && (
+          <>
+            <FavoriteCovers books={topBooks} onRemove={(b) => pickBooks(topBooks.filter((x) => x.id !== b.id))} />
+            {topBooks.length < TOP_BOOKS_MAX ? (
+              <FavoriteBookPicker library={library} picked={topBooks} onPick={(b) => pickBooks(addFavorite(topBooks, b))} />
+            ) : (
+              <p className="text-sm text-ink-muted">That&apos;s all eight. Tap one to swap it out.</p>
+            )}
+          </>
+        )}
+
         {step === "theme" && (
           <>
             <ModePicker value={look.theme} onChange={pickMode} />
@@ -171,7 +204,7 @@ export function Walkthrough({
                 </fieldset>
               </div>
             )}
-            <ThemeSample theme={theme} cover={cover} status={status.trim()} />
+            <ThemeSample theme={theme} cover={themeCover ?? topBooks[0]?.cover_url ?? null} status={status.trim()} />
           </>
         )}
 
@@ -308,8 +341,10 @@ function useSaveAsPicked(ready: { cards: boolean; back: boolean }, appWide: bool
     const picks = waiting.current;
     if (Object.keys(picks).length === 0) return;
     waiting.current = {};
-    const { theme, look, shelfLook } = picks;
+    const { genres, topBooks, theme, look, shelfLook } = picks;
     const input: PicksInput = {
+      genres,
+      topBooks: topBooks?.map((b) => b.id),
       theme: theme && {
         backdrop: theme.backdrop,
         accent: theme.accent,

@@ -14,7 +14,7 @@ npx supabase stop                             # when done: the script leaves Sup
 | File | What it does |
 | --- | --- |
 | `sign-in.spec.ts` | Sign up with an emailed code, close Make it yours, then come back with a password |
-| `make-it-yours.spec.ts` | The walkthrough opens by itself once, and never over a link |
+| `make-it-yours.spec.ts` | The walkthrough opens by itself once, and never over a link; genres and favorites picked in it stay on your page and out of your Library |
 | `reading.spec.ts` | Add a book, log progress, finish it |
 | `club.spec.ts` | Comments that wait for a reader's place, a vote and its winner, meetings and answers |
 | `friends.spec.ts` | Ask, accept, see each other |

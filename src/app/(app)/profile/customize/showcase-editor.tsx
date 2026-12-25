@@ -25,14 +25,10 @@ import {
   type PromptAnswer,
   type PromptKey,
 } from "@/domain/profile-showcase";
-import { MAX_GENRES, SUGGESTED_GENRES, parseGenres } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { MyPage } from "@/lib/profile-space";
 import { LibraryPicker, Part, Section } from "./editor-parts";
-
-const chip = "rounded-full border px-3 py-1 text-sm transition-colors";
-const chipOn = "border-transparent bg-primary text-primary-ink";
-const chipOff = "border-line text-ink-muted hover:text-ink";
+import { GenreChips, chip, chipOff, chipOn } from "./favorites-picker";
 
 /** Names you type (authors, series), shown as chips, with ones from your library a tap away. */
 function NameChips({
@@ -106,50 +102,6 @@ function NameChips({
           ))}
         </div>
       )}
-    </fieldset>
-  );
-}
-
-/** The same picker as Settings, Profile: suggested genres to tap, plus your own. */
-function GenreChips({ genres, onChange }: { genres: string[]; onChange: (next: string[]) => void }) {
-  const [draft, setDraft] = useState("");
-  const has = (g: string) => genres.some((x) => x.toLowerCase() === g.toLowerCase());
-  const toggle = (g: string) => onChange(has(g) ? genres.filter((x) => x.toLowerCase() !== g.toLowerCase()) : parseGenres([...genres, g]));
-  const extra = genres.filter((g) => !SUGGESTED_GENRES.some((s) => s.toLowerCase() === g.toLowerCase()));
-  const addDraft = () => {
-    if (draft.trim()) onChange(parseGenres([...genres, draft]));
-    setDraft("");
-  };
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="pb-2 text-sm font-medium text-ink">
-        Genres <span className="font-normal text-ink-faint tabular-nums">{genres.length}/{MAX_GENRES}</span>
-      </legend>
-      <div className="flex flex-wrap gap-2">
-        {[...SUGGESTED_GENRES, ...extra].map((g) => (
-          <button key={g} type="button" aria-pressed={has(g)} onClick={() => toggle(g)} className={cn(chip, has(g) ? chipOn : chipOff)}>
-            {g}
-          </button>
-        ))}
-      </div>
-      <div className="flex gap-2">
-        <Input
-          value={draft}
-          maxLength={32}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              addDraft();
-            }
-          }}
-          placeholder="Add your own (cozy fantasy, manga…)"
-          aria-label="Add a genre"
-        />
-        <Button type="button" variant="secondary" onClick={addDraft}>
-          Add
-        </Button>
-      </div>
     </fieldset>
   );
 }
