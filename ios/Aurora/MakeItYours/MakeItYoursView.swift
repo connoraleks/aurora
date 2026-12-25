@@ -99,7 +99,7 @@ struct MakeItYoursView: View {
             }
         }
         .sheet(isPresented: $findingFavorites) {
-            FavoriteBookSheet(api: api, library: Bookcase.byRecentActivity(shelf.entries).map(SpaceBook.init), books: topBooks)
+            FavoriteBookSheet(api: api, library: Bookcase.byRecentActivity(shelf.entries).map { SpaceBook($0) }, books: topBooks)
         }
         .sheet(item: $choosing) { choosing in
             ProfilePictureSheet(api: api, name: me?.displayName ?? "", url: me?.avatarUrl, first: choosing.first) { url in

@@ -180,7 +180,7 @@ struct FavoriteBookSheet: View {
     }
 
     var body: some View {
-        let mine = mine
+        let mine = self.mine
         let others = words.count < 2 ? [] : found.filter { c in !mine.contains { FavoritePicks.same($0, c) } }
         NavigationStack {
             List {
@@ -206,8 +206,8 @@ struct FavoriteBookSheet: View {
                             if others.contains(where: { $0.googleBooksId != nil }) { Text("Some results powered by Google.") }
                         }
                     }
-                    if let note = note(empty: mine.isEmpty && others.isEmpty) {
-                        Text(note).foregroundStyle(Theme.inkMuted)
+                    if let message = self.message(empty: mine.isEmpty && others.isEmpty) {
+                        Text(message).foregroundStyle(Theme.inkMuted)
                     }
                 }
                 .themedRows()
@@ -226,7 +226,7 @@ struct FavoriteBookSheet: View {
         .sheetClose("Close")
     }
 
-    private func note(empty: Bool) -> String? {
+    private func message(empty: Bool) -> String? {
         guard words.count >= 2 else { return empty ? "Type a title or an author to find your favorites." : nil }
         switch state {
         case .failed: return "Search isn't responding. Try again in a moment."
