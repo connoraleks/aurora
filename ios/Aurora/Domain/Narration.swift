@@ -207,6 +207,11 @@ struct BookWords {
     /// How many letters of narration come before a word (or the end of the book).
     func letters(before word: Int) -> Int { Int(letters[min(max(0, word), count)]) }
 
+    /// More than a space is printed between this word and the next: a comma, a full stop.
+    func isBeforePunctuation(_ word: Int) -> Bool {
+        word + 1 < count && offsets[word + 1] - offsets[word] - lengths[word] > 1
+    }
+
     /// The word this many letters of narration into the book.
     func word(atLetter letter: Double) -> Int? {
         guard count > 0 else { return nil }
