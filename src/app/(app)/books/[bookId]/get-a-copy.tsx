@@ -54,7 +54,7 @@ function CopyRow({ link }: { link: CopyLink }) {
           rel="noopener sponsored"
           className="group -mt-2 flex min-h-11 flex-wrap items-center gap-x-1.5 pb-1 pl-12 text-xs text-ink-muted"
         >
-          <span className="font-medium text-accent underline-offset-2 group-hover:underline">{link.offer.label}</span>
+          <span className="font-semibold text-accent underline-offset-2 group-hover:underline">{link.offer.label}</span>
           <span>{link.offer.detail}</span>
           <span className="sr-only">Opens in a new tab</span>
         </StoreLink>

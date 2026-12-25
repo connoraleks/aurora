@@ -111,8 +111,8 @@ struct ChapterFinderSection: View {
                 }
             }
             if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
-            Button("Search Audible differently", systemImage: "magnifyingglass") { searching = true }
-            Button("Type the chapters in", systemImage: "list.bullet") { editing = true }
+            AccentButton("Search Audible differently", systemImage: "magnifyingglass") { searching = true }
+            AccentButton("Type the chapters in", systemImage: "list.bullet") { editing = true }
         } header: {
             Text("No chapter list yet")
         } footer: {
@@ -180,7 +180,7 @@ struct AudibleSearchSheet: View {
                         .autocorrectionDisabled()
                         .submitLabel(.search)
                         .onSubmit(search)
-                    Button(busy && results == nil ? "Looking…" : "Search", action: search).disabled(busy)
+                    AccentButton(busy && results == nil ? "Looking…" : "Search", action: search).disabled(busy)
                 } footer: {
                     Text("No Amazon sign-in needed; only chapter names and times are saved.")
                 }
@@ -320,7 +320,7 @@ struct ChapterListEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button(saving ? "Saving…" : "Save", action: save).disabled(saving) }
+                ToolbarItem(placement: .confirmationAction) { ConfirmButton(saving ? "Saving…" : "Save", action: save).disabled(saving) }
             }
         }
         .sheetClose("Done")

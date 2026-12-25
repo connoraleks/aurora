@@ -31,9 +31,9 @@ enum AppTheme {
 
     /// The page, and what text and buttons sit on, in each mode (same as Theme.swift).
     static let bgNight = "#0e0c0b"
-    static let bgPaper = "#f5f0e8"
+    static let bgPaper = "#e6dbc9"
     static let raisedNight = "#1b1816"
-    static let raisedPaper = "#fffdf9"
+    static let raisedPaper = "#efe7d8"
     /// Text on a button filled with the accent.
     static let accentInkNight = "#1d1611"
     static let accentInkPaper = "#fffaf5"
@@ -48,7 +48,7 @@ enum AppTheme {
 
     /// The preset accents' Night and Paper tones (cream = the app's own accent).
     static let presetAccents: [PageAccent: (night: String, paper: String)] = [
-        .cream: ("#f0b768", "#a24b26"),
+        .cream: ("#f0b768", "#8d4121"),
         .rose: ("#ec8d82", "#a63f37"),
         .amber: ("#edb055", "#8a5510"),
         .sage: ("#93c4a0", "#3b6849"),
@@ -386,7 +386,8 @@ enum AppTheme {
     /// Everything accent-colored text or an accent button can sit on in this mode, on the app's
     /// own page or a ready-made theme.
     static func accentSurfaces(_ theme: PageTheme, _ mode: Mode) -> [String] {
-        let own = [ownPlain(mode).raised, mode == .night ? accentInkNight : accentInkPaper]
+        // Paper's own page too: it's a little darker than its cards.
+        let own = mode == .night ? [raisedNight, accentInkNight] : [raisedPaper, accentInkPaper, hardestSurface(bgPaper, .paper)]
         let pages = (pageColors(theme, mode) ?? []) + (cardFill(theme, mode).map { [$0] } ?? [])
         return own + pages.map { hardestSurface($0, mode) }
     }

@@ -236,7 +236,7 @@ export function PageEditor({
           <p className="text-sm text-ink-muted">Small text on a card</p>
           <div className="flex flex-wrap items-center gap-3">
             <span className={buttonClasses({ size: "sm" })}>A button</span>
-            <span className="text-sm font-medium text-accent underline underline-offset-2">A link</span>
+            <span className="text-sm font-semibold text-accent underline underline-offset-2">A link</span>
           </div>
         </div>
       </div>

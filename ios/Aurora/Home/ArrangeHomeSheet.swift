@@ -25,7 +25,7 @@ struct ArrangeHomeSheet: View {
                     Text("Drag the handles. Your greeting stays at the top. The book you put first sits right under it, ahead of New for you and the getting-started card. A card with nothing to show, like Up next with an empty list, stays out of the way on its own. It's the same on the website.")
                 }
                 Section {
-                    Button("Back to the usual Home") { Motion.run { home = .usual } }
+                    AccentButton("Back to the usual Home") { Motion.run { home = .usual } }
                         .disabled(home == .usual)
                 }
                 FormErrorSection(error)
@@ -38,7 +38,7 @@ struct ArrangeHomeSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(isSaving)
+                    ConfirmButton("Save") { save() }.disabled(isSaving)
                 }
             }
         }

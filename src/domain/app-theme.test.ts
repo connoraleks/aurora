@@ -180,7 +180,7 @@ describe("app theme", () => {
   it("gives cards a look of their own, whatever the backdrop is", () => {
     const teal: PageTheme = { ...DEFAULT_THEME, backdrop: "custom", backdropColor: "#4f787c", accent: "custom", accentColor: "#e8b86b" };
     // See-through over your own color: Night's or Paper's card, tinted with it.
-    expect([cardFill(teal, "night"), cardFill(teal, "paper")]).toEqual(["#324749", "#eaedea"]);
+    expect([cardFill(teal, "night"), cardFill(teal, "paper")]).toEqual(["#324749", "#dcdacd"]);
     expect(cardFill({ ...teal, backdrop: "rain" }, "night")).toBeNull();
     expect(cardFill({ ...teal, cards: "plain" }, "night")).toBe("#1b1816");
     // The same color as the page would be with it as a backdrop, so the washed text tones read on it.
@@ -261,12 +261,12 @@ describe("app theme", () => {
     expect(shelfColorBack({ ...teal, cards: "accent" }, "night")).toBe(cardFill({ ...teal, cards: "accent" }, "night"));
     // Solid cards: the dark panel in Night, a deep gray of the light one in Paper.
     expect(shelfColorBack({ ...teal, cards: "plain" }, "night")).toBe("#1b1816");
-    expect(shelfColorBack({ ...teal, cards: "plain" }, "paper")).toBe("#4f4e4d");
+    expect(shelfColorBack({ ...teal, cards: "plain" }, "paper")).toBe("#514f49");
   });
 
   it("uses a color exactly as picked when it already reads well", () => {
     const r = resolveAccent({ ...DEFAULT_THEME, accent: "custom", accentColor: "#ffeb3b" });
-    expect(r).toEqual({ night: "#ffeb3b", paper: "#827500", page: null, picked: "#ffeb3b" });
+    expect(r).toEqual({ night: "#ffeb3b", paper: "#645a00", page: null, picked: "#ffeb3b" });
   });
 
   it("leaves the app alone for its own look", () => {

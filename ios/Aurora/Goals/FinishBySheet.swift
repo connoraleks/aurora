@@ -79,7 +79,7 @@ struct FinishBySheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(isSaving)
+                    ConfirmButton("Save") { save() }.disabled(isSaving)
                 }
             }
         }

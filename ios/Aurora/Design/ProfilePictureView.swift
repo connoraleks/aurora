@@ -18,8 +18,15 @@ extension Path {
 extension View {
     /// How every profile picture is cropped: round, with a hairline, so a pale picture still has
     /// an edge on a pale page.
-    func pictureCircle() -> some View {
-        clipShape(Circle()).overlay(Circle().stroke(Theme.line, lineWidth: 1))
+    /// `outlined`: a ring in the accent color instead (Settings).
+    func pictureCircle(outlined: Bool = false) -> some View {
+        clipShape(Circle()).overlay {
+            if outlined {
+                Circle().strokeBorder(Theme.accent, lineWidth: 2)
+            } else {
+                Circle().stroke(Theme.line, lineWidth: 1)
+            }
+        }
     }
 }
 

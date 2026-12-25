@@ -68,7 +68,7 @@ export async function NextReadCard({ quiet = false }: { quiet?: boolean }) {
                 </form>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <p className="truncate font-display text-base font-semibold text-ink">{item.candidate.title}</p>
-                  <p className="truncate text-xs font-medium text-accent">{item.reason}</p>
+                  <p className="truncate text-xs font-semibold text-accent">{item.reason}</p>
                   {item.rating && <RatingChip rating={item.rating} />}
                 </div>
                 <form action={wantToReadAction} className="shrink-0">

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { popupFirst, releaseLabel, releasesToShow, type WhatsNewIcon, type WhatsNewItem, type WhatsNewRelease, type WhatsNewTarget } from "@/domain/whats-new";
+import { popupFirst, popupOrder, releaseLabel, releasesToShow, type WhatsNewIcon, type WhatsNewItem, type WhatsNewRelease, type WhatsNewTarget } from "@/domain/whats-new";
 import { Button } from "./ui/button";
 import { useDialogFocus } from "./ui/use-dialog-focus";
 
@@ -107,7 +107,7 @@ export function WhatsNewPopup({ releases, joinedAt }: { releases: WhatsNewReleas
   if (!newest) return null;
 
   const close = () => markSeen(newest.id);
-  const items = unseen.flatMap((release) => release.items);
+  const items = popupOrder(unseen.flatMap((release) => release.items));
   const first = popupFirst(items.length);
 
   return (

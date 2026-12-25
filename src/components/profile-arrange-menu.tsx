@@ -137,7 +137,7 @@ export function ProfileArrangeMenu({
             return (
               <button key={c.key} type="button" role="menuitemcheckbox" aria-checked={on} onClick={() => pin(c.key, !on)} className={menuItem}>
                 <span className="truncate">{c.title}</span>
-                <span className={cn("shrink-0 text-xs font-medium", on ? "text-accent" : "text-ink-faint")}>{on ? "Pinned" : "Pin"}</span>
+                <span className={cn("shrink-0 text-xs font-medium", on ? "font-semibold text-accent" : "text-ink-faint")}>{on ? "Pinned" : "Pin"}</span>
               </button>
             );
           })

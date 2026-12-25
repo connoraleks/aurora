@@ -502,7 +502,7 @@ private struct CommentComposer: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(posting ? "Posting…" : parent == nil ? "Post" : "Reply") { post() }
+                    ConfirmButton(posting ? "Posting…" : parent == nil ? "Post" : "Reply") { post() }
                         .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || posting)
                 }
             }
@@ -580,7 +580,7 @@ private struct EditCommentSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    ConfirmButton("Save") {
                         saving = true
                         Task {
                             do {

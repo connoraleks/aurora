@@ -116,7 +116,7 @@ export function SuggestionCard({
         <h3 className="line-clamp-2 font-display text-[15px] leading-snug font-semibold text-ink">{c.title}</h3>
         {c.authors.length > 0 && <p className="truncate text-xs text-ink-muted">{c.authors.join(", ")}</p>}
       </div>
-      <p className="line-clamp-2 text-xs font-medium text-accent">{item.reason}</p>
+      <p className="line-clamp-2 text-xs font-semibold text-accent">{item.reason}</p>
       {item.social && <p className="line-clamp-2 text-xs text-ink-muted">{item.social}</p>}
       {meta.length > 0 && <p className="text-xs text-ink-faint">{meta.join(" · ")}</p>}
     </article>

@@ -102,7 +102,7 @@ export function MarkAllReadButton() {
           router.refresh();
         })
       }
-      className="text-sm text-ink-muted hover:text-ink disabled:opacity-60"
+      className="text-sm text-ink-muted hover:text-ink disabled:opacity-(--faded)"
     >
       {pending ? "Marking…" : "Mark all read"}
     </button>

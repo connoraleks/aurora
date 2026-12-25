@@ -123,11 +123,10 @@ extension View {
     /// theme's color when it has one, with text that reads on it.
     @ViewBuilder
     func readerGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
-        let color = AppThemeStore.shared.barTint
         if #available(iOS 26.0, *) {
-            themedInk().glassEffect(.regular.tint(color).interactive(interactive), in: shape).onCard()
+            themedInk().themedGlass(in: shape, interactive: interactive)
         } else {
-            themedInk().background(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.ultraThinMaterial), in: shape)
+            themedInk().background(AppThemeStore.shared.barTint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.ultraThinMaterial), in: shape)
                 .overlay(shape.stroke(Theme.line, lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
                 .onCard()

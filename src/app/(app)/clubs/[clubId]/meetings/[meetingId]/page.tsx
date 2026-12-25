@@ -67,7 +67,7 @@ export default async function MeetingPage({ params }: PageProps<"/clubs/[clubId]
             </div>
             {meeting.location && <p>{meeting.location}</p>}
             {meeting.video_url && (
-              <a href={meeting.video_url} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-2 hover:underline">
+              <a href={meeting.video_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline-offset-2 hover:underline">
                 Join the video call
               </a>
             )}

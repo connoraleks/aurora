@@ -81,6 +81,8 @@
   --card-tint-opacity: 0.45;
   --dust: rgb(255 244 225 / 0.22);
   --grain-opacity: 0.07;
+  /* How much of a button that can't be used yet still shows (Theme.fadedOpacity on iPhone). */
+  --faded: 0.5;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-md: 0 24px 48px -16px rgb(0 0 0 / 0.7);
@@ -90,47 +92,47 @@
   color-scheme: light;
 
   /* Paper: the same layout in warm, editorial light */
-  --bg: #f5f0e8;
-  --surface: rgb(255 253 249 / 0.72);
-  --surface-raised: #fffdf9;
+  --bg: #e6dbc9;
+  --surface: rgb(239 231 216 / 0.72);
+  --surface-raised: #efe7d8;
   --surface-sunken: rgb(33 29 24 / 0.06);
   --line: rgb(33 29 24 / 0.1);
   --line-strong: rgb(33 29 24 / 0.2);
   --field-edge: rgb(33 29 24 / 0.52);
   --ink: #211d18;
-  --ink-muted: #5f564c;
-  --ink-faint: #6c6359;
+  --ink-muted: #514941;
+  --ink-faint: #5e564d;
 
   --primary: #211d18;
   --primary-hover: #3a332b;
   --primary-ink: #f7f3ec;
 
-  --accent: #a24b26;
-  --accent-hover: #8a3f1f;
+  --accent: #8d4121;
+  --accent-hover: #79371b;
   --accent-ink: #fffaf5;
-  --accent-soft: #f6e4d9;
+  --accent-soft: #e6d0bc;
 
-  --success: #2b7149;
-  --success-soft: #e1f0e6;
-  --warning: #8f580d;
-  --warning-soft: #f8ecd6;
+  --success: #25623f;
+  --success-soft: #d3dbc7;
+  --warning: #7c4c0b;
+  --warning-soft: #e8d7ba;
   /* The Streak ring: a hue of its own beside Today (accent) and This week (success). Paper uses a
      deeper gold than Night (and starts the aurora with it) so both reach 3:1 on the page. */
-  --ring-streak: #b9781f;
-  --danger: #b42318;
-  --danger-soft: #fbe4e1;
+  --ring-streak: #a86d1c;
+  --danger: #ab2117;
+  --danger-soft: #ebd0c3;
 
-  --aurora-start: #b9781f;
-  --base-accent: #a24b26;
-  --base-accent-hover: #8a3f1f;
+  --aurora-start: #a86d1c;
+  --base-accent: #8d4121;
+  --base-accent-hover: #79371b;
   --base-accent-ink: #fffaf5;
-  --base-accent-soft: #f6e4d9;
+  --base-accent-soft: #e6d0bc;
   --base-primary: #211d18;
   --base-primary-hover: #3a332b;
   --base-primary-ink: #f7f3ec;
-  --base-aurora-start: #b9781f;
-  --aurora: linear-gradient(100deg, #b9781f 0%, #d9645a 48%, #7b5ea7 100%);
-  --base-aurora: linear-gradient(100deg, #b9781f 0%, #d9645a 48%, #7b5ea7 100%);
+  --base-aurora-start: #a86d1c;
+  --aurora: linear-gradient(100deg, #a86d1c 0%, #d9645a 48%, #7b5ea7 100%);
+  --base-aurora: linear-gradient(100deg, #a86d1c 0%, #d9645a 48%, #7b5ea7 100%);
   --focus: #7b5ea7;
   --shelf-back: #4a3f35;
 
@@ -143,6 +145,7 @@
   --card-tint-opacity: 0.15;
   --dust: rgb(255 255 255 / 0.6);
   --grain-opacity: 0.05;
+  --faded: 0.7;
 
   --shadow-sm: 0 1px 2px rgb(33 29 24 / 0.06);
   --shadow-md: 0 1px 2px rgb(33 29 24 / 0.05), 0 16px 40px -16px rgb(33 29 24 / 0.22);
@@ -153,46 +156,46 @@
     color-scheme: light;
 
     /* Paper: the same layout in warm, editorial light */
-    --bg: #f5f0e8;
-    --surface: rgb(255 253 249 / 0.72);
-    --surface-raised: #fffdf9;
+    --bg: #e6dbc9;
+    --surface: rgb(239 231 216 / 0.72);
+    --surface-raised: #efe7d8;
     --surface-sunken: rgb(33 29 24 / 0.06);
     --line: rgb(33 29 24 / 0.1);
     --line-strong: rgb(33 29 24 / 0.2);
     --field-edge: rgb(33 29 24 / 0.52);
     --ink: #211d18;
-    --ink-muted: #5f564c;
-    --ink-faint: #6c6359;
+    --ink-muted: #514941;
+    --ink-faint: #5e564d;
 
     --primary: #211d18;
     --primary-hover: #3a332b;
     --primary-ink: #f7f3ec;
 
-    --accent: #a24b26;
-    --accent-hover: #8a3f1f;
+    --accent: #8d4121;
+    --accent-hover: #79371b;
     --accent-ink: #fffaf5;
-    --accent-soft: #f6e4d9;
+    --accent-soft: #e6d0bc;
 
-    --success: #2b7149;
-    --success-soft: #e1f0e6;
-    --warning: #8f580d;
-    --warning-soft: #f8ecd6;
+    --success: #25623f;
+    --success-soft: #d3dbc7;
+    --warning: #7c4c0b;
+    --warning-soft: #e8d7ba;
     /* The Streak ring: a hue of its own beside Today (accent) and This week (success). */
-    --ring-streak: #b9781f;
-    --danger: #b42318;
-    --danger-soft: #fbe4e1;
+    --ring-streak: #a86d1c;
+    --danger: #ab2117;
+    --danger-soft: #ebd0c3;
 
-    --aurora-start: #b9781f;
-    --base-accent: #a24b26;
-    --base-accent-hover: #8a3f1f;
+    --aurora-start: #a86d1c;
+    --base-accent: #8d4121;
+    --base-accent-hover: #79371b;
     --base-accent-ink: #fffaf5;
-    --base-accent-soft: #f6e4d9;
+    --base-accent-soft: #e6d0bc;
     --base-primary: #211d18;
     --base-primary-hover: #3a332b;
     --base-primary-ink: #f7f3ec;
-    --base-aurora-start: #b9781f;
-    --aurora: linear-gradient(100deg, #b9781f 0%, #d9645a 48%, #7b5ea7 100%);
-    --base-aurora: linear-gradient(100deg, #b9781f 0%, #d9645a 48%, #7b5ea7 100%);
+    --base-aurora-start: #a86d1c;
+    --aurora: linear-gradient(100deg, #a86d1c 0%, #d9645a 48%, #7b5ea7 100%);
+    --base-aurora: linear-gradient(100deg, #a86d1c 0%, #d9645a 48%, #7b5ea7 100%);
     --focus: #7b5ea7;
     --shelf-back: #4a3f35;
 
@@ -205,6 +208,7 @@
     --card-tint-opacity: 0.15;
     --dust: rgb(255 255 255 / 0.6);
     --grain-opacity: 0.05;
+    --faded: 0.7;
 
     --shadow-sm: 0 1px 2px rgb(33 29 24 / 0.06);
     --shadow-md: 0 1px 2px rgb(33 29 24 / 0.05), 0 16px 40px -16px rgb(33 29 24 / 0.22);
@@ -231,7 +235,7 @@
     --line-strong: rgb(33 29 24 / 0.7);
     --field-edge: rgb(33 29 24 / 0.7);
     --ink-muted: #453d35;
-    --ink-faint: #514940;
+    --ink-faint: #4a423a;
   }
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: light) {
@@ -240,7 +244,7 @@
     --line-strong: rgb(33 29 24 / 0.7);
     --field-edge: rgb(33 29 24 / 0.7);
     --ink-muted: #453d35;
-    --ink-faint: #514940;
+    --ink-faint: #4a423a;
   }
 }
 

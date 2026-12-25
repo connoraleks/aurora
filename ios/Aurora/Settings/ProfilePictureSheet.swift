@@ -82,7 +82,7 @@ struct ProfilePictureSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isSaving ? "Saving…" : "Save", action: save)
+                    ConfirmButton(isSaving ? "Saving…" : "Save", action: save)
                         .disabled(!changed || isSaving || isReadingPhoto)
                 }
             }

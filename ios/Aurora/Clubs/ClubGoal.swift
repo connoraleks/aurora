@@ -538,7 +538,7 @@ struct ClubGoalEditor: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save(target) }.disabled(isSaving || !range.contains(target))
+                    ConfirmButton("Save") { save(target) }.disabled(isSaving || !range.contains(target))
                 }
             }
         }

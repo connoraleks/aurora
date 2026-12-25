@@ -44,7 +44,7 @@ struct BookDetailsSheet<CoverPicker: View>: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(saving) }
+                ToolbarItem(placement: .confirmationAction) { ConfirmButton("Save", action: save).disabled(saving) }
             }
             .onAppear(perform: load)
             // The page may still be loading what kind of comic it is.
@@ -90,10 +90,10 @@ struct BookDetailsSheet<CoverPicker: View>: View {
             }
             // These only fill in the fields; Save keeps them.
             if !(name.isEmpty && number.isEmpty) {
-                Button("Not in a series") { fill(nil) }
+                AccentButton("Not in a series") { fill(nil) }
             }
             if let bookSeries, !shows(bookSeries) {
-                Button("Use the book’s series") { fill(bookSeries) }
+                AccentButton("Use the book’s series") { fill(bookSeries) }
             }
         } footer: {
             if let series, !series.confirmed, shows(series) { Text("Guessed from the title.") }

@@ -1437,7 +1437,7 @@ struct ReviewSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(isSaving) }
+                ToolbarItem(placement: .confirmationAction) { ConfirmButton("Save", action: save).disabled(isSaving) }
             }
         }
         .sheetClose("Cancel", unsaved: TypedText.changed(review, from: entry.review ?? ""))

@@ -9,6 +9,9 @@
  * only once the person runs a build made after that time (so nobody is told about something
  * their app doesn't have yet). `ios/scripts/release-testflight.sh --whats-new` drafts one from
  * the merged pull requests.
+ *
+ * Mark the one or two biggest things of a busy stretch `headline: true`: somebody who skipped many
+ * updates (one App Store version to the next) gets those first, not whatever merged last.
  */
 
 /** Where an entry's button goes. Each platform maps these to its own screens. */
@@ -29,6 +32,8 @@ export type WhatsNewItem = {
   action?: { label: string; to: WhatsNewTarget };
   /** Leave out when it's on both (the usual case: web and iPhone stay at parity). */
   platforms?: WhatsNewPlatform[];
+  /** Listed first when the pop-up has more highlights than it shows at once (`popupOrder`). */
+  headline?: boolean;
 };
 
 export type WhatsNewRelease = {
@@ -51,6 +56,19 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         how: "In Settings, choose Add a picture or Change picture. Pick one of twelve drawings and a color, upload a photo, or use your bookplate.",
         icon: "sparkles",
         action: { label: "Open Settings", to: "settings" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-25a",
+    // Softer Paper: about when its pull request merges.
+    liveAt: "2026-12-25T02:30:00Z",
+    items: [
+      {
+        title: "Paper is easier on the eyes",
+        how: "Cards are now a warm paper color instead of near white, and colored words and buttons stand out more. Choose Paper in Settings, under Theme and colors.",
+        icon: "sparkles",
+        action: { label: "Open settings", to: "settings" },
       },
     ],
   },
@@ -88,6 +106,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     items: [
       {
         title: "Message your friends",
+        headline: true,
         how: "Social has a third tab, Messages. Pick a friend and write. Settings, under Privacy, lets you turn messages off.",
         icon: "people",
         action: { label: "Open Messages", to: "messages" },
@@ -126,6 +145,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     items: [
       {
         title: "Read along with your audiobook",
+        headline: true,
         how: "Play an audiobook in its own app, open the same book here, tap the page and then the headphones. Tap the line you hear and the pages turn by themselves. On iOS 27 it can listen instead, and light up each word as it's read.",
         icon: "book",
         action: { label: "Open your library", to: "library" },
@@ -140,6 +160,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     items: [
       {
         title: "App icons for every season",
+        headline: true,
         how: "The Shelf icon now comes in spring, summer, autumn and winter, snow and all. Pick yours in Settings, under Appearance.",
         icon: "sparkles",
         action: { label: "Open Settings", to: "settings" },
@@ -154,6 +175,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     items: [
       {
         title: "A back for your shelves",
+        headline: true,
         how: "Shelves now have a soft back, so pale keepsakes and covers stand out from the page. Pick Blur, Wood, Color or None under Bookcase look, next to your shelf style.",
         icon: "sparkles",
         action: { label: "Open your Library", to: "library" },
@@ -180,6 +202,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     items: [
       {
         title: "Your reading, day by day",
+        headline: true,
         how: "A calendar of each month, shaded by how much you read. Tap a day to see its books and everything you logged, and delete an entry that was a mistake. It's behind History on your stats.",
         icon: "chart",
         action: { label: "Open your stats", to: "stats" },
@@ -358,6 +381,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     items: [
       {
         title: "One place for your theme",
+        headline: true,
         how: "Night or Paper and the background moved out of Settings and into your profile. Open Customize your page, then Theme, to pick them with your backdrop, accent and font. Settings has a shortcut.",
         icon: "sparkles",
         action: { label: "Open Settings", to: "settings" },
@@ -517,6 +541,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     items: [
       {
         title: "Search everything in one place",
+        headline: true,
         how: "The new Search tab finds books, authors and comics, books in your library, people, your clubs and pages of the app from one box. Tap a book to see its page before you add it.",
         icon: "search",
         action: { label: "Open Search", to: "search" },
@@ -837,6 +862,16 @@ export const WHATS_NEW_POPUP_ITEMS = 6;
  */
 export function popupFirst(total: number): number {
   return total <= WHATS_NEW_POPUP_ITEMS + 2 ? total : WHATS_NEW_POPUP_ITEMS;
+}
+
+/**
+ * The order the pop-up lists its highlights in. When they all show, newest first as they come.
+ * When most wait behind "Show N more", the headlines lead, so an iPhone going from 1.2.1 to 1.3
+ * (48 highlights) opens on the big ones rather than the last six to merge.
+ */
+export function popupOrder<T extends Pick<WhatsNewItem, "headline">>(items: T[]): T[] {
+  if (popupFirst(items.length) === items.length) return items;
+  return [...items.filter((i) => i.headline), ...items.filter((i) => !i.headline)];
 }
 
 /**

@@ -110,10 +110,14 @@ struct ThemePreviewBackground: View {
                 shape.fill(theme.backdropGradient).opacity(AppTheme.glowOpacity(scheme == .dark ? .night : .paper))
             }
             if theme.backdrop == .cover, let cover {
-                AsyncImage(url: cover) { image in
-                    image.resizable().scaledToFill().blur(radius: 30).opacity(0.6)
-                } placeholder: {
-                    Color.clear
+                // Laid over an empty color, which is the preview's size: a cover filling the space is
+                // taller than it, and stretched the preview over the card's edges (Connor, 2026-12-25).
+                Color.clear.overlay {
+                    AsyncImage(url: cover) { image in
+                        image.resizable().scaledToFill().blur(radius: 30).opacity(0.6)
+                    } placeholder: {
+                        Color.clear
+                    }
                 }
             }
         }
@@ -539,7 +543,7 @@ struct CustomizePageSheet: View {
     /// Save is on the list and on every step, so a change never needs a trip back to save it.
     private var saveToolbarItem: some ToolbarContent {
         ToolbarItem(placement: .confirmationAction) {
-            Button(saving ? "Saving\u{2026}" : "Save") { save() }
+            ConfirmButton(saving ? "Saving\u{2026}" : "Save") { save() }
                 .disabled(!loaded || saving || settings == original)
         }
     }
@@ -984,7 +988,7 @@ struct CustomizePageSheet: View {
                         if new.count > ProfileSpaceRules.themeNoteMax { settings.themeNote = String(new.prefix(ProfileSpaceRules.themeNoteMax)) }
                     }
             } else {
-                Button("Pick from your library") { picking = .themeBook }
+                AccentButton("Pick from your library") { picking = .themeBook }
             }
         } header: {
             Text("Theme book")
@@ -1025,7 +1029,7 @@ struct CustomizePageSheet: View {
             }
             .onMove { settings.topBooks.move(fromOffsets: $0, toOffset: $1) }
             if settings.topBooks.count < ProfileSpaceRules.topBooksMax {
-                Button("Add a book from your library") { picking = .topBook }
+                AccentButton("Add a book from your library") { picking = .topBook }
             }
         } footer: {
             Text(settings.topBooks.count >= ProfileSpaceRules.topBooksMax
@@ -1118,7 +1122,7 @@ struct CustomizePageSheet: View {
             } else if reviews.isEmpty {
                 Text("Write a review on any book's page and you can feature it here.").foregroundStyle(Theme.inkMuted)
             } else {
-                Button("Pick one of your reviews") { picking = .review }
+                AccentButton("Pick one of your reviews") { picking = .review }
             }
         } header: {
             Text("Featured review")

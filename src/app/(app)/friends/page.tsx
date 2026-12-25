@@ -210,7 +210,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-semibold text-ink">{leagueRow.title}</span>
-              <span className={leagueRow.answer ? "truncate text-xs font-medium text-accent" : "truncate text-xs text-ink-muted"}>{leagueRow.detail}</span>
+              <span className={leagueRow.answer ? "truncate text-xs font-semibold text-accent" : "truncate text-xs text-ink-muted"}>{leagueRow.detail}</span>
             </span>
             <svg viewBox="0 0 20 20" className="size-4 shrink-0 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="m7.5 4.5 5.5 5.5-5.5 5.5" />

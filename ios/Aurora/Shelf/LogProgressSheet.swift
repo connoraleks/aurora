@@ -178,7 +178,7 @@ struct LogProgressSheet: View {
                 FormErrorSection(error)
                 if entry.status != "finished" {
                     Section {
-                        Button("I finished the book", systemImage: "checkmark.circle", action: finish)
+                        AccentButton("I finished the book", systemImage: "checkmark.circle", action: finish)
                             .disabled(isSaving)
                     } footer: {
                         Text("Marks it read today. No page or time needed.")
@@ -199,7 +199,7 @@ struct LogProgressSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(isSaving)
+                    ConfirmButton("Save", action: save).disabled(isSaving)
                 }
             }
             .task { await loadChapters() }
@@ -333,6 +333,7 @@ struct LogProgressSheet: View {
         Section {
             PhotosPicker(selection: $photo, matching: .screenshots) {
                 Label(isReadingPhoto ? "Reading screenshot…" : "Fill in from a screenshot", systemImage: "text.viewfinder")
+                    .accentWords()
             }
             .disabled(isReadingPhoto)
             if let photoNote { Text(photoNote).font(.footnote).foregroundStyle(Theme.inkMuted) }

@@ -60,7 +60,7 @@ function DayChip({ day, action, disabled }: { day: FixDay; action: (form: FormDa
         className={cn(
           base,
           fixed ? "border-accent bg-accent-soft text-ink" : "border-dashed border-line-strong text-ink hover:bg-surface-sunken",
-          "disabled:cursor-not-allowed disabled:opacity-60",
+          "disabled:cursor-not-allowed disabled:opacity-(--faded)",
         )}
       >
         {label}

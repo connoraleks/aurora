@@ -233,7 +233,7 @@ function Bubble({ m, mine, filterProfanity, onReveal }: { m: ChatMessage; mine: 
         </a>
       )}
       {m.book && (
-        <Link href={`/books/${m.book.id}`} className="tap-target self-start text-xs font-medium text-accent hover:underline">
+        <Link href={`/books/${m.book.id}`} className="tap-target self-start text-xs font-semibold text-accent hover:underline">
           {m.book.title}
           {m.percent != null && ` · ${percentText(m.percent)}`}
         </Link>
