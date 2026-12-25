@@ -157,6 +157,7 @@ final class LastPlaceTests: XCTestCase {
         XCTAssertEqual(MainTabView.Tab.search.rawValue, "search")
         XCTAssertEqual(SocialSection.friends.rawValue, "friends")
         XCTAssertEqual(SocialSection.clubs.rawValue, "clubs")
+        XCTAssertEqual(SocialSection.messages.rawValue, "messages")
         let keys = [MainTabView.Tab.home, .shelf, .social, .you, .search].map(LastPlace.pathKey)
         XCTAssertEqual(Set(keys).count, 5)
         XCTAssertEqual(LastPlace.pathKey(.shelf), "place.path.shelf")

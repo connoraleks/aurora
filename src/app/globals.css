@@ -1008,6 +1008,8 @@ html .washed.true-color.on-card[class*="page-accent-"]:not(.page-accent-cream) {
   --aurora-mid: var(--card-accent);
   --aurora-end: var(--card-accent-hover);
 }
+/* An open chat (messages/[conversationId]) has its own bar at the foot, the box to write in. */
+body:has([data-chat]) [data-tab-bar] { display: none; }
 /* The tab bar floats over the page's text, so its pane is nearly solid. */
 .true-color [data-tab-bar] .glass { --surface: color-mix(in srgb, var(--surface-raised) 88%, transparent); }
 /* Text that names no color of its own; a class that does still wins (it's in a later layer). */

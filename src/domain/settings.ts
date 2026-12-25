@@ -11,6 +11,7 @@ export const PROGRESS_UNITS = ["page", "percent"] as const;
 export const FORMATS = ["physical", "ebook", "audiobook"] as const;
 export const SHELF_VISIBILITY = ["everyone", "friends_and_clubs", "friends", "only_me"] as const;
 export const FRIEND_REQUESTS = ["everyone", "clubmates", "nobody"] as const;
+export const MESSAGES_FROM = ["friends", "nobody"] as const;
 
 export type ThemeSetting = (typeof THEMES)[number];
 export type BackdropStyle = (typeof BACKDROP_STYLES)[number];
@@ -31,6 +32,8 @@ export interface UserSettings {
   default_spoiler_shield: boolean;
   shelf_visibility: (typeof SHELF_VISIBILITY)[number];
   friend_requests_from: (typeof FRIEND_REQUESTS)[number];
+  /** Private messages: friends only, or nobody. A club's chat is for its members either way. */
+  messages_from: (typeof MESSAGES_FROM)[number];
   /** Friends see a green ring on your photo while you read or just after you log, and when you were last active. */
   show_reading_now: boolean;
   /** Anonymous usage stats (Settings → Help improve Book Worms). One switch for every device. */
@@ -63,13 +66,14 @@ export const DEFAULT_SETTINGS: UserSettings = {
   default_spoiler_shield: true,
   shelf_visibility: "friends_and_clubs",
   friend_requests_from: "everyone",
+  messages_from: "friends",
   show_reading_now: true,
   share_usage_stats: true,
   weekly_picks: true,
 };
 
 export const SETTINGS_COLUMNS =
-  "theme, backdrop_style, backdrop_intensity, icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats, weekly_picks";
+  "theme, backdrop_style, backdrop_intensity, icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, messages_from, show_reading_now, share_usage_stats, weekly_picks";
 
 export const LABELS = {
   theme: { night: "Night", paper: "Paper", system: "Match device" },
@@ -89,6 +93,7 @@ export const LABELS = {
     only_me: "Only me",
   },
   friend_requests_from: { everyone: "Anyone", clubmates: "People in my clubs", nobody: "Nobody" },
+  messages_from: { friends: "Friends", nobody: "No one" },
 } as const;
 
 /** Under Night or Paper and the cover glow (Customize your page > Theme). The iPhone app says the same. */
@@ -98,6 +103,9 @@ export const GLOW_HINT = "Only you see it.";
 /** Under "Icon size" (Settings → Appearance), on the website. The iPhone app says what changes there. */
 export const ICON_SIZE_HINT =
   "Large makes the bell and settings buttons at the top of every page bigger. In the iPhone app it makes the toolbar icons bigger, and the tab rail on an iPhone Duo.";
+
+/** Under "Who can message me" (Settings → Privacy). The iPhone app says the same. */
+export const MESSAGES_FROM_HINT = "Only friends can ever message you. No one also stops you from writing to them. Your clubs' chats aren't affected.";
 
 /** Under the "Picked for you each week" switch (Settings → Privacy). The iPhone app says the same. */
 export const WEEKLY_PICKS_HINT =

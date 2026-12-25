@@ -13,8 +13,10 @@ import { isPollOpen } from "@/components/poll-card";
 import { ClubSeals } from "@/components/league";
 import { getClubQuests } from "@/lib/competition";
 import { clubGoalPath, clubGoalProgress } from "@/domain/club-goals";
+import { conversationPreview } from "@/domain/chat";
 import {
   booksStatus,
+  chatStatus,
   clubStanding,
   meetingsStatus,
   peopleStatus,
@@ -23,6 +25,7 @@ import {
   voteStatus,
   wishlistStatus,
 } from "@/domain/club-hub";
+import { getClubChat } from "@/lib/chat";
 import { getClubGoal } from "@/lib/club-goals";
 import {
   countOpenReports,
@@ -31,6 +34,7 @@ import {
   getClubWishlists,
   getFinishedClubBooks,
   getMembersProgress,
+  getMyProfile,
   getPolls,
   getRounds,
   getWishlistOverlap,
@@ -60,7 +64,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const current = club.currentBooks.find((cb) => cb.status === "current");
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
-  const [viewer, progress, polls, rounds, overlaps, wishlists, board, openReports, quests, finished, unread, goal] =
+  const [viewer, progress, polls, rounds, overlaps, wishlists, board, openReports, quests, finished, unread, goal, chat, me, timeZone] =
     await Promise.all([
       getViewer(),
       current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
@@ -74,6 +78,9 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       getFinishedClubBooks(club.id),
       getClubDiscussionUnread(club.id),
       getClubGoal(club.id),
+      getClubChat(club.id),
+      getMyProfile(),
+      getViewerTimeZone(),
     ]);
   const viewerId = viewer?.id ?? null;
   const memberName = (id: string) =>
@@ -88,6 +95,17 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const showGoal = goal && (goal.target || goal.can_edit);
 
   const rows: HubRow[] = [
+    // First, under the book: talk is the everyday thing here. Gone when an admin switched it off.
+    ...(chat
+      ? [
+          {
+            href: `/messages/${chat.id}`,
+            title: "Chat",
+            status: chatStatus(chat.last ? conversationPreview(chat, viewerId ?? "", me?.filter_profanity ?? true, timeZone) : null),
+            badge: chat.unread && !chat.muted ? `${chat.unread > 99 ? "99+" : chat.unread} new` : null,
+          },
+        ]
+      : []),
     { href: `/clubs/${club.id}/vote`, title: "Next book vote", status: vote.line, badge: vote.badge },
     { href: `/clubs/${club.id}/polls`, title: "Polls", status: pollsStatus(openPolls) },
     {

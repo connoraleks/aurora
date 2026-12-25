@@ -63,6 +63,7 @@ struct SettingsView: View {
     @State private var saveTask: Task<Void, Never>?
     @State private var usageStatsFailed = false
     @State private var weeklyPicksFailed = false
+    @State private var messagesFromFailed = false
     @State private var profanityFilterFailed = false
     @State private var genreSaveTask: Task<Void, Never>?
     @State private var profileSaveTask: Task<Void, Never>?
@@ -279,6 +280,10 @@ struct SettingsView: View {
                 ("clubmates", "People in my clubs"),
                 ("nobody", "Nobody"),
             ])
+            StackedPicker(title: "Who can message me", selection: Binding(get: { settings.messagesFrom }, set: { setMessagesFrom($0) }), options: [
+                ("friends", "Friends"),
+                ("nobody", "No one"),
+            ])
             Toggle("Show when I'm reading", isOn: setting(\.showReadingNow))
             if let leagueJoined {
                 Toggle("Join the weekly friend league", isOn: Binding(get: { leagueJoined }, set: { setLeagueJoined($0) }))
@@ -289,6 +294,8 @@ struct SettingsView: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(privacyHint)
+                Text(Self.messagesFromHint)
+                if messagesFromFailed { Text("Couldn't save who can message you. Try again.").foregroundStyle(Theme.danger) }
                 Text("People who can see your reading get a green ring on your photo while you read in the app or just after you log, and see when you were last active.")
                 Text("In the league, friends who have joined see your pages, days read and finishes for the week, and you see theirs. If your reading is set to Only me, they won't see you.")
                 Text(Self.weeklyPicksHint)
@@ -309,6 +316,10 @@ struct SettingsView: View {
     /// The same words as the website's switch (`WEEKLY_PICKS_HINT` in src/domain/settings.ts).
     static let weeklyPicksHint =
         "Claude, an AI model made by Anthropic, picks books for Discover from your library (titles, authors, ratings and moods) and what you told Discover. Never your name or email. Switch it off and nothing is sent, and your current list is removed."
+
+    /// The same words as under the website's choice (`MESSAGES_FROM_HINT` in src/domain/settings.ts).
+    static let messagesFromHint =
+        "Only friends can ever message you. No one also stops you from writing to them. Your clubs' chats aren't affected."
 
     private var privacyHint: String {
         switch settings.shelfVisibility {
@@ -515,6 +526,22 @@ struct SettingsView: View {
                 settings.shareUsageStats = !on
                 UsageStats.storeOptOut(on)
                 usageStatsFailed = true
+            }
+        }
+    }
+
+    /// "Who can message me" saves on its own (see `AccountSettings.messagesFrom`).
+    private func setMessagesFrom(_ who: String) {
+        let was = settings.messagesFrom
+        guard who != was else { return }
+        settings.messagesFrom = who
+        messagesFromFailed = false
+        Task {
+            do {
+                try await api.setMessagesFrom(who)
+            } catch {
+                settings.messagesFrom = was
+                messagesFromFailed = true
             }
         }
     }

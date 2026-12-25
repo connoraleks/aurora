@@ -210,6 +210,13 @@ struct MainTabView: View {
                 showSocial(.friends)
                 showFirstScreen(.social)
                 links.pending = nil
+            case .messages:
+                showSocial(.messages)
+                showFirstScreen(.social)
+                links.pending = nil
+            case .chat:
+                // SocialView pushes the chat over the Messages list and clears the link.
+                showSocial(.messages)
             case .you:
                 showFirstScreen(.you)
                 links.pending = nil
@@ -241,6 +248,10 @@ struct MainTabView: View {
                     showSocial(.clubs)
                     showFirstScreen(.social)
                     links.pending = nil
+                } else if destination == .messages {
+                    links.pending = .messages
+                } else if case .some(.chat(let id)) = destination {
+                    links.pending = .chat(.conversation(id))
                 } else if case .some(.club(let route)) = destination {
                     // Club screens open under the Social tab.
                     links.pending = .club(route)
@@ -299,27 +310,26 @@ struct MainTabView: View {
         } else if #available(iOS 18.0, *) {
             // Where the status bar is a column down the right edge, iOS shrinks this bar to
             // an icon-only pill in that column; it's hidden there and `rail` draws the tabs.
-            let barVisibility: Visibility = usesRail ? .hidden : .automatic
             TabView(selection: tabSelection) {
                 SwiftUI.Tab("Home", systemImage: "house", value: Tab.home) {
                     HomeView(api: api)
                         .miniPlayer(api: api)
                         .environment(\.columnToolbarTab, .home)
-                        .toolbar(barVisibility, for: .tabBar)
+                        .hidesTabBar(usesRail)
                         .tabBarOnCard()
                 }
                 SwiftUI.Tab("Library", systemImage: "books.vertical", value: Tab.shelf) {
                     ShelfView(api: api)
                         .miniPlayer(api: api)
                         .environment(\.columnToolbarTab, .shelf)
-                        .toolbar(barVisibility, for: .tabBar)
+                        .hidesTabBar(usesRail)
                         .tabBarOnCard()
                 }
                 SwiftUI.Tab("Social", systemImage: "person.2", value: Tab.social) {
                     SocialView(api: api, section: $socialSection)
                         .miniPlayer(api: api)
                         .environment(\.columnToolbarTab, .social)
-                        .toolbar(barVisibility, for: .tabBar)
+                        .hidesTabBar(usesRail)
                         .tabBarOnCard()
                 }
                 .badge(notifications.badges.socialTotal)
@@ -327,7 +337,7 @@ struct MainTabView: View {
                     YouView(api: api)
                         .miniPlayer(api: api)
                         .environment(\.columnToolbarTab, .you)
-                        .toolbar(barVisibility, for: .tabBar)
+                        .hidesTabBar(usesRail)
                         .tabBarOnCard()
                 } label: {
                     Label { Text("You") } icon: { youIcon }
@@ -337,31 +347,30 @@ struct MainTabView: View {
                     SearchView(api: api)
                         .miniPlayer(api: api)
                         .environment(\.columnToolbarTab, .search)
-                        .toolbar(barVisibility, for: .tabBar)
+                        .hidesTabBar(usesRail)
                         .tabBarOnCard()
                 }
             }
         } else {
-            let barVisibility: Visibility = usesRail ? .hidden : .automatic
             TabView(selection: tabSelection) {
                 HomeView(api: api)
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .home)
-                    .toolbar(barVisibility, for: .tabBar)
+                    .hidesTabBar(usesRail)
                     .tabBarOnCard()
                     .tabItem { Label("Home", systemImage: "house") }
                     .tag(Tab.home)
                 ShelfView(api: api)
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .shelf)
-                    .toolbar(barVisibility, for: .tabBar)
+                    .hidesTabBar(usesRail)
                     .tabBarOnCard()
                     .tabItem { Label("Library", systemImage: "books.vertical") }
                     .tag(Tab.shelf)
                 SocialView(api: api, section: $socialSection)
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .social)
-                    .toolbar(barVisibility, for: .tabBar)
+                    .hidesTabBar(usesRail)
                     .tabBarOnCard()
                     .tabItem { Label("Social", systemImage: "person.2") }
                     .badge(notifications.badges.socialTotal)
@@ -369,14 +378,14 @@ struct MainTabView: View {
                 YouView(api: api)
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .you)
-                    .toolbar(barVisibility, for: .tabBar)
+                    .hidesTabBar(usesRail)
                     .tabBarOnCard()
                     .tabItem { Label { Text("You") } icon: { youIcon } }
                     .tag(Tab.you)
                 SearchView(api: api)
                     .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .search)
-                    .toolbar(barVisibility, for: .tabBar)
+                    .hidesTabBar(usesRail)
                     .tabBarOnCard()
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
                     .tag(Tab.search)
@@ -469,7 +478,7 @@ struct MainTabView: View {
         reselect.reselect(tab)
     }
 
-    /// Opens the Social tab on one of its halves.
+    /// Opens the Social tab on Friends, Clubs or Messages.
     private func showSocial(_ section: SocialSection) {
         socialSection = section
         selection = .social
@@ -488,5 +497,16 @@ struct MainTabView: View {
         .opacity(0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+private extension View {
+    /// Hides the system's tab bar where the rail stands in for it. It says nothing otherwise: even
+    /// `.automatic` here would overrule a page that hides the bar for itself (a chat). Said from
+    /// behind the tab, so a Duo folding or unfolding keeps the page and what's being typed in it.
+    func hidesTabBar(_ hidden: Bool) -> some View {
+        background {
+            if hidden { Color.clear.toolbar(.hidden, for: .tabBar) }
+        }
     }
 }

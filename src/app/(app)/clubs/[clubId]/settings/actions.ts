@@ -73,6 +73,16 @@ export async function saveClubSuperlativesAction(clubId: string, on: boolean): P
   return { ok: on ? "Superlatives are on." : "Superlatives are off." };
 }
 
+/** Switch the club's chat on or off (admins; RLS on clubs decides). */
+export async function saveClubChatAction(clubId: string, on: boolean): Promise<ClubSettingsState> {
+  if (!z.uuid().safeParse(clubId).success || typeof on !== "boolean") return { error: "Couldn't save." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("clubs").update({ chat_on: on }).eq("id", clubId).select("id");
+  if (error || !data?.length) return { error: "Couldn't save. Only the owner and admins can switch the chat on or off." };
+  revalidatePath(`/clubs/${clubId}`, "layout");
+  return { ok: on ? "The chat is on." : "The chat is off." };
+}
+
 const memberSchema = z.object({ clubId: z.uuid(), userId: z.uuid() });
 
 /** Make a member an admin, or an admin a member again (owner only; the RPC checks). */

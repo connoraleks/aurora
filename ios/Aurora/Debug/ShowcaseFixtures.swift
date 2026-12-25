@@ -6,8 +6,8 @@ import UIKit
 /// titles and numbers are made up; covers are left empty so the app draws its typographic
 /// placeholders (`-showcaseCovers` paints made-up ones, for the backdrop's cover glows).
 enum ShowcaseFixtures {
-    private static func id(_ n: Int) -> UUID { UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", n))! }
-    private static func s(_ u: UUID) -> String { u.uuidString.lowercased() }
+    static func id(_ n: Int) -> UUID { UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", n))! }
+    static func s(_ u: UUID) -> String { u.uuidString.lowercased() }
 
     // People
     static let me = id(1)
@@ -241,7 +241,7 @@ enum ShowcaseFixtures {
             // The club's look: a forest seal with the bookworm, and a motto in the same ink.
             "emblem": ["frame": "seal", "ink": "forest", "motif": "worm", "initials": "TR"], "motto": "One more chapter",
             // Superlatives are on (the switch in club settings turns them off).
-            "superlatives": true,
+            "superlatives": true, "chat_on": true,
         ]
         // `-showcaseHome clubadmin`: Sam is an admin, to reach what only admins see in club settings.
         t["club_memberships"] = [(priya, "owner"), (me, clubAdmin ? "admin" : "member"), (leo, "member"), (ana, "member")].map { u, role in
@@ -344,7 +344,11 @@ enum ShowcaseFixtures {
         ]]
         t["club_invites"] = []
         t["club_wishlists"] = sociable ? [me, priya, leo].map { ["club_id": s(club), "user_id": s($0), "collection_id": NSNull()] } : []
-        t["reports"] = []
+        // An admin has one to look at: a message in the club's chat (ShowcaseChats).
+        t["reports"] = !clubAdmin ? [] : [[
+            "id": s(id(1091)), "club_id": s(club), "subject_type": "message", "subject_id": s(id(1160)), "reason": "harassment",
+            "details": NSNull(), "status": "open", "created_at": ago(minutes: 30), "reporter": person(ana),
+        ]]
         func comment(_ n: Int, _ author: UUID, _ at: Double, _ label: String, _ body: String, parent: Int? = nil,
                      minutes: Double, reactions: [(String, UUID)] = []) -> [String: Any] {
             let p = people.first { $0.0 == author }!
@@ -498,7 +502,7 @@ enum ShowcaseFixtures {
             // `-showcaseBadges`: something new in the club and from a friend, to shoot the
             // Social tab's badge and the counts on its switch.
             guard ProcessInfo.processInfo.arguments.contains("-showcaseBadges") else { return [String: Any]() }
-            return ["unread": 5, "friends": 2, "clubs": [s(club): 3]] as [String: Any]
+            return ["unread": 5, "friends": 2, "clubs": [s(club): 3], "messages": ShowcaseChats.waiting] as [String: Any]
         case "sync_achievements" where ProcessInfo.processInfo.arguments.contains("-showcaseUnlock"):
             // One new achievement, for the card that says so.
             return [["key": "on_a_roll", "level": 1, "backfilled": false]] as [[String: Any]]
@@ -1096,6 +1100,9 @@ enum ShowcaseFixtures {
         // The Social tab on each half, and the You tab.
         case "social": return .clubs
         case "friends": return .friends
+        case "messages": return .messages
+        case "chat": return .chat(.conversation(ShowcaseChats.club))
+        case "chat-friend": return .chat(.friend("anareyes"))
         case "you": return .you
         case "club": return .notification("clubs/\(s(club))")
         case "discussion": return .notification("clubs/\(s(club))/books/\(s(cbLantern))")

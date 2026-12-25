@@ -17,8 +17,8 @@ final class DeepLinks {
         /// An Aurora book id: Home opens it (the reader if the file is on this device).
         case book(UUID)
         /// Switch to Library (Home's getting-started steps, and the Year bookshelf widget's
-        /// aurora://library), or to the Social tab on its Clubs or Friends half (in-app only).
-        case shelf, clubs, friends
+        /// aurora://library), or to the Social tab on Clubs, Friends or Messages (in-app only).
+        case shelf, clubs, friends, messages
         /// In-app only: the You tab (your own profile and account).
         case you
         /// League and duels: the app switches to Social's Friends half and pushes the page.
@@ -42,6 +42,8 @@ final class DeepLinks {
         /// A club screen: the app switches to the Social tab and ClubsView pushes it there, so the
         /// tab bar shows where you are.
         case club(ClubRoute)
+        /// A chat: Social opens on Messages and pushes it there, so Back leads to the list.
+        case chat(ChatRoute)
         /// A notification tapped (push): a website path such as /clubs/<id>/books/<id>.
         /// Home opens the screen it points to.
         case notification(String)

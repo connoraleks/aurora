@@ -44,6 +44,9 @@ struct AccountSettings: Codable, Equatable {
     /// Saved on its own like the stats switch (`setWeeklyPicks`), so a phone that hasn't
     /// heard it was switched off elsewhere can never switch it back on.
     var weeklyPicks: Bool = true
+    /// Private messages: "friends" or "nobody" (a club's chat is for its members either way).
+    /// Saved on its own (`setMessagesFrom`) for the same reason.
+    var messagesFrom: String = "friends"
 
     static let defaults = AccountSettings()
 
@@ -70,6 +73,7 @@ struct AccountSettings: Codable, Equatable {
         case showReadingNow = "show_reading_now"
         case shareUsageStats = "share_usage_stats"
         case weeklyPicks = "weekly_picks"
+        case messagesFrom = "messages_from"
     }
 
     init() {}
@@ -88,10 +92,12 @@ struct AccountSettings: Codable, Equatable {
         showReadingNow = try c.decodeIfPresent(Bool.self, forKey: .showReadingNow) ?? true
         shareUsageStats = try c.decodeIfPresent(Bool.self, forKey: .shareUsageStats) ?? true
         weeklyPicks = try c.decodeIfPresent(Bool.self, forKey: .weeklyPicks) ?? true
+        messagesFrom = try c.decodeIfPresent(String.self, forKey: .messagesFrom) ?? "friends"
     }
 
-    // Encode default_format even when nil, so "A mix" clears it. share_usage_stats and
-    // weekly_picks are left out on purpose (see `shareUsageStats` and `weeklyPicks`).
+    // Encode default_format even when nil, so "A mix" clears it. share_usage_stats,
+    // weekly_picks and messages_from are left out on purpose (see `shareUsageStats`,
+    // `weeklyPicks` and `messagesFrom`).
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(theme, forKey: .theme)
@@ -346,6 +352,19 @@ extension AuroraAPI {
         try await client
             .from("user_settings")
             .upsert(Row(user_id: userId, weekly_picks: on), onConflict: "user_id")
+            .execute()
+    }
+
+    /// Saves "Who can message me" alone, for the website and the app alike.
+    func setMessagesFrom(_ who: String) async throws {
+        let userId = try await currentUserId()
+        struct Row: Encodable {
+            let user_id: UUID
+            let messages_from: String
+        }
+        try await client
+            .from("user_settings")
+            .upsert(Row(user_id: userId, messages_from: who), onConflict: "user_id")
             .execute()
     }
 

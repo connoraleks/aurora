@@ -549,6 +549,7 @@ struct SearchView: View {
         case .theme: customizingTheme = true
         case .startClub: startingClub = true
         case .discover: links.pending = .discover
+        case .messages: links.pending = .messages
         case .importBooks: importingBooks = true
         case .importFile: links.pending = .importFile
         case .folder: showsFolders = true

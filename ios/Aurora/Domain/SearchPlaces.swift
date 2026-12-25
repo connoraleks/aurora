@@ -4,7 +4,7 @@ import Foundation
 /// src/domain/search.ts has the shared ones, with the same titles and keywords).
 enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
     // Shared with the website.
-    case importBooks, settings, theme, discover, notifications, whatsNew, startClub, stats, readingGoal, clubGoal
+    case importBooks, settings, theme, discover, messages, notifications, whatsNew, startClub, stats, readingGoal, clubGoal
     // Only on iPhone and iPad.
     case importFile, folder, audible
 
@@ -16,6 +16,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .settings: "Settings"
         case .theme: "Theme and colors"
         case .discover: "Discover"
+        case .messages: "Messages"
         case .notifications: "Notifications"
         case .whatsNew: "What's new"
         case .startClub: "Start a club"
@@ -35,6 +36,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .settings: "account profile photo password"
         case .theme: "theme dark light mode night paper background backdrop glow accent color font"
         case .discover: "suggestions recommendations"
+        case .messages: "chat message friend dm text inbox"
         case .notifications: "alerts"
         case .whatsNew: "updates changes"
         case .startClub: "new create club"
@@ -53,6 +55,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .settings: "gearshape"
         case .theme: "paintpalette"
         case .discover: "sparkles"
+        case .messages: "bubble.left.and.bubble.right"
         case .notifications: "bell"
         case .whatsNew: "gift"
         case .startClub: "person.2"

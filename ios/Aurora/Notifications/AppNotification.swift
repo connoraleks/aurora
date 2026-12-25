@@ -155,6 +155,10 @@ struct AppNotification: Codable, Identifiable, Hashable {
             // No name when it came from someone who deleted their account. Tapping opens the club.
             return Text(title: d.actorName == nil ? "You're now the owner of \(club)" : "\(actor) made you the owner of \(club)",
                         body: "You can choose its admins and change anything in Club settings.")
+        // Messages wait in Social, under Messages, never in the bell's list; a push says these.
+        case "message", "club_message", "message_reply":
+            return Text(title: kind == "message" ? actor : kind == "message_reply" ? "\(actor) replied to you in \(club)" : "\(actor) in \(club)",
+                        body: snippet ?? "Sent a message about a book")
         case "reply":
             return Text(title: "\(actor) replied to you about \(book)", body: snippet)
         case "discussion":
@@ -218,7 +222,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             )
         case "report":
             // Only for the people who run Book Worms.
-            let about = d.subjectType == "user" ? "a person" : d.subjectType == "guestbook" ? "a guestbook note" : d.subjectType == "friend_note" ? "a note between friends" : d.subjectType.map { "a \($0)" } ?? "something"
+            let about = d.subjectType == "user" ? "a person" : d.subjectType == "guestbook" ? "a guestbook note" : d.subjectType == "friend_note" ? "a note between friends" : d.subjectType == "message" ? "a message" : d.subjectType.map { "a \($0)" } ?? "something"
             let reasons = [
                 "spam": "Spam", "harassment": "Harassment", "hate": "Hate speech", "sexual": "Sexual content",
                 "spoilers": "Unmarked spoilers", "piracy": "Piracy", "other": "Other",
@@ -250,8 +254,10 @@ struct AppNotification: Codable, Identifiable, Hashable {
     }
 
     /// "now", "5m", "2h", "3d", "4w".
-    func age(now: Date = Date()) -> String {
-        guard let date = ISO8601.parse(updatedAt) else { return "" }
+    func age(now: Date = Date()) -> String { Self.age(of: updatedAt, now: now) }
+
+    static func age(of at: String, now: Date = Date()) -> String {
+        guard let date = ISO8601.parse(at) else { return "" }
         let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
         if minutes < 1 { return "now" }
         if minutes < 60 { return "\(minutes)m" }
@@ -283,6 +289,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "finish_behind":
             // The date is in the book's Finish by row, under More.
             return d.bookId.map { .book($0) } ?? .list
+        case "message", "club_message", "message_reply":
+            return subjectId.map { .chat($0) } ?? .messages
         case "club_invite":
             // You can't open the club until you've joined: the invite is in Social, under Clubs.
             return .clubs
@@ -340,6 +348,10 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case league
         /// Social's Clubs half itself (a club invite waits there).
         case clubs
+        /// One conversation: a club's chat, or the messages with a friend.
+        case chat(UUID)
+        /// Social's Messages list.
+        case messages
         case list
         /// A page that only exists on the website (the reports inbox), by its path.
         case web(String)
@@ -358,6 +370,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             if parts.count > 1 && parts[1].hasPrefix("league") { return .league }
             return fragment == "activity" ? .cheers : .friends
         case "buddy-reads": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.buddyRead) ?? .friends : .friends
+        case "messages": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.chat) ?? .messages : .messages
         case "notifications": return .list
         case "audible": return .audibleSetup
         case "goal": return .club(.goals)
@@ -411,6 +424,7 @@ struct NotifyPrefs: Equatable {
     }
 
     static let categories: [(key: String, label: String, hint: String)] = [
+        ("messages", "Messages", "From friends, and the first new one in a club's chat. Mute any chat from its menu."),
         ("replies", "Replies to you", "When someone answers your comment."),
         ("discussion", "Club discussions", "New posts you can read without spoilers. Several posts fold into one."),
         ("meetings", "Meetings", "New, moved and canceled meetings, and a reminder the day before."),
@@ -420,7 +434,11 @@ struct NotifyPrefs: Equatable {
         ("goals", "Your goals", "When you fall behind on a book you want to finish by a date."),
     ]
 
+    /// Everything but messages can also go to email. A message never does.
+    static func canEmail(_ category: String) -> Bool { category != "messages" }
+
     static let defaults: [String: Channels] = [
+        "messages": .init(push: true, email: false),
         "replies": .init(push: true, email: true),
         "discussion": .init(push: true, email: false),
         "meetings": .init(push: true, email: true),

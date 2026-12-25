@@ -8,18 +8,19 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { canChangeRole, canEditClub, canLeave, canRemove, isOwner } from "@/domain/club-roles";
 import { countOpenReports, getClub } from "@/lib/data";
+import { getClubChatOn } from "@/lib/chat";
 import { getClubSuperlatives } from "@/lib/club-superlatives";
 import { getViewer } from "@/lib/supabase/server";
 import { removeMemberAction, setMemberRoleAction } from "./actions";
 import { ReportClub } from "./report-club";
-import { ClubDetailsForm, ClubLookForm, ClubSuperlativesSwitch, DeleteClub, LeaveClub, TransferOwnership } from "./forms";
+import { ClubChatSwitch, ClubDetailsForm, ClubLookForm, ClubSuperlativesSwitch, DeleteClub, LeaveClub, TransferOwnership } from "./forms";
 
 export const metadata: Metadata = { title: "Club settings" };
 
 /** Everything about running a club: its name, members and roles, leaving, handing over, deleting. */
 export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[clubId]/settings">) {
   const { clubId } = await params;
-  const [club, viewer, superlatives] = await Promise.all([getClub(clubId), getViewer(), getClubSuperlatives(clubId)]);
+  const [club, viewer, superlatives, chatOn] = await Promise.all([getClub(clubId), getViewer(), getClubSuperlatives(clubId), getClubChatOn(clubId)]);
   if (!club || !viewer) notFound();
   const me = club.myRole;
   const openReports = canEditClub(me) ? await countOpenReports(club.id) : 0;
@@ -47,6 +48,17 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
           </CardHeader>
           <CardBody>
             <ClubLookForm clubId={club.id} clubName={club.name} saved={club.look} />
+          </CardBody>
+        </Card>
+      )}
+
+      {canEditClub(me) && (
+        <Card id="chat" className="scroll-mt-24">
+          <CardHeader>
+            <CardTitle>Chat</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <ClubChatSwitch clubId={club.id} saved={chatOn} />
           </CardBody>
         </Card>
       )}
@@ -136,7 +148,7 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
         <CardBody>
           {canEditClub(me) ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-ink-muted">What members reported in this club&apos;s discussions and meetings.</p>
+              <p className="text-sm text-ink-muted">What members reported in this club&apos;s chat, discussions and meetings.</p>
               <ButtonLink href={`/clubs/${club.id}/reports`} size="sm" variant="secondary">
                 See reports
               </ButtonLink>

@@ -33,6 +33,8 @@ struct ClubView: View {
     @State private var overlaps: [WishlistOverlap] = []
     @State private var wishlists: [ClubWishlistShare] = []
     @State private var openReports = 0
+    /// The club's chat; nil when an admin switched it off.
+    @State private var chat: Conversation?
     @State private var me: UUID?
     @State private var loaded = false
     @State private var error: String?
@@ -263,7 +265,8 @@ struct ClubView: View {
         // Reports wait for an admin, so they come first; settled ones stay in Club settings.
         let reports = openReports > 0
             ? [HubRow(route: .reports(club.id), title: "Reports", status: ClubHub.reports(open: openReports), badge: "\(openReports)")] : []
-        var items: [HubRow] = reports + [
+        // Then the chat, right under the book: talk is the everyday thing here.
+        var items: [HubRow] = reports + (chat.map { [chatRow($0)] } ?? []) + [
             HubRow(route: .vote(club.id), title: "Next book vote", status: vote.line, badge: vote.badge),
             HubRow(route: .polls(club.id), title: "Polls", status: ClubHub.polls(open: polls.filter(\.isOpen).count)),
             HubRow(route: .wishlists(club.id), title: "Wishlists",
@@ -281,12 +284,24 @@ struct ClubView: View {
         }
         return VStack(spacing: 0) {
             ForEach(items) { item in
-                NavigationLink(value: item.route) { HubRowView(row: item) }
-                    .buttonStyle(.plain)
+                Group {
+                    switch item.place {
+                    case .club(let route): NavigationLink(value: route) { HubRowView(row: item) }
+                    case .chat(let route): NavigationLink(value: route) { HubRowView(row: item) }
+                    }
+                }
+                .buttonStyle(.plain)
                 if item.id != items.last?.id { RowDivider() }
             }
         }
         .glassPanel(padding: 0)
+    }
+
+    private func chatRow(_ chat: Conversation) -> HubRow {
+        let last = chat.last.map { _ in Chat.preview(chat, me: me, filter: notificationsModel?.filterProfanity ?? true) }
+        let new = chat.muted ? 0 : chat.unread
+        return HubRow(chat: .conversation(chat.id), title: "Chat", status: ClubHub.chat(last: last),
+                      badge: new > 0 ? "\(new > 99 ? "99+" : String(new)) new" : nil)
     }
 
     // MARK: Loading
@@ -316,6 +331,7 @@ struct ClubView: View {
             async let superlativesTask: ClubSuperlatives = api.clubSuperlatives(clubId)
             async let pastTask: [ClubBook] = api.finishedClubBooks(clubId: clubId)
             async let unreadTask: [UUID: Int] = api.clubDiscussionUnread(clubId: clubId)
+            async let chatTask: Conversation? = api.clubChat(clubId)
             if let current = detail.current {
                 progress = (try? await api.membersProgress(bookId: current.bookId, userIds: detail.members.map(\.userId))) ?? []
             } else {
@@ -331,6 +347,7 @@ struct ClubView: View {
             openRound = ((try? await roundsTask) ?? []).first { $0.status != "closed" }
             overlaps = (try? await overlapTask) ?? []
             wishlists = (try? await wishlistsTask) ?? []
+            chat = await chatTask
             if detail.myRole.isAdmin { openReports = await api.openReportCount(clubId: clubId) }
             if let url = detail.current?.book.coverURL, backdrop == nil {
                 backdrop = await CoverLoader.image(for: url)
@@ -351,11 +368,25 @@ struct ClubView: View {
 
 /// One row of the club page's list: a name, a short status, a badge when something waits.
 struct HubRow: Identifiable {
-    let route: ClubRoute
+    /// The page it opens: one of the club's, or its chat.
+    enum Place {
+        case club(ClubRoute)
+        case chat(ChatRoute)
+    }
+
+    let place: Place
     let title: String
     let status: String
     var badge: String?
     var id: String { title }
+
+    init(route: ClubRoute, title: String, status: String, badge: String? = nil) {
+        (place, self.title, self.status, self.badge) = (.club(route), title, status, badge)
+    }
+
+    init(chat: ChatRoute, title: String, status: String, badge: String? = nil) {
+        (place, self.title, self.status, self.badge) = (.chat(chat), title, status, badge)
+    }
 }
 
 struct HubRowView: View {

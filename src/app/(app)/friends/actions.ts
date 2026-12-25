@@ -71,7 +71,7 @@ export interface ReportState {
 }
 
 const reportSchema = z.object({
-  subjectType: z.enum(["user", "comment", "club", "meeting", "quote", "guestbook", "friend_note"]),
+  subjectType: z.enum(["user", "comment", "club", "meeting", "quote", "guestbook", "friend_note", "message"]),
   subjectId: z.uuid(),
   reason: z.enum(["spam", "harassment", "hate", "sexual", "spoilers", "piracy", "other"], "Pick a reason."),
   details: z
@@ -106,9 +106,10 @@ const resolveSchema = z.object({
   reportId: z.uuid(),
   status: z.enum(["actioned", "dismissed"]),
   hideCommentId: z.union([z.literal(""), z.uuid()]).default(""),
+  hideMessageId: z.union([z.literal(""), z.uuid()]).default(""),
 });
 
-/** Club admins close reports about their club's content, optionally hiding the comment. */
+/** Club admins close reports about their club's content, optionally hiding the comment or message. */
 export async function resolveReportAction(formData: FormData) {
   const p = resolveSchema.parse(Object.fromEntries(formData));
   const supabase = await createClient();
@@ -121,6 +122,11 @@ export async function resolveReportAction(formData: FormData) {
       .select("id");
     // Leave the report open rather than closing it on a comment that's still showing.
     if (!hidden?.length) throw new Error("Couldn't hide that comment.");
+  }
+  if (p.hideMessageId) {
+    // The database checks they run the club the message is in.
+    const { error } = await supabase.rpc("hide_message", { p_message: p.hideMessageId, p_hidden: true });
+    if (error) throw new Error("Couldn't hide that message.");
   }
   await supabase.from("reports").update({ status: p.status }).eq("id", p.reportId).eq("club_id", p.clubId);
   revalidatePath(`/clubs/${p.clubId}/reports`);

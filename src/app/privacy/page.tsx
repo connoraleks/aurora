@@ -50,6 +50,10 @@ export default function PrivacyPage() {
             What you tell Discover: genres you like or avoid, the length you prefer, and the picks you turn down,
             with your reason if you give one.
           </li>
+          <li>
+            Messages you write in a club&rsquo;s chat or to a friend, your reactions, the book and place a message is
+            about, which chats you muted and when you last opened each one.
+          </li>
           <li>Friends and cheers, plus anyone you block or report.</li>
           <li>Your settings, including your time zone (so meeting times read correctly).</li>
           <li>When you were last active in the app or on the website (one time, kept up to date), and the book you&rsquo;re reading right now.</li>
@@ -95,6 +99,19 @@ export default function PrivacyPage() {
         can&rsquo;t see you. If someone reports something you posted, the people who run Book Worms can see it in
         order to review the report.
         <p className="mt-2">
+          Messages to a friend can be read by the two of you, and a club&rsquo;s chat by the club&rsquo;s members, including
+          people who join later. We store them so you can read them on any device and look back at them, and they
+          aren&rsquo;t end-to-end encrypted. We don&rsquo;t read them unless someone reports one.
+        </p>
+        <p className="mt-2">
+          You can delete your own messages at any time while you&rsquo;re in the chat: hold one, or open its menu on the
+          website, and choose Delete. Its words are then gone for everyone, apart from our backups, which are kept for
+          about 30 days, and a report, if somebody reported it. A report keeps a copy of that message and up to five
+          before it, for the people who run Book Worms; a report from a club chat also shows the reported message to that
+          club&rsquo;s owner and admins. We delete that copy 90 days after the report is settled. Messages are never sent by
+          email, and they&rsquo;re not used for ads, usage stats or training AI.
+        </p>
+        <p className="mt-2">
           Your page needs an account to open unless you switch on &ldquo;Let anyone open my page&rdquo;, which is off
           until you do. With it on, anyone with your page&rsquo;s link sees your name, username, photo, bookplate, the
           year you joined, how many books you&rsquo;ve read, the kind of reader you are, your Top 8, what you&rsquo;re
@@ -116,7 +133,8 @@ export default function PrivacyPage() {
 
       <Section title="Notifications and email">
         We email you sign-in codes, and, if you leave them on, notifications about replies, meetings and friend
-        requests. Push notifications go through Apple. You choose which ones you get in{" "}
+        requests. Push notifications go through Apple, and one about a message can show its first words, unless it&rsquo;s about
+        a book you may not have finished. You choose which ones you get in{" "}
         <Link href="/settings#notifications" className="underline underline-offset-4">Settings → Notifications</Link>.
       </Section>
 
@@ -223,15 +241,17 @@ export default function PrivacyPage() {
       <Section title="How long we keep it">
         We keep your account data until you delete it or delete your account. Feedback and reports are kept after
         that, no longer linked to you, so we can keep fixing problems and keep people safe. Usage counts carry only
-        the scrambled code, and crash reports not even that, so we can&rsquo;t pick yours out to remove them. Copies in our hosting services&rsquo; logs
-        and backups clear on their own schedule.
+        the scrambled code, and crash reports not even that, so we can&rsquo;t pick yours out to remove them. Messages
+        stay until their writer deletes them. What you delete can stay in our backups for about 30 days, and copies in
+        our hosting services&rsquo; logs clear on their own schedule.
       </Section>
 
       <Section title="Deleting your account">
         Go to <Link href="/settings#account" className="underline underline-offset-4">Settings → Account</Link> and
         choose Delete account (in the iPhone app: You → the gear → Settings → Delete account). Your profile, library,
         progress, quotes, photos and guestbook notes are removed, and comments you left in clubs stay for the other
-        members but are no longer linked to you. You can also ask us to do it by email.
+        members but are no longer linked to you. So do messages in a club&rsquo;s chat; your private conversations with
+        friends are deleted for both of you. You can also ask us to do it by email.
       </Section>
 
       <Section title="Children">
