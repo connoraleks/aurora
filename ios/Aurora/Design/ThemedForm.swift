@@ -140,7 +140,7 @@ struct DestructiveButton: View {
     }
 }
 
-/// A button in a form or on a card that is only words in the accent color ("Change photo", "Add
+/// A button in a form or on a card that is only words in the accent color ("Change picture", "Add
 /// option"). A plain `Button` there is regular weight, and a thin line of color on Paper's light
 /// cards was hard to see (Connor, 2026-12-25). Links, share links and photo pickers take
 /// `accentWords()` instead. Not for a button with a fill, a row in ink, or a menu's rows.

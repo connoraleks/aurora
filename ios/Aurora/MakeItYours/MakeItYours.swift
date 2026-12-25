@@ -5,13 +5,14 @@ import SwiftUI
 /// new and Settings open it. The website has the same steps in the same order at /make-it-yours
 /// (src/domain/make-it-yours.ts), without the app icon and widgets, which a website doesn't have.
 enum MakeItYoursStep: String, CaseIterable, Identifiable {
-    case theme, bookcase, icon, widgets, more
+    case theme, picture, bookcase, icon, widgets, more
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .theme: "Pick a theme"
+        case .picture: "Choose your picture"
         case .bookcase: "Set up your bookcase"
         case .icon: "Pick an app icon"
         case .widgets: "Add a widget"
@@ -22,6 +23,7 @@ enum MakeItYoursStep: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .theme: "It colors the whole app, and friends see it on your page."
+        case .picture: "Friends and clubs see it beside your name."
         case .bookcase: "Your Library stands on these shelves, and friends see them on your page."
         case .icon: "It changes on your Home Screen right away."
         case .widgets: "Your book, your shelf and your goals, without opening the app."

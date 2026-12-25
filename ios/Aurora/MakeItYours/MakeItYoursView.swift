@@ -6,10 +6,15 @@ struct MakeItYoursView: View {
     let api: AuroraAPI
     /// Gets what was saved, for a screen behind that keeps its own copy (Settings).
     var onSaved: (MyPageSettings) -> Void = { _ in }
+    /// Gets a new picture's address once it's saved.
+    var onPicture: (String?) -> Void
     @State private var model: MakeItYoursModel
     @State private var step: MakeItYoursStep
     @State private var closing = false
     @State private var opened: Opened?
+    /// You, for the picture step. Nil until read, or when it couldn't be.
+    @State private var me: ProfileSummary?
+    @State private var choosing: Choosing?
     @State private var customAccent = AppTheme.defaultCustomAccent
     @State private var customBackdrop = AppTheme.defaultCustomBackdrop
     /// Library's Covers or Spines, on this device. The same key ShelfView keeps.
@@ -29,12 +34,21 @@ struct MakeItYoursView: View {
         var id: String { rawValue }
     }
 
+    /// The picture sheet, on a drawing if that's what was tapped.
+    private struct Choosing: Identifiable {
+        let id = UUID()
+        var first: ProfilePicture?
+    }
+
     private struct FinishMomentRoute: Hashable {}
 
     /// `model` and `step` are for the layout harness and tests.
-    init(api: AuroraAPI, model: MakeItYoursModel? = nil, step: MakeItYoursStep = .theme, onSaved: @escaping (MyPageSettings) -> Void = { _ in }) {
+    init(api: AuroraAPI, model: MakeItYoursModel? = nil, step: MakeItYoursStep = .theme,
+         onPicture: @escaping (String?) -> Void = { _ in SettingsView.announceChange() },
+         onSaved: @escaping (MyPageSettings) -> Void = { _ in }) {
         self.api = api
         self.onSaved = onSaved
+        self.onPicture = onPicture
         _model = State(initialValue: model ?? MakeItYoursModel(api: api))
         _step = State(initialValue: step)
     }
@@ -66,6 +80,7 @@ struct MakeItYoursView: View {
             await model.start()
             rememberCustomColors()
         }
+        .task { me = try? await api.myProfile() }
         // Leaving the app: don't wait out the pause.
         .onChange(of: scenePhase) { _, phase in if phase == .background { Task { await model.save() } } }
         .sheet(item: $opened) { place in
@@ -77,6 +92,12 @@ struct MakeItYoursView: View {
                     arrangementCache = saved.cached
                 }
                 .followsAppTheme()
+            }
+        }
+        .sheet(item: $choosing) { choosing in
+            ProfilePictureSheet(api: api, name: me?.displayName ?? "", url: me?.avatarUrl, first: choosing.first) { url in
+                me?.avatarUrl = url
+                onPicture(url)
             }
         }
         // A pick that couldn't be saved asks before it's dropped; anything else is saved on the way out.
@@ -231,6 +252,8 @@ struct MakeItYoursView: View {
     private func adopt(_ saved: MyPageSettings) {
         model.adopt(saved)
         rememberCustomColors()
+        // An edited bookplate redraws your picture when it is your picture.
+        Task { if let now = try? await api.myProfile() { me = now } }
     }
 
     private func rememberCustomColors() {
@@ -243,6 +266,7 @@ struct MakeItYoursView: View {
     @ViewBuilder private var content: some View {
         switch step {
         case .theme: themeStep
+        case .picture: pictureStep
         case .bookcase: bookcaseStep
         case .icon: AppIconPickerRow(showsTitle: false).glassPanel()
         case .widgets: WidgetGallery()
@@ -292,6 +316,50 @@ struct MakeItYoursView: View {
             settings.theme.accent = accent
             settings.theme.accentColor = accent == .custom ? customAccent : nil
             if let font { settings.theme.font = font }
+        }
+    }
+
+    // MARK: Picture
+
+    /// Your picture now, and the drawings. Everything opens the one picture sheet, which has its
+    /// own Save: a tap here never replaces a photo by itself.
+    private var pictureStep: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
+                AvatarImage(url: me?.avatarUrl, name: me?.displayName ?? "", outlined: true)
+                    .frame(width: 64, height: 64)
+                Button(me?.avatarUrl == nil ? "Add a picture" : "Change picture") { choosing = Choosing() }
+                    .buttonStyle(.pillSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassPanel()
+            .boxed()
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Ready-made pictures, in any of eight colors")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                // Twelve pictures in even rows, like the sheet they open: six across where there's room.
+                ViewThatFits(in: .horizontal) {
+                    drawings(across: 6).frame(minWidth: 460)
+                    drawings(across: 4)
+                }
+            }
+            .glassPanel()
+            .boxed()
+        }
+    }
+
+    private func drawings(across columns: Int) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: columns), spacing: 14) {
+            ForEach(ProfilePicture.Drawing.allCases) { drawing in
+                let picture = ProfilePicture(drawing: drawing, tint: drawing.shownIn)
+                Button { choosing = Choosing(first: picture) } label: {
+                    ProfilePictureView(picture: picture, decorative: true).pictureCircle().contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(picture.label)
+            }
         }
     }
 

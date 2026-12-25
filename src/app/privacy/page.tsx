@@ -26,7 +26,7 @@ export default function PrivacyPage() {
       <Section title="What we keep">
         <ul className="list-disc space-y-1 pl-5">
           <li>Your email address, and your password if you set one (stored only as a secure hash).</li>
-          <li>Your profile: display name, username, bio and photo.</li>
+          <li>Your profile: display name, username, bio and picture.</li>
           <li>
             Your reading: books in your library, progress, reading sessions, goals, ratings and reviews, and any
             cover photo you upload for a book.
@@ -113,7 +113,7 @@ export default function PrivacyPage() {
         </p>
         <p className="mt-2">
           Your page needs an account to open unless you switch on &ldquo;Let anyone open my page&rdquo;, which is off
-          until you do. With it on, anyone with your page&rsquo;s link sees your name, username, photo, bookplate, the
+          until you do. With it on, anyone with your page&rsquo;s link sees your name, username, picture, bookplate, the
           year you joined, how many books you&rsquo;ve read, the kind of reader you are, your Top 8, what you&rsquo;re
           reading with your progress, and your latest books with your ratings. They never see private books, reviews,
           quotes, reading dates, friends or clubs. We ask search engines not to list these pages, and switching it off

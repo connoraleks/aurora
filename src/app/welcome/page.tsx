@@ -35,7 +35,7 @@ export default async function WelcomePage({ searchParams }: PageProps<"/welcome"
               : "This is how your friends and clubs will see you."}
           </p>
         </div>
-        <WelcomeForm username={profile.username} displayName={profile.display_name} next={next} />
+        <WelcomeForm userId={profile.id} username={profile.username} displayName={profile.display_name} pictureUrl={profile.avatar_url} next={next} />
       </div>
     </main>
   );

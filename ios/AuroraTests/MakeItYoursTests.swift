@@ -15,8 +15,8 @@ final class MakeItYoursTests: XCTestCase {
     }
 
     func testStepsLeaveOutWhatThereIsnt() {
-        XCTAssertEqual(MakeItYoursStep.steps(shelfLook: true, icons: true), [.theme, .bookcase, .icon, .widgets, .more])
-        XCTAssertEqual(MakeItYoursStep.steps(shelfLook: false, icons: false), [.theme, .widgets, .more])
+        XCTAssertEqual(MakeItYoursStep.steps(shelfLook: true, icons: true), [.theme, .picture, .bookcase, .icon, .widgets, .more])
+        XCTAssertEqual(MakeItYoursStep.steps(shelfLook: false, icons: false), [.theme, .picture, .widgets, .more])
     }
 
     func testEveryWidgetHasItsPicture() {

@@ -2,10 +2,11 @@ import { BOOKPLATE_MOTIF_PATHS } from "./bookplate-motifs";
 
 /**
  * A bookplate: a small emblem a reader makes for themselves from a frame, an ink, a line
- * drawing and up to three initials. It stands in for a photo when they have none, sits
- * beside the photo when they do, signs their guestbook notes and stamps their share
- * pictures. Stored on profiles.bookplate; the database checks the same lists
- * (app.is_bookplate), and the iPhone app mirrors this file (ios/Aurora/Domain/Bookplate.swift).
+ * drawing and up to three initials. It is their stamp: it signs their guestbook notes, stamps
+ * their share pictures and sits beside their picture on their page. It is their picture only
+ * when they choose it (./profile-picture.ts), or while they have none. Stored on
+ * profiles.bookplate; the database checks the same lists (app.is_bookplate), and the iPhone app
+ * mirrors this file (ios/Aurora/Domain/Bookplate.swift).
  */
 
 export const BOOKPLATE_FRAMES = ["round", "seal", "plate"] as const;

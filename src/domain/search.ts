@@ -130,7 +130,7 @@ export interface SearchPlace {
 
 export const SEARCH_PLACES: readonly SearchPlace[] = [
   { id: "import", title: "Import from Goodreads and more", href: "/shelf/import", words: "import goodreads storygraph hardcover audible csv" },
-  { id: "settings", title: "Settings", href: "/settings", words: "account profile photo password" },
+  { id: "settings", title: "Settings", href: "/settings", words: "account profile photo picture avatar password" },
   { id: "theme", title: "Theme and colors", href: "/profile/customize/theme", words: "theme dark light mode night paper background backdrop glow accent color font" },
   { id: "make-it-yours", title: "Make it yours", href: "/make-it-yours", words: "customize personalize walkthrough bookcase shelf" },
   { id: "discover", title: "Discover", href: "/shelf/discover", words: "suggestions recommendations" },

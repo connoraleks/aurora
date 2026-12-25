@@ -6,6 +6,8 @@ import SwiftUI
 struct WelcomeView: View {
     let api: AuroraAPI
     let onDone: () -> Void
+    /// The drawing to start with when there is no account to follow from (the layout harness).
+    var sampleStarter: ProfilePicture? = nil
     @Environment(AuthModel.self) private var auth
 
     @State private var displayName = ""
@@ -14,6 +16,10 @@ struct WelcomeView: View {
     @State private var isSaving = false
     @State private var error: String?
     @State private var heardFrom: HeardFrom?
+    /// Your picture, once one is saved. Until then the drawing you start with shows.
+    @State private var pictureURL: String?
+    @State private var starter: ProfilePicture?
+    @State private var choosingPicture = false
     /// The club a waiting invite link is joining (the join sheet opens after this screen).
     @State private var invite: AuroraAPI.InvitePreview?
     @FocusState private var focus: Field?
@@ -37,6 +43,8 @@ struct WelcomeView: View {
                 if let invite {
                     PendingInviteCard(preview: invite, detail: "Next you'll see the club and join.")
                 }
+
+                pictureRow
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Your name").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
@@ -91,6 +99,33 @@ struct WelcomeView: View {
         .pendingInvitePreview(api: api, preview: $invite)
         .scrollDismissesKeyboard(.interactively)
         .task { await load() }
+        .sheet(isPresented: $choosingPicture) {
+            ProfilePictureSheet(api: api, name: displayName, url: pictureURL, starter: starter) { pictureURL = $0 }
+        }
+    }
+
+    /// A new member starts with a drawing, already chosen for them: Continue keeps it, and
+    /// "Change picture" opens the same sheet Settings has, which saves what they pick right away.
+    private var pictureRow: some View {
+        HStack(spacing: 16) {
+            Group {
+                if let starter, pictureURL == nil {
+                    ProfilePictureView(picture: starter).pictureCircle()
+                } else {
+                    AvatarImage(url: pictureURL, name: displayName)
+                }
+            }
+            .frame(width: 80, height: 80)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Your picture").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                Button("Change picture") {
+                    focus = nil
+                    choosingPicture = true
+                }
+                .buttonStyle(.pillSecondary)
+                .disabled(isSaving || !loaded)
+            }
+        }
     }
 
     /// "How did you hear about Book Worms?": one tap, fine to skip. Tapping the chosen one
@@ -125,7 +160,9 @@ struct WelcomeView: View {
     }
 
     private func load() async {
+        starter = (try? await api.currentUserId()).map { ProfilePicture.starter(userId: $0.uuidString) } ?? sampleStarter
         if let me = try? await api.myProfile() {
+            pictureURL = me.avatarUrl
             username = me.username
             // A name copied from the email address ("jane.doe92") isn't one; leave the box empty.
             displayName = WelcomeRules.looksLikeEmailName(me.displayName, email: email) ? "" : me.displayName
@@ -152,7 +189,9 @@ struct WelcomeView: View {
         Task {
             do {
                 try await api.completeProfile(username: handle, displayName: name)
-                // Optional: a failed save never holds anyone up.
+                // Whoever didn't pick a picture keeps the drawing this screen showed them. Both of
+                // these are optional: a failed save never holds anyone up.
+                if pictureURL == nil, let starter, let file = PictureFile.ready(starter) { _ = try? await api.setAvatar(file) }
                 if let heardFrom { try? await api.saveHeardFrom(heardFrom) }
                 onDone()
             } catch {

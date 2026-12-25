@@ -52,6 +52,20 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-25c",
+    // Ready-made profile pictures, part of the personalization update just below.
+    liveAt: "2026-12-25T04:00:00Z",
+    items: [
+      {
+        title: "Pick a ready-made profile picture",
+        headline: true,
+        how: "In Settings, choose Add a picture or Change picture. Pick one of twelve drawings and a color, upload a photo, or use your bookplate.",
+        icon: "sparkles",
+        action: { label: "Open Settings", to: "settings" },
+      },
+    ],
+  },
+  {
     id: "2026-12-25b",
     // Make it yours: about when its pull request merges.
     liveAt: "2026-12-25T04:00:00Z",
@@ -59,7 +73,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       {
         title: "The personalization update",
         lead: true,
-        how: "Every color choice is in one place now, and there are more shelves, keepsakes, app icons and widgets to choose from.",
+        how: "Every color choice is in one place now, with ready-made profile pictures and more shelves, keepsakes, app icons and widgets to choose from.",
         icon: "sparkles",
         action: { label: "Make it yours", to: "make-it-yours" },
         platforms: ["ios"],
@@ -67,7 +81,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       {
         title: "The personalization update",
         lead: true,
-        how: "Every color choice is in one place now, and there are more shelves and keepsakes to choose from.",
+        how: "Every color choice is in one place now, with ready-made profile pictures and more shelves and keepsakes to choose from.",
         icon: "sparkles",
         action: { label: "Make it yours", to: "make-it-yours" },
         platforms: ["web"],

@@ -2,10 +2,11 @@ import CoreGraphics
 import Foundation
 
 /// A bookplate: a small emblem a reader makes for themselves from a frame, an ink, a line
-/// drawing and up to three initials. It stands in for a photo when they have none, sits
-/// beside the photo when they do, signs their guestbook notes and stamps their share
-/// pictures. Stored on profiles.bookplate (the database checks the same lists); mirrors
-/// src/domain/bookplate.ts line for line.
+/// drawing and up to three initials. It is their stamp: it signs their guestbook notes, stamps
+/// their share pictures and sits beside their picture on their page. It is their picture only
+/// when they choose it (`ProfilePicture`), or while they have none. Stored on
+/// profiles.bookplate (the database checks the same lists); mirrors src/domain/bookplate.ts
+/// line for line.
 struct Bookplate: Codable, Equatable, Hashable {
     enum Frame: String, CaseIterable, Identifiable {
         case round, seal, plate

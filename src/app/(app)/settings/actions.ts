@@ -6,10 +6,12 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { describeBrowser, feedbackSchema } from "@/domain/feedback";
 import { FINISH_MOMENTS, type FinishMoment } from "@/domain/finish-moment";
+import { PICTURE_COLORS, PROFILE_PICTURES } from "@/domain/profile-picture";
 import { parseGenres, type UserSettings } from "@/domain/settings";
 import { settingsSchema } from "@/domain/settings-schema";
 import { displayNameSchema, usernameSchema } from "@/domain/usernames";
-import { publicEnv } from "@/lib/env";
+import { chooseBookplatePicture, chooseReadyPicture, setPicture } from "@/lib/profile-picture";
+import { loadCardBookplate } from "@/lib/share-cards";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { trackUsage } from "@/lib/usage-stats";
 
@@ -64,28 +66,41 @@ export async function saveProfileAction(_prev: FormState, form: FormData): Promi
   return { ok: true };
 }
 
-/**
- * Point the profile at a photo the browser just uploaded to avatars/<user id>/, or clear it
- * (empty url). Older photos in the folder are removed so only the current one is kept.
- */
-export async function saveAvatarAction(url: string): Promise<FormState> {
+/** What saving your picture gives back: its address (null for none), or why it wasn't saved. */
+export type PictureResult = { url: string | null; error?: undefined } | { error: string };
+
+/** Point the profile at a photo the browser just uploaded to avatars/<user id>/, or clear it (empty url). */
+export async function saveAvatarAction(url: string): Promise<PictureResult> {
   const viewer = await getViewer();
   if (!viewer) return { error: "Sign in again." };
-
-  const prefix = `${publicEnv().NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${viewer.id}/`;
-  if (url && !url.startsWith(prefix)) return { error: "That photo didn't upload properly. Try again." };
-
-  const supabase = await createClient();
-  const { error } = await supabase.from("profiles").update({ avatar_url: url || null }).eq("id", viewer.id);
-  if (error) return { error: "Couldn't save your photo. Try again." };
-
-  const keep = url ? url.slice(prefix.length) : null;
-  const { data: files } = await supabase.storage.from("avatars").list(viewer.id);
-  const stale = (files ?? []).filter((f) => f.name !== keep).map((f) => `${viewer.id}/${f.name}`);
-  if (stale.length) await supabase.storage.from("avatars").remove(stale);
-
+  if (!(await setPicture(await createClient(), viewer.id, url || null))) return { error: "Couldn't save your picture. Try again." };
   revalidatePath("/", "layout");
-  return { ok: true };
+  return { url: url || null };
+}
+
+const pictureSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("ready"), picture: z.enum(PROFILE_PICTURES), color: z.enum(PICTURE_COLORS) }),
+  z.object({ kind: z.literal("bookplate") }),
+]);
+
+/** Make a ready-made drawing, or your own bookplate, your picture. */
+export async function savePictureAction(input: z.input<typeof pictureSchema>): Promise<PictureResult> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in again." };
+  const parsed = pictureSchema.safeParse(input);
+  if (!parsed.success) return { error: "Pick a picture." };
+  const supabase = await createClient();
+  let url: string | null;
+  if (parsed.data.kind === "ready") {
+    url = await chooseReadyPicture(supabase, viewer.id, parsed.data);
+  } else {
+    const plate = await loadCardBookplate(supabase, viewer.id);
+    if (!plate) return { error: "You don't have a bookplate yet. Make one in Customize your page." };
+    url = await chooseBookplatePicture(supabase, viewer.id, plate);
+  }
+  if (!url) return { error: "Couldn't save your picture. Try again." };
+  revalidatePath("/", "layout");
+  return { url };
 }
 
 // ---------------------------------------------------------------------------

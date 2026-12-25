@@ -13,7 +13,7 @@ struct BookplateEditorSection: View {
     var make = "Make a bookplate"
     var remove = "Remove bookplate"
 
-    static let bookplateHint = "A little emblem of your own. It takes your photo's place when you have none, sits beside it when you do, signs your guestbook notes and stamps the pictures you share."
+    static let bookplateHint = "A little emblem of your own. It signs your guestbook notes, stamps the pictures you share and sits beside your picture on your page. To use it as your picture too, choose Change picture in Settings."
 
     var body: some View {
         Section {

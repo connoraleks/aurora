@@ -305,14 +305,16 @@ struct PersonView: View {
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                             : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
                         header {
-                            // A bookplate stands in for a missing photo, and sits beside one.
+                            // A bookplate sits beside your picture, or takes its place when it is
+                            // your picture or you have none.
+                            let plateIsPicture = ProfilePicture.bookplateIsPicture(page.person.avatarUrl)
                             HStack(spacing: 10) {
-                                if page.person.avatarUrl != nil || page.bookplate == nil {
+                                if !plateIsPicture || page.bookplate == nil {
                                     AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
                                         .frame(width: 76, height: 76)
                                 }
                                 if let plate = page.bookplate {
-                                    let side: CGFloat = page.person.avatarUrl == nil ? 76 : 56
+                                    let side: CGFloat = plateIsPicture ? 76 : 56
                                     BookplateView(plate: plate, owner: page.person.displayName)
                                         .frame(width: side, height: side)
                                 }

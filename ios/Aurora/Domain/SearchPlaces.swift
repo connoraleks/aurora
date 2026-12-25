@@ -35,7 +35,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
     var keywords: String {
         switch self {
         case .importBooks: "import goodreads storygraph hardcover audible csv"
-        case .settings: "account profile photo password"
+        case .settings: "account profile photo picture avatar password"
         case .theme: "theme dark light mode night paper background backdrop glow accent color font"
         case .makeItYours: "customize personalize walkthrough bookcase shelf"
         case .discover: "suggestions recommendations"

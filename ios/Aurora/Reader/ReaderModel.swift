@@ -466,7 +466,7 @@ final class ReaderModel {
     private var presenceBookId: UUID? { library.book(id: bookId)?.auroraBookId }
 
     /// While the reader is on screen, tells friends "reading now" every couple of minutes
-    /// (they see a green ring on your photo). Ends when the view goes away.
+    /// (they see a green ring on your picture). Ends when the view goes away.
     func keepPresence() async {
         guard api != nil, presenceBookId != nil else { return }
         while !Task.isCancelled {

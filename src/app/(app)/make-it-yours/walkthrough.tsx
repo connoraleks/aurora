@@ -4,13 +4,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useWayBack } from "@/components/back-trail";
+import { PicturePicker } from "@/components/picture-picker";
+import { ProfilePictureMark } from "@/components/profile-picture";
 import { KeepsakeMark, ShelfSample } from "@/components/shelf-look";
 import { Alert } from "@/components/ui/alert";
+import { Avatar } from "@/components/ui/avatar";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { CardCloseButton } from "@/components/ui/card-close";
 import { DEFAULT_CUSTOM_ACCENT, DEFAULT_CUSTOM_BACKDROP, presetFor } from "@/domain/app-theme";
 import { MAKE_IT_YOURS_COOKIE, type MakeItYoursStep } from "@/domain/make-it-yours";
+import type { Bookplate } from "@/domain/bookplate";
+import { PICTURE_SHOWN_IN, PROFILE_PICTURES, readyPictureLabel, type ReadyPicture } from "@/domain/profile-picture";
 import type { PageTheme, SpaceBook } from "@/domain/profile-space";
 import type { AppLook } from "@/domain/settings";
 import type { ShelfLook } from "@/domain/shelf-look";
@@ -21,10 +26,13 @@ import { ModePicker, useLookPreview } from "../profile/customize/look-editor";
 import { ShelfBackPicker, ShelfStylePicker, Spines } from "../profile/customize/shelf-look-editor";
 import { ColorField, PresetPicker, ThemeSample } from "../profile/customize/theme-picker";
 
+/** Whose picture it is: their picture now, and their bookplate when they have one. */
+type Me = { id: string; name: string; picture: string | null; plate: Bookplate | null };
 type Picks = { theme: PageTheme; look: AppLook; shelfLook: ShelfLook };
 
 const WORDS: Record<MakeItYoursStep, { title: string; detail: string }> = {
   theme: { title: "Pick a theme", detail: "It colors the whole app, and friends see it on your page." },
+  picture: { title: "Choose your picture", detail: "Friends and clubs see it beside your name." },
   bookcase: { title: "Set up your bookcase", detail: "Your Library stands on these shelves, and friends see them on your page." },
   more: { title: "More to make yours", detail: "Open any of these now. This walkthrough stays in Settings, under Appearance." },
 };
@@ -38,6 +46,7 @@ const MORE: { title: string; detail: string; href: string }[] = [
 ];
 
 export function Walkthrough({
+  me,
   theme: savedTheme,
   appWide,
   look: savedLook,
@@ -47,6 +56,7 @@ export function Walkthrough({
   cover,
   books,
 }: {
+  me: Me;
   theme: PageTheme;
   /** "Use these colors across the app". Off: a theme picked here shows on your page only. */
   appWide: boolean;
@@ -62,7 +72,7 @@ export function Walkthrough({
 }) {
   const router = useRouter();
   const back = useWayBack({ href: "/home", label: "Home" });
-  const steps: MakeItYoursStep[] = ready.shelf ? ["theme", "bookcase", "more"] : ["theme", "more"];
+  const steps: MakeItYoursStep[] = ready.shelf ? ["theme", "picture", "bookcase", "more"] : ["theme", "picture", "more"];
   const [at, setAt] = useState(0);
   const step = steps[at];
   const [theme, setTheme] = useState(savedTheme);
@@ -153,6 +163,8 @@ export function Walkthrough({
           </>
         )}
 
+        {step === "picture" && <PictureStep me={me} />}
+
         {step === "bookcase" && (
           <>
             <ShelfSample shelf={shelfLook.shelf} back={ready.back ? shelfLook.back : "none"} className="min-h-32 self-stretch rounded-2xl border border-line px-4 pt-5">
@@ -216,6 +228,52 @@ export function Walkthrough({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Your picture now, and the drawings. Everything opens the one picker, which has its own Save: a
+ * tap here never replaces a photo by itself.
+ */
+function PictureStep({ me }: { me: Me }) {
+  const [url, setUrl] = useState(me.picture);
+  const [picking, setPicking] = useState<{ first?: ReadyPicture } | null>(null);
+  return (
+    <>
+      <div className="flex items-center gap-4">
+        <Avatar name={me.name} src={url} size="lg" outlined />
+        <Button variant="secondary" className="whitespace-nowrap" onClick={() => setPicking({})}>
+          {url ? "Change picture" : "Add a picture"}
+        </Button>
+      </div>
+      <fieldset className="flex flex-col">
+        <legend className="pb-3 text-sm font-medium text-ink">Ready-made pictures, in any of eight colors</legend>
+        <div className="grid grid-cols-4 gap-3 sm:grid-cols-6 sm:gap-4">
+          {PROFILE_PICTURES.map((picture) => {
+            const pick = { picture, color: PICTURE_SHOWN_IN[picture] };
+            return (
+              <button key={picture} type="button" aria-label={readyPictureLabel(pick)} onClick={() => setPicking({ first: pick })} className="rounded-full transition-[scale] active:scale-[0.97]">
+                <ProfilePictureMark pick={pick} decorative className="w-full" />
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+      {picking && (
+        <PicturePicker
+          name={me.name}
+          userId={me.id}
+          url={url}
+          first={picking.first}
+          plate={me.plate}
+          onClose={() => setPicking(null)}
+          onSaved={(saved) => {
+            setUrl(saved);
+            setPicking(null);
+          }}
+        />
+      )}
+    </>
   );
 }
 

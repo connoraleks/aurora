@@ -185,7 +185,7 @@ export function AppearanceSettings({ initial, theme, finishMoment }: { initial: 
         detail="Night or Paper, your colors and the glow."
         action="Change"
       />
-      <PageLinkRow href="/make-it-yours" title="Make it yours" detail="A few quick picks: a theme, a bookcase, and where to find the rest." action="Open" />
+      <PageLinkRow href="/make-it-yours" title="Make it yours" detail="A few quick picks: a theme, your picture, a bookcase, and where to find the rest." action="Open" />
       <Choice
         label="Icon size"
         value={values.icon_size}
@@ -289,7 +289,7 @@ export function PrivacySettings({ initial, publicPage }: { initial: UserSettings
       />
       <Toggle
         label="Show when I'm reading"
-        hint="People who can see your reading get a green ring on your photo while you read in the app or just after you log, and see when you were last active."
+        hint="People who can see your reading get a green ring on your picture while you read in the app or just after you log, and see when you were last active."
         checked={values.show_reading_now}
         onChange={(show_reading_now) => update({ show_reading_now })}
       />

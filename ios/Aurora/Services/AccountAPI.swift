@@ -33,7 +33,7 @@ struct AccountSettings: Codable, Equatable {
     var defaultSpoilerShield: Bool = true
     var shelfVisibility: String = "friends_and_clubs"
     var friendRequestsFrom: String = "everyone"
-    /// Friends see a green ring on your photo while you read or just after you log, and when you were last active.
+    /// Friends see a green ring on your picture while you read or just after you log, and when you were last active.
     var showReadingNow: Bool = true
     /// Anonymous usage stats on or off, for the website and the app alike. Read with the rest
     /// but saved on its own (`setShareUsageStats`), so saving another setting from a phone
@@ -250,27 +250,35 @@ extension AuroraAPI {
             .execute()
     }
 
-    /// Uploads a JPEG to avatars/<user id>/, points the profile at it and removes older photos.
-    /// Pass nil to remove the photo.
-    func setAvatar(jpeg: Data?) async throws -> String? {
+    /// Keeps an image in avatars/<user id>/, points the profile at it and removes older ones.
+    /// Pass nil for no picture. Gives back its address.
+    func setAvatar(_ file: PictureFile?) async throws -> String? {
         let userId = try await currentUserId()
         let bucket = client.storage.from("avatars")
         var url: String?
-        var keep: String?
-        if let jpeg {
-            let name = "\(Int(Date().timeIntervalSince1970 * 1000)).jpg"
-            let path = "\(userId.uuidString.lowercased())/\(name)"
-            _ = try await bucket.upload(path, data: jpeg, options: FileOptions(contentType: "image/jpeg"))
+        if let file {
+            let path = "\(userId.uuidString.lowercased())/\(file.name)"
+            _ = try await bucket.upload(path, data: file.data, options: FileOptions(contentType: file.contentType))
             url = try bucket.getPublicURL(path: path).absoluteString
-            keep = name
         }
         try await client
             .from("profiles")
             .update(["avatar_url": url])
             .eq("id", value: userId.uuidString)
             .execute()
-        try? await removeAvatars(except: keep)
+        try? await removeAvatars(except: file?.name)
         return url
+    }
+
+    /// After the bookplate was edited: when it is also your picture, draw the picture again, or
+    /// go back to your initial if the bookplate was taken off.
+    func refreshBookplatePicture(_ plate: Bookplate?) async throws {
+        guard ProfilePicture.kind(of: try await myProfile()?.avatarUrl) == .bookplate else { return }
+        guard let plate = BookplateRules.toStore(plate) else {
+            _ = try await setAvatar(nil)
+            return
+        }
+        if let file = await PictureFile.bookplate(plate) { _ = try await setAvatar(file) }
     }
 
     private func removeAvatars(except keep: String?) async throws {

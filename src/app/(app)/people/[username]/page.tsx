@@ -21,6 +21,7 @@ import { profileArrangement, withoutDates } from "@/domain/profile-bookcase";
 import { GuestbookNoteItem, SignGuestbook } from "@/components/guestbook";
 import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEight, themeClasses, themeStyle } from "@/components/profile-space";
 import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel } from "@/components/profile-showcase";
+import { bookplateIsPicture } from "@/domain/profile-picture";
 import { guestbookTitle } from "@/domain/profile-space";
 import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
 import { HeaderPictureSlot } from "@/components/header-picture";
@@ -248,9 +249,9 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
       {!(page.isMe && appTheme && washStops(appTheme)) && <PageBackdrop space={space} />}
       <ThemedHeader>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        {/* A bookplate stands in for a missing photo, and sits beside one. */}
+        {/* A bookplate sits beside your picture, or takes its place when it is your picture or you have none. */}
         <div className="flex shrink-0 items-center gap-3">
-          {(person.avatar_url || !page.bookplate) && <Avatar name={person.display_name} src={person.avatar_url} size="lg" />}
+          {!(page.bookplate && bookplateIsPicture(person.avatar_url)) && <Avatar name={person.display_name} src={person.avatar_url} size="lg" />}
           {page.bookplate && <BookplateMark plate={page.bookplate} size={56} owner={person.display_name} />}
         </div>
         <div className="flex flex-1 flex-col gap-1">
