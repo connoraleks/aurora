@@ -93,6 +93,7 @@ enum ShowcaseSheets {
         case "gift":
             GiveBookSheet(api: api, gift: .init(bookId: entry.bookId, title: title, author: entry.book.authors.first,
                                                 coverURL: entry.coverUrl.flatMap(URL.init(string:)), friend: GiftFriend(username: "priya", firstName: "Priya")))
+        case "favorites": FavoriteBookSheet(api: api, library: LayoutHarness.shelfBooks, books: .constant(Array(LayoutHarness.shelfBooks.prefix(3))))
         case "makeityours":
             // `-makeItYoursStep bookcase` starts on that step.
             WithShelf(api: api) {

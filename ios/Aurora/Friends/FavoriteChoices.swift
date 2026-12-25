@@ -63,6 +63,7 @@ enum FavoritePicks {
 struct GenreChoices: View {
     @Binding var genres: [String]
     @State private var draft = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     static let suggested = [
         "Fantasy", "Science fiction", "Mystery", "Thriller", "Romance", "Literary fiction",
@@ -81,8 +82,10 @@ struct GenreChoices: View {
                         .disabled(full && !picked)
                 }
             }
-            HStack(spacing: 12) {
-                TextField("Add your own (cozy fantasy, manga\u{2026})", text: $draft)
+            // Side by side there's no room left to type at the largest text sizes.
+            let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+            row {
+                TextField("Add your own", text: $draft)
                     .submitLabel(.done)
                     .onSubmit(add)
                     .glassField()
