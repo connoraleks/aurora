@@ -88,6 +88,9 @@ run() {
   return $status
 }
 
+# A test that hangs fails by itself after 15 minutes, and the next one starts.
+LIMIT=(-test-timeouts-enabled YES -default-test-execution-time-allowance 900)
+
 case "${1:-}" in
   build)
     quietly build app Aurora build-for-testing
@@ -97,10 +100,10 @@ case "${1:-}" in
     [ "$size" = "1032192" ] || { echo "The app was built with a stack of ${size:-?} bytes, not a phone's 1032192." >&2; exit 1; }
     echo "Built, with a phone's 1008 KB stack."
     ;;
-  test) shift; run Aurora Tests "$@" ;;
+  test) shift; run Aurora Tests "${LIMIT[@]}" "$@" ;;
   click)
     shift; status=0
-    run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "$@" || status=$?
+    run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "${LIMIT[@]}" "$@" || status=$?
     # How long each one took: this is the slowest part of the check.
     grep -oE "ClickThroughTests [a-zA-Z]+\]' (passed|failed) \([0-9.]+ seconds\)" "$OUT/Clicks.log" | sed "s/ClickThroughTests //; s/\]'//" || true
     grep "^Launched again for" "$OUT/Clicks.log" || true
