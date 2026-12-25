@@ -48,7 +48,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-25f",
     // Shelf labels: about when its pull request merges.
-    liveAt: "2026-12-25T16:00:00Z",
+    liveAt: "2026-12-25T18:00:00Z",
     items: [
       {
         title: "One bookcase, with a label under every book",
