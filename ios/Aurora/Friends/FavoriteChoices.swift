@@ -8,17 +8,20 @@ struct PickChip: View {
     let label: String
     let picked: Bool
     let action: () -> Void
+    /// A pill on one line, and round corners clear of the words when large text wraps.
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
 
     var body: some View {
         Button(action: action) {
             Text(label)
                 .font(.subheadline)
                 .padding(.horizontal, 14)
+                .padding(.vertical, 8)
                 .frame(minHeight: 44)
                 .foregroundStyle(picked ? Theme.primaryInk : Theme.inkMuted)
-                .background(Capsule().fill(picked ? Theme.primary : Color.clear))
-                .overlay(Capsule().strokeBorder(picked ? Color.clear : Theme.fieldEdge))
-                .contentShape(Capsule())
+                .background(shape.fill(picked ? Theme.primary : Color.clear))
+                .overlay(shape.strokeBorder(picked ? Color.clear : Theme.fieldEdge))
+                .contentShape(shape)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(picked ? .isSelected : [])
@@ -125,7 +128,8 @@ struct FavoriteCovers: View {
                         }
                         .overlay(alignment: .topTrailing) {
                             Image(systemName: "xmark")
-                                .font(.caption2.weight(.bold))
+                                // A mark on a cover, whose size doesn't follow the text's.
+                                .font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(Theme.ink)
                                 .frame(width: 24, height: 24)
                                 .background(Theme.surfaceRaised, in: Circle())
@@ -165,6 +169,7 @@ struct FavoriteBookSheet: View {
     let library: [SpaceBook]
     @Binding var books: [SpaceBook]
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
     @State private var found: [BookCandidate] = []
     @State private var state: Search = .idle
@@ -244,9 +249,9 @@ struct FavoriteBookSheet: View {
                 BookCoverView(title: title, author: authors.first, url: cover.flatMap(URL.init(string:)), width: 36)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(Theme.ink).lineLimit(2)
+                    Text(title).foregroundStyle(Theme.ink).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     if !authors.isEmpty {
-                        Text(authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                        Text(authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     }
                 }
                 Spacer(minLength: 0)
