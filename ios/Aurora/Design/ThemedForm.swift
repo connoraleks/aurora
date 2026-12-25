@@ -1,9 +1,9 @@
 import SwiftUI
 
-// Forms and lists over your theme's color. The system draws a form's section titles, footers and
-// values in its own gray, which is too faint on a color (under 3:1 on some cards). Here they take
-// Theme.secondaryText instead. Without a theme's color nothing changes: every form looks as iOS
-// draws it. The readers' sheets and controls take your theme too (`themedInk`, `readerGlass`); the
+// Forms and lists over your theme's color, and on Paper. The system draws a form's section titles,
+// footers and values in its own gray, which is too faint on a color (under 3:1 on some cards), and
+// its rows in pure white, which glares on Paper's warm page. Here they take Theme.secondaryText and
+// your cards. At Night without a theme's color nothing changes: every form looks as iOS draws it. The readers' sheets and controls take your theme too (`themedInk`, `readerGlass`); the
 // page itself keeps its own Paper, Sepia or Night, and they are drawn dark or light to match it.
 
 /// SwiftUI's `Section`, with its title, footer and `LabeledContent` values readable on your
@@ -18,6 +18,7 @@ struct Section<Header: View, Content: View, Footer: View>: View {
     @Environment(\.fillsRows) private var fillsRows
     @Environment(\.widensRows) private var widensRows
     @Environment(\.pageSide) private var pageSide
+    @Environment(\.colorScheme) private var scheme
 
     init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
         self.header = header()
@@ -26,7 +27,7 @@ struct Section<Header: View, Content: View, Footer: View>: View {
     }
 
     var body: some View {
-        let tone = AppThemeStore.shared.fillsForms ? Theme.secondaryText : nil
+        let tone = AppThemeStore.shared.fillsForms(in: scheme) ? Theme.secondaryText : nil
         let section = SwiftUI.Section {
             content.labeledContentStyle(ReadableValues(tone: tone)).rowIconsOnCard().onCard()
         } header: {
@@ -74,6 +75,7 @@ struct TextField: View {
     private let title: Text
     @Binding private var text: String
     private let axis: Axis
+    @Environment(\.colorScheme) private var scheme
 
     init(_ title: LocalizedStringKey, text: Binding<String>, axis: Axis = .horizontal) {
         self.title = Text(title)
@@ -89,7 +91,7 @@ struct TextField: View {
     }
 
     var body: some View {
-        let hint = Theme.hintText.map { title.foregroundStyle($0) }
+        let hint = Theme.hintText(in: scheme).map { title.foregroundStyle($0) }
         // One line stays the system's one-line field, as it is without an axis.
         if axis == .horizontal {
             SwiftUI.TextField(text: $text, prompt: hint) { title }
@@ -100,14 +102,15 @@ struct TextField: View {
 }
 
 /// A red button in a form or on a card ("Delete account…"). The system's red is about 3:1 on a
-/// theme's color, so there it takes Theme.danger, which reads. Without a theme, and while
-/// disabled, it looks as iOS draws it. Menus and "Are you sure?" pop-ups draw their own red on
+/// theme's color and on Paper, so there it takes Theme.danger, which reads. At Night without a
+/// theme, and while disabled, it looks as iOS draws it. Menus and "Are you sure?" pop-ups draw their own red on
 /// their own background: use a plain `Button(role: .destructive)` in those.
 struct DestructiveButton: View {
     private let title: Text
     private let systemImage: String?
     private let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
 
     init(_ title: LocalizedStringKey, systemImage: String? = nil, action: @escaping () -> Void) {
         self.title = Text(title)
@@ -124,7 +127,7 @@ struct DestructiveButton: View {
 
     var body: some View {
         Button(role: .destructive, action: action) {
-            label.modifier(ReadableTone(tone: isEnabled ? Theme.dangerText : nil))
+            label.accentWords().modifier(ReadableTone(tone: isEnabled ? Theme.dangerText(in: scheme) : nil))
         }
     }
 
@@ -176,12 +179,13 @@ extension View {
 }
 
 /// Save, Add or Send in a sheet's top bar, for its `.confirmationAction`. iOS fades one that can't
-/// be used yet until it's hard to read on a theme's color (about 2:1), so there it is drawn in
-/// the bar's own ink instead, softened: clearly off, and still readable.
+/// be used yet until it's hard to read on a theme's color (about 2:1), so there and on Paper it is
+/// drawn in the bar's own ink instead, softened to about 3:1: clearly off, and still readable.
 struct ConfirmButton: View {
     private let title: Text
     private let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
 
     init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
         self.title = Text(title)
@@ -196,7 +200,7 @@ struct ConfirmButton: View {
 
     var body: some View {
         Button(action: action) {
-            title.modifier(ReadableTone(tone: isEnabled || !AppThemeStore.shared.fillsForms ? nil : Theme.ink.opacity(0.65)))
+            title.modifier(ReadableTone(tone: isEnabled || !AppThemeStore.shared.fillsForms(in: scheme) ? nil : Theme.ink.opacity(scheme == .dark ? 0.65 : 0.5)))
         }
     }
 }
@@ -243,13 +247,59 @@ extension EnvironmentValues {
     }
 }
 
-private struct ThemedForm: ViewModifier {
-    let plain: Color?
+/// Rows filled like your cards. Paper's own are solid: on see-through ones the system's white
+/// would show again.
+private struct ThemedRows: ViewModifier {
+    let edgeToEdge: Bool
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let themed = AppThemeStore.shared.fillsForms
+        let store = AppThemeStore.shared
+        let own = scheme == .light ? Theme.baseSurfaceRaised : nil
+        let fill = store.fillsForms ? store.card ?? Theme.baseSurface : own
+        content.listRowBackground(fill.map { $0.padding(.horizontal, edgeToEdge ? -120 : 0).onCard() }).onCard()
+    }
+}
+
+/// A row with no fill of its own in a `themedList()`, straight on the page.
+private struct ClearRow: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.listRowBackground(AppThemeStore.shared.fillsForms(in: scheme) ? Color.clear : nil)
+    }
+}
+
+private struct ThemedSheet: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let store = AppThemeStore.shared
         content
-            .environment(\.fillsRows, themed)
+            .background {
+                if store.fillsForms ? store.onWash || !store.washesApp : scheme == .light { AmbientBackground() }
+            }
+            .onPage()
+    }
+}
+
+private struct ThemedBar: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.background(AppThemeStore.shared.fillsForms(in: scheme) ? AnyShapeStyle(Theme.bg) : AnyShapeStyle(.bar))
+    }
+}
+
+private struct ThemedForm: ViewModifier {
+    let plain: Color?
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let themed = AppThemeStore.shared.fillsForms(in: scheme)
+        content
+            // Always on: turning it off with the paper would rebuild the rows of an open sheet.
+            .environment(\.fillsRows, true)
             .scrollContentBackground(themed ? .hidden : .automatic)
             .background {
                 if themed { AmbientBackground() } else if let plain { plain.ignoresSafeArea() }
@@ -259,31 +309,28 @@ private struct ThemedForm: ViewModifier {
 }
 
 extension View {
-    /// A sheet's Form or List in your theme: your color behind it and your cards for rows, or
-    /// the system's own look without one. Rows outside a `Section` need `themedRows()` as well.
-    /// `plain` is what shows beside a form narrower than its sheet when there's no theme.
+    /// A sheet's Form or List in your theme: your color behind it and your cards for rows. Without
+    /// a theme, Paper's page and cards, or at Night the system's own look. Rows outside a `Section`
+    /// need `themedRows()` as well. `plain` is what shows beside a form narrower than its sheet
+    /// when it has the system's look.
     func themedForm(plain: Color? = nil) -> some View {
         modifier(ThemedForm(plain: plain))
     }
 
     /// The same behind a sheet that isn't a list, whose chips and cards already follow the theme.
     /// Not over a friend's plain page: the words there are the app's own, too soft for your color.
-    func themedSheet() -> some View {
-        let store = AppThemeStore.shared
-        return background {
-            if store.fillsForms, store.onWash || !store.washesApp { AmbientBackground() }
-        }
-        .onPage()
-    }
+    func themedSheet() -> some View { modifier(ThemedSheet()) }
 
     /// Rows of a Form that sits on the app's backdrop: filled like your cards, tinted by your
-    /// theme's color when those are see-through, or the system's own gray without either. Put it
+    /// theme's color when those are see-through. Without either, Paper's cards, or at Night the
+    /// system's own gray. Put it
     /// on the sections. `edgeToEdge` is for the rows of a `themedList()`.
     func themedRows(edgeToEdge: Bool = false) -> some View {
-        let store = AppThemeStore.shared
-        let fill = store.fillsForms ? store.card ?? Theme.baseSurface : nil
-        return listRowBackground(fill.map { $0.padding(.horizontal, edgeToEdge ? -120 : 0).onCard() }).onCard()
+        modifier(ThemedRows(edgeToEdge: edgeToEdge))
     }
+
+    /// A row that shows the page behind it, in a `themedList()`.
+    func clearRow() -> some View { modifier(ClearRow()) }
 
     /// A plain list, whose rows' color also reaches under the folded Duo's side column: the rows
     /// stop short of it, which cut the color off in a straight line.
@@ -303,7 +350,7 @@ extension View {
 
     /// Behind a switch or a search box kept above a list: the system's bar, or your page's color.
     func themedBar() -> some View {
-        background(AppThemeStore.shared.fillsForms ? AnyShapeStyle(Theme.bg) : AnyShapeStyle(.bar))
+        modifier(ThemedBar())
     }
 
     /// A bar floating over the page (the reading timer, the audiobook, Undo): frosted glass, or

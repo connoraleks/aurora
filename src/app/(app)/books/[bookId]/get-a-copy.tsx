@@ -1,3 +1,4 @@
+import { StoreRow } from "@/components/store-row";
 import { StoreLink } from "@/components/usage-stats";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
@@ -28,33 +29,22 @@ function Note({ note }: { note: CopyNote }) {
   );
 }
 
-function StoreRow({ link }: { link: CopyLink }) {
+function CopyRow({ link }: { link: CopyLink }) {
   return (
     <li>
-      <StoreLink
-        store={fromList(STORE_NAMES, link.id, "other")}
-        href={link.url}
-        target="_blank"
-        // The referral programs must be able to see which site a click came from. The site's
-        // Referrer-Policy sends them our address only, never the page.
-        rel={link.referral ? "noopener sponsored" : "noopener noreferrer"}
-        className="group flex items-center gap-3 py-2.5"
-      >
-        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-surface-sunken text-sm font-bold text-ink">
-          {link.monogram}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[15px] font-semibold text-ink underline-offset-2 group-hover:underline">{link.name}</span>
-          <span className="text-xs text-ink-muted">{link.detail}</span>
-        </span>
-        <Badge tone={BADGE_TONE[link.tagTone]} className="shrink-0 whitespace-nowrap">
-          {link.tagLabel}
-        </Badge>
-        <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M8 16 16 8M9 8h7v7" />
-        </svg>
-        <span className="sr-only">Opens in a new tab</span>
-      </StoreLink>
+      <StoreRow
+        store={link.id}
+        monogram={link.monogram}
+        name={link.name}
+        detail={link.detail}
+        url={link.url}
+        referral={link.referral}
+        badge={
+          <Badge tone={BADGE_TONE[link.tagTone]} className="shrink-0 whitespace-nowrap">
+            {link.tagLabel}
+          </Badge>
+        }
+      />
       {link.offer && (
         // Lined up under the store's name: part of its row, and quieter than it.
         <StoreLink
@@ -80,7 +70,7 @@ function Group({ group }: { group: CopyGroup }) {
       {group.note && <Note note={group.note} />}
       <ul className="divide-y divide-line">
         {group.links.map((link) => (
-          <StoreRow key={link.id} link={link} />
+          <CopyRow key={link.id} link={link} />
         ))}
       </ul>
     </div>
@@ -185,7 +175,7 @@ function GetACopyBody({ card, short }: { card: GetACopy; short: boolean }) {
           <div className="group/copy flex flex-col gap-3">
             <ul className="divide-y divide-line group-has-[details[open]]/copy:hidden">
               {lead.map((link) => (
-                <StoreRow key={link.id} link={link} />
+                <CopyRow key={link.id} link={link} />
               ))}
             </ul>
             <details className="group/shops">

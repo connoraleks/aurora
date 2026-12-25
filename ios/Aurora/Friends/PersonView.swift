@@ -70,6 +70,8 @@ struct PersonView: View {
     /// What anyone may see of someone whose library isn't shared with you; nil when they keep
     /// their page closed.
     @State private var publicPage: PublicPage?
+    /// Links to shops may show only on the US App Store, so "Give to …" does too.
+    @State private var canBuyGifts = false
     /// Bumped by a featured shelf's "See all": scrolls to the bookcase, which then shows that shelf.
     @State private var scrollToBookcase = 0
     private static let bookcaseAnchor = "profile-bookcase"
@@ -90,6 +92,7 @@ struct PersonView: View {
 
     var body: some View {
         screenBody
+            .task { canBuyGifts = await CopyStorefront.allowsPurchaseLinks() }
             .usageScreen("Profile")
     }
 
@@ -581,11 +584,12 @@ struct PersonView: View {
                 BookcaseSectionsView(sections: shelves, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true,
                                      // Your own books: held, they can be dragged to another section, as in your Library.
                                      ownEntry: { own ? shelf?.entry(bookId: $0.book.id) : nil },
+                                     giveTo: giftFriend(page),
                                      stackLayout: chosen == nil ? stackLayout(page, shelves) : nil,
                                      stackDestination: { ref in
                                          let stack = Bookcase.profileStack(ref, entries: shown, names: page.stacks)
                                          return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption,
-                                                                         shelfLook: page.bookcase.look, refresh: { await load() }))
+                                                                         shelfLook: page.bookcase.look, giveTo: giftFriend(page), refresh: { await load() }))
                                      },
                                      sectionDrops: own,
                                      folded: foldedSections(page, shelf: chosen),
@@ -600,6 +604,12 @@ struct PersonView: View {
                                      } : nil)
             }
         }
+    }
+
+    /// Who the books on this bookcase can be given to: its owner, when they're your friend.
+    private func giftFriend(_ page: PersonPage) -> GiftFriend? {
+        guard canBuyGifts, !page.isMe, page.friendship?.status == "accepted" else { return nil }
+        return GiftFriend(username: page.person.username, firstName: FriendNoteCopy.firstName(page.person.displayName))
     }
 
     /// Folding applies to the whole bookcase; one custom shelf shows every book.

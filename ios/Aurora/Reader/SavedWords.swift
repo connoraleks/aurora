@@ -97,8 +97,9 @@ struct SavedWordRow: View {
     let word: Annotation
     var showsBook = false
 
-    /// It sits on your theme's color, from Stats and in the reader.
-    private var themed: Bool { AppThemeStore.shared.fillsForms }
+    @Environment(\.colorScheme) private var scheme
+    /// It sits on Paper or your theme's color, from Stats and in the reader.
+    private var themed: Bool { AppThemeStore.shared.fillsForms(in: scheme) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -147,7 +148,7 @@ struct SavedWordsView: View {
                 List {
                     ForEach(shown) { word in
                         Button { lookingUp = word.excerpt } label: { SavedWordRow(word: word, showsBook: true) }
-                            .listRowBackground(AppThemeStore.shared.fillsForms ? Color.clear : nil)
+                            .clearRow()
                     }
                     .onDelete { offsets in
                         let gone = offsets.map { shown[$0] }

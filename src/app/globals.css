@@ -235,7 +235,7 @@
     --line-strong: rgb(33 29 24 / 0.7);
     --field-edge: rgb(33 29 24 / 0.7);
     --ink-muted: #453d35;
-    --ink-faint: #514940;
+    --ink-faint: #4a423a;
   }
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: light) {
@@ -244,7 +244,7 @@
     --line-strong: rgb(33 29 24 / 0.7);
     --field-edge: rgb(33 29 24 / 0.7);
     --ink-muted: #453d35;
-    --ink-faint: #514940;
+    --ink-faint: #4a423a;
   }
 }
 

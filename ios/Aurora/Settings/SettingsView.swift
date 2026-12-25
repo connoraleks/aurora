@@ -429,20 +429,20 @@ struct SettingsView: View {
             if let mail = URL(string: "mailto:\(AppConfig.supportEmail)") {
                 Link(destination: mail) { LabeledContent("Contact support", value: AppConfig.supportEmail) }
             }
-            Link("Book Worms on the web", destination: AppConfig.webURL).accentWords()
-            Link("Help and support", destination: AppConfig.webURL.appending(path: "support")).accentWords()
+            Link("Book Worms on the web", destination: AppConfig.webURL)
+            Link("Help and support", destination: AppConfig.webURL.appending(path: "support"))
                 .task { operatorReports = await api.operatorOpenReports() }
             if let paidFor = Self.paidForURL {
-                Link("How it's paid for", destination: paidFor).accentWords()
+                Link("How it's paid for", destination: paidFor)
             }
-            Link("Terms of Use", destination: AppConfig.webURL.appending(path: "terms")).accentWords()
-            Link("Privacy Policy", destination: AppConfig.webURL.appending(path: "privacy")).accentWords()
+            Link("Terms of Use", destination: AppConfig.webURL.appending(path: "terms"))
+            Link("Privacy Policy", destination: AppConfig.webURL.appending(path: "privacy"))
             NavigationLink("Book data credits") {
                 List {
                     Group {
                         Section {
                             ForEach(AppConfig.dataCredits, id: \.name) { credit in
-                                Link(credit.name, destination: credit.url).accentWords()
+                                Link(credit.name, destination: credit.url)
                             }
                         } footer: {
                             Text("Book Worms doesn't have its own catalog. Book details, covers, comic issues and audiobook chapter times come from these services. Covers and descriptions belong to their publishers and authors. Lists of the issues a collected edition reprints come from the Grand Comics Database under CC BY-SA 4.0.")

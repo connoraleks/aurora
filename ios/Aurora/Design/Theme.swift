@@ -36,28 +36,37 @@ enum Theme {
     /// Kept at 4.5:1 or better against the page in both themes: it carries dates and help text.
     static var inkFaint: Color { AppThemeStore.shared.shownText?.inkFaint ?? (AppThemeStore.shared.onWash ? Washed.inkFaint : baseInkFaint) }
     static let baseInkFaint = Color(UI.inkFaint)
-    /// Stands in for `.secondary` on forms and empty screens: the system's gray, or with your
-    /// theme's color behind it the muted tone, which reads there (ThemedForm.swift).
+    /// Stands in for `.secondary` on forms and empty screens: the muted tone, which reads on your
+    /// theme's color and on Paper's warm page and cards, or the system's gray at Night without
+    /// a theme (ThemedForm.swift).
     static var secondaryText: Color {
         let store = AppThemeStore.shared
-        guard store.fillsForms else { return .secondary }
+        guard store.fillsForms else { return plainSecondary }
         return store.shownText?.inkMuted ?? (store.washesApp ? Washed.inkMuted : baseInkMuted)
     }
-    /// The same where the system's gray has to stay exactly as it is without a theme, as on the
-    /// reader's glass. Name it on every Text: `themedInk()` can't reach a Text's `.secondary`,
+    private static let plainSecondary = Color(UIColor { traits in
+        (traits.userInterfaceStyle == .dark ? UIColor.secondaryLabel : UI.inkMuted).resolvedColor(with: traits)
+    })
+    /// The same where the system's gray has to stay exactly as it is at Night without a theme, as
+    /// on the reader's glass. Name it on every Text: `themedInk()` can't reach a Text's `.secondary`,
     /// which SwiftUI draws as the first tone at half strength.
     static var quietInk: AnyShapeStyle {
-        AppThemeStore.shared.fillsForms ? AnyShapeStyle(secondaryText) : AnyShapeStyle(.secondary)
+        AppThemeStore.shared.fillsForms ? AnyShapeStyle(secondaryText) : AnyShapeStyle(PlainQuietInk())
+    }
+    private struct PlainQuietInk: ShapeStyle {
+        func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
+            environment.colorScheme == .light ? AnyShapeStyle(Theme.plainSecondary) : AnyShapeStyle(.secondary)
+        }
     }
     /// Behind a small button on a cover, or a bar the page scrolls under: frosted glass, or your
     /// theme's color, which the gray frosting would hide.
     static var frost: AnyShapeStyle {
         AppThemeStore.shared.barTint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.ultraThinMaterial)
     }
-    /// A text field's hint on your theme's color or a friend's; nil keeps the system's own.
-    static var hintText: Color? {
+    /// A text field's hint on Paper, your theme's color or a friend's; nil keeps the system's own.
+    static func hintText(in scheme: ColorScheme) -> Color? {
         let store = AppThemeStore.shared
-        return store.fillsForms || store.onWash ? inkFaint : nil
+        return store.fillsForms(in: scheme) || store.onWash ? inkFaint : nil
     }
     /// The same for the system's search box, which UIKit draws (searchHint, in ThemedForm.swift).
     static var searchHint: UIColor? {
@@ -80,10 +89,11 @@ enum Theme {
     static var success: Color { AppThemeStore.shared.shownText?.success ?? (AppThemeStore.shared.onWash ? Washed.success : baseSuccess) }
     static var successSoft: Color { AppThemeStore.shared.shownText?.successSoft ?? (AppThemeStore.shared.onWash ? Washed.successSoft : baseSuccess.opacity(0.14)) }
     static var danger: Color { AppThemeStore.shared.shownText?.danger ?? (AppThemeStore.shared.onWash ? Washed.danger : baseDanger) }
-    /// Red buttons on your theme's color or a friend's (DestructiveButton); nil keeps the system's red.
-    static var dangerText: Color? {
+    /// Red buttons on Paper, your theme's color or a friend's (DestructiveButton); nil keeps the
+    /// system's red.
+    static func dangerText(in scheme: ColorScheme) -> Color? {
         let store = AppThemeStore.shared
-        return store.fillsForms || store.onWash ? danger : nil
+        return store.fillsForms(in: scheme) || store.onWash ? danger : nil
     }
     /// Words on a fill of `danger`, which is pale at night on a theme's color.
     static var dangerInk: Color { AppThemeStore.shared.onWash ? Washed.dangerInk : .white }
@@ -185,7 +195,7 @@ enum Theme {
     enum UI {
         static let bg = dynamicColor(light: .hex(0xE6DBC9), dark: .hex(0x0E0C0B))
         static let inkMuted = dynamicColor(light: .hex(0x514941), dark: .hex(0xF4EFE4, 0.66), highContrastLight: .hex(0x453D35), highContrastDark: .hex(0xF4EFE4, 0.84))
-        static let inkFaint = dynamicColor(light: .hex(0x5E564D), dark: .hex(0xF4EFE4, 0.56), highContrastLight: .hex(0x514940), highContrastDark: .hex(0xF4EFE4, 0.76))
+        static let inkFaint = dynamicColor(light: .hex(0x5E564D), dark: .hex(0xF4EFE4, 0.56), highContrastLight: .hex(0x4A423A), highContrastDark: .hex(0xF4EFE4, 0.76))
         static let accent = dynamicColor(light: .hex(0x8D4121), dark: .hex(0xF0B768))
         static let success = dynamicColor(light: .hex(0x25623F), dark: .hex(0x7FD0A0))
     }

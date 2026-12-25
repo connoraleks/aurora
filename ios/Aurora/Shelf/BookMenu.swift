@@ -3,7 +3,7 @@ import SwiftUI
 /// What happens when you hold a book, anywhere it shows: a lifted preview and a menu. One of
 /// your own: log, finish, move, shelve, re-cover, recommend, share or remove it, without
 /// opening the book page. Any other book: add it (Want to read, Start reading), recommend or
-/// share it. Every tab has `.bookActions(_:)` on its NavigationStack; a cover or row takes
+/// share it. On a friend's bookcase, a book they want to read can also be given to them. Every tab has `.bookActions(_:)` on its NavigationStack; a cover or row takes
 /// `.bookMenu(bookId:title:…)`, or `.bookMenu(entry)` where the screen has the shelf entry.
 /// Mirrors the website's book menu (src/components/book-menu.tsx).
 @MainActor
@@ -15,9 +15,12 @@ final class BookActions {
         case finishOn(ShelfEntry, String)
         /// Recommend a book (by id and title) to friends; it needn't be in your library.
         case recommend(UUID, String)
+        /// The ways to give a friend a book from their want-to-read list.
+        case give(GiveBookSheet.Gift)
         var id: String {
             switch self {
             case .recommend(let bookId, _): return "recommend-\(bookId)"
+            case .give(let gift): return "give-\(gift.bookId)-\(gift.friend.username)"
             case .log(let e): return "log-\(e.id)"
             case .finishDate(let e): return "finish-\(e.id)"
             case .finishOn(let e, let day): return "finish-\(e.id)-\(day)"
@@ -172,6 +175,8 @@ enum Haptics {
 /// The long-press menu for one book on the reader's own shelf.
 struct BookMenuItems: View {
     let entry: ShelfEntry
+    /// On a friend's bookcase, a book they want to read: adds "Give to Priya".
+    var gift: GiveBookSheet.Gift?
     @Environment(BookActions.self) private var actions
     @Environment(ShelfModel.self) private var shelf
 
@@ -219,6 +224,7 @@ struct BookMenuItems: View {
         Divider()
         Button("Choose cover art", systemImage: "photo") { actions.sheet = .cover(entry) }
         Button("Recommend to a friend", systemImage: "paperplane") { actions.sheet = .recommend(entry.bookId, entry.book.title) }
+        if let gift { GiveBookButton(gift: gift) }
         ShareLink(item: AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())")) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
@@ -227,11 +233,22 @@ struct BookMenuItems: View {
     }
 }
 
+/// "Give to Priya" in either menu.
+private struct GiveBookButton: View {
+    let gift: GiveBookSheet.Gift
+    @Environment(BookActions.self) private var actions
+
+    var body: some View {
+        Button("Give to \(gift.friend.firstName)", systemImage: "gift") { actions.sheet = .give(gift) }
+    }
+}
+
 /// The long-press menu for a book that isn't in the reader's library: add it, recommend it,
-/// share it. The same four as the website's short menu.
+/// share it, and give it to the friend whose bookcase it's on. The same as the website's short menu.
 struct AddBookMenuItems: View {
     let bookId: UUID
     let title: String
+    var gift: GiveBookSheet.Gift?
     @Environment(BookActions.self) private var actions
 
     var body: some View {
@@ -239,6 +256,7 @@ struct AddBookMenuItems: View {
         Button("Start reading", systemImage: "book") { actions.add(bookId: bookId, status: "reading") }
         Divider()
         Button("Recommend to a friend", systemImage: "paperplane") { actions.sheet = .recommend(bookId, title) }
+        if let gift { GiveBookButton(gift: gift) }
         ShareLink(item: AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
@@ -279,6 +297,8 @@ private struct AnyBookMenu: ViewModifier {
     let image: UIImage?
     /// The reader's entry where the screen already has it (their Library), to save looking it up.
     var known: ShelfEntry?
+    /// The friend who wants to read it, on their bookcase.
+    var giveTo: GiftFriend?
     // Optional: a screen with no host (a sheet of its own, a preview) just has no menu.
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @Environment(BookActions.self) private var actions: BookActions?
@@ -286,11 +306,12 @@ private struct AnyBookMenu: ViewModifier {
     func body(content: Content) -> some View {
         if let shelf, actions != nil {
             let entry = known ?? shelf.entry(bookId: bookId)
+            let gift = giveTo.map { GiveBookSheet.Gift(bookId: bookId, title: title, author: author, coverURL: coverURL, friend: $0) }
             content.contextMenu {
                 if let entry {
-                    BookMenuItems(entry: entry)
+                    BookMenuItems(entry: entry, gift: gift)
                 } else {
-                    AddBookMenuItems(bookId: bookId, title: title)
+                    AddBookMenuItems(bookId: bookId, title: title, gift: gift)
                 }
             } preview: {
                 if let entry {
@@ -346,8 +367,8 @@ extension View {
 
     /// Long-press for the book menu on any cover or row that stands for a book, yours or not.
     func bookMenu(bookId: UUID, title: String, author: String? = nil, coverURL: URL? = nil, image: UIImage? = nil,
-                  known entry: ShelfEntry? = nil) -> some View {
-        modifier(AnyBookMenu(bookId: bookId, title: title, author: author, coverURL: coverURL, image: image, known: entry))
+                  known entry: ShelfEntry? = nil, giveTo: GiftFriend? = nil) -> some View {
+        modifier(AnyBookMenu(bookId: bookId, title: title, author: author, coverURL: coverURL, image: image, known: entry, giveTo: giveTo))
     }
 
     /// Hosts the sheets, the remove confirmation and the Undo toast for book menus on this
@@ -405,6 +426,8 @@ private struct BookActionsHost: ViewModifier {
                 case .recommend(let bookId, let title):
                     ShareWithFriendsSheet(api: actions.api, bookId: bookId, title: title,
                                           startPercent: shelf.entry(bookId: bookId)?.progressPercent)
+                case .give(let gift):
+                    GiveBookSheet(api: actions.api, gift: gift)
                 }
             }
             .alert("Rename stack", isPresented: $actions.showsStackRename) {

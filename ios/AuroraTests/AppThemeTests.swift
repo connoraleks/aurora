@@ -206,8 +206,8 @@ final class AppThemeTests: XCTestCase {
                 if let own { XCTAssertEqual(pages, [own, own]) }
                 let cards = AppTheme.cardFill(theme, mode).map { [$0] } ?? pages.map { Self.over($0, Theme.baseSurface, scheme) }
                 if let card = store.card { XCTAssertEqual(Self.over(pages[0], card, scheme), cards[0], "the pane comes out as the card's color") }
-                let tones = [("muted", Theme.inkMuted), ("faint", Theme.inkFaint), ("form", Theme.secondaryText), ("hint", Theme.hintText ?? .clear),
-                             ("red", Theme.danger), ("red button", Theme.dangerText ?? .clear)]
+                let tones = [("muted", Theme.inkMuted), ("faint", Theme.inkFaint), ("form", Theme.secondaryText), ("hint", Theme.hintText(in: scheme) ?? .clear),
+                             ("red", Theme.danger), ("red button", Theme.dangerText(in: scheme) ?? .clear)]
                 for (name, tone) in tones {
                     for (place, surfaces) in [("page", pages), ("card", cards)] {
                         for surface in surfaces {
@@ -224,6 +224,27 @@ final class AppThemeTests: XCTestCase {
                 }
             }
         }
+    }
+
+    /// Forms with no theme: Paper wears the app's own page and cards, whose small text must read,
+    /// and Night stays as the system draws it.
+    @MainActor
+    func testPlainFormsReadOnPaper() {
+        let store = AppThemeStore.shared
+        let before = (theme: store.savedTheme ?? PageTheme(), shown: store.theme != nil)
+        defer { store.update(theme: before.theme, appWide: before.shown) }
+        store.update(theme: PageTheme(), appWide: true)
+
+        XCTAssertTrue(store.fillsForms(in: .light))
+        let page = AppTheme.ownPlain(.paper).bg
+        for surface in [page, Self.over(page, Theme.baseSurfaceRaised, .light)] {
+            for (name, tone) in [("form", Theme.secondaryText), ("hint", Theme.hintText(in: .light) ?? .clear), ("red button", Theme.dangerText(in: .light) ?? .clear)] {
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(Self.over(surface, tone, .light), surface), 4.5, "\(name) on \(surface)")
+            }
+        }
+        XCTAssertFalse(store.fillsForms(in: .dark))
+        XCTAssertNil(Theme.hintText(in: .dark))
+        XCTAssertNil(Theme.dangerText(in: .dark))
     }
 
     /// A middling, a pale and a dark color with every kind of card, on a page of that color

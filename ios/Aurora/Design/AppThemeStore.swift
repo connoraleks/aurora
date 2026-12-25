@@ -52,6 +52,9 @@ final class AppThemeStore {
     /// Your own theme, whatever page is on screen: it fills the app's page or its cards with a
     /// color, and that color needs the firmer text tones.
     var fillsForms: Bool { wash != nil || card != nil }
+    /// Whether a form is drawn in the app's own colors and not the system's: with your theme, and
+    /// always on Paper, where the system's rows are pure white on our warm page.
+    func fillsForms(in scheme: ColorScheme) -> Bool { fillsForms || scheme == .light }
     var washesApp: Bool { tones.washed }
     /// The color of glass and floating buttons (the readers' controls, the Duo's rail, a
     /// cover's buttons): your page's color, or your cards' when only those have one. Nil leaves

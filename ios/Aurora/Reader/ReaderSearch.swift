@@ -313,7 +313,7 @@ struct ReaderSearchSheet: View {
         return List {
             summary
                 .listRowSeparator(.hidden)
-                .listRowBackground(AppThemeStore.shared.fillsForms ? Color.clear : nil)
+                .clearRow()
             ForEach(groups) { group in
                 Section {
                     ForEach(group.hits) { hit in

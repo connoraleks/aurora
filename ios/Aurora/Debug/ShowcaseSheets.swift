@@ -78,6 +78,9 @@ enum ShowcaseSheets {
         case "poll": NewPollSheet(api: api, clubId: UUID()) {}
         case "password": SetPasswordView()
         case "friends": FindFriendsSheet(api: api)
+        case "gift":
+            GiveBookSheet(api: api, gift: .init(bookId: entry.bookId, title: title, author: entry.book.authors.first,
+                                                coverURL: entry.coverUrl.flatMap(URL.init(string:)), friend: GiftFriend(username: "priya", firstName: "Priya")))
         case "words":
             let _ = saveWords()
             NavigationStack { SavedWordsView() }

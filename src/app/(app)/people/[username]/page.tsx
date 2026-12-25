@@ -209,6 +209,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             pinned={bookcase.pinned}
             profileSettings={isMe ? bookcase : undefined}
             ownDates={isMe ? Object.fromEntries(page.shelf.map((e) => [e.id, e.finished_on])) : undefined}
+            giveTo={!isMe && friendship?.status === "accepted" ? { username: person.username, firstName } : undefined}
             shelfLook={page.shelfLook}
             palettes={palettes}
             stacks={page.stacks}
