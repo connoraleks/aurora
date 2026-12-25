@@ -8,14 +8,15 @@ import { WALLET_SPINES, WALLET_STRIP } from "@/domain/wallet-card";
 /**
  * The picture across the library card in Apple Wallet: the reader's latest finishes standing on
  * a shelf, spines out, each as thick as the book and in its cover's colors. Too small for
- * titles. A picture, not a page: its colors are fixed here.
+ * titles. A picture, not a page: its colors are fixed here, but for the wall, which is the
+ * reader's own shelf back on a card in their colors.
  */
 
 const [width, height] = [WALLET_STRIP.width * 3, WALLET_STRIP.height * 3];
 const BOARD = 36;
 const PER_INCH = 78;
 
-export async function renderWalletStrip(stack: StackCardData | null): Promise<[string, Uint8Array][]> {
+export async function renderWalletStrip(stack: StackCardData | null, wall?: string): Promise<[string, Uint8Array][]> {
   const room = width - 90;
   let used = 0;
   const books = (stack?.books ?? []).slice(0, WALLET_SPINES).flatMap((book) => {
@@ -25,7 +26,7 @@ export async function renderWalletStrip(stack: StackCardData | null): Promise<[s
   });
   const image = new ImageResponse(
     (
-      <div style={{ display: "flex", flexDirection: "column", width, height, backgroundImage: "linear-gradient(180deg, #f3e4c8, #e6d0a8)" }}>
+      <div style={{ display: "flex", flexDirection: "column", width, height, backgroundImage: wall ? `linear-gradient(180deg, ${wall}, ${wall})` : "linear-gradient(180deg, #f3e4c8, #e6d0a8)" }}>
         <div style={{ display: "flex", height: height - BOARD, alignItems: "flex-end", justifyContent: "center" }}>
           {books.map((book, i) => (
             <div

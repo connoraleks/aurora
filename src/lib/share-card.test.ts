@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseTheme } from "@/domain/profile-space";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_SIZES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
 import { bookmarkCardData, stackCardData, topShelfCardData, type FinishedCopy } from "@/domain/reading-pictures";
 import { SPINE_CLOTHS } from "@/domain/spines";
@@ -68,6 +69,8 @@ const pickVotes: ShareCardInput[] = [
   { kind: "pick_vote", data: { eyebrow: "Help me pick", title: "What should I read next?", books: [choice("Dune", null), choice("Piranesi", null)], address: "bookworms.live/pick/k7mq2xwp" } },
   { kind: "pick_vote", data: { eyebrow: "The votes are in", title: "My next read, picked by friends", books: [choice("Dune", 4, true), choice("The Left Hand of Darkness", 1), choice("Frankenstein; or, The Modern Prometheus", 0), choice("It", 4, true)], address: "bookworms.live/pick/k7mq2xwp" } },
 ];
+
+const TEAL = parseTheme({ backdrop: "custom", backdrop_color: "#005871", accent: "custom", accent_color: "#c1fffe" });
 
 const cards: ShareCardInput[] = [
   ...yearsInColor,
@@ -194,6 +197,20 @@ describe("renderShareCard", () => {
     await res.arrayBuffer();
     expect(fetched.mock.calls.filter(([url]) => String(url).includes("example.com"))).toEqual([]);
     fetched.mockRestore();
+  });
+
+  it("wears the owner's page color on both sides of the library card, in Night and in Paper", async () => {
+    const checkout = cards.find((card) => card.kind === "checkout_card")!;
+    const front: ShareCardInput = { kind: "library_card", data: { name: "Sam", username: "sam", since: 2026, headline: null, books: 0, favorites: [] }, named: true };
+    const corner = async (card: ShareCardInput, look: "night" | "paper") => {
+      const { data } = await sharp(Buffer.from(await (await renderShareCard(card, "square", look)).arrayBuffer())).raw().toBuffer({ resolveWithObject: true });
+      return [...data.subarray(0, 3)];
+    };
+    for (const card of [front, checkout] as (ShareCardInput & { theme?: typeof TEAL })[])
+      for (const look of QUOTE_CARD_THEMES) {
+        expect(await corner({ ...card, theme: TEAL } as ShareCardInput, look), `${card.kind} ${look}`).toEqual([0x00, 0x58, 0x71]);
+        expect(await corner(card, look)).not.toEqual([0x00, 0x58, 0x71]);
+      }
   });
 
   // The gradient paints only inside the text's box, which used to end above a g's tail.

@@ -31,9 +31,11 @@ import {
 } from "@/domain/share-card";
 import { BOOKPLATE_PAPER, INK_COLORS, type Bookplate } from "@/domain/bookplate";
 import { clubFinishAverage, clubFinishEyebrow, clubFinishNext, clubFinishVerdict, dotSize, ratingDots, type ClubFinishCardData } from "@/domain/club-finish";
+import { cardTheme, type CardTheme } from "@/domain/card-theme";
 import { clubInk } from "@/domain/club-look";
 import { WRAP_COVERS, WRAP_EYEBROW, wrapMonthTitle, wrapTile, type MonthWrapData, type WrapStat, type WrapTile } from "@/domain/month-wrap";
 import { votesLabel, type PickVoteCardData } from "@/domain/pick-vote";
+import type { PageTheme } from "@/domain/profile-space";
 import { formatCount } from "@/domain/stats";
 import { CARD_LOOKS, CardBookplate, CardBrand, CoverTile, STAR_PATH, Star, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
 import { isReadingPicture, renderReadingPicture, type ReadingPictureInput } from "@/lib/reading-pictures";
@@ -44,7 +46,8 @@ import { isReadingPicture, renderReadingPicture, type ReadingPictureInput } from
  * or Paper. Each carries bookworms.live and never the reader's name; a reader with a bookplate
  * has it stamped beside the address. The library card is the exception: it is a picture of the
  * reader's own page, so it carries their name and their page's address unless they switch the
- * name off, and their bookplate sits large at its head.
+ * name off, and their bookplate sits large at its head. It is also the one drawn in the
+ * reader's own theme (src/domain/card-theme.ts), front and back.
  */
 
 export type ShareCardInput =
@@ -56,8 +59,8 @@ export type ShareCardInput =
   /** The monthly wrap: `show` is the numbers the reader picked, `covers` whether the month's covers go along the bottom. */
   | { kind: "month"; data: MonthWrapData; show: WrapStat[]; covers: boolean }
   | { kind: "portrait"; data: PortraitCardData }
-  /** `named`: the reader's name, handle and page address are drawn. */
-  | { kind: "library_card"; data: LibraryCardData; named: boolean }
+  /** `named`: the reader's name, handle and page address are drawn. `theme`: their page's theme, whose colors the card takes. */
+  | { kind: "library_card"; data: LibraryCardData; named: boolean; theme?: PageTheme | null }
   /** Its address is the vote's, to be typed off the picture. */
   | { kind: "pick_vote"; data: PickVoteCardData }
   /** Drawn as things, with their own walls and shelves: src/lib/reading-pictures.tsx. */
@@ -629,6 +632,8 @@ function LibraryCard({ frame, data, named, covers, plate }: { frame: Frame; data
       <div
         style={{
           ...gradientText(frame.tall ? (long ? 92 : 120) : long ? 76 : 96, { marginTop: frame.tall ? 24 : 14 }),
+          // In your theme the name is in your accent, not the brand's colors.
+          ...(frame.look.accent ? { backgroundImage: `linear-gradient(${frame.look.accent}, ${frame.look.accent})` } : {}),
           lineHeight: 1.04,
           letterSpacing: "-0.02em",
           textAlign: frame.tall ? "center" : "left",
@@ -754,11 +759,27 @@ async function loadCovers(books: BookCover[], count: number): Promise<DrawnCover
   return tried.filter((c) => c.src || missing-- > 0).slice(0, count);
 }
 
+/** How far the card's edge is from the picture's, in a theme with a page behind it. */
+const PANEL_INSET = 44;
+
+/** Night or Paper in the reader's own colors. */
+function themedLook(look: CardLook, theme: CardTheme): CardLook {
+  return {
+    ...look,
+    ...(theme.page ? { base: theme.page[0], glow: `linear-gradient(140deg, ${theme.page.join(", ")})` } : {}),
+    ink: theme.ink,
+    soft: theme.soft,
+    mark: theme.accent,
+    accent: theme.accent,
+  };
+}
+
 /** The picture as a PNG response. */
 export async function renderShareCard(input: ShareCardInput, shape: QuoteCardShape, theme: QuoteCardTheme, plate: Bookplate | null = null): Promise<ImageResponse> {
   if (isReadingPicture(input)) return renderReadingPicture(input, shape, theme, plate);
   const size = QUOTE_CARD_SIZES[shape];
-  const frame: Frame = { look: CARD_LOOKS[theme], tall: shape === "tall", width: size.width };
+  const own = input.kind === "library_card" && input.theme ? cardTheme(input.theme, theme) : null;
+  const frame: Frame = { look: own ? themedLook(CARD_LOOKS[theme], own) : CARD_LOOKS[theme], tall: shape === "tall", width: size.width };
   const art =
     input.kind === "year"
       ? loadCovers(input.data.covers, YEAR_COVERS[shape])
@@ -806,6 +827,7 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
           width: "100%",
           height: "100%",
           display: "flex",
+          position: "relative",
           flexDirection: "column",
           justifyContent: "space-between",
           alignItems: frame.tall ? "center" : "stretch",
@@ -819,6 +841,21 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
           fontFamily: "Fraunces",
         }}
       >
+        {own?.panel && (
+          <div
+            style={{
+              position: "absolute",
+              left: PANEL_INSET,
+              top: PANEL_INSET,
+              width: size.width - PANEL_INSET * 2,
+              height: size.height - PANEL_INSET * 2,
+              borderRadius: 48,
+              border: `2px solid ${frame.look.edge}`,
+              backgroundColor: own.panel,
+              boxShadow: "0 18px 44px rgba(0,0,0,0.22)",
+            }}
+          />
+        )}
         {body}
         <div style={{ display: "flex", justifyContent: frame.tall ? "center" : "flex-end" }}>
           {input.kind === "library_card" ? (

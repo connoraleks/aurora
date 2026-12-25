@@ -36,9 +36,11 @@ import { CHECKOUT_LINES, checkoutCardData, type CheckoutCardData } from "@/domai
 import { CLUB_FINISH_MIN_RATINGS, type ClubFinishCardData } from "@/domain/club-finish";
 import { matchedBooks, readingMatchData, type RatedCopy, type ReadingMatchData } from "@/domain/reading-match";
 import { loadClubLook } from "@/lib/club-look";
+import type { PageTheme } from "@/domain/profile-space";
 import { pickVoteCard, type PickVoteCardData } from "@/domain/pick-vote";
 import { loadMyPickVote } from "@/lib/pick-vote";
 import { loadPrivateBookIds } from "@/lib/private-books";
+import { readPageTheme } from "@/lib/profile-space";
 import { fallbackPalette, type SpinePalette } from "@/domain/spines";
 import { fillPalettes, lookUpPalettes, paletteUrls } from "@/lib/spine-colors";
 import { loadDayMap, loadEvents, loadFixedDays, streakDays, toStatEvents, type EventRow } from "@/lib/stats";
@@ -496,6 +498,15 @@ export async function loadCardBookplate(supabase: SupabaseClient, userId: string
   } catch {
     return null;
   }
+}
+
+/**
+ * The theme on the reader's own page, for their library card; null when it can't be read, which
+ * leaves the card in the app's own look. "Use these colors across the app" doesn't matter here:
+ * the card is a picture of their page, which wears the theme either way.
+ */
+export async function loadCardTheme(supabase: SupabaseClient, userId: string): Promise<PageTheme | null> {
+  return (await readPageTheme(supabase, userId).catch(() => null))?.theme ?? null;
 }
 
 /** Rows the database hands over at once. */

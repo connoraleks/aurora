@@ -8,6 +8,7 @@ import { loadPrivateBookIds } from "@/lib/private-books";
 import {
   loadBookmarkCard,
   loadCardBookplate,
+  loadCardTheme,
   loadCheckoutCard,
   loadClubFinishCard,
   loadClubPickCard,
@@ -85,7 +86,8 @@ const Body = z.discriminatedUnion("kind", [
  *                                     can see); first names only when `named` is true
  *   { kind: "pick_vote" }             your latest "help me pick" vote: the books and its address, or the
  *                                     count once it's over
- * plus shape ("square" | "tall") and theme ("night" | "paper").
+ * plus shape ("square" | "tall") and theme ("night" | "paper"). Both sides of the library card also
+ * take the colors of the theme on the reader's page (src/domain/card-theme.ts).
  *
  * A reading moment drawn as a picture to share, for the website and the iPhone app. The
  * numbers come from the reader's own data, read under RLS; nothing is stored. The reader's
@@ -136,12 +138,12 @@ export async function POST(request: Request) {
       card = data && { kind: "portrait", data };
       fileName = shareCardFileName("portrait");
     } else if (input.kind === "library_card") {
-      const data = await loadLibraryCard(auth.supabase, auth.userId, input.tz);
-      card = data && { kind: "library_card", data, named: input.named };
+      const [data, theme] = await Promise.all([loadLibraryCard(auth.supabase, auth.userId, input.tz), loadCardTheme(auth.supabase, auth.userId)]);
+      card = data && { kind: "library_card", data, named: input.named, theme };
       fileName = shareCardFileName("library_card");
     } else if (input.kind === "checkout_card") {
-      const data = await loadCheckoutCard(auth.supabase, auth.userId, input.tz);
-      card = data && { kind: "checkout_card", data, named: input.named };
+      const [data, theme] = await Promise.all([loadCheckoutCard(auth.supabase, auth.userId, input.tz), loadCardTheme(auth.supabase, auth.userId)]);
+      card = data && { kind: "checkout_card", data, named: input.named, theme };
       fileName = shareCardFileName("checkout_card");
     } else if (input.kind === "bookmark") {
       const data = await loadBookmarkCard(auth.supabase, auth.userId, input.tz);

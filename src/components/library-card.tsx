@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { HeaderPictureButton } from "@/components/header-picture";
 import { PublicPageSwitch } from "@/components/public-page-switch";
 import { ShareLinkButton } from "@/components/share-link-button";
-import { NameSwitch, SharePicturePanel, pictureChoice } from "@/components/share-picture";
+import { NameSwitch, SharePicturePanel, appLookNow, pictureChoice } from "@/components/share-picture";
 import { CHECKOUT_CARD } from "@/domain/checkout-card";
 import { PROFILE_LINK_LABEL, PROFILE_LINK_PROMPT, libraryCardLinkPath, libraryCardNote, shareCardFileName } from "@/domain/share-card";
 
@@ -13,7 +13,8 @@ import { PROFILE_LINK_LABEL, PROFILE_LINK_PROMPT, libraryCardLinkPath, libraryCa
  * Top 8, your reader portrait's headline and the address of your page. It names its
  * reader, so the switch to leave the name off sits right on it. Its back is a checkout card
  * with the latest finishes stamped in (src/domain/checkout-card.ts). The page's plain link
- * is shared from here too, under the picture.
+ * is shared from here too, under the picture. It is drawn in your theme's colors
+ * (src/domain/card-theme.ts) and opens in Night or Paper, whichever your app is in.
  */
 export function LibraryCardShare({
   username,
@@ -69,6 +70,7 @@ export function LibraryCardShare({
               <ShareLinkButton path={`/people/${username}`} title={`${displayName}'s books`} label={PROFILE_LINK_LABEL} />
             </div>
           }
+          startLook={appLookNow()}
           onDone={close}
         />
       )}

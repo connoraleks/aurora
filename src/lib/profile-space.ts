@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import { isCustomized } from "@/domain/app-theme";
 import { parseBookplate, type Bookplate } from "@/domain/bookplate";
@@ -101,6 +102,16 @@ const CARD_COLUMNS = "card_style, card_color";
 const PAGE_COLUMNS = `status_text, status_set_at, status_pinned, theme_book_id, theme_note, ${THEME_COLUMNS}`;
 const SHOWCASE_COLUMNS = "panel_order, panels_hidden, favorite_authors, favorite_series, prompts, featured_review_id, featured_collection_id";
 
+/** The theme on your own page, and whether it also colors your app; null before you've saved one. */
+export async function readPageTheme(supabase: SupabaseClient, userId: string): Promise<{ theme: PageTheme; appWide: boolean } | null> {
+  const read = (columns: string) => supabase.from("profile_pages").select(columns).eq("user_id", userId).maybeSingle();
+  let found = await read(`${THEME_COLUMNS}, ${CARD_COLUMNS}`);
+  if (found.error?.code === NO_SUCH_COLUMN) found = await read(THEME_COLUMNS);
+  const { data, error } = found;
+  if (error || !data) return null;
+  return { theme: parseTheme(data), appWide: (data as { app_wide?: boolean }).app_wide !== false };
+}
+
 /**
  * Your theme for your own app: null when it's the app's own look or you switched "Use these
  * colors across the app" off (or before the migration is live). One small read, beside the others
@@ -109,14 +120,8 @@ const SHOWCASE_COLUMNS = "panel_order, panels_hidden, favorite_authors, favorite
 export const getMyAppTheme = cache(async (): Promise<PageTheme | null> => {
   const viewer = await getViewer();
   if (!viewer) return null;
-  const supabase = await createClient();
-  const read = (columns: string) => supabase.from("profile_pages").select(columns).eq("user_id", viewer.id).maybeSingle();
-  let found = await read(`${THEME_COLUMNS}, ${CARD_COLUMNS}`);
-  if (found.error?.code === NO_SUCH_COLUMN) found = await read(THEME_COLUMNS);
-  const { data, error } = found;
-  if (error || !data || (data as { app_wide?: boolean }).app_wide === false) return null;
-  const theme = parseTheme(data);
-  return isCustomized(theme) ? theme : null;
+  const mine = await readPageTheme(await createClient(), viewer.id);
+  return mine?.appWide && isCustomized(mine.theme) ? mine.theme : null;
 });
 
 /** Your page's settings for the editor. */

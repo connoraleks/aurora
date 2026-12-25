@@ -4,7 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// A picture to share, drawn by the website: a quote (QuoteCardSheet) or a reading moment
-/// (ShareCardSheet). Square or tall, Night or Paper, remembered between pictures; this shows
+/// (ShareCardSheet). Square or tall, Night or Paper, remembered between pictures (but for one
+/// that has a look of its own to open in); this shows
 /// the picture, hands it to the share sheet as a PNG file, and saves it straight to Photos.
 struct SharePictureSheet: View {
     let title: String
@@ -24,6 +25,8 @@ struct SharePictureSheet: View {
     /// A sticker: one shape cut out of its background, to go over the reader's own photo. It
     /// starts on Paper, shows on a plain backing, and can be copied to paste into a story.
     var isCutOut = false
+    /// The look this picture opens in, when it isn't the one last used for the others.
+    var startLook: QuoteCard.Look? = nil
     /// Your page's plain link, to send without the picture (the library card). Last on the
     /// sheet, and there even when the picture can't be drawn.
     var pageLink: URL? = nil
@@ -31,8 +34,8 @@ struct SharePictureSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("quoteCard.shape") private var shapeName = QuoteCard.Shape.square.rawValue
     @AppStorage("quoteCard.look") private var lookName = QuoteCard.Look.night.rawValue
-    /// A cut-out's look is its own: Paper stands out on most photos, whatever other pictures wear.
-    @State private var cutOutLook = QuoteCard.Look.paper.rawValue
+    /// What was picked here for a picture with a look of its own; nil until then.
+    @State private var ownLook: String?
     @State private var copied = false
     @State private var image: UIImage?
     @State private var file: URL?
@@ -42,7 +45,11 @@ struct SharePictureSheet: View {
     @State private var error: String?
 
     private var shape: QuoteCard.Shape { QuoteCard.Shape(rawValue: shapeName) ?? .square }
-    private var lookChoice: Binding<String> { isCutOut ? $cutOutLook : $lookName }
+    private var lookChoice: Binding<String> {
+        // A cut-out opens in Paper, which stands out on most photos, whatever other pictures wear.
+        guard let start = startLook ?? (isCutOut ? .paper : nil) else { return $lookName }
+        return Binding(get: { ownLook ?? start.rawValue }, set: { ownLook = $0 })
+    }
     private var look: QuoteCard.Look { QuoteCard.Look(rawValue: lookChoice.wrappedValue) ?? .night }
     /// Wide over tall: the picture's own when it has one shape, else the shape picked.
     private var aspect: CGFloat {
@@ -266,7 +273,8 @@ struct ShareCardSheet: View {
 
 /// Your library card: one picture of your page to share. It names its reader, so the switch to
 /// leave the name off sits right on it. Its back is a checkout card with your latest finishes
-/// stamped in. Your page's plain link is shared from here too.
+/// stamped in. Your page's plain link is shared from here too. The website draws it in your
+/// theme's colors, and it opens in Night or Paper, whichever your app is in.
 struct LibraryCardSheet: View {
     let api: AuroraAPI
     let username: String
@@ -276,6 +284,9 @@ struct LibraryCardSheet: View {
     @State private var publicPage: PublicPageChoice?
     /// Whether this device can hold the card in Apple Wallet, and the website can make one.
     @State private var walletOffered = false
+    /// Night or Paper as picked for the app: on a page in a color of your own, the sheet's own
+    /// scheme says only whether that color is light or dark.
+    private let appScheme = SchemeOnCard()
 
     var body: some View {
         let request = ShareCard.Request(side == .back ? .checkoutCard(username: username, named: named) : .libraryCard(username: username, named: named))
@@ -306,6 +317,7 @@ struct LibraryCardSheet: View {
                 // The card in Wallet always carries your name and your page, as its note says.
                 if walletOffered { WalletCardButton(api: api) }
             }) : nil,
+            startLook: appScheme.value == .light ? .paper : .night,
             pageLink: ShareCard.profileLink(username: username)
         ) { shape, look in
             try await api.shareCard(request, shape: shape, look: look)
