@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useWayBack } from "@/components/back-trail";
+import { rememberMakeItYours } from "@/components/make-it-yours-seen";
 import { PicturePicker } from "@/components/picture-picker";
 import { ProfilePictureMark } from "@/components/profile-picture";
 import { KeepsakeMark, ShelfSample } from "@/components/shelf-look";
@@ -12,8 +13,9 @@ import { Avatar } from "@/components/ui/avatar";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { CardCloseButton } from "@/components/ui/card-close";
+import { holdWhatsNew } from "@/components/whats-new";
 import { DEFAULT_CUSTOM_ACCENT, DEFAULT_CUSTOM_BACKDROP, presetFor } from "@/domain/app-theme";
-import { MAKE_IT_YOURS_COOKIE, type MakeItYoursStep } from "@/domain/make-it-yours";
+import { MAKE_IT_YOURS_INTRO, type MakeItYoursStep } from "@/domain/make-it-yours";
 import type { Bookplate } from "@/domain/bookplate";
 import { PICTURE_SHOWN_IN, PROFILE_PICTURES, readyPictureLabel, type ReadyPicture } from "@/domain/profile-picture";
 import type { PageTheme, SpaceBook } from "@/domain/profile-space";
@@ -25,6 +27,7 @@ import { savePicksAction, type PicksInput } from "../profile/customize/actions";
 import { ModePicker, useLookPreview } from "../profile/customize/look-editor";
 import { ShelfBackPicker, ShelfStylePicker, Spines } from "../profile/customize/shelf-look-editor";
 import { ColorField, PresetPicker, ThemeSample } from "../profile/customize/theme-picker";
+import { markMakeItYoursSeenAction } from "./actions";
 
 /** Whose picture it is: their picture now, and their bookplate when they have one. */
 type Me = { id: string; name: string; picture: string | null; plate: Bookplate | null };
@@ -46,6 +49,7 @@ const MORE: { title: string; detail: string; href: string }[] = [
 ];
 
 export function Walkthrough({
+  byItself,
   me,
   theme: savedTheme,
   appWide,
@@ -56,6 +60,8 @@ export function Walkthrough({
   cover,
   books,
 }: {
+  /** Nobody asked for it: Home led here, once. */
+  byItself: boolean;
   me: Me;
   theme: PageTheme;
   /** "Use these colors across the app". Off: a theme picked here shows on your page only. */
@@ -84,10 +90,13 @@ export function Walkthrough({
   const lookPreview = useLookPreview(savedLook);
   const { save, flush, error } = useSaveAsPicked(ready, appWide);
 
-  // Opened once is enough for Getting started to tick it off (this device, like closing that card).
+  // Opening it is enough: it won't open by itself again. The cookie counts at once, so ✕ gets you
+  // to Home even when the account couldn't be told.
   useEffect(() => {
-    document.cookie = `${MAKE_IT_YOURS_COOKIE}=1; path=/; max-age=${60 * 60 * 24 * 400}; samesite=lax`;
-  }, []);
+    rememberMakeItYours(me.id);
+    holdWhatsNew();
+    void markMakeItYoursSeenAction().catch(() => undefined);
+  }, [me.id]);
 
   // A new step starts at its title, for the eye and for a screen reader.
   const title = useRef<HTMLHeadingElement>(null);
@@ -101,7 +110,9 @@ export function Walkthrough({
   };
   const leave = () => {
     flush();
-    router.push(back.href);
+    // Home led here, so Home is where it leads back to, and the browser's Back doesn't return.
+    if (byItself) router.replace("/home");
+    else router.push(back.href);
   };
 
   const pickTheme = (changes: Partial<PageTheme>, colors: { accent?: string; backdrop?: string } = {}) => {
@@ -130,6 +141,7 @@ export function Walkthrough({
       <section aria-labelledby="make-it-yours-step" className="glass flex flex-col gap-6 rounded-3xl p-card">
         <header className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1.5">
+            {byItself && at === 0 && <p className="pb-3 text-ink">{MAKE_IT_YOURS_INTRO}</p>}
             <p className="text-sm text-ink-muted">
               Make it yours, step {at + 1} of {steps.length}
             </p>

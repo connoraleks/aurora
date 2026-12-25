@@ -2,7 +2,7 @@
 
 ## "How did you hear about Book Worms?"
 
-Asked once on Make it yours (web `/welcome`, iPhone `WelcomeView`), under the name and username.
+Asked once on Set up your profile (web `/welcome`, iPhone `WelcomeView`), under the name and username.
 One tap, fine to skip. Fixed choices only (`src/domain/signup-answers.ts`, mirrored in
 `ios/Aurora/Auth/HeardFrom.swift`; a unit test keeps the two and the database check in step):
 A friend, My book club, App Store, Social media, Reddit, Web search, Somewhere else.

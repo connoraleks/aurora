@@ -28,16 +28,16 @@ enum ShowcaseSheets {
         }
     }
 
-    /// 1.3's What's new: a lead, and a list behind it.
+    /// 1.3's What's new.
     private static var personalizationUpdate: WhatsNewUpdate {
-        let lead = WhatsNewItem(
+        let first = WhatsNewItem(
             title: "The personalization update",
             how: "Every color choice is in one place now, and there are more shelves, keepsakes, app icons and widgets to choose from.",
-            icon: "sparkles", action: .init(label: "Make it yours", to: "make-it-yours"), lead: true
+            icon: "sparkles", action: .init(label: "Make it yours", to: "make-it-yours"), headline: true
         )
         let rest = WhatsNewItem(title: "Message your friends", how: "Social has a third tab, Messages. Pick a friend and write.", icon: "people",
                                 action: .init(label: "Open Messages", to: "messages"))
-        return WhatsNewUpdate([WhatsNewRelease(id: "2026-12-25b", liveAt: .now, items: [lead, rest])])!
+        return WhatsNewUpdate([WhatsNewRelease(id: "2026-12-25c", liveAt: .now, items: [first, rest])])!
     }
 
     @MainActor @ViewBuilder

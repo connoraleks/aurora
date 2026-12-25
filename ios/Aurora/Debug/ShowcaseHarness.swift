@@ -235,6 +235,12 @@ struct ShowcaseRoot: View {
             defaults.set(Showcase.theme, forKey: AppearancePrefs.themeKey)
             defaults.set(true, forKey: "onboarded.\(ShowcaseFixtures.me.uuidString)")
             defaults.set(true, forKey: "aurora.push.promptDismissed")
+            // Make it yours has been had, so it doesn't open over the screen that was asked for.
+            // `-makeItYoursDue`: it hasn't (the sample account always says so).
+            let due = ProcessInfo.processInfo.arguments.contains("-makeItYoursDue")
+            for account in [ShowcaseFixtures.me.uuidString, ShowcaseFixtures.me.uuidString.lowercased()] {
+                defaults.set(due ? nil : "account", forKey: MakeItYoursOnce.noteKey(account))
+            }
             defaults.set(true, forKey: "home.gettingStarted.dismissed")
             ShowcaseBook.install(in: library, entryId: ShowcaseFixtures.eLantern, bookId: ShowcaseFixtures.lantern, percent: 42)
             // `-showcaseFile none|loose|incoming|launch`: no file for the book, one not linked to

@@ -161,7 +161,7 @@ struct RootView: View {
 }
 
 /// Sends readers who haven't picked a name and username yet (accounts made in the app)
-/// to "Make it yours" before the tabs. Once done it's remembered on this device, so later
+/// to "Set up your profile" before the tabs. Once done it's remembered on this device, so later
 /// launches go straight to Home, even offline.
 private struct SignedInRoot: View {
     let api: AuroraAPI

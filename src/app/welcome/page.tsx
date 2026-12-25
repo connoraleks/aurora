@@ -28,7 +28,7 @@ export default async function WelcomePage({ searchParams }: PageProps<"/welcome"
       <div className="flex w-full max-w-sm flex-col gap-8">
         <Wordmark />
         <div className="flex flex-col gap-2">
-          <h1 className="font-display text-3xl font-semibold tracking-tight">Make it yours</h1>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">Set up your profile</h1>
           <p className="text-ink-muted">
             {club
               ? `You're in ${club.name}. Pick how your clubmates will see you, then we'll take you there.`
