@@ -80,9 +80,11 @@ struct ChatEvent: Decodable, Hashable {
     var startsAt: String?
     var bookId: UUID?
     var status: String?
+    /// A meeting that is gone: its line has no time and no page of its own.
+    var canceled: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case type, title, status
+        case type, title, status, canceled
         case meetingId = "meeting_id"
         case startsAt = "starts_at"
         case bookId = "book_id"
@@ -236,6 +238,7 @@ enum Chat {
         func or(_ fallback: String) -> String { title.isEmpty ? fallback : title }
         switch event.type {
         case "meeting":
+            if event.canceled == true { return "\(name) scheduled \(or("a meeting")), now canceled" }
             let when = event.startsAt.flatMap(Timestamp.date).map { ", " + format("EEE, MMM d, h:mm a", $0, zone) } ?? ""
             return "\(name) scheduled \(or("a meeting"))\(when)"
         case "nominating":

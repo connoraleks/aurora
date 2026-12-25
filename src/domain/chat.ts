@@ -46,6 +46,8 @@ export interface ChatEvent {
   starts_at?: string;
   book_id?: string;
   status?: string;
+  /** A meeting that is gone: its line has no time and no page of its own. */
+  canceled?: boolean;
 }
 
 export interface ChatMessage {
@@ -144,6 +146,7 @@ export function eventLine(event: ChatEvent, name: string, timeZone: string): str
   const title = event.title ?? "";
   switch (event.type) {
     case "meeting":
+      if (event.canceled) return `${name} scheduled ${title || "a meeting"}, now canceled`;
       return `${name} scheduled ${title || "a meeting"}${event.starts_at ? `, ${formatMeetingTime(event.starts_at, timeZone)}` : ""}`;
     case "nominating":
       return `Nominations are open for ${title || "the next book"}`;

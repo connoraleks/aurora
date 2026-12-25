@@ -217,8 +217,8 @@ enum ClubRoute: Hashable, Codable {
     case books(UUID)
     /// The club's people: titles, leaderboard, members, invites.
     case people(UUID)
-    /// A club's yearly reading goal.
-    case goal(UUID)
+    /// A club's yearly reading goal, the one it is about now or the year named (by a notification).
+    case goal(UUID, year: Int? = nil)
     /// bookworms.live/goal: your club's goal, or a list of your clubs' goals.
     case goals
 
@@ -228,7 +228,7 @@ enum ClubRoute: Hashable, Codable {
         switch self {
         case .club, .invite, .goals: [self]
         case .discussion(let id, _), .meetings(let id), .meeting(let id, _), .vote(let id), .polls(let id),
-             .wishlists(let id), .reports(let id), .books(let id), .people(let id), .goal(let id): [.club(id), self]
+             .wishlists(let id), .reports(let id), .books(let id), .people(let id), .goal(let id, _): [.club(id), self]
         }
     }
 }

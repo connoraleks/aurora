@@ -429,7 +429,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       return {
         title: d.goal_event === "reached" ? `${club} reached its ${year} goal` : `${actor} set a ${year} goal for ${club}`,
         body: d.goal_event === "reached" ? `${goal}. Well read, everyone.` : `${goal}. Everything you read counts.`,
-        href: n.club_id ? clubGoalPath(n.club_id) : "/goal",
+        href: n.club_id ? clubGoalPath(n.club_id, d.year) : "/goal",
       };
     }
     case "report": {

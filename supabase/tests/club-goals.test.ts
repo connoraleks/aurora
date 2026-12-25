@@ -203,7 +203,7 @@ describe("club reading goals", () => {
     expect((await goal(member, thisYear + 1)).target).toBeNull();
   });
 
-  it("points the screen at next year in December when this year's goal is done or unset", async () => {
+  it("points the screen at next year in December only when this year has no goal", async () => {
     const yearAt = (at: string) =>
       db.admin<{ y: number }>("select app.club_goal_year($1, $2::timestamptz) as y", [clubId, at]).then((r) => r[0].y);
     await db.admin("delete from public.club_goals where club_id = $1", [clubId]);
@@ -211,7 +211,11 @@ describe("club reading goals", () => {
     expect(await yearAt(`${thisYear}-12-05T00:00:00Z`)).toBe(thisYear + 1);
     await db.admin("insert into public.club_goals (club_id, year, kind, target) values ($1, $2, 'books', 50)", [clubId, thisYear]);
     expect(await yearAt(`${thisYear}-12-05T00:00:00Z`)).toBe(thisYear);
+    // Reached: it stays up until the year is over, whether or not next year's is set.
     await db.admin("update public.club_goals set completed_at = now() where club_id = $1", [clubId]);
-    expect(await yearAt(`${thisYear}-12-05T00:00:00Z`)).toBe(thisYear + 1);
+    expect(await yearAt(`${thisYear}-12-31T23:59:00Z`)).toBe(thisYear);
+    await db.admin("insert into public.club_goals (club_id, year, kind, target) values ($1, $2, 'books', 60)", [clubId, thisYear + 1]);
+    expect(await yearAt(`${thisYear}-12-31T23:59:00Z`)).toBe(thisYear);
+    expect(await yearAt(`${thisYear + 1}-01-01T00:00:00Z`)).toBe(thisYear + 1);
   });
 });

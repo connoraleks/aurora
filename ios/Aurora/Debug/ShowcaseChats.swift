@@ -178,7 +178,10 @@ enum ShowcaseChats {
         return earlier + [
             when,
             text(2, day * 2 + 26, F.leo, "Yes! I'm bringing the good biscuits.", reactions: [reaction("love", 2, mine: true)]),
-            news(3, day * 1 + 200, F.priya, [
+            // `-showcaseHome sociable,canceled`: the meeting was called off.
+            news(3, day * 1 + 200, F.priya, Showcase.homeState.contains("canceled") ? [
+                "type": "meeting", "title": "The Lantern Keeper, part one", "canceled": true,
+            ] : [
                 "type": "meeting", "meeting_id": F.s(F.meeting), "title": "The Lantern Keeper, part one", "starts_at": F.iso(F.meetingDate),
             ]),
             text(4, day * 1 + 120, F.me, "I can be there from 7.", reply: quote(of: when)),

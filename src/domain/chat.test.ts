@@ -79,6 +79,7 @@ describe("club news in the chat", () => {
   const zone = "America/New_York";
   it("reads as one line", () => {
     expect(eventLine({ type: "meeting", meeting_id: "m", title: "Part two", starts_at: "2026-12-30T00:00:00Z" }, "Ana", zone)).toBe("Ana scheduled Part two, Tue, Dec 29, 7:00 PM");
+    expect(eventLine({ type: "meeting", title: "Part two", canceled: true }, "Ana", zone)).toBe("Ana scheduled Part two, now canceled");
     expect(eventLine({ type: "nominating", title: "January pick" }, "Ana", zone)).toBe("Nominations are open for January pick");
     expect(eventLine({ type: "voting", title: "January pick" }, "Ana", zone)).toBe("Voting is open for January pick");
     expect(eventLine({ type: "poll", title: "Snacks?" }, "Ana", zone)).toBe("Ana started a poll: Snacks?");

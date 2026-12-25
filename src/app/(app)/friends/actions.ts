@@ -52,17 +52,23 @@ export async function respondFriendAction(formData: FormData) {
   refresh(username);
 }
 
-const blockSchema = z.object({ userId: z.uuid(), op: z.enum(["block", "unblock"]), username: z.string().max(24).optional() });
-
 /** Blocking hides both people from each other everywhere and ends any friendship (enforced in the database). */
-export async function blockAction(formData: FormData) {
-  const { userId, op, username } = blockSchema.parse(Object.fromEntries(formData));
+export async function blockAction(formData: FormData): Promise<{ error: string }> {
+  const { userId } = personSchema.parse(Object.fromEntries(formData));
   const supabase = await createClient();
-  if (op === "block") await supabase.from("blocks").insert({ blocked_id: userId });
-  else await supabase.from("blocks").delete().eq("blocked_id", userId);
-  refresh(username);
+  const { error } = await supabase.from("blocks").insert({ blocked_id: userId });
+  // 23505: already blocked, from another tab or the phone.
+  if (error && error.code !== "23505") return { error: "Couldn't block them. Try again." };
+  refresh();
   // Their profile is now hidden from you too, so leave it.
-  if (op === "block") redirect("/friends");
+  redirect("/friends");
+}
+
+export async function unblockAction(formData: FormData) {
+  const { userId } = personSchema.parse(Object.fromEntries(formData));
+  const supabase = await createClient();
+  await supabase.from("blocks").delete().eq("blocked_id", userId);
+  refresh();
 }
 
 export interface ReportState {

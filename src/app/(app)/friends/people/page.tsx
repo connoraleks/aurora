@@ -20,7 +20,7 @@ import {
   getReadingNow,
   searchPeople,
 } from "@/lib/data";
-import { blockAction, respondFriendAction, sendFriendRequestAction } from "../actions";
+import { respondFriendAction, sendFriendRequestAction, unblockAction } from "../actions";
 import { BackLink } from "@/components/ui/back-link";
 
 export const metadata: Metadata = { title: "Your friends" };
@@ -182,9 +182,8 @@ export default async function FriendsPeoplePage({ searchParams }: PageProps<"/fr
                     <span>
                       {p.display_name} <span className="text-ink-faint">@{p.username}</span>
                     </span>
-                    <form action={blockAction}>
+                    <form action={unblockAction}>
                       <input type="hidden" name="userId" value={p.id} />
-                      <input type="hidden" name="op" value="unblock" />
                       <Button type="submit" size="sm" variant="ghost" edge="end">
                         Unblock
                       </Button>
