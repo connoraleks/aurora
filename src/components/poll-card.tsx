@@ -44,7 +44,7 @@ export function PollCard({ poll, clubId, viewerId, canManage }: { poll: PollRow;
                 style={{ width: `${(count / max) * 100}%` }}
               />
               <span className="relative flex w-full items-center justify-between gap-2">
-                <span className={cn(mine && "font-medium text-accent")}>
+                <span className={cn(mine && "font-semibold text-accent")}>
                   {mine && "✓ "}
                   {o.label}
                 </span>

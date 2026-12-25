@@ -53,7 +53,7 @@ export default async function ReportsPage({ params }: PageProps<"/clubs/[clubId]
                         <span className="font-medium">{comment.author?.display_name ?? "Former member"}:</span>{" "}
                         {comment.deleted_at ? <em>deleted</em> : comment.body}
                         {comment.hidden_at && <Badge className="ml-2">hidden</Badge>}
-                        <Link href={`/clubs/${club.id}/books/${comment.club_book_id}`} className="ml-2 text-xs text-accent">
+                        <Link href={`/clubs/${club.id}/books/${comment.club_book_id}`} className="ml-2 text-xs font-semibold text-accent">
                           Open discussion
                         </Link>
                       </blockquote>
@@ -66,7 +66,7 @@ export default async function ReportsPage({ params }: PageProps<"/clubs/[clubId]
                     ) : r.subject_type === "comment" ? (
                       <p className="text-xs text-ink-faint">You can&apos;t see this comment yet: it&apos;s past where you are in the book.</p>
                     ) : r.subject_type === "meeting" ? (
-                      <Link href={`/clubs/${club.id}/meetings/${r.subject_id}`} className="text-sm text-accent">
+                      <Link href={`/clubs/${club.id}/meetings/${r.subject_id}`} className="text-sm font-semibold text-accent">
                         Open meeting
                       </Link>
                     ) : null}

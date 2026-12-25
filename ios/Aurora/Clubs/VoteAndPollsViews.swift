@@ -308,7 +308,7 @@ private struct StartRoundSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Start") {
+                    ConfirmButton("Start") {
                         saving = true
                         Task {
                             do {
@@ -536,7 +536,7 @@ struct NewPollSheet: View {
                             TextField("Option \(i + 1)", text: $options[i])
                         }
                         if options.count < 10 {
-                            Button("Add option") { options.append("") }
+                            AccentButton("Add option") { options.append("") }
                         }
                     }
                     Section { Toggle("Allow picking more than one", isOn: $allowMultiple) }
@@ -552,7 +552,7 @@ struct NewPollSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Create") {
+                    ConfirmButton("Create") {
                         saving = true
                         Task {
                             do {

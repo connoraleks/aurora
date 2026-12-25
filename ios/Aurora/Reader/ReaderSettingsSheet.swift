@@ -60,7 +60,7 @@ struct ReaderSettingsSheet: View {
                     Toggle("Justify text", isOn: $model.preferences.justify)
                         .disabled(isPublisher)
                     LabeledSlider(label: "Margins", icon: "arrow.left.and.right.text.vertical", value: $model.preferences.margins, range: ReaderPreferences.marginsRange, step: 0.25, format: { String(format: "%.2g×", $0) })
-                    Button("Reset text") {
+                    AccentButton("Reset text") {
                         model.preferences.typeface = .publisher
                         model.preferences.fontSize = 1
                         model.preferences.lineHeight = 1

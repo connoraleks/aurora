@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 
 /** A row of a hold menu (a link, or a button that does something here). */
 export const menuItemClass =
-  "flex w-full items-center justify-between gap-3 rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:-outline-offset-2 disabled:opacity-50";
+  "flex w-full items-center justify-between gap-3 rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:-outline-offset-2 disabled:opacity-(--faded)";
 export const menuHeadingClass = "px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-ink-faint";
 
 const WIDTH = 260;

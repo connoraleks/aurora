@@ -13,9 +13,9 @@ enum Theme {
     /// Glass panel fill (translucent, sits over the glow), or what the cards of the page on screen
     /// are filled with (Customize your page > Theme > Cards).
     static var surface: Color { AppThemeStore.shared.shownCard ?? baseSurface }
-    static let baseSurface = dynamic(light: .hex(0xFFFDF9, 0.72), dark: .hex(0xFFFFFF, 0.05))
+    static let baseSurface = dynamic(light: .hex(0xEFE7D8, 0.72), dark: .hex(0xFFFFFF, 0.05))
     static var surfaceRaised: Color { AppThemeStore.shared.wash?.raised ?? baseSurfaceRaised }
-    static let baseSurfaceRaised = dynamic(light: .hex(0xFFFDF9), dark: .hex(0x1B1816))
+    static let baseSurfaceRaised = dynamic(light: .hex(0xEFE7D8), dark: .hex(0x1B1816))
     static var surfaceSunken: Color { AppThemeStore.shared.shownText?.surfaceSunken ?? (AppThemeStore.shared.onWash ? Washed.surfaceSunken : baseSurfaceSunken) }
     static let baseSurfaceSunken = dynamic(light: .hex(0x211D18, 0.06), dark: .hex(0xFFFFFF, 0.07))
     // The `highContrast` values are used with Increase Contrast on (Settings > Accessibility >
@@ -76,7 +76,7 @@ enum Theme {
     static let basePrimaryInk = dynamic(light: .hex(0xF7F3EC), dark: .hex(0x1D1611))
     static let baseAccent = Color(UI.accent)
     static let baseAccentInk = dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
-    static let baseAccentSoft = dynamic(light: .hex(0xF6E4D9), dark: .hex(0xF0B768, 0.14))
+    static let baseAccentSoft = dynamic(light: .hex(0xE6D0BC), dark: .hex(0xF0B768, 0.14))
     static var success: Color { AppThemeStore.shared.shownText?.success ?? (AppThemeStore.shared.onWash ? Washed.success : baseSuccess) }
     static var successSoft: Color { AppThemeStore.shared.shownText?.successSoft ?? (AppThemeStore.shared.onWash ? Washed.successSoft : baseSuccess.opacity(0.14)) }
     static var danger: Color { AppThemeStore.shared.shownText?.danger ?? (AppThemeStore.shared.onWash ? Washed.danger : baseDanger) }
@@ -88,7 +88,7 @@ enum Theme {
     /// Words on a fill of `danger`, which is pale at night on a theme's color.
     static var dangerInk: Color { AppThemeStore.shared.onWash ? Washed.dangerInk : .white }
     static let baseSuccess = Color(UI.success)
-    static let baseDanger = dynamic(light: .hex(0xB42318), dark: .hex(0xF28B7D))
+    static let baseDanger = dynamic(light: .hex(0xAB2117), dark: .hex(0xF28B7D))
 
     /// On a page filled with a theme's color: the --washed-* tokens in globals.css (contrast.test.ts
     /// keeps the two in step, app-theme.test.ts checks they read on every backdrop).
@@ -105,6 +105,10 @@ enum Theme {
         static let dangerInk = dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
     }
 
+    /// How much of a button that can't be used yet still shows. Paper fades toward white, so half
+    /// left a colored button's words at about 2:1; at 0.7 they're over 3:1 (`--faded` on the website).
+    static func fadedOpacity(_ scheme: ColorScheme) -> Double { scheme == .dark ? 0.5 : 0.7 }
+
     /// Ambient glow colours behind every screen.
     static let glow = [
         dynamic(light: .hex(0xF2B48F), dark: .hex(0x7A3B2A)),
@@ -114,7 +118,7 @@ enum Theme {
 
     /// Paper starts in a deeper gold (3:1 on the page, so the first sliver of a progress bar
     /// shows); `--aurora` on the website.
-    static let brandAuroraColors = [dynamic(light: .hex(0xB9781F), dark: .hex(0xE8A44A)), Color(UIColor.hex(0xD9645A)), Color(UIColor.hex(0x7B5EA7))]
+    static let brandAuroraColors = [dynamic(light: .hex(0xA86D1C), dark: .hex(0xE8A44A)), Color(UIColor.hex(0xD9645A)), Color(UIColor.hex(0x7B5EA7))]
     /// The brand gradient, never themed: the "Book Worms" mark before you sign in. Inside the
     /// app the mark is `aurora`, which takes your theme's accent (`--mark-*` on the website).
     static let brandAurora = LinearGradient(colors: brandAuroraColors, startPoint: .leading, endPoint: .trailing)
@@ -179,11 +183,11 @@ enum Theme {
     /// contrast directly. (Turning a SwiftUI Color back into a UIColor loses the light, dark and
     /// Increase Contrast variants on iOS 17.)
     enum UI {
-        static let bg = dynamicColor(light: .hex(0xF5F0E8), dark: .hex(0x0E0C0B))
-        static let inkMuted = dynamicColor(light: .hex(0x5F564C), dark: .hex(0xF4EFE4, 0.66), highContrastLight: .hex(0x453D35), highContrastDark: .hex(0xF4EFE4, 0.84))
-        static let inkFaint = dynamicColor(light: .hex(0x6C6359), dark: .hex(0xF4EFE4, 0.56), highContrastLight: .hex(0x514940), highContrastDark: .hex(0xF4EFE4, 0.76))
-        static let accent = dynamicColor(light: .hex(0xA24B26), dark: .hex(0xF0B768))
-        static let success = dynamicColor(light: .hex(0x2B7149), dark: .hex(0x7FD0A0))
+        static let bg = dynamicColor(light: .hex(0xE6DBC9), dark: .hex(0x0E0C0B))
+        static let inkMuted = dynamicColor(light: .hex(0x514941), dark: .hex(0xF4EFE4, 0.66), highContrastLight: .hex(0x453D35), highContrastDark: .hex(0xF4EFE4, 0.84))
+        static let inkFaint = dynamicColor(light: .hex(0x5E564D), dark: .hex(0xF4EFE4, 0.56), highContrastLight: .hex(0x514940), highContrastDark: .hex(0xF4EFE4, 0.76))
+        static let accent = dynamicColor(light: .hex(0x8D4121), dark: .hex(0xF0B768))
+        static let success = dynamicColor(light: .hex(0x25623F), dark: .hex(0x7FD0A0))
     }
 
     /// Night or Paper, and the firmer value for each when Increase Contrast is on (if given).
@@ -485,6 +489,7 @@ struct PillButtonStyle: ButtonStyle {
     var kind: Kind = .primary
     var fullWidth = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
 
     func makeBody(configuration: Configuration) -> some View {
@@ -500,7 +505,7 @@ struct PillButtonStyle: ButtonStyle {
             }
             .overlay { if kind == .secondary { Capsule().stroke(Theme.line) } }
             .modifier(OnCardWhen(filled: kind == .secondary))
-            .opacity(configuration.isPressed ? 0.85 : (isEnabled ? 1 : 0.5))
+            .opacity(configuration.isPressed ? 0.85 : (isEnabled ? 1 : Theme.fadedOpacity(scheme)))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
     }
 

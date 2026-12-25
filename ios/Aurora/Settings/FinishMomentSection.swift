@@ -27,7 +27,7 @@ struct FinishMomentSection: View {
                 .foregroundStyle(Theme.inkMuted)
             if moment.style != .nothing {
                 Toggle("Buzz as it lands", isOn: Binding(get: { moment.buzzes }, set: { moment.buzzes = $0 }))
-                Button("See it again") { moment.preview(moment.style) }
+                AccentButton("See it again") { moment.preview(moment.style) }
             }
             if failed {
                 Text("Couldn't save that. Check your connection and pick it again.")

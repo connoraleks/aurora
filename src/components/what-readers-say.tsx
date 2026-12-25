@@ -11,7 +11,7 @@ function Source({ value, star = true, name, note, href }: { value: string; star?
       <span className="flex items-baseline gap-1">
         <span className="font-display text-2xl font-semibold text-ink">{value}</span>
         {star && (
-          <span className="text-accent" aria-hidden>
+          <span className="font-semibold text-accent" aria-hidden>
             ★
           </span>
         )}
@@ -55,7 +55,7 @@ export async function ReadersFold({ bookId, id }: { bookId: string; id: string }
           {line.length === 0 && <span className="text-ink-muted">What readers say</span>}
           {line.map((s) => (
             <span key={s.name} className="flex items-baseline gap-1 whitespace-nowrap">
-              <span className="text-accent" aria-hidden>
+              <span className="font-semibold text-accent" aria-hidden>
                 ★
               </span>
               <span className="font-semibold text-ink">{s.value}</span>

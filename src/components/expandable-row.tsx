@@ -40,7 +40,7 @@ export function ExpandableRow({
             onClick={() => setAll((v) => !v)}
             aria-expanded={all}
             aria-controls={`${id}-items`}
-            className="-mr-2 shrink-0 rounded-full px-2 py-1 text-sm font-medium text-accent hover:underline"
+            className="-mr-2 shrink-0 rounded-full px-2 py-1 text-sm font-semibold text-accent hover:underline"
           >
             {all ? "Show less" : `See all ${count}`}
           </button>

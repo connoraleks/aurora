@@ -137,6 +137,70 @@ struct DestructiveButton: View {
     }
 }
 
+/// A button in a form or on a card that is only words in the accent color ("Change photo", "Add
+/// option"). A plain `Button` there is regular weight, and a thin line of color on Paper's light
+/// cards was hard to see (Connor, 2026-12-25). Links, share links and photo pickers take
+/// `accentWords()` instead. Not for a button with a fill, a row in ink, or a menu's rows.
+struct AccentButton: View {
+    private let title: Text
+    private let systemImage: String?
+    private let action: () -> Void
+
+    init(_ title: LocalizedStringKey, systemImage: String? = nil, action: @escaping () -> Void) {
+        self.title = Text(title)
+        self.systemImage = systemImage
+        self.action = action
+    }
+
+    @_disfavoredOverload
+    init(_ title: some StringProtocol, systemImage: String? = nil, action: @escaping () -> Void) {
+        self.title = Text(title)
+        self.systemImage = systemImage
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            if let systemImage {
+                Label { title } icon: { Image(systemName: systemImage) }.accentWords()
+            } else {
+                title.accentWords()
+            }
+        }
+    }
+}
+
+extension View {
+    /// Words in the accent color that do something are semibold everywhere (`AccentButton`).
+    func accentWords() -> some View { fontWeight(.semibold) }
+}
+
+/// Save, Add or Send in a sheet's top bar, for its `.confirmationAction`. iOS fades one that can't
+/// be used yet until it's hard to read on a theme's color (about 2:1), so there it is drawn in
+/// the bar's own ink instead, softened: clearly off, and still readable.
+struct ConfirmButton: View {
+    private let title: Text
+    private let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
+        self.title = Text(title)
+        self.action = action
+    }
+
+    @_disfavoredOverload
+    init(_ title: some StringProtocol, action: @escaping () -> Void) {
+        self.title = Text(title)
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            title.modifier(ReadableTone(tone: isEnabled || !AppThemeStore.shared.fillsForms ? nil : Theme.ink.opacity(0.65)))
+        }
+    }
+}
+
 private struct ReadableTone: ViewModifier {
     let tone: Color?
 
@@ -350,6 +414,7 @@ struct StackedPicker: View {
                     Text(current).multilineTextAlignment(.leading)
                     Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).accessibilityHidden(true)
                 }
+                .accentWords()
                 // Gold like the value in every other menu row here.
                 .foregroundStyle(Theme.accent)
             }

@@ -288,7 +288,7 @@ function PostToClubPanel({ quote, clubs, onDone }: { quote: Pick<Quote, "id" | "
       {posted ? (
         <p className="text-sm text-ink" role="status">
           Posted to {posted.name}.{" "}
-          <Link href={`/clubs/${posted.clubId}/books/${posted.clubBookId}`} className="font-medium text-accent hover:underline">
+          <Link href={`/clubs/${posted.clubId}/books/${posted.clubBookId}`} className="font-semibold text-accent hover:underline">
             Open the discussion
           </Link>
         </p>

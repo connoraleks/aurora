@@ -68,7 +68,7 @@ struct MarkNoteSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isSaving ? "Saving…" : "Save", action: save).disabled(isSaving || isOver)
+                    ConfirmButton(isSaving ? "Saving…" : "Save", action: save).disabled(isSaving || isOver)
                 }
             }
             .onAppear { focused = true }

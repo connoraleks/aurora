@@ -27,7 +27,7 @@ struct DailyRing: Codable, Identifiable, Equatable {
         case "week": return Color(red: 0.36, green: 0.69, blue: 0.45)
         // Streak: amber on Paper, coral on Night, where amber is already Today's accent
         // (the website's --ring-streak).
-        default: return Theme.dynamic(light: .hex(0xB9781F), dark: .hex(0xF28B7D))  // --ring-streak
+        default: return Theme.dynamic(light: .hex(0xA86D1C), dark: .hex(0xF28B7D))  // --ring-streak
         }
     }
 }
@@ -200,7 +200,7 @@ struct RingGoalsSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    ConfirmButton("Save") {
                         isSaving = true
                         saveFailed = false
                         Task {

@@ -72,7 +72,7 @@ struct ClubSettingsView: View {
                         Section {
                             TextField("Club name", text: $name)
                             TextField("Description (optional)", text: $details, axis: .vertical).lineLimit(2 ... 6)
-                            Button(working ? "Saving…" : "Save") { saveDetails() }.disabled(working)
+                            AccentButton(working ? "Saving…" : "Save") { saveDetails() }.disabled(working)
                         } header: {
                             Text("Name and description")
                         } footer: {
@@ -114,7 +114,7 @@ struct ClubSettingsView: View {
                                 LabeledContent("Reports", value: openReports > 0 ? "\(openReports) open" : "")
                             }
                         } else {
-                            Button("Report club") { reporting = true }
+                            AccentButton("Report club") { reporting = true }
                         }
                     } footer: {
                         if myRole.isAdmin { Text("What members reported in this club's chat, discussions and meetings.") }
@@ -251,7 +251,7 @@ struct ClubSettingsView: View {
             if !look.stored.isEmpty {
                 lookPreview
             }
-            Button(working ? "Saving…" : "Save look") { saveLook() }
+            AccentButton(working ? "Saving…" : "Save look") { saveLook() }
                 .disabled(working || BookplateRules.problem(look.emblem) != nil)
         } header: {
             Text("Club motto")

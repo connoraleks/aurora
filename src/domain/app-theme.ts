@@ -33,8 +33,8 @@ export type Mode = "night" | "paper";
 export const WASH_MAX: Record<Mode, number> = { night: 0.75, paper: 0.4 };
 
 /** The page, and what text and buttons sit on, in each mode (same as globals.css / Theme.swift). */
-const BG: Record<Mode, string> = { night: "#0e0c0b", paper: "#f5f0e8" };
-const RAISED: Record<Mode, string> = { night: "#1b1816", paper: "#fffdf9" };
+const BG: Record<Mode, string> = { night: "#0e0c0b", paper: "#e6dbc9" };
+const RAISED: Record<Mode, string> = { night: "#1b1816", paper: "#efe7d8" };
 /** Text on a button filled with the accent. */
 export const ACCENT_INK: Record<Mode, string> = { night: "#1d1611", paper: "#fffaf5" };
 /**
@@ -54,7 +54,7 @@ export const MIN_CONTRAST = 4.5;
 
 /** The preset accents' Night and Paper tones (cream = the app's own accent). */
 export const PRESET_ACCENTS = {
-  cream: { night: "#f0b768", paper: "#a24b26" },
+  cream: { night: "#f0b768", paper: "#8d4121" },
   rose: { night: "#ec8d82", paper: "#a63f37" },
   amber: { night: "#edb055", paper: "#8a5510" },
   sage: { night: "#93c4a0", paper: "#3b6849" },
@@ -381,7 +381,8 @@ function textSurfaces(theme: ThemeColors, place: Place): string[] {
 
 /** Everything accent-colored text or an accent button can sit on in this mode, on the app's own page or a ready-made theme. */
 export function accentSurfaces(theme: ThemeColors, mode: Mode): string[] {
-  const own = [RAISED[mode], ACCENT_INK[mode]];
+  // Paper's own page too: it's a little darker than its cards.
+  const own = [RAISED[mode], ACCENT_INK[mode], ...(mode === "paper" ? [hardestSurface(BG.paper, mode)] : [])];
   const card = cardFill(theme, mode);
   return [...own, ...[...(pageColors(theme, mode) ?? []), ...(card ? [card] : [])].map((page) => hardestSurface(page, mode))];
 }

@@ -442,7 +442,7 @@ struct MeetingFormSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(saving ? "Saving…" : "Save") { save() }
+                    ConfirmButton(saving ? "Saving…" : "Save") { save() }
                         .disabled(saving || title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }

@@ -34,7 +34,7 @@ struct AlreadyReadSheet: View {
                         StarPicker(rating: $rating)
                         Spacer(minLength: 8)
                         if rating > 0 {
-                            Button("Clear") { rating = 0 }.font(.subheadline)
+                            AccentButton("Clear") { rating = 0 }.font(.subheadline)
                         }
                     }
                     Text(rating > 0 ? Review.formatStars(rating) : "Not rated")
@@ -48,7 +48,7 @@ struct AlreadyReadSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Add", action: save).disabled(isSaving) }
+                ToolbarItem(placement: .confirmationAction) { ConfirmButton("Add", action: save).disabled(isSaving) }
             }
         }
         .sheetClose("Cancel")

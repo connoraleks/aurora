@@ -7,11 +7,11 @@ export const tokens = {
   color: {
     // Paper (light). Translucent values sit over the ambient glow.
     light: {
-      bg: "#f5f0e8", surface: "rgba(255,253,249,0.72)", surfaceRaised: "#fffdf9", surfaceSunken: "rgba(33,29,24,0.06)", line: "rgba(33,29,24,0.1)", lineStrong: "rgba(33,29,24,0.2)", fieldEdge: "rgba(33,29,24,0.52)",
+      bg: "#e6dbc9", surface: "rgba(239,231,216,0.72)", surfaceRaised: "#efe7d8", surfaceSunken: "rgba(33,29,24,0.06)", line: "rgba(33,29,24,0.1)", lineStrong: "rgba(33,29,24,0.2)", fieldEdge: "rgba(33,29,24,0.52)",
       primary: "#211d18", primaryInk: "#f7f3ec",
-      ink: "#211d18", inkMuted: "#5f564c", inkFaint: "#6c6359",
-      accent: "#a24b26", accentHover: "#8a3f1f", accentInk: "#fffaf5", accentSoft: "#f6e4d9",
-      success: "#2b7149", warning: "#8f580d", danger: "#b42318", focus: "#7b5ea7",
+      ink: "#211d18", inkMuted: "#514941", inkFaint: "#5e564d",
+      accent: "#8d4121", accentHover: "#79371b", accentInk: "#fffaf5", accentSoft: "#e6d0bc",
+      success: "#25623f", warning: "#7c4c0b", danger: "#ab2117", focus: "#7b5ea7",
     },
     // Night (default): near-black, glass panels, cream pill buttons.
     dark: {
@@ -24,7 +24,7 @@ export const tokens = {
     },
     aurora: ["#e8a44a", "#d9645a", "#7b5ea7"],
     /** Paper starts the gradient (and draws the Streak ring) in a deeper gold, 3:1 on the page. */
-    auroraPaper: ["#b9781f", "#d9645a", "#7b5ea7"],
+    auroraPaper: ["#a86d1c", "#d9645a", "#7b5ea7"],
     /** Achievement stamp metals, the same in both themes. */
     stamp: { bronze: "#c98a5a", silver: "#c9c4bb", gold: "#e8c26a" },
     /** The reader's highlight colors, the same in both themes. */

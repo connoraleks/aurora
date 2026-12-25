@@ -424,7 +424,7 @@ struct FavoriteNamesEditor: View {
                         if new.count > ProfileShowcaseRules.favoriteNameMax { draft = String(new.prefix(ProfileShowcaseRules.favoriteNameMax)) }
                     }
                     .accessibilityLabel("Add to \(title.lowercased())")
-                Button("Add", action: add)
+                AccentButton("Add", action: add)
                     .buttonStyle(.borderless)
                     .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
             }

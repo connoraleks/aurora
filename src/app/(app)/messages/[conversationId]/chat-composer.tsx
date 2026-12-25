@@ -85,7 +85,7 @@ export function ChatComposer({
           type="submit"
           disabled={!ready}
           aria-label="Send"
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-ink transition-[opacity,scale] active:scale-95 disabled:opacity-40"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-ink transition-[opacity,scale] active:scale-95 disabled:opacity-(--faded)"
         >
           <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />

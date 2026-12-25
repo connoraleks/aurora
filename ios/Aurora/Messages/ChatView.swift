@@ -323,7 +323,7 @@ private struct EditMessageSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
+                    ConfirmButton("Save") { save() }
                         .disabled(words.isEmpty || words.count > Chat.messageLimit || saving)
                 }
             }

@@ -25,7 +25,7 @@ function WeekList({ weeks, myPercent, today }: { weeks: BuddyWeek[]; myPercent: 
               </span>
               <span className="truncate text-sm text-ink">{w.label}</span>
             </div>
-            {status && <span className={`shrink-0 text-xs ${status === "Done" ? "text-ink-muted" : "text-accent"}`}>{status}</span>}
+            {status && <span className={`shrink-0 text-xs ${status === "Done" ? "text-ink-muted" : "font-semibold text-accent"}`}>{status}</span>}
           </li>
         );
       })}

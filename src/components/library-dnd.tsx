@@ -436,7 +436,7 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
     });
   }
 
-  const select = "glass h-10 rounded-full border border-line px-3 text-sm text-ink disabled:opacity-50";
+  const select = "glass h-10 rounded-full border border-line px-3 text-sm text-ink disabled:opacity-(--faded)";
   return (
     <div className="glass pointer-events-auto bg-surface-raised flex w-full max-w-xl flex-wrap items-center gap-2 rounded-3xl p-2.5 shadow-xl">
       <span className="px-2 text-sm font-medium text-ink">{count ? `${n} selected` : "Pick books"}</span>
@@ -487,7 +487,7 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
           }
           run(stackBooksAction, {}, `Stacked ${n}`);
         }}
-        className="h-10 rounded-full px-3 text-sm font-medium text-ink disabled:opacity-50"
+        className="h-10 rounded-full px-3 text-sm font-medium text-ink disabled:opacity-(--faded)"
       >
         Stack
       </button>
@@ -496,7 +496,7 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
           type="button"
           disabled={!count || pending}
           onClick={() => run(removeBooksAction, {}, `Removed ${n}`)}
-          className="h-10 rounded-full bg-danger px-4 text-sm font-medium text-bg disabled:opacity-50"
+          className="h-10 rounded-full bg-danger px-4 text-sm font-medium text-bg disabled:opacity-(--faded)"
         >
           Remove {n}?
         </button>
@@ -505,7 +505,7 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
           type="button"
           disabled={!count || pending}
           onClick={() => setConfirm(true)}
-          className="h-10 rounded-full px-3 text-sm font-medium text-danger disabled:opacity-50"
+          className="h-10 rounded-full px-3 text-sm font-medium text-danger disabled:opacity-(--faded)"
         >
           Remove
         </button>
@@ -651,7 +651,7 @@ function FinishDateDialog({
             <button
               type="submit"
               disabled={pending || !day}
-              className="h-10 rounded-full bg-primary px-4 text-sm font-semibold text-primary-ink disabled:opacity-50"
+              className="h-10 rounded-full bg-primary px-4 text-sm font-semibold text-primary-ink disabled:opacity-(--faded)"
             >
               Save
             </button>

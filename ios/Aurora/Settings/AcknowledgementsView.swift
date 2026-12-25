@@ -45,7 +45,7 @@ struct AcknowledgementsView: View {
                     }
                 }
                 Section {
-                    Link("Libraries the website uses", destination: AppConfig.webURL.appending(path: "acknowledgements"))
+                    Link("Libraries the website uses", destination: AppConfig.webURL.appending(path: "acknowledgements")).accentWords()
                 }
             }
             .themedRows()
@@ -78,7 +78,7 @@ private struct LicenseNoticeView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(entry.license).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                 if let url = URL(string: entry.url) {
-                    Link("Project page", destination: url).font(.subheadline)
+                    Link("Project page", destination: url).accentWords().font(.subheadline)
                 }
                 Text(entry.text)
                     .font(.footnote)

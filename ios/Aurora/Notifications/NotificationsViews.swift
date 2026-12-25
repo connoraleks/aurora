@@ -392,9 +392,9 @@ struct NotificationSettingsSection: View {
         Section {
             switch push.status {
             case .notDetermined:
-                Button("Turn on notifications") { Task { await push.request() } }
+                AccentButton("Turn on notifications") { Task { await push.request() } }
             case .denied:
-                Button("Allow notifications in iOS Settings") {
+                AccentButton("Allow notifications in iOS Settings") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                 }
             default:

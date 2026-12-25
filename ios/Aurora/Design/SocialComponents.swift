@@ -58,11 +58,12 @@ struct SmallPillStyle: ButtonStyle {
     var selected = false
     var destructive = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .modifier(SmallPillLook(selected: selected, destructive: destructive))
-            .opacity(configuration.isPressed ? 0.8 : (isEnabled ? 1 : 0.5))
+            .opacity(configuration.isPressed ? 0.8 : (isEnabled ? 1 : Theme.fadedOpacity(scheme)))
     }
 }
 

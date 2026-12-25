@@ -1045,7 +1045,7 @@ struct ArrangeShelvesSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
+                    ConfirmButton("Done") {
                         saving = true
                         Task {
                             await perform($error) { try await save(order.map(\.id)) }
@@ -1102,7 +1102,7 @@ struct ShelfNameSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: submit).disabled(saving) }
+                ToolbarItem(placement: .confirmationAction) { ConfirmButton("Save", action: submit).disabled(saving) }
             }
             .onAppear {
                 name = initialName
