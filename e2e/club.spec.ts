@@ -20,7 +20,7 @@ test("a club comment stays hidden until you reach its place", async ({ reader })
   // Sage hasn't started: told there is one, never shown it, not even in the page's source.
   const discussion = robin.url();
   const answer = await sage.goto(discussion);
-  await expect(sage.getByText(/1 comment further ahead, the next at 50%/)).toBeVisible();
+  await expect(sage.getByText(/1 comment further ahead, the next at 60%/)).toBeVisible();
   await expect(sage.getByText(comment)).toHaveCount(0);
   expect(await answer!.text()).not.toContain(comment);
 
