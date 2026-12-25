@@ -90,7 +90,9 @@ cd ios/Packages/ReaderKit && swift test
 (the tests above), `click` (AuroraUITests: uses the app by tapping and typing, and opens every
 screen) and `reader`. It gives the app a phone's amount of stack, so a page that would only crash
 on a real phone fails there. When GitHub has no free Mac the check ends as failed after 15 minutes,
-and `iphone-retry.yml` starts it again by itself.
+and `iphone-retry.yml` starts it again by itself. A failed run prints each failed test's last steps
+and any crash report. A test is started once more only when the Mac couldn't start or close the app
+at all, and the log says so; a crash or anything else stays failed.
 
 `ios/scripts/check.sh pictures` takes pictures of the screens you choose on the sample library (the
 top of the script lists the choices). To have GitHub do it, start the "iPhone pictures" workflow,
