@@ -56,7 +56,13 @@ case "${1:-}" in
     echo "Built, with a phone's 1008 KB stack."
     ;;
   test) shift; run Aurora Tests "$@" ;;
-  click) shift; run AuroraUITests Clicks "$@" ;;
+  click)
+    shift; status=0
+    run AuroraUITests Clicks "$@" || status=$?
+    # How long each one took: this is the slowest part of the check.
+    grep -oE "ClickThroughTests [a-zA-Z]+\]' (passed|failed) \([0-9.]+ seconds\)" "$OUT/Clicks.log" | sed "s/ClickThroughTests //; s/\]'//" || true
+    exit $status
+    ;;
   reader)
     quietly reader swift test --package-path Packages/ReaderKit
     grep -E "Executed [0-9]+ tests" "$OUT/reader.log" | tail -1
