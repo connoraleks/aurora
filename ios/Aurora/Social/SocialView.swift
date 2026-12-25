@@ -71,9 +71,29 @@ struct SocialView: View {
     }
 }
 
+/// The column every part of Social is drawn in, with the switch at its top. All three parts use
+/// it, so the switch stays where it is when you flip it.
+struct SocialPage<Content: View>: View {
+    @Binding var section: SocialSection
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SocialSwitch(section: $section)
+            content
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 32)
+        .frame(maxWidth: 1180)
+        .frame(maxWidth: .infinity)
+        .toTopOnTabTap()
+    }
+}
+
 /// Friends | Clubs | Messages, at the top of the Social tab. Each part shows how many new things wait
-/// there, so the badge on the tab always leads somewhere.
-struct SocialSwitch: View {
+/// there, so the badge on the tab always leads somewhere. Placed by SocialPage alone.
+private struct SocialSwitch: View {
     @Binding var section: SocialSection
     @Environment(NotificationsModel.self) private var notifications: NotificationsModel?
 

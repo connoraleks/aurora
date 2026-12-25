@@ -115,16 +115,7 @@ struct FriendsView: View {
             ScrollView {
                 // Wait for the width, so the page isn't built once narrow and again wide.
                 if width > 0 {
-                    VStack(alignment: .leading, spacing: 16) {
-                        SocialSwitch(section: $section)
-                        page
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 32)
-                    .frame(maxWidth: 1180)
-                    .frame(maxWidth: .infinity)
-                    .toTopOnTabTap()
+                    SocialPage(section: $section) { page }
                 } else {
                     // An empty scroll view has no width to report, so the page would never appear.
                     Color.clear.frame(maxWidth: .infinity).frame(height: 1)

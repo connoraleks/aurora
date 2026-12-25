@@ -41,6 +41,10 @@ final class ReaderModel {
     private(set) var jumpBack = JumpBack()
     /// A short confirmation after "Set my place here" ("Your place is now Chapter 51").
     private(set) var placeNotice: String?
+    /// The place before the last "Set my place here", to undo it.
+    private(set) var placeUndo = JumpBack()
+    /// Places are sent one at a time, so an undo always lands after the place it takes back.
+    @ObservationIgnored private var placeSend: Task<Void, Never>?
 
     struct VisibleText: Equatable {
         var chapter: Int
@@ -215,7 +219,10 @@ final class ReaderModel {
         lastPosition = position
         lastInfo = info
         visibleText = VisibleText(chapter: info.chapter, range: info.visibleText)
-        if !info.isJump { jumpBack.didTurnPage() }
+        if !info.isJump {
+            jumpBack.didTurnPage()
+            placeUndo.didTurnPage()
+        }
         selectSearchHit(on: info)
         if let progress = session?.progress { percent = progress.percent(at: position) }
         chapter = chapterTitle(for: position) ?? chapter
@@ -541,12 +548,32 @@ final class ReaderModel {
     /// peeked ahead) moves back.
     func setPlaceHere() {
         guard let position = lastPosition else { return }
+        let old = library.book(id: bookId)
+        makePlace(position, chapter: chapter)
+        // One tap moves the place, so a stray one needs a way back.
+        guard let old, let json = old.lastLocatorJSON, let session,
+              let was = PositionCodec.decode(json, in: session.document) else { return placeUndo.clear() }
+        placeUndo.placeMoved(from: JumpBack.Place(position: was, label: Percent.text(old.percent)),
+                             percent: old.percent, to: percent)
+    }
+
+    /// Takes back "Set my place here": the old place is the reader's place again, here and on
+    /// their shelf, and the book turns to it.
+    func undoSetPlace() {
+        guard let old = placeUndo.place else { return }
+        placeUndo.clear()
+        controller?.go(to: old.position, animated: false)
+        makePlace(old.position, chapter: chapterTitle(for: old.position))
+    }
+
+    func dismissPlaceUndo() { placeUndo.clear() }
+
+    private func makePlace(_ position: Position, chapter: String?) {
         if let progress = session?.progress { percent = progress.percent(at: position) }
         browsing = BrowsingGuard()
         jumpBack.clear()
         let json = PositionCodec.encode(position)
         let percent = percent
-        let chapter = chapter
         library.update(bookId) {
             $0.lastLocatorJSON = json
             $0.percent = percent
@@ -556,7 +583,9 @@ final class ReaderModel {
         // The place may have moved back: recaps must stop at the new place too.
         prepareRecaps()
         let place = chapter ?? Percent.text(percent)
-        Task {
+        let earlier = placeSend
+        placeSend = Task {
+            await earlier?.value
             do {
                 try await syncer?.setPlace()
                 showPlaceNotice("Your place is now \(place)")

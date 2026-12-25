@@ -36,6 +36,13 @@ struct LocalBook: Codable, Identifiable, Hashable {
     /// The shelf percent last compared with this file, so each new value counts once.
     var lastNotedShelfPercent: Double?
 
+    /// The furthest place the shelf is known to have: this file's last send, or progress
+    /// logged another way since. Automatic saves only go past it; by the last send alone, a
+    /// file at 10% whose book was logged at 40% elsewhere pulled the shelf back to 11%.
+    var furthestKnownPercent: Double? {
+        [lastSyncedPercent, lastNotedShelfPercent].compactMap { $0 }.max()
+    }
+
     /// The series this book is in and its number, from the linked shelf entry. Lets recaps
     /// of a later book know the people from the earlier ones (`SeriesMemory`).
     var series: LocalSeries?
