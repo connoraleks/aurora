@@ -13,7 +13,10 @@ test("a club comment stays hidden until you reach its place", async ({ reader })
   await robin.getByLabel("Comment").fill(comment);
   await robin.getByRole("combobox", { name: "About" }).selectOption({ label: "A page or pages" });
   await robin.getByLabel("First page").fill("192");
-  await robin.getByLabel("Last page").fill("192");
+  // Tabbed into and typed over, as people do.
+  await robin.getByLabel("First page").press("Tab");
+  await robin.keyboard.type("192");
+  await expect(robin.getByLabel("Last page")).toHaveValue("192");
   await robin.getByRole("button", { name: "Post" }).click();
   await expect(robin.getByRole("article").getByText(comment)).toBeVisible();
 

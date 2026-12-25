@@ -123,8 +123,12 @@ export function Composer({
   );
 }
 
-/** A number typed as a page: digits only, kept inside the book. */
-const pageNumber = (text: string, totalPages: number) => Math.min(totalPages, Math.max(1, Number.parseInt(text, 10) || 1));
+/** What's typed as a page, kept to digits and inside the book. */
+const typedPage = (text: string, totalPages: number) => {
+  const digits = text.replace(/\D/g, "");
+  return Number(digits) > totalPages ? String(totalPages) : digits;
+};
+const pageNumber = (typed: string) => Number(typed) || 1;
 
 /** What a new comment is about, and when that opens for everyone else. */
 function About({ viewerPercent, chapters = [], totalPages = null }: Place) {
@@ -133,12 +137,15 @@ function About({ viewerPercent, chapters = [], totalPages = null }: Place) {
   const [key, setKey] = useState(choices[0].key);
   const page = totalPages ? Math.max(1, Math.round((viewerPercent / 100) * totalPages)) : 1;
   const [first, setFirst] = useState(String(page));
-  const [last, setLast] = useState(String(page));
+  // One page until a last page is typed: it follows the first as that's typed, not on leaving it,
+  // which would change the box under what's being typed next.
+  const [typedLast, setLast] = useState<string | null>(null);
+  const last = typedLast ?? first;
   const [percent, setPercent] = useState(wholePercent(viewerPercent));
   const picked = choices.find((c) => c.key === key) ?? choices[0];
   const spot: Spot =
     picked.spot ??
-    (totalPages ? pagesSpot(pageNumber(first, totalPages), pageNumber(last, totalPages), totalPages, chapters) : percentSpot(percent, chapters));
+    (totalPages ? pagesSpot(pageNumber(first), pageNumber(last), totalPages, chapters) : percentSpot(percent, chapters));
 
   return (
     <div className="flex flex-col gap-2.5 text-sm">
@@ -159,13 +166,13 @@ function About({ viewerPercent, chapters = [], totalPages = null }: Place) {
               aria-label="First page"
               inputMode="numeric"
               value={first}
-              onChange={(e) => setFirst(e.target.value)}
-              onBlur={() => {
-                const from = pageNumber(first, totalPages);
-                setFirst(String(from));
+              onChange={(e) => {
+                const typed = typedPage(e.target.value, totalPages);
+                setFirst(typed);
                 // Naming a page past the last one means that page.
-                if (from > pageNumber(last, totalPages)) setLast(String(from));
+                if (pageNumber(typed) > pageNumber(last)) setLast(null);
               }}
+              onBlur={() => setFirst(String(pageNumber(first)))}
               className="h-11 w-20 text-base sm:h-10"
             />
             to
@@ -173,8 +180,8 @@ function About({ viewerPercent, chapters = [], totalPages = null }: Place) {
               aria-label="Last page"
               inputMode="numeric"
               value={last}
-              onChange={(e) => setLast(e.target.value)}
-              onBlur={() => setLast(String(pageNumber(last, totalPages)))}
+              onChange={(e) => setLast(typedPage(e.target.value, totalPages))}
+              onBlur={() => setLast(pageNumber(last) > pageNumber(first) ? last : null)}
               className="h-11 w-20 text-base sm:h-10"
             />
           </div>
