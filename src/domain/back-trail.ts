@@ -20,6 +20,7 @@ const ROOTS: Record<string, string> = {
   "/shelf/discover": "Discover",
   "/friends": "Friends",
   "/clubs": "Clubs",
+  "/messages": "Messages",
   "/search": "Search",
 };
 
@@ -28,7 +29,7 @@ const ROOTS: Record<string, string> = {
  * a meeting you just made, back is the club, not the empty form.
  */
 const STEP =
-  /^\/(clubs\/new|clubs\/[^/]+\/meetings\/new|clubs\/[^/]+\/meetings\/[^/]+\/edit|books\/add|books\/[^/]+\/(share|cover)|shelf\/import|shelf\/discover\/tune|home\/arrange|profile\/customize(\/(bookcase|theme))?)$/;
+  /^\/(clubs\/new|clubs\/[^/]+\/meetings\/new|clubs\/[^/]+\/meetings\/[^/]+\/edit|books\/add|books\/[^/]+\/(share|cover)|shelf\/import|shelf\/discover\/tune|home\/arrange|profile\/customize(\/(bookcase|theme))?|messages\/new)$/;
 
 const LONGEST = 20;
 
@@ -63,7 +64,7 @@ export function wayBack(before: TrailPage | null, fixed: { href: string; label: 
 }
 
 /** Pages about one thing, whose tab title only says what kind ("Book"): their heading has its name. */
-const NAMED = /^\/(books|clubs|people|buddy-reads)\/[^/]+$|^\/clubs\/[^/]+\/(books|meetings)\/[^/]+$/;
+const NAMED = /^\/(books|clubs|people|buddy-reads|messages)\/[^/]+$|^\/clubs\/[^/]+\/(books|meetings)\/[^/]+$/;
 
 /** What to call a page in a back link. */
 export function pageLabel(path: string, title: string, heading: string | null | undefined, me?: string): string | null {

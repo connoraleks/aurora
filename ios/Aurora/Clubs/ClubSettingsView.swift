@@ -30,6 +30,8 @@ struct ClubSettingsView: View {
     @State private var savedLook: ClubLook?
     /// Whether the club hands out superlatives; saved as the switch is flipped.
     @State private var superlativesOn: Bool
+    /// Whether the club has its chat; nil until that's known. Saved as the switch is flipped.
+    @State private var chatOn: Bool?
     @State private var working = false
     @State private var error: String?
     @State private var confirmRemove: ClubMember?
@@ -78,6 +80,7 @@ struct ClubSettingsView: View {
                         }
 
                         lookSections
+                        chatSection
                         superlativesSection
                     }
 
@@ -114,7 +117,7 @@ struct ClubSettingsView: View {
                             Button("Report club") { reporting = true }
                         }
                     } footer: {
-                        if myRole.isAdmin { Text("What members reported in this club's discussions and meetings.") }
+                        if myRole.isAdmin { Text("What members reported in this club's chat, discussions and meetings.") }
                     }
 
                     Section {
@@ -180,6 +183,7 @@ struct ClubSettingsView: View {
             .errorAlert($error)
             // Reports, and the discussions they're about, open inside this sheet.
             .socialDestinations(api: api)
+            .task { if ClubPermissions.canEditClub(myRole) { chatOn = await api.clubChatOn(club.id) } }
             .task { if myRole.isAdmin { openReports = await api.openReportCount(clubId: club.id) } }
             .sheet(isPresented: $reporting) {
                 ReportSheet(api: api, subject: .club, subjectId: club.id, title: "Report club")
@@ -273,8 +277,37 @@ struct ClubSettingsView: View {
 
     private static let superlativesAnchor = "superlatives"
 
-    /// The switch for the club's superlatives. It saves as it's flipped and goes back if the
-    /// save fails.
+    /// The switch for the club's chat. It saves as it's flipped and goes back if the save fails.
+    @ViewBuilder private var chatSection: some View {
+        if let chatOn {
+            Section {
+                Toggle("Club chat", isOn: Binding(get: { chatOn }, set: { saveChat($0) }))
+                    .disabled(working)
+            } header: {
+                Text("Chat")
+            } footer: {
+                Text("One chat for everyone in the club. A message about a book stays covered until each member gets there. Switched off, nobody can read or write in it, and what was said comes back when you switch it on.")
+            }
+        }
+    }
+
+    private func saveChat(_ on: Bool) {
+        guard on != chatOn, !working else { return }
+        chatOn = on
+        working = true
+        Task {
+            do {
+                try await api.saveClubChat(club.id, on: on)
+                await onChanged()
+            } catch {
+                chatOn = !on
+                self.error = (error as? SocialError)?.errorDescription ?? "Something went wrong. Try again."
+            }
+            working = false
+        }
+    }
+
+    /// The same for its superlatives.
     private var superlativesSection: some View {
         Section {
             Toggle("Hand out superlatives", isOn: Binding(get: { superlativesOn }, set: { saveSuperlatives($0) }))

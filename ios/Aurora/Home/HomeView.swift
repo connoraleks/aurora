@@ -129,6 +129,7 @@ struct HomeView: View {
                         // MainTabView sends them; pushed here too, Home would show them as well.
                         case .club(let route): links.pending = .club(route)
                         case .league: links.pending = .league
+                        case .chat(let id): links.pending = .chat(.conversation(id))
                         default: go(to: destination)
                         }
                     }
@@ -947,6 +948,8 @@ struct HomeView: View {
         case .cheers: links.pending = .cheers
         case .league: path.append(LeagueRoute())
         case .clubs: links.pending = .clubs
+        case .chat(let id): path.append(ChatRoute.conversation(id))
+        case .messages: links.pending = .messages
         case .list: path.append(HomeRoute.notifications)
         case .web(let webPath): openURL(AppConfig.webURL.appending(path: webPath))
         case .audibleSetup: path.append(HomeRoute.audibleSetup)

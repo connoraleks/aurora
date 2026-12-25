@@ -10,9 +10,12 @@ export interface Badges {
   unread: number;
   friends: number;
   clubs: Record<string, number>;
+  messages: number;
 }
 
-const BadgesContext = createContext<Badges>({ unread: 0, friends: 0, clubs: {} });
+const NONE: Badges = { unread: 0, friends: 0, clubs: {}, messages: 0 };
+
+const BadgesContext = createContext<Badges>(NONE);
 
 export const useBadges = () => useContext(BadgesContext);
 
@@ -35,7 +38,7 @@ export function NotificationBadgesProvider({ initial, children }: { initial: Bad
     const supabase = await browserClient().catch(() => null);
     if (!supabase) return;
     const { data, error } = await supabase.rpc("notification_badges");
-    if (!error && data) setBadges({ unread: 0, friends: 0, clubs: {}, ...(data as Partial<Badges>) });
+    if (!error && data) setBadges({ ...NONE, ...(data as Partial<Badges>) });
   }, []);
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { describeNotification, notifyPrefs, wants, type NotificationRow } from "@/domain/notifications";
+import { describeNotification, isMessageKind, notifyPrefs, wants, type NotificationRow } from "@/domain/notifications";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { apnsConfig, sendPushes, type PushMessage } from "./apns";
 import { emailConfigured, sendEmail, type EmailResult } from "./email";
@@ -76,6 +76,8 @@ export async function deliverPending({ sweep = false } = {}): Promise<DeliveryRe
       const retry = row.retry ?? null;
       // They've seen it in the app since the first try: a late push or email is only noise.
       if (retry && n.read_at) continue;
+      // A message read as it came in, on a phone or page with the chat open, needs no push at all.
+      if (isMessageKind(n.kind) && n.read_at) continue;
       const prefs = notifyPrefs(row.settings?.notify);
       // The batch is already claimed: one row that can't be described must not stop
       // everyone else's pushes and emails.

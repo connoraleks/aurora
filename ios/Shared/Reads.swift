@@ -36,7 +36,7 @@ enum Reads {
     static let reportedCommentColumns = "id, club_book_id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)"
     static let roundColumns = "id, club_id, title, status, nominations_per_member, winner_book_id, created_at, closed_at"
     static let seriesBookColumns = "id, title, cover_url, series_name, series_position"
-    static let settingsColumns = "theme, backdrop_style, backdrop_intensity, icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats, weekly_picks"
+    static let settingsColumns = "theme, backdrop_style, backdrop_intensity, icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, messages_from, show_reading_now, share_usage_stats, weekly_picks"
     static let shelfBookColumns = "id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id, cover_url, isbn13, comic_kind, subjects, subjects_checked_at"
     static let shelfCopyColumns = "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url"
     static let topBookColumns = "position, book:shown_book(id, title, authors, cover_url)"

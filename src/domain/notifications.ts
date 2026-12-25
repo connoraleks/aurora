@@ -46,19 +46,28 @@ export const NOTIFICATION_KINDS = [
   "buddy_joined",
   "buddy_week",
   "finish_behind",
+  "message",
+  "club_message",
+  "message_reply",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+/** Messages wait in Social > Messages, never in the bell's list (app.is_message_kind). */
+export const isMessageKind = (kind: string): boolean => kind === "message" || kind === "club_message" || kind === "message_reply";
 
 /** The groups people switch on and off in Settings → Notifications. */
 /** Social → Friends, "Friend activity": where cheer notifications and Home's cheers line lead. */
 export const CHEERS_PATH = "/friends#activity";
 
-export const NOTIFY_CATEGORIES = ["replies", "discussion", "meetings", "clubs", "friends", "cheers", "goals"] as const;
+export const NOTIFY_CATEGORIES = ["messages", "replies", "discussion", "meetings", "clubs", "friends", "cheers", "goals"] as const;
 export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];
+/** Messages never go by email, so they have no switch for it. */
+export const EMAILED_CATEGORIES: readonly NotifyCategory[] = NOTIFY_CATEGORIES.filter((c) => c !== "messages");
 export type NotifyChannel = "push" | "email";
 export type NotifyPrefs = Record<NotifyCategory, Record<NotifyChannel, boolean>>;
 
 export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: string }> = {
+  messages: { label: "Messages", hint: "From friends, and the first new one in a club's chat. Mute any chat from its menu." },
   replies: { label: "Replies to you", hint: "When someone answers your comment." },
   discussion: { label: "Club discussions", hint: "New posts you can read without spoilers. Several posts fold into one." },
   meetings: { label: "Meetings", hint: "New, moved and canceled meetings, and a reminder the day before." },
@@ -73,6 +82,7 @@ export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: stri
  * worth an email: replies, meetings and friend requests. Everything always shows in the app.
  */
 export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
+  messages: { push: true, email: false },
   replies: { push: true, email: true },
   discussion: { push: true, email: false },
   meetings: { push: true, email: true },
@@ -83,6 +93,7 @@ export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
 };
 
 export function categoryOf(kind: string): NotifyCategory {
+  if (isMessageKind(kind)) return "messages";
   if (kind === "reply") return "replies";
   if (kind === "discussion") return "discussion";
   if (kind.startsWith("meeting_")) return "meetings";
@@ -114,6 +125,8 @@ export function wants(prefs: NotifyPrefs, kind: string, channel: NotifyChannel):
   if (kind === "report") return true;
   // Feedback is for operators too: a push (folded while unread), never an email.
   if (kind === "feedback") return channel === "push";
+  // Private words don't go by email, even if the setting was saved some other way.
+  if (isMessageKind(kind) && channel === "email") return false;
   return prefs[categoryOf(kind)][channel];
 }
 
@@ -245,6 +258,16 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       return { title: `${actor} sent you a friend request`, body: null, href: "/friends" };
     case "friend_accepted":
       return { title: `${actor} accepted your friend request`, body: null, href: d.username ? `/people/${d.username}` : "/friends" };
+    case "message":
+    case "club_message":
+    case "message_reply": {
+      return {
+        title: n.kind === "message" ? actor : n.kind === "message_reply" ? `${actor} replied to you in ${club}` : `${actor} in ${club}`,
+        // No words when it's tied to a book: the reader may not have got there.
+        body: snippet ?? "Sent a message about a book",
+        href: n.subject_id ? `/messages/${n.subject_id}` : "/messages",
+      };
+    }
     case "guestbook": {
       const who = people(d);
       return {
@@ -410,7 +433,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       };
     }
     case "report": {
-      const about = d.subject_type === "user" ? "a person" : d.subject_type === "guestbook" ? "a guestbook note" : d.subject_type === "friend_note" ? "a note between friends" : d.subject_type ? `a ${d.subject_type}` : "something";
+      const about = d.subject_type === "user" ? "a person" : d.subject_type === "guestbook" ? "a guestbook note" : d.subject_type === "friend_note" ? "a note between friends" : d.subject_type === "message" ? "a message" : d.subject_type ? `a ${d.subject_type}` : "something";
       return {
         title: count <= 1 ? `New report about ${about}` : `${count} new reports to review`,
         body: count <= 1 && d.reason ? `Reason: ${REPORT_REASONS[d.reason] ?? d.reason}. Review it within 24 hours.` : "Review them within 24 hours.",

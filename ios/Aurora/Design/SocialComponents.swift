@@ -258,13 +258,15 @@ struct RowDivider: View {
     var body: some View { Divider().overlay(Theme.line) }
 }
 
-/// Report a person, comment, meeting or club. Comment and meeting reports go to the
-/// club's admins; the rest to Aurora's moderators.
+/// Report a person, comment, meeting, message or club. Comment and meeting reports go to the
+/// club's admins, as do messages in its chat; the rest to Aurora's moderators.
 struct ReportSheet: View {
     let api: AuroraAPI
     let subject: ReportSubject
     let subjectId: UUID
     var title = "Report"
+    /// Who will see what, where a report takes more along than the thing itself.
+    var note: String?
     @Environment(\.dismiss) private var dismiss
     @State private var reason: ReportReason?
     @State private var details = ""
@@ -283,6 +285,7 @@ struct ReportSheet: View {
                         }
                     } else {
                         Text("What's wrong?").font(Theme.display(24)).foregroundStyle(Theme.ink)
+                        if let note { Text(note).font(.subheadline).foregroundStyle(Theme.inkMuted) }
                         VStack(spacing: 0) {
                             ForEach(ReportReason.allCases) { r in
                                 Button { reason = r } label: {

@@ -4,14 +4,23 @@
  * filter_profanity on. The stored text is never changed.
  */
 
-// Deliberately short and conservative; extend as needed. Matches whole words only,
-// so "Scunthorpe"-style false positives are avoided.
-const BLOCKLIST = ["fuck", "fucking", "shit", "bitch", "cunt", "asshole", "bastard", "dick", "motherfucker", "slut", "whore"];
+// Swear words and slurs in the forms people type, whole words only, so "Scunthorpe"-style false
+// positives are avoided. The iPhone app has the same list (moderation.test.ts holds them together).
+export const BLOCKLIST = [
+  "fuck", "fucks", "fucked", "fucker", "fuckers", "fucking", "fuckin", "motherfucker", "motherfuckers",
+  "motherfucking", "shit", "shits", "shitty", "bullshit", "bitch", "bitches", "cunt", "cunts", "asshole",
+  "assholes", "arsehole", "arseholes", "bastard", "bastards", "dick", "dicks", "dickhead", "dickheads",
+  "cocksucker", "cocksuckers", "twat", "twats", "wanker", "wankers", "pussy", "slut",
+  "sluts", "slutty", "whore", "whores", "blowjob", "blowjobs", "handjob", "handjobs", "dumbass", "dumbasses",
+  "nigger", "niggers", "nigga", "niggas", "faggot", "faggots", "fag", "fags", "dyke", "dykes", "tranny",
+  "trannies", "retard", "retards", "retarded", "kike", "kikes", "spic", "spics", "gook", "gooks", "wetback",
+  "wetbacks", "paki", "pakis", "raghead", "ragheads", "towelhead", "towelheads", "kys",
+];
 
 // Words that are also names. Capitalized they are left alone, because in a book app that is
-// nearly always a title or an author ("Moby-Dick", "Philip K. Dick", "Gentleman Bastard").
+// nearly always a title or an author ("Moby-Dick", "Philip K. Dick", "Gentleman Bastard", "Van Dyke").
 // Keep in step with DiscussionCopy.display in ios/Aurora/Services/SocialAPI.swift.
-const ALSO_NAMES = new Set(["dick", "bastard"]);
+export const ALSO_NAMES = new Set(["dick", "bastard", "dyke"]);
 
 const pattern = new RegExp(`\\b(${BLOCKLIST.join("|")})\\b`, "gi");
 

@@ -6,8 +6,23 @@ struct NotificationBadges: Decodable, Equatable {
     var unread: Int = 0
     var friends: Int = 0
     var clubs: [String: Int] = [:]
+    /// Conversations with something new, leaving out muted ones.
+    var messages: Int = 0
 
     var clubsTotal: Int { clubs.values.reduce(0, +) }
+}
+
+extension NotificationBadges {
+    private enum CodingKeys: String, CodingKey { case unread, friends, clubs, messages }
+
+    /// A count the database doesn't send is none, never a reason to lose the others.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        unread = try c.decodeIfPresent(Int.self, forKey: .unread) ?? 0
+        friends = try c.decodeIfPresent(Int.self, forKey: .friends) ?? 0
+        clubs = try c.decodeIfPresent([String: Int].self, forKey: .clubs) ?? [:]
+        messages = try c.decodeIfPresent(Int.self, forKey: .messages) ?? 0
+    }
 }
 
 extension AuroraAPI {

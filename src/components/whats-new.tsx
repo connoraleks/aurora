@@ -18,6 +18,7 @@ const HREF: Record<WhatsNewTarget, string> = {
   search: "/search",
   clubs: "/clubs",
   friends: "/friends",
+  messages: "/messages",
   league: "/friends/league",
   stats: "/stats",
   goals: "/goals",

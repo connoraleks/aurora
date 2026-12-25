@@ -9,9 +9,11 @@ export interface NotificationBadges {
   unread: number;
   friends: number;
   clubs: Record<string, number>;
+  /** Conversations with something new in them. Not part of `unread`: messages stay out of the bell. */
+  messages: number;
 }
 
-export const EMPTY_BADGES: NotificationBadges = { unread: 0, friends: 0, clubs: {} };
+export const EMPTY_BADGES: NotificationBadges = { unread: 0, friends: 0, clubs: {}, messages: 0 };
 
 /** Unread counts for the bell and nav badges. */
 export const getNotificationBadges = cache(async (): Promise<NotificationBadges> => {

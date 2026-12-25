@@ -586,7 +586,7 @@ extension ActivityRow where Below == EmptyView {
 enum ReadingRoute: String, Hashable, Codable { case stats, goals }
 
 extension View {
-    /// Lets any navigation stack push profiles, club screens and your reading pages.
+    /// Lets any navigation stack push profiles, club screens, chats and your reading pages.
     func socialDestinations(api: AuroraAPI) -> some View {
         navigationDestination(for: PersonRoute.self) { route in
             PersonView(api: api, username: route.username, opensAt: route.section)
@@ -614,6 +614,10 @@ extension View {
         }
         .navigationDestination(for: HistoryRoute.self) { route in
             HistoryView(api: api, startDay: route.day)
+        }
+        .navigationDestination(for: ChatRoute.self) { route in
+            // A link from one chat to another starts afresh instead of keeping the first one's words.
+            ChatView(api: api, route: route).id(route)
         }
         .navigationDestination(for: ClubRoute.self) { route in
             switch route {

@@ -12,6 +12,7 @@ import { BookplatePicker } from "../../../profile/customize/bookplate-editor";
 import {
   deleteClubAction,
   leaveClubAction,
+  saveClubChatAction,
   saveClubDetailsAction,
   saveClubLookAction,
   saveClubSuperlativesAction,
@@ -109,6 +110,40 @@ export function ClubSuperlativesSwitch({ clubId, saved, members }: { clubId: str
         Reading titles only count members who share their reading with the club.
         {members < SUPERLATIVE_MEMBERS ? ` Titles start once the club has ${SUPERLATIVE_MEMBERS} members.` : ""}
       </p>
+      <div aria-live="polite">
+        {state.error && <Alert tone="danger">{state.error}</Alert>}
+        {state.ok && !pending && <Alert tone="success">{state.ok}</Alert>}
+      </div>
+    </div>
+  );
+}
+
+/** The club's chat, on for every club until an admin switches it off. */
+export function ClubChatSwitch({ clubId, saved }: { clubId: string; saved: boolean }) {
+  const [on, setOn] = useState(saved);
+  const [state, setState] = useState<ClubSettingsState>({});
+  const [pending, start] = useTransition();
+
+  function flip(next: boolean) {
+    setOn(next);
+    setState({});
+    start(async () => {
+      const result = await saveClubChatAction(clubId, next);
+      if (result.error) setOn(!next);
+      setState(result);
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-ink-muted">
+        One chat for everyone in the club. A message about a book stays covered until each member gets there. Switched off, nobody can read or write in it, and what
+        was said comes back when you switch it on.
+      </p>
+      <label className="flex min-h-11 items-center gap-3 text-[15px] text-ink">
+        <input type="checkbox" role="switch" checked={on} disabled={pending} onChange={(e) => flip(e.target.checked)} className="size-5 shrink-0 accent-accent" />
+        <span className="min-w-0">Club chat</span>
+      </label>
       <div aria-live="polite">
         {state.error && <Alert tone="danger">{state.error}</Alert>}
         {state.ok && !pending && <Alert tone="success">{state.ok}</Alert>}

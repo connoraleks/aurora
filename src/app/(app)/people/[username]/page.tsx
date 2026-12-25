@@ -294,6 +294,11 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
               </form>
             )}
             {friendship?.status === "accepted" && (
+              <ButtonLink href={`/messages/with/${person.username}`} prefetch={false}>
+                Message
+              </ButtonLink>
+            )}
+            {friendship?.status === "accepted" && (
               <ButtonLink href={`/friends/league?challenge=${person.id}#challenge`} variant="secondary">
                 Challenge to a duel
               </ButtonLink>

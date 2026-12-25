@@ -12,11 +12,11 @@ const FAMILY = /^(@img\/sharp-libvips|@img\/sharp|@next\/swc|@next\/safe-image-o
 describe("acknowledgements", () => {
   it("lists every npm package the website ships", () => {
     const lock = JSON.parse(read("package-lock.json")) as {
-      packages: Record<string, { dev?: boolean; link?: boolean; optional?: boolean }>;
+      packages: Record<string, { dev?: boolean; devOptional?: boolean; link?: boolean; optional?: boolean }>;
     };
     const shipped = new Set<string>();
     for (const [path, entry] of Object.entries(lock.packages)) {
-      if (!path || entry.dev || entry.link) continue;
+      if (!path || entry.dev || entry.devOptional || entry.link) continue;
       const name = path.slice(path.lastIndexOf("node_modules/") + "node_modules/".length);
       const family = entry.optional ? FAMILY.exec(name)?.[1] : undefined;
       shipped.add(family ? `${family} (prebuilt, one per platform)` : name);
