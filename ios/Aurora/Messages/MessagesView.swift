@@ -61,16 +61,14 @@ struct MessagesView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                SocialSwitch(section: $section)
-                heading
-                list
+            SocialPage(section: $section) {
+                VStack(alignment: .leading, spacing: 16) {
+                    heading
+                    list
+                }
+                // Half open like a book, the list keeps to the left pane, under the switch.
+                .beforeCrease(margin: 20)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 32)
-            .readableColumn(720)
-            .toTopOnTabTap()
         }
         .coverBackdrop(covers.first, shelf: Array(covers.dropFirst()))
         .scrollContentBackground(.hidden)
