@@ -122,7 +122,8 @@ enum Showcase {
     /// `-showcaseColors f5e6c8,f7d9e3`). With
     /// `-showcaseCards <match|plain|accent|custom>`, its cards (custom = AppTheme.defaultCustomCard).
     static func applyAppTheme() {
-        guard let appTheme else { return }
+        // Without one, the app's own look: this phone may remember a theme from the last launch.
+        let appTheme = Showcase.appTheme ?? PageTheme()
         var picks = MyPageSettings()
         picks.theme = appTheme
         if themeBook {
