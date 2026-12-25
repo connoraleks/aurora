@@ -317,6 +317,7 @@ enum ShowcaseDriver {
             case .wait(let seconds):
                 try? await Task.sleep(for: .seconds(seconds))
             case .tap(let label):
+                await drawn([label])
                 if !tap(label) {
                     var labels: [String] = []
                     for w in windows { collect(w, into: &labels, depth: 0) }
@@ -327,6 +328,7 @@ enum ShowcaseDriver {
             case .turnPage:
                 topController()?.descendants.compactMap { $0 as? PagedReaderController }.first?.goForward()
             case .tapFirst(let labels):
+                await drawn(labels)
                 if let label = labels.first(where: { tap($0) }) {
                     ShowcaseRouter.log("DRIVER pressed \(label)")
                 } else {
@@ -438,6 +440,14 @@ enum ShowcaseDriver {
         if let top = topController()?.view { roots.append(top) }
         roots += windows.reversed()
         return roots.contains { find(label, in: $0, depth: 0) != nil }
+    }
+
+    /// Waits up to eight seconds for any of these: a slow Mac may not have drawn it yet.
+    private static func drawn(_ labels: [String]) async {
+        for _ in 0 ..< 20 {
+            if labels.contains(where: { isOnScreen($0) }) { return }
+            try? await Task.sleep(for: .milliseconds(400))
+        }
     }
 
     /// Checks every few milliseconds until `condition` holds; false if it never did in time.
