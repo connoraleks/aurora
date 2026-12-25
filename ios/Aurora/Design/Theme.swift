@@ -270,7 +270,9 @@ struct AmbientBackground: View {
     /// The rest of your books, glowing along the bottom in "Cover glow" (the website's shelf glow).
     /// Empty: the cover glows there itself.
     var shelf: [UIImage] = []
-    /// A friend's "Book cover" page shows their cover's glow even when your theme reaches the app.
+    /// A profile's "Book cover" page shows its own cover's glow even when your theme reaches the
+    /// app, and without the app's own red and amber, which read as another book's colors. The
+    /// violet at the side stays, as on the website (CoverBackdrop).
     var ignoresAppTheme = false
     /// Customize your page > Theme > Cover glow: "cover", "calm" (no colour blobs) or "plain", and a 0–150 strength.
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
@@ -293,9 +295,9 @@ struct AmbientBackground: View {
             GeometryReader { geo in
                 let w = geo.size.width
                 ZStack {
-                    Circle().fill(Theme.glow[0]).frame(width: w * 1.1).offset(x: -w * 0.45, y: -w * 0.55)
+                    if !ignoresAppTheme { Circle().fill(Theme.glow[0]).frame(width: w * 1.1).offset(x: -w * 0.45, y: -w * 0.55) }
                     Circle().fill(Theme.glow[1]).frame(width: w * 1.0).offset(x: w * 0.55, y: w * 0.2)
-                    Circle().fill(Theme.glow[2]).frame(width: w * 0.9).offset(x: -w * 0.2, y: geo.size.height * 0.75)
+                    if !ignoresAppTheme { Circle().fill(Theme.glow[2]).frame(width: w * 0.9).offset(x: -w * 0.2, y: geo.size.height * 0.75) }
                 }
                 .blur(radius: 90)
                 .opacity(style == "cover" ? min(1, 0.45 * scale) : 0)
