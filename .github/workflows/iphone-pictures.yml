@@ -2,9 +2,9 @@ name: iPhone pictures
 
 # Takes pictures of the iPhone app's screens on its made-up library, for looking at. Start it by
 # hand (Actions > iPhone pictures > Run workflow). The pictures are the run's "pictures" file, and
-# also, smaller, at refs/pictures/latest in this repository: a place that clones and the branch
+# also, smaller, at refs/pictures/<branch> in this repository: a place that clones and the branch
 # list leave out, for a computer that can reach the repository but not where GitHub keeps files.
-# Each run replaces the last one's there. How to fetch them: ios/README.md.
+# Each run replaces its branch's last ones there. How to fetch them: ios/README.md.
 # No secrets, and nothing real is in the pictures: the repository is public.
 on:
   workflow_dispatch:
@@ -17,6 +17,9 @@ on:
       text:
         description: "Text size: normal, largest, or both with a comma"
         default: normal
+      fold:
+        description: "The iPhone Duo folded, unfolded, or both with a comma"
+        default: folded
       pages:
         description: "Screenfuls down each page"
         default: "1"
@@ -24,11 +27,11 @@ on:
         description: "More ShowcaseHarness arguments, such as -showcaseCovers"
 
 permissions:
-  contents: write # only for refs/pictures/latest
+  contents: write # only for refs/pictures
 
-# One at a time, since each replaces the last one's pictures.
+# One at a time for each branch, since each replaces the last one's pictures.
 concurrency:
-  group: iphone-pictures
+  group: iphone-pictures-${{ github.ref }}
 
 jobs:
   pictures:
@@ -52,6 +55,7 @@ jobs:
           SCREENS: ${{ inputs.screens }}
           THEMES: ${{ inputs.themes }}
           TEXT: ${{ inputs.text }}
+          FOLD: ${{ inputs.fold }}
           PAGES: ${{ inputs.pages }}
           OPTIONS: ${{ inputs.options }}
         run: ios/scripts/check.sh pictures
@@ -76,4 +80,4 @@ jobs:
           git -C "$small" -c user.name="iPhone pictures" -c user.email="actions@users.noreply.github.com" \
             commit -q -m "Run $GITHUB_RUN_ID, of $GITHUB_SHA"
           git fetch -q "$small" HEAD
-          git push -q --force origin FETCH_HEAD:refs/pictures/latest
+          git push -q --force origin "FETCH_HEAD:refs/pictures/$GITHUB_REF_NAME"
