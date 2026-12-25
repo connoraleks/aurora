@@ -34,11 +34,20 @@ test("a club comment stays hidden until you reach its place", async ({ reader })
 
   // The comment sits under the page it is about, and Sage leaves an emoji there.
   await expect(sage.getByRole("heading", { name: "Page 192" })).toBeVisible();
-  const add = sage.getByRole("button", { name: "Add a reaction" });
-  await add.scrollIntoViewIfNeeded();
-  await add.click();
-  await sage.getByRole("button", { name: "Funny" }).click();
+  const funny = sage.getByRole("button", { name: "Funny", exact: true });
+  // Tapped again if the panel closed: it does when the page moves or an achievement card is up.
+  await expect(async () => {
+    if (!(await funny.isVisible())) await sage.getByRole("button", { name: "Add a reaction" }).click();
+    await expect(funny).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  await funny.click();
   await expect(sage.getByRole("button", { name: "Funny 1" })).toHaveAttribute("aria-pressed", "true");
+  // Robin wrote about a page further on than they've read, so the emoji there waits for them too.
+  await robin.goto(discussion);
+  await expect(robin.getByRole("article").getByText(comment)).toBeVisible();
+  await expect(robin.getByRole("button", { name: "Funny 1" })).toHaveCount(0);
+  await addToLibrary(robin, "The Lantern Keeper");
+  await logPage(robin, 192, 60);
   await robin.goto(discussion);
   await expect(robin.getByRole("button", { name: "Funny 1" })).toHaveAttribute("aria-pressed", "false");
 });
