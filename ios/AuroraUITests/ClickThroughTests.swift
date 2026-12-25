@@ -144,10 +144,17 @@ final class ClickThroughTests: XCTestCase {
         var running = false
         for (place, (screen, says)) in SampleScreens.all.enumerated() {
             XCTContext.runActivity(named: screen) { _ in
+                let rest = ["-showcaseNext", names[(place + 1)...].joined(separator: ",")]
                 if running, screen != "club-goal" {
                     app.openNext()
+                    // Going on inside the app is only the quick way: the sample library sometimes misses
+                    // the next screen, and then a launch has the say. Not after a crash, which fails here.
+                    if !text(says).waitForExistence(timeout: 20), app.state == .runningForeground {
+                        print("Launched again for \(screen)")
+                        app.open(screen, rest)
+                    }
                 } else {
-                    app.open(screen, ["-showcaseNext", names[(place + 1)...].joined(separator: ",")])
+                    app.open(screen, rest)
                 }
                 XCTAssertTrue(text(says).waitForExistence(timeout: 40), "\(screen) doesn't show “\(says)”")
                 keepPicture(screen)

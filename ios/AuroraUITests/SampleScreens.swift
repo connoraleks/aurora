@@ -2,13 +2,14 @@ import XCTest
 
 /// The screens the sample library can open on (`-layoutHarness showcase-<screen>`), each with words
 /// only that screen has. Every launch passes through Home, and what Home says too ("Hollow Pines")
-/// would pass before the screen opened. The goal is last: it needs its own launch (`open`).
+/// would pass before the screen opened. For the same reason a screen never follows one that says its
+/// words too (search would after author). The goal is last: it needs its own launch (`open`).
 enum SampleScreens {
     static let all: [(screen: String, says: String)] = [
         ("home", "Log"), ("library", "All books"), ("social", "Join with a code"), ("friends", "Dana Whitfield"), ("you", "Sam Lee"),
-        ("search", "The Mapmaker's Daughter"), ("author", "Books by Ines Calder"),
+        ("author", "Books by Ines Calder"),
         ("book", "Log progress"), ("book-finished", "Write a review"), ("book-new", "The Tidewater Almanac"),
-        ("log", "Log progress"), ("reader", "Themes and settings"),
+        ("search", "The Mapmaker's Daughter"), ("log", "Log progress"), ("reader", "Themes and settings"),
         ("stats", "Stats"), ("history", "Reading history"), ("goals", "Goals"),
         ("club", "Next book vote"), ("discussion", "Add a comment"), ("club-books", "Where everyone is"), ("club-people", "Ana Reyes"),
         ("club-polls", "Snack theme for Thursday?"), ("club-wishlists", "Wishlist overlap"),

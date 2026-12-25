@@ -81,6 +81,7 @@ case "${1:-}" in
     run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "$@" || status=$?
     # How long each one took: this is the slowest part of the check.
     grep -oE "ClickThroughTests [a-zA-Z]+\]' (passed|failed) \([0-9.]+ seconds\)" "$OUT/Clicks.log" | sed "s/ClickThroughTests //; s/\]'//" || true
+    grep "^Launched again for" "$OUT/Clicks.log" || true
     exit $status
     ;;
   pictures)
