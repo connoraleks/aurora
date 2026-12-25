@@ -1,0 +1,53 @@
+name: iPhone retry
+
+# GitHub gives up on a job after 15 minutes without a free Mac and marks the iPhone check as
+# failed. This starts it again, for up to three hours, until it gets one. A check that ran and
+# failed is left alone.
+on:
+  workflow_run:
+    workflows: [iPhone, iPhone pictures]
+    types: [completed]
+
+permissions:
+  actions: write
+  pull-requests: read
+
+jobs:
+  retry:
+    # A run replaced by a newer push ends as "cancelled", and one that got no Mac as "failure".
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: repos/${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      EVENT: ${{ github.event.workflow_run.event }}
+      PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+    steps:
+      - name: Start it again until it gets a Mac
+        run: |
+          end=$(( $(date +%s) + 3 * 3600 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            run="$(gh api "$REPO/actions/runs/$RUN" -q '.status + " " + (.conclusion // "")')"
+            jobs="$(gh api "$REPO/actions/runs/$RUN/jobs?per_page=100")"
+            if [ "$(jq '[.jobs[] | select(.name != "touched" and .runner_id > 0)] | length' <<<"$jobs")" -gt 0 ]; then
+              echo "It got a Mac."; exit 0
+            fi
+            case "$run" in
+              "completed failure")
+                [ "$(jq '[.jobs[] | select(.conclusion == "cancelled" and .runner_id == 0)] | length' <<<"$jobs")" -gt 0 ] || { echo "It failed for another reason."; exit 0; }
+                # Starting an old run would stop the newer one, and a closed pull request needs none.
+                newest="$(gh api -X GET "$REPO/actions/workflows/$WORKFLOW/runs" -f branch="$BRANCH" -f event="$EVENT" -f per_page=1 -q '.workflow_runs[0].id')"
+                [ "$newest" = "$RUN" ] || { echo "A newer run took over."; exit 0; }
+                if [ -n "$PR" ] && [ "$(gh api "$REPO/pulls/$PR" -q .state)" != open ]; then echo "The pull request is closed."; exit 0; fi
+                echo "$(date -u +%T) No Mac was free. Starting it again."
+                gh api -X POST "$REPO/actions/runs/$RUN/rerun-failed-jobs" >/dev/null
+                ;;
+              completed*) echo "It ended as: $run"; exit 0 ;;
+            esac
+            sleep 60
+          done
+          echo "Still no Mac after three hours."

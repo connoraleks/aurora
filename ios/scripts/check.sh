@@ -7,10 +7,17 @@
 #   ios/scripts/check.sh test [...]   run them (extra arguments go to xcodebuild, e.g.
 #                                     -only-testing:AuroraTests/StackUseTests)
 #   ios/scripts/check.sh click [...]  use the app by tapping and typing (AuroraUITests)
+#   ios/scripts/check.sh pictures     pictures of chosen screens on sample data, in $OUT/pictures
 #   ios/scripts/check.sh reader       the reading engine's own tests, on the Mac itself
 #
 # Env: OUT (where everything is written, default ios/build/check),
 #      DEVICE (a simulator's name, default "iPhone Duo"), OS (its iOS, default the newest).
+# Env for pictures, each a list with commas:
+#      SCREENS (names from AuroraUITests/SampleScreens.swift, default all of them; "you:you-theme"
+#        plays that ShowcaseDriver script first, to open a sheet),
+#      THEMES (night, paper, or an app theme such as rain; default night),
+#      TEXT (normal, largest; default normal), PAGES (screenfuls down the page, default 1),
+#      OPTIONS (more ShowcaseHarness arguments, with spaces, such as "-showcaseCovers").
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -37,10 +44,23 @@ app() {
     CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
 }
 
+# Starts the simulator and waits until it has: a launch on one still starting up times out.
+ready() {
+  xcrun simctl list devices available -j | python3 -c '
+import json, re, sys
+name, os = sys.argv[1:]
+version = lambda key: [int(n) for n in re.findall(r"\d+", key.split("iOS")[-1])]
+found = [(version(key), d["udid"]) for key, ds in json.load(sys.stdin)["devices"].items() if "iOS" in key for d in ds if d["name"] == name]
+if os != "latest": found = [f for f in found if f[0] == [int(n) for n in os.split(".")]]
+print(max(found)[1] if found else "")' "${DEVICE:-iPhone Duo}" "${OS:-latest}" >"$OUT/simulator"
+  [ -s "$OUT/simulator" ] && xcrun simctl bootstatus "$(cat "$OUT/simulator")" -b >"$OUT/boot.log" 2>&1 || true
+}
+
 # Runs a scheme's tests; the results go to <name>.xcresult and their totals to <name>.json.
 run() {
   local scheme="$1" name="$2" status=0; shift 2
   rm -rf "$OUT/$name.xcresult"
+  ready
   quietly "$name" app "$scheme" test-without-building -resultBundlePath "$OUT/$name.xcresult" -parallel-testing-enabled NO "$@" || status=$?
   [ -d "$OUT/$name.xcresult" ] && xcrun xcresulttool get test-results summary --path "$OUT/$name.xcresult" >"$OUT/$name.json" || true
   return $status
@@ -56,10 +76,38 @@ case "${1:-}" in
     echo "Built, with a phone's 1008 KB stack."
     ;;
   test) shift; run Aurora Tests "$@" ;;
-  click) shift; run AuroraUITests Clicks "$@" ;;
+  click)
+    shift; status=0
+    run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "$@" || status=$?
+    # How long each one took: this is the slowest part of the check.
+    grep -oE "ClickThroughTests [a-zA-Z]+\]' (passed|failed) \([0-9.]+ seconds\)" "$OUT/Clicks.log" | sed "s/ClickThroughTests //; s/\]'//" || true
+    grep "^Launched again for" "$OUT/Clicks.log" || true
+    exit $status
+    ;;
+  pictures)
+    # xcodebuild hands a TEST_RUNNER_ setting to the tests without the prefix.
+    export TEST_RUNNER_PICTURES_SCREENS="${SCREENS:-}" TEST_RUNNER_PICTURES_THEMES="${THEMES:-}" TEST_RUNNER_PICTURES_TEXT="${TEXT:-}"
+    export TEST_RUNNER_PICTURES_PAGES="${PAGES:-}" TEST_RUNNER_PICTURES_OPTIONS="${OPTIONS:-}"
+    status=0
+    run AuroraUITests Pictures -only-testing:AuroraUITests/PictureTests || status=$?
+    rm -rf "$OUT/pictures" "$OUT/attachments"; mkdir "$OUT/pictures"
+    xcrun xcresulttool export attachments --path "$OUT/Pictures.xcresult" --output-path "$OUT/attachments" >/dev/null
+    python3 - "$OUT/attachments" "$OUT/pictures" <<'PY'
+import json, os, re, shutil, sys
+source, target = sys.argv[1:]
+for test in json.load(open(os.path.join(source, "manifest.json"))):
+    for item in test["attachments"]:
+        # "book-night-normal-1_0_<id>.png" is how Xcode writes the name the test gave it.
+        name = re.sub(r"_\d+_[0-9A-F-]{36}(?=\.)", "", item["suggestedHumanReadableName"])
+        if name.endswith(".png"):
+            shutil.copy(os.path.join(source, item["exportedFileName"]), os.path.join(target, name))
+            print(name)
+PY
+    exit $status
+    ;;
   reader)
     quietly reader swift test --package-path Packages/ReaderKit
     grep -E "Executed [0-9]+ tests" "$OUT/reader.log" | tail -1
     ;;
-  *) sed -n '2,16p' "$0"; exit 2 ;;
+  *) awk 'NR > 1 { if (!/^#/) exit; print }' scripts/check.sh; exit 2 ;;
 esac

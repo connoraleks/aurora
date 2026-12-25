@@ -7,7 +7,8 @@ commit the build is made from, before `ios/scripts/release-testflight.sh`.
 
 All three must be green on that commit of `main`: **CI**, **Click-through** (the website) and
 **iPhone** (the app's tests and its click-through, with a phone's stack). All run on every push to
-`main`, and "Run workflow" starts one by hand. The iPhone run makes a Debug build, so the archive the
+`main`, and "Run workflow" starts one by hand. A newer push to `main` stops an older iPhone run, so
+the one that counts is the last commit's. The iPhone run makes a Debug build, so the archive the
 release script makes is the first Release build of that commit.
 
 Then read what changed since the last build (`git log testflight/<last>..`) and add to the list

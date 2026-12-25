@@ -89,7 +89,20 @@ cd ios/Packages/ReaderKit && swift test
 `ios/scripts/check.sh` is what GitHub runs on every pull request that touches `ios/`: `build`, `test`
 (the tests above), `click` (AuroraUITests: uses the app by tapping and typing, and opens every
 screen) and `reader`. It gives the app a phone's amount of stack, so a page that would only crash
-on a real phone fails there.
+on a real phone fails there. When GitHub has no free Mac the check ends as failed after 15 minutes,
+and `iphone-retry.yml` starts it again by itself.
+
+`ios/scripts/check.sh pictures` takes pictures of the screens you choose on the sample library (the
+top of the script lists the choices). To have GitHub do it, start the "iPhone pictures" workflow,
+for example with `gh api -X POST repos/connoraleks/aurora/actions/workflows/iphone-pictures.yml/dispatches
+-f ref=main -f 'inputs[screens]=home,book' -f 'inputs[themes]=night,paper' -f 'inputs[text]=normal,largest'`,
+and fetch them once it ends (about 25 minutes for 24):
+
+```sh
+git fetch origin +refs/pictures/latest:refs/pictures/latest
+git log -1 --format=%s refs/pictures/latest   # which run they are from
+git archive refs/pictures/latest | tar -x -C some/empty/folder
+```
 
 `Aurora.xcodeproj` is committed and is the project's only definition (no XcodeGen). Its source
 folders (`Aurora`, `Shared`, `AuroraWidgets`, `AuroraTests`, `AuroraUITests`) are Xcode synchronized folders: new,

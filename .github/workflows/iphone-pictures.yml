@@ -1,0 +1,79 @@
+name: iPhone pictures
+
+# Takes pictures of the iPhone app's screens on its made-up library, for looking at. Start it by
+# hand (Actions > iPhone pictures > Run workflow). The pictures are the run's "pictures" file, and
+# also, smaller, at refs/pictures/latest in this repository: a place that clones and the branch
+# list leave out, for a computer that can reach the repository but not where GitHub keeps files.
+# Each run replaces the last one's there. How to fetch them: ios/README.md.
+# No secrets, and nothing real is in the pictures: the repository is public.
+on:
+  workflow_dispatch:
+    inputs:
+      screens:
+        description: "Screens, with commas (ios/AuroraUITests/SampleScreens.swift). Empty = all. you:you-theme plays that ShowcaseDriver script first"
+      themes:
+        description: "night, paper, or an app theme (cover, library, rain, night, meadow, sunset), with commas"
+        default: night
+      text:
+        description: "Text size: normal, largest, or both with a comma"
+        default: normal
+      pages:
+        description: "Screenfuls down each page"
+        default: "1"
+      options:
+        description: "More ShowcaseHarness arguments, such as -showcaseCovers"
+
+permissions:
+  contents: write # only for refs/pictures/latest
+
+# One at a time, since each replaces the last one's pictures.
+concurrency:
+  group: iphone-pictures
+
+jobs:
+  pictures:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      OUT: ${{ github.workspace }}/ios/build/check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ios/build/check/SourcePackages
+          key: ios-packages-${{ hashFiles('ios/Aurora.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Build
+        run: |
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          ios/scripts/check.sh build
+      - name: Take the pictures
+        env:
+          SCREENS: ${{ inputs.screens }}
+          THEMES: ${{ inputs.themes }}
+          TEXT: ${{ inputs.text }}
+          PAGES: ${{ inputs.pages }}
+          OPTIONS: ${{ inputs.options }}
+        run: ios/scripts/check.sh pictures
+      - name: Keep them
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: |
+            ios/build/check/pictures
+            ios/build/check/*.log
+          retention-days: 14
+      - name: Put them in the repository
+        if: success() || failure()
+        run: |
+          small="$(mktemp -d)"
+          for picture in ios/build/check/pictures/*.png; do
+            sips -s format jpeg -s formatOptions 80 "$picture" --out "$small/$(basename "$picture" .png).jpg" >/dev/null
+          done
+          git -C "$small" init -q
+          git -C "$small" add -A
+          git -C "$small" -c user.name="iPhone pictures" -c user.email="actions@users.noreply.github.com" \
+            commit -q -m "Run $GITHUB_RUN_ID, of $GITHUB_SHA"
+          git fetch -q "$small" HEAD
+          git push -q --force origin FETCH_HEAD:refs/pictures/latest

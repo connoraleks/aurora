@@ -23,7 +23,7 @@ enum Showcase {
         mode.hasPrefix("showcase-") ? String(mode.dropFirst("showcase-".count)) : nil
     }
 
-    private static func argument(_ name: String) -> String? {
+    static func argument(_ name: String) -> String? {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
         return args[i + 1]
@@ -35,6 +35,19 @@ enum Showcase {
     static let latency: (database: Double, website: Double) = {
         let parts = (argument("-showcaseLatency") ?? "").split(separator: ",").compactMap { Double($0) }
         return (parts.first ?? 0, parts.count > 1 ? parts[1] : parts.first ?? 0)
+    }()
+
+    /// `-showcaseNext book,club,stats`: the screens that follow, one for each signal (ShowcaseScreens).
+    static let next = (argument("-showcaseNext") ?? "").split(separator: ",").map(String.init)
+    static let nextSignal = Notification.Name("com.connoraleks.aurora.showcase.next")
+    /// Signals between apps arrive in a C callback, so it passes them on inside the app.
+    static let listensForNext: Bool = {
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(), nil,
+            { _, _, _, _, _ in DispatchQueue.main.async { NotificationCenter.default.post(name: Showcase.nextSignal, object: nil) } },
+            nextSignal.rawValue as CFString, nil, .deliverImmediately
+        )
+        return true
     }()
 
     static func delay(for request: URLRequest) -> TimeInterval {
@@ -162,6 +175,23 @@ private final class MemoryAuthStorage: AuthLocalStorage, @unchecked Sendable {
     func store(key: String, value: Data) throws { lock.withLock { values[key] = value } }
     func retrieve(key: String) throws -> Data? { lock.withLock { values[key] } }
     func remove(key: String) throws { _ = lock.withLock { values.removeValue(forKey: key) } }
+}
+
+/// The screen the app was launched on, then the ones in `-showcaseNext <screens, with commas>`: each
+/// `showcase.next` signal from a UI test signs in afresh and opens the next, which is far quicker
+/// than launching the app again for each (AuroraUITests/SampleScreens.swift).
+struct ShowcaseScreens: View {
+    let first: String
+    @State private var visit = 0
+
+    var body: some View {
+        ShowcaseRoot(screen: visit == 0 ? first : Showcase.next[visit - 1])
+            .id(visit)
+            .onReceive(NotificationCenter.default.publisher(for: Showcase.nextSignal)) { _ in
+                if visit < Showcase.next.count { visit += 1 }
+            }
+            .onAppear { _ = Showcase.listensForNext }
+    }
 }
 
 /// Signs in with the fake session, then shows the app's real root and opens the screen.
