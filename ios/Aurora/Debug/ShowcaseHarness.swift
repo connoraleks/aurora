@@ -291,6 +291,12 @@ enum ShowcaseRouter {
     /// Pictures saved while it runs, by their public address's path.
     private static var pictures: [String: Data] = [:]
 
+    static func picture(at url: URL) -> UIImage? {
+        guard url.host == "showcase.invalid", url.path.hasPrefix("/storage/v1/object/") else { return nil }
+        let file = String(url.path.dropFirst("/storage/v1/object/".count))
+        return lock.withLock { pictures[file] }.flatMap(UIImage.init(data:))
+    }
+
     private static let startedAt = ProcessInfo.processInfo.systemUptime
 
     /// Each line starts with the milliseconds since the first one, for timing.

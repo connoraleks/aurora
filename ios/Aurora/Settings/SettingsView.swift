@@ -749,14 +749,27 @@ struct AvatarImage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if let url, let parsed = URL(string: url) {
-                AsyncImage(url: parsed) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color.clear
+                #if DEBUG
+                // The showcase's own saved pictures: AsyncImage asks the real network for them.
+                if let saved = ShowcaseRouter.picture(at: parsed) {
+                    Image(uiImage: saved).resizable().scaledToFill()
+                } else {
+                    remote(parsed)
                 }
+                #else
+                remote(parsed)
+                #endif
             }
         }
         .pictureCircle()
+    }
+
+    private func remote(_ url: URL) -> some View {
+        AsyncImage(url: url) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            Color.clear
+        }
     }
 
     /// Square-crops and shrinks a photo to 512px JPEG before upload.
