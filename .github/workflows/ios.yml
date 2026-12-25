@@ -12,8 +12,9 @@ on:
 permissions:
   contents: read
 
+# One at a time for each pull request and for main, the newest: there are few free Macs.
 concurrency:
-  group: iphone-${{ github.event.pull_request.number || github.sha }}
+  group: iphone-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
