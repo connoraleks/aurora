@@ -148,7 +148,7 @@ export function PicturePicker({
             {choice.kind === "ready" ? (
               <ProfilePictureMark pick={{ picture: choice.picture, color }} className="size-22 sm:size-26" />
             ) : choice.kind === "bookplate" && plate ? (
-              <span className="flex size-22 sm:size-26 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: BOOKPLATE_PAPER }}>
+              <span className="flex size-22 sm:size-26 shrink-0 items-center justify-center rounded-full ring-1 ring-line" style={{ backgroundColor: BOOKPLATE_PAPER }}>
                 <span style={{ width: `${100 * BOOKPLATE_PICTURE_SCALE[plate.frame]}%` }}>
                   <BookplateMark plate={plate} size={104} className="h-auto w-full" />
                 </span>

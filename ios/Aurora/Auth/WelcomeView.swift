@@ -110,7 +110,7 @@ struct WelcomeView: View {
         HStack(spacing: 16) {
             Group {
                 if let starter, pictureURL == nil {
-                    ProfilePictureView(picture: starter).clipShape(Circle())
+                    ProfilePictureView(picture: starter).pictureCircle()
                 } else {
                     AvatarImage(url: pictureURL, name: displayName)
                 }

@@ -112,11 +112,11 @@ struct ProfilePictureSheet: View {
     @ViewBuilder private var preview: some View {
         switch choice {
         case .ready(let drawing):
-            ProfilePictureView(picture: ProfilePicture(drawing: drawing, tint: tint)).clipShape(Circle())
+            ProfilePictureView(picture: ProfilePicture(drawing: drawing, tint: tint)).pictureCircle()
         case .photo(let photo, _):
-            Image(uiImage: photo).resizable().scaledToFill().clipShape(Circle()).accessibilityLabel("Your photo")
+            Image(uiImage: photo).resizable().scaledToFill().pictureCircle().accessibilityLabel("Your photo")
         case .bookplate where plate != nil:
-            BookplatePictureView(plate: plate!).clipShape(Circle())
+            BookplatePictureView(plate: plate!).pictureCircle()
         case .bookplate, .asIs:
             AvatarImage(url: url, name: name).accessibilityElement().accessibilityLabel("Your picture now")
         }
@@ -157,7 +157,10 @@ struct ProfilePictureSheet: View {
                             .overlay(Circle().strokeBorder(Theme.line))
                             .frame(width: 28, height: 28)
                             .modifier(PickedRing(picked: tint == option))
-                            .frame(maxWidth: 54, minHeight: 44)
+                            // The dot sits 8 in from its tap area's start however wide that is,
+                            // so the row lines up with the words above it.
+                            .padding(.leading, 8)
+                            .frame(maxWidth: 54, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -165,8 +168,6 @@ struct ProfilePictureSheet: View {
                     .accessibilityAddTraits(tint == option ? .isSelected : [])
                 }
             }
-            // Each tap area is wider than its dot: out by the difference, so the first dot
-            // starts where the words above it do.
             .padding(.horizontal, -8)
             .disabled(isSaving)
         }
@@ -182,7 +183,7 @@ struct ProfilePictureSheet: View {
                     let picked = choice == .ready(drawing)
                     Button { choice = .ready(drawing) } label: {
                         ProfilePictureView(picture: ProfilePicture(drawing: drawing, tint: tint), decorative: true)
-                            .clipShape(Circle())
+                            .pictureCircle()
                             .modifier(PickedRing(picked: picked))
                             .contentShape(Circle())
                     }

@@ -15,8 +15,16 @@ extension Path {
     }
 }
 
+extension View {
+    /// How every profile picture is cropped: round, with a hairline, so a pale picture still has
+    /// an edge on a pale page.
+    func pictureCircle() -> some View {
+        clipShape(Circle()).overlay(Circle().stroke(Theme.line, lineWidth: 1))
+    }
+}
+
 /// A ready-made profile picture drawn live, for picking one. It fills the square it's given and
-/// is drawn to the corners; crop it to a circle. Everywhere else it is the person's saved image
+/// is drawn to the corners; crop it with `pictureCircle`. Everywhere else it is the person's saved image
 /// in an `AvatarImage`, like any photo. The website draws the same layers
 /// (src/components/profile-picture.tsx).
 struct ProfilePictureView: View {
@@ -51,7 +59,7 @@ struct ProfilePictureView: View {
     }
 }
 
-/// A bookplate as a profile picture: whole inside the circle, on its own paper. Crop it to a circle.
+/// A bookplate as a profile picture: whole inside the circle, on its own paper. Crop it with `pictureCircle`.
 struct BookplatePictureView: View {
     let plate: Bookplate
     /// The layout for a thumbnail (the drawing alone when it has one), at any size: the saved

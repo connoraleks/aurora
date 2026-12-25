@@ -756,8 +756,7 @@ struct AvatarImage: View {
                 }
             }
         }
-        .clipShape(Circle())
-        .overlay(Circle().stroke(Theme.line, lineWidth: 1))
+        .pictureCircle()
     }
 
     /// Square-crops and shrinks a photo to 512px JPEG before upload.
