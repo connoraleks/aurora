@@ -93,6 +93,8 @@ export const SCREENS = [
   "People",
   "Profile",
   "Customize page",
+  "Make it yours",
+  "Widgets",
   "Notifications",
   "Settings",
   "Send feedback",
@@ -356,6 +358,8 @@ export function screenName(pathname: string): ScreenName {
       return second ? "Profile" : "People";
     case "profile":
       return "Customize page";
+    case "make-it-yours":
+      return "Make it yours";
     case "stats":
       return second === "history" ? "Reading history" : "Stats";
     case "goals":

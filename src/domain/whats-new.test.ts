@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { WHATS_NEW, WHATS_NEW_ICONS, WHATS_NEW_TARGETS, popupFirst, popupOrder, releasesToShow, releasesFor, type WhatsNewRelease } from "./whats-new";
+import { WHATS_NEW, WHATS_NEW_ICONS, WHATS_NEW_TARGETS, popupFirst, popupLead, popupOrder, releasesToShow, releasesFor, type WhatsNewRelease } from "./whats-new";
 
 const item = { title: "T", how: "H", icon: "star" as const };
 const releases: WhatsNewRelease[] = [
@@ -84,6 +84,21 @@ describe("popupOrder", () => {
   });
 });
 
+describe("popupLead", () => {
+  it("takes the lead out of the list, and leaves a list without one alone", () => {
+    const [a, b, c] = [{ n: 1, lead: false }, { n: 2, lead: true }, { n: 3, lead: false }];
+    expect(popupLead([a, b, c])).toEqual({ lead: b, rest: [a, c] });
+    expect(popupLead([a, c])).toEqual({ lead: null, rest: [a, c] });
+  });
+  it("opens the update to 1.3 on the personalization walkthrough, on both", () => {
+    for (const platform of ["ios", "web"] as const) {
+      const { lead, rest } = popupLead(releasesFor(platform, WHATS_NEW.filter((r) => r.id > "2026-12-17")).flatMap((r) => r.items));
+      expect(lead?.action?.to).toBe("make-it-yours");
+      expect(rest.some((i) => i.lead)).toBe(false);
+    }
+  });
+});
+
 describe("the iPhone app", () => {
   it("can open every target (a missing one hides the entry's button)", () => {
     const swift = readFileSync("ios/Aurora/WhatsNew/WhatsNew.swift", "utf8");
@@ -112,8 +127,10 @@ describe("WHATS_NEW", () => {
     for (let i = 1; i < times.length; i++) expect(times[i], WHATS_NEW[i].id).toBeLessThanOrEqual(times[i - 1]);
   });
   it("every highlight has its own title (the pop-up lists several releases together)", () => {
-    const titles = WHATS_NEW.flatMap((r) => r.items.map((i) => i.title));
-    expect(new Set(titles).size).toBe(titles.length);
+    for (const platform of ["web", "ios"] as const) {
+      const titles = releasesFor(platform).flatMap((r) => r.items.map((i) => i.title));
+      expect(new Set(titles).size).toBe(titles.length);
+    }
   });
   it("filters items by platform", () => {
     const web = releasesFor("web", [{ id: "a", liveAt: "2026-12-01T00:00:00Z", items: [item, { ...item, platforms: ["ios"] }] }]);

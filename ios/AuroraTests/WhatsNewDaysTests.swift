@@ -85,6 +85,17 @@ final class WhatsNewDaysTests: XCTestCase {
         XCTAssertEqual(WhatsNewItem(title: "T", how: "", icon: "star", action: action).route, .settings)
     }
 
+    func testALeadHasTheSheetToItself() {
+        let action = WhatsNewItem.Action(label: "Make it yours", to: "make-it-yours")
+        let lead = WhatsNewItem(title: "The personalization update", how: "", icon: "star", action: action, lead: true)
+        let told = WhatsNew.popupLead([highlights(1, headlines: [])[0], lead])
+        XCTAssertEqual(told.lead, lead)
+        XCTAssertEqual(told.rest.map(\.title), ["0"])
+        XCTAssertEqual(lead.route, .makeItYours)
+        XCTAssertNil(WhatsNew.popupLead(highlights(3, headlines: [1])).lead)
+        XCTAssertEqual(WhatsNew.popupLead(highlights(3, headlines: [1])).rest.count, 3)
+    }
+
     func testAHeadlineIsOptionalInTheList() throws {
         let json = #"[{"title":"A","how":"","icon":"star","headline":true},{"title":"B","how":"","icon":"star"}]"#
         let items = try JSONDecoder().decode([WhatsNewItem].self, from: Data(json.utf8))

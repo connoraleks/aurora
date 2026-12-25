@@ -1,0 +1,277 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useWayBack } from "@/components/back-trail";
+import { KeepsakeMark, ShelfSample } from "@/components/shelf-look";
+import { Alert } from "@/components/ui/alert";
+import { BookCover } from "@/components/ui/book-cover";
+import { Button } from "@/components/ui/button";
+import { CardCloseButton } from "@/components/ui/card-close";
+import { DEFAULT_CUSTOM_ACCENT, DEFAULT_CUSTOM_BACKDROP, presetFor } from "@/domain/app-theme";
+import { MAKE_IT_YOURS_COOKIE, type MakeItYoursStep } from "@/domain/make-it-yours";
+import type { PageTheme, SpaceBook } from "@/domain/profile-space";
+import type { AppLook } from "@/domain/settings";
+import type { ShelfLook } from "@/domain/shelf-look";
+import { APP_STORE_URL } from "@/domain/site";
+import { cn } from "@/lib/cn";
+import { savePicksAction, type PicksInput } from "../profile/customize/actions";
+import { ModePicker, useLookPreview } from "../profile/customize/look-editor";
+import { ShelfBackPicker, ShelfStylePicker, Spines } from "../profile/customize/shelf-look-editor";
+import { ColorField, PresetPicker, ThemeSample } from "../profile/customize/theme-picker";
+
+type Picks = { theme: PageTheme; look: AppLook; shelfLook: ShelfLook };
+
+const WORDS: Record<MakeItYoursStep, { title: string; detail: string }> = {
+  theme: { title: "Pick a theme", detail: "It colors the whole app, and friends see it on your page." },
+  bookcase: { title: "Set up your bookcase", detail: "Your Library stands on these shelves, and friends see them on your page." },
+  more: { title: "More to make yours", detail: "Open any of these now. This walkthrough stays in Settings, under Appearance." },
+};
+
+const MORE: { title: string; detail: string; href: string }[] = [
+  { title: "Your page", detail: "Your Top 8, status line, bookplate and favorites", href: "/profile/customize" },
+  { title: "Keepsakes", detail: "Earn them with stamps and set them out among your books", href: "/profile/customize/bookcase" },
+  { title: "Home", detail: "Put its cards in your order, or switch some off", href: "/home/arrange" },
+  { title: "When you finish a book", detail: "A stamp, confetti or nothing", href: "/settings#appearance" },
+  { title: "On your iPhone", detail: "The iPhone app adds app icons, and widgets for your Home Screen", href: APP_STORE_URL },
+];
+
+export function Walkthrough({
+  theme: savedTheme,
+  appWide,
+  look: savedLook,
+  shelfLook: savedShelfLook,
+  ready,
+  status,
+  cover,
+  books,
+}: {
+  theme: PageTheme;
+  /** "Use these colors across the app". Off: a theme picked here shows on your page only. */
+  appWide: boolean;
+  look: AppLook;
+  shelfLook: ShelfLook;
+  /** What can be saved yet: a step or choice waits for its migration. */
+  ready: { cards: boolean; shelf: boolean; back: boolean };
+  status: string;
+  /** What the Book cover theme glows with. */
+  cover: string | null;
+  /** A few of your books, to stand on the shelf. */
+  books: SpaceBook[];
+}) {
+  const router = useRouter();
+  const back = useWayBack({ href: "/home", label: "Home" });
+  const steps: MakeItYoursStep[] = ready.shelf ? ["theme", "bookcase", "more"] : ["theme", "more"];
+  const [at, setAt] = useState(0);
+  const step = steps[at];
+  const [theme, setTheme] = useState(savedTheme);
+  const [look, setLook] = useState(savedLook);
+  const [shelfLook, setShelfLook] = useState(savedShelfLook);
+  // Custom colors are remembered while you try presets.
+  const [accentColor, setAccentColor] = useState(savedTheme.accentColor ?? DEFAULT_CUSTOM_ACCENT);
+  const [backdropColor, setBackdropColor] = useState(savedTheme.backdropColor ?? DEFAULT_CUSTOM_BACKDROP);
+  const lookPreview = useLookPreview(savedLook);
+  const { save, flush, error } = useSaveAsPicked(ready, appWide);
+
+  // Opened once is enough for Getting started to tick it off (this device, like closing that card).
+  useEffect(() => {
+    document.cookie = `${MAKE_IT_YOURS_COOKIE}=1; path=/; max-age=${60 * 60 * 24 * 400}; samesite=lax`;
+  }, []);
+
+  // A new step starts at its title, for the eye and for a screen reader.
+  const title = useRef<HTMLHeadingElement>(null);
+  const go = (to: number) => {
+    flush();
+    setAt(to);
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0 });
+      title.current?.focus({ preventScroll: true });
+    });
+  };
+  const leave = () => {
+    flush();
+    router.push(back.href);
+  };
+
+  const pickTheme = (changes: Partial<PageTheme>, colors: { accent?: string; backdrop?: string } = {}) => {
+    const accent = colors.accent ?? accentColor;
+    const backdrop = colors.backdrop ?? backdropColor;
+    setAccentColor(accent);
+    setBackdropColor(backdrop);
+    const next = { ...theme, ...changes };
+    const whole = { ...next, accentColor: next.accent === "custom" ? accent : null, backdropColor: next.backdrop === "custom" ? backdrop : null };
+    setTheme(whole);
+    save({ theme: whole });
+  };
+  const pickMode = (mode: AppLook["theme"]) => {
+    const next = { ...look, theme: mode };
+    setLook(next);
+    lookPreview.keep(next);
+    save({ look: next });
+  };
+  const pickShelf = (next: ShelfLook) => {
+    setShelfLook(next);
+    save({ shelfLook: next });
+  };
+
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col gap-4">
+      <section aria-labelledby="make-it-yours-step" className="glass flex flex-col gap-6 rounded-3xl p-card">
+        <header className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <p className="text-sm text-ink-muted">
+              Make it yours, step {at + 1} of {steps.length}
+            </p>
+            <h1 id="make-it-yours-step" ref={title} tabIndex={-1} className="font-display text-3xl font-semibold tracking-tight text-balance text-ink sm:text-4xl">
+              {WORDS[step].title}
+            </h1>
+            <p className="text-ink-muted">
+              {step === "theme" && !appWide ? "Friends see it on your page. Your own app stays as it is: “Use these colors across the app” is off." : WORDS[step].detail}
+            </p>
+          </div>
+          <CardCloseButton label="Close" onClick={leave} />
+        </header>
+
+        {step === "theme" && (
+          <>
+            <ModePicker value={look.theme} onChange={pickMode} />
+            <PresetPicker theme={theme} accentColor={accentColor} backdropColor={backdropColor} onPick={(changes) => pickTheme(changes)} />
+            {presetFor(theme) === null && (
+              <div className="flex animate-settle-in flex-wrap gap-x-8 gap-y-4">
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="pb-2 text-sm font-medium text-ink">Backdrop</legend>
+                  <ColorField label="Backdrop color" value={backdropColor} onChange={(hex) => pickTheme({ backdrop: "custom" }, { backdrop: hex })} />
+                </fieldset>
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="pb-2 text-sm font-medium text-ink">Accent</legend>
+                  <ColorField label="Accent color" value={accentColor} onChange={(hex) => pickTheme({ accent: "custom" }, { accent: hex })} />
+                </fieldset>
+              </div>
+            )}
+            <ThemeSample theme={theme} cover={cover} status={status.trim()} />
+          </>
+        )}
+
+        {step === "bookcase" && (
+          <>
+            <ShelfSample shelf={shelfLook.shelf} back={ready.back ? shelfLook.back : "none"} className="min-h-32 self-stretch rounded-2xl border border-line px-4 pt-5">
+              {books.length > 0 ? (
+                <span className="flex min-w-0 items-end gap-3">
+                  {books.map((b) => (
+                    <BookCover key={b.id} title={b.title} authors={b.authors} src={b.cover_url} className="w-14 min-w-0 sm:w-16" />
+                  ))}
+                </span>
+              ) : (
+                <span className="flex items-end gap-1">
+                  <Spines />
+                </span>
+              )}
+              {shelfLook.keepsakes.slice(0, 2).map((k) => (
+                <KeepsakeMark key={k} keepsake={k} className="w-12" />
+              ))}
+            </ShelfSample>
+            <ShelfStylePicker value={shelfLook} onChange={pickShelf} />
+            {ready.back && shelfLook.shelf !== "none" && <ShelfBackPicker value={shelfLook} onChange={pickShelf} />}
+          </>
+        )}
+
+        {step === "more" && (
+          <ul className="flex flex-col divide-y divide-line border-y border-line">
+            {MORE.map((m) => (
+              <li key={m.title}>
+                <Link href={m.href} className="group flex min-h-16 items-center justify-between gap-4 py-3">
+                  <span className="min-w-0">
+                    <span className="block font-medium text-ink group-hover:underline">{m.title}</span>
+                    <span className="block text-sm text-ink-muted">{m.detail}</span>
+                  </span>
+                  <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M7.5 4.5 13 10l-5.5 5.5" />
+                  </svg>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* In reach while the step scrolls, above the phone's tab bar, like Save on Customize your page. */}
+      <div className="sticky bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.5rem)] z-10 flex flex-col gap-2 sm:bottom-4">
+        {/* Here and not at the end of a long step, where a pick that didn't save would go unseen. */}
+        {error && (
+          <div className="rounded-2xl bg-surface-raised shadow-lg">
+            <Alert tone="danger">{error}</Alert>
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-4 rounded-full border border-line bg-surface-raised p-1.5 shadow-lg">
+          <Button variant="ghost" onClick={() => go(at - 1)} disabled={at === 0} className={cn(at === 0 && "invisible")}>
+            Back
+          </Button>
+          <span aria-hidden className="flex gap-2">
+            {steps.map((s, i) => (
+              <span key={s} className={cn("h-2 rounded-full transition-[width]", i === at ? "w-5 bg-accent" : "w-2 bg-line-strong")} />
+            ))}
+          </span>
+          <Button onClick={() => (at === steps.length - 1 ? leave() : go(at + 1))}>{at === steps.length - 1 ? "Finish" : "Next"}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A color well sends every shade you drag across: save the one you stop on. */
+const SETTLE_MS = 350;
+
+/**
+ * Saves each pick as it's made, and only what changed. `flush` saves at once what's still waiting
+ * (moving to another step, or leaving). A pick that didn't save stays waiting, and goes along with
+ * the next one.
+ */
+function useSaveAsPicked(ready: { cards: boolean; back: boolean }, appWide: boolean) {
+  const waiting = useRef<Partial<Picks>>({});
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send() {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const picks = waiting.current;
+    if (Object.keys(picks).length === 0) return;
+    waiting.current = {};
+    const { theme, look, shelfLook } = picks;
+    const input: PicksInput = {
+      theme: theme && {
+        backdrop: theme.backdrop,
+        accent: theme.accent,
+        font: theme.font,
+        accentColor: theme.accentColor,
+        backdropColor: theme.backdropColor,
+        cards: ready.cards ? { style: theme.cards, color: theme.cardColor } : undefined,
+        appWide,
+      },
+      look,
+      shelfLook: shelfLook && { ...shelfLook, back: ready.back ? shelfLook.back : undefined },
+    };
+    const result = await savePicksAction(input).catch(() => ({ error: "Couldn't save that. Check your connection and pick it again." }));
+    // Anything picked meanwhile is newer than what failed.
+    if (result.error) waiting.current = { ...picks, ...waiting.current };
+    setError(result.error ?? null);
+  }
+
+  // Leaving by a link or the browser's own Back.
+  const latest = useRef(send);
+  useEffect(() => {
+    latest.current = send;
+  });
+  useEffect(() => () => void latest.current(), []);
+
+  return {
+    error,
+    flush: () => void send(),
+    save(picks: Partial<Picks>) {
+      waiting.current = { ...waiting.current, ...picks };
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => void send(), SETTLE_MS);
+    },
+  };
+}

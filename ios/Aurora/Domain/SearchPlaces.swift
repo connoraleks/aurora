@@ -4,9 +4,9 @@ import Foundation
 /// src/domain/search.ts has the shared ones, with the same titles and keywords).
 enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
     // Shared with the website.
-    case importBooks, settings, theme, discover, messages, notifications, whatsNew, startClub, stats, readingGoal, clubGoal
+    case importBooks, settings, theme, makeItYours, discover, messages, notifications, whatsNew, startClub, stats, readingGoal, clubGoal
     // Only on iPhone and iPad.
-    case importFile, folder, audible
+    case importFile, folder, audible, widgets
 
     var id: String { rawValue }
 
@@ -15,6 +15,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .importBooks: "Import from Goodreads and more"
         case .settings: "Settings"
         case .theme: "Theme and colors"
+        case .makeItYours: "Make it yours"
         case .discover: "Discover"
         case .messages: "Messages"
         case .notifications: "Notifications"
@@ -26,6 +27,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .importFile: "Import a book, comic or audiobook"
         case .folder: "Read from a folder"
         case .audible: "Log Audible from a screenshot"
+        case .widgets: "Widgets"
         }
     }
 
@@ -35,6 +37,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .importBooks: "import goodreads storygraph hardcover audible csv"
         case .settings: "account profile photo password"
         case .theme: "theme dark light mode night paper background backdrop glow accent color font"
+        case .makeItYours: "customize personalize walkthrough bookcase shelf"
         case .discover: "suggestions recommendations"
         case .messages: "chat message friend dm text inbox"
         case .notifications: "alerts"
@@ -46,6 +49,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .importFile: "file epub cbz cbr pdf audiobook m4b mp3"
         case .folder: "folder files icloud"
         case .audible: "audible audiobook screenshot"
+        case .widgets: "widget home screen lock screen"
         }
     }
 
@@ -54,6 +58,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .importBooks: "square.and.arrow.down"
         case .settings: "gearshape"
         case .theme: "paintpalette"
+        case .makeItYours: "wand.and.stars"
         case .discover: "sparkles"
         case .messages: "bubble.left.and.bubble.right"
         case .notifications: "bell"
@@ -65,6 +70,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .importFile: "doc.badge.plus"
         case .folder: "folder"
         case .audible: "headphones"
+        case .widgets: "square.grid.2x2"
         }
     }
 }
