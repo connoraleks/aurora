@@ -338,7 +338,7 @@ final class ReaderModel {
 
     /// Reads along from the top of the page on screen (for anyone who can't tap a line).
     func readAlongFromHere() {
-        guard let position = controller?.currentPosition else { return }
+        guard let position = controller?.pageStart else { return }
         _ = readAlong.tapped(line: position)
     }
 
@@ -372,7 +372,7 @@ final class ReaderModel {
 
     /// The screen stays on while the setting says so, or while reading along with an audiobook.
     private func keepAwakeIfNeeded() {
-        UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake || readAlong.isActive
+        UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake || readAlong.keepsScreenOn
     }
 
     /// Resumes keep-awake when the app comes back to the foreground.

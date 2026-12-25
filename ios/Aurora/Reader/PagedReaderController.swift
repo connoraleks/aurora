@@ -590,6 +590,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             && !textSelection.isActive && presentedViewController == nil
     }
 
+    var pageStart: Position? {
+        guard let page = visiblePages()?.first else { return nil }
+        return Position(index: page.ref.chapter, offset: page.layout.canonicalStart(ofPage: page.ref.page))
+    }
+
     /// Looks a few turns either way of what's showing for the page with a place on it.
     func narrationDistance(to position: Position) -> NarrationDistance {
         guard let shown = visiblePages() else { return .unknown }
