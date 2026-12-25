@@ -20,6 +20,7 @@ describe("usage stats", () => {
   it("names screens without ids, usernames or codes", () => {
     expect(screenName("/home")).toBe("Home");
     expect(screenName("/books/6f1c2a3e-1111-4a2b-9c3d-123456789abc")).toBe("Book");
+    expect(screenName("/books/6f1c2a3e-1111-4a2b-9c3d-123456789abc/give/priya")).toBe("Give a book");
     expect(screenName("/clubs/6f1c2a3e-1111-4a2b-9c3d-123456789abc/books/6f1c2a3e-2222-4a2b-9c3d-123456789abc")).toBe(
       "Club discussion",
     );

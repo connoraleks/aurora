@@ -314,6 +314,16 @@ export function appleBooksIdFrom(json: unknown, book: { title: string; authors: 
   return null;
 }
 
+/** Each store's search for a book, given its title and author already encoded (`storeQuery`). */
+export const storeSearch = {
+  bookshop: (q: string) => `https://bookshop.org/search?keywords=${q}`,
+  kobo: (q: string) => `https://www.kobo.com/search?query=${q}`,
+  ebooks_com: (q: string) => `https://www.ebooks.com/en-us/searchapp/searchresults.net?term=${q}`,
+  libro_fm: (q: string) => `https://libro.fm/search?q=${q}`,
+  kindle: (q: string) => `https://www.amazon.com/s?k=${q}&i=digital-text`,
+  audible: (q: string) => `https://www.audible.com/search?keywords=${q}`,
+} as const;
+
 /** The only places the iPhone app will download a free ebook from. */
 export const FREE_EBOOK_HOSTS = ["standardebooks.org", "www.gutenberg.org"] as const;
 
@@ -376,9 +386,9 @@ export function getACopy(
     purchase: true,
     note: publisher || freeEbook ? null : UNSURE_NOTE,
     links: [
-      link("bookshop", "Bookshop.org", "B", "Supports local bookshops", `https://bookshop.org/search?keywords=${q}`, ebookTag),
-      link("kobo", "Kobo", "K", publisher ? "Download the EPUB after buying" : "Biggest catalog", `https://www.kobo.com/search?query=${q}`, ebookTag),
-      link("ebooks_com", "eBooks.com", "e", `Labels ${DRM_FREE} clearly`, `https://www.ebooks.com/en-us/searchapp/searchresults.net?term=${q}`, ebookTag),
+      link("bookshop", "Bookshop.org", "B", "Supports local bookshops", storeSearch.bookshop(q), ebookTag),
+      link("kobo", "Kobo", "K", publisher ? "Download the EPUB after buying" : "Biggest catalog", storeSearch.kobo(q), ebookTag),
+      link("ebooks_com", "eBooks.com", "e", `Labels ${DRM_FREE} clearly`, storeSearch.ebooks_com(q), ebookTag),
     ],
   };
   const audiobooks: CopyGroup = {
@@ -386,7 +396,7 @@ export function getACopy(
     title: "Audiobook",
     purchase: true,
     note: null,
-    links: [link("libro_fm", "Libro.fm", "L", `Every audiobook is ${DRM_FREE}`, `https://libro.fm/search?q=${q}`, "drm_free")],
+    links: [link("libro_fm", "Libro.fm", "L", `Every audiobook is ${DRM_FREE}`, storeSearch.libro_fm(q), "drm_free")],
   };
   // Where most people already buy. Their books only open in their own apps, and say so.
   const apps: CopyGroup = {
@@ -395,8 +405,8 @@ export function getACopy(
     purchase: true,
     note: LOCKED_NOTE,
     links: [
-      link("kindle", "Kindle", "Ki", "Read in the Kindle app", `https://www.amazon.com/s?k=${q}&i=digital-text`, "locked"),
-      link("audible", "Audible", "Au", "Listen in the Audible app", `https://www.audible.com/search?keywords=${q}`, "locked"),
+      link("kindle", "Kindle", "Ki", "Read in the Kindle app", storeSearch.kindle(q), "locked"),
+      link("audible", "Audible", "Au", "Listen in the Audible app", storeSearch.audible(q), "locked"),
       ...(appleBooks ? [link("apple_books", "Apple Books", "AB", "Read in Apple Books", appleBooksPage(appleBooks), "locked", true)] : []),
     ],
   };

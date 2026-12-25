@@ -21,6 +21,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     /// can be dragged and swiped. Every book has the long-press menu either way: the full one
     /// when it's in the reader's library, the short one (add, recommend, share) when it isn't.
     var ownEntry: (Item) -> ShelfEntry? = { _ in nil }
+    /// A friend's bookcase: the books they want to read can be given to them, from the book menu.
+    var giveTo: GiftFriend?
     /// A book dropped on another (your Library): on the middle of the cover it stacks with it
     /// (where stacking applies); near an edge it goes before or after it (My order). From
     /// another section it moves to that section.
@@ -262,7 +264,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 .zoomsFromCover(of: item.bookcaseBookId)
                 .bookSwipeActions(ifOwn: swipe)
                 .bookMenu(bookId: item.bookcaseBookId, title: item.bookcaseTitle, author: item.bookcaseAuthors.first,
-                          coverURL: item.bookcaseCoverURL, image: localCover(item), known: ownEntry(item))
+                          coverURL: item.bookcaseCoverURL, image: localCover(item), known: ownEntry(item),
+                          giveTo: GiftFriend.canGive(status: item.status, isComic: item.bookcaseIsComic) ? giveTo : nil)
                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
                 .modifier(BookDropTarget(enabled: dropOnBook != nil && takesBookDrops(section), canStack: canStack(section),
                                          vertical: layout == .list, tile: Self.tile(.book(item)), keepsakes: keepsakes) { urls, intent in
