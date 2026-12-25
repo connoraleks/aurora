@@ -24,10 +24,13 @@ final class ClubMarkTests: XCTestCase {
     func testThePanelFloatsUnderTheWordsThenOverThemThenAtTheFoot() {
         let page = CGRect(x: 0, y: 0, width: 466, height: 700), size = CGSize(width: 376, height: 110)
         let insets = UIEdgeInsets(top: 40, left: 0, bottom: 20, right: 0)
-        func frame(_ selection: CGRect) -> CGRect { SelectionPanelPlace.frame(size: size, selection: selection, in: page, insets: insets) }
-        XCTAssertEqual(frame(CGRect(x: 100, y: 200, width: 200, height: 40)), CGRect(x: 12, y: 256, width: 376, height: 110))
-        XCTAssertEqual(frame(CGRect(x: 300, y: 560, width: 150, height: 40)), CGRect(x: 80, y: 434, width: 376, height: 110))
+        func frame(_ selection: CGRect, isWord: Bool = false) -> CGRect { SelectionPanelPlace.frame(size: size, selection: selection, isWord: isWord, in: page, insets: insets) }
+        XCTAssertEqual(frame(CGRect(x: 100, y: 200, width: 200, height: 40)), CGRect(x: 12, y: 264, width: 376, height: 110))
+        XCTAssertEqual(frame(CGRect(x: 300, y: 560, width: 150, height: 40)), CGRect(x: 80, y: 426, width: 376, height: 110))
         XCTAssertEqual(frame(CGRect(x: 20, y: 60, width: 420, height: 600)), CGRect(x: 42, y: 570, width: 376, height: 110))
+        // One word: over it, so the lines after it are free to drag on to. Under it by the top.
+        XCTAssertEqual(frame(CGRect(x: 100, y: 200, width: 60, height: 20), isWord: true).minY, 66)
+        XCTAssertEqual(frame(CGRect(x: 100, y: 80, width: 60, height: 20), isWord: true).minY, 124)
         // Wider than what's left at the side: it stays on the page.
         XCTAssertEqual(frame(CGRect(x: 0, y: 200, width: 20, height: 20)).minX, 10)
     }

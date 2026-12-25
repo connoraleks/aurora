@@ -11,6 +11,8 @@ struct SelectionPanel: View {
         case quote, copy, lookUp, shareText, sharePicture
     }
 
+    /// One word: Look Up takes Quote's place in the row, and Quote goes under More.
+    let isWord: Bool
     let isDarkPage: Bool
     /// The picture is drawn by the website, so it's only offered when signed in.
     let canSharePicture: Bool
@@ -54,8 +56,12 @@ struct SelectionPanel: View {
                 Spacer(minLength: 0)
                 word("Highlight", .highlight(nil))
                 Spacer(minLength: 0)
-                word("Quote", .quote)
-                    .accessibilityHint("Saves the words to your quotes")
+                if isWord {
+                    word("Look Up", .lookUp)
+                } else {
+                    word("Quote", .quote)
+                        .accessibilityHint("Saves the words to your quotes")
+                }
                 Spacer(minLength: 0)
                 word("Copy", .copy)
                 Spacer(minLength: 0)
@@ -86,7 +92,11 @@ struct SelectionPanel: View {
 
     private var more: some View {
         Menu {
-            Button("Look Up", systemImage: "character.book.closed") { act(.lookUp) }
+            if isWord {
+                Button("Save Quote", systemImage: "quote.opening") { act(.quote) }
+            } else {
+                Button("Look Up", systemImage: "character.book.closed") { act(.lookUp) }
+            }
             Menu("Highlight color", systemImage: "paintpalette") {
                 ForEach(HighlightColour.allCases) { colour in
                     Button { act(.highlight(colour)) } label: {
@@ -110,27 +120,23 @@ struct SelectionPanel: View {
 }
 
 /// Where the panel floats: just under the words, over them where there's no room below, and at
-/// the foot of the page when they fill it.
+/// the foot of the page when they fill it. A single word is usually the start of a sentence, so
+/// there it's the other way around: over the word, clear of the lines to drag on to.
 enum SelectionPanelPlace {
     static let width: CGFloat = 376
     static let margin: CGFloat = 10
-    /// Clear of the handle at the selection's end.
-    static let gap: CGFloat = 16
+    /// Clear of the handles at the selection's ends, with the room a finger needs to take hold.
+    static let gap: CGFloat = 24
 
-    static func frame(size: CGSize, selection: CGRect, in bounds: CGRect, insets: UIEdgeInsets) -> CGRect {
+    static func frame(size: CGSize, selection: CGRect, isWord: Bool = false, in bounds: CGRect, insets: UIEdgeInsets) -> CGRect {
         let top = bounds.minY + max(margin, insets.top)
         let bottom = bounds.maxY - max(margin, insets.bottom)
         let left = bounds.minX + margin
         let right = max(left, bounds.maxX - margin - size.width)
         let x = min(max(selection.midX - size.width / 2, left), right)
-        let y: CGFloat
-        if selection.maxY + gap + size.height <= bottom {
-            y = selection.maxY + gap
-        } else if selection.minY - gap - size.height >= top {
-            y = selection.minY - gap - size.height
-        } else {
-            y = bottom - size.height
-        }
+        let under = selection.maxY + gap, over = selection.minY - gap - size.height
+        let fitsUnder = under + size.height <= bottom, fitsOver = over >= top
+        let y = fitsUnder && !(isWord && fitsOver) ? under : fitsOver ? over : bottom - size.height
         return CGRect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height)
     }
 }

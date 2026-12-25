@@ -705,7 +705,7 @@ extension ReaderContentsSheet {
             ContentUnavailableView(
                 "No saved words yet",
                 systemImage: "character.book.closed",
-                description: Text("Press and hold a word on the page to look it up and save it.")
+                description: Text("Press and hold a word on the page, then tap Look Up to save it.")
             )
             .themedInk()
         } else {

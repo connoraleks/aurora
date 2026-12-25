@@ -23,7 +23,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private(set) var allowsSpreads: Bool
     var onPositionChange: ((Position, PageInfo) -> Void)?
     var onTapCenter: (() -> Void)?
-    /// A long press on a word: Look Up and save it.
+    /// Look Up on one selected word: the word sheet, where it can be saved.
     var onPickWord: ((PickedWord) -> Void)?
     /// Called just before a jump, while the reader is still at the place they're leaving.
     var onWillJump: (() -> Void)?
@@ -91,7 +91,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     private var pager: UIPageViewController?
     private var mode: Mode?
-    /// Press and hold: a word for the word sheet, or the start of a text selection.
+    /// Press and hold: selects a word, the start of a text selection.
     private let press = UILongPressGestureRecognizer()
     /// Text selection: the overlay, the handles and the menu (see `TextSelectionController`).
     private(set) lazy var textSelection = TextSelectionController(host: self)
@@ -1695,8 +1695,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         }
     }
 
-    /// Press and hold a word: lifting opens the word sheet (`onPickWord`); dragging first
-    /// selects a passage from it.
+    /// Press and hold a word to select it; dragging on selects a passage from it.
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
         textSelection.longPress(gesture)
     }

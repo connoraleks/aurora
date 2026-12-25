@@ -760,7 +760,7 @@ final class SpreadViewController: UIViewController {
     }
 }
 
-/// A word the reader long-pressed: what it says, the sentence around it, and where it is.
+/// A word on the page: what it says, the sentence around it, and where it is.
 struct PickedWord: Equatable {
     var word: String
     var sentence: String

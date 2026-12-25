@@ -130,6 +130,40 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("reader-club-marks")
     }
 
+    /// Holding one word selects it, and its end can be dragged on to take in a sentence. Look Up
+    /// on one word still opens the word sheet, where it can be saved.
+    func testDragOneWordOutToASentence() {
+        open("reader")
+        XCTAssertTrue(app.buttons["Comment to your club"].firstMatch.waitForExistence(timeout: 40))
+        let page = app.windows.firstMatch
+        let word = page.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4))
+        let lookUp = app.buttons["Look Up"].firstMatch, saveWord = app.buttons["Save word"].firstMatch
+        word.press(forDuration: 0.8)
+        XCTAssertTrue(lookUp.waitForExistence(timeout: 10), "holding a word doesn't select it")
+        XCTAssertFalse(saveWord.exists, "holding a word opens the word sheet over the page")
+        keepPicture("reader-one-word")
+
+        lookUp.tap()
+        XCTAssertTrue(saveWord.waitForExistence(timeout: 20), "Look Up on a word doesn't open the word sheet")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(saveWord.waitForNonExistence(timeout: 20))
+
+        word.press(forDuration: 0.8)
+        XCTAssertTrue(lookUp.waitForExistence(timeout: 10))
+        let end = app.descendants(matching: .any)["End of selection"].firstMatch
+        XCTAssertTrue(end.waitForExistence(timeout: 10))
+        end.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.2, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)))
+        // More than a word: Quote is where Look Up was.
+        XCTAssertTrue(app.buttons["Quote"].firstMatch.waitForExistence(timeout: 10), "the word didn't grow into a sentence")
+        XCTAssertFalse(lookUp.exists)
+        keepPicture("reader-sentence")
+        app.buttons["Comment"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Post"].firstMatch.waitForExistence(timeout: 20))
+        let quote = text("“").label
+        XCTAssertGreaterThan(quote.split(separator: " ").count, 4, "only “\(quote)” was selected")
+    }
+
     /// Make it yours: a drawing tapped on the picture step opens the picture sheet on it.
     func testPickAPictureInMakeItYours() {
         open("home", ["-showcaseSheet", "makeityours", "-makeItYoursStep", "picture"])

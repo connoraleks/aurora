@@ -683,7 +683,7 @@ final class ReaderModel {
 
     // MARK: - Saved words
 
-    /// The word the reader long-pressed, for the word sheet.
+    /// The word being looked up, for the word sheet.
     var pickedWord: PickedWord? {
         didSet {
             // "Select text" on the word sheet: once the sheet is closing, the word is
