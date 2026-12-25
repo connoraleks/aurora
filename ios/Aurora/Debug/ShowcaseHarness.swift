@@ -268,13 +268,14 @@ struct ShowcaseRoot: View {
                 case .added(let book), .alreadyInLibrary(let book):
                     let percent = AudiobookHarness.argument("-audioClub").flatMap(Double.init)
                     if let percent {
+                        let seconds = library.book(id: book.id)?.audio?.totalSeconds ?? 0
                         library.update(book.id) {
                             $0.auroraBookId = ShowcaseFixtures.lantern
                             $0.shelfEntryId = ShowcaseFixtures.eLantern
                             $0.percent = percent
                             $0.lastSyncedPercent = percent
                             $0.lastNotedShelfPercent = percent
-                            $0.audio?.position = ($0.audio?.totalSeconds ?? 0) * percent / 100
+                            $0.audio?.position = seconds * percent / 100
                         }
                     }
                     player.open(library.book(id: book.id) ?? book, play: false)
