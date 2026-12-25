@@ -212,7 +212,7 @@ enum ShowcaseFixtures {
             var row = person(p.0)
             row["bio"] = p.0 == me ? "Mysteries on the train, fantasy before bed." : NSNull()
             row["favorite_genres"] = ["Fantasy", "Mystery"]
-            // Sam's bookplate: the bookworm on a forest seal, by the name in the profile header.
+            // Sam's bookplate: the bookworm on a forest seal, in the picture's place in the profile header.
             if p.0 == me { row["bookplate"] = ["frame": "seal", "ink": "forest", "motif": "worm", "initials": "SL"] }
             row["filter_profanity"] = false
             row["onboarded_at"] = ago(minutes: 60 * 24 * 200)
@@ -598,6 +598,15 @@ enum ShowcaseFixtures {
             }
             return ["top_books": [salt, lantern, pines, orchard].map(book), "reading": [reading], "finished": finished, "dates_hidden": false] as [String: Any]
         case "profile_space":
+            let owner = (params["p_user"] as? String)?.lowercased()
+            if Showcase.themeBook, owner == s(me).lowercased() || owner == s(leo).lowercased() {
+                return [
+                    "shows_books": true,
+                    "theme": ["backdrop": Showcase.appTheme?.backdrop.rawValue ?? "glow", "accent": "cream", "font": "serif"],
+                    "theme_book": book(rivers).merging(["note": "I reread it every winter."]) { $1 },
+                    "top_books": [rivers, tide].map(book),
+                ] as [String: Any]
+            }
             // Sam's own page, arranged for the App Store shot: a full Top 8, the reader portrait
             // right under it, then the bookcase; panels with nothing to show are hidden.
             if sociable, (params["p_user"] as? String)?.lowercased() == s(leo).lowercased() {

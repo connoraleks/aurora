@@ -69,6 +69,9 @@ enum Showcase {
     /// `-showcaseCovers`: every book has made-up cover art (ShowcaseFixtures.coverArt), so the
     /// backdrop has covers to glow with ("Full" vs "Calm" in Customize your page > Theme > Cover glow).
     static let covers = ProcessInfo.processInfo.arguments.contains("-showcaseCovers")
+    /// `-showcaseThemeBook`: Sam and Leo have a theme book (Rivers' blue cover, not the book Sam is
+    /// reading) and the theme in `-showcaseAppTheme`, to see which cover a "Book cover" page shows.
+    static let themeBook = ProcessInfo.processInfo.arguments.contains("-showcaseThemeBook")
     /// `-showcaseSpines`: well-known books with real covers and their spine colors (spineSample in ShowcaseFixtures).
     static let spines = ProcessInfo.processInfo.arguments.contains("-showcaseSpines")
 
