@@ -530,10 +530,12 @@ enum ShowcaseFixtures {
                     "my_amount": NSNull(), "completed_at": NSNull(), "can_edit": clubAdmin, "leaders": [Any](),
                 ] as [String: Any]]
             }
+            // `-showcaseHome sociable,goalreached`: this year's goal, reached.
+            let mine = Showcase.homeState.contains("goalreached") ? 33 : 27
             return [[
-                "year": year, "kind": "books", "target": 100, "progress": 94, "members": 4,
-                "contributors": 4, "my_amount": 27, "completed_at": NSNull(), "can_edit": clubAdmin,
-                "leaders": [(priya, 31), (me, 27), (ana, 22), (leo, 14)].map { ["user_id": s($0.0), "amount": $0.1] as [String: Any] },
+                "year": year, "kind": "books", "target": 100, "progress": 67 + mine, "members": 4,
+                "contributors": 4, "my_amount": mine, "completed_at": NSNull(), "can_edit": clubAdmin,
+                "leaders": [(priya, 31), (me, mine), (ana, 22), (leo, 14)].sorted { $0.1 > $1.1 }.map { ["user_id": s($0.0), "amount": $0.1] as [String: Any] },
             ] as [String: Any]]
         case "club_wishlist_overlap":
             guard sociable else { return [Any]() }
