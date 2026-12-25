@@ -34,7 +34,7 @@ The tracking plan, with the seven questions the stats answer, is `.telemetry/tra
 | Signal | Details (all from fixed lists) | Counts |
 | --- | --- | --- |
 | `Screen.viewed` | `Screen.name` | Each screen once per person per day on iPhone, once per visit on the website |
-| `Onboarding.finished` | | "Make it yours" done |
+| `Onboarding.finished` | | "Set up your profile" done (sign-up) |
 | `Book.added` | `Book.status`, `Book.via`, `Book.kind` | A book new to the list (not moves, not imports) |
 | `Progress.logged` | `Progress.format`, `.mode`, `.via`, `.finished` | Progress logged by hand (not the reader saving its place) |
 | `Reader.opened` | `Reader.kind` | A book or comic opened in the iPhone reader |

@@ -1,0 +1,36 @@
+import { closeWalkthrough, expect, test } from "./readers";
+
+test("an account that hasn't had Make it yours gets it once, and closing it is enough", async ({ reader }) => {
+  const { page } = await reader("Robin Tester", { walked: false });
+  await closeWalkthrough(page);
+  const greeting = page.getByRole("heading", { level: 1, name: /Robin/ });
+  await expect(greeting).toBeVisible();
+
+  // Not by the tabs, not by the browser's Back, not on a new visit, not once this browser has forgotten.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Library", exact: true }).click();
+  await page.waitForURL("**/shelf");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home", exact: true }).click();
+  await expect(greeting).toBeVisible();
+  await page.reload();
+  await expect(greeting).toBeVisible();
+  await page.context().clearCookies({ name: "make_it_yours_seen" });
+  await page.goto("/home");
+  await expect(greeting).toBeVisible();
+  await expect(page).toHaveURL(/\/home$/);
+});
+
+test("Make it yours doesn't cover a link, and closes even when the account can't be told", async ({ reader }) => {
+  const { page } = await reader("Robin Tester", {
+    walked: false,
+    // Nothing the walkthrough saves gets through, as if the connection had dropped.
+    before: (p) => p.route("**/make-it-yours**", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback())),
+  });
+  // A browser that knows nothing of it, going straight somewhere else.
+  await page.context().clearCookies({ name: "make_it_yours_seen" });
+  await page.goto("/clubs/new");
+  await expect(page.getByLabel("Club name")).toBeVisible();
+  await expect(page).toHaveURL(/\/clubs\/new$/);
+  await page.goto("/home");
+  await closeWalkthrough(page);
+  await expect(page.getByRole("heading", { level: 1, name: /Robin/ })).toBeVisible();
+});

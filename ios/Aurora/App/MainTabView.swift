@@ -22,7 +22,7 @@ struct MainTabView: View {
     @State private var windowSize = CGSize.zero
     @State private var reselect = TabReselect()
     @State private var showsSettings = false
-    @State private var showsMakeItYours = false
+    @State private var makeItYours: MakeItYoursOpening?
     /// Where each tab's toolbar buttons end in the Duo's side column, so the rail keeps clear.
     @State private var columnToolbar = ColumnToolbarMetrics()
     /// What the front camera takes of the side column's foot (see CameraFoot).
@@ -106,8 +106,8 @@ struct MainTabView: View {
         }
         // Settings from a "What's new" button, over the tab you're on.
         .settingsSheet(isPresented: $showsSettings, api: api)
-        // The walkthrough of the ways to customize the app, from What's new, Search or Getting started.
-        .sheet(isPresented: $showsMakeItYours) { MakeItYoursView(api: api) }
+        // The walkthrough of the ways to customize the app, from What's new or Search, or by itself once.
+        .sheet(item: $makeItYours) { MakeItYoursView(api: api, byItself: $0 == .byItself) }
         .environment(shelf)
         .environment(notifications)
         // Stop on the reading timer (bar or Lock Screen): the book's log form with the time read.
@@ -159,8 +159,8 @@ struct MainTabView: View {
         .environment(\.auroraAPI, api)
         // New achievements are stamped on screen moments after what earned them (AchievementCenter).
         .achievementUnlocks(api: api, trigger: shelf.version, unread: notifications.badges.unread)
-        // Once after an update with new features (the list comes from the website).
-        .whatsNewOnUpdate(api: api)
+        // Make it yours once, or What's new after an update (its list comes from the website).
+        .opensAtStart(api: api) { makeItYours = .byItself }
         // "A newer version is out" on Home and in Settings (checked again when the app comes back).
         .task { await AppUpdateCheck.shared.refresh() }
         // Pick up settings changed on the website (theme, background, usage-stats switch).
@@ -231,7 +231,7 @@ struct MainTabView: View {
                 showsSettings = true
             case .makeItYours:
                 links.pending = nil
-                showsMakeItYours = true
+                makeItYours = .asked
             case .search, .findBook, .author:
                 // SearchView puts the words in its box, gets ready to find a book or opens the
                 // author, and clears the link.

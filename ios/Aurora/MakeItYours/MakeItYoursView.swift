@@ -4,6 +4,8 @@ import SwiftUI
 /// step, and Settings, under Appearance, opens it again. See MakeItYoursStep.
 struct MakeItYoursView: View {
     let api: AuroraAPI
+    /// Nobody asked for it: the first step says why it's here.
+    let byItself: Bool
     /// Gets what was saved, for a screen behind that keeps its own copy (Settings).
     var onSaved: (MyPageSettings) -> Void = { _ in }
     /// Gets a new picture's address once it's saved.
@@ -20,7 +22,6 @@ struct MakeItYoursView: View {
     /// Library's Covers or Spines, on this device. The same key ShelfView keeps.
     @AppStorage("shelf.layout") private var layout: BookcaseLayout = .covers
     @AppStorage(HomeArrangement.storageKey) private var arrangementCache = ""
-    @AppStorage(MakeItYours.openedKey) private var wasOpened = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -43,10 +44,11 @@ struct MakeItYoursView: View {
     private struct FinishMomentRoute: Hashable {}
 
     /// `model` and `step` are for the layout harness and tests.
-    init(api: AuroraAPI, model: MakeItYoursModel? = nil, step: MakeItYoursStep = .theme,
+    init(api: AuroraAPI, byItself: Bool = false, model: MakeItYoursModel? = nil, step: MakeItYoursStep = .theme,
          onPicture: @escaping (String?) -> Void = { _ in SettingsView.announceChange() },
          onSaved: @escaping (MyPageSettings) -> Void = { _ in }) {
         self.api = api
+        self.byItself = byItself
         self.onSaved = onSaved
         self.onPicture = onPicture
         _model = State(initialValue: model ?? MakeItYoursModel(api: api))
@@ -76,11 +78,12 @@ struct MakeItYoursView: View {
             }
         }
         .task {
-            wasOpened = true
             await model.start()
             rememberCustomColors()
         }
         .task { me = try? await api.myProfile() }
+        // Not tied to the sheet, which may close before the account has heard.
+        .onAppear { Task { await MakeItYoursOnce(api: api)?.opened() } }
         // Leaving the app: don't wait out the pause.
         .onChange(of: scenePhase) { _, phase in if phase == .background { Task { await model.save() } } }
         .sheet(item: $opened) { place in
@@ -152,6 +155,11 @@ struct MakeItYoursView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if byItself, at == 0 {
+                Text(MakeItYours.intro).font(.body).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 14)
+            }
             Text("Step \(at + 1) of \(steps.count)").font(.footnote).foregroundStyle(Theme.inkMuted)
             Text(step.title).font(Theme.display(30)).foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)

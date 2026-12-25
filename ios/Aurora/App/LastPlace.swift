@@ -88,6 +88,9 @@ enum LastPlace {
     }
 
     func wins(on tab: MainTabView.Tab) -> Bool { startedByLink || led.contains(tab) }
+
+    /// A link has led somewhere, or is about to.
+    var hasLed: Bool { startedByLink || !led.isEmpty }
 }
 
 extension EnvironmentValues {

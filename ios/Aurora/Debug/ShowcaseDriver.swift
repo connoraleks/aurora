@@ -123,7 +123,7 @@ enum ShowcaseDriver {
         // Home's invite card (`-showcaseHome invite,noclubs`), scrolled into view.
         case "home-invite":
             return [.wait(1.5), .scroll(300, 0.5)]
-        // Make it yours (`-layoutHarness welcome`) with "A friend" picked.
+        // Set up your profile (`-layoutHarness welcome`) with "A friend" picked.
         case "welcome-friend":
             return [.wait(0.8), .tap("A friend")]
         case "club-more":

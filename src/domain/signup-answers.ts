@@ -1,5 +1,5 @@
 /**
- * "How did you hear about Book Worms?" on Make it yours (web /welcome, iPhone WelcomeView).
+ * "How did you hear about Book Worms?" on Set up your profile (web /welcome, iPhone WelcomeView).
  * One tap, skippable, fixed choices only. The keys match the check constraint on
  * public.signup_answers.heard_from, and ios/Aurora/Auth/HeardFrom.swift lists the same keys
  * and labels in the same order (src/domain/signup-answers.test.ts compares them).

@@ -54,8 +54,11 @@ function env(name: string): string {
 
 export type Reader = { page: Page; email: string; password: string; name: string };
 
-/** A new account that has finished signing up, signed in through the sign-in page. */
-async function makeReader(page: Page, name: string): Promise<Reader> {
+/** `walked: false`: hasn't had the Make it yours walkthrough, so it opens instead of Home. */
+type ReaderOptions = { walked?: boolean; /** Runs on their page before they sign in. */ before?: (page: Page) => Promise<unknown> };
+
+/** A new account that has finished signing up and had the walkthrough, signed in through the sign-in page. */
+async function makeReader(page: Page, name: string, { walked = true, before }: ReaderOptions = {}): Promise<Reader> {
   const username = `t_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
   const reader = { page, name, email: `${username}@example.com`, password: randomUUID() };
   const api = env("NEXT_PUBLIC_SUPABASE_URL");
@@ -73,7 +76,16 @@ async function makeReader(page: Page, name: string): Promise<Reader> {
     body: JSON.stringify({ username, display_name: name, onboarded_at: new Date().toISOString() }),
   });
   expect(named.status, await named.clone().text()).toBe(204);
+  if (walked) {
+    const saved = await fetch(`${api}/rest/v1/signup_answers`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ user_id: id, make_it_yours_seen_at: new Date().toISOString() }),
+    });
+    expect(saved.status, await saved.clone().text()).toBe(201);
+  }
 
+  await before?.(page);
   await signInWithPassword(reader);
   return reader;
 }
@@ -85,6 +97,14 @@ export async function signInWithPassword({ page, email, password }: Pick<Reader,
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL(/\/(home|make-it-yours)\b/);
+}
+
+/** Make it yours opened by itself, for someone who hasn't had it: closes it. */
+export async function closeWalkthrough(page: Page) {
+  await expect(page).toHaveURL(/\/make-it-yours/);
+  await expect(page.getByText("A few quick ways to make Book Worms yours.")).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.waitForURL("**/home");
 }
 
@@ -161,7 +181,7 @@ export async function joinByLink(owner: Page, club: string, member: Page) {
   await member.waitForURL(`**${club}`);
 }
 
-export const test = base.extend<{ problems: string[]; visitor: Page; reader: (name: string) => Promise<Reader> }>({
+export const test = base.extend<{ problems: string[]; visitor: Page; reader: (name: string, options?: ReaderOptions) => Promise<Reader> }>({
   // Every test ends by checking that no page threw, flickered or got a server error.
   problems: async ({}, provide) => {
     const problems: string[] = [];
@@ -177,10 +197,10 @@ export const test = base.extend<{ problems: string[]; visitor: Page; reader: (na
   /** A signed-in reader in a browser of their own; ask for as many as the test has people. */
   reader: async ({ browser, problems }, provide) => {
     const pages: Page[] = [];
-    await provide(async (name) => {
+    await provide(async (name, options) => {
       const page = await openBrowser(browser, problems);
       pages.push(page);
-      return makeReader(page, name);
+      return makeReader(page, name, options);
     });
     for (const page of pages) await page.context().close();
   },

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Make it yours": the first screen after signing up, like the website's Welcome page.
+/// "Set up your profile": the first screen after signing up, like the website's Welcome page.
 /// New accounts start with a name and username taken from the email address; this asks for
 /// real ones and marks setup done, which also lets friends find you in Find people.
 struct WelcomeView: View {
@@ -36,7 +36,7 @@ struct WelcomeView: View {
                 .foregroundStyle(Theme.ink)
                 .padding(.bottom, 12)
 
-                Text("Make it yours").font(Theme.display(34)).foregroundStyle(Theme.ink)
+                Text("Set up your profile").font(Theme.display(34)).foregroundStyle(Theme.ink)
                 Text("This is how your friends and clubs will see you, and how they find you.")
                     .foregroundStyle(Theme.inkMuted)
                 // Came from an invite link: the club's join screen opens right after this.

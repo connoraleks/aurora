@@ -1,8 +1,8 @@
 import Observation
 import SwiftUI
 
-/// "Make it yours", the walkthrough of the ways to customize Book Worms: Getting started, What's
-/// new and Settings open it. The website has the same steps in the same order at /make-it-yours
+/// "Make it yours", the walkthrough of the ways to customize Book Worms. It opens by itself once
+/// (MakeItYoursOnce), and from Settings, Search and What's new. The website has the same steps in the same order at /make-it-yours
 /// (src/domain/make-it-yours.ts), without the app icon and widgets, which a website doesn't have.
 enum MakeItYoursStep: String, CaseIterable, Identifiable {
     case theme, picture, bookcase, icon, widgets, more
@@ -44,8 +44,8 @@ enum MakeItYoursStep: String, CaseIterable, Identifiable {
 }
 
 enum MakeItYours {
-    /// Set once you've opened it on this device, so Getting started ticks it off.
-    static let openedKey = "makeItYours.opened"
+    /// Above the first step when it opened by itself (MAKE_IT_YOURS_INTRO on the website).
+    static let intro = "A few quick ways to make Book Worms yours. Close this any time. It stays in Settings, under Appearance."
 }
 
 /// Your picks: shown at once across the app, and saved a moment later, one save at a time.

@@ -4,6 +4,7 @@ import { Wordmark } from "@/components/brand";
 import { BackTrail } from "@/components/back-trail";
 import { AchievementUnlocks } from "@/components/achievement-unlocks";
 import { AccountThemeSync } from "@/components/theme-toggle";
+import { MakeItYoursSeen } from "@/components/make-it-yours-seen";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { WhatsNewPopup } from "@/components/whats-new";
 import { releasesFor } from "@/domain/whats-new";
@@ -19,6 +20,7 @@ import { UpdateReady } from "@/components/update-ready";
 import { InstallAppHint } from "@/components/install-app";
 import { ThemeWash, themeClasses, themeStyle } from "@/components/profile-space";
 import { washStops } from "@/domain/app-theme";
+import { getMakeItYoursState } from "@/lib/make-it-yours";
 import { getMyAppTheme } from "@/lib/profile-space";
 import { cn } from "@/lib/cn";
 import { ReadingTimerBar } from "@/components/reading-timer-bar";
@@ -28,7 +30,7 @@ import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // In parallel: these were two back-to-back trips to the database on every page.
-  const [profile, settings, badges, notify, appTheme, timer] = await Promise.all([
+  const [profile, settings, badges, notify, appTheme, timer, makeItYours] = await Promise.all([
     getMyProfile(),
     getMySettings(),
     getNotificationBadges(),
@@ -36,6 +38,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     getMyAppTheme(),
     // The reading timer's bar, on every page while one runs (one small row, read in parallel).
     getMyReadingTimer(),
+    getMakeItYoursState(),
   ]);
   if (!profile) redirect("/sign-in");
   if (!profile.onboarded_at) redirect("/welcome");
@@ -68,7 +71,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <UsageStatsMount />
       <UnsavedTextGuard />
       <AchievementUnlocks drawnAt={drawnAt} />
-      <WhatsNewPopup releases={releasesFor("web")} joinedAt={profile.onboarded_at} />
+      {makeItYours === "seen" && <MakeItYoursSeen me={profile.id} />}
+      {/* One thing at a time: Make it yours opens first, and What's new waits for a later visit. */}
+      {makeItYours !== "due" && <WhatsNewPopup releases={releasesFor("web")} joinedAt={profile.onboarded_at} />}
       <UpdateReady />
       <AccountThemeSync theme={settings.saved ? settings.theme : null} />
       {/* Before <main>, so it covers the app's plain glow but a page's own cover glow paints over
