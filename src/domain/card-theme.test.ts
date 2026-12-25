@@ -9,13 +9,17 @@ const PAPER_CARDS: Record<Mode, string> = { night: "#efe0bd", paper: "#fdf6e6" }
 const COLORS = ["#005871", "#c1fffe", "#f2c6d0", "#808080", "#ffe600", "#1b1f8a", "#000000", "#ffffff", "#d9645a", "#6f9a5e"];
 const mine = parseTheme({ backdrop: "custom", backdrop_color: "#005871", accent: "custom", accent_color: "#c1fffe" });
 
-const themes = [
-  ...PRESETS.map((p) => parseTheme(p.theme)),
-  ...COLORS.flatMap((accent_color) => [
-    parseTheme({ accent: "custom", accent_color }),
-    parseTheme({ accent: "custom", accent_color, card_style: "accent" }),
-    parseTheme({ backdrop: "sunset", accent: "custom", accent_color, card_style: "custom", card_color: "#6b4a7a" }),
-    ...COLORS.flatMap((backdrop_color) => ["match", "plain", "accent", "custom"].map((card_style) => parseTheme({ backdrop: "custom", backdrop_color, accent: "custom", accent_color, card_style, card_color: "#7a2e52" }))),
+/** The themes to read the card in, by accent, so no one test has to go through them all. */
+const themes: [string, ReturnType<typeof parseTheme>[]][] = [
+  ["a ready-made theme", PRESETS.map((p) => parseTheme(p.theme))],
+  ...COLORS.map((accent_color): [string, ReturnType<typeof parseTheme>[]] => [
+    `the accent ${accent_color}`,
+    [
+      parseTheme({ accent: "custom", accent_color }),
+      parseTheme({ accent: "custom", accent_color, card_style: "accent" }),
+      parseTheme({ backdrop: "sunset", accent: "custom", accent_color, card_style: "custom", card_color: "#6b4a7a" }),
+      ...COLORS.flatMap((backdrop_color) => ["match", "plain", "accent", "custom"].map((card_style) => parseTheme({ backdrop: "custom", backdrop_color, accent: "custom", accent_color, card_style, card_color: "#7a2e52" }))),
+    ],
   ]),
 ];
 
@@ -44,12 +48,12 @@ describe("the library card in its owner's theme", () => {
     }
   });
 
-  it("can be read in any color, on the front, the back and in Wallet", () => {
+  it.each(themes)("can be read in %s, on the front, the back and in Wallet", (_, group) => {
     const hard: string[] = [];
     const check = (what: string, theme: unknown, text: string, on: string) => {
       if (contrast(text, on) < 4.5) hard.push(`${what} ${text} on ${on}: ${contrast(text, on).toFixed(2)} ${JSON.stringify(theme)}`);
     };
-    for (const theme of themes) {
+    for (const theme of group) {
       for (const mode of MODES) {
         const front = cardTheme(theme, mode);
         const back = checkoutTheme(theme, mode, PAPER_CARDS[mode]);
