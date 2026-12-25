@@ -2,7 +2,7 @@ import Foundation
 
 /// Passages: a spot in a club's book that members commented on or reacted to, from this reader,
 /// the audiobook player or the discussion page. The database keeps the spoiler rule
-/// (20270325000500_passages.sql); this words and arranges what it returns. Mirrors
+/// (20270325000600_passages.sql); this words and arranges what it returns. Mirrors
 /// src/domain/passages.ts.
 struct Passage: Decodable, Identifiable, Hashable {
     let id: UUID

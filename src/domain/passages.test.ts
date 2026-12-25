@@ -123,7 +123,7 @@ it("offers the same reactions, in the same order, on the iPhone and in the datab
   const swift = readFileSync("ios/Aurora/Domain/Passages.swift", "utf8");
   const onIPhone = [...swift.matchAll(/PassageReaction\(kind: "(\w+)", emoji: "([^"]+)", label: "([^"]+)"\)/g)].map(([, kind, emoji, label]) => ({ kind, emoji, label }));
   expect(onIPhone).toEqual(PASSAGE_REACTIONS.map(({ kind, emoji, label }) => ({ kind, emoji, label })));
-  const sql = readFileSync("supabase/migrations/20270325000500_passages.sql", "utf8");
+  const sql = readFileSync("supabase/migrations/20270325000600_passages.sql", "utf8");
   const check = sql.match(/constraint passage_reactions_kind check \(kind in \(([^)]+)\)/)![1];
   expect([...check.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort()).toEqual(PASSAGE_REACTIONS.map((r) => r.kind).sort());
 });

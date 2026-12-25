@@ -1,7 +1,7 @@
 /**
  * Passages: a spot in a club's book that members commented on or reacted to, from the iPhone
  * reader, the audiobook player or the discussion page. The database keeps the spoiler rule
- * (20270325000500_passages.sql); this words and arranges what it returns. The iPhone app has the
+ * (20270325000600_passages.sql); this words and arranges what it returns. The iPhone app has the
  * same in ios/Aurora/Domain/Passages.swift.
  */
 

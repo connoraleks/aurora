@@ -2,7 +2,7 @@ import Foundation
 import Supabase
 
 /// Comments and reactions tied to a spot in a club's book. Who sees what is the database's call
-/// (20270325000500_passages.sql). `reached` is how far the page on screen goes, which it counts
+/// (20270325000600_passages.sql). `reached` is how far the page on screen goes, which it counts
 /// for a few points past the logged place; nil when the reader is only looking around.
 extension AuroraAPI {
     /// The clubs reading this book (or done with it), the ones on it now first.

@@ -2,7 +2,7 @@
 import Foundation
 
 /// What Sam's club said on the pages of The Lantern Keeper: the four functions of
-/// 20270325000500_passages.sql, answered from the showcase's own store, so a comment or an emoji
+/// 20270325000600_passages.sql, answered from the showcase's own store, so a comment or an emoji
 /// left in the reader is there in the discussion too.
 enum ShowcasePassages {
     typealias Store = [String: [[String: Any]]]

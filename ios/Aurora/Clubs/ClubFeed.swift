@@ -3,7 +3,7 @@ import Observation
 
 /// What the reader's clubs said about one book, kept up to date while they read or listen to it.
 /// The reader's pages (`ClubMarks`) and the audiobook player (`AudioClub`) both show from here.
-/// The database decides what may be seen (20270325000500_passages.sql); this never asks for more
+/// The database decides what may be seen (20270325000600_passages.sql); this never asks for more
 /// than the page or the audio has reached.
 @MainActor
 @Observable

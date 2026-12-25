@@ -28,7 +28,7 @@
 
 ### Task 1: database
 
-**Files:** create `supabase/migrations/20270325000500_passages.sql`, `supabase/tests/passages.test.ts`
+**Files:** create `supabase/migrations/20270325000600_passages.sql`, `supabase/tests/passages.test.ts`
 
 **Produces:**
 - `club_passages(p_club_book uuid, p_reached numeric default null) → json {passages: [Passage], next: number|null}`; `Passage = {id, kind, quote, label, from_percent, anchor_percent, created_at, comment_count, reactions: [{kind, count, mine}]}`
