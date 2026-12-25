@@ -24,7 +24,7 @@ final class ProgressSyncer {
         guard !inFlight else { return }
         guard policy.shouldSync(
             percent: book.percent,
-            lastSyncedPercent: book.lastSyncedPercent,
+            lastSyncedPercent: book.furthestKnownPercent,
             lastSyncedAt: book.lastSyncedAt,
             force: force
         ) else { return }

@@ -371,6 +371,7 @@ struct ReaderView: View {
         return VStack(alignment: .leading, spacing: 10) {
             readAlongPill(onShowControls: nil)
             placeNoticeView
+            placeUndoPill
             if model.jumpBack.title != nil { jumpBackPill }
             if sideBySide {
                 HStack(alignment: .center, spacing: 10) {
@@ -397,6 +398,7 @@ struct ReaderView: View {
         .padding(.bottom, 6)
         .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
         .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
+        .animation(.easeInOut(duration: 0.2), value: model.placeUndo)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
@@ -549,6 +551,14 @@ struct ReaderView: View {
         }
     }
 
+    /// "Undo, back to 14%", after Set My Place Here moved the place.
+    @ViewBuilder
+    private var placeUndoPill: some View {
+        if let undo = model.placeUndo.undoTitle {
+            ReaderJumpBackPill(title: undo, onBack: { model.undoSetPlace() }, onDismiss: { model.dismissPlaceUndo() })
+        }
+    }
+
     /// The slider over the whole book, or a plain bar until positions can be mapped.
     @ViewBuilder
     private var scrubber: some View {
@@ -689,6 +699,7 @@ struct ReaderView: View {
                     Spacer(minLength: 0)
                     readAlongPill(onShowControls: nil)
                     placeNoticeView
+                    placeUndoPill
                     if model.jumpBack.title != nil { jumpBackPill }
                     sideRailProgress
                         .frame(maxWidth: 280)
@@ -699,6 +710,7 @@ struct ReaderView: View {
                 .padding(.bottom, max(insets.bottom, 14) + 2)
                 .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
                 .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
+                .animation(.easeInOut(duration: 0.2), value: model.placeUndo)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
