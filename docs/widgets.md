@@ -8,7 +8,8 @@ Aurora ships these widgets in the `AuroraWidgets` extension (`ios/AuroraWidgets`
 | Book and stats | Small, Medium, Large, Lock Screen inline + rectangular | Cover, title and % next to the streak, this week's pages or listening time, and the yearly goal as a count (a percent when the goal is in pages or hours); Large adds a bar for each of the last seven days. For looking only: no buttons. Long-press → Edit Widget to pin one book. | The book; the stats open Stats on Medium and Large |
 | Bookshelf | Medium, Large | This year's finished books as spines drawn by the same rules as the Library's Spines view (its cover's colors, its genre's lettering, as thick as it is long), the current book leaning at the end and outlines for the rest of the goal. Long-press → Edit Widget for the settings below | Library |
 | Cover | Small, Medium, Large, and the tall size on an unfolded iPhone Duo | The book's art edge to edge, melting into a panel with where you are, Continue and +. Long-press → Edit Widget for the book, the + steps and Colors (your app theme, or the cover's own) | Continue opens the book; the rest opens Home |
-| Reading goal | Small, Lock Screen circular | Yearly goal ring + streak | Stats |
+| Today's rings | Small, Lock Screen circular + rectangular | Today, this week and streak rings. Long-press → Edit Widget for the background | Stats |
+| Reading goal | Small, Lock Screen circular | Yearly goal ring + streak. Long-press → Edit Widget for the background | Stats |
 | Reading streak | Lock Screen circular + inline | Streak days; "read today" when it's at risk | Stats |
 
 Book and stats (and the Bookshelf) at every size and state, drawn from the widget's own code by
@@ -25,6 +26,14 @@ A background that several widgets offer has the same name on each (Smoked glass,
 Your book's cover, muted, My app theme); `src/design/widget-names.test.ts` checks it. Side by side, drawn by the
 same script with the light iOS lays over them: [following your theme](widgets/themes-follow.jpg),
 [the shared backgrounds](widgets/themes-choices.jpg), [as first added](widgets/themes-defaults.jpg).
+
+My app theme is the app's own page on every widget (Connor, 2026-12-25). `WidgetThemeSync` works it out in the app:
+a color you picked is painted as `ShelfWall.painted` paints it, with light or dark words by the color alone, and a
+ready-made theme has the colors its page has on Night. Words read at 4.5:1 and bars, rings and symbols at 3:1 with
+iOS's light on (`WidgetThemeTests`). A widget takes its ink, tiles and accent from `widgetPalette`, set by
+`widgetColors`, which goes back to cream where iOS doesn't draw the background (StandBy, the Lock Screen).
+Never write `WidgetTheme.ink` in a widget that offers My app theme. Today's rings and Reading goal had no settings
+before; their default, Black, is how they always looked.
 
 ## The Bookshelf's settings
 
@@ -52,9 +61,8 @@ Previews: [settings](widgets/bookshelf-settings-large-phone.jpg), [shelves](widg
 - The theme's main color (a custom backdrop's color, or a preset's first) and accent reach the widget as
   picked in `WidgetAppTheme`, which the app rewrites when the theme changes. Match the shelf puts each on
   the other (and mustard and terracotta on cream). `ShelfWall.painted` picks dark or cream ink for any color.
-- The Cover widget's panel on My theme is the same main color, painted by the same `ShelfWall.painted`, so the
-  two match side by side ([previews](widgets/cover-my-theme.jpg)). Its words are always cream, so a light
-  main color is deepened there until they read, and only then do the two differ.
+- The Cover widget's panel on My theme is the app's page (`WidgetAppTheme.wall`), as on every other widget, with
+  cream or dark words by the color ([previews](widgets/cover-my-theme.jpg)).
 - iOS lays a soft light over a widget's background on the Home Screen and not over what's drawn in front of it
   (about 12% white at the top of the tile, 5% at the foot; measured on an iPhone Duo). So the Cover's wall is drawn in
   `CoverWidgetBackground`, not behind the words, and wall contrast is checked with that light on

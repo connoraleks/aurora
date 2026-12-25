@@ -99,14 +99,14 @@ private struct ShelfTile: View {
 private struct RingsTile: View {
     let entry: SnapshotEntry
     var body: some View {
-        Tile(size: ThemeSheets.small) { TodayRingsView(entry: entry) } back: { NightBackground() }
+        Tile(size: ThemeSheets.small) { TodayRingsView(entry: entry).environment(\.widgetPalette, entry.palette) } back: { StatsBackdropView(entry: entry) }
     }
 }
 
 private struct GoalTile: View {
     let entry: SnapshotEntry
     var body: some View {
-        Tile(size: ThemeSheets.small) { ReadingGoalView(entry: entry) } back: { NightBackground() }
+        Tile(size: ThemeSheets.small) { ReadingGoalView(entry: entry).environment(\.widgetPalette, entry.palette) } back: { StatsBackdropView(entry: entry) }
     }
 }
 
@@ -184,8 +184,8 @@ private struct FollowSheet: View {
 
 /// The backgrounds that share an idea, on each widget that offers one.
 private struct ChoicesSheet: View {
-    private let rows: [(name: String, backdrop: WidgetBackdrop, shelf: ShelfBackground, cover: Bool)] = [
-        ("Glass", .clear, .smoked, false), ("Night", .night, .night, false), ("Cover, muted", .softCover, .softCover, false), ("Cover", .cover, .cover, true),
+    private let rows: [(name: String, backdrop: WidgetBackdrop, shelf: ShelfBackground, cover: Bool, stats: Bool)] = [
+        ("Glass", .clear, .smoked, false, true), ("Night", .night, .night, false, true), ("Cover, muted", .softCover, .softCover, false, false), ("Cover", .cover, .cover, true, false),
     ]
 
     var body: some View {
@@ -197,8 +197,8 @@ private struct ChoicesSheet: View {
                     Titled(title: "Book and stats") { StatsTile(entry: entry) }
                     Titled(title: "Bookshelf") { ShelfTile(entry: entry, setup: ShelfSetup(style: .oak, background: row.shelf)) }
                     Titled(title: "Cover") { if row.cover { CoverMediumTile(entry: entry) } else { Missing(size: ThemeSheets.medium) } }
-                    Titled(title: "Today's rings") { if row.backdrop == .night { RingsTile(entry: entry) } else { Missing(size: ThemeSheets.small) } }
-                    Titled(title: "Reading goal") { if row.backdrop == .night { GoalTile(entry: entry) } else { Missing(size: ThemeSheets.small) } }
+                    Titled(title: "Today's rings") { if row.stats { RingsTile(entry: entry) } else { Missing(size: ThemeSheets.small) } }
+                    Titled(title: "Reading goal") { if row.stats { GoalTile(entry: entry) } else { Missing(size: ThemeSheets.small) } }
                 }
             }
         }

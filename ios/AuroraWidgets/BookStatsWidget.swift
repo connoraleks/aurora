@@ -9,7 +9,7 @@ struct BookStatsWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "BookStats", intent: ShowBookIntent.self, provider: BookStatsProvider()) { entry in
             BookStatsView(entry: entry)
-                .environment(\.widgetPalette, entry.palette)
+                .widgetColors(entry.palette)
                 .containerBackground(for: .widget) { BackdropView(backdrop: entry.backdrop, book: entry.book, theme: entry.theme) }
         }
         .configurationDisplayName("Book and stats")
@@ -79,14 +79,14 @@ extension SnapshotEntry {
     }
 
     /// Streak, this week, yearly goal: whichever of them the snapshot can show.
-    var stats: [WidgetStat] {
+    func stats(_ palette: WidgetPalette) -> [WidgetStat] {
         var stats: [WidgetStat] = []
         if let streak {
             let current = streak.current
             let lit = current > 0 && !streak.atRisk
             let days = current == 1 ? "day" : "days"
             stats.append(.init(
-                id: "streak", symbol: lit ? "flame.fill" : "flame", tint: lit ? palette.accent : WidgetTheme.inkMuted,
+                id: "streak", symbol: lit ? "flame.fill" : "flame", tint: lit ? palette.accent : palette.inkMuted,
                 value: "\(current)", caption: "day streak", compact: "\(current) \(days)", short: "\(current)", shortCaption: days,
                 spoken: streak.atRisk && current > 0 ? "\(current)-day streak, read today to keep it" : "\(current)-day streak"
             ))
@@ -95,7 +95,7 @@ extension SnapshotEntry {
             let headline = week.headline
             let symbol = headline.unit == "listened" ? "headphones" : headline.unit.hasPrefix("day") ? "calendar" : "book.pages"
             stats.append(.init(
-                id: "week", symbol: symbol, tint: RingColors.color("week"),
+                id: "week", symbol: symbol, tint: palette.week,
                 value: headline.value, caption: headline.unit == "listened" ? "listened this week" : "\(headline.unit) this week",
                 compact: headline.unit == "listened" ? headline.value : "\(headline.value) \(headline.unit)",
                 short: headline.value, shortCaption: "this week",
@@ -103,7 +103,7 @@ extension SnapshotEntry {
             ))
         } else if let ring = rings.first(where: { $0.key == "week" }) {
             let days = ring.value == 1 ? "day" : "days"
-            stats.append(.init(id: "week", symbol: "calendar", tint: RingColors.color("week"), value: "\(ring.value)",
+            stats.append(.init(id: "week", symbol: "calendar", tint: palette.week, value: "\(ring.value)",
                                caption: "\(days) this week", compact: "\(ring.value) \(days)", short: "\(ring.value)", shortCaption: "this week", spoken: "\(ring.value) \(days) read this week"))
         }
         if let goal {
@@ -127,8 +127,10 @@ struct BookStatsView: View {
     /// Set to draw a size outside a widget (the preview renderer); nil follows the widget.
     var size: WidgetFamily?
     @Environment(\.widgetFamily) private var widgetFamily
+    @Environment(\.widgetPalette) private var palette
 
     private var family: WidgetFamily { size ?? widgetFamily }
+    private var stats: [WidgetStat] { entry.stats(palette) }
     private var bookLink: URL { entry.book.map { AuroraLink.book($0.bookId) } ?? AuroraLink.home }
 
     var body: some View {
@@ -141,7 +143,7 @@ struct BookStatsView: View {
             default: medium
             }
         }
-        .foregroundStyle(WidgetTheme.ink)
+        .foregroundStyle(palette.ink)
         .multilineTextAlignment(.leading)
         .widgetURL(bookLink)
     }
@@ -156,7 +158,7 @@ struct BookStatsView: View {
                 // The cover takes the height the title and bar leave, so the smallest phones keep
                 // room for the stats beside it.
                 let coverWidth = min(50, max(40, ((geo.size.height - 46) / 1.5).rounded(.down)))
-                let stats = entry.stats
+                let stats = self.stats
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top, spacing: 8) {
                         if let book = entry.book {
@@ -221,7 +223,7 @@ struct BookStatsView: View {
     private var nothingOnTheGo: some View {
         Text("Nothing on the go. Start a book in Book Worms.")
             .font(.caption)
-            .foregroundStyle(WidgetTheme.inkMuted)
+            .foregroundStyle(palette.inkMuted)
             .lineLimit(3)
             .minimumScaleFactor(0.85)
             .fixedSize(horizontal: false, vertical: true)
@@ -264,7 +266,7 @@ struct BookStatsView: View {
                 Text("READING NOW")
                     .font(WidgetTheme.overline)
                     .tracking(1.2)
-                    .foregroundStyle(WidgetTheme.inkMuted)
+                    .foregroundStyle(palette.inkMuted)
                     .padding(.bottom, 1)
             }
             Text(book.title)
@@ -274,7 +276,7 @@ struct BookStatsView: View {
             if !book.authorLine.isEmpty {
                 Text(book.authorLine)
                     .font(.caption)
-                    .foregroundStyle(WidgetTheme.inkMuted)
+                    .foregroundStyle(palette.inkMuted)
                     .lineLimit(1)
             }
             if overline { Spacer(minLength: 4) }
@@ -285,7 +287,7 @@ struct BookStatsView: View {
                 ViewThatFits(in: .horizontal) {
                     ForEach(progressNotes(book, estimate: overline), id: \.self) { Text($0) }
                 }
-                .foregroundStyle(WidgetTheme.inkMuted)
+                .foregroundStyle(palette.inkMuted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             }
@@ -315,7 +317,7 @@ struct BookStatsView: View {
     /// with short ones they share the row and shrink before they cut off.
     private func statColumns(short: Bool) -> some View {
         HStack(alignment: .top, spacing: short ? 8 : 16) {
-            ForEach(entry.stats) { stat in
+            ForEach(stats) { stat in
                 if short {
                     statColumn(stat, short: true).frame(maxWidth: .infinity, alignment: .leading)
                 } else {
@@ -341,7 +343,7 @@ struct BookStatsView: View {
             }
             Text(short ? stat.shortCaption : stat.caption)
                 .font(.system(size: 10))
-                .foregroundStyle(WidgetTheme.inkMuted)
+                .foregroundStyle(palette.inkMuted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
@@ -376,7 +378,7 @@ struct BookStatsView: View {
                                 weekCard(week)
                             }
                             HStack(spacing: 10) {
-                                ForEach(entry.stats.filter { $0.id != "week" || entry.week == nil }) { statTile($0) }
+                                ForEach(stats.filter { $0.id != "week" || entry.week == nil }) { statTile($0) }
                             }
                         }
                     }
@@ -393,7 +395,7 @@ struct BookStatsView: View {
                 Text("THIS WEEK")
                     .font(WidgetTheme.overline)
                     .tracking(1.2)
-                    .foregroundStyle(WidgetTheme.inkMuted)
+                    .foregroundStyle(palette.inkMuted)
                 Spacer(minLength: 6)
                 Text(week.summary)
                     .font(.system(size: 12, weight: .semibold))
@@ -428,7 +430,7 @@ struct BookStatsView: View {
                 if let note = tileNote(stat) {
                     Text(note)
                         .font(.system(size: 10))
-                        .foregroundStyle(WidgetTheme.inkMuted)
+                        .foregroundStyle(palette.inkMuted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 }
@@ -445,7 +447,7 @@ struct BookStatsView: View {
 
     private func tileHeadline(_ value: String, _ caption: String) -> Text {
         Text(value).font(.system(size: 18, weight: .semibold)).monospacedDigit()
-            + Text(" " + caption).font(.system(size: 11)).foregroundStyle(WidgetTheme.inkMuted)
+            + Text(" " + caption).font(.system(size: 11)).foregroundStyle(palette.inkMuted)
     }
 
     /// The small line under a tile's number: a nudge for the streak, the pace for the goal.
@@ -465,7 +467,7 @@ struct BookStatsView: View {
     }
 
     private var tile: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.09))
+        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(palette.tile)
     }
 
     // MARK: Lock Screen
@@ -500,7 +502,7 @@ struct BookStatsView: View {
     /// "41%  (flame) 12  (pages) 84  (target) 18/24": one piece of text, so it shrinks together.
     private func lockLine(lead: String?) -> some View {
         var line = Text(lead ?? "").fontWeight(.semibold)
-        for (index, stat) in entry.stats.enumerated() {
+        for (index, stat) in stats.enumerated() {
             if index > 0 || lead != nil { line = line + Text("  ") }
             line = line + Text(Image(systemName: stat.symbol)).font(.system(size: 10, weight: .semibold)) + Text(" " + stat.short)
         }
@@ -509,7 +511,7 @@ struct BookStatsView: View {
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .accessibilityLabel(([lead.map { "\($0) read" }] + entry.stats.map(\.spoken)).compactMap { $0 }.joined(separator: ". "))
+            .accessibilityLabel(([lead.map { "\($0) read" }] + stats.map(\.spoken)).compactMap { $0 }.joined(separator: ". "))
     }
 }
 
@@ -550,11 +552,11 @@ struct WidgetWeekBars: View {
                             if day.effort > 0 {
                                 UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 2, bottomTrailingRadius: 2, topTrailingRadius: 5)
                                     .fill(isToday ? AnyShapeStyle(LinearGradient(colors: palette.auroraColors.reversed(), startPoint: .bottom, endPoint: .top))
-                                        : AnyShapeStyle(WidgetTheme.ink.opacity(0.42)))
+                                        : AnyShapeStyle(palette.ink.opacity(0.42)))
                                     .frame(height: max(5, geo.size.height * day.effort / top))
                                     .widgetAccentable(isToday)
                             } else {
-                                Capsule().fill(WidgetTheme.track).frame(height: 3)
+                                Capsule().fill(palette.track).frame(height: 3)
                             }
                         }
                         .frame(maxWidth: 24)
@@ -562,7 +564,7 @@ struct WidgetWeekBars: View {
                     }
                     Text(Self.letter(day.date))
                         .font(.system(size: 10, weight: isToday ? .bold : .regular))
-                        .foregroundStyle(isToday ? palette.accent : WidgetTheme.inkMuted)
+                        .foregroundStyle(isToday ? (palette.isThemed ? palette.ink : palette.accent) : palette.inkMuted)
                 }
                 .frame(maxWidth: .infinity)
             }

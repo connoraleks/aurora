@@ -58,7 +58,7 @@ enum WidgetTimes {
     }
 }
 
-/// For the goal and streak widgets, which have no settings.
+/// For the widgets with no settings.
 struct SnapshotProvider: TimelineProvider {
     func placeholder(in context: Context) -> SnapshotEntry {
         SnapshotEntry(date: Date(), snapshot: .sample)

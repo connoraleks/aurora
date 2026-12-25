@@ -224,7 +224,7 @@ struct YearShelfView: View {
             }
         }
         .foregroundStyle(ink)
-        .environment(\.widgetPalette, entry.palette)
+        .environment(\.widgetPalette, onLight ? entry.palette : entry.palette.onNight)
         // Your books live in Library, so the shelf opens it.
         .widgetURL(AuroraLink.library)
     }

@@ -4,9 +4,10 @@ import WidgetKit
 /// The yearly goal (books, pages or hours) as a ring, with the streak underneath.
 struct ReadingGoalWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "ReadingGoal", provider: SnapshotProvider()) { entry in
+        AppIntentConfiguration(kind: "ReadingGoal", intent: StatsBackgroundIntent.self, provider: StatsBackgroundProvider()) { entry in
             ReadingGoalView(entry: entry)
-                .containerBackground(for: .widget) { NightBackground() }
+                .widgetColors(entry.palette)
+                .containerBackground(for: .widget) { StatsBackdropView(entry: entry) }
         }
         .configurationDisplayName("Reading goal")
         .description("How far along this year's goal you are, plus your streak.")
@@ -17,6 +18,7 @@ struct ReadingGoalWidget: Widget {
 struct ReadingGoalView: View {
     let entry: SnapshotEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetPalette) private var palette
 
     var body: some View {
         Group {
@@ -51,18 +53,18 @@ struct ReadingGoalView: View {
         VStack(spacing: 8) {
             if let goal = entry.snapshot?.goal, goal.target > 0 {
                 ZStack {
-                    Circle().stroke(WidgetTheme.track, lineWidth: 9)
+                    Circle().stroke(palette.track, lineWidth: 9)
                     Circle()
                         .trim(from: 0, to: min(Double(goal.finished) / Double(goal.target), 1))
                         .stroke(
-                            AngularGradient(colors: WidgetTheme.auroraColors + [WidgetTheme.auroraColors[0]], center: .center),
+                            AngularGradient(colors: palette.auroraColors + [palette.auroraColors[0]], center: .center),
                             style: StrokeStyle(lineWidth: 9, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
                         .widgetAccentable()
                     VStack(spacing: 0) {
                         Text(goal.headline).font(WidgetTheme.display(goal.countsBooks ? 26 : 22))
-                        Text(goal.ofTarget).font(.system(size: 10)).foregroundStyle(WidgetTheme.inkMuted)
+                        Text(goal.ofTarget).font(.system(size: 10)).foregroundStyle(palette.inkMuted)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
@@ -78,23 +80,23 @@ struct ReadingGoalView: View {
                 SetupNote()
             }
         }
-        .foregroundStyle(WidgetTheme.ink)
+        .foregroundStyle(palette.ink)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder private func footer(_ goal: WidgetSnapshot.Goal) -> some View {
         if let streak = entry.streak, streak.current > 0 {
             HStack(spacing: 3) {
-                Image(systemName: "flame.fill").foregroundStyle(WidgetTheme.accent)
+                Image(systemName: "flame.fill").foregroundStyle(palette.accent)
                 Text("\(streak.current)-day").fontWeight(.semibold)
-                Text(streak.atRisk ? "· read today" : "streak").foregroundStyle(WidgetTheme.inkMuted)
+                Text(streak.atRisk ? "· read today" : "streak").foregroundStyle(palette.inkMuted)
             }
             .font(.system(size: 11))
             .lineLimit(1)
         } else {
             Text(goal.paceText)
                 .font(.system(size: 11))
-                .foregroundStyle(WidgetTheme.inkMuted)
+                .foregroundStyle(palette.inkMuted)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
         }

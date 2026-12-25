@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * The iPhone widgets offer the same backgrounds in three lists (Continue reading and Book and
- * stats, the Bookshelf, the Cover). iOS reads the names out of the source when it builds, so they
+ * The iPhone widgets offer the same backgrounds in four lists (Continue reading and Book and
+ * stats, the Bookshelf, the Cover, Today's rings and Reading goal). iOS reads the names out of the source when it builds, so they
  * can't come from one constant; this keeps the same background under the same name in Edit Widget.
  */
 const source = (name: string) => readFileSync(fileURLToPath(new URL(`../../ios/AuroraWidgets/${name}`, import.meta.url)), "utf8");
@@ -20,6 +20,7 @@ describe("widget backgrounds", () => {
   const backdrop = names("WidgetStyle.swift", "WidgetBackdrop");
   const shelf = names("ShelfWidgetSettings.swift", "ShelfBackground");
   const cover = names("Timeline.swift", "CoverColors");
+  const stats = names("TodayRingsWidget.swift", "StatsBackground");
 
   it("have the same names on Continue reading, Book and stats, and the Bookshelf", () => {
     expect(Object.keys(backdrop).sort()).toEqual(["clear", "cover", "night", "softCover", "theme"]);
@@ -28,5 +29,9 @@ describe("widget backgrounds", () => {
 
   it("have the same names on the Cover", () => {
     expect(cover).toEqual({ theme: backdrop.theme, cover: backdrop.cover });
+  });
+
+  it("have the same names on Today's rings and Reading goal", () => {
+    expect(stats).toEqual({ black: shelf.black, clear: backdrop.clear, night: backdrop.night, theme: backdrop.theme });
   });
 });
