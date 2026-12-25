@@ -8,7 +8,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { BookCover } from "@/components/ui/book-cover";
 import { Card } from "@/components/ui/card";
 import { SectionCard } from "@/components/ui/section-card";
-import { CoverBackdrop } from "@/components/cover-backdrop";
+import { YourBooksBackdrop } from "@/components/your-books-backdrop";
 import { distinctBooks, SocialHero } from "@/components/social-hero";
 import { formatMeetingTime } from "@/domain/meetings";
 import { PendingButton } from "@/components/ui/pending-button";
@@ -126,7 +126,7 @@ export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
 
   return (
     <>
-      {heroBooks[0] && <CoverBackdrop book={heroBooks[0]} shelf={heroBooks.slice(1)} />}
+      <YourBooksBackdrop books={heroBooks} />
       <SocialTabs active="clubs" />
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
         <div className="flex flex-col gap-4 lg:sticky lg:top-28 lg:w-[23.5rem] lg:shrink-0">

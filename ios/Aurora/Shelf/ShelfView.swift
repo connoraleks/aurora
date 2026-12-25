@@ -234,7 +234,7 @@ struct ShelfView: View {
                 }
             }
             .settles(on: selecting == nil)
-            .ambientBackground()
+            .currentReadsBackdrop()
             .navigationTitle(mode == .discover ? "Library" : selecting.map { $0.isEmpty ? "Select books" : "\($0.count) selected" } ?? "Library")
             .wideTitleInline()
             .floatingNavigationBar()

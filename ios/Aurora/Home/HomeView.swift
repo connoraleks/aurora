@@ -9,9 +9,6 @@ struct HomeView: View {
     @Environment(\.foldPosture) private var foldPosture
     /// The Duo's side column: the bell and gear go there, as on the other tabs.
     @Environment(\.usesSideColumn) private var usesSideColumn
-    @State private var backdrop: UIImage?
-    /// Your other books, glowing along the bottom in "Cover glow" (as on the website's Home).
-    @State private var shelfGlow: [UIImage] = []
     /// The height of the brand bar's title, centred in its 42pt row (the bell's tap target), so
     /// the right pane in book posture can start level with the title rather than the row's box.
     @State private var brandContentHeight: CGFloat = 42
@@ -75,7 +72,7 @@ struct HomeView: View {
             // page runs up under it so the brand row stays where it was.
             .ignoresSafeArea(.container, edges: usesSideColumn ? .top : [])
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
-            .ambientBackground(cover: backdrop, shelf: shelfGlow)
+            .currentReadsBackdrop()
             .scrollContentBackground(.hidden)
             // The brand row lives in the content, not the toolbar: on iOS 26 a custom view in a
             // toolbar item is clipped into a small glass circle, which showed only "B".
@@ -103,8 +100,6 @@ struct HomeView: View {
             }
             .task { await shelf.load() }
             .task { await loadSocial() }
-            .task(id: shelf.reading.first?.id) { await loadBackdrop() }
-            .task(id: shelfGlowIds) { await loadShelfGlow() }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { otherAudioPlaying = ListeningNudge.otherAudioPlaying }
             }
@@ -1004,45 +999,6 @@ struct HomeView: View {
 
     private func localBook(for entry: ShelfEntry) -> LocalBook? {
         library.lastUsed(for: entry.id)
-    }
-
-    /// The books after the one you're reading, as the website's Home passes them: the rest of
-    /// what you're reading, then up next.
-    private var shelfGlowEntries: [ShelfEntry] {
-        Array((Array(shelf.reading.dropFirst()) + shelf.upNext).prefix(6))
-    }
-
-    private var shelfGlowIds: [UUID] { shelfGlowEntries.map(\.id) }
-
-    private func coverArt(for entry: ShelfEntry) async -> UIImage? {
-        if let image = library.entryCover(for: entry) {
-            return image
-        }
-        guard let url = entry.coverUrl.flatMap(URL.init) else { return nil }
-        return await CoverLoader.image(for: url)
-    }
-
-    private func loadShelfGlow() async {
-        var loaded: [UIImage] = []
-        for entry in shelfGlowEntries {
-            if let art = await coverArt(for: entry) { loaded.append(art) }
-        }
-        withAnimation { shelfGlow = loaded }
-    }
-
-    private func loadBackdrop() async {
-        guard let current = shelf.reading.first else {
-            backdrop = nil
-            return
-        }
-        if let image = library.entryCover(for: current) {
-            withAnimation { backdrop = image }
-        } else if let url = current.coverUrl.flatMap(URL.init) {
-            let image = await CoverLoader.image(for: url)
-            withAnimation { backdrop = image }
-        } else {
-            backdrop = nil
-        }
     }
 }
 

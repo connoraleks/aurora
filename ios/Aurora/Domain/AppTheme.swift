@@ -56,7 +56,7 @@ enum AppTheme {
         .lilac: ("#b7a2e3", "#5c4791"),
     ]
 
-    /// The color stops of each washing backdrop (Aurora and Book cover keep the app's own glow).
+    /// The color stops of each washing backdrop (Aurora keeps the app's own glow; Book cover glows with your theme book).
     static let backdropStops: [PageBackdrop: [String]] = [
         .library: ["#7a4b26", "#3b2414", "#a0692f"],
         .rain: ["#5f7d95", "#2c3e50", "#8aa3b5"],
@@ -168,7 +168,7 @@ enum AppTheme {
         [mix(color, "#ffffff", 0.25), color, mix(color, "#000000", 0.35)]
     }
 
-    /// A theme's backdrop colors, or nil for Aurora and Book cover (the app's own glow).
+    /// A theme's backdrop colors, or nil for Aurora (the app's own glow) and Book cover (a book's).
     static func washStops(_ theme: PageTheme) -> [String]? {
         if theme.backdrop == .custom { return theme.backdropColor.map(customStops) }
         return backdropStops[theme.backdrop]

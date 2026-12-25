@@ -4,7 +4,7 @@ import { CheerButtons } from "@/components/cheer-buttons";
 import { CheerFeedRow } from "@/components/cheer-feed-row";
 import { CheerFocus } from "@/components/cheer-focus";
 import { PersonRow } from "@/components/person-row";
-import { CoverBackdrop } from "@/components/cover-backdrop";
+import { YourBooksBackdrop } from "@/components/your-books-backdrop";
 import { FriendsBar } from "@/components/friends-bar";
 import { distinctBooks } from "@/components/social-hero";
 import { ProgressBar } from "@/components/ui/progress";
@@ -176,7 +176,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
 
   return (
     <>
-      {heroBooks[0] && <CoverBackdrop book={heroBooks[0]} shelf={heroBooks.slice(1)} />}
+      <YourBooksBackdrop books={heroBooks} />
       <SocialTabs active="friends" />
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
         {/* Who you read with and what to answer. The full list, search and suggestions are one tap away (/friends/people). */}

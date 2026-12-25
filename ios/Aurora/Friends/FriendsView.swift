@@ -145,7 +145,7 @@ struct FriendsView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
-        .coverBackdrop(heroBooks.first?.coverURL, shelf: heroBooks.dropFirst().compactMap(\.coverURL))
+        .coverBackdrop(heroBooks.first?.coverURL, shelf: heroBooks.dropFirst().compactMap(\.coverURL), yours: true)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .floatingNavigationBar()

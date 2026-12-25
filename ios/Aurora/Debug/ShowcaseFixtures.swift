@@ -139,6 +139,12 @@ enum ShowcaseFixtures {
         return art
     }()
 
+    /// The same book as the app keeps a theme book or a Top 8 pick.
+    static func spaceBook(_ u: UUID) -> SpaceBook {
+        let b = book(u)
+        return SpaceBook(id: u, title: b["title"] as? String ?? "", authors: b["authors"] as? [String] ?? [], coverUrl: b["cover_url"] as? String)
+    }
+
     static func book(_ u: UUID) -> [String: Any] {
         let b = books.first { $0.0 == u }!
         return [

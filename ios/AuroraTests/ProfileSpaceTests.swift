@@ -63,6 +63,20 @@ final class ProfileSpaceTests: XCTestCase {
         XCTAssertTrue(ProfileSpaceRules.backdropBooks(rain).isEmpty)
         let hidden = try decode(#"{"theme":{"backdrop":"cover"},"top_books":[]}"#)
         XCTAssertTrue(ProfileSpaceRules.backdropBooks(hidden).isEmpty)
+        // The same from what's picked in the editor.
+        var settings = MyPageSettings()
+        settings.topBooks = plain.topBooks
+        XCTAssertTrue(ProfileSpaceRules.backdropBooks(settings).isEmpty)
+        settings.theme.backdrop = .cover
+        settings.themeBook = plain.topBooks.last
+        XCTAssertEqual(ProfileSpaceRules.backdropBooks(settings).map(\.title), ["Dune", "Piranesi"])
+    }
+
+    func testSaysWhoseCoverGlowsAndWhere() {
+        XCTAssertEqual(ProfileSpaceRules.coverGlowLine(title: "Dune", appWide: true), "Your page and app glow with the colors of Dune.")
+        XCTAssertEqual(ProfileSpaceRules.coverGlowLine(title: "Dune", appWide: false), "Your page glows with the colors of Dune.")
+        XCTAssertEqual(ProfileSpaceRules.coverGlowLine(title: nil, appWide: true), "Pick a theme book or a Top 8 book and your page and app glow with its cover.")
+        XCTAssertEqual(ProfileSpaceRules.coverGlowLine(title: nil, appWide: false), "Pick a theme book or a Top 8 book and your page glows with its cover.")
     }
 
     func testTidiesAStatusLine() {

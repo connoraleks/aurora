@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { isCustomized } from "@/domain/app-theme";
 import { parseBookplate, type Bookplate } from "@/domain/bookplate";
-import { DEFAULT_THEME, parseSpace, parseTheme, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
+import { DEFAULT_THEME, backdropBooks, parseSpace, parseTheme, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
 import { DEFAULT_SHELF_LOOK, earnedKeepsakes, parseShelfLook, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
 import { DEFAULT_PANELS, cleanNames, parsePrompts, resolvePanels, type PagePanels, type PromptAnswer } from "@/domain/profile-showcase";
 import { appLook, type AppLook } from "@/domain/settings";
@@ -117,6 +117,17 @@ export const getMyAppTheme = cache(async (): Promise<PageTheme | null> => {
   if (error || !data || (data as { app_wide?: boolean }).app_wide === false) return null;
   const theme = parseTheme(data);
   return isCustomized(theme) ? theme : null;
+});
+
+/**
+ * What your whole app glows with when your theme is "Book cover" and it reaches the app: your theme
+ * book first, then your Top 8, the same as on your page. Empty for any other theme (no extra read),
+ * or with no such book: each screen then glows with your own current books, as without a theme.
+ */
+export const getMyAppCovers = cache(async (): Promise<SpaceBook[]> => {
+  const [viewer, theme] = await Promise.all([getViewer(), getMyAppTheme()]);
+  if (!viewer || theme?.backdrop !== "cover") return [];
+  return backdropBooks(await getProfileSpace(viewer.id));
 });
 
 /** Your page's settings for the editor. */

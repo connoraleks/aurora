@@ -122,7 +122,14 @@ enum Showcase {
     /// `-showcaseColors f5e6c8,f7d9e3`). With
     /// `-showcaseCards <match|plain|accent|custom>`, its cards (custom = AppTheme.defaultCustomCard).
     static func applyAppTheme() {
-        if let appTheme { AppThemeStore.shared.update(theme: appTheme, appWide: true) }
+        guard let appTheme else { return }
+        var picks = MyPageSettings()
+        picks.theme = appTheme
+        if themeBook {
+            picks.themeBook = ShowcaseFixtures.spaceBook(ShowcaseFixtures.rivers)
+            picks.topBooks = [ShowcaseFixtures.rivers, ShowcaseFixtures.tide].map(ShowcaseFixtures.spaceBook)
+        }
+        AppThemeStore.shared.update(theme: appTheme, appWide: true, books: ProfileSpaceRules.backdropBooks(picks))
     }
 
     static var appTheme: PageTheme? {

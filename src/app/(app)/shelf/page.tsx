@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { Bookcase } from "@/components/bookcase";
 import { AddBookButton, LibraryTabs } from "@/components/library-tabs";
+import { CurrentReadsBackdrop } from "@/components/your-books-backdrop";
 import { Alert } from "@/components/ui/alert";
 import { AskFirstButton } from "@/components/ui/ask-first";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -85,6 +86,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
 
   return (
     <>
+      <CurrentReadsBackdrop />
       {/* The tab bar says Library and the shelf's name says which books, so the page's title is for screen readers. */}
       <h1 className="sr-only">Your books</h1>
       {!!toCheck && (

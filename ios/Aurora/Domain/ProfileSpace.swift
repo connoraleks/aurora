@@ -60,9 +60,28 @@ enum ProfileSpaceRules {
     /// book), then the rest of the Top 8. Empty for any other backdrop, or when the viewer
     /// can't see this reader's books, and the page falls back to the Aurora glow.
     static func backdropBooks(_ space: ProfileSpace) -> [SpaceBook] {
-        guard space.theme.backdrop == .cover, let lead = space.themeBook?.book ?? space.topBooks.first else { return [] }
-        return [lead] + space.topBooks.filter { $0.id != lead.id }
+        backdropBooks(space.theme, themeBook: space.themeBook?.book, topBooks: space.topBooks)
     }
+
+    /// The same, from what's picked in Customize your page and "Make it yours".
+    static func backdropBooks(_ settings: MyPageSettings) -> [SpaceBook] {
+        backdropBooks(settings.theme, themeBook: settings.themeBook, topBooks: settings.topBooks)
+    }
+
+    private static func backdropBooks(_ theme: PageTheme, themeBook: SpaceBook?, topBooks: [SpaceBook]) -> [SpaceBook] {
+        guard theme.backdrop == .cover, let lead = themeBook ?? topBooks.first else { return [] }
+        return [lead] + topBooks.filter { $0.id != lead.id }
+    }
+
+    /// Under the "Book cover" theme in the editor: whose cover glows, and where.
+    static func coverGlowLine(title: String?, appWide: Bool) -> String {
+        guard let title else {
+            return "Pick a theme book or a Top 8 book and your page \(appWide ? "and app glow" : "glows") with its cover."
+        }
+        return "Your page \(appWide ? "and app glow" : "glows") with the colors of \(title)."
+    }
+
+    static let themeBookHint = "One book that sums you up, shown big near the top of your page, with a line about it. With the Book cover theme, its cover glows behind your page and app."
 
     /// What the database's rate limit and policies mean, in words.
     static func guestbookError(_ message: String) -> String {
@@ -448,9 +467,9 @@ struct AppLook: Equatable {
 
     var glowDescription: String {
         switch backdropStyle {
-        case "calm": "Only the soft wash of your current book's cover at the top. Nothing along the bottom, nothing moving."
+        case "calm": "Only the soft wash of that cover at the top. Nothing along the bottom, nothing moving."
         case "plain": "No covers behind the page, only your backdrop."
-        default: "Your current book's cover glows behind the page, with your other books glowing along the bottom."
+        default: "A cover glows behind the page, with more books along the bottom: the book you're reading, or your theme book with the Book cover theme."
         }
     }
 

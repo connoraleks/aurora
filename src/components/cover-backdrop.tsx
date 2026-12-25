@@ -79,18 +79,21 @@ export function CoverBackdrop({
   shelf = [],
   className,
   appWash = true,
+  layer = "page",
 }: {
   book: BackdropBook;
   shelf?: BackdropBook[];
   className?: string;
   appWash?: boolean;
+  /** "app" behind every screen (your "Book cover" theme); a page's own backdrop covers it. */
+  layer?: "app" | "page";
 }) {
   // No other books: the cover glows along the bottom too, so "Cover glow" still differs from "Calm".
   // Over your color a cover lends its hue, not its brightness, so text reads on any cover.
   const mixBlendMode = (appWash ? "var(--cover-blend, normal)" : "normal") as CSSProperties["mixBlendMode"];
   const glow = (shelf.length > 0 ? shelf : [book]).slice(0, 6);
   return (
-    <div aria-hidden data-backdrop-layer="page" className={cn("pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
+    <div aria-hidden data-backdrop-layer={layer} className={cn("pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
       <div className="relative h-full">
         {appWash && <div className="bg-page-wash absolute inset-0" style={{ opacity: APP_WASH }} />}
         <div

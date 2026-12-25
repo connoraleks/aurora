@@ -98,7 +98,7 @@ struct PersonView: View {
 
     /// Your own page while your theme colors the whole app: the app already shows this page's
     /// backdrop and accent, so the page doesn't draw them again (website: people/[username]).
-    /// "Book cover" themes keep the app's own glow, so their page still draws its cover glow.
+    /// A "Book cover" page still draws its own glow, the same one as the app's.
     private var appShowsMyTheme: Bool {
         page?.isMe == true && preview == nil && AppThemeStore.shared.wash != nil
     }

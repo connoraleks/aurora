@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  THEME_BOOK_HINT,
   backdropBooks,
   cleanLine,
+  coverGlowLine,
   guestbookError,
   moveBook,
   noteTime,
@@ -56,6 +60,15 @@ describe("profile space", () => {
     expect(backdropBooks({ ...base, theme_book: { ...b, note: null } }).map((x) => x.id)).toEqual(["b", "a"]);
     expect(backdropBooks({ ...base, top_books: [] })).toEqual([]);
     expect(backdropBooks({ ...base, theme: { ...base.theme, backdrop: "rain" } })).toEqual([]);
+  });
+
+  it("says whose cover glows and where, in the iPhone's words (ProfileSpaceRules)", () => {
+    expect(coverGlowLine("Dune", true)).toBe("Your page and app glow with the colors of Dune.");
+    expect(coverGlowLine("Dune", false)).toBe("Your page glows with the colors of Dune.");
+    expect(coverGlowLine(null, true)).toBe("Pick a theme book or a Top 8 book and your page and app glow with its cover.");
+    expect(coverGlowLine(null, false)).toBe("Pick a theme book or a Top 8 book and your page glows with its cover.");
+    const swift = readFileSync(join(__dirname, "../../ios/Aurora/Domain/ProfileSpace.swift"), "utf8");
+    expect(swift).toContain(JSON.stringify(THEME_BOOK_HINT));
   });
 
   it("tidies a status line", () => {

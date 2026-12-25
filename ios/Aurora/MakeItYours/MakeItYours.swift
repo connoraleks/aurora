@@ -163,7 +163,7 @@ final class MakeItYoursModel {
 
     /// The whole app wears it right away.
     private func show() {
-        AppThemeStore.shared.update(theme: settings.theme, appWide: settings.appWide)
+        AppThemeStore.shared.update(theme: settings.theme, appWide: settings.appWide, books: ProfileSpaceRules.backdropBooks(settings))
         if let look = settings.look { AppearancePrefs.store(look) }
         if settings.shelfLookReady { UserDefaults.standard.set(settings.shelfLook.stored, forKey: ShelfLook.storageKey) }
     }
