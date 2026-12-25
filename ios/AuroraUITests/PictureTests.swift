@@ -78,7 +78,13 @@ final class PictureTests: XCTestCase {
 
     /// Has check.sh take the picture, because the test's own one of the unfolded Duo is black: it
     /// answers a file called "ask" with "look.png".
+    /// The simulator misses one now and then (about one in several hundred), so it asks again.
     private func look() -> Data? {
+        for _ in 0 ..< 3 { if let picture = lookOnce() { return picture } }
+        return nil
+    }
+
+    private func lookOnce() -> Data? {
         let ask = folder.appending(path: "camera/ask"), look = folder.appending(path: "camera/look.png")
         try? FileManager.default.removeItem(at: look)
         guard FileManager.default.createFile(atPath: ask.path, contents: nil) else { return nil }
