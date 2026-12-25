@@ -72,3 +72,24 @@ describe("Invite a friend or your club", () => {
     expect((await state(friend)).done).toBe(false);
   });
 });
+
+describe("Make it yours", () => {
+  it("remembers on the account that it was opened, privately, and keeps the other answers", async () => {
+    const seen = (userId: string) => db.as(userId, (q) => q<{ seen: boolean }>("select make_it_yours_seen_at is not null as seen from public.signup_answers"));
+    // Someone who answered nothing at sign-up has no row yet; neither counts as opened.
+    const older = await db.createUser("older@example.com");
+    expect(await seen(older)).toEqual([]);
+    expect(await seen(reader)).toEqual([{ seen: false }]);
+
+    for (const who of [older, reader]) {
+      await db.as(who, (q) =>
+        q("insert into public.signup_answers (make_it_yours_seen_at) values (now()) on conflict (user_id) do update set make_it_yours_seen_at = excluded.make_it_yours_seen_at"),
+      );
+      expect(await seen(who)).toEqual([{ seen: true }]);
+    }
+    expect(await db.as(reader, (q) => q("select heard_from, invite_prompt_done_at is not null as put_away from public.signup_answers"))).toEqual([
+      { heard_from: "club", put_away: true },
+    ]);
+    expect(await db.as(friend, (q) => q("select 1 from public.signup_answers where user_id = $1", [reader]))).toEqual([]);
+  });
+});

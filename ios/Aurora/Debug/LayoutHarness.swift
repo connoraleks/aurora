@@ -20,7 +20,7 @@ import SwiftUI
 ///   sheetclose: a long settings-like sheet with `sheetClose("Done")`, scrolled down after 2s,
 ///            to check where its ✕ sits (top of the side column on a folded Duo, top bar elsewhere);
 ///            tapping Done closes it. bookcover shows "CLOSE tapped" / "READ HERE tapped".
-///   welcome: "Make it yours" as a new account sees it, with the "How did you hear about
+///   welcome: "Set up your profile" as a new account sees it, with the "How did you hear about
 ///            Book Worms?" choices, keyboard put away (nothing is saved: the client points at
 ///            an .invalid host); add `-showcaseScript welcome-friend` to pick "A friend"
 ///   picture: "Profile picture" as someone with a ready-made picture and a bookplate sees it

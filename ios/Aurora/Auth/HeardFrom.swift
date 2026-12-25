@@ -1,6 +1,6 @@
 import Foundation
 
-/// "How did you hear about Book Worms?" on Make it yours: one tap, skippable, fixed choices.
+/// "How did you hear about Book Worms?" on Set up your profile: one tap, skippable, fixed choices.
 /// Same keys, labels and order as the website's HEARD_FROM (src/domain/signup-answers.ts);
 /// src/domain/signup-answers.test.ts compares the two, so keep one case per line.
 enum HeardFrom: String, CaseIterable, Identifiable {

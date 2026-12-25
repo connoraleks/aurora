@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// A club invite link opened the app before you were signed in (or you pasted one): the
-/// sign-in and "Make it yours" screens name the club, so a new person knows why they're there.
+/// sign-in and "Set up your profile" screens name the club, so a new person knows why they're there.
 /// The link waits in `DeepLinks.pending`; once the tabs appear, Clubs opens its join sheet.
 /// The screen loads the preview with `.pendingInvitePreview` and shows this only once it has one,
 /// so nothing takes up room (or stack spacing) before then.
