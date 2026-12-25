@@ -157,6 +157,7 @@ private struct FollowSheet: View {
     private let themes: [(name: String, page: [String], ink: String, accent: String, theme: WidgetAppTheme)] = [
         ("Teal you picked", ["#005871", "#005871"], "#f4efe4", "#c1fffe", .previewTeal),
         ("Cream you picked", ["#f5e6c8", "#f5e6c8"], "#211d18", "#853e1f", .previewCream),
+        ("Rainy window", ["#374550", "#25323f", "#3d454c"], "#f4efe4", "#afd0ec", .previewRain),
         ("Sunset", ["#573d24", "#6b342f", "#603554"], "#f4efe4", "#f4bdb7", .previewSunset),
         ("Night sky", ["#302f53", "#181a3a", "#0f1127", "#2f2653"], "#f4efe4", "#c0aee7", .previewNightSky),
     ]

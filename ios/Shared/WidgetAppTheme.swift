@@ -23,14 +23,14 @@ struct WidgetAppTheme: Codable, Equatable {
 
     var backdrop: Backdrop
     /// "#rrggbb": a color you picked, top to bottom (two), or a ready-made theme's page, corner to
-    /// corner (three or more). Empty unless `wash`.
+    /// corner (three or more). Widgets draw the first and the last (`wall`). Empty unless `wash`.
     var wash: [String]
     /// Your accent, fitted to read on the wash; nil keeps the app's own amber.
     var accent: String?
     /// A lighter tone of the accent, for the end of progress bars (the app's accent hover).
     var accentHover: String?
     /// Your backdrop's main color and your accent as picked, not toned for text: what the Bookshelf
-    /// widget paints its wall and its board with. Nil for the app's own (Book Worms and Book cover
+    /// widget paints its board with, and its wall in the accent. Nil for the app's own (Book Worms and Book cover
     /// have no main color), and in a file from an older build until the app next opens.
     var mainColor: String?
     var accentColor: String?
@@ -52,12 +52,17 @@ struct WidgetAppTheme: Codable, Equatable {
         var streak: String
     }
 
-    /// The page as a plain wall, top to bottom, as the Bookshelf and the Cover draw one.
+    /// The page as a plain wall, top to bottom. Every widget on My app theme draws this one, so they
+    /// match side by side (Connor, 2026-12-25).
     var wall: ShelfWall? {
         guard backdrop == .wash, let top = wash.first, let bottom = wash.last else { return nil }
         let ink = page?.ink ?? "#f4efe4"
         return ShelfWall(top: top, bottom: bottom, ink: ink, inkMuted: ink, isLight: page?.isLight ?? false)
     }
+
+    /// The Bookshelf's "My app theme's main color". A color you picked is the page already. A
+    /// ready-made theme's color is much paler as picked than on its page, so that's the page too.
+    var mainWall: ShelfWall? { wall ?? ShelfWall.painted(mainColor) }
 
     /// The app's own amber, for a theme (or no theme) that keeps it.
     static let amber = "#f0b768"
@@ -75,6 +80,9 @@ extension WidgetAppTheme {
                                        page: Page(ink: "#f4efe4", muted: 0.8, isLight: false, tile: "#000000", tileShare: 0.16, week: "#74bc88", streak: "#f39386"))
     static let previewMeadow = WidgetAppTheme(backdrop: .wash, wash: ["#37482e", "#2d4a34", "#484326"],
                                        accent: "#b1d4ba", accentHover: "#bfdcc6", mainColor: "#6f9a5e", accentColor: "#93c4a0",
+                                       page: Page(ink: "#f4efe4", muted: 0.82, isLight: false, tile: "#000000", tileShare: 0.16, week: "#74bc88", streak: "#f39386"))
+    static let previewRain = WidgetAppTheme(backdrop: .wash, wash: ["#374550", "#25323f", "#3d454c"],
+                                       accent: "#afd0ec", accentHover: "#bdd8ef", mainColor: "#5f7d95", accentColor: "#86b8e2",
                                        page: Page(ink: "#f4efe4", muted: 0.82, isLight: false, tile: "#000000", tileShare: 0.16, week: "#74bc88", streak: "#f39386"))
     /// Custom: the default custom backdrop (#2f6f73) and accent (#5b8def).
     static let previewCustom = WidgetAppTheme(backdrop: .wash, wash: ["#326568", "#245558"],
