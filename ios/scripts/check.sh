@@ -17,6 +17,8 @@
 #        plays that ShowcaseDriver script first, to open a sheet; "reader::-readerChrome 0" adds
 #        arguments for that picture alone),
 #      THEMES (night, paper, or an app theme such as rain; default night),
+#      FOLD (folded, unfolded, unfolded-tall for that turned upright; default folded. Unfolding
+#        presses a button in Device Hub, so it takes over the pointer: for GitHub's Macs),
 #      TEXT (normal, largest; default normal), PAGES (screenfuls down the page, default 1),
 #      OPTIONS (more ShowcaseHarness arguments, with spaces, such as "-showcaseCovers").
 set -euo pipefail
@@ -57,6 +59,38 @@ print(max(found)[1] if found else "")' "${DEVICE:-iPhone Duo}" "${OS:-latest}" >
   [ -s "$OUT/simulator" ] && xcrun simctl bootstatus "$(cat "$OUT/simulator")" -b >"$OUT/boot.log" 2>&1 || true
 }
 
+# Folds or unfolds the simulator. Device Hub can take minutes to open, so it presses until it worked:
+# unfolded, the outer screen (display 1) is black, which makes a tiny picture.
+pose() {
+  local size now
+  ready
+  open -a "$(xcode-select -p)/../Applications/DeviceHub.app"
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 20
+    swift scripts/fold-simulator.swift "$1"
+    sleep 5
+    xcrun simctl io "$(cat "$OUT/simulator")" screenshot --display=1 "$OUT/outer.png" >/dev/null 2>&1 || continue
+    size="$(stat -f %z "$OUT/outer.png")"
+    if [ "$size" -lt 100000 ]; then now=unfolded; else now=folded; fi
+    if [ "$now" = "$1" ]; then echo "The simulator is $1."; return 0; fi
+  done
+  echo "The simulator didn't get $1 (the outer screen's picture has ${size:-no} bytes)." >&2
+  screencapture -x "$OUT/pictures/device-hub.png" || true
+  return 1
+}
+
+# Turns the unfolded simulator upright.
+turn() {
+  for _ in 1 2 3; do
+    swift scripts/fold-simulator.swift turned
+    sleep 8
+    xcrun simctl io "$(cat "$OUT/simulator")" screenshot --display=3 "$OUT/inner.png" >/dev/null 2>&1 || continue
+    sips -g pixelWidth -g pixelHeight "$OUT/inner.png" | awk '/Width/ {w=$2} /Height/ {h=$2} END {exit !(h > w)}' && return 0
+  done
+  echo "The simulator didn't turn upright." >&2
+  return 1
+}
+
 # Runs a scheme's tests; the results go to <name>.xcresult and their totals to <name>.json.
 run() {
   local scheme="$1" name="$2" status=0; shift 2
@@ -67,6 +101,19 @@ run() {
   return $status
 }
 
+# Takes a picture of display $1 whenever PictureTests asks for one.
+camera() {
+  while sleep 0.2; do
+    [ -f "$OUT/camera/ask" ] || continue
+    xcrun simctl io "$(cat "$OUT/simulator")" screenshot --display="$1" "$OUT/camera/taking.png" >"$OUT/camera.log" 2>&1 &&
+      mv "$OUT/camera/taking.png" "$OUT/camera/look.png" || true
+    rm -f "$OUT/camera/ask"
+  done
+}
+
+# A test that hangs fails by itself after 15 minutes, and the next one starts.
+LIMIT=(-test-timeouts-enabled YES -default-test-execution-time-allowance 900)
+
 case "${1:-}" in
   build)
     quietly build app Aurora build-for-testing
@@ -76,10 +123,10 @@ case "${1:-}" in
     [ "$size" = "1032192" ] || { echo "The app was built with a stack of ${size:-?} bytes, not a phone's 1032192." >&2; exit 1; }
     echo "Built, with a phone's 1008 KB stack."
     ;;
-  test) shift; run Aurora Tests "$@" ;;
+  test) shift; run Aurora Tests "${LIMIT[@]}" "$@" ;;
   click)
     shift; status=0
-    run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "$@" || status=$?
+    run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "${LIMIT[@]}" "$@" || status=$?
     # How long each one took: this is the slowest part of the check.
     grep -oE "ClickThroughTests [a-zA-Z]+\]' (passed|failed) \([0-9.]+ seconds\)" "$OUT/Clicks.log" | sed "s/ClickThroughTests //; s/\]'//" || true
     grep "^Launched again for" "$OUT/Clicks.log" || true
@@ -89,21 +136,24 @@ case "${1:-}" in
     # xcodebuild hands a TEST_RUNNER_ setting to the tests without the prefix.
     export TEST_RUNNER_PICTURES_SCREENS="${SCREENS:-}" TEST_RUNNER_PICTURES_THEMES="${THEMES:-}" TEST_RUNNER_PICTURES_TEXT="${TEXT:-}"
     export TEST_RUNNER_PICTURES_PAGES="${PAGES:-}" TEST_RUNNER_PICTURES_OPTIONS="${OPTIONS:-}"
-    status=0
-    run AuroraUITests Pictures -only-testing:AuroraUITests/PictureTests || status=$?
-    rm -rf "$OUT/pictures" "$OUT/attachments"; mkdir "$OUT/pictures"
-    xcrun xcresulttool export attachments --path "$OUT/Pictures.xcresult" --output-path "$OUT/attachments" >/dev/null
-    python3 - "$OUT/attachments" "$OUT/pictures" <<'PY'
-import json, os, re, shutil, sys
-source, target = sys.argv[1:]
-for test in json.load(open(os.path.join(source, "manifest.json"))):
-    for item in test["attachments"]:
-        # "book-night-normal-1_0_<id>.png" is how Xcode writes the name the test gave it.
-        name = re.sub(r"_\d+_[0-9A-F-]{36}(?=\.)", "", item["suggestedHumanReadableName"])
-        if name.endswith(".png"):
-            shutil.copy(os.path.join(source, item["exportedFileName"]), os.path.join(target, name))
-            print(name)
-PY
+    export TEST_RUNNER_PICTURES_OUT="$OUT"
+    status=0 posed=folded # the simulator starts folded
+    rm -rf "$OUT/pictures" "$OUT/camera"; mkdir "$OUT/pictures" "$OUT/camera"
+    for fold in $(tr ',' ' ' <<<"${FOLD:-folded}"); do
+      if [ "${fold%-tall}" != "$posed" ]; then
+        pose "${fold%-tall}" || { status=1; continue; }
+        posed="${fold%-tall}"
+      fi
+      if [ "$fold" = unfolded-tall ]; then turn || status=1; fi
+      # The Duo's outer screen is display 1, the inner one 3. Only the one in use is lit.
+      if [ "$posed" = unfolded ]; then camera 3 & else camera 1 & fi
+      export TEST_RUNNER_PICTURES_FOLD="$fold"
+      run AuroraUITests "Pictures-$fold" -only-testing:AuroraUITests/PictureTests || status=$?
+      kill %% && wait %% 2>/dev/null || true
+      # Started again, it's folded and the right way up.
+      if [ "$fold" = unfolded-tall ]; then xcrun simctl shutdown "$(cat "$OUT/simulator")"; posed=folded; fi
+    done
+    ls "$OUT/pictures"
     exit $status
     ;;
   reader)

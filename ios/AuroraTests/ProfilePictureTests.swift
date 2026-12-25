@@ -78,6 +78,43 @@ final class ProfilePictureTests: XCTestCase {
         }
     }
 
+    @MainActor func testAnEmptyDrawingIsDrawnAgainAndNeverSaved() throws {
+        let black = plain(.black), picture = try XCTUnwrap(UIImage(data: XCTUnwrap(PictureFile.ready(ProfilePicture(drawing: .cat, tint: .ink))).data))
+        var draws = 0
+        // Empty once: the second one counts.
+        XCTAssertNotNil(PictureFile.drawing { draws += 1; return draws == 1 ? black : picture })
+        XCTAssertEqual(draws, 2)
+        // Fine at once: drawn once.
+        draws = 0
+        XCTAssertNotNil(PictureFile.drawing { draws += 1; return picture })
+        XCTAssertEqual(draws, 1)
+        // Empty, or no image at all, both times: nothing to save.
+        XCTAssertNil(PictureFile.drawing { black })
+        XCTAssertNil(PictureFile.drawing { nil })
+    }
+
+    @MainActor func testOnlyAnEmptyImageCountsAsEmpty() throws {
+        for color in [UIColor.black, .white, .clear, UIColor(hex: Bookplate.paperHex)] {
+            XCTAssertTrue(try XCTUnwrap(plain(color).cgImage).isOneColor, "\(color)")
+        }
+        // The faintest pairs of colors are among these.
+        for drawing in ProfilePicture.Drawing.allCases {
+            XCTAssertNotNil(PictureFile.ready(ProfilePicture(drawing: drawing, tint: .ink)), drawing.rawValue)
+        }
+        for tint in ProfilePicture.Tint.allCases {
+            XCTAssertNotNil(PictureFile.ready(ProfilePicture(drawing: .moon, tint: tint)), tint.rawValue)
+        }
+    }
+
+    private func plain(_ color: UIColor) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 512, height: 512), format: format).image { context in
+            color.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 512, height: 512))
+        }
+    }
+
     // MARK: Reading an image
 
     private func pixels(of image: CGImage) throws -> [UInt8] {

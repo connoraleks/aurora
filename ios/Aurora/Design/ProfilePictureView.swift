@@ -108,17 +108,46 @@ struct PictureFile {
 
     @MainActor private static func png(of view: some View) -> Data? {
         let side = CGFloat(ProfilePicture.fileSize)
-        let renderer = ImageRenderer(content: view.frame(width: side, height: side))
-        renderer.scale = 1
-        renderer.isOpaque = true
-        guard let drawn = renderer.uiImage else { return nil }
-        // Drawn again in plain 8-bit color: a wide-color PNG is several times the size.
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = true
-        format.preferredRange = .standard
-        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).pngData { _ in
-            drawn.draw(in: CGRect(x: 0, y: 0, width: side, height: side))
+        return drawing {
+            let renderer = ImageRenderer(content: view.frame(width: side, height: side))
+            renderer.scale = 1
+            renderer.isOpaque = true
+            guard let drawn = renderer.uiImage else { return nil }
+            // Drawn again in plain 8-bit color: a wide-color PNG is several times the size.
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = true
+            format.preferredRange = .standard
+            return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+                drawn.draw(in: CGRect(x: 0, y: 0, width: side, height: side))
+            }
+        }?.pngData()
+    }
+
+    /// iOS now and then hands back an empty (all black) image for a view that is fine, so a picture
+    /// about to be saved is looked at first and drawn once more. Nil when that comes out empty too.
+    @MainActor static func drawing(_ draw: () -> UIImage?) -> UIImage? {
+        for _ in 0 ..< 2 {
+            if let image = draw(), let pixels = image.cgImage, !pixels.isOneColor { return image }
         }
+        return nil
+    }
+}
+
+extension CGImage {
+    /// Nothing is drawn on it: the same color everywhere. Looks at a small copy.
+    var isOneColor: Bool {
+        let side = 32
+        var bytes = [UInt8](repeating: 0, count: side * side * 4)
+        let copied = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            context.interpolationQuality = .medium
+            context.draw(self, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard copied else { return false }
+        return bytes.indices.allSatisfy { abs(Int(bytes[$0]) - Int(bytes[$0 % 4])) <= 4 }
     }
 }
