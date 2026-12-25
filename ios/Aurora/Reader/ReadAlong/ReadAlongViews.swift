@@ -38,15 +38,30 @@ struct ReadAlongPill: View {
             case .starting:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Getting ready to listen…")
+                    Text(isPacing ? "Getting ready…" : "Getting ready to listen…")
                 }
                 .padding(.leading, 12)
-                iconButton("xmark", label: "Stop listening") { readAlong.stop() }
+                iconButton("xmark", label: isPacing ? "Stop" : "Stop listening") { readAlong.stop() }
             case .finding:
                 textButton(readAlong.hasHeardWords ? "Finding your place…" : "Play your audiobook", systemImage: "waveform", action: onOpen)
                     .accessibilityHint("Opens Read Along")
             case .running where readAlong.version == .listen:
                 iconButton("waveform", label: "Listening along", tint: Theme.accent, action: onOpen)
+            case .running where isPacing:
+                iconButton("pause.fill", label: "Pause") { readAlong.pause() }
+                if onShowControls == nil { slower }
+                pace
+                if onShowControls == nil { faster }
+            case .paused where readAlong.asksStillReading:
+                textButton("Still reading?", systemImage: "play.fill") { readAlong.resume() }
+                    .accessibilityHint("Carries on from here")
+                controlsButton
+            case .paused where isPacing:
+                iconButton("play.fill", label: "Carry on") { readAlong.resume() }
+                slower
+                pace
+                faster
+                controlsButton
             case .running:
                 iconButton("pause.fill", label: "Pause reading along") { readAlong.pause() }
                 controlsButton
@@ -57,6 +72,33 @@ struct ReadAlongPill: View {
                 stopped(reason)
             }
         }
+    }
+
+    private var isPacing: Bool { readAlong.version == .pace }
+
+    /// The speed. Over the bare page it brings up the controls, where it can be changed.
+    private var pace: some View {
+        Button(action: onShowControls ?? onOpen) {
+            Text("\(readAlong.wordsPerMinute) wpm")
+                .monospacedDigit()
+                .rollsNumber(readAlong.wordsPerMinute)
+                .fixedSize()
+                .padding(.trailing, onShowControls != nil && readAlong.phase == .running ? 14 : 0)
+                .frame(minWidth: 62, minHeight: Self.height)
+                .contentShape(Rectangle().inset(by: -4))
+        }
+        .accessibilityLabel("\(readAlong.wordsPerMinute) words a minute")
+        .accessibilityHint(onShowControls == nil ? "Opens Read Along" : "Shows reader controls")
+    }
+
+    private var slower: some View {
+        iconButton("minus", label: "Slower") { readAlong.choosePace(readAlong.wordsPerMinute - ReadingPacer.step) }
+            .disabled(readAlong.wordsPerMinute <= ReadingPacer.speeds.lowerBound)
+    }
+
+    private var faster: some View {
+        iconButton("plus", label: "Faster") { readAlong.choosePace(readAlong.wordsPerMinute + ReadingPacer.step) }
+            .disabled(readAlong.wordsPerMinute >= ReadingPacer.speeds.upperBound)
     }
 
     @ViewBuilder private var controlsButton: some View {
@@ -100,21 +142,24 @@ struct ReadAlongPill: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 14)
                 .padding(.vertical, 8)
-            Button { readAlong.followInstead() } label: {
-                Text("Follow along")
-                    .foregroundStyle(Theme.accent)
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: Self.height)
-                    .contentShape(Rectangle().inset(by: -4))
+            if !isPacing {
+                Button { readAlong.followInstead() } label: {
+                    Text("Follow along")
+                        .foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: Self.height)
+                        .contentShape(Rectangle().inset(by: -4))
+                }
+                .fixedSize()
+                .accessibilityHint("Carries on by the audiobook's times instead of listening")
             }
-            .fixedSize()
-            .accessibilityHint("Carries on by the audiobook's times instead of listening")
             iconButton("xmark", label: "Dismiss") { readAlong.stop() }
         }
     }
 }
 
-/// Reading along with an audiobook playing in another app: which way, how it works, and its settings.
+/// Reading along with an audiobook playing in another app, or at a set pace without one: which
+/// way, how it works, and its settings.
 struct ReadAlongSheet: View {
     let model: ReaderModel
     /// Reading along began: the reader clears the controls off the page.
@@ -125,22 +170,28 @@ struct ReadAlongSheet: View {
 
     private var readAlong: ReadAlong { model.readAlong }
     private var isListening: Bool { readAlong.version == .listen }
+    private var isPacing: Bool { readAlong.version == .pace }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    if readAlong.canListen {
-                        Picker("Version", selection: version) {
-                            ForEach(ReadAlong.Version.allCases) { Text($0.label).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
+                    Picker("Version", selection: version) {
+                        ForEach(readAlong.versions) { Text($0.label).tag($0) }
                     }
+                    .pickerStyle(.segmented)
                     ForEach(steps, id: \.text) { step in
                         Label(step.text, systemImage: step.systemImage)
                     }
+                    if isPacing {
+                        Stepper(value: wordsPerMinute, in: ReadingPacer.speeds, step: ReadingPacer.step) {
+                            LabeledContent("Words a minute") {
+                                Text("\(readAlong.wordsPerMinute)").monospacedDigit().foregroundStyle(Theme.quietInk)
+                            }
+                        }
+                    }
                     if readAlong.isActive {
-                        DestructiveButton("Stop reading along") {
+                        DestructiveButton(isPacing ? "Stop" : "Stop reading along") {
                             readAlong.stop()
                             dismiss()
                         }
@@ -149,7 +200,7 @@ struct ReadAlongSheet: View {
                             .fontWeight(.semibold)
                     }
                 } footer: {
-                    if isListening { Text(Self.listeningNote) }
+                    if isListening { Text(Self.listeningNote) } else if isPacing { Text(Self.paceNote) }
                 }
                 Section {
                     Toggle("Highlight the whole line", isOn: highlightsLine)
@@ -162,13 +213,16 @@ struct ReadAlongSheet: View {
                         }
                     }
                 } footer: {
-                    if !isListening {
+                    if isPacing {
+                        Text("With both off, only the mark beside the line moves.")
+                    } else if !isListening {
                         Text("The highlight goes by the audiobook's times here, so it can be a few words off. The mark beside the line is always there.")
                     } else if isHighlighting {
                         Text("If the highlight runs ahead of the narrator, make it later. If it lags, make it earlier.")
                     }
                 }
-                if !isListening {
+                if isPacing { trainingSection }
+                if readAlong.version == .follow {
                     Section {
                         Stepper(value: speed, in: NarrationClock.speeds, step: 0.05) {
                             LabeledContent("Audiobook speed") {
@@ -183,10 +237,12 @@ struct ReadAlongSheet: View {
                         if let note = timingNote { Text(note) }
                     }
                 }
-                Section {
-                    Text(Self.independence)
-                        .font(.footnote)
-                        .foregroundStyle(Theme.quietInk)
+                if !isPacing {
+                    Section {
+                        Text(Self.independence)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.quietInk)
+                    }
                 }
             }
             .themedForm()
@@ -204,6 +260,23 @@ struct ReadAlongSheet: View {
         .sheetClose("Done")
         // Half height hides the start button on the folded Duo and the smallest iPhones.
         .presentationDetents([.height(500), .large])
+    }
+
+    /// Practice at reading faster; the pacer itself doesn't need it.
+    private var trainingSection: some View {
+        Section {
+            Toggle("Speed up as I read", isOn: speedsUp)
+            if !readAlong.training.recent.isEmpty {
+                LabeledContent("Last times") {
+                    Text(readAlong.training.recent.map(String.init).joined(separator: ", "))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.quietInk)
+                }
+                .accessibilityHint("Words a minute, the latest last")
+            }
+        } footer: {
+            Text("Adds \(ReadingPacer.step) words a minute for every \(Int(SpeedTraining.interval / 60)) minutes you read. If you start losing the story, slow down.")
+        }
     }
 
     private func begin() {
@@ -230,6 +303,14 @@ struct ReadAlongSheet: View {
         readAlong.choose(.listen)
         dismiss()
         onStart()
+    }
+
+    private var wordsPerMinute: Binding<Int> {
+        Binding(get: { readAlong.wordsPerMinute }, set: { readAlong.choosePace($0) })
+    }
+
+    private var speedsUp: Binding<Bool> {
+        Binding(get: { readAlong.training.speedsUp }, set: { readAlong.setSpeedsUp($0) })
     }
 
     private var speed: Binding<Double> {
@@ -261,7 +342,13 @@ struct ReadAlongSheet: View {
     }
 
     private var steps: [Step] {
-        isListening
+        if isPacing {
+            return [
+                Step(systemImage: "text.line.first.and.arrowtriangle.forward", text: "Read with the highlight. The page turns with it."),
+                Step(systemImage: "hand.tap", text: "Tap a line to move the highlight there."),
+            ]
+        }
+        return isListening
             ? [
                 Step(systemImage: "rectangle.inset.filled.on.rectangle", text: "Share your whole screen when iOS asks. That's how the sound gets here."),
                 Step(systemImage: "headphones", text: "Play your audiobook in its own app, then come back to this page."),
@@ -273,6 +360,8 @@ struct ReadAlongSheet: View {
                 Step(systemImage: "arrow.triangle.2.circlepath", text: "If it drifts, tap the line you hear again."),
             ]
     }
+
+    static let paceNote = "Most adults read about 240 to 260 words a minute."
 
     static let independence = "Works with audiobook apps such as Audible. Book Worms isn't connected with or endorsed by Audible."
 
