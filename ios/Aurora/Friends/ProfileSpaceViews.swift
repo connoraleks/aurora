@@ -703,8 +703,7 @@ struct CustomizePageSheet: View {
                 pickBackdrop(.custom)
             }
             if settings.theme.backdrop == .cover {
-                Text(coverBook.map { "Your page glows with the colors of \($0.title)." }
-                     ?? "Pick a theme book or a Top 8 book and your page glows with its cover.")
+                Text(ProfileSpaceRules.coverGlowLine(title: coverBook?.title, appWide: settings.appWide))
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             if settings.cardsReady { cardsGrid }
@@ -865,7 +864,7 @@ struct CustomizePageSheet: View {
         } header: {
             Text("Theme book")
         } footer: {
-            Text("One book that sums you up, shown big near the top of your page, with a line about it.")
+            Text(ProfileSpaceRules.themeBookHint)
         }
     }
 
@@ -1053,7 +1052,7 @@ struct CustomizePageSheet: View {
             settings = fresh
             original = fresh
             rememberCustomColors()
-            AppThemeStore.shared.update(theme: fresh.theme, appWide: fresh.appWide)
+            AppThemeStore.shared.update(theme: fresh.theme, appWide: fresh.appWide, books: ProfileSpaceRules.backdropBooks(fresh))
             if let look = fresh.look { AppearancePrefs.store(look) }
         } catch {
             self.error = "Couldn't load your page. Try again."
@@ -1100,7 +1099,7 @@ struct CustomizePageSheet: View {
         Task {
             do {
                 try await api.saveMyPage(settings, look: settings.look == original.look ? nil : settings.look)
-                AppThemeStore.shared.update(theme: settings.theme, appWide: settings.appWide)
+                AppThemeStore.shared.update(theme: settings.theme, appWide: settings.appWide, books: ProfileSpaceRules.backdropBooks(settings))
                 if let look = settings.look { AppearancePrefs.store(look) }
                 // Your Library stands on the same boards: show them there right away.
                 if settings.shelfLookReady { UserDefaults.standard.set(settings.shelfLook.stored, forKey: ShelfLook.storageKey) }

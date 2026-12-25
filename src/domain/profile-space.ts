@@ -229,6 +229,17 @@ export function backdropBooks(space: ProfileSpace): SpaceBook[] {
   return [lead, ...space.top_books.filter((b) => b.id !== lead.id)];
 }
 
+/** Under the "Book cover" theme in the editor: whose cover glows, and where. */
+export function coverGlowLine(title: string | null | undefined, appWide: boolean): string {
+  const glows = appWide ? "and app glow" : "glows";
+  return title
+    ? `Your page ${glows} with the colors of ${title}.`
+    : `Pick a theme book or a Top 8 book and your page ${glows} with its cover.`;
+}
+
+export const THEME_BOOK_HINT =
+  "One book that sums you up, shown big near the top of your page, with a line about it. With the Book cover theme, its cover glows behind your page and app.";
+
 /** Spaces folded, trimmed, cut to the limit; empty means "no status". */
 export function cleanLine(text: string, max: number): string {
   return text.replace(/\s+/g, " ").trim().slice(0, max);

@@ -18,10 +18,11 @@ import { StickyHeader } from "@/components/sticky-header";
 import { UsageStatsMount } from "@/components/usage-stats-mount";
 import { UpdateReady } from "@/components/update-ready";
 import { InstallAppHint } from "@/components/install-app";
+import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ThemeWash, themeClasses, themeStyle } from "@/components/profile-space";
 import { washStops } from "@/domain/app-theme";
 import { getMakeItYoursState } from "@/lib/make-it-yours";
-import { getMyAppTheme } from "@/lib/profile-space";
+import { getMyAppCovers, getMyAppTheme } from "@/lib/profile-space";
 import { cn } from "@/lib/cn";
 import { ReadingTimerBar } from "@/components/reading-timer-bar";
 import { getMyReadingTimer } from "@/lib/reading-timer";
@@ -30,12 +31,13 @@ import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // In parallel: these were two back-to-back trips to the database on every page.
-  const [profile, settings, badges, notify, appTheme, timer, makeItYours] = await Promise.all([
+  const [profile, settings, badges, notify, appTheme, covers, timer, makeItYours] = await Promise.all([
     getMyProfile(),
     getMySettings(),
     getNotificationBadges(),
     getNotifySettings(),
     getMyAppTheme(),
+    getMyAppCovers(),
     // The reading timer's bar, on every page while one runs (one small row, read in parallel).
     getMyReadingTimer(),
     getMakeItYoursState(),
@@ -79,6 +81,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       {/* Before <main>, so it covers the app's plain glow but a page's own cover glow paints over
           it (and lays the same wash under its cover); a profile's backdrop sits above both. */}
       {washes && <ThemeWash layer="app" />}
+      {/* A "Book cover" theme across the app: every screen glows with your theme book. */}
+      {covers[0] && <CoverBackdrop book={covers[0]} shelf={covers.slice(1)} layer="app" />}
       <StickyHeader>
         <div className="mx-auto grid h-20 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">
           <Wordmark href="/home" />

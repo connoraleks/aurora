@@ -417,6 +417,32 @@ final class AppThemeTests: XCTestCase {
         XCTAssertEqual(store.headingDesign, .default)
     }
 
+    /// "Book cover" across the app glows with your theme book on every screen; no other theme does.
+    @MainActor func testBookCoverAcrossTheAppGlowsWithYourThemeBook() {
+        let store = AppThemeStore(), me = UUID()
+        let cover = PageTheme(backdrop: .cover, accent: .cream, font: .serif)
+        let book = SpaceBook(id: UUID(), title: "Dune", authors: [], coverUrl: "https://covers.invalid/dune.jpg")
+        let bare = SpaceBook(id: UUID(), title: "Piranesi", authors: [], coverUrl: nil)
+        store.restore(userId: me)
+        store.update(theme: cover, appWide: true, books: [bare])
+        XCTAssertFalse(store.glowsWithCovers, "no cover to glow with: each screen keeps its own books")
+        store.update(theme: cover, appWide: true, books: [book, bare])
+        XCTAssertTrue(store.glowsWithCovers)
+        store.update(theme: cover, appWide: false)
+        XCTAssertFalse(store.glowsWithCovers, "switched off: profile only")
+        store.update(theme: PageTheme(backdrop: .rain, accent: .sky, font: .sans), appWide: true)
+        XCTAssertFalse(store.glowsWithCovers)
+        store.update(theme: cover, appWide: true)
+        XCTAssertTrue(store.glowsWithCovers, "the books already known are kept")
+        // The next launch knows them before anything loads; signing out forgets them.
+        let next = AppThemeStore()
+        next.restore(userId: me)
+        XCTAssertTrue(next.glowsWithCovers)
+        next.clear()
+        XCTAssertFalse(next.glowsWithCovers)
+        store.clear()
+    }
+
     func testPresetsMatch() {
         XCTAssertEqual(AppTheme.presets.map(\.id), ["default", "cover", "library", "rain", "night", "meadow", "sunset"])
         XCTAssertEqual(AppTheme.preset(for: PageTheme(backdrop: .meadow, accent: .sage, font: .rounded))?.label, "Meadow")

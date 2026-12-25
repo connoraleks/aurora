@@ -69,6 +69,9 @@ enum Showcase {
     /// `-showcaseCovers`: every book has made-up cover art (ShowcaseFixtures.coverArt), so the
     /// backdrop has covers to glow with ("Full" vs "Calm" in Customize your page > Theme > Cover glow).
     static let covers = ProcessInfo.processInfo.arguments.contains("-showcaseCovers")
+    /// `-showcaseThemeBook`: Sam and Leo have a theme book (Rivers' blue cover, not the book Sam is
+    /// reading) and the theme in `-showcaseAppTheme`, to see which cover a "Book cover" page shows.
+    static let themeBook = ProcessInfo.processInfo.arguments.contains("-showcaseThemeBook")
     /// `-showcaseSpines`: well-known books with real covers and their spine colors (spineSample in ShowcaseFixtures).
     static let spines = ProcessInfo.processInfo.arguments.contains("-showcaseSpines")
 
@@ -119,7 +122,15 @@ enum Showcase {
     /// `-showcaseColors f5e6c8,f7d9e3`). With
     /// `-showcaseCards <match|plain|accent|custom>`, its cards (custom = AppTheme.defaultCustomCard).
     static func applyAppTheme() {
-        if let appTheme { AppThemeStore.shared.update(theme: appTheme, appWide: true) }
+        // Without one, the app's own look: this phone may remember a theme from the last launch.
+        let appTheme = Showcase.appTheme ?? PageTheme()
+        var picks = MyPageSettings()
+        picks.theme = appTheme
+        if themeBook {
+            picks.themeBook = ShowcaseFixtures.spaceBook(ShowcaseFixtures.rivers)
+            picks.topBooks = [ShowcaseFixtures.rivers, ShowcaseFixtures.tide].map(ShowcaseFixtures.spaceBook)
+        }
+        AppThemeStore.shared.update(theme: appTheme, appWide: true, books: ProfileSpaceRules.backdropBooks(picks))
     }
 
     static var appTheme: PageTheme? {

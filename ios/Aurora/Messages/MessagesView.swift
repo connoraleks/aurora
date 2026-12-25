@@ -70,7 +70,7 @@ struct MessagesView: View {
                 .beforeCrease(margin: 20)
             }
         }
-        .coverBackdrop(covers.first, shelf: Array(covers.dropFirst()))
+        .coverBackdrop(covers.first, shelf: Array(covers.dropFirst()), yours: true)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .floatingNavigationBar()

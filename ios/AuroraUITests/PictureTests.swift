@@ -69,7 +69,8 @@ final class PictureTests: XCTestCase {
         var picture = look()
         for _ in 0 ..< 8 {
             Thread.sleep(forTimeInterval: 1)
-            let next = look()
+            // The Mac now and then fails to take one: ask again.
+            guard let next = look() else { continue }
             if next == picture { return next }
             picture = next
         }

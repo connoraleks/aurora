@@ -102,8 +102,9 @@ extension View {
     /// The app backdrop tinted by a cover, as on a book's page: loads the art for `url`
     /// and keeps the last one while the next loads. `shelf` is the books that glow along the
     /// bottom in "Cover glow" (up to six; empty and the cover glows there itself).
-    func coverBackdrop(_ url: URL?, shelf: [URL] = [], ignoresAppTheme: Bool = false) -> some View {
-        modifier(CoverBackdropModifier(url: url, shelf: Array(shelf.prefix(6)), ignoresAppTheme: ignoresAppTheme))
+    /// `yours`: only your own current books, so a "Book cover" theme takes their place (AmbientBackground).
+    func coverBackdrop(_ url: URL?, shelf: [URL] = [], ignoresAppTheme: Bool = false, yours: Bool = false) -> some View {
+        modifier(CoverBackdropModifier(url: url, shelf: Array(shelf.prefix(6)), ignoresAppTheme: ignoresAppTheme, yours: yours))
     }
 }
 
@@ -111,12 +112,13 @@ private struct CoverBackdropModifier: ViewModifier {
     let url: URL?
     var shelf: [URL] = []
     var ignoresAppTheme = false
+    var yours = false
     @State private var image: UIImage?
     @State private var shelfImages: [UIImage] = []
 
     func body(content: Content) -> some View {
         content
-            .ambientBackground(cover: image, shelf: shelfImages, ignoresAppTheme: ignoresAppTheme)
+            .ambientBackground(cover: image, shelf: shelfImages, ignoresAppTheme: ignoresAppTheme, yours: yours)
             .task(id: url) {
                 guard let url else { return }
                 if let loaded = await CoverLoader.image(for: url) { image = loaded }

@@ -29,9 +29,11 @@ import {
   FONT_LABELS,
   HEADING_FONTS,
   STATUS_MAX,
+  THEME_BOOK_HINT,
   THEME_NOTE_MAX,
   TOP_BOOKS_MAX,
   addFavorite,
+  coverGlowLine,
   moveBook,
   statusUntil,
   type PageTheme,
@@ -190,9 +192,7 @@ export function PageEditor({
       <ThemeSample theme={shownTheme} cover={coverBook?.cover_url ?? null} status={status.trim()} />
       {theme.backdrop === "cover" && (
         <p className="text-sm text-ink-muted">
-          {coverBook
-            ? `Your page glows with the colors of ${coverBook.title}.`
-            : "Pick a theme book or a Top 8 book and your page glows with its cover."}
+          {coverGlowLine(coverBook?.title, appWide)}
         </p>
       )}
       <ModePicker value={look.theme} onChange={(mode) => changeLook({ theme: mode })} />
@@ -270,7 +270,7 @@ export function PageEditor({
         <input type="checkbox" role="switch" checked={appWide} onChange={(e) => setAppWide(e.target.checked)} className="mt-1 size-5 shrink-0 accent-accent" />
       </label>
 
-      <Part id="theme-book" title="Theme book" hint="One book that sums you up, shown big near the top of your page, with a line about it.">
+      <Part id="theme-book" title="Theme book" hint={THEME_BOOK_HINT}>
         {themeBook ? (
           <div className="flex items-start gap-4">
             <BookCover title={themeBook.title} authors={themeBook.authors} src={themeBook.cover_url} className="w-20" />

@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { AskFirst } from "@/components/ui/ask-first";
 import { Avatar } from "@/components/ui/avatar";
 import { BookplateMark } from "@/components/bookplate";
+import { ReaderPicture } from "@/components/reader-picture";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
 import type { Bookplate } from "@/domain/bookplate";
@@ -89,7 +90,7 @@ export function GuestbookNoteItem({
     <li data-own-menu onContextMenu={openOwnMenu} className="glass flex gap-3 rounded-2xl p-card">
       {note.author ? (
         <Link href={`/people/${note.author.username}`} className="shrink-0">
-          {plate && bookplateIsPicture(note.author.avatar_url) ? <BookplateMark plate={plate} size={36} owner={name} /> : <Avatar name={name} src={note.author.avatar_url} />}
+          <ReaderPicture name={name} src={note.author.avatar_url} plate={plate} />
         </Link>
       ) : (
         <Avatar name={name} />

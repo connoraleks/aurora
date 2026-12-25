@@ -9,7 +9,7 @@ import { NewForYou } from "@/components/new-for-you";
 import { ClearableCheers } from "@/components/clear-cheers";
 import { getMyNotifications } from "@/lib/notifications";
 import { getMakeItYoursState } from "@/lib/make-it-yours";
-import { CoverBackdrop } from "@/components/cover-backdrop";
+import { CurrentReadsBackdrop } from "@/components/your-books-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
 import { ShelfItem } from "@/components/shelf-item";
 import { WeekBars, streakText } from "@/components/stats";
@@ -435,7 +435,7 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-10">
-      {current && <CoverBackdrop book={current.book} shelf={[...otherReading, ...upNext].map((e) => e.book)} />}
+      <CurrentReadsBackdrop />
       <header className="flex flex-col gap-4">
         <p className="text-xs font-semibold tracking-[0.2em] text-ink-faint uppercase">
           {when.weekday} {when.part}

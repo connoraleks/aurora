@@ -6,8 +6,7 @@ import { Fragment, Suspense, type ReactNode } from "react";
 import { Bookcase } from "@/components/bookcase";
 import { ProfileActions } from "@/components/profile-actions";
 import { TrophyCase } from "@/components/trophy-case";
-import { Avatar } from "@/components/ui/avatar";
-import { BookplateMark } from "@/components/bookplate";
+import { ReaderPicture } from "@/components/reader-picture";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { GoalRing } from "@/components/reading-goal";
@@ -21,7 +20,6 @@ import { profileArrangement, withoutDates } from "@/domain/profile-bookcase";
 import { GuestbookNoteItem, SignGuestbook } from "@/components/guestbook";
 import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEight, themeClasses, themeStyle } from "@/components/profile-space";
 import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel } from "@/components/profile-showcase";
-import { bookplateIsPicture } from "@/domain/profile-picture";
 import { guestbookTitle } from "@/domain/profile-space";
 import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
 import { HeaderPictureSlot } from "@/components/header-picture";
@@ -249,10 +247,8 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
       {!(page.isMe && appTheme && washStops(appTheme)) && <PageBackdrop space={space} />}
       <ThemedHeader>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        {/* A bookplate sits beside your picture, or takes its place when it is your picture or you have none. */}
-        <div className="flex shrink-0 items-center gap-3">
-          {!(page.bookplate && bookplateIsPicture(person.avatar_url)) && <Avatar name={person.display_name} src={person.avatar_url} size="lg" />}
-          {page.bookplate && <BookplateMark plate={page.bookplate} size={56} owner={person.display_name} />}
+        <div className="flex shrink-0">
+          <ReaderPicture name={person.display_name} src={person.avatar_url} plate={page.bookplate} size="lg" />
         </div>
         <div className="flex flex-1 flex-col gap-1">
           <h1 className="font-page text-3xl font-semibold tracking-tight">{person.display_name}</h1>

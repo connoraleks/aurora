@@ -62,7 +62,7 @@ export const PRESET_ACCENTS = {
   lilac: { night: "#b7a2e3", paper: "#5c4791" },
 } as const;
 
-/** The color stops of each washing backdrop (Aurora and Book cover keep the app's own glow). */
+/** The color stops of each washing backdrop (Aurora keeps the app's own glow; Book cover glows with your theme book). */
 export const BACKDROP_STOPS: Partial<Record<Backdrop, string[]>> = {
   library: ["#7a4b26", "#3b2414", "#a0692f"],
   rain: ["#5f7d95", "#2c3e50", "#8aa3b5"],
@@ -160,7 +160,7 @@ export function customStops(color: string): string[] {
   return [mix(color, "#ffffff", 0.25), color, mix(color, "#000000", 0.35)];
 }
 
-/** A theme's backdrop colors, or null for Aurora and Book cover (the app's own glow). */
+/** A theme's backdrop colors, or null for Aurora (the app's own glow) and Book cover (a book's). */
 export function washStops(theme: Pick<PageTheme, "backdrop" | "backdropColor">): string[] | null {
   if (theme.backdrop === "custom") return theme.backdropColor ? customStops(theme.backdropColor) : null;
   return BACKDROP_STOPS[theme.backdrop] ?? null;

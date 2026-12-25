@@ -270,8 +270,14 @@ struct AmbientBackground: View {
     /// The rest of your books, glowing along the bottom in "Cover glow" (the website's shelf glow).
     /// Empty: the cover glows there itself.
     var shelf: [UIImage] = []
-    /// A friend's "Book cover" page shows their cover's glow even when your theme reaches the app.
+    /// A profile's "Book cover" page shows its own cover's glow even when your theme reaches the
+    /// app, and without the app's own red and amber, which read as another book's colors. The
+    /// violet at the side stays, as on the website (CoverBackdrop).
     var ignoresAppTheme = false
+    /// `cover` is only what you're reading or your clubs' books (Home, Social, Messages), so a "Book
+    /// cover" theme across your app shows your theme book in its place. A book's, a club's or a
+    /// player's own cover stays. (YourBooksBackdrop on the website.)
+    var yours = false
     /// Customize your page > Theme > Cover glow: "cover", "calm" (no colour blobs) or "plain", and a 0–150 strength.
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
@@ -288,14 +294,20 @@ struct AmbientBackground: View {
 
     private var glow: some View {
         let scale = style == "plain" ? 0 : Double(intensity) / 100
+        let store = AppThemeStore.shared
+        // "Book cover" across the app: your theme book glows behind every screen of yours.
+        let themed = !ignoresAppTheme && (self.cover == nil || yours) && store.glowsWithCovers
+        let cover = themed ? store.covers.first : self.cover
+        let shelf = themed ? Array(store.covers.dropFirst()) : self.shelf
+        let brand = !ignoresAppTheme && !themed
         return ZStack {
             Theme.baseBg
             GeometryReader { geo in
                 let w = geo.size.width
                 ZStack {
-                    Circle().fill(Theme.glow[0]).frame(width: w * 1.1).offset(x: -w * 0.45, y: -w * 0.55)
+                    if brand { Circle().fill(Theme.glow[0]).frame(width: w * 1.1).offset(x: -w * 0.45, y: -w * 0.55) }
                     Circle().fill(Theme.glow[1]).frame(width: w * 1.0).offset(x: w * 0.55, y: w * 0.2)
-                    Circle().fill(Theme.glow[2]).frame(width: w * 0.9).offset(x: -w * 0.2, y: geo.size.height * 0.75)
+                    if brand { Circle().fill(Theme.glow[2]).frame(width: w * 0.9).offset(x: -w * 0.2, y: geo.size.height * 0.75) }
                 }
                 .blur(radius: 90)
                 .opacity(style == "cover" ? min(1, 0.45 * scale) : 0)
@@ -386,9 +398,9 @@ extension View {
     /// Puts the app backdrop behind a whole screen. It stretches the screen to every edge first:
     /// a `.background` only covers its view's own frame, and a ScrollView showing just a spinner
     /// is only as wide as the spinner, which left a thin strip of backdrop while pages loaded.
-    func ambientBackground(cover: UIImage? = nil, shelf: [UIImage] = [], ignoresAppTheme: Bool = false) -> some View {
+    func ambientBackground(cover: UIImage? = nil, shelf: [UIImage] = [], ignoresAppTheme: Bool = false, yours: Bool = false) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AmbientBackground(cover: cover, shelf: shelf, ignoresAppTheme: ignoresAppTheme))
+            .background(AmbientBackground(cover: cover, shelf: shelf, ignoresAppTheme: ignoresAppTheme, yours: yours))
             .onPage(side: ignoresAppTheme ? nil : AppThemeStore.shared.side)
             .columnBackButton()
     }

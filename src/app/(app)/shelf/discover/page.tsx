@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AddBookButton, LibraryTabs } from "@/components/library-tabs";
+import { CurrentReadsBackdrop } from "@/components/your-books-backdrop";
 import { PickVoteCallout } from "@/components/pick-vote-callout";
 import { FeaturedRow, SuggestionRowView } from "@/components/suggestion-card";
 import { Popover } from "@/components/ui/popover";
@@ -271,6 +272,7 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/shelf/d
   const filters: DiscoverFilters = { genre: g, length: l };
   return (
     <>
+      <CurrentReadsBackdrop />
       <div className="mb-6 flex items-center justify-between gap-3">
         <LibraryTabs active="discover" flush />
         <AddBookButton />

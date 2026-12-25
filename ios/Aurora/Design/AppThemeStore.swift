@@ -19,8 +19,17 @@ final class AppThemeStore {
     private(set) var accentInk: Color?
     private(set) var accentSoft: Color?
     private(set) var accentHover: Color?
-    /// Your color behind every screen, or nil for the app's own glow (Aurora, Book cover).
+    /// Your color behind every screen, or nil for a glow (Aurora's own, or Book cover's `covers`).
     private(set) var wash: PageWash?
+    /// "Book cover" across the app: the covers every screen of yours glows with, your theme book's
+    /// first and then your Top 8 (AmbientBackground). Empty until they load, and for other themes.
+    private(set) var covers: [UIImage] = []
+    /// True from the moment those books are known, so the app's own red never flashes before them.
+    var glowsWithCovers: Bool { !glowURLs.isEmpty }
+    private var glowURLs: [URL] = []
+    /// The covers of your theme's books as last known, for whichever theme is on.
+    private var bookURLs: [URL] = []
+    @ObservationIgnored private var loadingCovers: Task<Void, Never>?
     /// What your cards are filled with, or nil when they're see-through (Theme > Cards).
     private(set) var card: Color?
     private(set) var headingDesign: Font.Design = .serif
@@ -78,6 +87,8 @@ final class AppThemeStore {
     private struct Saved: Codable {
         var theme: PageTheme
         var appWide: Bool
+        /// Nil when saved by a version that didn't keep them.
+        var covers: [URL]?
     }
 
     private static func key(_ userId: UUID) -> String { "appTheme.\(userId.uuidString)" }
@@ -88,16 +99,22 @@ final class AppThemeStore {
         guard let data = UserDefaults.standard.data(forKey: Self.key(userId)),
               let saved = try? JSONDecoder().decode(Saved.self, from: data) else {
             savedTheme = nil
+            bookURLs = []
             apply(nil)
             return
         }
         savedTheme = saved.theme
+        bookURLs = saved.covers ?? []
         apply(saved.appWide ? saved.theme : nil)
     }
 
     /// Your theme as you saved it: shown across the app when `appWide`, remembered either way.
-    func update(theme: PageTheme, appWide: Bool) {
-        if let userId, let data = try? JSONEncoder().encode(Saved(theme: theme, appWide: appWide)) {
+    /// `books` is what "Book cover" glows with (ProfileSpaceRules.backdropBooks); nil keeps the
+    /// ones already known.
+    func update(theme: PageTheme, appWide: Bool, books: [SpaceBook]? = nil) {
+        // The lead and up to six along the bottom, as on a page (coverBackdrop).
+        if let books { bookURLs = Array(books.compactMap { $0.coverUrl.flatMap(URL.init(string:)) }.prefix(7)) }
+        if let userId, let data = try? JSONEncoder().encode(Saved(theme: theme, appWide: appWide, covers: bookURLs)) {
             UserDefaults.standard.set(data, forKey: Self.key(userId))
         }
         if savedTheme != theme { savedTheme = theme }
@@ -109,6 +126,7 @@ final class AppThemeStore {
         if let userId { UserDefaults.standard.removeObject(forKey: Self.key(userId)) }
         userId = nil
         savedTheme = nil
+        bookURLs = []
         apply(nil)
     }
 
@@ -116,6 +134,7 @@ final class AppThemeStore {
         let shown = next.flatMap { AppTheme.isCustomized($0) ? $0 : nil }
         // The widgets' "My theme" background follows what the app shows (a no-op when unchanged).
         WidgetThemeSync.store(shown)
+        glow(with: shown?.backdrop == .cover ? bookURLs : [])
         guard shown != theme else { return }
         theme = shown
         let resolved = shown?.resolvedAccent
@@ -140,6 +159,29 @@ final class AppThemeStore {
             return $0.placed(page: side == .night ? lighter : darker, night: lighter, paper: darker)
         }
         headingDesign = shown?.font.design ?? .serif
+    }
+
+    /// Loads the covers the app glows with, keeping the last ones on screen until the new ones are in.
+    private func glow(with urls: [URL]) {
+        guard urls != glowURLs else { return }
+        loadingCovers?.cancel()
+        glowURLs = urls
+        guard !urls.isEmpty else {
+            covers = []
+            return
+        }
+        loadingCovers = Task { @MainActor [weak self] in
+            var art: [UIImage] = []
+            for url in urls {
+                if let image = await CoverLoader.image(for: url) { art.append(image) }
+                if Task.isCancelled { return }
+            }
+            guard let self else { return }
+            withAnimation { self.covers = art }
+            // Offline with none kept on the phone: each screen glows with its own books again,
+            // and the next update tries once more.
+            if art.isEmpty { self.glowURLs = [] }
+        }
     }
 
     /// A backdrop's stops as a gradient, corner to corner like the website's.
