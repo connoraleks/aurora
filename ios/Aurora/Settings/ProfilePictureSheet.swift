@@ -130,6 +130,7 @@ struct ProfilePictureSheet: View {
         PhotosPicker(selection: $photoItem, matching: .images) {
             Label(isReadingPhoto ? "Opening…" : "Upload a photo", systemImage: "camera")
                 .font(Self.wayFont)
+                .frame(minHeight: 22) // as tall as the bookplate beside it
         }
         .buttonStyle(.pillSecondary)
         .disabled(isSaving || isReadingPhoto)
