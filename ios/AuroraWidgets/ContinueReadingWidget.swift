@@ -17,7 +17,11 @@ struct ContinueReadingWidget: Widget {
 
 struct ContinueReadingView: View {
     let entry: SnapshotEntry
-    @Environment(\.widgetFamily) private var family
+    /// Set to draw a size outside a widget (the preview renderer); nil follows the widget.
+    var size: WidgetFamily?
+    @Environment(\.widgetFamily) private var widgetFamily
+
+    private var family: WidgetFamily { size ?? widgetFamily }
 
     var body: some View {
         Group {

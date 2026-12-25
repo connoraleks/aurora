@@ -54,5 +54,12 @@ extension WidgetAppTheme {
     static let previewCustom = WidgetAppTheme(backdrop: .wash, wash: ["#293737", "#192c2c", "#131f1f"],
                                               accent: "#97b7f5", accentHover: "#aac4f7",
                                               mainColor: "#2f6f73", accentColor: "#5b8def")
+    /// Colors somebody picked: a deep teal page, and a pale cream one.
+    static let previewTeal = WidgetAppTheme(backdrop: .wash, wash: ["#21393f", "#092932", "#091d23"],
+                                            accent: "#c1fffe", accentHover: "#ccfffe",
+                                            mainColor: "#005871", accentColor: "#c1fffe")
+    static let previewCream = WidgetAppTheme(backdrop: .wash, wash: ["#383430", "#38332d", "#282520"],
+                                             accent: "#e4a68c", accentHover: "#e9b6a1",
+                                             mainColor: "#f5e6c8", accentColor: "#a24b26")
 }
 #endif

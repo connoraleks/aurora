@@ -63,6 +63,8 @@ enum WidgetPreviews {
         for (name, sizes) in [("large-phone", Sizes.large), ("small-phone", Sizes.small)] {
             try png(ThemeSheet(sizes: sizes, reader: reader), scale: 3).write(to: out.appendingPathComponent("my-theme-\(name).png"))
         }
+        // Every widget side by side, to compare what the same choice looks like on each.
+        try ThemeSheets.render(to: out)
         print("Wrote previews to \(out.path)")
     }
 

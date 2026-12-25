@@ -34,6 +34,8 @@ final class WidgetThemeTests: XCTestCase {
         XCTAssertEqual(WidgetThemeSync.make(theme("sunset", "rose")), .previewSunset)
         XCTAssertEqual(WidgetThemeSync.make(theme("meadow", "sage")), .previewMeadow)
         XCTAssertEqual(WidgetThemeSync.make(theme("custom", "custom", accentColor: "#5b8def", backdropColor: "#2f6f73")), .previewCustom)
+        XCTAssertEqual(WidgetThemeSync.make(theme("custom", "custom", accentColor: "#c1fffe", backdropColor: "#005871")), .previewTeal)
+        XCTAssertEqual(WidgetThemeSync.make(theme("custom", "custom", accentColor: "#a24b26", backdropColor: "#f5e6c8")), .previewCream)
     }
 
     /// The bookshelf paints with the colors as picked, not the ones toned for text.
