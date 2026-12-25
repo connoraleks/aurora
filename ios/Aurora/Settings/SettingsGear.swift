@@ -45,7 +45,8 @@ private struct SettingsSheet: ViewModifier {
                 SettingsView(api: api)
             }
             .onChange(of: links.pending) { _, route in
-                if route != nil { isPresented = false }
+                // A link to Settings itself is what opens it (MainTabView).
+                if let route, route != .settings { isPresented = false }
             }
     }
 }

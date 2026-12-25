@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { WHATS_NEW, WHATS_NEW_ICONS, WHATS_NEW_TARGETS, popupFirst, releasesToShow, releasesFor, type WhatsNewRelease } from "./whats-new";
+import { WHATS_NEW, WHATS_NEW_ICONS, WHATS_NEW_TARGETS, popupFirst, popupOrder, releasesToShow, releasesFor, type WhatsNewRelease } from "./whats-new";
 
 const item = { title: "T", how: "H", icon: "star" as const };
 const releases: WhatsNewRelease[] = [
@@ -48,6 +49,46 @@ describe("releasesToShow", () => {
 describe("popupFirst", () => {
   it("lists six, and one or two more rather than a button for them", () => {
     expect([1, 6, 7, 8, 9, 33].map(popupFirst)).toEqual([1, 6, 7, 8, 6, 6]);
+  });
+});
+
+describe("popupOrder", () => {
+  const list = (n: number, headlines: number[]) => Array.from({ length: n }, (_, i) => ({ n: i, headline: headlines.includes(i) }));
+  it("keeps a list that shows in full as it is", () => {
+    expect(popupOrder(list(8, [5])).map((i) => i.n)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+  it("puts the headlines first when the rest wait behind a button, and loses nothing", () => {
+    expect(popupOrder(list(9, [4, 7])).map((i) => i.n)).toEqual([4, 7, 0, 1, 2, 3, 5, 6, 8]);
+  });
+  it("opens the update from App Store 1.2.1 to 1.3 on the big things", () => {
+    // Up to what 1.3 has: later entries must not change what this says about that update.
+    const skipped = (platform: "ios" | "web") =>
+      releasesFor(platform, WHATS_NEW.filter((r) => r.id > "2026-12-17" && r.id <= "2026-12-24u")).flatMap((r) => r.items);
+    const first = (platform: "ios" | "web") => popupOrder(skipped(platform)).slice(0, popupFirst(skipped(platform).length)).map((i) => i.title);
+    expect(first("ios")).toEqual([
+      "Message your friends",
+      "Read along with your audiobook",
+      "App icons for every season",
+      "A back for your shelves",
+      "Your reading, day by day",
+      "One place for your theme",
+    ]);
+    expect(first("web")).toEqual([
+      "Message your friends",
+      "A back for your shelves",
+      "Your reading, day by day",
+      "One place for your theme",
+      "Search everything in one place",
+      "Give a friend a book they want",
+    ]);
+  });
+});
+
+describe("the iPhone app", () => {
+  it("can open every target (a missing one hides the entry's button)", () => {
+    const swift = readFileSync("ios/Aurora/WhatsNew/WhatsNew.swift", "utf8");
+    const route = swift.slice(swift.indexOf("var route: DeepLinks.Route?"), swift.indexOf("struct WhatsNewUpdate"));
+    expect(WHATS_NEW_TARGETS.filter((target) => !route.includes(`case "${target}":`))).toEqual([]);
   });
 });
 

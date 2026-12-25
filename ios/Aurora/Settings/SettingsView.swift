@@ -356,7 +356,7 @@ struct SettingsView: View {
                 Text(auth.hasPassword ? "Sign in with your password or a code sent to your email." : "You sign in with a code sent to your email. Add a password to sign in without waiting for it.")
             }
             Section {
-                NavigationLink("What's new") { WhatsNewListView().environment(\.auroraAPI, api) }
+                NavigationLink("What's new") { WhatsNewListView(inSettings: true).environment(\.auroraAPI, api) }
                 if let exportURL {
                     ShareLink("Share my data", item: exportURL).accentWords()
                 } else {
