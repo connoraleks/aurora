@@ -91,23 +91,70 @@ turn() {
   return 1
 }
 
+# The app's crashes since the simulator was made ready. The runner's own don't count.
+crash_reports() {
+  find ~/Library/Logs/DiagnosticReports -name "Aurora-*.ips" -newer "$OUT/simulator" 2>/dev/null || true
+}
+
+# What each failed test did last, with the screen it was on, and why the app closed if it crashed.
+# The saved log has it all, but not everyone who looks into a failure can download that.
+last_steps() {
+  awk '
+    /^Test Case .* started/ { n = 0 }
+    { line[n++ % 25] = $0 }
+    /error: -\[/ { print "Before it failed:"; for (i = (n > 25 ? n - 25 : 0); i < n; i++) print substr(line[i % 25], 1, 200) }
+  ' "$OUT/$1.log"
+  crash_reports | head -3 | while read -r report; do
+    echo "Crash report $(basename "$report"):"
+    tail -n +2 "$report" | python3 -c '
+import json, sys
+crash = json.load(sys.stdin)
+print(crash.get("procLaunch"), crash.get("exception"), crash.get("termination"))
+thread = next((t for t in crash.get("threads", []) if t.get("triggered")), {"frames": []})
+for frame in thread["frames"][:25]: print("  ", frame.get("symbol", "?"), frame.get("sourceFile", ""), frame.get("sourceLine", ""))' || true
+  done
+}
+
+# The tests to start once more, when the Mac and not our app is what failed: on a slow one Xcode
+# sometimes can't start or stop an app at all. Prints nothing when any test failed for another
+# reason or the app crashed; those stay failed.
+mac_trouble() {
+  local log="$OUT/$1.log" words='Failed to terminate com\.connoraleks\.aurora|Timed out while launching application via Xcode'
+  # The click-through runner, an app of its own, can crash before it begins a test.
+  if ! grep -q "^Test Case .* started" "$log"; then
+    grep -q "AuroraUITests-Runner .*while preparing to run tests" "$log" && echo all
+    return 0
+  fi
+  if crash_reports | grep -q . || grep "error: -\[" "$log" | grep -qvE "$words"; then return 0; fi
+  sed -nE "s/^Test Case '-\[([A-Za-z]+)\.([A-Za-z]+) ([A-Za-z0-9_]+)\]' failed.*/-only-testing:\1\/\2\/\3/p" "$log" | sort -u
+}
+
 # Runs a scheme's tests; the results go to <name>.xcresult and their totals to <name>.json.
 run() {
-  local scheme="$1" name="$2" status=0 try; shift 2
-  for try in 1 2; do
-    status=0
-    rm -rf "$OUT/$name.xcresult"
-    ready
-    quietly "$name" app "$scheme" test-without-building -resultBundlePath "$OUT/$name.xcresult" -parallel-testing-enabled NO "$@" || status=$?
-    # On a slow Mac the click-through runner, an app of its own, can crash before it begins a test.
-    # That says nothing about our app, so it's started once more. Any other failure stays one.
-    [ $status != 0 ] && [ $try = 1 ] && ! grep -q "^Test Case .* started" "$OUT/$name.log" &&
-      grep -q "AuroraUITests-Runner .*while preparing to run tests" "$OUT/$name.log" || break
-    cp "$OUT/$name.log" "$OUT/$name-first.log"
-    echo "The runner crashed before any test began. Starting it once more."
-  done
+  local scheme="$1" name="$2" status=0 again; shift 2
+  rm -f "$OUT/$name-first.log"
+  tests "$scheme" "$name" "$@" || status=$?
+  if [ $status != 0 ]; then
+    last_steps "$name" || true
+    again="$(mac_trouble "$name" || true)"
+    if [ -n "$again" ]; then
+      echo "The Mac couldn't start or stop the app, or the runner crashed. Once more: $again"
+      cp "$OUT/$name.log" "$OUT/$name-first.log"
+      status=0
+      # shellcheck disable=SC2086 # one argument for each test
+      if [ "$again" = all ]; then tests "$scheme" "$name" "$@" || status=$?; else tests "$scheme" "$name" "$@" $again || status=$?; fi
+      [ $status = 0 ] || last_steps "$name" || true
+    fi
+  fi
   [ -d "$OUT/$name.xcresult" ] && xcrun xcresulttool get test-results summary --path "$OUT/$name.xcresult" >"$OUT/$name.json" || true
   return $status
+}
+
+tests() {
+  local scheme="$1" name="$2"; shift 2
+  rm -rf "$OUT/$name.xcresult"
+  ready
+  quietly "$name" app "$scheme" test-without-building -resultBundlePath "$OUT/$name.xcresult" -parallel-testing-enabled NO "$@"
 }
 
 # Takes a picture of display $1 whenever PictureTests asks for one.
@@ -137,8 +184,8 @@ case "${1:-}" in
     shift; status=0
     run AuroraUITests Clicks -skip-testing:AuroraUITests/PictureTests "${LIMIT[@]}" "$@" || status=$?
     # How long each one took: this is the slowest part of the check.
-    grep -oE "ClickThroughTests [a-zA-Z]+\]' (passed|failed) \([0-9.]+ seconds\)" "$OUT/Clicks.log" | sed "s/ClickThroughTests //; s/\]'//" || true
-    grep "^Launched again for" "$OUT/Clicks.log" || true
+    grep -ohE "ClickThroughTests [a-zA-Z]+\]' (passed|failed) \([0-9.]+ seconds\)" "$OUT"/Clicks*.log | sed "s/ClickThroughTests //; s/\]'//" || true
+    grep -h "^Launched again for" "$OUT"/Clicks*.log || true
     exit $status
     ;;
   pictures)
