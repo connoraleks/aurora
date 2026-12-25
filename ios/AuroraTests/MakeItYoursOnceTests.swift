@@ -101,4 +101,9 @@ final class MakeItYoursOnceTests: XCTestCase {
         links.pending = .join("ABC")
         XCTAssertTrue(MakeItYoursOnce.isBusy(links: links, places: PlaceLinks()))
     }
+
+    func testTheShortLineIsTheStartOfTheWholeOne() {
+        XCTAssertTrue(MakeItYours.intro.hasPrefix(MakeItYours.introShort))
+        XCTAssertNotEqual(MakeItYours.intro, MakeItYours.introShort)
+    }
 }

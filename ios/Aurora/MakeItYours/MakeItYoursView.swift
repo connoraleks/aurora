@@ -156,7 +156,7 @@ struct MakeItYoursView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             if byItself, at == 0 {
-                Text(MakeItYours.intro).font(.body).foregroundStyle(Theme.ink)
+                Text(typeSize.isAccessibilitySize ? MakeItYours.introShort : MakeItYours.intro).font(.body).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 14)
             }

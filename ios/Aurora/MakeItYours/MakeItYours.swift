@@ -46,6 +46,8 @@ enum MakeItYoursStep: String, CaseIterable, Identifiable {
 enum MakeItYours {
     /// Above the first step when it opened by itself (MAKE_IT_YOURS_INTRO on the website).
     static let intro = "A few quick ways to make Book Worms yours. Close this any time. It stays in Settings, under Appearance."
+    /// The same line at the largest text sizes, where the whole of it would push the first step off the screen.
+    static let introShort = "A few quick ways to make Book Worms yours. Close this any time."
 }
 
 /// Your picks: shown at once across the app, and saved a moment later, one save at a time.
