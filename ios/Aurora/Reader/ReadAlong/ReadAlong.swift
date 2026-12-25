@@ -16,8 +16,10 @@ enum NarrationDistance: Equatable {
 /// What reading along needs from the pages (`PagedReaderController`).
 @MainActor
 protocol NarrationPages: AnyObject {
-    /// The start of what's on screen.
+    /// Where the reader is: a place on the page showing, or the book's end once its last page is.
     var currentPosition: Position? { get }
+    /// The first place on the page (or spread) showing.
+    var pageStart: Position? { get }
     /// False while a page is turning, text is selected, a sheet is up or the app is away.
     var canMoveForNarration: Bool { get }
     func narrationDistance(to position: Position) -> NarrationDistance
@@ -56,7 +58,8 @@ enum NarrationEarEvent: Equatable {
 }
 
 /// Keeps the pages with an audiobook playing in another app, in one of two ways: listening
-/// to it through screen sharing, or counting on from the line the reader taps.
+/// to it through screen sharing, or counting on from the line the reader taps. Or, with no
+/// audiobook, moves through the book at the reader's own set speed (`ReadingPacer`).
 ///
 /// It only ever moves the page the way the reader would. When the reader turns or jumps
 /// somewhere else themselves the page is theirs, until the narration gets to what they're
@@ -65,16 +68,23 @@ enum NarrationEarEvent: Equatable {
 @Observable
 final class ReadAlong {
     enum Version: String, CaseIterable, Identifiable {
-        case listen, follow
+        case listen, follow, pace
         var id: String { rawValue }
-        var label: String { self == .listen ? "Listening" : "Follow along" }
+        var label: String {
+            switch self {
+            case .listen: "Listening"
+            case .follow: "Follow along"
+            case .pace: "My pace"
+            }
+        }
     }
 
     enum Phase: Equatable {
         case off
         /// Follow along: waiting for the reader to tap the line they hear.
         case needsLine
-        /// Listening: getting speech-to-text ready, and iOS asking about sharing.
+        /// Listening: getting speech-to-text ready, and iOS asking about sharing. My pace:
+        /// reading the book's words.
         case starting
         /// Listening, and not (or no longer) sure where in the book it is.
         case finding
@@ -99,6 +109,12 @@ final class ReadAlong {
     private(set) var phase: Phase = .off
     private(set) var version: Version
     private(set) var speed: Double
+    /// My pace: words a minute.
+    private(set) var wordsPerMinute: Int
+    private(set) var training: SpeedTraining
+    /// My pace stopped to ask, after a long time without a touch: pages that turn by themselves
+    /// also log themselves, so it mustn't read on to someone asleep.
+    private(set) var asksStillReading = false
     /// The word being spoken glows, along with the mark beside its line.
     private(set) var highlightsWord: Bool
     /// The whole line lights up as well, or instead.
@@ -120,7 +136,7 @@ final class ReadAlong {
     @ObservationIgnored var book: Book?
     /// The book is closed on its cover (book mode).
     @ObservationIgnored var isBookClosed: () -> Bool = { false }
-    /// Reading along started or ended: the screen stays awake while it's on.
+    /// Reading along started or ended, or `keepsScreenOn` changed.
     @ObservationIgnored var onActiveChange: ((Bool) -> Void)?
     /// Whether another app is playing sound (the only thing iOS says about it).
     @ObservationIgnored var isAudioPlaying: () -> Bool = { false }
@@ -148,6 +164,16 @@ final class ReadAlong {
     @ObservationIgnored private var matcher: NarrationMatcher?
     @ObservationIgnored private var glide = NarrationGlide()
 
+    // My pace
+    @ObservationIgnored private var pacer: ReadingPacer?
+    @ObservationIgnored private var lastStep: Date?
+    @ObservationIgnored private var lastTouched = Date.distantPast
+    /// How long it goes on without a touch.
+    static let untouchedLimit: TimeInterval = 20 * 60
+    /// Time for the eyes to get to the highlight: at the start, and at the top of a new page.
+    private static let settlingIn: TimeInterval = 1.2
+    private static let nextPage: TimeInterval = 0.4
+
     /// Where the narration was last known to be, and when: switching versions carries on from it.
     @ObservationIgnored private var narrated: (position: Position, at: Date)?
     /// Known longer ago than this, the narration could be anywhere: ask for the line again.
@@ -158,6 +184,8 @@ final class ReadAlong {
     private static let highlightsWordKey = "readAlong.highlightsWord"
     private static let highlightsLineKey = "readAlong.highlightsLine"
     private static let glowDelayKey = "readAlong.glowDelay"
+    private static let wordsPerMinuteKey = "readAlong.wordsPerMinute"
+    private static let trainingKey = "readAlong.training"
     private static let knowsAboutSharingKey = "readAlong.knowsAboutSharing"
     static let glowDelays: ClosedRange<Double> = -1 ... 1
 
@@ -166,18 +194,25 @@ final class ReadAlong {
         self.defaults = defaults
         self.ticksItself = ticksItself
         self.now = now
-        version = canListen ? Self.savedVersion(defaults) : .follow
+        version = Self.savedVersion(defaults, canListen: canListen)
         knowsAboutSharing = defaults.bool(forKey: Self.knowsAboutSharingKey)
         let savedSpeed = defaults.double(forKey: Self.speedKey)
         speed = savedSpeed > 0 ? NarrationClock.clamp(savedSpeed) : 1
+        let savedPace = defaults.integer(forKey: Self.wordsPerMinuteKey)
+        wordsPerMinute = savedPace > 0 ? ReadingPacer.clamp(savedPace) : ReadingPacer.usualSpeed
+        training = defaults.data(forKey: Self.trainingKey).flatMap { try? JSONDecoder().decode(SpeedTraining.self, from: $0) } ?? SpeedTraining()
         highlightsWord = defaults.object(forKey: Self.highlightsWordKey) as? Bool ?? true
         highlightsLine = defaults.bool(forKey: Self.highlightsLineKey)
         glowDelay = Self.clamp(glowDelay: defaults.double(forKey: Self.glowDelayKey))
     }
 
-    private static func savedVersion(_ defaults: UserDefaults) -> Version {
-        defaults.string(forKey: versionKey).flatMap(Version.init) ?? .listen
+    private static func savedVersion(_ defaults: UserDefaults, canListen: Bool) -> Version {
+        let saved = defaults.string(forKey: versionKey).flatMap(Version.init) ?? .listen
+        return saved == .listen && !canListen ? .follow : saved
     }
+
+    /// The versions there are to choose from.
+    var versions: [Version] { Version.allCases.filter { $0 != .listen || canListen } }
 
     var isActive: Bool {
         switch phase {
@@ -189,13 +224,17 @@ final class ReadAlong {
     var saysWhatToDo: Bool {
         switch phase {
         case .off: false
+        case .paused where version == .pace: true
         case .running, .paused: isLookingAway
         case .needsLine, .starting, .finding, .stopped: true
         }
     }
 
-    /// Taps on the text pick the line being heard.
-    var takesLineTaps: Bool { version == .follow && isActive }
+    /// Taps on the text pick the line being heard, or the one to read from.
+    var takesLineTaps: Bool { version != .listen && isActive }
+
+    /// A paused narrator may start again any moment; a reader who paused has looked up.
+    var keepsScreenOn: Bool { isActive && !(version == .pace && phase == .paused) }
 
     // MARK: - Starting, switching and stopping
 
@@ -208,6 +247,7 @@ final class ReadAlong {
         switch version {
         case .follow: startFollowing()
         case .listen: startListening()
+        case .pace: startPacing()
         }
         if isActive != wasActive { onActiveChange?(isActive) }
         guard ticksItself, isActive else { return }
@@ -222,7 +262,9 @@ final class ReadAlong {
 
     /// The other version; while reading along it takes over from the same place.
     func choose(_ version: Version) {
-        guard version != self.version, version == .follow || canListen else { return }
+        guard version != self.version, versions.contains(version) else { return }
+        // Where the reader is says nothing about where a narrator is.
+        if self.version == .pace { narrated = nil }
         self.version = version
         defaults.set(version.rawValue, forKey: Self.versionKey)
         if isActive { start() }
@@ -234,7 +276,7 @@ final class ReadAlong {
         guard canListen != self.canListen else { return }
         self.canListen = canListen
         if canListen {
-            if !isActive { version = Self.savedVersion(defaults) }
+            if !isActive { version = Self.savedVersion(defaults, canListen: true) }
         } else if version == .listen {
             let wasActive = isActive
             if wasActive {
@@ -272,6 +314,9 @@ final class ReadAlong {
         ticker = nil
         remember(clock?.pace)
         clock = nil
+        if pacer != nil { changeTraining { $0.finish() } }
+        pacer = nil
+        asksStillReading = false
         waitingLine = nil
         watch = PlaybackWatch()
         lastWatched = nil
@@ -327,6 +372,10 @@ final class ReadAlong {
     func tapped(line position: Position) -> Bool {
         guard takesLineTaps else { return false }
         isLookingAway = false
+        if version == .pace {
+            read(from: position, resting: Self.nextPage)
+            return true
+        }
         narrated = (position, now())
         phase = .running
         pausedByAudio = false
@@ -351,10 +400,11 @@ final class ReadAlong {
     }
 
     func pause() {
-        guard phase == .running, version == .follow else { return }
+        guard phase == .running, version != .listen else { return }
         clock?.pause(at: now())
         pausedByAudio = false
         phase = .paused
+        if version == .pace { onActiveChange?(true) }
     }
 
     func resume() {
@@ -364,6 +414,11 @@ final class ReadAlong {
         // Playing again means reading with it again, wherever the reader had wandered.
         isLookingAway = false
         phase = .running
+        if version == .pace {
+            touched()
+            pacer?.rest(for: Self.nextPage)
+            onActiveChange?(true)
+        }
         tick()
     }
 
@@ -412,6 +467,98 @@ final class ReadAlong {
         default:
             break
         }
+    }
+
+    // MARK: - My pace
+
+    private func startPacing() {
+        guard let book else { return }
+        phase = .starting
+        touched()
+        if let narrated, now().timeIntervalSince(narrated.at) < Self.carryOver { waitingLine = narrated }
+        let token = run
+        Task {
+            let words = await book.words()
+            guard token == run else { return }
+            guard words.count > 0 else {
+                endWork()
+                phase = .stopped("There are no words to pace in this book.")
+                onActiveChange?(false)
+                return
+            }
+            pacer = ReadingPacer(book: words, speed: wordsPerMinute)
+            if let line = waitingLine?.position {
+                waitingLine = nil
+                read(from: line, resting: Self.settlingIn)
+            } else {
+                read(from: pages?.pageStart ?? Position(index: 0, offset: 0), isPageTop: true, resting: Self.settlingIn)
+            }
+        }
+    }
+
+    /// Goes on from this place, now or as soon as the words are ready.
+    private func read(from position: Position, isPageTop: Bool = false, resting seconds: TimeInterval) {
+        touched()
+        guard let book = pacer?.book, var word = book.word(chapter: position.index, offset: position.offset) else {
+            waitingLine = (position, now())
+            return
+        }
+        // The end of a word split over two pages belongs to the page before.
+        if isPageTop, let place = book.place(of: word), place.chapter == position.index, place.offset < position.offset { word += 1 }
+        pacer?.go(to: word, resting: seconds)
+        let wasOn = keepsScreenOn
+        phase = .running
+        if !wasOn { onActiveChange?(true) }
+        tick()
+    }
+
+    /// Moves on by the time since the last tick, as long as the reader could see the page.
+    private func movePacer() {
+        let now = now()
+        // A tick that comes late (the app was away) isn't time spent reading.
+        let passed = min(0.5, now.timeIntervalSince(lastStep ?? now))
+        lastStep = now
+        guard phase == .running, let pages, pages.canMoveForNarration, !isBookClosed(),
+              let place = narration(at: now), pages.narrationDistance(to: place) == .onScreen else { return }
+        guard now.timeIntervalSince(lastTouched) < Self.untouchedLimit else {
+            pause()
+            asksStillReading = true
+            return
+        }
+        guard let from = pacer?.word, let read = pacer?.advance(by: passed) else { return }
+        // One tick can finish the page and step over a short word at the top of the next one (a
+        // chapter's number, "I"): that word is still to be read, once the page has turned.
+        if read.words > 1, let first = (from + 1 ..< from + read.words).first(where: { word in
+            position(of: word).map { pages.narrationDistance(to: $0) != .onScreen } ?? false
+        }) {
+            pacer?.go(to: first, resting: 0)
+        }
+        if training.read(seconds: read.seconds, words: read.words) { setPace(wordsPerMinute + ReadingPacer.step) }
+    }
+
+    /// The reader did something, so they're there.
+    private func touched() {
+        lastTouched = now()
+        asksStillReading = false
+    }
+
+    /// The reader picked a speed themselves.
+    func choosePace(_ wordsPerMinute: Int) {
+        lastTouched = now()
+        setPace(wordsPerMinute)
+    }
+
+    private func setPace(_ wordsPerMinute: Int) {
+        self.wordsPerMinute = ReadingPacer.clamp(wordsPerMinute)
+        defaults.set(self.wordsPerMinute, forKey: Self.wordsPerMinuteKey)
+        pacer?.setSpeed(self.wordsPerMinute)
+    }
+
+    func setSpeedsUp(_ isOn: Bool) { changeTraining { $0.speedsUp = isOn } }
+
+    private func changeTraining(_ change: (inout SpeedTraining) -> Void) {
+        change(&training)
+        if let data = try? JSONEncoder().encode(training) { defaults.set(data, forKey: Self.trainingKey) }
     }
 
     // MARK: - Listening
@@ -487,7 +634,14 @@ final class ReadAlong {
         case .listen:
             guard phase == .running, let matcher, let word = wordSpoken(in: matcher.book) else { return nil }
             return matcher.book.place(of: word).map { Position(index: $0.chapter, offset: $0.offset) }
+        case .pace:
+            guard let pacer, phase == .running || phase == .paused else { return nil }
+            return position(of: pacer.word)
         }
+    }
+
+    private func position(of word: Int) -> Position? {
+        pacer?.book.place(of: word).map { Position(index: $0.chapter, offset: $0.offset) }
     }
 
     /// The word the reader is hearing now, while listening.
@@ -509,6 +663,13 @@ final class ReadAlong {
                 return
             }
         }
+        if version == .pace {
+            movePacer()
+            if pacer?.isAtEnd == true {
+                stop()
+                return
+            }
+        }
         guard let position = narration(at: now()) else {
             mark(nil)
             return
@@ -524,6 +685,7 @@ final class ReadAlong {
         }
         mark(nil)
         guard phase == .running, !isLookingAway else { return }
+        pacer?.rest(for: Self.nextPage)
         switch distance {
         case .onScreen, .unknown: break
         case .turns(let turns): pages.turnForNarration(forward: turns > 0)
@@ -538,6 +700,16 @@ final class ReadAlong {
     /// The reader turned the page or jumped themselves.
     func readerMoved() {
         guard isActive else { return }
+        if version == .pace {
+            // There's no narrator to go back to: it goes where the reader went.
+            guard pacer != nil, let place = narration(at: now()), let pages, let here = pages.pageStart else { return }
+            touched()
+            guard pages.narrationDistance(to: place) != .onScreen else { return }
+            let isPaused = phase == .paused
+            read(from: here, isPageTop: true, resting: Self.settlingIn)
+            if isPaused { pause() }
+            return
+        }
         updateHint()
         guard let narrated, phase == .running || phase == .paused || phase == .finding else { return }
         isLookingAway = pages?.narrationDistance(to: narrated.position) != .onScreen

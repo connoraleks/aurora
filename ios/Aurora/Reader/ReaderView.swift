@@ -97,7 +97,7 @@ struct ReaderView: View {
                     // With the controls over the page, a tap puts them away first.
                     picksLines: !showsChrome || laptopCrease != nil,
                     wantsLine: model.readAlong.phase == .needsLine,
-                    hidesPageNumbers: !showsChrome && model.readAlong.saysWhatToDo
+                    hidesPageNumbers: pillFillsFoot
                 ) {
                     withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
                 }
@@ -158,6 +158,7 @@ struct ReaderView: View {
         // The closed book shows the status bar with its controls (Connor, 2026-12-16): on the
         // folded Duo hiding it collapses the side column the close and page buttons sit in.
         .statusBarHidden(bookCover == nil ? !showsChrome : !coverControlsShown)
+        .persistentSystemOverlays(pillFillsFoot ? .hidden : .automatic)
         .onReaderPage(isDark: isDarkPage)
         .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
@@ -500,6 +501,9 @@ struct ReaderView: View {
 
     // MARK: - Reading along
 
+    /// The pill over the bare page is a wide one: the page number and the home bar make way.
+    private var pillFillsFoot: Bool { !showsChrome && model.readAlong.saysWhatToDo }
+
     /// Over the bare page: at its foot on the left, clear of the page number.
     @ViewBuilder
     private func pagePill(_ insets: EdgeInsets) -> some View {
@@ -526,7 +530,7 @@ struct ReaderView: View {
         withAnimation(.easeInOut(duration: 0.2)) { showsChrome = false }
     }
 
-    private static let readAlongLabel = "Read along with your audiobook"
+    private static let readAlongLabel = "Read along, or at a set pace"
 
     /// Down the Duo's side the tools' column is full, so this one has the free corner across
     /// from it, level with the light/dark switch.
