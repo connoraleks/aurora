@@ -19,7 +19,7 @@ test("a new reader signs up with an emailed code, then comes back with a passwor
   await page.getByLabel("Your name").fill("Robin Tester");
   await page.getByRole("button", { name: "Continue" }).click();
   // The walkthrough comes once, right after signing up.
-  await expect(page.getByRole("heading", { level: 1, name: "Pick a theme" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "What do you like to read?" })).toBeVisible();
   await closeWalkthrough(page);
   await expect(page.getByRole("heading", { level: 1, name: /Robin/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Getting started" })).toBeVisible();

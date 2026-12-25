@@ -15,8 +15,31 @@ final class MakeItYoursTests: XCTestCase {
     }
 
     func testStepsLeaveOutWhatThereIsnt() {
-        XCTAssertEqual(MakeItYoursStep.steps(shelfLook: true, icons: true), [.theme, .picture, .bookcase, .icon, .widgets, .more])
-        XCTAssertEqual(MakeItYoursStep.steps(shelfLook: false, icons: false), [.theme, .picture, .widgets, .more])
+        XCTAssertEqual(MakeItYoursStep.steps(genres: true, shelfLook: true, icons: true), [.genres, .books, .theme, .picture, .bookcase, .icon, .widgets, .more])
+        XCTAssertEqual(MakeItYoursStep.steps(genres: false, shelfLook: false, icons: false), [.books, .theme, .picture, .widgets, .more])
+    }
+
+    /// The website's rules too (addFavorite in src/domain/profile-space.ts).
+    func testFavoritesNeverHoldABookTwiceOrANinth() {
+        let books = (1 ... 9).map { SpaceBook(id: UUID(), title: "Book \($0)", authors: ["Ada Whitcombe"], coverUrl: nil) }
+        var picked: [SpaceBook] = []
+        FavoritePicks.add(books[0], to: &picked)
+        FavoritePicks.add(books[0], to: &picked)
+        XCTAssertEqual(picked, [books[0]])
+        for book in books { FavoritePicks.add(book, to: &picked) }
+        XCTAssertEqual(picked, Array(books.prefix(8)))
+    }
+
+    func testGenresAreKeptOnceAndStopAtTwelve() {
+        var genres: [String] = []
+        FavoritePicks.add(typed: "  cozy fantasy ", to: &genres)
+        FavoritePicks.add(typed: "Cozy Fantasy", to: &genres)
+        FavoritePicks.add(typed: "   ", to: &genres)
+        XCTAssertEqual(genres, ["Cozy fantasy"])
+        FavoritePicks.toggle("cozy fantasy", in: &genres)
+        XCTAssertEqual(genres, [])
+        for i in 1 ... 13 { FavoritePicks.toggle("Genre \(i)", in: &genres) }
+        XCTAssertEqual(genres.count, ProfileShowcaseRules.genresMax)
     }
 
     func testEveryWidgetHasItsPicture() {

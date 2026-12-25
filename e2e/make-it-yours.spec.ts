@@ -46,3 +46,39 @@ test("Make it yours doesn't cover a link, and closes even when the account can't
   await closeWalkthrough(page);
   await expect(page.getByRole("heading", { level: 1, name: /Robin/ })).toBeVisible();
 });
+
+test("a new reader's genres and favorite books dress the walkthrough and their page, not their Library", async ({ reader }) => {
+  const { page } = await reader("Robin Tester", { walked: false });
+  await walkthroughWorks(page);
+  await expect(page.getByRole("heading", { name: "What do you like to read?" })).toBeVisible();
+  await page.getByRole("button", { name: "Fantasy", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Fantasy", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("heading", { name: "Pick your favorite books" })).toBeVisible();
+  for (const [words, title] of [["lantern", "The Lantern Keeper"], ["salt road", "The Salt Road"]]) {
+    await page.getByRole("searchbox", { name: "Search for a book you love" }).fill(words);
+    await page.getByRole("button", { name: new RegExp(`${title}.*Add`) }).click();
+    await expect(page.getByRole("button", { name: `Remove ${title}` })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Remove The Salt Road" }).click();
+  await expect(page.getByRole("button", { name: "Remove The Salt Road" })).toHaveCount(0);
+
+  // Their own book stands on the shelf they dress, in place of the stand-ins.
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("heading", { name: "Set up your bookcase" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /The Lantern Keeper/ })).toBeVisible();
+
+  // Kept when they come back.
+  await expect(async () => {
+    await page.goto("/make-it-yours");
+    await expect(page.getByRole("button", { name: "Fantasy", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+  }).toPass();
+  await walkthroughWorks(page);
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("button", { name: "Remove The Lantern Keeper" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove The Salt Road" })).toHaveCount(0);
+
+  await page.goto("/shelf");
+  await expect(page.getByText("The Lantern Keeper")).toHaveCount(0);
+});

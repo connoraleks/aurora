@@ -61,12 +61,25 @@ export async function fetchAudibleChapters(asin: string): Promise<AudibleChapter
   }
 }
 
-/** A title's author, series and length by ASIN, from Audible's public catalog (no account). */
-export async function audibleProduct(asin: string): Promise<AudibleProduct | null> {
+/**
+ * A title's author, series and length by ASIN, from Audible's public catalog (no account).
+ * Null when it has no such title; throws when Audible can't be reached.
+ */
+export async function audibleProductOrThrow(asin: string): Promise<AudibleProduct | null> {
   if (!ASIN.test(asin)) return null;
   const params = new URLSearchParams({ response_groups: "contributors,product_attrs,series" });
   try {
     return parseAudibleProduct(await getJson(`https://api.audible.com/1.0/catalog/products/${asin}?${params}`));
+  } catch (error) {
+    if (error instanceof Error && /responded 40[04]/.test(error.message)) return null;
+    throw error;
+  }
+}
+
+/** A title's author, series and length by ASIN; null when Audible can't be reached. */
+export async function audibleProduct(asin: string): Promise<AudibleProduct | null> {
+  try {
+    return await audibleProductOrThrow(asin);
   } catch (error) {
     console.warn("Audible product lookup failed", error);
     return null;

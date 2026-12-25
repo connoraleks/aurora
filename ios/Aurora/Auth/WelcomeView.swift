@@ -139,20 +139,7 @@ struct WelcomeView: View {
             FlowLayout(spacing: 8) {
                 ForEach(HeardFrom.allCases) { choice in
                     let picked = heardFrom == choice
-                    Button {
-                        heardFrom = picked ? nil : choice
-                    } label: {
-                        Text(choice.label)
-                            .font(.subheadline)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
-                            .foregroundStyle(picked ? Theme.primaryInk : Theme.inkMuted)
-                            .background(Capsule().fill(picked ? Theme.primary : Color.clear))
-                            .overlay(Capsule().strokeBorder(picked ? Color.clear : Theme.fieldEdge))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(picked ? .isSelected : [])
+                    PickChip(label: choice.label, picked: picked) { heardFrom = picked ? nil : choice }
                 }
             }
         }

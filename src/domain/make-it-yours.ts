@@ -7,7 +7,7 @@
  * next time they come to Home (web) or open the app (iPhone). Opening it any way counts, so closing
  * it is enough, and signup_answers.make_it_yours_seen_at remembers it on every device.
  */
-export type MakeItYoursStep = "theme" | "picture" | "bookcase" | "more";
+export type MakeItYoursStep = "genres" | "books" | "theme" | "picture" | "bookcase" | "more";
 
 /** Whether the walkthrough still has to open by itself. Unknown (it couldn't be read): it waits. */
 export type MakeItYoursState = "seen" | "due" | "unknown";
