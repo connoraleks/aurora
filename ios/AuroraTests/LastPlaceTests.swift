@@ -70,7 +70,7 @@ final class LastPlaceTests: XCTestCase {
             ClubRoute.meetings(clubId), ClubRoute.meeting(clubId: clubId, meetingId: otherId),
             ClubRoute.vote(clubId), ClubRoute.polls(clubId), ClubRoute.wishlists(clubId),
             ClubRoute.reports(clubId), ClubRoute.books(clubId), ClubRoute.people(clubId),
-            ClubRoute.goal(clubId), ClubRoute.goals,
+            ClubRoute.goal(clubId), ClubRoute.goal(clubId, year: 2026), ClubRoute.goals,
         ]
         for page in pages {
             var path = NavigationPath()

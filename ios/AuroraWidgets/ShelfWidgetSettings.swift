@@ -20,8 +20,8 @@ enum ShelfStyle: String, AppEnum, CaseIterable {
         .oak: "Oak",
         .white: "White",
         .black: "Black",
-        .themeMain: "My theme's main color",
-        .themeAccent: "My theme's accent",
+        .themeMain: "My app theme's main color",
+        .themeAccent: "My app theme's accent",
         .blush: "Blush",
         .mustard: "Mustard yellow",
         .terracotta: "Terracotta",
@@ -31,10 +31,10 @@ enum ShelfStyle: String, AppEnum, CaseIterable {
         .plum: "Plum",
         .glassClear: "Glass",
         .plain: "No shelf",
-        .glassNight: "Glass, night",
-        .glassSoft: "Glass, soft cover",
-        .glass: "Glass, cover color",
-        .glassTheme: "Glass, my theme",
+        .glassNight: "Glass, night glow",
+        .glassSoft: "Glass, your book's cover, muted",
+        .glass: "Glass, your book's cover",
+        .glassTheme: "Glass, my app theme",
     ]
 
     /// Glass spines on a frosted ledge.
@@ -101,8 +101,8 @@ enum ShelfBackground: String, AppEnum, CaseIterable {
         .black: "Black",
         .cream: "Cream",
         .gray: "Pale gray",
-        .themeMain: "My theme's main color",
-        .themeAccent: "My theme's accent",
+        .themeMain: "My app theme's main color",
+        .themeAccent: "My app theme's accent",
         .blush: "Blush",
         .mustard: "Mustard yellow",
         .terracotta: "Terracotta",
@@ -114,11 +114,11 @@ enum ShelfBackground: String, AppEnum, CaseIterable {
         .night: "Night glow",
         .cover: "Your book's cover",
         .softCover: "Your book's cover, muted",
-        .theme: "My app theme, as in the app",
+        .theme: "My app theme",
     ]
 
-    /// The plain colors; nil for the ones drawn their own way, which are all dark, and for a theme
-    /// with no main color, which gets walnut's brown.
+    /// The plain colors, and your app theme's own; nil for the ones drawn their own way, which are all
+    /// dark, and for a theme with no main color, which gets walnut's brown.
     func wall(_ theme: WidgetAppTheme?) -> ShelfWall? {
         switch self {
         case .black: .black
@@ -133,7 +133,8 @@ enum ShelfBackground: String, AppEnum, CaseIterable {
         case .blue: .blue
         case .burgundy: .burgundy
         case .plum: .plum
-        case .match, .brown, .smoked, .night, .cover, .softCover, .theme: nil
+        case .theme: theme?.wall
+        case .match, .brown, .smoked, .night, .cover, .softCover: nil
         }
     }
 

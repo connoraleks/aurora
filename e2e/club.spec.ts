@@ -93,3 +93,31 @@ test("a club without a book yet schedules a meeting", async ({ reader }) => {
   const { page } = await reader("Robin Tester");
   await schedule(page, await startClub(page, "Early Birds"));
 });
+
+test("the club chat says when a meeting is now, and that it was canceled", async ({ reader }) => {
+  const { page } = await reader("Robin Tester");
+  const club = await startClub(page, "Early Birds");
+  await schedule(page, club);
+  const meeting = new URL(page.url()).pathname;
+
+  await page.goto("/messages");
+  await page.getByRole("main").getByRole("link", { name: /Early Birds/ }).first().click();
+  await page.waitForURL("**/messages/*");
+  const chat = page.url();
+  const line = page.getByRole("link", { name: /scheduled Part one/ });
+  await expect(line).toContainText("Mar 12, 7:30 PM");
+
+  await page.goto(`${meeting}/edit`);
+  await page.getByLabel("Starts").fill(`${new Date().getFullYear() + 1}-03-19T18:00`);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.waitForURL(`**${meeting}`);
+  await page.goto(chat);
+  await expect(line).toContainText("Mar 19, 6:00 PM");
+
+  await page.goto(`${meeting}/edit`);
+  await page.getByRole("button", { name: "Cancel this meeting" }).click();
+  await page.waitForURL(`**${club}/meetings`);
+  await page.goto(chat);
+  await expect(line).toContainText("scheduled Part one, now canceled");
+  await expect(line).toHaveAttribute("href", `${club}/meetings`);
+});

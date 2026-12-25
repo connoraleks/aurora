@@ -7,7 +7,8 @@ import SwiftUI
 // and the website's /clubs/[id]/goal and /goal pages.
 
 /// One row of public.club_goal(). `target` is nil when no goal is set for that year.
-struct ClubGoalRow: Decodable, Hashable {
+struct ClubGoalRow: Decodable, Hashable, Identifiable {
+    var id: Int { year }
     let year: Int
     /// "books" or "pages".
     let kind: String?
@@ -74,6 +75,20 @@ struct ClubGoalRow: Decodable, Hashable {
     }
 }
 
+/// What a club's goal screen shows (getClubGoalScreen on the website).
+struct ClubGoalScreen {
+    let row: ClubGoalRow
+    /// In December, next year's goal under this year's, for whoever can set it or once it is set.
+    let next: ClubGoalRow?
+
+    /// The goal of the year asked for when it has one, else the one the club is about now.
+    init?(asked: ClubGoalRow?, now: ClubGoalRow?, next: ClubGoalRow?) {
+        guard let row = asked?.goal == nil ? now : asked else { return nil }
+        self.row = row
+        self.next = next.flatMap { $0.year == row.year + 1 && ($0.goal != nil || $0.canEdit) ? $0 : nil }
+    }
+}
+
 enum ClubGoal {
     struct Goal: Hashable {
         let kind: String
@@ -111,6 +126,31 @@ enum ClubGoal {
 
     /// "4 books from you".
     static func mine(_ kind: String, _ amount: Int) -> String { "\(n(amount)) \(unit(kind, amount)) from you" }
+
+    /// Next year's goal in one line, under this year's: "2027 goal: 60 books", or when it starts.
+    static func ahead(_ row: ClubGoalRow) -> String {
+        row.goal.map { "\(String($0.year)) goal: \(n($0.target)) \(unit($0.kind, $0.target))" } ?? "\(String(row.year)) starts January 1"
+    }
+
+    /// The year now, in UTC like app.club_goal_year in the database.
+    static func currentYear(_ now: Date = Date()) -> Int { utc.component(.year, from: now) }
+
+    /// In December, the year a club can plan ahead for. Nil the rest of the year.
+    static func nextYear(_ now: Date = Date()) -> Int? {
+        utc.component(.month, from: now) == 12 ? currentYear(now) + 1 : nil
+    }
+
+    /// The `?year=` of a goal screen's address, or nil when it isn't a year a goal can have.
+    static func year(inAddress address: String) -> Int? {
+        URLComponents(string: address)?.queryItems?.first { $0.name == "year" }?.value
+            .flatMap { Int($0) }.flatMap { (2000 ... 2100).contains($0) ? $0 : nil }
+    }
+
+    private static let utc: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }()
 
     static func fraction(_ g: Goal) -> Double { g.target > 0 ? max(0, min(1, Double(g.progress) / Double(g.target))) : 0 }
 
@@ -161,8 +201,6 @@ enum ClubGoal {
     private static func dayOfYear(_ day: String) -> Int {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return 1 }
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
         guard let date = utc.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return 1 }
         return utc.ordinality(of: .day, in: .year, for: date) ?? 1
     }
@@ -180,7 +218,7 @@ enum ClubGoal {
 
 extension AuroraAPI {
     /// A club's goal for a year (nil year: the one its goal screen is about, this year or next
-    /// year in December). Nil when you're not a member.
+    /// year in December when this year has none). Nil when you're not a member.
     func clubGoal(clubId: UUID, year: Int? = nil) async throws -> ClubGoalRow? {
         struct Params: Encodable { let p_club: UUID; let p_year: Int? }
         let rows: [ClubGoalRow] = try await client
@@ -188,6 +226,20 @@ extension AuroraAPI {
             .execute()
             .value
         return rows.first
+    }
+
+    /// What a club's goal screen shows, asked for a year or not. Nil when you're not a member.
+    func clubGoalScreen(clubId: UUID, year: Int?) async throws -> ClubGoalScreen? {
+        async let now = clubGoal(clubId: clubId)
+        async let asked = clubGoalRow(clubId: clubId, in: year)
+        async let next = clubGoalRow(clubId: clubId, in: ClubGoal.nextYear())
+        return try await ClubGoalScreen(asked: asked, now: now, next: next)
+    }
+
+    /// The extra years a goal screen may show: nil without one, or when it can't be read.
+    private func clubGoalRow(clubId: UUID, in year: Int?) async -> ClubGoalRow? {
+        guard let year else { return nil }
+        return (try? await clubGoal(clubId: clubId, year: year)) ?? nil
     }
 
     /// Set, change or (nil target) take down a club's goal. Owner and admins only.
@@ -274,14 +326,19 @@ struct ClubGoalCard: View {
 struct ClubGoalView: View {
     let api: AuroraAPI
     let clubId: UUID
+    /// The year a notification or a link is about; nil for the one the club is about now.
+    var year: Int?
     /// Shown inside the /goal chooser when you're in one club: no title or screen name of its own.
     var embedded = false
-    @State private var row: ClubGoalRow?
+    @State private var screen: ClubGoalScreen?
     @State private var club: AuroraAPI.ClubDetail?
     @State private var me: UUID?
     @State private var loaded = false
-    @State private var editing = false
+    /// The year whose goal is being set or changed.
+    @State private var editing: ClubGoalRow?
     @State private var error: String?
+
+    private var row: ClubGoalRow? { screen?.row }
 
     var body: some View {
         if embedded {
@@ -328,11 +385,9 @@ struct ClubGoalView: View {
             }
         }
         .task { await load() }
-        .sheet(isPresented: $editing) {
-            if let row {
-                ClubGoalEditor(api: api, clubId: clubId, year: row.year, members: club?.members.count ?? max(1, row.members), current: row.goal) {
-                    await load()
-                }
+        .sheet(item: $editing) { row in
+            ClubGoalEditor(api: api, clubId: clubId, year: row.year, members: club?.members.count ?? max(1, row.members), current: row.goal) {
+                await load()
             }
         }
         .errorAlert($error)
@@ -345,13 +400,29 @@ struct ClubGoalView: View {
             } else if !row.canEdit {
                 EmptyNote("No goal yet", detail: "Ask your club's owner or an admin to set one. Your reading will count from January 1.")
             }
-            if row.canEdit {
-                Button(row.goal == nil ? "Set the goal" : "Change the goal") { editing = true }
+            // A year that is over can be looked at, not changed (set_club_goal).
+            if row.canEdit, row.year >= ClubGoal.currentYear() {
+                Button(row.goal == nil ? "Set the goal" : "Change the goal") { editing = row }
                     .buttonStyle(PillButtonStyle(kind: row.goal == nil ? .primary : .secondary))
             }
+            if let next = screen?.next { nextYear(next) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
+    }
+
+    /// Next year's goal under this year's, the same line your own goal has.
+    @ViewBuilder
+    private func nextYear(_ next: ClubGoalRow) -> some View {
+        Divider().overlay(Theme.line)
+        SectionHeaderRow {
+            Text(ClubGoal.ahead(next)).font(.footnote).foregroundStyle(Theme.inkMuted)
+        } trailing: {
+            if next.canEdit {
+                PanelButton(next.goal == nil ? "Set a \(String(next.year)) goal" : "Change") { editing = next }
+                    .accessibilityLabel(next.goal == nil ? "Set a \(String(next.year)) goal" : "Change the \(String(next.year)) goal")
+            }
+        }
     }
 
     private func leadersCard(_ row: ClubGoalRow, goal: ClubGoal.Goal) -> some View {
@@ -389,11 +460,11 @@ struct ClubGoalView: View {
     }
 
     private func load() async {
-        async let goalTask = api.clubGoal(clubId: clubId)
+        async let goalTask = api.clubGoalScreen(clubId: clubId, year: year)
         async let clubTask = api.club(clubId)
         async let meTask = api.currentUserId()
         do {
-            row = try await goalTask
+            screen = try await goalTask
         } catch {
             self.error = ErrorText.reason(error)
         }
@@ -562,13 +633,7 @@ struct ClubGoalsView: View {
     }
 
     private var year: Int {
-        clubs.lazy.compactMap(\.row).first?.year ?? {
-            let now = Date()
-            var utc = Calendar(identifier: .gregorian)
-            utc.timeZone = TimeZone(identifier: "UTC")!
-            let y = utc.component(.year, from: now)
-            return utc.component(.month, from: now) == 12 ? y + 1 : y
-        }()
+        clubs.lazy.compactMap(\.row).first?.year ?? ClubGoal.nextYear() ?? ClubGoal.currentYear()
     }
 
     private func load() async {

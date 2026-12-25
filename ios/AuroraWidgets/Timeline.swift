@@ -58,7 +58,7 @@ enum WidgetTimes {
     }
 }
 
-/// For the goal and streak widgets, which have no settings.
+/// For the widgets with no settings.
 struct SnapshotProvider: TimelineProvider {
     func placeholder(in context: Context) -> SnapshotEntry {
         SnapshotEntry(date: Date(), snapshot: .sample)
@@ -194,8 +194,8 @@ enum CoverColors: String, AppEnum {
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Colors"
     static var caseDisplayRepresentations: [CoverColors: DisplayRepresentation] = [
-        .theme: "My theme: your app's colors",
-        .cover: "Cover: your book's own colors",
+        .theme: "My app theme",
+        .cover: "Your book's cover",
     ]
 
     /// The entry's background setting: the Cover widget always draws the art, so `.theme` only

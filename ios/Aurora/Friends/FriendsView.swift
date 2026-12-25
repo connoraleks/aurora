@@ -632,7 +632,7 @@ extension View {
             case .reports(let id): ClubReportsView(api: api, clubId: id)
             case .books(let id): ClubBooksView(api: api, clubId: id)
             case .people(let id): ClubPeopleView(api: api, clubId: id)
-            case .goal(let id): ClubGoalView(api: api, clubId: id)
+            case .goal(let id, let year): ClubGoalView(api: api, clubId: id, year: year)
             case .goals: ClubGoalsView(api: api)
             }
         }

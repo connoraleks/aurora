@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clubGoalFraction, clubGoalMine, clubGoalPace, clubGoalProgress, clubGoalSeason, clubGoalTitle, suggestedClubTarget } from "./club-goals";
+import { clubGoalAhead, clubGoalFraction, clubGoalMine, clubGoalPace, clubGoalPath, clubGoalProgress, clubGoalSeason, clubGoalTitle, clubGoalYearParam, nextClubGoalYear, suggestedClubTarget } from "./club-goals";
 
 describe("club goals", () => {
   it("reads as a shared number", () => {
@@ -19,6 +19,21 @@ describe("club goals", () => {
   it("caps the bar at full", () => {
     expect(clubGoalFraction({ target: 10, progress: 15 })).toBe(1);
     expect(clubGoalFraction({ target: 10, progress: 5 })).toBe(0.5);
+  });
+
+  it("offers next year's goal in December, by UTC", () => {
+    expect(nextClubGoalYear(new Date("2026-11-30T23:59:00Z"))).toBeNull();
+    expect(nextClubGoalYear(new Date("2026-12-01T00:00:00Z"))).toBe(2027);
+    expect(nextClubGoalYear(new Date("2027-01-01T00:00:00Z"))).toBeNull();
+    expect(clubGoalAhead({ year: 2027, kind: null, target: null })).toBe("2027 starts January 1");
+    expect(clubGoalAhead({ year: 2027, kind: "pages", target: 12000 })).toBe("2027 goal: 12,000 pages");
+  });
+
+  it("can name its year in the address", () => {
+    expect(clubGoalPath("c1")).toBe("/clubs/c1/goal");
+    expect(clubGoalPath("c1", 2026)).toBe("/clubs/c1/goal?year=2026");
+    expect(clubGoalYearParam("2026")).toBe(2026);
+    for (const odd of [undefined, "", "26", "1999", "2101", "2026.5", "next", ["2026", "2027"]]) expect(clubGoalYearParam(odd)).toBeNull();
   });
 
   it("waits for the year to start", () => {

@@ -381,15 +381,10 @@ final class WidgetShelvesTests: XCTestCase {
         }
     }
 
-    /// The Cover widget's panel on My theme: always cream, and the bookshelf's very wall when that
-    /// one is cream too, so the two widgets match.
-    func testCoverPanelMatchesTheShelfAndReads() throws {
-        for color in ["#547b7f", "#2f5fb3", "#2f6f73", "#3b3a6b"] {
-            XCTAssertEqual(ShelfWall.painted(color, alwaysCream: true), ShelfWall.painted(color), color)
-        }
+    /// The Cover widget's panel on My theme: small words and buttons on any color.
+    func testCoverPanelReads() throws {
         for color in ["#547b7f", "#2f5fb3", "#3b3a6b", "#f2a65a", "#6f9a5e", "#f2c14e", "#ffffff", "#00ff00", "#000000"] {
-            let panel = try XCTUnwrap(ShelfWall.painted(color, alwaysCream: true))
-            XCTAssertFalse(panel.isLight)
+            let panel = try XCTUnwrap(ShelfWall.painted(color))
             let ink = try XCTUnwrap(SpineColour.RGB(hex: panel.ink))
             for wall in panel.seen {
                 XCTAssertGreaterThanOrEqual(wall.mixed(with: ink, panel.mutedOpacity).contrast(with: wall), 4.5, "small text on \(color)")

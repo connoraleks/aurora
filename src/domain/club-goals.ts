@@ -30,7 +30,22 @@ export interface ClubWithGoal {
 
 /** The universal link an App Store event or a share points at: it opens your club's goal. */
 export const CLUB_GOAL_PATH = "/goal";
-export const clubGoalPath = (clubId: string) => `/clubs/${clubId}/goal`;
+/** A club's goal screen, on the year it is about now or on the one named (a notification names its year). */
+export const clubGoalPath = (clubId: string, year?: number | null) => `/clubs/${clubId}/goal${year ? `?year=${year}` : ""}`;
+
+/** `?year=` on a goal screen's address, or null when it isn't a year a goal can have. */
+export function clubGoalYearParam(value: string | string[] | undefined): number | null {
+  const year = typeof value === "string" && /^\d{4}$/.test(value) ? Number(value) : 0;
+  return year >= 2000 && year <= 2100 ? year : null;
+}
+
+/**
+ * In December, the year a club can plan ahead for: its goal screen offers it under this year's
+ * goal. Null the rest of the year. UTC, like app.club_goal_year in the database.
+ */
+export function nextClubGoalYear(now: Date = new Date()): number | null {
+  return now.getUTCMonth() === 11 ? now.getUTCFullYear() + 1 : null;
+}
 
 export const CLUB_GOAL_LIMITS: Record<ClubGoalKind, { min: number; max: number }> = {
   books: { min: 1, max: 5000 },
@@ -57,6 +72,11 @@ export function clubGoalTitle(goal: { kind: ClubGoalKind; target: number; year: 
 /** "18 of 60 books". */
 export function clubGoalProgress(goal: { kind: ClubGoalKind; target: number; progress: number }): string {
   return `${n(goal.progress)} of ${n(goal.target)} ${unit(goal.kind, goal.target)}`;
+}
+
+/** Next year's goal in one line, under this year's: "2027 goal: 60 books", or when it starts. */
+export function clubGoalAhead(goal: { kind: ClubGoalKind | null; target: number | null; year: number }): string {
+  return goal.kind && goal.target ? `${goal.year} goal: ${n(goal.target)} ${unit(goal.kind, goal.target)}` : `${goal.year} starts January 1`;
 }
 
 /** "4 books from you", "1,200 pages from you". */

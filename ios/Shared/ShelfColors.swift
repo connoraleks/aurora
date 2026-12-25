@@ -67,11 +67,10 @@ struct ShelfWall: Equatable {
 
     /// A wall painted `hex`, any color at all: near-black or cream ink, whichever reads better, and
     /// the wall a little darker or lighter where neither reads at 4.5:1, sheen and all. Nil when it isn't a color.
-    /// `alwaysCream` keeps the ink cream, on a light color deepened until it reads.
-    static func painted(_ hex: String?, alwaysCream: Bool = false) -> ShelfWall? {
+    static func painted(_ hex: String?) -> ShelfWall? {
         guard var color = SpineColour.RGB(hex: hex), let dark = SpineColour.RGB(hex: "#15110f"), let cream = SpineColour.RGB(hex: "#fdf8ee") else { return nil }
         let white = SpineColour.RGB(1, 1, 1), black = SpineColour.RGB(0, 0, 0)
-        let isLight = !alwaysCream && dark.contrast(with: color) >= cream.contrast(with: color)
+        let isLight = dark.contrast(with: color) >= cream.contrast(with: color)
         let ink = isLight ? dark : cream
         var wall = ShelfWall(top: "", bottom: "", ink: ink.hex, inkMuted: ink.hex, isLight: isLight)
         for _ in 0 ..< 40 {

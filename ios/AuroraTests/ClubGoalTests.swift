@@ -64,6 +64,37 @@ final class ClubGoalTests: XCTestCase {
         XCTAssertNil(unset.myAmount)
     }
 
+    private func at(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
+
+    func testOffersNextYearsGoalInDecemberByUTC() {
+        XCTAssertNil(ClubGoal.nextYear(at("2026-11-30T23:59:00Z")))
+        XCTAssertEqual(ClubGoal.nextYear(at("2026-12-01T00:00:00Z")), 2027)
+        XCTAssertNil(ClubGoal.nextYear(at("2027-01-01T00:00:00Z")))
+        XCTAssertEqual(ClubGoal.currentYear(at("2027-01-01T00:00:00Z")), 2027)
+        XCTAssertEqual(ClubGoal.ahead(ClubGoalRow(year: 2027)), "2027 starts January 1")
+        XCTAssertEqual(ClubGoal.ahead(ClubGoalRow(year: 2027, kind: "pages", target: 12000)), "2027 goal: 12,000 pages")
+    }
+
+    /// The rules of getClubGoalScreen on the website.
+    func testScreenShowsTheYearAskedForAndNextYearUnderThisYears() {
+        let reached = ClubGoalRow(year: 2026, kind: "books", target: 24, progress: 24, canEdit: true)
+        let open = ClubGoalRow(year: 2027, canEdit: true)
+        let set = ClubGoalRow(year: 2027, kind: "books", target: 60)
+        // Reached in December: it stays, with next year's under it.
+        let screen = ClubGoalScreen(asked: nil, now: reached, next: open)
+        XCTAssertEqual(screen?.row, reached)
+        XCTAssertEqual(screen?.next, open)
+        // Members see next year's once it is set.
+        XCTAssertNil(ClubGoalScreen(asked: nil, now: reached, next: ClubGoalRow(year: 2027))?.next)
+        XCTAssertEqual(ClubGoalScreen(asked: nil, now: reached, next: set)?.next, set)
+        // A notification about next year's goal opens that one, and one about a goal taken down the club's goal now.
+        XCTAssertEqual(ClubGoalScreen(asked: set, now: reached, next: set)?.row, set)
+        XCTAssertNil(ClubGoalScreen(asked: set, now: reached, next: set)?.next)
+        XCTAssertEqual(ClubGoalScreen(asked: open, now: reached, next: open)?.row, reached)
+        // Not a member.
+        XCTAssertNil(ClubGoalScreen(asked: nil, now: nil, next: nil))
+    }
+
     func testLinksOpenTheGoal() {
         let club = UUID()
         XCTAssertEqual(DeepLinks.route(for: URL(string: "https://bookworms.live/goal")!), .club(.goals))
@@ -74,6 +105,13 @@ final class ClubGoalTests: XCTestCase {
         XCTAssertNil(DeepLinks.route(for: URL(string: "https://bookworms.live/clubs/not-a-club/goal")!))
         XCTAssertEqual(AppNotification.destination(forPath: "/goal"), .club(.goals))
         XCTAssertEqual(AppNotification.destination(forPath: "/clubs/\(club.uuidString)/goal"), .club(.goal(club)))
+        // A notification names its year.
+        XCTAssertEqual(AppNotification.destination(forPath: "/clubs/\(club.uuidString)/goal?year=2026"), .club(.goal(club, year: 2026)))
+        XCTAssertEqual(AppNotification.destination(forPath: "/clubs/\(club.uuidString)/goal?year=26"), .club(.goal(club)))
+        XCTAssertEqual(
+            DeepLinks.route(for: URL(string: "https://bookworms.live/clubs/\(club.uuidString)/goal?year=2026")!),
+            .club(.goal(club, year: 2026))
+        )
     }
 
     func testGoalNotifications() throws {
@@ -88,7 +126,7 @@ final class ClubGoalTests: XCTestCase {
         let set = try note(#"{"actor_name":"Ana","club_name":"Night Owls","goal_event":"set","year":2027,"goal_kind":"books","target":60}"#)
         XCTAssertEqual(set.text().title, "Ana set a 2027 goal for Night Owls")
         XCTAssertEqual(set.text().body, "60 books together in 2027. Everything you read counts.")
-        XCTAssertEqual(set.destination, .club(.goal(club)))
+        XCTAssertEqual(set.destination, .club(.goal(club, year: 2027)))
         let reached = try note(#"{"club_name":"Night Owls","goal_event":"reached","year":2027,"goal_kind":"pages","target":12000}"#)
         XCTAssertEqual(reached.text().title, "Night Owls reached its 2027 goal")
         XCTAssertEqual(reached.text().body, "12,000 pages together in 2027. Well read, everyone.")
