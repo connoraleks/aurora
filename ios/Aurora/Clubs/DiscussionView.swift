@@ -248,7 +248,9 @@ struct DiscussionView: View {
 
     /// A spot the club marked: its words, what was said, the emoji, and Reply.
     private func passageCard(_ passage: Passage, threads: [CommentThread], _ d: Discussion) -> some View {
-        let comments = threads.flatMap { [$0.comment] + $0.replies }.filter { $0.deletedAt == nil }.sorted { $0.createdAt < $1.createdAt }
+        // In steps, with the type named: as one chain it is too much for the compiler.
+        let all: [DiscussionComment] = threads.flatMap { [$0.comment] + $0.replies }
+        let comments = all.filter { $0.deletedAt == nil }.sorted { $0.createdAt < $1.createdAt }
         return VStack(alignment: .leading, spacing: 14) {
             PassageHeading(passage: passage, totalPages: d.totalPages, filterProfanity: filterProfanity)
             ForEach(comments) { comment in
