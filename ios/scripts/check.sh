@@ -78,6 +78,18 @@ pose() {
   return 1
 }
 
+# Turns the unfolded simulator upright.
+turn() {
+  for _ in 1 2 3; do
+    swift scripts/fold-simulator.swift turned
+    sleep 8
+    xcrun simctl io "$(cat "$OUT/simulator")" screenshot --display=3 "$OUT/inner.png" >/dev/null 2>&1 || continue
+    sips -g pixelWidth -g pixelHeight "$OUT/inner.png" | awk '/Width/ {w=$2} /Height/ {h=$2} END {exit !(h > w)}' && return 0
+  done
+  echo "The simulator didn't turn upright." >&2
+  return 1
+}
+
 # Runs a scheme's tests; the results go to <name>.xcresult and their totals to <name>.json.
 run() {
   local scheme="$1" name="$2" status=0; shift 2
@@ -131,11 +143,14 @@ case "${1:-}" in
         pose "${fold%-tall}" || { status=1; continue; }
         posed="${fold%-tall}"
       fi
+      if [ "$fold" = unfolded-tall ]; then turn || status=1; fi
       # The Duo's outer screen is display 1, the inner one 3. Only the one in use is lit.
       if [ "$posed" = unfolded ]; then camera 3 & else camera 1 & fi
       export TEST_RUNNER_PICTURES_FOLD="$fold"
       run AuroraUITests "Pictures-$fold" -only-testing:AuroraUITests/PictureTests || status=$?
       kill %% && wait %% 2>/dev/null || true
+      # Started again, it's folded and the right way up.
+      if [ "$fold" = unfolded-tall ]; then xcrun simctl shutdown "$(cat "$OUT/simulator")"; posed=folded; fi
     done
     ls "$OUT/pictures"
     exit $status

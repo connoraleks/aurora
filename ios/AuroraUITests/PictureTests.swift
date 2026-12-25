@@ -10,8 +10,6 @@ final class PictureTests: XCTestCase {
     func testTakePictures() throws {
         // A screen that doesn't open still gets its picture, and the rest theirs.
         continueAfterFailure = true
-        // Unfolded, the Duo is wide until it's turned.
-        if fold != "folded" { XCUIDevice.shared.orientation = fold == "unfolded-tall" ? .portrait : .landscapeLeft }
         let every = SampleScreens.all.map(\.screen).joined(separator: ",")
         for item in list("SCREENS", every) {
             // "you:you-theme" plays a script on the screen first (ShowcaseDriver), to open a sheet.
@@ -52,7 +50,7 @@ final class PictureTests: XCTestCase {
             // The same picture again is the end of the page.
             if picture == last { return }
             last = picture
-            XCTAssertFalse(isBlack(picture), "the picture of \(name) is black: it's of the screen that's off")
+            check(picture, name)
             XCTAssertNoThrow(try picture.write(to: folder.appending(path: "pictures/\(name)-\(page).png")))
         }
     }
@@ -84,8 +82,14 @@ final class PictureTests: XCTestCase {
         return try? Data(contentsOf: look)
     }
 
-    private func isBlack(_ picture: Data) -> Bool {
-        guard let image = UIImage(data: picture)?.cgImage else { return true }
+    private func check(_ picture: Data, _ name: String) {
+        guard let image = UIImage(data: picture)?.cgImage else { return XCTFail("the picture of \(name) can't be read") }
+        // The unfolded Duo is wide until it's turned.
+        XCTAssertEqual(image.width > image.height, fold == "unfolded", "the picture of \(name) is \(image.width) by \(image.height)")
+        XCTAssertFalse(isBlack(image), "the picture of \(name) is black: it's of the screen that's off")
+    }
+
+    private func isBlack(_ image: CGImage) -> Bool {
         // Drawn into a single gray pixel, that pixel is the picture's average.
         guard let pixel = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
                                     space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
