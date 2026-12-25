@@ -162,8 +162,8 @@ struct ProfileStackView: View {
     let title: String
     let sections: [Bookcase.Section<FriendShelfEntry>]
     let layout: BookcaseLayout
-    /// A small line under each book ("#2 · 2025").
-    var caption: (FriendShelfEntry) -> String? = { _ in nil }
+    /// Each book's number and year ("#2 · 2025").
+    var note: (FriendShelfEntry) -> BookNote = { _ in BookNote() }
     /// The owner's shelf style: the stack stands on the same boards as their bookcase.
     var shelfLook = ShelfLook()
     /// A friend's stack: the books in it they want to read can be given to them.
@@ -177,7 +177,7 @@ struct ProfileStackView: View {
                 if sections.isEmpty {
                     EmptyNote("This stack is empty.", detail: "Its books may have moved.")
                 }
-                BookcaseSectionsView(sections: sections, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true, giveTo: giveTo, caption: caption,
+                BookcaseSectionsView(sections: sections, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true, giveTo: giveTo, note: note,
                                      shelfLook: shelfLook)
             }
             .padding(.horizontal, 20)
@@ -199,12 +199,12 @@ extension Bookcase {
     /// their order, numbered when they share a series and dated when read over several years.
     /// A series stacked by itself: every book of it on the bookcase, in reading order.
     static func profileStack(_ ref: StackRef, entries: [FriendShelfEntry], names: [UUID: String])
-        -> (title: String, sections: [Section<FriendShelfEntry>], caption: (FriendShelfEntry) -> String?) {
+        -> (title: String, sections: [Section<FriendShelfEntry>], note: (FriendShelfEntry) -> BookNote) {
         switch ref {
         case .series(let key):
             let own = entries.filter { SeriesShelf.placement($0.bookcaseSeries)?.key == key }
             let shelf = sections(own, sort: .series).filter { $0.id == "series-\(key)" }
-            return (shelf.first?.title ?? "Series", shelf, { _ in nil })
+            return (shelf.first?.title ?? "Series", shelf, { _ in BookNote() })
         case .own(let id):
             let members = entries.filter { $0.stackId == id }
             let positions = Dictionary(members.compactMap { e in e.stackPosition.map { (e.id, $0) } }, uniquingKeysWith: { first, _ in first })
@@ -212,13 +212,12 @@ extension Bookcase {
             let name = names[id] ?? "Stack"
             let numbered = sharedSeries(books) != nil
             let years = stackYears(books)
-            let caption: (FriendShelfEntry) -> String? = { entry in
+            let note: (FriendShelfEntry) -> BookNote = { entry in
                 let number = numbered ? SeriesShelf.placement(entry.bookcaseSeries)?.position : nil
                 let year = years != nil && entry.status == "finished" ? entry.finishedOn.map { String($0.prefix(4)) } : nil
-                let parts = [number.map { "#\(seriesNumber($0))" }, year].compactMap { $0 }
-                return parts.isEmpty ? nil : parts.joined(separator: " · ")
+                return BookNote(number: number, year: year)
             }
-            return (name, books.isEmpty ? [] : [Section(id: "stack-\(id.uuidString)", title: name, entries: books)], caption)
+            return (name, books.isEmpty ? [] : [Section(id: "stack-\(id.uuidString)", title: name, entries: books)], note)
         }
     }
 }

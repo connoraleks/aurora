@@ -590,7 +590,7 @@ struct PersonView: View {
                                      stackLayout: chosen == nil ? stackLayout(page, shelves) : nil,
                                      stackDestination: { ref in
                                          let stack = Bookcase.profileStack(ref, entries: shown, names: page.stacks)
-                                         return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption,
+                                         return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, note: stack.note,
                                                                          shelfLook: page.bookcase.look, giveTo: giftFriend(page), refresh: { await load() }))
                                      },
                                      sectionDrops: own,

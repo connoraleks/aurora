@@ -219,8 +219,9 @@ struct SpineShelf: View {
 
     var body: some View {
         let back = board == nil ? nil : shelfBack
-        VStack(alignment: .leading, spacing: back == nil ? 22 : ShelfBackPaint.rowSpacing) {
-            ForEach(Array(Self.rows(pieces.map(\.width), width: width > 0 ? width : 340, gap: 2).enumerated()), id: \.offset) { _, row in
+        // With a back the next row starts right under the board, so the rows make one bookcase.
+        VStack(alignment: .leading, spacing: back?.rise ?? 22) {
+            ForEach(Array(Self.rows(pieces.map(\.width), width: width > 0 ? width : 340, gap: 2).enumerated()), id: \.offset) { i, row in
                 VStack(spacing: 0) {
                     HStack(alignment: .bottom, spacing: 2) {
                         ForEach(row.map { pieces[$0] }) { $0.content }
@@ -231,7 +232,7 @@ struct SpineShelf: View {
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: shelf, maxHeight: shelf, alignment: .bottomLeading)
                     .background {
                         // As wide as the board, from a little above the tallest spine down to it.
-                        if let back { ShelfBackView(paint: back).padding(.top, -back.rise).padding(.horizontal, -6) }
+                        if let back { ShelfBackView(paint: back, joined: i > 0).padding(.top, -back.rise).padding(.horizontal, -6) }
                     }
                     if let board {
                         ShelfBoard(material: board).padding(.horizontal, -6)

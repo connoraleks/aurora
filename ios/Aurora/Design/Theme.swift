@@ -657,13 +657,15 @@ struct Overline: View {
 struct AuroraProgressBar: View {
     var fraction: Double
     var height: CGFloat = 4
+    var fill = AnyShapeStyle(Theme.aurora)
+    var track: Color = Theme.surfaceSunken
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.surfaceSunken)
+                Capsule().fill(track)
                 Capsule()
-                    .fill(Theme.aurora)
+                    .fill(fill)
                     .frame(width: max(0, min(1, fraction)) * geo.size.width)
                     .fills(fraction)
             }

@@ -295,13 +295,14 @@ final class ShelfLookTests: XCTestCase {
         }
     }
 
-    func testOneBackPerRowFromAboveItsTallestTileToItsBoard() {
+    func testTheBacksOfTheRowsJoinIntoOneBookcase() {
         let tiles: [ShelfBoards.Standing] = [.init(top: 10, line: 150.2), .init(top: 60, line: 149.8), .init(top: 200, line: 322)]
-        XCTAssertEqual(ShelfBoards.backs(tiles, rise: 12), [.init(top: -2, line: 150), .init(top: 188, line: 322)])
-        XCTAssertEqual(ShelfBoards.backs([], rise: 12), [])
+        // The first from above its tallest tile, the next from the bottom of the board above it.
+        XCTAssertEqual(ShelfBoards.backs(tiles, rise: 12, board: 44), [.init(top: -2, line: 150), .init(top: 194, line: 322)])
+        XCTAssertEqual(ShelfBoards.backs([], rise: 12, board: 44), [])
         // A book and a keepsake a hair apart, on either side of a rounding: one shelf, not two.
         let split: [ShelfBoards.Standing] = [.init(top: 10, line: 150.6), .init(top: 30, line: 150.4)]
-        XCTAssertEqual(ShelfBoards.backs(split, rise: 12), [.init(top: -2, line: 150)])
+        XCTAssertEqual(ShelfBoards.backs(split, rise: 12, board: 44), [.init(top: -2, line: 150)])
         XCTAssertEqual(ShelfBoards.rows([150.6, 150.4, 320]), [150, 320])
     }
 

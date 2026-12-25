@@ -319,6 +319,8 @@ struct MonthBars: View {
 struct Stars: View {
     let rating: Int
     var size: CGFloat = 14
+    var on: Color = Theme.accent
+    var off: Color = Theme.inkFaint
 
     var body: some View {
         HStack(spacing: 1) {
@@ -327,7 +329,7 @@ struct Stars: View {
                 let half = !filled && rating == star * 2 - 1
                 Image(systemName: filled ? "star.fill" : half ? "star.leadinghalf.filled" : "star")
                     .font(.system(size: size))
-                    .foregroundStyle(filled || half ? Theme.accent : Theme.inkFaint)
+                    .foregroundStyle(filled || half ? on : off)
             }
         }
         .accessibilityElement()

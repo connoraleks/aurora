@@ -386,12 +386,12 @@ extension AuroraAPI {
 /// A book of the series you don't have yet: a faint slot that opens the book to add it.
 struct MissingSeriesTile: View {
     let book: MissingSeriesBook
-    @Environment(\.shelfGap) private var shelfGap
+    @Environment(\.shelfFace) private var face
     /// On a shelf with a back it's filled in, with light text, so it reads whatever the back is.
     @Environment(\.shelfBackPaint) private var back
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: face == nil ? 8 : 0) {
             VStack(spacing: 4) {
                 if let p = book.position { Text("#\(seriesNumber(p))").font(.caption2).foregroundStyle(back == nil ? Theme.inkFaint : ShelfBackPaint.ink(AppTheme.shelfBackFaint)) }
                 Text(book.title).font(.caption).foregroundStyle(back == nil ? Theme.inkMuted : ShelfBackPaint.ink(0.88)).multilineTextAlignment(.center).lineLimit(3)
@@ -402,8 +402,11 @@ struct MissingSeriesTile: View {
             .aspectRatio(2 / 3, contentMode: .fit)
             .background { if let back { RoundedRectangle(cornerRadius: 6).fill(back.from) } }
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(back == nil ? Theme.line : ShelfBackPaint.ink(0.62), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
-            .padding(.bottom, shelfGap)
-            Text("Not in your library").font(.caption2).foregroundStyle(Theme.inkFaint)
+            if let face {
+                ShelfEdgeLabel(label: .missing(book.title, position: book.position), face: face)
+            } else {
+                Text("Not in your library").font(.caption2).foregroundStyle(Theme.inkFaint)
+            }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)

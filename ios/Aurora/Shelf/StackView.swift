@@ -44,11 +44,10 @@ struct StackView: View {
 
     /// Under each book: its number in the series the stack shares, and the year it was read
     /// when the stack reaches across years ("#2 · 2025").
-    private func caption(_ entry: ShelfEntry) -> String? {
+    private func note(_ entry: ShelfEntry) -> BookNote {
         let number = Bookcase.sharedSeries(entries) == nil ? nil : SeriesShelf.placement(entry.bookcaseSeries)?.position
         let year = years != nil && entry.status == "finished" ? entry.finishedOn.map { String($0.prefix(4)) } : nil
-        let parts = [number.map { "#\(seriesNumber($0))" }, year].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return BookNote(number: number, year: year)
     }
 
     var body: some View {
@@ -64,7 +63,7 @@ struct StackView: View {
                     EmptyNote("This stack is empty.", detail: "Its books are back in your library.")
                 }
                 BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: inApp,
-                                     eager: true, ownEntry: { $0 }, dropOnBook: rearrange(onto:in:_:intent:), caption: caption,
+                                     eager: true, ownEntry: { $0 }, dropOnBook: rearrange(onto:in:_:intent:), note: note,
                                      shelfLook: ShelfLook(stored: shelfLookStored))
             }
             .padding(.horizontal, 20)

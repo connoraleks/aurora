@@ -109,7 +109,7 @@ export function KeepsakeButton({
             // `absolute!`: on touch screens globals.css makes every button relative.
             "absolute! z-10 grid size-8 place-items-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur transition-opacity peer-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
             // Between spines its touch area grows to the right, like the keepsake's own.
-            spines ? "bottom-0 left-[max(0px,calc(50%-1rem))] after:-right-3 after:left-0" : "left-[calc(50%-1rem)] [.shelved_&]:-translate-y-3.5",
+            spines ? "bottom-0 left-[max(0px,calc(50%-1rem))] after:-right-3 after:left-0" : "left-[calc(50%-1rem)]",
             open && "opacity-100",
           )}
         >
