@@ -81,7 +81,7 @@ export default async function OperatorReportsPage() {
                     {r.target_user_id ? (
                       <>
                         Responsible:{" "}
-                        <Link href={`/people/${r.target_username}`} className="text-accent">
+                        <Link href={`/people/${r.target_username}`} className="font-semibold text-accent">
                           {r.target_name} (@{r.target_username})
                         </Link>
                       </>
@@ -145,7 +145,7 @@ function FeedbackList({ notes }: { notes: OperatorFeedback[] }) {
                   <Badge tone={n.handled_at ? "neutral" : "accent"}>{n.source === "testflight" ? "TestFlight" : n.platform === "ios" ? "iPhone" : "Web"}</Badge>
                   <span className="text-ink-faint">
                     {n.sender_username ? (
-                      <Link href={`/people/${n.sender_username}`} className="text-accent">
+                      <Link href={`/people/${n.sender_username}`} className="font-semibold text-accent">
                         {n.sender_name ?? n.sender_username}
                       </Link>
                     ) : n.source === "testflight" ? (

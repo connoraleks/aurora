@@ -312,7 +312,7 @@ struct QuoteEditorSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isSaving ? "Saving…" : "Save", action: save).disabled(isSaving || isOver || cleaned.isEmpty)
+                    ConfirmButton(isSaving ? "Saving…" : "Save", action: save).disabled(isSaving || isOver || cleaned.isEmpty)
                 }
             }
             .task { await loadChapters() }

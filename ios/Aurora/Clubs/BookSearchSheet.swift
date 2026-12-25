@@ -245,7 +245,7 @@ struct BookSearchSheet: View {
     private func seriesIssueList(_ series: ComicSeries) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Button("All series") { openSeries = nil }.font(.subheadline)
+                AccentButton("All series") { openSeries = nil }.font(.subheadline)
                 Spacer()
                 Text(series.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
             }

@@ -211,7 +211,7 @@ export function DuelCard({ duel, viewerId }: { duel: Duel; viewerId: string }) {
       {duel.status === "active" && duel.metric === "finish" && (
         <div className="flex flex-wrap items-center gap-2">
           {duel.book && (
-            <Link href={`/books/${duel.book.id}`} className="text-sm font-medium text-accent hover:underline">
+            <Link href={`/books/${duel.book.id}`} className="text-sm font-semibold text-accent hover:underline">
               Open the book
             </Link>
           )}

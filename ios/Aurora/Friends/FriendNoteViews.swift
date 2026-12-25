@@ -978,7 +978,7 @@ struct BuddyReadView: View {
                 Text("All your friends are already here.").font(.subheadline).foregroundStyle(Theme.inkMuted)
             } else if inviting {
                 FriendPickerView(friends: invitable, chosen: $invitees, max: room)
-                Button("Send invitations") {
+                AccentButton("Send invitations") {
                     let chosen = invitable.map(\.id).filter(invitees.contains)
                     change {
                         try await api.inviteToBuddyRead(id: id, friends: chosen)
@@ -1051,7 +1051,7 @@ struct BuddyScheduleSheet: View {
                         Text(splitHint)
                     }
                     Section {
-                        Button(weeks.isEmpty ? "Split it into weeks" : "Split it again", systemImage: "calendar.badge.plus") {
+                        AccentButton(weeks.isEmpty ? "Split it into weeks" : "Split it again", systemImage: "calendar.badge.plus") {
                             weeks = BuddySchedule.split(startsOn: start, endsOn: end, chapters: source.chapters, pageCount: source.pageCount)
                         }
                         .disabled(count == 0)
@@ -1088,7 +1088,7 @@ struct BuddyScheduleSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(saving ? "Saving\u{2026}" : "Save") { save(clear: false) }
+                    ConfirmButton(saving ? "Saving\u{2026}" : "Save") { save(clear: false) }
                         .disabled(saving || weeks.contains { $0.label.trimmingCharacters(in: .whitespaces).isEmpty })
                 }
             }

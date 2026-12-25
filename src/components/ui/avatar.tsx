@@ -18,14 +18,17 @@ export function Avatar({
   name,
   src,
   size = "md",
+  outlined = false,
   className,
 }: {
   name: string;
   src?: string | null;
   size?: keyof typeof sizes;
+  /** A ring in the accent color: for the place you change your picture, where the edge has to be easy to see. */
+  outlined?: boolean;
   className?: string;
 }) {
-  const classes = cn("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold", sizes[size], className);
+  const classes = cn("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold", sizes[size], outlined && "ring-2 ring-accent", className);
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element -- photos come from the project's storage
     return <img src={src} alt={name} referrerPolicy="no-referrer" className={cn(classes, "object-cover")} />;

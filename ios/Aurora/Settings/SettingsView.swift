@@ -98,7 +98,7 @@ struct SettingsView: View {
                 // Other fields save themselves; Save is for a new username or a failed save.
                 if profile?.username != savedProfile?.username || (profileError != nil && profile != savedProfile) {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(isSavingProfile ? "Saving…" : "Save") { saveProfile() }
+                        ConfirmButton(isSavingProfile ? "Saving…" : "Save") { saveProfile() }
                             .disabled(isSavingProfile)
                     }
                 }
@@ -146,11 +146,12 @@ struct SettingsView: View {
     private var profileSection: some View {
         Section {
             HStack(spacing: 16) {
-                AvatarImage(url: profile?.avatarUrl, name: profile?.displayName ?? "")
+                AvatarImage(url: profile?.avatarUrl, name: profile?.displayName ?? "", outlined: true)
                     .frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 8) {
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Text(isUploadingPhoto ? "Uploading…" : profile?.avatarUrl == nil ? "Add a photo" : "Change photo")
+                            .accentWords()
                     }
                     .disabled(isUploadingPhoto)
                     if profile?.avatarUrl != nil {
@@ -348,7 +349,7 @@ struct SettingsView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-                Button(auth.hasPassword ? "Change password" : "Set a password") { showsPassword = true }
+                AccentButton(auth.hasPassword ? "Change password" : "Set a password") { showsPassword = true }
             } header: {
                 Text("Account")
             } footer: {
@@ -357,22 +358,22 @@ struct SettingsView: View {
             Section {
                 NavigationLink("What's new") { WhatsNewListView().environment(\.auroraAPI, api) }
                 if let exportURL {
-                    ShareLink("Share my data", item: exportURL)
+                    ShareLink("Share my data", item: exportURL).accentWords()
                 } else {
-                    Button(isExporting ? "Preparing…" : "Download my data") { export() }
+                    AccentButton(isExporting ? "Preparing…" : "Download my data") { export() }
                         .disabled(isExporting)
                 }
                 if let goodreadsURL {
-                    ShareLink("Share library for Goodreads", item: goodreadsURL)
+                    ShareLink("Share library for Goodreads", item: goodreadsURL).accentWords()
                 } else {
-                    Button(isExportingGoodreads ? "Preparing…" : "Library for Goodreads (CSV)") { exportGoodreads() }
+                    AccentButton(isExportingGoodreads ? "Preparing…" : "Library for Goodreads (CSV)") { exportGoodreads() }
                         .disabled(isExportingGoodreads)
                 }
             }
             Section {
                 // Asks first: since the You tab's gear opens Settings (Connor 2026-12-16), this
                 // is the one way to sign out, and the old account menu asked too.
-                Button("Sign out") { confirmSignOut = true }
+                AccentButton("Sign out") { confirmSignOut = true }
                     .confirmationDialog("Sign out of Book Worms?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                         Button("Sign out", role: .destructive) { Task { await auth.signOut() } }
                     }
@@ -752,6 +753,9 @@ extension Array: SettingsPlaceholder { static var placeholder: [Element] { [] } 
 struct AvatarImage: View {
     let url: String?
     let name: String
+    /// A ring in the accent color, like the one round your photo in the tab bar: for the place
+    /// you change your picture, where the edge has to be easy to see.
+    var outlined = false
 
     var body: some View {
         ZStack {
@@ -773,7 +777,13 @@ struct AvatarImage: View {
             }
         }
         .clipShape(Circle())
-        .overlay(Circle().stroke(Theme.line, lineWidth: 1))
+        .overlay {
+            if outlined {
+                Circle().strokeBorder(Theme.accent, lineWidth: 2)
+            } else {
+                Circle().stroke(Theme.line, lineWidth: 1)
+            }
+        }
     }
 
     /// Square-crops and shrinks a photo to 512px JPEG before upload.
@@ -838,7 +848,7 @@ struct GenrePicker: View {
                     HStack {
                         TextField("Cozy fantasy, manga…", text: $draft)
                             .onSubmit(addDraft)
-                        Button("Add", action: addDraft)
+                        AccentButton("Add", action: addDraft)
                             .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || genres.count >= 12)
                     }
                 }

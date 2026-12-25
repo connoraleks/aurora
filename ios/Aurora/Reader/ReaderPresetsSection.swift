@@ -33,7 +33,7 @@ struct ReaderPresetsSection: View {
                         .foregroundStyle(Theme.quietInk)
                         .themedInk()
                 } else {
-                    Button("Save this look as a setup…") {
+                    AccentButton("Save this look as a setup…") {
                         if retry != .saving { draft = "" }
                         problem = nil
                         naming = .saving

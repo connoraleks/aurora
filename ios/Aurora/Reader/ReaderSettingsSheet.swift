@@ -60,7 +60,7 @@ struct ReaderSettingsSheet: View {
                     Toggle("Justify text", isOn: $model.preferences.justify)
                         .disabled(isPublisher)
                     LabeledSlider(label: "Margins", icon: "arrow.left.and.right.text.vertical", value: $model.preferences.margins, range: ReaderPreferences.marginsRange, step: 0.25, format: { String(format: "%.2g×", $0) })
-                    Button("Reset text") {
+                    AccentButton("Reset text") {
                         model.preferences.typeface = .publisher
                         model.preferences.fontSize = 1
                         model.preferences.lineHeight = 1
@@ -88,6 +88,9 @@ struct ReaderSettingsSheet: View {
             .sheetCloseToolbarItem(.trailing)
         }
         .sheetClose("Done")
+        // A sheet keeps the light or dark it opened with, and this one changes the page's: say it
+        // here, so the sheet follows. A page of your own color keeps its own side.
+        .preferredColorScheme(AppThemeStore.shared.side ?? (model.theme.isDark ? .dark : .light))
         .presentationDetents([.medium, .large])
     }
 }

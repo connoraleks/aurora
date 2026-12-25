@@ -54,7 +54,7 @@ function AvatarPicker({ profile, userId }: { profile: Profile; userId: string })
 
   return (
     <div className="flex items-center gap-4">
-      <Avatar name={profile.display_name} src={url} size="lg" />
+      <Avatar name={profile.display_name} src={url} size="lg" outlined />
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => input.current?.click()}>

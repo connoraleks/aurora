@@ -48,7 +48,7 @@ struct FeedbackView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(isSending ? "Sending…" : "Send") { send() }
+                ConfirmButton(isSending ? "Sending…" : "Send") { send() }
                     .disabled(trimmed.isEmpty || isSending)
             }
         }

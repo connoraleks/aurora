@@ -12,6 +12,7 @@ struct SetPasswordView: View {
     @State private var isWorking = false
     @State private var error: String?
     @FocusState private var focused: Bool
+    @Environment(\.colorScheme) private var scheme
 
     private static let minimumLength = 8
 
@@ -31,7 +32,7 @@ struct SetPasswordView: View {
                         .foregroundStyle(Theme.inkMuted)
                         .glassField()
                 }
-                SecureField("New password (at least \(Self.minimumLength) characters)", text: $password, prompt: Theme.hintText.map { Text("New password (at least \(Self.minimumLength) characters)").foregroundStyle($0) })
+                SecureField("New password (at least \(Self.minimumLength) characters)", text: $password, prompt: Theme.hintText(in: scheme).map { Text("New password (at least \(Self.minimumLength) characters)").foregroundStyle($0) })
                     .textContentType(.newPassword)
                     .focused($focused)
                     .submitLabel(.done)

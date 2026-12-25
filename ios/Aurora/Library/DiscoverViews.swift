@@ -958,7 +958,7 @@ struct TastePickerView: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(saving)
+                    ConfirmButton("Save") { save() }.disabled(saving)
                 }
             }
             .task(id: query) {

@@ -236,7 +236,7 @@ struct ShelfGoalSheet: View {
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(isSaving || (used == nil && picked.isEmpty))
+                    ConfirmButton("Save") { save() }.disabled(isSaving || (used == nil && picked.isEmpty))
                 }
             }
         }
