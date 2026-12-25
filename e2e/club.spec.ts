@@ -11,7 +11,9 @@ test("a club comment stays hidden until you reach its place", async ({ reader })
   await robin.getByRole("link", { name: "Discussion" }).click();
   const comment = "The lamp was empty all along.";
   await robin.getByLabel("Comment").fill(comment);
-  await robin.getByRole("slider", { name: /Spoilers up to/ }).fill("50");
+  await robin.getByRole("combobox", { name: "About" }).selectOption({ label: "A page or pages" });
+  await robin.getByLabel("First page").fill("192");
+  await robin.getByLabel("Last page").fill("192");
   await robin.getByRole("button", { name: "Post" }).click();
   await expect(robin.getByRole("article").getByText(comment)).toBeVisible();
 
@@ -26,6 +28,16 @@ test("a club comment stays hidden until you reach its place", async ({ reader })
   await logPage(sage, 192, 60);
   await sage.goto(discussion);
   await expect(sage.getByRole("article").getByText(comment)).toBeVisible();
+
+  // The comment sits under the page it is about, and Sage leaves an emoji there.
+  await expect(sage.getByRole("heading", { name: "Page 192" })).toBeVisible();
+  const add = sage.getByRole("button", { name: "Add a reaction" });
+  await add.scrollIntoViewIfNeeded();
+  await add.click();
+  await sage.getByRole("button", { name: "Funny" }).click();
+  await expect(sage.getByRole("button", { name: "Funny 1" })).toHaveAttribute("aria-pressed", "true");
+  await robin.goto(discussion);
+  await expect(robin.getByRole("button", { name: "Funny 1" })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("a club nominates, votes and gets its next book", async ({ reader }) => {

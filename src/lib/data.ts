@@ -9,6 +9,7 @@ import type { BoardEntry } from "@/domain/achievements";
 import { type BoardRow, type RaceRow, rankBoard } from "@/domain/race";
 import type { ClubCard } from "@/domain/club-cards";
 import type { DiscussionNews } from "@/domain/discussion";
+import type { Passage } from "@/domain/passages";
 import { seriesKey } from "@/domain/discovery";
 import { withTitleSeries, type MissingBook, type TitleSeries } from "@/domain/series-shelf";
 import { nameStacks } from "@/lib/stack-names";
@@ -825,6 +826,8 @@ export async function getMeeting(meetingId: string): Promise<MeetingRow | null> 
 export interface CommentRow {
   id: string;
   parent_id: string | null;
+  /** The spot in the book it is about, when it's about one (see Discussion.passages). */
+  passage_id: string | null;
   author_id: string | null;
   body: string;
   anchor_percent: number;
@@ -848,6 +851,8 @@ export interface DiscussionSummary {
 export interface Discussion {
   clubBook: { id: string; club_id: string; status: string; book: BookRow };
   comments: CommentRow[];
+  /** The spots in the book people commented on or reacted to, as far as the viewer has read. */
+  passages: Passage[];
   summary: DiscussionSummary;
   myShelf: ShelfEntry | null;
 }
@@ -865,7 +870,7 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
   if (!clubBook) return null;
   const book = clubBook.book as unknown as BookRow;
 
-  const [comments, summary, shelf] = await Promise.all([
+  const [comments, passages, summary, shelf] = await Promise.all([
     supabase
       .from("comments")
       .select(
@@ -875,15 +880,18 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
       .order("anchor_percent")
       .order("created_at")
       .limit(500),
+    supabase.rpc("club_passages", { p_club_book: clubBookId }),
     supabase.rpc("discussion_summary", { p_club_book: clubBookId }),
     supabase.from("user_books").select(SHELF_COPY_COLUMNS).eq("user_id", viewer.id).eq("book_id", book.id).maybeSingle(),
   ]);
   if (comments.error) throw comments.error;
+  if (passages.error) throw passages.error;
   const s = (summary.data as DiscussionSummary[] | null)?.[0];
 
   return {
     clubBook: { id: clubBook.id, club_id: clubBook.club_id, status: clubBook.status, book },
     comments: (comments.data ?? []).map((c) => ({ ...c, anchor_percent: Number(c.anchor_percent), reactions: c.reactions ?? [] })) as unknown as CommentRow[],
+    passages: (passages.data as { passages: Passage[] } | null)?.passages ?? [],
     summary: {
       visible_count: Number(s?.visible_count ?? 0),
       locked_count: Number(s?.locked_count ?? 0),

@@ -155,7 +155,7 @@ export function mergeChapters(lists: ChapterLists): Chapter[] {
 }
 
 /** The chapter a percent falls in. */
-export function chapterAt(chapters: Chapter[], percent: number): Chapter | null {
+export function chapterAt<T extends { startPercent: number }>(chapters: T[], percent: number): T | null {
   if (chapters.length === 0) return null;
   let found = chapters[0];
   for (const c of chapters) {

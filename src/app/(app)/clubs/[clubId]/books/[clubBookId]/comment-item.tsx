@@ -26,6 +26,8 @@ export interface CommentContext {
   filterProfanity: boolean;
   /** Chapters the viewer has reached, for picking a reply's spoiler level. */
   chapters: Chapter[];
+  /** Pages in the viewer's copy, for "Page 112". Null when nobody knows. */
+  totalPages: number | null;
   /** What counts as new for this sitting. */
   news: DiscussionNews;
 }
@@ -213,6 +215,9 @@ export function CommentItem({
             parentId={comment.id}
             parentAnchor={Math.max(rootAnchor, comment.anchor_percent)}
             chapters={ctx.chapters}
+            // Under a passage a reply is as locked as what it answers, with nothing to pick.
+            passageId={comment.passage_id ?? undefined}
+            passageLabel={comment.anchor_label}
             onDone={() => setMode("view")}
           />
         )}

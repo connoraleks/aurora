@@ -9,14 +9,16 @@ import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress";
 import { chapterAt } from "@/domain/chapters";
-import { buildThreads, unlockedMessage } from "@/domain/discussion";
+import { buildThreads, unlockedMessage, type Thread } from "@/domain/discussion";
+import { arrangeDiscussion } from "@/domain/passages";
 import { lockedMessage } from "@/domain/spoilers";
-import { getClub, getDiscussion, getMyProfile, getBookChapters, visitDiscussion } from "@/lib/data";
+import { type CommentRow, getClub, getDiscussion, getMyProfile, getBookChapters, visitDiscussion } from "@/lib/data";
 import { markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
 import { shelveBookAction, updateShelfAction } from "../../../../books/actions";
 import { CommentItem, type CommentContext } from "./comment-item";
 import { NewComment } from "./composer";
+import { PassageCard } from "./passage-card";
 import { BackLink } from "@/components/ui/back-link";
 import { percentText } from "@/domain/progress";
 
@@ -33,9 +35,10 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
     visitDiscussion(clubBookId),
   ]);
   if (!club || !discussion || !viewer || discussion.clubBook.club_id !== club.id) notFound();
-  const { clubBook, comments, summary, myShelf } = discussion;
+  const { clubBook, comments, passages, summary, myShelf } = discussion;
   const book = clubBook.book;
-  const threads = buildThreads(comments);
+  const items = arrangeDiscussion(buildThreads(comments), passages);
+  const totalPages = myShelf?.total_pages ?? book.page_count;
   // Chapters the viewer has reached, so a comment can be tagged "about chapter 12" without
   // showing titles further ahead.
   const chapters = (await getBookChapters(book.id)).chapters.filter((c) => c.startPercent <= summary.viewer_percent);
@@ -51,6 +54,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
     isAdmin: club.myRole !== "member",
     filterProfanity: profile?.filter_profanity ?? true,
     chapters,
+    totalPages,
     news,
   };
 
@@ -134,40 +138,57 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
         </CardBody>
       </Card>
 
-      <NewComment startOpen={threads.length === 0} clubId={club.id} clubBookId={clubBook.id} viewerPercent={summary.viewer_percent} chapters={chapters} />
+      <NewComment startOpen={items.length === 0} clubId={club.id} clubBookId={clubBook.id} viewerPercent={summary.viewer_percent} chapters={chapters} totalPages={totalPages} />
 
-      {threads.length === 0 ? (
+      {items.length === 0 ? (
         <EmptyState title={summary.locked_count > 0 ? "Nothing here yet at your point" : "No comments yet"}>
           {summary.locked_count > 0 ? "Others are further ahead. Keep reading." : "Start the conversation."}
         </EmptyState>
       ) : (
         <ol className="flex flex-col gap-4">
-          {threads.map((t) => (
-            <li key={t.comment.id}>
-              <Card>
-                <CardBody className="flex flex-col gap-4">
-                  <CommentItem
-                    ctx={ctx}
-                    comment={t.comment}
-                    rootAnchor={t.comment.anchor_percent}
-                    canReply={!t.comment.deleted_at}
-                    note={t.orphan ? "Replying to a comment you can't see." : undefined}
-                  />
-                  {t.replies.length > 0 && (
-                    <ol className="ml-4 flex flex-col gap-4 border-l-2 border-line pl-4">
-                      {t.replies.map((r) => (
-                        <li key={r.id}>
-                          <CommentItem ctx={ctx} comment={r} rootAnchor={t.comment.anchor_percent} canReply />
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </CardBody>
-              </Card>
+          {items.map(({ passage, threads }) => (
+            <li key={passage?.id ?? threads[0].comment.id}>
+              {passage ? (
+                <PassageCard ctx={ctx} passage={passage}>
+                  {threads.map((t) => (
+                    <ThreadView key={t.comment.id} ctx={ctx} thread={t} />
+                  ))}
+                </PassageCard>
+              ) : (
+                <Card>
+                  <CardBody className="flex flex-col gap-4">
+                    <ThreadView ctx={ctx} thread={threads[0]} />
+                  </CardBody>
+                </Card>
+              )}
             </li>
           ))}
         </ol>
       )}
     </div>
+  );
+}
+
+/** A comment and the replies under it. */
+function ThreadView({ ctx, thread: t }: { ctx: CommentContext; thread: Thread<CommentRow> }) {
+  return (
+    <>
+      <CommentItem
+        ctx={ctx}
+        comment={t.comment}
+        rootAnchor={t.comment.anchor_percent}
+        canReply={!t.comment.deleted_at}
+        note={t.orphan ? "Replying to a comment you can't see." : undefined}
+      />
+      {t.replies.length > 0 && (
+        <ol className="ml-4 flex flex-col gap-4 border-l-2 border-line pl-4">
+          {t.replies.map((r) => (
+            <li key={r.id}>
+              <CommentItem ctx={ctx} comment={r} rootAnchor={t.comment.anchor_percent} canReply />
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
   );
 }

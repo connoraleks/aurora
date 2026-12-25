@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   const [
     profile, settings, shelf, collections, goals, measureGoals, friendships, clubs, comments, rsvps, ballots, pollVotes, cheers, quotes,
     page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices, lastActive, streakFixes,
-    notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer, finishGoals, shelfGoals, paceGoal, chats, messageReactions,
+    notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer, finishGoals, shelfGoals, paceGoal, chats, messageReactions, passages, passageReactions,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     supabase.from("reading_measure_goals").select("year, unit, target").eq("user_id", userId),
     supabase.from("friendships").select("status, created_at, requester_id, addressee_id").or(`requester_id.eq.${userId},addressee_id.eq.${userId}`),
     supabase.from("club_memberships").select("role, joined_at, club:clubs(name)").eq("user_id", userId),
-    supabase.from("comments").select("body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, club_id, book_id").eq("author_id", userId),
+    supabase.from("comments").select("body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, club_id, book_id, passage_id").eq("author_id", userId),
     supabase.from("meeting_rsvps").select("*").eq("user_id", userId),
     supabase.from("round_ballots").select("*").eq("user_id", userId),
     supabase.from("poll_votes").select("*").eq("user_id", userId),
@@ -97,6 +97,9 @@ export async function GET(request: Request) {
     // Your own side of each chat: whether you muted it, and when you last read it.
     supabase.from("conversation_state").select("conversation_id, last_read_at, muted").eq("user_id", userId).limit(10_000),
     supabase.from("message_reactions").select("message_id, kind, created_at").eq("user_id", userId).limit(10_000),
+    // Spots in a club's book you were the first to mark, and your emoji on any of them.
+    supabase.from("passages").select("id, club_book_id, kind, quote, label, from_percent, anchor_percent, created_at").eq("created_by", userId).limit(10_000),
+    supabase.from("passage_reactions").select("passage_id, kind, created_at").eq("user_id", userId).limit(10_000),
   ]);
   // Progress is paged: the Data API caps a response at 1000 rows.
   const events: unknown[] = [];
@@ -170,6 +173,8 @@ export async function GET(request: Request) {
     discover: { tastes: tastes.data, turned_down: dismissals.data ?? [], picked_for_you: picks.data },
     blocks: blocks.data ?? [],
     comment_reactions: reactions.data ?? [],
+    passages: passages.data ?? [],
+    passage_reactions: passageReactions.data ?? [],
     achievements: achievements.data ?? [],
     stacks: stacks.data ?? [],
     imports: imports.data ?? [],
