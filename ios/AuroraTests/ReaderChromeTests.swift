@@ -69,10 +69,15 @@ final class SetPlaceTests: XCTestCase {
         await session.prepare()
         let place = try XCTUnwrap(model.position(atPercent: 60))
         func saved() -> LocalBook? { library.book(id: book.id) }
+        func page() -> Position? { saved()?.lastLocatorJSON.flatMap { PositionCodec.decode($0, in: session.document) } }
+
+        // Saved places also name their file, so both sides go through the codec.
+        let read = try XCTUnwrap(PositionCodec.decode(PositionCodec.encode(place), in: session.document))
 
         // Reading at 60%, then a peek at the first page: the place stays.
         model.positionChanged(place, info: info(place))
-        let percent = try XCTUnwrap(saved()?.percent), json = saved()?.lastLocatorJSON
+        let percent = try XCTUnwrap(saved()?.percent)
+        XCTAssertEqual(page(), read)
         XCTAssertEqual(percent, 60, accuracy: 1)
         let start = Position(index: 0, offset: 0)
         model.positionChanged(start, info: info(start, isJump: true))
@@ -85,7 +90,7 @@ final class SetPlaceTests: XCTestCase {
 
         model.undoSetPlace()
         XCTAssertEqual(saved()?.percent, percent)
-        XCTAssertEqual(saved()?.lastLocatorJSON, json)
+        XCTAssertEqual(page(), read)
         XCTAssertNil(model.placeUndo.undoTitle)
         XCTAssertNil(model.jumpBack.title)
     }
