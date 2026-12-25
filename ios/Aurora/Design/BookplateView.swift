@@ -9,12 +9,14 @@ struct BookplateView: View {
     var owner: String? = nil
     /// True when the name beside it already says who this is.
     var decorative = false
+    /// Draws it as it looks a thumbnail across, at any size (a saved profile picture).
+    var small = false
     /// Other words for VoiceOver, when the plate isn't a reader's (a club's emblem).
     var label: String? = nil
 
     var body: some View {
         Canvas { context, size in
-            Self.draw(plate, in: &context, side: min(size.width, size.height))
+            Self.draw(plate, in: &context, side: min(size.width, size.height), small: small)
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityElement()
@@ -29,22 +31,15 @@ struct BookplateView: View {
 
     /// The drawing's path in its own 24 by 24 box.
     static func path(_ motif: Bookplate.Motif) -> Path {
-        var path = Path()
-        for step in BookplateRules.steps(motif.path) {
-            switch step {
-            case .move(let p): path.move(to: p)
-            case .line(let p): path.addLine(to: p)
-            case .curve(let to, let c1, let c2): path.addCurve(to: to, control1: c1, control2: c2)
-            case .close: path.closeSubpath()
-            }
-        }
-        return path
+        Path(drawing: motif.path)
     }
 
-    private static func draw(_ plate: Bookplate, in context: inout GraphicsContext, side: CGFloat) {
+    private static func draw(_ plate: Bookplate, in context: inout GraphicsContext, side: CGFloat, small: Bool) {
+        // The size its layout is for, which is the size it's drawn at unless `small`.
+        let seen = small ? BookplateRules.small - 1 : side
         // Everything below is in the plate's 100 by 100 space.
         let unit = side / 100
-        for shape in BookplateRules.frame(plate.frame, small: side < BookplateRules.small) {
+        for shape in BookplateRules.frame(plate.frame, small: seen < BookplateRules.small) {
             let outline: Path
             let fill: BookplateRules.Tone?
             let stroke: BookplateRules.Tone?
@@ -61,7 +56,7 @@ struct BookplateView: View {
             if let stroke { context.stroke(outline, with: .color(color(stroke, plate)), lineWidth: width * unit) }
         }
 
-        let layout = BookplateRules.layout(plate, size: side)
+        let layout = BookplateRules.layout(plate, size: seen)
         let ink = color(BookplateRules.contentTone(plate.frame), plate)
         if let box = layout.motif, let motif = plate.motif {
             let scale = box.size / 24 * unit

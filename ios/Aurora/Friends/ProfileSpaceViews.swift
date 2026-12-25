@@ -317,13 +317,14 @@ struct GuestbookSection: View {
     private func row(_ note: GuestbookNote) -> some View {
         let name = note.author?.displayName ?? "Someone"
         let mine = note.author?.id == me
-        // Their bookplate signs the note: in place of a missing photo, or as a small mark by the name.
+        // Their bookplate signs the note: in the picture's place when it is their picture or they
+        // have none, or as a small mark by the name.
         let plate = note.authorBookplate
-        let hasPhoto = note.author?.avatarUrl != nil
+        let hasPicture = !ProfilePicture.bookplateIsPicture(note.author?.avatarUrl)
         return HStack(alignment: .top, spacing: 12) {
             if let author = note.author {
                 NavigationLink(value: PersonRoute(username: author.username)) {
-                    if let plate, !hasPhoto {
+                    if let plate, !hasPicture {
                         BookplateView(plate: plate, decorative: true).frame(width: 36, height: 36)
                     } else {
                         AvatarImage(url: author.avatarUrl, name: name).frame(width: 36, height: 36)
@@ -337,7 +338,7 @@ struct GuestbookSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .center, spacing: 6) {
                     Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                    if let plate, hasPhoto {
+                    if let plate, hasPicture {
                         BookplateView(plate: plate, owner: name).frame(width: 22, height: 22)
                     }
                     Text(ProfileSpaceRules.noteTime(note.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)

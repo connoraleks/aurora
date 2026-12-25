@@ -14,6 +14,7 @@ import { getNotifySettings } from "@/lib/notifications";
 import { loadPublicPageChoice } from "@/lib/public-page";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getMyAppTheme } from "@/lib/profile-space";
+import { loadCardBookplate } from "@/lib/share-cards";
 import { usageStatsAppId } from "@/lib/usage-stats";
 import { themeName } from "@/domain/app-theme";
 import { DeleteAccount } from "./delete-account";
@@ -51,11 +52,12 @@ export default async function SettingsPage() {
   if (!profile || !viewer) return null;
 
   const supabase = await createClient();
-  const [{ data: auth }, finishMoment, publicPage] = await Promise.all([
+  const [{ data: auth }, finishMoment, publicPage, plate] = await Promise.all([
     // Fresh from the auth server: the token's copy of the metadata lags a password change.
     supabase.auth.getUser(),
     loadFinishMoment(supabase, viewer.id),
     loadPublicPageChoice(supabase, viewer.id),
+    loadCardBookplate(supabase, viewer.id),
   ]);
 
   return (
@@ -72,7 +74,7 @@ export default async function SettingsPage() {
           </Link>
         </CardHeader>
         <CardBody>
-          <ProfileForm profile={profile} userId={viewer.id} />
+          <ProfileForm profile={profile} userId={viewer.id} plate={plate} />
         </CardBody>
       </Card>
 

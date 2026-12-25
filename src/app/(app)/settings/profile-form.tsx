@@ -1,84 +1,65 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { PicturePicker } from "@/components/picture-picker";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
+import type { Bookplate } from "@/domain/bookplate";
 import { parseGenres, SUGGESTED_GENRES } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { Profile } from "@/lib/data";
-import { browserClient } from "@/lib/supabase/lazy-client";
 import { saveAvatarAction, saveProfileAction, type FormState } from "./actions";
 
-/** Square-crops and shrinks a photo to 512px JPEG in the browser before upload. */
-async function shrinkPhoto(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const side = Math.min(bitmap.width, bitmap.height);
-  const size = Math.min(512, side);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("no canvas");
-  ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode"))), "image/jpeg", 0.86));
-}
-
-function AvatarPicker({ profile, userId }: { profile: Profile; userId: string }) {
+/** Your picture as it is, and the way to change it: a photo, a drawing or your bookplate, all in one place. */
+function PictureRow({ profile, userId, plate }: { profile: Profile; userId: string; plate: Bookplate | null }) {
   const [url, setUrl] = useState(profile.avatar_url);
+  const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const input = useRef<HTMLInputElement>(null);
 
-  function save(next: string) {
+  const remove = () =>
     startTransition(async () => {
-      const result = await saveAvatarAction(next);
-      if (result.error) setError(result.error);
-      else setUrl(next || null);
+      setError(null);
+      const result = await saveAvatarAction("");
+      if (result.error !== undefined) setError(result.error);
+      else setUrl(null);
     });
-  }
-
-  async function upload(file: File) {
-    setError(null);
-    try {
-      const photo = await shrinkPhoto(file);
-      const supabase = await browserClient();
-      const path = `${userId}/${Date.now()}.jpg`;
-      const { error: uploadError } = await supabase.storage.from("avatars").upload(path, photo, { contentType: "image/jpeg" });
-      if (uploadError) throw uploadError;
-      save(supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl);
-    } catch {
-      setError("Couldn't upload that photo. Try a JPEG or PNG.");
-    }
-  }
 
   return (
     <div className="flex items-center gap-4">
       <Avatar name={profile.display_name} src={url} size="lg" />
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => input.current?.click()}>
-            {pending ? "Saving…" : url ? "Change photo" : "Add a photo"}
+          <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => setPicking(true)}>
+            {url ? "Change picture" : "Add a picture"}
           </Button>
           {url && (
-            <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => save("")}>
-              Remove
+            <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={remove}>
+              {pending ? "Removing…" : "Remove"}
             </Button>
           )}
         </div>
-        {error && <p className="text-sm text-danger">{error}</p>}
-        <input
-          ref={input}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/heic"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void upload(file);
-            e.target.value = "";
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+      </div>
+      {picking && (
+        <PicturePicker
+          name={profile.display_name}
+          userId={userId}
+          url={url}
+          plate={plate}
+          onClose={() => setPicking(false)}
+          onSaved={(saved) => {
+            setUrl(saved);
+            setPicking(false);
           }}
         />
-      </div>
+      )}
     </div>
   );
 }
@@ -154,7 +135,7 @@ function snapshot(data: FormData) {
  * username shouldn't go live (it is your profile's address). While one is waiting, nothing
  * else is sent, so the old username isn't saved back over it.
  */
-export function ProfileForm({ profile, userId }: { profile: Profile; userId: string }) {
+export function ProfileForm({ profile, userId, plate }: { profile: Profile; userId: string; plate: Bookplate | null }) {
   const [state, setState] = useState<FormState>({});
   const [pending, startTransition] = useTransition();
   const [savedUsername, setSavedUsername] = useState(profile.username);
@@ -203,7 +184,7 @@ export function ProfileForm({ profile, userId }: { profile: Profile; userId: str
   const failed = !!state.error || !!state.fieldErrors;
   return (
     <div className="flex flex-col gap-6">
-      <AvatarPicker profile={profile} userId={userId} />
+      <PictureRow profile={profile} userId={userId} plate={plate} />
       <form
         ref={form}
         onChange={saveSoon}

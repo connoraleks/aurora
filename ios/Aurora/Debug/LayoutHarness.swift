@@ -23,6 +23,7 @@ import SwiftUI
 ///   welcome: "Make it yours" as a new account sees it, with the "How did you hear about
 ///            Book Worms?" choices, keyboard put away (nothing is saved: the client points at
 ///            an .invalid host); add `-showcaseScript welcome-friend` to pick "A friend"
+///   picture: "Profile picture" as someone with a ready-made picture and a bookplate sees it
 ///   profile: a profile with every showcase panel filled in (favorites, questions, featured
 ///            review and shelf), in an order its owner chose; add `-profileOrder usual` for
 ///            the order a page starts with
@@ -48,6 +49,8 @@ enum LayoutHarness {
     static let atThemeBook = ProcessInfo.processInfo.arguments.contains("-customizeThemeBook")
 
     static let api = AuroraAPI(client: SupabaseClient(supabaseURL: URL(string: "https://example.invalid")!, supabaseKey: "harness"))
+
+    static let picture = ProfilePicture(drawing: .fox, tint: .teal)
 
     static let page = PersonPage(
         person: .init(id: UUID(), username: "connoraleks", displayName: "Connor Aleks", avatarUrl: nil,
@@ -190,7 +193,7 @@ struct LayoutHarnessView: View {
         } else if mode == "audiobook" {
             AudiobookHarnessView()
         } else if mode == "welcome" {
-            WelcomeView(api: LayoutHarness.api) {}
+            WelcomeView(api: LayoutHarness.api, onDone: {}, sampleStarter: LayoutHarness.picture)
                 .environment(AuthModel(client: LayoutHarness.api.client))
                 // The invite card and Paste row read DeepLinks (RootView passes it in the app).
                 .environment(DeepLinks())
@@ -202,6 +205,18 @@ struct LayoutHarnessView: View {
                     guard let name = ShowcaseDriver.scriptName else { return }
                     ShowcaseDriver.enableAccessibility()
                     await ShowcaseDriver.run(ShowcaseDriver.steps(named: name))
+                }
+        } else if mode == "picture" {
+            Color.black.ignoresSafeArea()
+                .task {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    showsAccount = true
+                }
+                .sheet(isPresented: $showsAccount) {
+                    ProfilePictureSheet(api: LayoutHarness.api, name: "Connor Aleks",
+                                        url: "https://example.invalid/avatars/me/\(LayoutHarness.picture.fileName(now: 1))",
+                                        plate: LayoutHarness.bookplate) { _ in }
+                        .followsAppTheme()
                 }
         } else if mode == "bookcover" {
             BookCoverScreen(

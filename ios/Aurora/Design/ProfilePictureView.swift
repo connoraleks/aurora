@@ -1,0 +1,109 @@
+import SwiftUI
+
+extension Path {
+    /// One of our drawings' paths (only M, L, C and Z, absolute), in the drawing's own box.
+    init(drawing d: String) {
+        self.init()
+        for step in BookplateRules.steps(d) {
+            switch step {
+            case .move(let p): move(to: p)
+            case .line(let p): addLine(to: p)
+            case .curve(let to, let c1, let c2): addCurve(to: to, control1: c1, control2: c2)
+            case .close: closeSubpath()
+            }
+        }
+    }
+}
+
+/// A ready-made profile picture drawn live, for picking one. It fills the square it's given and
+/// is drawn to the corners; crop it to a circle. Everywhere else it is the person's saved image
+/// in an `AvatarImage`, like any photo. The website draws the same layers
+/// (src/components/profile-picture.tsx).
+struct ProfilePictureView: View {
+    let picture: ProfilePicture
+    /// True when something beside it already names it.
+    var decorative = false
+
+    /// Read once: the picker draws twelve of these at a time, again for every color.
+    private static let paths: [String: [Path]] = ProfilePictureArt.layers.mapValues { $0.map { Path(drawing: $0.d) } }
+
+    var body: some View {
+        Canvas { context, size in
+            let scale = min(size.width, size.height) / CGFloat(ProfilePictureArt.box)
+            let fit = CGAffineTransform(scaleX: scale, y: scale)
+            func color(_ paint: String) -> Color { Color(UIColor(hex: picture.hex(paint))) }
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(color("back")))
+            for (layer, drawn) in zip(picture.layers, Self.paths[picture.drawing.rawValue] ?? []) {
+                let path = drawn.applying(fit)
+                let opacity = layer.opacity ?? 1
+                if let fill = layer.fill { context.fill(path, with: .color(color(fill).opacity(opacity))) }
+                if let stroke = layer.stroke {
+                    context.stroke(path, with: .color(color(stroke).opacity(opacity)),
+                                   style: StrokeStyle(lineWidth: CGFloat(layer.width ?? 1) * scale, lineCap: .round, lineJoin: .round))
+                }
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityElement()
+        .accessibilityLabel(picture.label)
+        .accessibilityAddTraits(.isImage)
+        .accessibilityHidden(decorative)
+    }
+}
+
+/// A bookplate as a profile picture: whole inside the circle, on its own paper. Crop it to a circle.
+struct BookplatePictureView: View {
+    let plate: Bookplate
+    /// The layout for a thumbnail (the drawing alone when it has one), at any size: the saved
+    /// image is mostly seen small.
+    var small = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height) * ProfilePicture.bookplateScale(plate.frame)
+            BookplateView(plate: plate, small: small)
+                .frame(width: side, height: side)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .background(Color(UIColor(hex: Bookplate.paperHex)))
+    }
+}
+
+/// An image to keep in avatars/<your id>/ as your picture (`AuroraAPI.setAvatar`).
+struct PictureFile {
+    let name: String
+    let data: Data
+    let contentType: String
+
+    private static var now: Int { Int(Date().timeIntervalSince1970 * 1000) }
+
+    static func photo(jpeg: Data) -> PictureFile {
+        PictureFile(name: "\(now).jpg", data: jpeg, contentType: "image/jpeg")
+    }
+
+    /// The same images the website makes (src/lib/profile-picture.tsx).
+    @MainActor static func ready(_ picture: ProfilePicture) -> PictureFile? {
+        png(of: ProfilePictureView(picture: picture)).map { PictureFile(name: picture.fileName(now: now), data: $0, contentType: "image/png") }
+    }
+
+    @MainActor static func bookplate(_ plate: Bookplate) -> PictureFile? {
+        png(of: BookplatePictureView(plate: plate, small: true)).map { PictureFile(name: ProfilePicture.bookplateFileName(now: now), data: $0, contentType: "image/png") }
+    }
+
+    @MainActor private static func png(of view: some View) -> Data? {
+        let side = CGFloat(ProfilePicture.fileSize)
+        let renderer = ImageRenderer(content: view.frame(width: side, height: side))
+        renderer.scale = 1
+        renderer.isOpaque = true
+        guard let drawn = renderer.uiImage else { return nil }
+        // Drawn again in plain 8-bit color: a wide-color PNG is several times the size.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).pngData { _ in
+            drawn.draw(in: CGRect(x: 0, y: 0, width: side, height: side))
+        }
+    }
+}

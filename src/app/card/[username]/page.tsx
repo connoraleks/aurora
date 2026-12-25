@@ -9,6 +9,7 @@ import { PublicPageBooks } from "@/components/public-page";
 import { Avatar } from "@/components/ui/avatar";
 import { ButtonLink } from "@/components/ui/button";
 import { inviteDevice, type InviteDevice } from "@/domain/invites";
+import { bookplateIsPicture } from "@/domain/profile-picture";
 import { publicLibraryCard, usernameFromPath, type PublicPage } from "@/domain/public-page";
 import { libraryCardFacts } from "@/domain/share-card";
 import { SUPPORT_EMAIL, appStoreBanner } from "@/domain/site";
@@ -85,7 +86,7 @@ function PublicHeader({ page }: { page: PublicPage }) {
     <ThemedHeader>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div className="flex shrink-0 items-center gap-3">
-          {(page.avatarUrl || !page.bookplate) && <Avatar name={page.name} src={page.avatarUrl} size="lg" />}
+          {!(page.bookplate && bookplateIsPicture(page.avatarUrl)) && <Avatar name={page.name} src={page.avatarUrl} size="lg" />}
           {page.bookplate && <BookplateMark plate={page.bookplate} size={56} owner={page.name} />}
         </div>
         <div className="flex min-w-0 flex-col gap-1">

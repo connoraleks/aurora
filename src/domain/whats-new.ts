@@ -41,6 +41,20 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-26a",
+    // Ready-made profile pictures: about when its pull request merges, after 1.3 is out.
+    // Set it again just before merging: the 1.3 build must not announce it.
+    liveAt: "2027-01-02T00:00:00Z",
+    items: [
+      {
+        title: "Pick a ready-made profile picture",
+        how: "In Settings, choose Add a picture or Change picture. Pick one of twelve drawings and a color, upload a photo, or use your bookplate.",
+        icon: "sparkles",
+        action: { label: "Open Settings", to: "settings" },
+      },
+    ],
+  },
+  {
     id: "2026-12-24u",
     // Give to a friend: about when its pull request merges.
     liveAt: "2026-12-25T02:00:00Z",

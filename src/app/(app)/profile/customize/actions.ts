@@ -8,6 +8,7 @@ import { BOOKPLATE_FRAMES, BOOKPLATE_INKS, BOOKPLATE_MOTIFS, bookplateProblem, b
 import { MAX_GENRES, parseGenres } from "@/domain/settings";
 import { appLookSchema } from "@/domain/settings-schema";
 import { KEEPSAKES, SHELF_BACKS, SHELF_STYLES, shelfLookToStore } from "@/domain/shelf-look";
+import { refreshBookplatePicture } from "@/lib/profile-picture";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface PageFormState {
@@ -135,6 +136,8 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
     Object.keys(settings).length ? supabase.from("user_settings").upsert({ user_id: viewer.id, ...settings }, { onConflict: "user_id" }) : null,
   ]);
   if (page.error || top.error || mine?.error || saved?.error) return { error: "Couldn't save your page. Try again." };
+  // Your picture is a copy of the bookplate when you chose to use it: keep the two the same.
+  if (bookplate !== undefined) await refreshBookplatePicture(supabase, viewer.id);
   // Your theme can color every screen of your app, so refresh them all.
   revalidatePath("/", "layout");
   return { saved: Date.now() };

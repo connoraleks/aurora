@@ -40,16 +40,7 @@ struct KeepsakeView: View {
 
     /// A layer's path in the drawing's own 48 by 72 box.
     static func path(_ d: String) -> Path {
-        var path = Path()
-        for step in BookplateRules.steps(d) {
-            switch step {
-            case .move(let p): path.move(to: p)
-            case .line(let p): path.addLine(to: p)
-            case .curve(let to, let c1, let c2): path.addCurve(to: to, control1: c1, control2: c2)
-            case .close: path.closeSubpath()
-            }
-        }
-        return path
+        Path(drawing: d)
     }
 }
 

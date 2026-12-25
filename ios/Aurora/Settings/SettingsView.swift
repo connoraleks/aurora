@@ -1,5 +1,4 @@
 import AuthenticationServices
-import PhotosUI
 import SwiftUI
 
 /// Lets any view reach the API without threading it through.
@@ -47,8 +46,8 @@ struct SettingsView: View {
     @State private var profileError: String?
     @State private var settingsStatus: String?
     @State private var isSavingProfile = false
-    @State private var photoItem: PhotosPickerItem?
-    @State private var isUploadingPhoto = false
+    @State private var choosingPicture = false
+    @State private var isRemovingPicture = false
     @State private var exportURL: URL?
     @State private var isExporting = false
     @State private var goodreadsURL: URL?
@@ -113,9 +112,11 @@ struct SettingsView: View {
             }
             // A "What's new" button was tapped: close Settings so the app can go there.
             .onChange(of: links.pending) { _, route in if route != nil { dismiss() } }
-            .onChange(of: photoItem) { _, item in if let item { upload(item) } }
             .onChange(of: profile) { _, _ in scheduleProfileSave() }
             .sheet(isPresented: $showsPassword) { SetPasswordView() }
+            .sheet(isPresented: $choosingPicture) {
+                ProfilePictureSheet(api: api, name: profile?.displayName ?? "", url: profile?.avatarUrl, onSaved: showPicture)
+            }
             .sheet(isPresented: $customizingTheme) {
                 CustomizePageSheet(api: api, onSaved: { saved in
                     // Keep this sheet's copy in step, or its next save would put the old look back.
@@ -149,13 +150,11 @@ struct SettingsView: View {
                 AvatarImage(url: profile?.avatarUrl, name: profile?.displayName ?? "")
                     .frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 8) {
-                    PhotosPicker(selection: $photoItem, matching: .images) {
-                        Text(isUploadingPhoto ? "Uploading…" : profile?.avatarUrl == nil ? "Add a photo" : "Change photo")
-                    }
-                    .disabled(isUploadingPhoto)
+                    Button(profile?.avatarUrl == nil ? "Add a picture" : "Change picture") { choosingPicture = true }
+                        .disabled(isRemovingPicture)
                     if profile?.avatarUrl != nil {
-                        DestructiveButton("Remove photo") { removePhoto() }
-                            .disabled(isUploadingPhoto)
+                        DestructiveButton(isRemovingPicture ? "Removing…" : "Remove picture") { removePicture() }
+                            .disabled(isRemovingPicture)
                     }
                 }
                 .buttonStyle(.borderless)
@@ -185,7 +184,7 @@ struct SettingsView: View {
         } header: {
             Text("Profile")
         } footer: {
-            Text("Your name, username, photo and bio are visible to people signed in to Book Worms. If you let anyone open your page, people without an account see your name, username and photo too.")
+            Text("Your name, username, picture and bio are visible to people signed in to Book Worms. If you let anyone open your page, people without an account see your name, username and picture too.")
         }
     }
 
@@ -296,7 +295,7 @@ struct SettingsView: View {
                 Text(privacyHint)
                 Text(Self.messagesFromHint)
                 if messagesFromFailed { Text("Couldn't save who can message you. Try again.").foregroundStyle(Theme.danger) }
-                Text("People who can see your reading get a green ring on your photo while you read in the app or just after you log, and see when you were last active.")
+                Text("People who can see your reading get a green ring on your picture while you read in the app or just after you log, and see when you were last active.")
                 Text("In the league, friends who have joined see your pages, days read and finishes for the week, and you see theirs. If your reading is set to Only me, they won't see you.")
                 Text(Self.weeklyPicksHint)
                 if weeklyPicksFailed { Text("Couldn't save Picked for you. Try again.").foregroundStyle(Theme.danger) }
@@ -689,36 +688,21 @@ struct SettingsView: View {
         }
     }
 
-    private func upload(_ item: PhotosPickerItem) {
-        isUploadingPhoto = true
-        Task {
-            defer { isUploadingPhoto = false; photoItem = nil }
-            do {
-                guard let data = try await item.loadTransferable(type: Data.self),
-                      let jpeg = AvatarImage.squareJPEG(from: data)
-                else { throw URLError(.cannotDecodeContentData) }
-                let url = try await api.setAvatar(jpeg: jpeg)
-                profile?.avatarUrl = url
-                savedProfile?.avatarUrl = url
-                profileError = nil
-                Self.announceChange()
-            } catch {
-                profileError = "Couldn't upload that photo."
-            }
-        }
+    private func showPicture(_ url: String?) {
+        profile?.avatarUrl = url
+        savedProfile?.avatarUrl = url
+        profileError = nil
+        Self.announceChange()
     }
 
-    private func removePhoto() {
-        isUploadingPhoto = true
+    private func removePicture() {
+        isRemovingPicture = true
         Task {
-            defer { isUploadingPhoto = false }
+            defer { isRemovingPicture = false }
             do {
-                _ = try await api.setAvatar(jpeg: nil)
-                profile?.avatarUrl = nil
-                savedProfile?.avatarUrl = nil
-                Self.announceChange()
+                showPicture(try await api.setAvatar(nil))
             } catch {
-                profileError = "Couldn't remove your photo."
+                profileError = "Couldn't remove your picture. \(ErrorText.reason(error))"
             }
         }
     }
