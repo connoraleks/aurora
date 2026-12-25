@@ -107,7 +107,7 @@ final class DeepLinks {
         if parts == ["goal"] { return .club(.goals) }
         if parts == ["audible"] { return .notification("/audible") }
         if parts.count == 3, parts[0] == "clubs", parts[2] == "goal", let id = UUID(uuidString: parts[1]) {
-            return .club(.goal(id))
+            return .club(.goal(id, year: ClubGoal.year(inAddress: url.absoluteString)))
         }
         guard parts.count >= 2 else { return nil }
         switch parts[0] {

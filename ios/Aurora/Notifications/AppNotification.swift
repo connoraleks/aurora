@@ -312,7 +312,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "duel_challenge", "duel_accepted", "duel_result":
             return .league
         case "club_goal":
-            return clubId.map { .club(.goal($0)) } ?? .club(.goals)
+            return clubId.map { .club(.goal($0, year: d.year)) } ?? .club(.goals)
         case "report":
             return .web("reports")
         case "feedback":
@@ -363,7 +363,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
     /// The same places from a website path (a push's `href`, or a bookworms.live link).
     static func destination(forPath path: String) -> Destination? {
         let pieces = path.split(separator: "#", maxSplits: 1)
-        let parts = pieces.first.map { $0.split(separator: "/").map(String.init) } ?? []
+        let address = pieces.first?.split(separator: "?", maxSplits: 1).first ?? ""
+        let parts = address.split(separator: "/").map(String.init)
         let fragment = pieces.count > 1 ? String(pieces[1]) : nil
         switch parts.first {
         case "friends":
@@ -393,7 +394,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
                 return .club(.meetings(clubId))
             case "vote": return .club(.vote(clubId))
             case "polls": return .club(.polls(clubId))
-            case "goal": return .club(.goal(clubId))
+            case "goal": return .club(.goal(clubId, year: ClubGoal.year(inAddress: path)))
             default: return .club(.club(clubId))
             }
         default:

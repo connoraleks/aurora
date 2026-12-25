@@ -18,7 +18,7 @@ interface Message {
   kind: "text" | "event";
   state: "open" | "covered" | "deleted" | "hidden";
   body: string | null;
-  event: { type: string; title?: string } | null;
+  event: { type: string; title?: string; meeting_id?: string; starts_at?: string; canceled?: boolean } | null;
   author: { id: string };
   book: { id: string; title: string } | null;
   percent: number | null;
@@ -119,6 +119,26 @@ describe("a club's chat", () => {
     const events = (await page(ben, clubChat)).messages.filter((m) => m.kind === "event").map((m) => m.event?.type);
     expect(events).toEqual(expect.arrayContaining(["meeting", "poll", "book", "joined"]));
     expect((await list(ben))[0].unread).toBe(0);
+  });
+
+  it("says when a meeting is now, and that it was canceled", async () => {
+    const [{ id }] = await db.admin<{ id: string }>(
+      "insert into public.meetings (club_id, title, starts_at, timezone, created_by) values ($1, 'Part two', '2030-01-10T00:00:00Z', 'America/New_York', $2) returning id",
+      [club, ana],
+    );
+    const line = async () => (await page(ben, clubChat)).messages.find((m) => m.event?.title?.startsWith("Part two"))?.event;
+    const at = async () => new Date((await line())!.starts_at!).toISOString();
+    expect(await at()).toBe("2030-01-10T00:00:00.000Z");
+
+    await db.as(ana, (q) => q("update public.meetings set starts_at = '2030-01-12T01:30:00Z', title = 'Part two and three' where id = $1", [id]));
+    expect(await line()).toMatchObject({ type: "meeting", meeting_id: id, title: "Part two and three" });
+    expect(await at()).toBe("2030-01-12T01:30:00.000Z");
+    // The same in the Messages list, where the line can be the newest thing said.
+    expect((await list(ben))[0].last?.event?.title).toBe("Part two and three");
+
+    await db.as(ana, (q) => q("delete from public.meetings where id = $1", [id]));
+    // Neither a time nor a page to open is left.
+    expect(await line()).toEqual({ type: "meeting", title: "Part two", canceled: true });
   });
 
   it("lets admins hide a message from everyone else, and nobody else", async () => {
@@ -515,6 +535,22 @@ describe("telling people", () => {
       });
     expect(await hears(ben, `inbox:${ben}`)).toBe(true);
     expect(await hears(cy, `inbox:${ben}`)).toBe(false);
+  });
+
+  it("signals the club when a meeting moves or is canceled, not when its notes change", async () => {
+    const [{ id }] = await db.admin<{ id: string }>(
+      "insert into public.meetings (club_id, title, starts_at, timezone, created_by) values ($1, 'Part four', now() + interval '3 days', 'UTC', $2) returning id",
+      [club, ana],
+    );
+    const heard = async (sql: string) => {
+      await db.admin("delete from realtime.messages");
+      await db.as(ana, (q) => q(sql, [id]));
+      return (await db.admin<{ topic: string }>("select topic from realtime.messages")).map((r) => r.topic).sort();
+    };
+    const everyone = [ana, ben, cy].map((who) => `inbox:${who}`).sort();
+    expect(await heard("update public.meetings set notes = 'Bring snacks' where id = $1")).toEqual([]);
+    expect(await heard("update public.meetings set starts_at = starts_at + interval '1 day' where id = $1")).toEqual(everyone);
+    expect(await heard("delete from public.meetings where id = $1")).toEqual(everyone);
   });
 });
 

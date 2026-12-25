@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/field";
 import { ProgressBar } from "@/components/ui/progress";
 import {
   CLUB_GOAL_LIMITS,
+  clubGoalAhead,
   clubGoalFraction,
   clubGoalMine,
   clubGoalPace,
@@ -15,6 +16,7 @@ import {
   clubGoalTitle,
   suggestedClubTarget,
   type ClubGoalKind,
+  type ClubGoalRow,
   type ClubWithGoal,
 } from "@/domain/club-goals";
 import { cn } from "@/lib/cn";
@@ -183,6 +185,28 @@ export function ClubGoalSummary({ club: { name, goal } }: { club: ClubWithGoal }
   );
 }
 
+/**
+ * In December, under this year's goal: next year's, or a way to set it for the owner and
+ * admins. The same line your own goal has.
+ */
+export function ClubGoalAhead({ clubId, goal, members }: { clubId: string; goal: ClubGoalRow; members: number }) {
+  const [editing, setEditing] = useState(false);
+  const set = goal.kind && goal.target ? { kind: goal.kind, target: goal.target } : null;
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className="text-sm text-ink-muted">{clubGoalAhead(goal)}</p>
+        {goal.can_edit && !editing && (
+          <Button size="sm" variant="secondary" aria-label={set ? `Change the ${goal.year} goal` : undefined} onClick={() => setEditing(true)}>
+            {set ? "Change" : `Set a ${goal.year} goal`}
+          </Button>
+        )}
+      </div>
+      {editing && <ClubGoalEditing clubId={clubId} year={goal.year} members={members} current={set} onDone={() => setEditing(false)} />}
+    </div>
+  );
+}
+
 /** A goal screen's editor: the form for a new goal, or a "Change goal" link that opens it. */
 export function ClubGoalEditor({
   clubId,
@@ -204,14 +228,31 @@ export function ClubGoalEditor({
       </button>
     );
   }
+  return <ClubGoalEditing clubId={clubId} year={year} members={members} current={current} onDone={() => setEditing(false)} />;
+}
+
+/** The form opened from a button: with a way out, and one to take a goal down. */
+function ClubGoalEditing({
+  clubId,
+  year,
+  members,
+  current,
+  onDone,
+}: {
+  clubId: string;
+  year: number;
+  members: number;
+  current: { kind: ClubGoalKind; target: number } | null;
+  onDone: () => void;
+}) {
   return (
-    <div className="flex flex-col gap-3">
-      <ClubGoalForm clubId={clubId} year={year} members={members} current={current} onDone={() => setEditing(false)} />
+    <div className="flex animate-settle-in flex-col gap-3">
+      <ClubGoalForm clubId={clubId} year={year} members={members} current={current} onDone={onDone} />
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="ghost" edge="start" onClick={() => setEditing(false)}>
+        <Button size="sm" variant="ghost" edge="start" onClick={onDone}>
           Cancel
         </Button>
-        <RemoveClubGoal clubId={clubId} year={year} kind={current.kind} />
+        {current && <RemoveClubGoal clubId={clubId} year={year} kind={current.kind} />}
       </div>
     </div>
   );

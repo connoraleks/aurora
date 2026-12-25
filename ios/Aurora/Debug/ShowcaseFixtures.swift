@@ -522,8 +522,16 @@ enum ShowcaseFixtures {
             }
         case "club_goal":
             guard sociable else { return nil }
+            let year = Calendar.current.component(.year, from: Date())
+            if let asked = params["p_year"] as? Int, asked != year {
+                // December's line for next year: nothing set yet.
+                return [[
+                    "year": asked, "kind": NSNull(), "target": NSNull(), "progress": 0, "members": 4, "contributors": 0,
+                    "my_amount": NSNull(), "completed_at": NSNull(), "can_edit": clubAdmin, "leaders": [Any](),
+                ] as [String: Any]]
+            }
             return [[
-                "year": Calendar.current.component(.year, from: Date()), "kind": "books", "target": 100, "progress": 94, "members": 4,
+                "year": year, "kind": "books", "target": 100, "progress": 94, "members": 4,
                 "contributors": 4, "my_amount": 27, "completed_at": NSNull(), "can_edit": clubAdmin,
                 "leaders": [(priya, 31), (me, 27), (ana, 22), (leo, 14)].map { ["user_id": s($0.0), "amount": $0.1] as [String: Any] },
             ] as [String: Any]]

@@ -1,25 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ClubGoalEditor, ClubGoalProgress } from "@/components/club-goal";
+import { ClubGoalAhead, ClubGoalEditor, ClubGoalProgress } from "@/components/club-goal";
 import { Avatar } from "@/components/ui/avatar";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ProgressBar } from "@/components/ui/progress";
-import { CLUB_GOAL_RULES, clubGoalPrompt } from "@/domain/club-goals";
+import { CLUB_GOAL_RULES, clubGoalPrompt, clubGoalYearParam } from "@/domain/club-goals";
 import { dayKey } from "@/domain/stats";
-import { getClubGoal } from "@/lib/club-goals";
+import { getClubGoalScreen } from "@/lib/club-goals";
 import { getClub } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 
 export const metadata: Metadata = { title: "Club goal" };
 
-export default async function ClubGoalPage({ params }: PageProps<"/clubs/[clubId]/goal">) {
+export default async function ClubGoalPage({ params, searchParams }: PageProps<"/clubs/[clubId]/goal">) {
   const { clubId } = await params;
-  const [club, goal, viewer, timeZone] = await Promise.all([getClub(clubId), getClubGoal(clubId, null, true), getViewer(), getViewerTimeZone()]);
-  if (!club || !goal) notFound();
+  const year = clubGoalYearParam((await searchParams).year);
+  const [club, shown, viewer, timeZone] = await Promise.all([getClub(clubId), getClubGoalScreen(clubId, year), getViewer(), getViewerTimeZone()]);
+  if (!club || !shown) notFound();
+  const { goal, next } = shown;
+  // A year that is over can be looked at, not changed (set_club_goal).
+  const canEdit = goal.can_edit && goal.year >= new Date().getUTCFullYear();
   const today = dayKey(new Date(), timeZone);
   const set = goal.kind && goal.target ? { kind: goal.kind, target: goal.target } : null;
   const unit = goal.kind === "pages" ? "pages" : "books";
@@ -40,7 +44,8 @@ export default async function ClubGoalPage({ params }: PageProps<"/clubs/[clubId
             ) : !goal.can_edit ? (
               <EmptyState title="No goal yet">Ask your club&apos;s owner or an admin to set one. Your reading will count from January 1.</EmptyState>
             ) : null}
-            {goal.can_edit && <ClubGoalEditor clubId={club.id} year={goal.year} members={club.members.length} current={set} />}
+            {canEdit && <ClubGoalEditor clubId={club.id} year={goal.year} members={club.members.length} current={set} />}
+            {next && <ClubGoalAhead clubId={club.id} goal={next} members={club.members.length} />}
           </CardBody>
         </Card>
 

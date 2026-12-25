@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 /**
  * "Unfriend Maya?" with the button that does it and a way out: one more tap before something
  * that's hard to take back. Takes the keyboard's focus as it opens, so a screen reader reads the
- * question. The caller shows it in place of (or under) the button that asked.
+ * question. The caller shows it in place of (or under) the button that asked. An action that
+ * couldn't do it returns `{ error }`, and the question stays up with the reason.
  */
 export function AskFirst({
   question,
@@ -21,12 +22,16 @@ export function AskFirst({
   detail?: string;
   confirmLabel: string;
   danger?: boolean;
-  action: (formData: FormData) => void | Promise<void>;
+  action: (formData: FormData) => void | Promise<void | { error?: string }>;
   /** The hidden inputs the action reads. */
   fields: Record<string, string>;
   onCancel: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const [problem, submit] = useActionState(async (_before: string | null, form: FormData) => {
+    const result = await action(form);
+    return (result && result.error) || null;
+  }, null);
   // All of it in view, clear of the header and (on a phone) the tab bar: it often opens at the
   // foot of a list, where the buttons would otherwise sit under the bar.
   useEffect(() => {
@@ -46,7 +51,7 @@ export function AskFirst({
         <span className="font-medium text-ink">{question}</span>
         {detail && ` ${detail}`}
       </p>
-      <form action={action} className="flex flex-wrap items-center gap-2">
+      <form action={submit} className="flex flex-wrap items-center gap-2">
         {Object.entries(fields).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}
@@ -57,6 +62,11 @@ export function AskFirst({
           Cancel
         </Button>
       </form>
+      {problem && (
+        <p role="alert" className="text-sm text-danger">
+          {problem}
+        </p>
+      )}
     </div>
   );
 }

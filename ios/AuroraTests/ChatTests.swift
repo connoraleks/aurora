@@ -82,6 +82,7 @@ final class ChatTests: XCTestCase {
         func line(_ event: ChatEvent) -> String { Chat.eventLine(event, name: "Ana", zone: newYork) }
         XCTAssertEqual(line(ChatEvent(type: "meeting", title: "Part two", meetingId: UUID(), startsAt: "2026-12-30T00:00:00Z")),
                        "Ana scheduled Part two, Tue, Dec 29, 7:00 PM")
+        XCTAssertEqual(line(ChatEvent(type: "meeting", title: "Part two", canceled: true)), "Ana scheduled Part two, now canceled")
         XCTAssertEqual(line(ChatEvent(type: "nominating", title: "January pick")), "Nominations are open for January pick")
         XCTAssertEqual(line(ChatEvent(type: "voting", title: "January pick")), "Voting is open for January pick")
         XCTAssertEqual(line(ChatEvent(type: "poll", title: "Snacks?")), "Ana started a poll: Snacks?")
@@ -98,6 +99,8 @@ final class ChatTests: XCTestCase {
             Chat.eventDestination(event, clubId: club, author: author)
         }
         XCTAssertEqual(place(ChatEvent(type: "meeting", meetingId: meeting), by: ana), .club(.meeting(clubId: club, meetingId: meeting)))
+        // A canceled meeting has no page: the club's meetings.
+        XCTAssertEqual(place(ChatEvent(type: "meeting", canceled: true), by: ana), .club(.meetings(club)))
         XCTAssertEqual(place(ChatEvent(type: "voting"), by: ana), .club(.vote(club)))
         XCTAssertEqual(place(ChatEvent(type: "poll"), by: ana), .club(.polls(club)))
         XCTAssertEqual(place(ChatEvent(type: "book", bookId: book), by: ana), .book(book))

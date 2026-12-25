@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { blockAction } from "@/app/(app)/friends/actions";
+import { BlockPerson } from "@/components/block-person";
 import { Alert } from "@/components/ui/alert";
 import { BackLink } from "@/components/ui/back-link";
 import { Button } from "@/components/ui/button";
 import { menuItem } from "@/components/ui/menu";
-import { MoreMenu, MoreMenuItem, MoreMenuSubmit } from "@/components/ui/more-menu";
+import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
 import {
   chatRows,
   conversationName,
@@ -71,6 +71,7 @@ export function Chat({
   const [problem, setProblem] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [away, setAway] = useState(false);
+  const [blocking, setBlocking] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
 
   // One request at a time: news that comes in while one runs asks for one more after it.
@@ -235,14 +236,17 @@ export function Chat({
             {conversation.muted ? "Unmute" : "Mute"}
           </MoreMenuItem>
           {conversation.friend && (
-            <form action={blockAction}>
-              <input type="hidden" name="userId" value={conversation.friend.id} />
-              <input type="hidden" name="op" value="block" />
-              <MoreMenuSubmit danger>Block</MoreMenuSubmit>
-            </form>
+            <MoreMenuItem danger onSelect={() => setBlocking(true)}>
+              Block
+            </MoreMenuItem>
           )}
         </MoreMenu>
       </header>
+      {blocking && conversation.friend && (
+        <div className="pt-3">
+          <BlockPerson person={conversation.friend} onCancel={() => setBlocking(false)} />
+        </div>
+      )}
 
       <div className="relative min-h-0 flex-1">
         {/* Drawn from the foot up, so it opens on the newest message, and earlier ones that load
