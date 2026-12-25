@@ -5,10 +5,9 @@ import { PicturePicker } from "@/components/picture-picker";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { GenreChips } from "@/app/(app)/profile/customize/favorites-picker";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import type { Bookplate } from "@/domain/bookplate";
-import { parseGenres, SUGGESTED_GENRES } from "@/domain/settings";
-import { cn } from "@/lib/cn";
 import type { Profile } from "@/lib/data";
 import { saveAvatarAction, saveProfileAction, type FormState } from "./actions";
 
@@ -65,62 +64,18 @@ function PictureRow({ profile, userId, plate }: { profile: Profile; userId: stri
 }
 
 function GenrePicker({ initial, onChange }: { initial: string[]; onChange: () => void }) {
-  const [genres, setGenresState] = useState(initial);
-  const setGenres = (next: string[]) => {
-    setGenresState(next);
-    onChange();
-  };
-  const [draft, setDraft] = useState("");
-  const has = (g: string) => genres.some((x) => x.toLowerCase() === g.toLowerCase());
-  const toggle = (g: string) => setGenres(has(g) ? genres.filter((x) => x.toLowerCase() !== g.toLowerCase()) : parseGenres([...genres, g]));
-  const extra = genres.filter((g) => !SUGGESTED_GENRES.some((s) => s.toLowerCase() === g.toLowerCase()));
-
+  const [genres, setGenres] = useState(initial);
   return (
-    <div className="flex flex-col gap-2">
+    <>
       <input type="hidden" name="favorite_genres" value={genres.join(",")} />
-      <div className="flex flex-wrap gap-2">
-        {[...SUGGESTED_GENRES, ...extra].map((g) => (
-          <button
-            key={g}
-            type="button"
-            aria-pressed={has(g)}
-            onClick={() => toggle(g)}
-            className={cn(
-              "rounded-full border px-3 py-1 text-sm transition-colors",
-              has(g) ? "border-transparent bg-primary text-primary-ink" : "border-line text-ink-muted hover:text-ink",
-            )}
-          >
-            {g}
-          </button>
-        ))}
-      </div>
-      <div className="flex gap-2">
-        <Input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              if (draft.trim()) setGenres(parseGenres([...genres, draft]));
-              setDraft("");
-            }
-          }}
-          placeholder="Add your own (cozy fantasy, manga…)"
-          maxLength={32}
-          aria-label="Add a genre"
-        />
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => {
-            if (draft.trim()) setGenres(parseGenres([...genres, draft]));
-            setDraft("");
-          }}
-        >
-          Add
-        </Button>
-      </div>
-    </div>
+      <GenreChips
+        genres={genres}
+        onChange={(next) => {
+          setGenres(next);
+          onChange();
+        }}
+      />
+    </>
   );
 }
 
@@ -222,10 +177,7 @@ export function ProfileForm({ profile, userId, plate }: { profile: Profile; user
         <Field label="Bio" error={state.fieldErrors?.bio}>
           {(props) => <Textarea {...props} name="bio" defaultValue={profile.bio ?? ""} maxLength={500} placeholder="What do you like to read?" />}
         </Field>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-ink">Favorite genres</span>
-          <GenrePicker initial={profile.favorite_genres ?? []} onChange={saveSoon} />
-        </div>
+        <GenrePicker initial={profile.favorite_genres ?? []} onChange={saveSoon} />
         <div className="flex min-h-10 flex-wrap items-center gap-3">
           {(usernameChanged || failed) && (
             <Button type="submit" disabled={pending}>

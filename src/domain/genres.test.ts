@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { genreLookupQueries, genreOf, GENRES, needsGenreLookup } from "./genres";
+import { genreLookupQueries, genreOf, GENRES, needsGenreLookup, slugsForGenres } from "./genres";
 
 describe("a copy's genre", () => {
   it("is the reader's own pick, else the catalog's best fit, else Graphic novels for a comic", () => {
@@ -41,5 +41,12 @@ describe("looking a book's genres up", () => {
     expect(needsGenreLookup({ subjects: ["fantasy"], subjects_checked_at: null })).toBe(false);
     expect(needsGenreLookup({ subjects: [], subjects_checked_at: "2026-12-01T00:00:00Z" })).toBe(false);
     expect(needsGenreLookup({ subjects: [], comic_kind: "issue" })).toBe(false);
+  });
+});
+
+describe("slugsForGenres", () => {
+  it("finds the genres people pick on their profile, in any case, and leaves out their own words", () => {
+    expect(slugsForGenres(["Science fiction", "memoir", "Cozy fantasy", "Fantasy"])).toEqual(["fantasy", "science-fiction", "memoir"]);
+    expect(slugsForGenres([])).toEqual([]);
   });
 });

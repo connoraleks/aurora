@@ -93,6 +93,10 @@ export interface SpaceBook {
   cover_url: string | null;
 }
 
+/** Your Top 8 with a book added at the end: never twice, never a ninth. */
+export const addFavorite = (books: SpaceBook[], book: SpaceBook): SpaceBook[] =>
+  books.length >= TOP_BOOKS_MAX || books.some((b) => b.id === book.id) ? books : [...books, book];
+
 export interface ProfileSpace {
   status: { text: string; set_at: string; pinned: boolean } | null;
   theme: PageTheme;

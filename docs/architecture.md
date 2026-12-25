@@ -93,6 +93,14 @@ before inserting, so the same book added twice (or from two sources) stays one r
 through `/api/v1/books/search` (Open Library first, Google Books as fallback; optional
 `GOOGLE_BOOKS_API_KEY`). Deleting a progress event rolls the shelf back to the latest remaining one.
 
+A book's series (`books.series_*`) comes from an import, else from Hardcover or, for a book
+whose audiobook is known, Audible (`src/lib/book-series.ts`): twice an hour a job
+(`aurora-series-catch-up` → `POST /api/v1/books/series/catch-up`; `series_catch_up_batch()` picks
+them) asks about books on anyone's shelf, each at most once a month. A book that becomes Read joins
+its reader's stack of the same series by itself, or later, once its series is known: a stack is of a
+series when it is named after it or when every book in it belongs to it. The database does this
+(`app.series_stack()`), so neither app has to, and a book taken out of a stack stays out.
+
 Covers come from an Open Library edition, chosen in `src/domain/covers.ts`: the reader's
 language (Accept-Language), no audiobook tiles, large print or study guides, the work's own
 cover when it passes, else the earliest edition (the original art). Books start with

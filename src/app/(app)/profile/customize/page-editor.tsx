@@ -31,6 +31,7 @@ import {
   STATUS_MAX,
   THEME_NOTE_MAX,
   TOP_BOOKS_MAX,
+  addFavorite,
   moveBook,
   statusUntil,
   type PageTheme,
@@ -45,6 +46,7 @@ import type { ShelfLook } from "@/domain/shelf-look";
 import { savePageAction } from "./actions";
 import { BookplateSection } from "./bookplate-editor";
 import { Choice, LibraryPicker, Part, Section, SingleStep, StepList } from "./editor-parts";
+import { FavoriteBookPicker } from "./favorites-picker";
 import { GlowPicker, ModePicker, useLookPreview } from "./look-editor";
 import { ShelfLookSection } from "./shelf-look-editor";
 import { ColorField, PresetPicker, ThemeSample } from "./theme-picker";
@@ -374,7 +376,7 @@ export function PageEditor({
             </ol>
           )}
           {top.length < TOP_BOOKS_MAX ? (
-            <LibraryPicker library={page.library} exclude={new Set(top.map((b) => b.id))} onPick={(b) => setTop([...top, b])} label="Search your library for your Top 8" />
+            <FavoriteBookPicker library={page.library} picked={top} onPick={(b) => setTop((now) => addFavorite(now, b))} />
           ) : (
             <p className="text-sm text-ink-muted">That&apos;s all eight. Remove one to swap it out.</p>
           )}

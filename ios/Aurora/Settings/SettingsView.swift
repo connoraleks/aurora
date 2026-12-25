@@ -818,50 +818,13 @@ struct AvatarImage: View {
 
 struct GenrePicker: View {
     @Binding var genres: [String]
-    @State private var draft = ""
-
-    static let suggested = [
-        "Fantasy", "Science fiction", "Mystery", "Thriller", "Romance", "Literary fiction",
-        "Historical fiction", "Horror", "Nonfiction", "Memoir", "Graphic novels", "Poetry",
-    ]
-
-    private func has(_ g: String) -> Bool { genres.contains { $0.caseInsensitiveCompare(g) == .orderedSame } }
-
-    private func toggle(_ g: String) {
-        if has(g) {
-            genres.removeAll { $0.caseInsensitiveCompare(g) == .orderedSame }
-        } else if genres.count < 12 {
-            genres.append(g)
-        }
-    }
 
     var body: some View {
-        let custom = genres.filter { g in !Self.suggested.contains { $0.caseInsensitiveCompare(g) == .orderedSame } }
         Form {
-            Group {
-                Section {
-                    ForEach(Self.suggested + custom, id: \.self) { g in
-                        Button {
-                            toggle(g)
-                        } label: {
-                            HStack {
-                                Text(g).foregroundStyle(Theme.ink)
-                                Spacer()
-                                if has(g) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
-                            }
-                        }
-                    }
-                } footer: {
-                    Text("Pick up to 12. They show on your profile.")
-                }
-                Section("Add your own") {
-                    HStack {
-                        TextField("Cozy fantasy, manga…", text: $draft)
-                            .onSubmit(addDraft)
-                        AccentButton("Add", action: addDraft)
-                            .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || genres.count >= 12)
-                    }
-                }
+            Section {
+                GenreChoices(genres: $genres).padding(.vertical, 6)
+            } footer: {
+                Text("They show on your profile, and Discover looks for more like them.")
             }
             .themedRows()
         }
@@ -869,13 +832,6 @@ struct GenrePicker: View {
         .ambientBackground()
         .navigationTitle("Favorite genres")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func addDraft() {
-        let g = String(draft.trimmingCharacters(in: .whitespaces).prefix(32))
-        guard !g.isEmpty, !has(g), genres.count < 12 else { draft = ""; return }
-        genres.append(g.prefix(1).uppercased() + g.dropFirst())
-        draft = ""
     }
 }
 

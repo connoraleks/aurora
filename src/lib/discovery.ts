@@ -32,7 +32,7 @@ import {
   type Suggestion,
   type SuggestionRow,
 } from "@/domain/discovery";
-import { genre, genresFromSubjects } from "@/domain/genres";
+import { genre, genresFromSubjects, slugsForGenres } from "@/domain/genres";
 import { bookKey } from "@/domain/search";
 import {
   parseSimilarWorks,
@@ -357,7 +357,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 /** What every row needs to know about the reader: their shelf, dismissals, taste, series and people. */
 async function readerContext(supabase: SupabaseClient, userId: string) {
-  const [signals, shelf, dismissals, taste] = await Promise.all([
+  const [signals, shelf, dismissals, tuned, favorites] = await Promise.all([
     quietly(
       supabase.rpc("people_signals").then(({ data, error }) => {
         if (error) throw error;
@@ -377,11 +377,15 @@ async function readerContext(supabase: SupabaseClient, userId: string) {
       .eq("user_id", userId)
       .then(({ data }) => (data ?? []) as Dismissal[]),
     loadTaste(supabase, userId),
+    loadFavorites(supabase, userId),
   ]);
+  // Somebody who told their profile what they like needn't say it again in Tune your picks.
+  const taste: Taste = tuned.genres.length > 0 ? tuned : { ...tuned, genres: favorites.genres.filter((g) => !tuned.avoidGenres.includes(g)) };
 
   const now = new Date().toISOString();
   const known = new Set<string>(dismissals.filter((d) => !d.until || d.until > now).map((d) => d.item_key));
   for (const e of shelf) keysFor(e.book.open_library_id, e.book.title, e.book.authors).forEach((k) => known.add(k));
+  for (const b of favorites.books) keysFor(b.open_library_id, b.title, b.authors).forEach((k) => known.add(k));
   // "Not now" is about one book, so only "Not interested" counts toward muting an author.
   const never = dismissals.filter((d) => !d.until);
   const muted = mutedAuthors(never);
@@ -444,6 +448,7 @@ async function readerContext(supabase: SupabaseClient, userId: string) {
     muted,
     seen,
     taste,
+    favorites: favorites.books,
     learned,
     disliked,
     dismissals,
@@ -589,6 +594,16 @@ async function dislikedSubjectsFor(ctx: Pick<ReaderContext, "disliked">): Promis
   return out;
 }
 
+/** What the reader's own page says they love: their Top 8, and the favorite genres we can suggest by. */
+async function loadFavorites(supabase: SupabaseClient, userId: string): Promise<{ genres: string[]; books: (SeedBook & { id: string })[] }> {
+  const [profile, top] = await Promise.all([
+    supabase.from("profiles").select("favorite_genres").eq("id", userId).maybeSingle<{ favorite_genres: string[] | null }>(),
+    supabase.from("top_books").select("book:books(id, title, authors, open_library_id)").eq("user_id", userId).order("position"),
+  ]);
+  const rows = (top.data ?? []) as unknown as { book: (SeedBook & { id: string }) | null }[];
+  return { genres: slugsForGenres(profile.data?.favorite_genres ?? []), books: rows.map((r) => r.book).filter((b) => !!b) };
+}
+
 /** The reader's "Tune your picks" answers. */
 export async function loadTaste(supabase: SupabaseClient, userId: string): Promise<Taste> {
   const { data } = await supabase
@@ -631,7 +646,7 @@ export async function loadDiscover(
     opts.quick ? Promise.resolve([] as ClubWantRow[]) : rpcRows<ClubWantRow>("club_wants", { p_limit: 20 }),
     readerContext(supabase, userId),
   ]);
-  const { shelf, known, muted, seen, taste, learned, seriesProgress, seriesInfo, signalByKey, annotate } = ctx;
+  const { shelf, known, muted, seen, taste, favorites, learned, seriesProgress, seriesInfo, signalByKey, annotate } = ctx;
   const seed = `${userId}|${today()}`;
   const maxPages = minLength(taste.maxPages, learned.maxPages);
   // Genres the reader keeps turning down stay out of rows from outside sources;
@@ -765,6 +780,7 @@ export async function loadDiscover(
       .slice(0, 10)
       .map((e) => e.book),
     ...taste.loved.map((c) => ({ title: c.title, authors: c.authors, open_library_id: c.openLibraryId })),
+    ...favorites.filter((f) => !shelf.some((e) => e.book.id === f.id && (e.rating ?? 0) >= 8)),
   ];
   const favourites =
     lovedBooks.length >= 2

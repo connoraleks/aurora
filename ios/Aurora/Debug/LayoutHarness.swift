@@ -130,6 +130,7 @@ enum LayoutHarness {
         settings.favoriteAuthors = showcaseSpace.favorites.authors
         settings.favoriteSeries = showcaseSpace.favorites.series
         settings.favoriteGenres = ["Fantasy", "Science fiction"]
+        settings.topBooks = Array(shelfBooks.prefix(3))
         settings.bookplateReady = true
         // "-noBookplate" shows the section before you've made one.
         settings.bookplate = args.contains("-noBookplate") ? nil : bookplate

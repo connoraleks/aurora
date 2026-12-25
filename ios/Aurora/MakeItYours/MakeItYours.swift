@@ -5,12 +5,14 @@ import SwiftUI
 /// (MakeItYoursOnce), and from Settings, Search and What's new. The website has the same steps in the same order at /make-it-yours
 /// (src/domain/make-it-yours.ts), without the app icon and widgets, which a website doesn't have.
 enum MakeItYoursStep: String, CaseIterable, Identifiable {
-    case theme, picture, bookcase, icon, widgets, more
+    case genres, books, theme, picture, bookcase, icon, widgets, more
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .genres: "What do you like to read?"
+        case .books: "Pick your favorite books"
         case .theme: "Pick a theme"
         case .picture: "Choose your picture"
         case .bookcase: "Set up your bookcase"
@@ -22,6 +24,8 @@ enum MakeItYoursStep: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
+        case .genres: "Your favorites show on your page, and Discover looks for more like them."
+        case .books: "Up to eight, for your page's Top 8. They don't go in your Library, so add what you've read there whenever you like."
         case .theme: "It colors the whole app, and friends see it on your page."
         case .picture: "Friends and clubs see it beside your name."
         case .bookcase: "Your Library stands on these shelves, and friends see them on your page."
@@ -32,9 +36,10 @@ enum MakeItYoursStep: String, CaseIterable, Identifiable {
     }
 
     /// The steps this account and device have.
-    static func steps(shelfLook: Bool, icons: Bool) -> [MakeItYoursStep] {
+    static func steps(genres: Bool, shelfLook: Bool, icons: Bool) -> [MakeItYoursStep] {
         allCases.filter { step in
             switch step {
+            case .genres: genres
             case .bookcase: shelfLook
             case .icon: icons
             default: true
