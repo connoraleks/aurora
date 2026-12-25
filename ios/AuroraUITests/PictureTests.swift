@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Takes pictures of chosen screens on the sample library, for looking at rather than testing.
@@ -9,6 +10,8 @@ final class PictureTests: XCTestCase {
     func testTakePictures() throws {
         // A screen that doesn't open still gets its picture, and the rest theirs.
         continueAfterFailure = true
+        // Unfolded, the Duo is wide until it's turned.
+        if fold != "folded" { XCUIDevice.shared.orientation = fold == "unfolded-tall" ? .portrait : .landscapeLeft }
         let every = SampleScreens.all.map(\.screen).joined(separator: ",")
         for item in list("SCREENS", every) {
             // "you:you-theme" plays a script on the screen first (ShowcaseDriver), to open a sheet.
@@ -18,7 +21,7 @@ final class PictureTests: XCTestCase {
             let more = parts.count > 2 ? parts[2].split(separator: " ").map(String.init) : []
             for theme in list("THEMES", "night") {
                 for text in list("TEXT", "normal") {
-                    let name = "\(item.replacingOccurrences(of: "[^A-Za-z0-9.-]+", with: "+", options: .regularExpression))-\(theme)-\(text)"
+                    let name = "\(item.replacingOccurrences(of: "[^A-Za-z0-9.-]+", with: "+", options: .regularExpression))-\(theme)-\(text)\(fold == "folded" ? "" : "-\(fold)")"
                     XCTContext.runActivity(named: name) { _ in
                         app.open(parts[0], arguments(theme: theme, text: text, script: script) + more)
                         take(name, screen: parts[0], scripted: parts.count > 1)
@@ -39,31 +42,59 @@ final class PictureTests: XCTestCase {
     private func take(_ name: String, screen: String, scripted: Bool) {
         if scripted {
             // Its steps wait a few seconds between taps, more on a slow Mac.
-            Thread.sleep(forTimeInterval: 15)
+            Thread.sleep(forTimeInterval: 22)
         } else if let says = SampleScreens.all.first(where: { $0.screen == screen })?.says {
             XCTAssertTrue(app.text(says).waitForExistence(timeout: 40), "\(screen) doesn't show “\(says)”")
         }
+        // The Duo is 466 points wide folded, and at least 600 either way up unfolded.
+        XCTAssertEqual(app.frame.width > 560, fold != "folded", "the simulator didn't fold or unfold: the app is \(app.frame.size)")
         var last: Data?
         for page in 1 ... (Int(setting("PAGES") ?? "") ?? 1) {
             if page > 1 { app.swipeUp(velocity: .slow) }
-            let picture = settled()
+            guard let picture = settled() else { return XCTFail("no picture of \(name): is check.sh running this?") }
             // The same picture again is the end of the page.
-            if picture.pngRepresentation == last { return }
-            last = picture.pngRepresentation
-            keepPicture("\(name)-\(page)", picture)
+            if picture == last { return }
+            last = picture
+            XCTAssertFalse(isBlack(picture), "the picture of \(name) is black: it's of the screen that's off")
+            XCTAssertNoThrow(try picture.write(to: folder.appending(path: "pictures/\(name)-\(page).png")))
         }
     }
 
+    private var fold: String { setting("FOLD") ?? "folded" }
+
+    /// Where check.sh writes, on the Mac: a simulator's tests can write there too.
+    private var folder: URL { URL(filePath: setting("OUT") ?? NSTemporaryDirectory()) }
+
     /// The screen once two looks in a row are the same, or after eight seconds for one that keeps moving.
-    private func settled() -> XCUIScreenshot {
-        var picture = XCUIScreen.main.screenshot()
+    private func settled() -> Data? {
+        var picture = look()
         for _ in 0 ..< 8 {
             Thread.sleep(forTimeInterval: 1)
-            let next = XCUIScreen.main.screenshot()
-            if next.pngRepresentation == picture.pngRepresentation { return next }
+            let next = look()
+            if next == picture { return next }
             picture = next
         }
         return picture
+    }
+
+    /// Has check.sh take the picture, because the test's own one of the unfolded Duo is black: it
+    /// answers a file called "ask" with "look.png".
+    private func look() -> Data? {
+        let ask = folder.appending(path: "camera/ask"), look = folder.appending(path: "camera/look.png")
+        try? FileManager.default.removeItem(at: look)
+        guard FileManager.default.createFile(atPath: ask.path, contents: nil) else { return nil }
+        for _ in 0 ..< 300 where FileManager.default.fileExists(atPath: ask.path) { Thread.sleep(forTimeInterval: 0.1) }
+        return try? Data(contentsOf: look)
+    }
+
+    private func isBlack(_ picture: Data) -> Bool {
+        guard let image = UIImage(data: picture)?.cgImage else { return true }
+        // Drawn into a single gray pixel, that pixel is the picture's average.
+        guard let pixel = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+        pixel.interpolationQuality = .medium
+        pixel.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return pixel.data?.load(as: UInt8.self) == 0
     }
 
     private func setting(_ name: String) -> String? {
