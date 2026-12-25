@@ -272,9 +272,9 @@ struct WhatsNewListView: View {
                     }
                 }
             } else if failed {
-                Text("Couldn't load what's new. Check your connection and try again.").foregroundStyle(Theme.inkMuted)
+                Text("Couldn't load what's new. Check your connection and try again.").foregroundStyle(Theme.inkMuted).themedRows()
             } else {
-                ProgressView().frame(maxWidth: .infinity)
+                ProgressView().frame(maxWidth: .infinity).themedRows()
             }
         }
         .scrollContentBackground(.hidden)

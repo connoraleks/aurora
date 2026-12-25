@@ -88,6 +88,9 @@ struct ReaderSettingsSheet: View {
             .sheetCloseToolbarItem(.trailing)
         }
         .sheetClose("Done")
+        // A sheet keeps the light or dark it opened with, and this one changes the page's: say it
+        // here, so the sheet follows. A page of your own color keeps its own side.
+        .preferredColorScheme(AppThemeStore.shared.side ?? (model.theme.isDark ? .dark : .light))
         .presentationDetents([.medium, .large])
     }
 }
