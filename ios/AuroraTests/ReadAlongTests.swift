@@ -18,7 +18,13 @@ final class ReadAlongTests: XCTestCase {
         var marksLine = false
 
         private func pageNumber(_ p: Position) -> Int { (p.index == 0 ? p.offset : 1000 + p.offset) / 100 }
-        var currentPosition: Position? { page < 10 ? Position(index: 0, offset: page * 100) : Position(index: 1, offset: page * 100 - 1000) }
+        /// How far down the page the reader's saved place is.
+        var placeOnPage = 0
+        private func place(_ character: Int) -> Position {
+            character < 1000 ? Position(index: 0, offset: character) : Position(index: 1, offset: character - 1000)
+        }
+        var pageStart: Position? { place(page * 100) }
+        var currentPosition: Position? { place(page * 100 + placeOnPage) }
         func narrationDistance(to position: Position) -> NarrationDistance {
             let away = pageNumber(position) - page
             return away == 0 ? .onScreen : abs(away) <= 3 ? .turns(away) : .far
@@ -361,6 +367,168 @@ final class ReadAlongTests: XCTestCase {
         // A long time later, follow-along asks for the line again.
         time += 600
         along.followInstead()
+        XCTAssertEqual(along.phase, .needsLine)
+    }
+
+    // MARK: My pace
+
+    /// 240 words a minute here is 24 characters a second: a page takes about 4.2 seconds.
+    private func startPacing(from page: Int = 0) async -> ReadAlong {
+        let along = make(.pace)
+        pages.page = page
+        along.start()
+        XCTAssertEqual(along.phase, .starting)
+        await settle()
+        XCTAssertEqual(along.phase, .running)
+        return along
+    }
+
+    func testPacingStartsOnThePageAndTurnsIt() async {
+        isPlaying = false
+        let along = await startPacing(from: 3)
+        XCTAssertFalse(ear.isOn)
+        XCTAssertEqual(pages.mark?.offset ?? 0, 300, accuracy: 6)
+        pass(1, along)
+        XCTAssertEqual(pages.mark?.offset ?? 0, 300, accuracy: 6, "a moment to find the highlight")
+        pass(3, along)
+        XCTAssertEqual(pages.page, 3)
+        pass(2, along)
+        XCTAssertEqual(pages.page, 4)
+        // Into the next chapter, one turn at a time, to the end of the book.
+        pass(40, along)
+        XCTAssertEqual(pages.mark?.index, 1)
+        XCTAssertEqual(pages.jumps, 0)
+        pass(120, along)
+        XCTAssertEqual(pages.page, 29)
+        XCTAssertEqual(along.phase, .off)
+        XCTAssertNil(pages.mark)
+        XCTAssertTrue(along.training.recent.isEmpty, "under two minutes of reading says little")
+    }
+
+    /// The saved place can be anywhere on the page (after folding, or a new text size), and it's
+    /// the book's end on the last page: reading still starts at the top.
+    func testPacingStartsAtTheTopOfThePageNotTheSavedPlace() async {
+        pages.placeOnPage = 60
+        let along = await startPacing(from: 3)
+        XCTAssertEqual(pages.mark?.offset ?? 0, 300, accuracy: 6)
+        pages.readerGoes(to: 7)
+        XCTAssertEqual(pages.mark?.offset ?? 0, 700, accuracy: 6)
+        along.stop()
+    }
+
+    /// At a high speed one tick covers several words, some of them on the next page.
+    func testPacingNeverStepsOverTheTopOfAPage() async {
+        defaults.set(600, forKey: "readAlong.wordsPerMinute")
+        let along = await startPacing()
+        for page in 1 ... 12 {
+            while pages.page < page {
+                time += 0.5
+                along.tick()
+            }
+            along.tick()
+            let place = pages.mark.map { $0.index * 1000 + $0.offset } ?? 0
+            XCTAssertEqual(place, page * 100, accuracy: 6, "page \(page)")
+        }
+        along.stop()
+    }
+
+    /// Whatever holds the page holds the pacer: nothing is read behind a menu or a closed cover.
+    func testPacingWaitsWhileThePageIsntInView() async throws {
+        let along = await startPacing()
+        pass(3, along)
+        let held = try XCTUnwrap(pages.mark)
+        pages.canMoveForNarration = false
+        pass(60, along)
+        pages.canMoveForNarration = true
+        along.isBookClosed = { true }
+        pass(60, along)
+        along.isBookClosed = { false }
+        // The app was away for an hour.
+        time += 3600 / 4
+        along.tick()
+        XCTAssertEqual(try XCTUnwrap(pages.mark).offset, held.offset, accuracy: 24)
+        XCTAssertEqual(pages.page, 0)
+    }
+
+    func testPacingGoesWhereTheReaderGoes() async throws {
+        let along = await startPacing()
+        pages.readerGoes(to: 7)
+        XCTAssertFalse(along.isLookingAway)
+        XCTAssertEqual(try XCTUnwrap(pages.mark).offset, 700, accuracy: 6)
+        pass(6.5, along)
+        XCTAssertEqual(pages.page, 8)
+        // A line tapped.
+        XCTAssertTrue(along.tapped(line: Position(index: 0, offset: 850)))
+        XCTAssertEqual(try XCTUnwrap(pages.mark).offset, 850, accuracy: 6)
+        // Paused, a turned page stays paused.
+        along.pause()
+        pages.readerGoes(to: 2)
+        XCTAssertEqual(along.phase, .paused)
+        pass(30, along)
+        XCTAssertEqual(pages.page, 2)
+        XCTAssertEqual(try XCTUnwrap(pages.mark).offset, 200, accuracy: 6)
+        along.resume()
+        pass(6, along)
+        XCTAssertEqual(pages.page, 3)
+    }
+
+    func testALineTappedBeforeTheWordsAreReadyIsWhereItStarts() async throws {
+        let along = make(.pace)
+        along.start()
+        XCTAssertTrue(along.tapped(line: Position(index: 0, offset: 60)))
+        XCTAssertEqual(along.phase, .starting)
+        await settle()
+        XCTAssertEqual(try XCTUnwrap(pages.mark).offset, 60, accuracy: 6)
+    }
+
+    /// Pages that turn by themselves log themselves too: not to someone who fell asleep.
+    func testPacingAsksAfterALongTimeUntouched() async {
+        let along = await startPacing()
+        along.choosePace(100)
+        XCTAssertTrue(along.keepsScreenOn)
+        // Reading slowly for a while, with a touch now and then.
+        time += 15 * 60
+        along.choosePace(110)
+        time += 15 * 60
+        along.tick()
+        XCTAssertFalse(along.asksStillReading)
+        time += 6 * 60
+        along.tick()
+        XCTAssertTrue(along.asksStillReading)
+        XCTAssertEqual(along.phase, .paused)
+        XCTAssertFalse(along.keepsScreenOn)
+        along.resume()
+        XCTAssertFalse(along.asksStillReading)
+        XCTAssertTrue(along.keepsScreenOn)
+        pass(2, along)
+        XCTAssertEqual(along.phase, .running)
+    }
+
+    func testPacingSpeedsUpWhenAskedAndRemembersItAll() async {
+        let along = await startPacing()
+        along.choosePace(250)
+        along.setSpeedsUp(true)
+        // The same page over and over for five minutes.
+        for _ in 0 ..< 120 {
+            pass(3, along)
+            _ = along.tapped(line: Position(index: 0, offset: 0))
+        }
+        XCTAssertEqual(along.wordsPerMinute, 260)
+        along.stop()
+        XCTAssertEqual(along.training.recent.count, 1)
+        let again = ReadAlong(canListen: false, defaults: defaults, ticksItself: false)
+        XCTAssertEqual(again.version, .pace, "it needs no listening")
+        XCTAssertEqual(again.versions, [.follow, .pace])
+        XCTAssertEqual(again.wordsPerMinute, 260)
+        XCTAssertTrue(again.training.speedsUp)
+        XCTAssertEqual(again.training.recent, along.training.recent)
+    }
+
+    /// The reader's place says nothing about where a narrator is.
+    func testFollowAlongAfterPacingAsksForTheLine() async {
+        let along = await startPacing()
+        pass(3, along)
+        along.choose(.follow)
         XCTAssertEqual(along.phase, .needsLine)
     }
 
