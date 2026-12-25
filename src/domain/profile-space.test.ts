@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addFavorite,
   backdropBooks,
   cleanLine,
   guestbookError,
@@ -9,6 +10,7 @@ import {
   parseTheme,
   statusAge,
   statusUntil,
+  type SpaceBook,
 } from "./profile-space";
 
 describe("profile space", () => {
@@ -88,5 +90,15 @@ describe("profile space", () => {
   it("moves a book within the Top 8", () => {
     expect(moveBook(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
     expect(moveBook(["a", "b"], 0, 5)).toEqual(["a", "b"]);
+  });
+});
+
+describe("addFavorite", () => {
+  const book = (id: string): SpaceBook => ({ id, title: id, authors: [], cover_url: null });
+  it("adds at the end, never twice and never a ninth", () => {
+    const eight = Array.from({ length: 8 }, (_, i) => book(`b${i}`));
+    expect(addFavorite([book("a")], book("b")).map((b) => b.id)).toEqual(["a", "b"]);
+    expect(addFavorite([book("a")], book("a"))).toHaveLength(1);
+    expect(addFavorite(eight, book("ninth"))).toBe(eight);
   });
 });

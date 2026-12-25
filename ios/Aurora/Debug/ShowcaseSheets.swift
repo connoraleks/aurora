@@ -97,7 +97,7 @@ enum ShowcaseSheets {
             // `-makeItYoursStep bookcase` starts on that step.
             WithShelf(api: api) {
                 MakeItYoursView(api: api, model: MakeItYoursModel(load: { LayoutHarness.customizePreview.settings }, send: { _, _ in }),
-                                step: UserDefaults.standard.string(forKey: "makeItYoursStep").flatMap(MakeItYoursStep.init(rawValue:)) ?? .theme)
+                                step: UserDefaults.standard.string(forKey: "makeItYoursStep").flatMap(MakeItYoursStep.init(rawValue:)) ?? .genres)
             }
         case "widgets": NavigationStack { WidgetsPage() }
         case "whatsnew": WhatsNewSheet(update: Self.personalizationUpdate) { _ in }

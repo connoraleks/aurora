@@ -459,6 +459,19 @@ extension AuroraAPI {
         try await client.from("user_books").delete(returning: .minimal).eq("id", value: entryId.uuidString).execute()
     }
 
+    /// A search result as one of your favorites (Top 8): in the catalog, never on your shelf.
+    /// Whoever asked saves the Top 8.
+    func favoriteBook(_ candidate: BookCandidate) async throws -> SpaceBook {
+        let id = try await upsertBook(candidate)
+        return try await client
+            .from("books")
+            .select(Reads.bookCardColumns)
+            .eq("id", value: id.uuidString)
+            .single()
+            .execute()
+            .value
+    }
+
     func book(_ id: UUID) async throws -> BookSummary? {
         let rows: [BookSummary] = try await client
             .from("books")

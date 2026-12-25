@@ -37,6 +37,9 @@ const themeShape = {
 /** Shelf style, its back and keepsakes; left out before that migration is live (the back before its own is). */
 const shelfLookSchema = z.object({ shelf: z.enum(SHELF_STYLES), back: z.enum(SHELF_BACKS).optional(), keepsakes: z.array(z.enum(KEEPSAKES)).max(KEEPSAKES.length) });
 
+const topBooksSchema = z.array(z.uuid()).max(TOP_BOOKS_MAX, `Pick up to ${TOP_BOOKS_MAX} books.`);
+const genresSchema = z.array(z.string().max(100)).max(MAX_GENRES, `Pick up to ${MAX_GENRES} genres.`);
+
 const pageSchema = z.object({
   status: z.string().max(400),
   pinned: z.boolean(),
@@ -45,7 +48,7 @@ const pageSchema = z.object({
   look: appLookSchema.optional(),
   themeBookId: z.union([z.literal(""), z.uuid()]),
   themeNote: z.string().max(1000),
-  topBooks: z.array(z.uuid()).max(TOP_BOOKS_MAX, `Pick up to ${TOP_BOOKS_MAX} books.`),
+  topBooks: topBooksSchema,
   /** Your bookplate, or null for none; left out before that migration is live. */
   bookplate: z
     .object({
@@ -64,7 +67,7 @@ const pageSchema = z.object({
       panelsHidden: z.array(z.enum(PANELS)).max(PANELS.length),
       favoriteAuthors: z.array(z.string().max(200)).max(FAVORITES_MAX, `Pick up to ${FAVORITES_MAX} authors.`),
       favoriteSeries: z.array(z.string().max(200)).max(FAVORITES_MAX, `Pick up to ${FAVORITES_MAX} series.`),
-      favoriteGenres: z.array(z.string().max(100)).max(MAX_GENRES, `Pick up to ${MAX_GENRES} genres.`),
+      favoriteGenres: genresSchema,
       prompts: z
         .array(z.object({ key: z.enum(PROMPTS.map((p) => p.key) as [string, ...string[]]), answer: z.string().max(1000) }))
         .max(PROMPTS_MAX, `Answer up to ${PROMPTS_MAX} questions.`),
@@ -77,7 +80,13 @@ const pageSchema = z.object({
 export type PageInput = z.input<typeof pageSchema>;
 
 /** What one tap in the walkthrough changed: only that is written. */
-const picksSchema = z.object({ theme: z.object(themeShape).optional(), look: appLookSchema.optional(), shelfLook: shelfLookSchema.optional() });
+const picksSchema = z.object({
+  genres: genresSchema.optional(),
+  topBooks: topBooksSchema.optional(),
+  theme: z.object(themeShape).optional(),
+  look: appLookSchema.optional(),
+  shelfLook: shelfLookSchema.optional(),
+});
 
 export type PicksInput = z.input<typeof picksSchema>;
 
@@ -166,8 +175,8 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
 }
 
 /**
- * Saves what was just picked in the Make it yours walkthrough, as it's picked: your theme, Night
- * or Paper, or your shelves. The rest of your page isn't sent, so it can't be put back to how it
+ * Saves what was just picked in the Make it yours walkthrough, as it's picked: your genres, your
+ * favorite books, your theme, Night or Paper, or your shelves. The rest of your page isn't sent, so it can't be put back to how it
  * was when the walkthrough opened.
  */
 export async function savePicksAction(input: PicksInput): Promise<PageFormState> {
@@ -182,6 +191,8 @@ export async function savePicksAction(input: PicksInput): Promise<PageFormState>
   if (shelfLook && "error" in shelfLook) return { error: shelfLook.error };
   const settings = { ...shelfLook, ...p.look };
   const saved = await Promise.all([
+    p.genres ? supabase.from("profiles").update({ favorite_genres: parseGenres(p.genres) }).eq("id", viewer.id) : null,
+    p.topBooks ? supabase.rpc("set_top_books", { p_books: p.topBooks }) : null,
     p.theme ? supabase.from("profile_pages").upsert({ user_id: viewer.id, ...themeRow(p.theme) }, { onConflict: "user_id" }) : null,
     Object.keys(settings).length ? supabase.from("user_settings").upsert({ user_id: viewer.id, ...settings }, { onConflict: "user_id" }) : null,
   ]);

@@ -7,6 +7,8 @@ import { audioFromPercent, chapterAt, percentFromAudio, percentFromChapterTime, 
 import { parseDuration, parseProgressEntry, type ProgressEntry, type ProgressMode, percentText } from "@/domain/progress";
 import { parseMinutes } from "@/domain/reading-timer";
 import { MAX_MOODS, MOODS, PACES } from "@/domain/reviews";
+import type { BookCandidate } from "@/domain/book-search";
+import type { SpaceBook } from "@/domain/profile-space";
 import { COMIC_KINDS, SERIES_ADD_STATUSES, seriesAddedMessage } from "@/domain/comics";
 import { genre } from "@/domain/genres";
 import { seriesEdit, type SeriesSource } from "@/domain/series-shelf";
@@ -14,6 +16,7 @@ import { getBookChapters } from "@/lib/data";
 import { addComicIssue, addSeries, catchUpSeries } from "@/lib/comics";
 import { MetronError } from "@/lib/metron";
 import { RATE_LIMITED_MESSAGE, withinRateLimit } from "@/lib/rate-limit";
+import { BOOK_CARD_COLUMNS } from "@/lib/reads";
 import { safeNextPath } from "@/lib/safe-next";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { BOOK_VIA, PROGRESS_FORMATS, fromList } from "@/domain/usage-stats";
@@ -87,6 +90,19 @@ async function upsertBook(c: z.infer<typeof candidateSchema>) {
   });
   if (error || !data) return null;
   return data as string;
+}
+
+/** A search result as one of your favorites (Top 8): in the catalog, never on your shelf. Whoever called saves the Top 8. */
+export async function favoriteBookAction(input: BookCandidate): Promise<{ book: SpaceBook } | { error: string }> {
+  const failed = { error: "Couldn't add that book. Try again." };
+  const candidate = candidateSchema.safeParse(input);
+  if (!candidate.success) return failed;
+  if (!(await getViewer())) return { error: "Sign in again to add books." };
+  const id = await upsertBook(candidate.data);
+  if (!id) return failed;
+  const supabase = await createClient();
+  const { data } = await supabase.from("books").select(BOOK_CARD_COLUMNS).eq("id", id).maybeSingle<SpaceBook>();
+  return data ? { book: data } : failed;
 }
 
 /** Add a book from search results (or typed in by hand) to your shelf or a club's list. */
