@@ -17,6 +17,7 @@ struct MakeItYoursView: View {
     /// You, for the picture step. Nil until read, or when it couldn't be.
     @State private var me: ProfileSummary?
     @State private var choosing: Choosing?
+    @State private var findingFavorites = false
     @State private var customAccent = AppTheme.defaultCustomAccent
     @State private var customBackdrop = AppTheme.defaultCustomBackdrop
     /// Library's Covers or Spines, on this device. The same key ShelfView keeps.
@@ -44,7 +45,7 @@ struct MakeItYoursView: View {
     private struct FinishMomentRoute: Hashable {}
 
     /// `model` and `step` are for the layout harness and tests.
-    init(api: AuroraAPI, byItself: Bool = false, model: MakeItYoursModel? = nil, step: MakeItYoursStep = .theme,
+    init(api: AuroraAPI, byItself: Bool = false, model: MakeItYoursModel? = nil, step: MakeItYoursStep = .genres,
          onPicture: @escaping (String?) -> Void = { _ in SettingsView.announceChange() },
          onSaved: @escaping (MyPageSettings) -> Void = { _ in }) {
         self.api = api
@@ -56,7 +57,7 @@ struct MakeItYoursView: View {
     }
 
     private var steps: [MakeItYoursStep] {
-        MakeItYoursStep.steps(shelfLook: model.settings.shelfLookReady, icons: UIApplication.shared.supportsAlternateIcons)
+        MakeItYoursStep.steps(genres: model.settings.showcaseReady, shelfLook: model.settings.shelfLookReady, icons: UIApplication.shared.supportsAlternateIcons)
     }
 
     private var at: Int { steps.firstIndex(of: step) ?? 0 }
@@ -79,7 +80,7 @@ struct MakeItYoursView: View {
         }
         .task {
             await model.start()
-            rememberCustomColors()
+            begin()
         }
         .task { me = try? await api.myProfile() }
         // Not tied to the sheet, which may close before the account has heard.
@@ -96,6 +97,9 @@ struct MakeItYoursView: View {
                 }
                 .followsAppTheme()
             }
+        }
+        .sheet(isPresented: $findingFavorites) {
+            FavoriteBookSheet(api: api, library: Bookcase.byRecentActivity(shelf.entries).map { SpaceBook($0) }, books: topBooks)
         }
         .sheet(item: $choosing) { choosing in
             ProfilePictureSheet(api: api, name: me?.displayName ?? "", url: me?.avatarUrl, first: choosing.first) { url in
@@ -124,7 +128,7 @@ struct MakeItYoursView: View {
                 Button("Try again") {
                     Task {
                         await model.start()
-                        rememberCustomColors()
+                        begin()
                     }
                 }
                 .buttonStyle(.pill)
@@ -264,6 +268,12 @@ struct MakeItYoursView: View {
         Task { if let now = try? await api.myProfile() { me = now } }
     }
 
+    /// The choices are in: starts on a step this account has.
+    private func begin() {
+        rememberCustomColors()
+        if !steps.contains(step), let first = steps.first { step = first }
+    }
+
     private func rememberCustomColors() {
         if let c = model.settings.theme.accentColor { customAccent = c }
         if let c = model.settings.theme.backdropColor { customBackdrop = c }
@@ -273,6 +283,8 @@ struct MakeItYoursView: View {
 
     @ViewBuilder private var content: some View {
         switch step {
+        case .genres: GenreChoices(genres: favoriteGenres).frame(maxWidth: .infinity, alignment: .leading).glassPanel()
+        case .books: booksStep
         case .theme: themeStep
         case .picture: pictureStep
         case .bookcase: bookcaseStep
@@ -280,6 +292,29 @@ struct MakeItYoursView: View {
         case .widgets: WidgetGallery()
         case .more: moreStep
         }
+    }
+
+    // MARK: Genres and books
+
+    private var favoriteGenres: Binding<[String]> {
+        Binding(get: { model.settings.favoriteGenres }, set: { genres in model.change { $0.favoriteGenres = genres } })
+    }
+
+    private var topBooks: Binding<[SpaceBook]> {
+        Binding(get: { model.settings.topBooks }, set: { books in model.change { $0.topBooks = books } })
+    }
+
+    private var booksStep: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            FavoriteCovers(books: topBooks) { findingFavorites = true }
+            if model.settings.topBooks.count < ProfileSpaceRules.topBooksMax {
+                Button("Find a book") { findingFavorites = true }.buttonStyle(.pillSecondary)
+            } else {
+                Text("That's all eight. Tap one to swap it out.").font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
     }
 
     // MARK: Theme
@@ -401,15 +436,21 @@ struct MakeItYoursView: View {
         }
     }
 
-    /// Your own books on the shelf as picked so far, with a keepsake or two you've set out.
+    /// Your own books on the shelf as picked so far, with a keepsake or two you've set out. While
+    /// your Library is still empty, the favorites you just picked stand there.
     private var shelfSample: some View {
         let look = model.settings.shelfLook
         return ShelfSample(style: look.shelf, back: model.settings.shelfBackReady ? look.back : .plain) {
-            if layout == .spines || shelf.entries.isEmpty {
+            if layout == .spines || (shelf.entries.isEmpty && model.settings.topBooks.isEmpty) {
                 ShelfSpines()
                 ShelfSpines()
             } else {
                 HStack(alignment: .bottom, spacing: 10) {
+                    if shelf.entries.isEmpty {
+                        ForEach(model.settings.topBooks.prefix(4)) { book in
+                            BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 52)
+                        }
+                    }
                     ForEach(Bookcase.byRecentActivity(shelf.entries).prefix(4)) { entry in
                         BookCoverView(title: entry.book.title, author: entry.book.authors.first, image: library.entryCover(for: entry),
                                       url: entry.coverUrl.flatMap(URL.init(string:)), width: 52)
@@ -438,7 +479,7 @@ struct MakeItYoursView: View {
 
     /// The website lists the same places (MORE in make-it-yours/walkthrough.tsx).
     private static let places = [
-        Place(title: "Your page", detail: "Your Top 8, status line, bookplate and favorites", symbol: "person.crop.rectangle", opens: .page),
+        Place(title: "Your page", detail: "Your status line, bookplate, favorite authors and more", symbol: "person.crop.rectangle", opens: .page),
         Place(title: "Keepsakes", detail: "Earn them with stamps and set them out among your books", symbol: "gift", opens: .keepsakes),
         Place(title: "Home", detail: "Put its cards in your order, or switch some off", symbol: "house", opens: .home),
         Place(title: "When you finish a book", detail: "A stamp, confetti or nothing", symbol: "checkmark.seal", opens: nil),

@@ -106,6 +106,12 @@ export const GENRES: readonly Genre[] = [
 
 const BY_SLUG = new Map(GENRES.map((g) => [g.slug, g]));
 
+/** The slugs for genres named as people do on their profile ("Science fiction"); ones we don't suggest by are left out. */
+export function slugsForGenres(names: readonly string[]): string[] {
+  const wanted = new Set(names.map((n) => n.trim().toLowerCase()));
+  return GENRES.filter((g) => wanted.has(g.label.toLowerCase())).map((g) => g.slug);
+}
+
 export const genre = (slug: string): Genre | undefined => BY_SLUG.get(slug);
 
 // Subjects that never say anything about the book itself.

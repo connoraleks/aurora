@@ -3,8 +3,10 @@ import { expect, test } from "./readers";
 test("Make it yours has a picture step, where a drawing opens the picker on it", async ({ reader }) => {
   const { page } = await reader("Robin Tester");
   await page.goto("/make-it-yours");
-  await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByRole("heading", { name: "Choose your picture" })).toBeVisible();
+  for (const step of ["Pick your favorite books", "Pick a theme", "Choose your picture"]) {
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("heading", { name: step })).toBeVisible();
+  }
   await page.getByRole("button", { name: "Fox on ink" }).click();
   const picker = page.getByRole("dialog", { name: "Profile picture" });
   await expect(picker.getByRole("button", { name: "Fox" })).toHaveAttribute("aria-pressed", "true");

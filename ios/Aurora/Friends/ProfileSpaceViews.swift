@@ -436,6 +436,7 @@ struct CustomizePageSheet: View {
     @State private var saving = false
     @State private var error: String?
     @State private var picking: Picking?
+    @State private var findingFavorites = false
     /// The step that's open, if any (the stack is the list, then one step).
     @State private var path: [Step] = []
     /// Custom colors are remembered while you try presets, and saved only when picked.
@@ -444,7 +445,7 @@ struct CustomizePageSheet: View {
     @State private var customCard = AppTheme.defaultCustomCard
 
     private enum Picking: String, Identifiable {
-        case themeBook, topBook, review
+        case themeBook, review
         var id: String { rawValue }
     }
 
@@ -511,15 +512,16 @@ struct CustomizePageSheet: View {
         // On the stack, not the list: the list comes back into view each time a step is
         // closed, and loading again there threw away the changes made in that step.
         .task { await load() }
+        .sheet(isPresented: $findingFavorites) {
+            FavoriteBookSheet(api: api, library: library, books: $settings.topBooks)
+        }
         .sheet(item: $picking) { kind in
             LibraryBookPicker(
                 books: kind == .review ? reviews.map(\.book) : library,
-                exclude: kind == .topBook ? Set(settings.topBooks.map(\.id)) : [],
-                title: kind == .topBook ? "Add to your Top 8" : kind == .review ? "Feature a review" : "Pick a theme book"
+                exclude: [],
+                title: kind == .review ? "Feature a review" : "Pick a theme book"
             ) { book in
                 switch kind {
-                case .topBook:
-                    if settings.topBooks.count < ProfileSpaceRules.topBooksMax { settings.topBooks.append(book) }
                 case .themeBook:
                     settings.themeBook = book
                 case .review:
@@ -898,7 +900,7 @@ struct CustomizePageSheet: View {
             }
             .onMove { settings.topBooks.move(fromOffsets: $0, toOffset: $1) }
             if settings.topBooks.count < ProfileSpaceRules.topBooksMax {
-                AccentButton("Add a book from your library") { picking = .topBook }
+                AccentButton("Add a book") { findingFavorites = true }
             }
         } footer: {
             Text(settings.topBooks.count >= ProfileSpaceRules.topBooksMax

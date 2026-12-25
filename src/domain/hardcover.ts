@@ -16,6 +16,17 @@ export function pickSeries(links: readonly HardcoverSeriesLink[] | null | undefi
   return usable.find((l) => l.featured) ?? usable.find((l) => l.position != null) ?? usable[0] ?? null;
 }
 
+/**
+ * The ways a title may be written on Hardcover, which is asked for exact titles: with either
+ * apostrophe ("The Butcher’s Masquerade", "The Butcher's Masquerade"), and without a series
+ * note at the end ("Words of Radiance (The Stormlight Archive, #2)").
+ */
+export function titleSpellings(title: string): string[] {
+  const whole = title.trim();
+  const bare = whole.replace(/\s*[(\[][^()[\]]*[)\]]\s*$/, "").trim();
+  return [...new Set([whole, bare].filter(Boolean).flatMap((t) => [t, t.replace(/[’‘ʼ]/g, "'"), t.replace(/['‘ʼ]/g, "’")]))];
+}
+
 /** "Book 3 of 9 in Sherlock Holmes", "Book 2.5 in Discworld", or null. */
 export function describeSeries(book: { series_name: string | null; series_position: number | string | null; series_count: number | null }): string | null {
   if (!book.series_name) return null;

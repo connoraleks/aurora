@@ -169,13 +169,30 @@ final class ClickThroughTests: XCTestCase {
         open("home", ["-makeItYoursDue"])
         let intro = text("A few quick ways")
         XCTAssertTrue(intro.waitForExistence(timeout: 40))
-        XCTAssertTrue(text("Pick a theme").exists)
+        XCTAssertTrue(text("What do you like to read?").exists)
         keepPicture("make-it-yours-by-itself")
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(intro.waitForNonExistence(timeout: 20), "it didn't close")
         XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 20))
         // Nothing takes its place, and it doesn't come back.
         XCTAssertFalse(intro.waitForExistence(timeout: 4))
+    }
+
+    /// Make it yours: a book found and tapped joins your favorites, beside the ones already there.
+    func testPickAFavoriteInMakeItYours() {
+        open("home", ["-showcaseSheet", "makeityours", "-makeItYoursStep", "books"])
+        XCTAssertTrue(text("Pick your favorite books").waitForExistence(timeout: 40))
+        app.buttons["Add a book"].firstMatch.tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        let found = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Salt and Starlight")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 20))
+        found.tap()
+        keepPicture("make-it-yours-find-a-book")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 20), "the search stayed open")
+        XCTAssertTrue(app.buttons["Remove Salt and Starlight"].firstMatch.waitForExistence(timeout: 20))
+        keepPicture("make-it-yours-books")
     }
 
     /// Make it yours: a drawing tapped on the picture step opens the picture sheet on it.
