@@ -477,6 +477,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
     private func showPanel(by box: CGRect) {
         guard let host, let view = host.view else { return }
         dismissPanel()
+        host.onClubPanel?()
         let shown = UIHostingController(rootView: SelectionPanel(
             isDarkPage: host.theme.isDark,
             canSharePicture: host.canShareCard?() == true,

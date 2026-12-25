@@ -98,7 +98,9 @@ struct ReaderView: View {
                     // With the controls over the page, a tap puts them away first.
                     picksLines: !showsChrome || laptopCrease != nil,
                     wantsLine: model.readAlong.phase == .needsLine,
-                    hidesPageNumbers: pillFillsFoot
+                    hidesPageNumbers: pillFillsFoot,
+                    hidesClubChips: showsChrome && laptopCrease == nil,
+                    onClubPanel: hideControls
                 ) {
                     withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
                 }
@@ -816,6 +818,8 @@ struct PagedReaderHost: UIViewControllerRepresentable {
     /// The page asks for that line: a tap on text near its edges picks one as well.
     let wantsLine: Bool
     let hidesPageNumbers: Bool
+    let hidesClubChips: Bool
+    let onClubPanel: () -> Void
     let onTapCenter: () -> Void
 
     private var tapLine: ((Position) -> Bool)? {
@@ -847,6 +851,8 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.onTapLine = tapLine
         controller.wantsLine = wantsLine
         controller.hidesPageNumbers = hidesPageNumbers
+        controller.hidesClubChips = hidesClubChips
+        controller.onClubPanel = onClubPanel
         controller.onReaderMoved = { [weak model] in model?.readAlong.readerMoved() }
         controller.canShareCard = { [weak model] in model?.quoteAPI != nil }
         model.controller = controller
@@ -859,6 +865,8 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.onTapLine = tapLine
         controller.wantsLine = wantsLine
         controller.hidesPageNumbers = hidesPageNumbers
+        controller.hidesClubChips = hidesClubChips
+        controller.onClubPanel = onClubPanel
         controller.apply(style: style, theme: theme)
         controller.apply(pageTurn: pageTurn, allowsSpreads: allowsSpreads)
     }

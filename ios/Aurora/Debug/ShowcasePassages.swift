@@ -72,17 +72,17 @@ enum ShowcasePassages {
 
     private static func comments(_ row: [String: Any], limit: Double, store: Store) -> [[String: Any]] {
         (store["comments"] ?? [])
-            .filter { text($0["passage_id"]) == text(row["id"]) && $0["deleted_at"] is NSNull && anchor($0) <= limit }
+            .filter { text($0["passage_id"]) == text(row["id"]) && $0["deleted_at"] is NSNull && (anchor($0) <= limit || text($0["author_id"]) == me) }
             .sorted { ($0["created_at"] as? String ?? "") < ($1["created_at"] as? String ?? "") }
     }
 
     private static func shown(_ row: [String: Any], limit: Double, store: Store) -> [String: Any]? {
-        guard anchor(row) <= limit else { return nil }
         let count = comments(row, limit: limit, store: store).count
         var order: [String] = []
         var given: [String: [String]] = [:]
         for reaction in row["reactions"] as? [[String: String]] ?? [] {
-            guard let kind = reaction["kind"] else { continue }
+            // Sam's own are always there; the others' once Sam has read that far.
+            guard let kind = reaction["kind"], anchor(row) <= limit || reaction["user_id"] == me else { continue }
             if given[kind] == nil { order.append(kind) }
             given[kind, default: []].append(reaction["user_id"] ?? "")
         }
@@ -90,14 +90,13 @@ enum ShowcasePassages {
         var passage = row
         passage["comment_count"] = count
         passage["reactions"] = order.map { kind -> [String: Any] in
-            ["kind": kind, "count": given[kind]!.count, "mine": given[kind]!.contains(ShowcaseFixtures.s(ShowcaseFixtures.me))]
+            ["kind": kind, "count": given[kind]!.count, "mine": given[kind]!.contains(me)]
         }
         return passage
     }
 
     private static func react(_ id: String, _ kind: String, on: Bool, store: inout Store) {
         guard let i = store["passages"]?.firstIndex(where: { text($0["id"]) == id }) else { return }
-        let me = ShowcaseFixtures.s(ShowcaseFixtures.me)
         var reactions = (store["passages"]![i]["reactions"] as? [[String: String]] ?? []).filter { $0["kind"] != kind || $0["user_id"] != me }
         if on { reactions.append(["kind": kind, "user_id": me]) }
         store["passages"]![i]["reactions"] = reactions
@@ -133,6 +132,7 @@ enum ShowcasePassages {
         return store["passages"]?.first { text($0["id"]) == id }
     }
 
+    private static let me = ShowcaseFixtures.s(ShowcaseFixtures.me)
     private static func text(_ value: Any?) -> String? { (value as? String)?.lowercased() }
     private static func number(_ value: Any?) -> Double? { (value as? NSNumber)?.doubleValue }
     private static func anchor(_ row: [String: Any]) -> Double { number(row["anchor_percent"]) ?? 0 }

@@ -199,6 +199,7 @@ final class PageViewController: UIViewController {
     /// What clubmates said about words or places on this page.
     private(set) var clubMarks: [PageClubMark] = []
     private var clubChips: [ClubMarkChipView] = []
+    private var hidesClubChips = false
 
     /// Takes the chapter's club marks and keeps the ones on this page. Answers whether this
     /// page now looks different.
@@ -231,8 +232,18 @@ final class PageViewController: UIViewController {
         clubChips = clubMarks.filter { $0.range.length == 0 || NSMaxRange($0.range) <= NSMaxRange(shown) }.map { mark in
             ClubMarkChipView(mark: mark, theme: theme) { [weak self] in self?.accessibilityHost?.accessibilityOpenClubMark(mark.id) }
         }
-        clubChips.forEach { view.addSubview($0) }
+        for chip in clubChips {
+            chip.alpha = hidesClubChips ? 0 : 1
+            view.addSubview(chip)
+        }
         placeClubChips()
+    }
+
+    func setClubChips(hidden: Bool, animated: Bool) {
+        guard hidden != hidesClubChips else { return }
+        hidesClubChips = hidden
+        let show = { [clubChips] in for chip in clubChips { chip.alpha = hidden ? 0 : 1 } }
+        if animated { UIView.animate(withDuration: 0.2, animations: show) } else { show() }
     }
 
     /// Chips sit in the right margin, level with their words.
@@ -254,7 +265,8 @@ final class PageViewController: UIViewController {
 
     /// The mark whose chip is under a point in this page's view.
     func clubChip(at point: CGPoint) -> UUID? {
-        clubChips
+        guard !hidesClubChips else { return nil }
+        return clubChips
             .filter { $0.frame.insetBy(dx: -6, dy: -7).contains(point) }
             .min { abs($0.frame.midY - point.y) < abs($1.frame.midY - point.y) }?.id
     }

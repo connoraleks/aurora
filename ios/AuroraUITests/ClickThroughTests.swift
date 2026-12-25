@@ -102,11 +102,16 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("reader-club-panel")
         wow.tap()
         XCTAssertTrue(wow.waitForNonExistence(timeout: 10), "the panel stayed up")
-        XCTAssertTrue(text("club reaction").waitForExistence(timeout: 20), "the reaction isn't on the page")
+        XCTAssertTrue(app.buttons["1 club reaction"].firstMatch.waitForExistence(timeout: 20), "the reaction isn't on the page")
         keepPicture("reader-club-reacted")
+        let marked = app.buttons.matching(NSPredicate(format: "label CONTAINS 'club comment'"))
+        let before = marked.count
 
-        // A comment on the page, from the button.
-        if !comment.isHittable { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap() }
+        // A comment on the page, from the button. The panel put the controls away; a tap at the
+        // page's foot brings them back.
+        let foot = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93))
+        foot.tap()
+        XCTAssertTrue(comment.waitForExistence(timeout: 10))
         comment.tap()
         let thisPage = text("This page")
         XCTAssertTrue(thisPage.waitForExistence(timeout: 10))
@@ -119,8 +124,9 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("reader-club-comment")
         post.tap()
         XCTAssertTrue(post.waitForNonExistence(timeout: 20), "the comment didn't post")
-        let chip = app.buttons.matching(NSPredicate(format: "label CONTAINS 'club comment'")).firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: 20), "the comment isn't marked on the page")
+        // Its chip shows once the controls are away again.
+        foot.tap()
+        XCTAssertTrue(marked.element(boundBy: before).waitForExistence(timeout: 20), "the comment isn't marked on the page")
         keepPicture("reader-club-marks")
     }
 

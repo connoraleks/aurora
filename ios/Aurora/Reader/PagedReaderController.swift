@@ -38,6 +38,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     /// Whether one of the reader's clubs is reading this book, so a selection offers the panel
     /// with the emoji and Comment.
     var offersClubPanel: (() -> Bool)?
+    /// That panel came up: the controls get out of its way.
+    var onClubPanel: (() -> Void)?
     /// The line over a page that starts at the first place; the second is where the page
     /// before it starts (nil for a chapter's first page). See `RunningTitle`.
     var runningTitleProvider: ((Position, Position?) -> String)?
@@ -57,6 +59,18 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         didSet {
             guard hidesPageNumbers != oldValue else { return }
             for page in pages.values { page.hidesFooter = hidesPageNumbers }
+        }
+    }
+    /// The controls are over the page: the Duo's stand right where the chips are, so the chips
+    /// step aside, and a tap there is for the controls. The dotted lines stay.
+    var hidesClubChips = false {
+        didSet {
+            guard hidesClubChips != oldValue else { return }
+            for page in pages.values { page.setClubChips(hidden: hidesClubChips, animated: page.isViewLoaded && page.view.window != nil) }
+            // The turn's pictures of those pages have the chips in them.
+            guard pages.values.contains(where: { !$0.clubMarks.isEmpty }) else { return }
+            curlTextures.removeAll()
+            prepareNeighboursSoon()
         }
     }
     /// Where the reader is: the start of the first page shown, or the exact place they jumped to.
@@ -1022,6 +1036,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             cached.titleInset = titleInset
             cached.accessibilityHost = self
             cached.hidesFooter = hidesPageNumbers
+            cached.setClubChips(hidden: hidesClubChips, animated: false)
             return cached
         }
         let footer = page < layout.pageCount && layout.pageCount > 1 ? "\(page + 1) of \(layout.pageCount)" : ""
@@ -1038,6 +1053,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         controller.setClubMarks(clubMarksProvider?(chapter) ?? [])
         controller.accessibilityHost = self
         controller.hidesFooter = hidesPageNumbers
+        controller.setClubChips(hidden: hidesClubChips, animated: false)
         pages[key] = controller
         return controller
     }
