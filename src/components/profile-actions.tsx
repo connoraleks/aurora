@@ -11,7 +11,7 @@ export function ProfileActionRow({ children }: { children: React.ReactNode }) {
   return (
     // The row reaches the card's edges, over its padding; the card clips its corners. The focus
     // ring of the first and last part follows them (28 px less the card's border).
-    <div className="-mx-card -mb-card grid auto-cols-fr grid-flow-col divide-x divide-line border-t border-line sm:mx-0 sm:mb-0 sm:flex sm:shrink-0 sm:gap-2 sm:divide-x-0 sm:self-start sm:border-t-0 [&>:first-child]:rounded-bl-[27px] [&>:last-child]:rounded-br-[27px] [&>form>button]:rounded-[inherit]">
+    <div className="-mx-card -mb-card grid auto-cols-fr grid-flow-col divide-x divide-line border-t border-line sm:mx-0 sm:mb-0 sm:flex sm:flex-wrap sm:justify-end sm:gap-2 sm:divide-x-0 sm:self-start sm:border-t-0 [&>:first-child]:rounded-bl-[27px] [&>:last-child]:rounded-br-[27px] [&>form>button]:rounded-[inherit]">
       {children}
     </div>
   );
@@ -68,7 +68,7 @@ export function ProfileActions({
 export function profileActionClasses({ iconAbove = false, lead = false }: { iconAbove?: boolean; lead?: boolean } = {}) {
   return cn(
     "flex w-full min-w-0 items-center justify-center font-semibold transition-colors select-none hover:bg-surface-sunken active:bg-surface-sunken",
-    iconAbove ? "h-14 flex-col gap-1 text-[13px] leading-none sm:flex-row sm:gap-2 sm:text-sm" : "h-12 gap-2 text-sm",
+    iconAbove ? "min-h-14 flex-col gap-1 py-2 text-[13px] leading-none sm:min-h-0 sm:flex-row sm:gap-2 sm:py-0 sm:text-sm" : "h-12 gap-2 text-sm",
     // The card clips what hangs outside it, so the focus ring sits inside the row.
     "-outline-offset-4 sm:outline-offset-2",
     "sm:h-8 sm:w-auto sm:rounded-full! sm:border sm:px-3.5 sm:whitespace-nowrap",

@@ -28,8 +28,8 @@ export function PersonMenu({
   const close = () => ask(null);
   return (
     <>
-      <div className="absolute top-card right-card sm:static sm:self-start">
-        <MoreMenu label={`More for ${person.display_name}`} className="size-10 border border-line">
+      <div className="absolute top-card right-card sm:static">
+        <MoreMenu label={`More for ${person.display_name}`} className="size-10 border border-line sm:size-8">
           {friendshipId && (
             <>
               <MoreMenuItem onSelect={() => ask("unfriend")}>Unfriend</MoreMenuItem>

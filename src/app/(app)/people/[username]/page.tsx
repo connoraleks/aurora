@@ -273,20 +273,20 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           />
         )}
         {!isMe && (
-          <FriendActions
-            person={{ id: person.id, username: person.username }}
-            firstName={firstName}
-            friendship={friendship}
-            acceptsFriendRequests={acceptsFriendRequests}
-            canSeeShelf={canSeeShelf}
-          />
-        )}
-        {/* Unfriend, Block and Report: behind three dots, as in the iPhone app. */}
-        {!isMe && (
-          <PersonMenu
-            person={{ id: person.id, username: person.username, display_name: person.display_name }}
-            friendshipId={friendship?.status === "accepted" ? friendship.id : null}
-          />
+          <div className="contents sm:flex sm:items-start sm:gap-2 sm:self-start">
+            <FriendActions
+              person={{ id: person.id, username: person.username }}
+              firstName={firstName}
+              friendship={friendship}
+              acceptsFriendRequests={acceptsFriendRequests}
+              canSeeShelf={canSeeShelf}
+            />
+            {/* Unfriend, Block and Report: behind three dots, as in the iPhone app. */}
+            <PersonMenu
+              person={{ id: person.id, username: person.username, display_name: person.display_name }}
+              friendshipId={friendship?.status === "accepted" ? friendship.id : null}
+            />
+          </div>
         )}
       </div>
       <HeaderPictureSlot underActions={isMe || hasFriendActions(friendship, acceptsFriendRequests)} />
