@@ -124,7 +124,7 @@ enum ShelfBackground: String, AppEnum, CaseIterable {
         case .black: .black
         case .cream: .cream
         case .gray: .gray
-        case .themeMain: ShelfWall.painted(theme?.mainColor)
+        case .themeMain: theme?.mainWall
         case .themeAccent: ShelfWall.painted(theme?.accentColor ?? WidgetAppTheme.amber)
         case .blush: .blush
         case .mustard: .mustard

@@ -29,7 +29,8 @@ same script with the light iOS lays over them: [following your theme](widgets/th
 
 My app theme is the app's own page on every widget (Connor, 2026-12-25). `WidgetThemeSync` works it out in the app:
 a color you picked is painted as `ShelfWall.painted` paints it, with light or dark words by the color alone, and a
-ready-made theme has the colors its page has on Night. Words read at 4.5:1 and bars, rings and symbols at 3:1 with
+ready-made theme has the colors its page has on Night. Every widget draws it as the same plain wall, top to bottom
+(`WidgetAppTheme.wall`), so any two match side by side. Words read at 4.5:1 and bars, rings and symbols at 3:1 with
 iOS's light on (`WidgetThemeTests`). A widget takes its ink, tiles and accent from `widgetPalette`, set by
 `widgetColors`, which goes back to cream where iOS doesn't draw the background (StandBy, the Lock Screen).
 Never write `WidgetTheme.ink` in a widget that offers My app theme. Today's rings and Reading goal had no settings
@@ -59,7 +60,9 @@ Previews: [settings](widgets/bookshelf-settings-large-phone.jpg), [shelves](widg
   shelf gives them the background they had. Don't hide them with an options provider: iOS then stores the
   setting another way, and widgets already set lose their look on the update.
 - The theme's main color (a custom backdrop's color, or a preset's first) and accent reach the widget as
-  picked in `WidgetAppTheme`, which the app rewrites when the theme changes. Match the shelf puts each on
+  picked in `WidgetAppTheme`, which the app rewrites when the theme changes. The shelf is painted with them. As a
+  background, the main color is the same wall as My app theme (`WidgetAppTheme.mainWall`): a ready-made theme's
+  color as picked is much paler than its page, and didn't match the Cover (Connor, 2026-12-25). Match the shelf puts each on
   the other (and mustard and terracotta on cream). `ShelfWall.painted` picks dark or cream ink for any color.
 - The Cover widget's panel on My theme is the app's page (`WidgetAppTheme.wall`), as on every other widget, with
   cream or dark words by the color ([previews](widgets/cover-my-theme.jpg)).

@@ -252,7 +252,7 @@ struct BackdropView: View {
             // What your app shows behind its screens: your backdrop's colors, the book's cover
             // (theme "Book cover"), or the app's own glow (no theme, or one without a backdrop).
             switch theme?.backdrop {
-            case .wash: ThemeWashBackground(colors: theme?.wash ?? [])
+            case .wash: WallBackground(wall: theme?.wall)
             case .cover: NightBackground(cover: book)
             case .glow, nil: AuroraNightBackground()
             }
@@ -260,18 +260,17 @@ struct BackdropView: View {
     }
 }
 
-/// "My theme": the app's page. A color you picked runs top to bottom, exactly as the Bookshelf and
-/// the Cover paint it; a ready-made theme's colors go corner to corner, as behind the app's screens.
-/// The app already worked out which words read on them (WidgetThemeSync), so nothing darkens them here.
-struct ThemeWashBackground: View {
-    let colors: [String]
+/// A plain wall, top to bottom: the Bookshelf's colors, and the app's page on My app theme
+/// (`WidgetAppTheme.wall`), which the Cover paints under its words too. The app already worked out
+/// which words read on it (WidgetThemeSync), so nothing darkens it here.
+struct WallBackground: View {
+    let wall: ShelfWall?
 
     var body: some View {
-        let stops = colors.compactMap { Color(hex: $0) }
         ZStack {
             WidgetTheme.bg
-            if !stops.isEmpty {
-                LinearGradient(colors: stops, startPoint: stops.count == 2 ? .top : .topLeading, endPoint: stops.count == 2 ? .bottom : .bottomTrailing)
+            if let wall {
+                LinearGradient(colors: [Color(hex: wall.top) ?? .clear, Color(hex: wall.bottom) ?? .clear], startPoint: .top, endPoint: .bottom)
             }
         }
     }

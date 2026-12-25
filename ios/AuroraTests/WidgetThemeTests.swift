@@ -33,6 +33,7 @@ final class WidgetThemeTests: XCTestCase {
         XCTAssertEqual(WidgetThemeSync.make(theme("night", "lilac")), .previewNightSky)
         XCTAssertEqual(WidgetThemeSync.make(theme("sunset", "rose")), .previewSunset)
         XCTAssertEqual(WidgetThemeSync.make(theme("meadow", "sage")), .previewMeadow)
+        XCTAssertEqual(WidgetThemeSync.make(theme("rain", "sky")), .previewRain)
         XCTAssertEqual(WidgetThemeSync.make(theme("custom", "custom", accentColor: "#5b8def", backdropColor: "#2f6f73")), .previewCustom)
         XCTAssertEqual(WidgetThemeSync.make(theme("custom", "custom", accentColor: "#c1fffe", backdropColor: "#005871")), .previewTeal)
         XCTAssertEqual(WidgetThemeSync.make(theme("custom", "custom", accentColor: "#a24b26", backdropColor: "#f5e6c8")), .previewCream)
@@ -71,6 +72,28 @@ final class WidgetThemeTests: XCTestCase {
         // A light page's accent is the app's page accent, not the one for Night.
         let cream = theme("custom", "custom", accentColor: "#a24b26", backdropColor: "#f5e6c8")
         XCTAssertEqual(WidgetThemeSync.make(cream)?.accent, AppTheme.resolveAccent(cream)?.page)
+    }
+
+    /// The Bookshelf's two theme backgrounds and the Cover's panel are one wall, in every theme with
+    /// a color. On Rainy window the shelf's main color used to be a pale blue beside a dark Cover.
+    func testTheShelfsMainColorMatchesTheOtherWidgets() throws {
+        for preset in AppTheme.presets {
+            let look = theme(preset.backdrop.rawValue, preset.accent.rawValue)
+            guard let made = WidgetThemeSync.make(look), made.backdrop == .wash else { continue }
+            let page = try XCTUnwrap(AppTheme.pageColors(look, .night))
+            XCTAssertEqual(made.mainWall, made.wall, preset.id)
+            XCTAssertEqual(made.mainWall?.top, page.first, preset.id)
+            XCTAssertEqual(made.mainWall?.isLight, false, preset.id)
+        }
+        for color in ["#005871", "#f5e6c8", "#808080"] {
+            let made = try XCTUnwrap(WidgetThemeSync.make(theme("custom", "cream", backdropColor: color)))
+            let painted = try XCTUnwrap(ShelfWall.painted(color))
+            XCTAssertEqual(made.mainWall, made.wall, color)
+            XCTAssertEqual([made.mainWall?.top, made.mainWall?.bottom], [painted.top.lowercased(), painted.bottom.lowercased()], color)
+        }
+        // Nothing to paint for the app's own glow: the shelf keeps walnut's brown.
+        XCTAssertNil(WidgetThemeSync.make(theme("glow", "sage"))?.mainWall)
+        XCTAssertNil(WidgetThemeSync.make(theme("cover", "cream"))?.mainWall)
     }
 
     /// Every preset and some hard custom colors, on the page and on the tiles over it, as drawn and

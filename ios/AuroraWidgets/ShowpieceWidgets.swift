@@ -159,7 +159,7 @@ struct YearShelfBackground: View {
             // Your theme's colors; theme "Book cover" gets the cover, and no theme (or one
             // without a backdrop) the app's own night glow, as the other widgets' My theme.
             switch theme?.backdrop {
-            case .wash: ThemeWashBackground(colors: theme?.wash ?? [])
+            case .wash: WallBackground(wall: theme?.wall)
             case .cover: YearShelfBackground(background: .cover, deepens: deepens, book: book)
             case .glow, nil: AuroraNightBackground()
             }
@@ -186,7 +186,7 @@ struct YearShelfBackground: View {
         default:
             // A plain color, or walnut's brown.
             if let wall = background.wall(theme) {
-                LinearGradient(colors: [Color(hex: wall.top) ?? .clear, Color(hex: wall.bottom) ?? .clear], startPoint: .top, endPoint: .bottom)
+                WallBackground(wall: wall)
             } else {
                 LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
             }
