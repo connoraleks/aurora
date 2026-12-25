@@ -9,9 +9,13 @@ import { SPINE_SAMPLE } from "./sample";
 
 export const metadata: Metadata = { title: "Spines view", robots: { index: false } };
 
+const STACKS: Record<string, string> = { carl: "Dungeon Crawler Carl", hyperion: "Hyperion Cantos" };
+const stackOf = (title: string, author: string) => (author === "Matt Dinniman" ? "carl" : title.includes("Hyperion") ? "hyperion" : null);
+
 /**
  * A showcase of the bookcase's Spines view with sample books, for screenshots and design
- * checks without signing in: /design/spines?shelf=walnut&back=wood&view=covers.
+ * checks without signing in: /design/spines?shelf=walnut&back=wood&view=covers. Some books have
+ * no rating and two series are stacked, so every kind of shelf label shows.
  */
 export default async function SpinesShowcase({ searchParams }: PageProps<"/design/spines">) {
   const params = await searchParams;
@@ -35,7 +39,8 @@ export default async function SpinesShowcase({ searchParams }: PageProps<"/desig
       started_on: null,
       finished_on: status === "finished" ? `${i % 3 === 0 ? 2025 : 2026}-0${1 + (i % 9)}-1${i % 9}` : null,
       updated_at: "2026-12-01T00:00:00Z",
-      rating: status === "finished" ? 6 + (i % 5) : null,
+      rating: status === "finished" && i % 6 !== 3 ? 6 + (i % 5) : null,
+      stack_id: status === "finished" ? stackOf(title, author) : null,
       review: null,
       review_has_spoilers: false,
       moods: [],
@@ -58,6 +63,7 @@ export default async function SpinesShowcase({ searchParams }: PageProps<"/desig
         arrangement={{ ...DEFAULT_ARRANGEMENT, by: "year" }}
         shelfLook={{ shelf, back, keepsakes: ["plant", "mug"], spots: {} }}
         palettes={palettes}
+        stacks={STACKS}
       />
     </main>
   );

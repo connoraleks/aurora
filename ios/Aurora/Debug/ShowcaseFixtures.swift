@@ -812,7 +812,7 @@ enum ShowcaseFixtures {
         case "/api/v1/stats": return stats()
         case "/api/v1/history": return history(items.first { $0.name == "month" }?.value)
         case "/api/v1/whats-new": return ["items": [Any]()]
-        case "/api/v1/stacks": return ["names": [String: String]()]
+        case "/api/v1/stacks": return ["names": Showcase.spines ? [s(spineStack): "Hyperion Cantos"] : [:]]
         case "/api/v1/spine-colors": return ["palettes": Showcase.spines ? spinePalettes() : [:], "pending": 0] as [String: Any]
         case "/api/v1/month-wrap": return monthWraps()
         case "/api/v1/books/search": return ["results": bookSearch(items.first { $0.name == "q" }?.value ?? "")]
@@ -1309,10 +1309,15 @@ extension ShowcaseFixtures {
 
     static func spineCover(_ id: Int) -> String { "https://covers.openlibrary.org/b/id/\(id)-L.jpg" }
 
+    /// Two of them share a stack, and every fourth has no stars yet, for the shelf's labels.
+    static let spineStack = id(45_000)
+
     static func spineEntries() -> [[String: Any]] {
         spineSample.enumerated().map { i, b in
             let bookId = s(id(30_000 + i))
             let finished = b.0 == "finished" ? day(-(20 + i * 23)) as Any : NSNull()
+            let rating: Any = b.0 == "finished" && i % 4 != 3 ? (6 + i % 5) as Any : NSNull()
+            let stack: Any = b.2.contains("Hyperion") ? s(spineStack) as Any : NSNull()
             let book: [String: Any] = [
                 "id": bookId, "title": b.2, "authors": [b.3], "cover_url": spineCover(b.1), "isbn13": NSNull(), "subtitle": NSNull(),
                 "series_name": NSNull(), "series_position": NSNull(), "series_count": NSNull(), "hardcover_series_id": NSNull(),
@@ -1321,10 +1326,10 @@ extension ShowcaseFixtures {
             return [
                 "id": s(id(40_000 + i)), "user_id": s(me), "book_id": bookId, "status": b.0, "format": "physical",
                 "progress_percent": b.0 == "reading" ? Double(20 + (i * 37) % 60) : b.0 == "finished" ? 100.0 : 0.0,
-                "total_pages": b.4, "total_seconds": NSNull(), "rating": b.0 == "finished" ? (6 + i % 5) as Any : NSNull(),
+                "total_pages": b.4, "total_seconds": NSNull(), "rating": rating,
                 "review": NSNull(), "review_has_spoilers": false, "moods": [String](), "pace": NSNull(), "finished_on": finished,
                 "spoiler_shield": true, "updated_at": ago(minutes: Double(i) * 600), "cover_url": NSNull(), "own_series_name": NSNull(),
-                "own_series_position": NSNull(), "book": book, "started_on": NSNull(), "stack_id": NSNull(),
+                "own_series_position": NSNull(), "book": book, "started_on": NSNull(), "stack_id": stack,
             ] as [String: Any]
         }
     }

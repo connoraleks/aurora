@@ -33,8 +33,9 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     /// Your Library: each section's tiles with stacks folded in, by section id (nil: books
     /// only). A stack shows once, in the year of its latest finish; see Bookcase.libraryLayout.
     var stackLayout: [String: Bookcase.SectionLayout<Item>]?
-    /// A small line under a cover or in a row ("#2 · 2025" inside a stack).
-    var caption: (Item) -> String? = { _ in nil }
+    /// A book's number and year, on its shelf label, in a row, or as a small line under a cover
+    /// with no shelf style ("#2 · 2025" inside a stack).
+    var note: (Item) -> BookNote = { _ in BookNote() }
     /// A book dropped on a stack tile: add it.
     var dropOnStack: ((_ stack: UUID, _ urls: [URL]) -> Bool)?
     /// Someone's profile: the page a stack of theirs opens (read-only). Nil in your own
@@ -152,7 +153,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                         ForEach(tiles) { tile in
                             switch tile {
                             case .book(let item):
-                                bookLink(item, in: section, swipe: ownEntry(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item), caption: caption(item)) }
+                                bookLink(item, in: section, swipe: ownEntry(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item), caption: note(item).text) }
                             case .stack(let ref, let name, let entries):
                                 stackLink(ref, name: name, count: entries.count) { StackRow(name: name, entries: entries, image: localCover) }
                             }
@@ -511,8 +512,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
             case .item(.book(let item)):
                 bookLink(item, in: section, keepsakes: target) {
                     CoverTile(item: item, image: localCover(item), inApp: inApp(item),
-                              number: numbered ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil,
-                              caption: caption(item))
+                              note: numbered ? BookNote(number: SeriesShelf.placement(item.bookcaseSeries)?.position) : note(item))
                 }
                 .shelfTile()
             case .item(.stack(let ref, let name, let entries)):
@@ -532,9 +532,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                     .keepsakeFrame(tile.tile, on: target)
             }
         }
-        CoverGrid(minimum: coverMin, maximum: coverMax, eager: eager, board: material) { tiles }
-            // Room under each cover for the board, before its progress bar or stars.
-            .environment(\.shelfGap, material == nil ? 0 : ShelfLook.boardHeight + 2)
+        CoverGrid(minimum: coverMin, maximum: coverMax, eager: eager, shelf: shelfLook.shelf) { tiles }
     }
 }
 
@@ -545,17 +543,21 @@ struct CoverGrid<Tiles: View>: View {
     let minimum: CGFloat
     let maximum: CGFloat
     var eager = false
-    /// Shelf look: a board under every row (the tiles say where they stand with `shelfTile`).
-    var board: ShelfLook.Material? = nil
+    /// Shelf look: with a style, a board under every row (the tiles say where they stand with
+    /// `shelfTile`) that their labels are set into (`shelfFace`).
+    var shelf: ShelfLook.Style = .plain
     @ViewBuilder var tiles: Tiles
     @Environment(\.foldPosture) private var posture
     /// Shelf back: behind every row that has a board.
     @Environment(\.shelfBackPaint) private var shelfBack
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var frame: CGRect = .zero
 
     var body: some View {
-        let back = board == nil ? nil : shelfBack
-        let rowSpacing: CGFloat = back == nil ? 22 : ShelfBackPaint.rowSpacing
+        let face = ShelfFace(style: shelf, typeSize: typeSize)
+        let back = face == nil ? nil : shelfBack
+        // On boards the next row starts right under the one above: only the room over its covers.
+        let rowSpacing: CGFloat = face == nil ? 22 : back?.rise ?? 14
         let crease = CreaseGridColumns(posture, in: frame, minimum: minimum, maximum: maximum, spacing: 14)
         // How many columns there are, for tiles that need to know their row (0 before the first measure).
         let columns = crease?.xs.count ?? (frame.width > 0 ? Self.columns(width: frame.width, minimum: minimum, spacing: 14) : 0)
@@ -570,9 +572,10 @@ struct CoverGrid<Tiles: View>: View {
             }
         }
         .environment(\.coverGridColumns, columns)
+        .environment(\.shelfFace, face)
         .frame(maxWidth: .infinity, alignment: .leading)
         .backgroundPreferenceValue(ShelfTileKey.self) { standing in
-            if let board { ShelfBoards(material: board, tiles: standing, back: back) }
+            if let board = shelf.material, let face { ShelfBoards(material: board, height: face.height, tiles: standing, back: back) }
         }
         // Room above the first row for its back.
         .padding(.top, back?.rise ?? 0)
@@ -811,10 +814,10 @@ private struct StackTile<Item: BookcaseItem>: View {
     let name: String
     let entries: [Item]
     let image: (Item) -> UIImage?
-    @Environment(\.shelfGap) private var shelfGap
+    @Environment(\.shelfFace) private var face
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: face == nil ? 8 : 0) {
             ZStack {
                 let shown = Array(entries.prefix(3))
                 ForEach(Array(shown.enumerated().reversed()), id: \.element.id) { i, item in
@@ -830,15 +833,19 @@ private struct StackTile<Item: BookcaseItem>: View {
                         .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
                 }
             }
-            .padding(.bottom, shelfGap)
-            HStack(alignment: .firstTextBaseline) {
-                Text(name).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                Spacer(minLength: 4)
-                Text("\(entries.count)").font(.caption2).foregroundStyle(Theme.inkFaint)
-            }
             // Read over more than one year: "2024–26".
-            if let years = Bookcase.stackYears(entries) {
-                Text(years).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.top, -5)
+            let years = Bookcase.stackYears(entries)
+            if let face {
+                ShelfEdgeLabel(label: .stack(name, count: entries.count, years: years), face: face)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(name).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text("\(entries.count)").font(.caption2).foregroundStyle(Theme.inkFaint)
+                }
+                if let years {
+                    Text(years).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.top, -5)
+                }
             }
         }
         .contentShape(Rectangle())
@@ -940,26 +947,26 @@ private struct CoverTile<Item: BookcaseItem>: View {
     let item: Item
     let image: UIImage?
     var inApp = false
-    /// The book's number in its series, when sorting by series.
-    var number: Double? = nil
-    /// A small line under the cover ("#2 · 2025" inside a stack).
-    var caption: String? = nil
-    @Environment(\.shelfGap) private var shelfGap
+    /// Its number in the series, when sorting by series or inside a stack, and there the year it was read.
+    var note = BookNote()
+    @Environment(\.shelfFace) private var face
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: face == nil ? 8 : 0) {
             BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image, url: item.bookcaseCoverURL)
                 .overlay(alignment: .topTrailing) { if inApp { InAppBadge().padding(5) } }
-                .padding(.bottom, shelfGap)
-            if let number {
-                Text("#\(seriesNumber(number))").font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)
-            } else if let caption {
-                Text(caption).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)
-            }
-            if item.status == "reading" {
-                AuroraProgressBar(fraction: item.progressPercent / 100, height: 3)
-            } else if let rating = item.rating {
-                Stars(rating: rating, size: 10)
+            if let face {
+                ShelfEdgeLabel(label: .book(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, status: item.status,
+                                            percent: item.progressPercent, rating: item.rating, note: note), face: face)
+            } else {
+                if let caption = note.text {
+                    Text(caption).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)
+                }
+                if item.status == "reading" {
+                    AuroraProgressBar(fraction: item.progressPercent / 100, height: 3)
+                } else if let rating = item.rating {
+                    Stars(rating: rating, size: 10)
+                }
             }
         }
         .contentShape(Rectangle())
@@ -972,7 +979,8 @@ private struct CoverTile<Item: BookcaseItem>: View {
 
     private var accessibility: String {
         var parts = [item.bookcaseTitle]
-        if let number { parts.append("book \(seriesNumber(number))") } else if let caption { parts.append(caption) }
+        if let number = note.number { parts.append("book \(seriesNumber(number))") }
+        if let year = note.year { parts.append("read in \(year)") }
         if let author = item.bookcaseAuthors.first { parts.append("by \(author)") }
         if item.status == "reading" { parts.append("\(Percent.whole(item.progressPercent))% read") }
         if let rating = item.rating { parts.append(Review.formatStars(rating)) }

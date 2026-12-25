@@ -45,9 +45,10 @@ struct KeepsakeView: View {
 }
 
 /// A board: the lit line along its top, its front face, the dark edge under it and a soft
-/// shadow. As wide as the space it's given, `ShelfLook.boardHeight` tall.
+/// shadow. As wide as the space it's given; taller where it carries labels (ShelfFace).
 struct ShelfBoard: View {
     let material: ShelfLook.Material
+    var height: CGFloat = ShelfLook.boardHeight
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -56,7 +57,7 @@ struct ShelfBoard: View {
             .overlay(alignment: .top) { Rectangle().fill(material.top.color).frame(height: ShelfLook.boardTop) }
             .overlay(alignment: .bottom) { Rectangle().fill(material.edge.color).frame(height: 1) }
             .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
-            .frame(height: ShelfLook.boardHeight)
+            .frame(height: height)
             .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.22), radius: 5, y: 5)
             .accessibilityHidden(true)
     }
@@ -117,9 +118,6 @@ struct ShelfBackPaint: Equatable {
 
     /// How far a back rises above what stands on the shelf.
     var rise: CGFloat { kind == .haze ? 18 : 12 }
-    /// Rows stand a little further apart with a back, so it never touches the stars above it.
-    static let rowSpacing: CGFloat = 30
-
     /// Light text on any back, in either mode (the website's --shelf-back-ink).
     static let ink = Color(UIColor(hex: AppTheme.shelfBackInk))
     static func ink(_ strength: Double) -> Color { ink.opacity(strength) }
@@ -175,6 +173,8 @@ extension View {
 /// there (`ShelfBackPaint.rise`) down to the board.
 struct ShelfBackView: View {
     let paint: ShelfBackPaint
+    /// Under another row's board: the back goes on from there, with no top edge of its own.
+    var joined = false
     /// How far the haze takes to fade out at its top and sides.
     private static let fade: CGFloat = 26
 
@@ -187,7 +187,8 @@ struct ShelfBackView: View {
     }
 
     private var panel: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 6, topTrailingRadius: 6, style: .continuous)
+        let corner: CGFloat = joined ? 0 : 6
+        let shape = UnevenRoundedRectangle(topLeadingRadius: corner, topTrailingRadius: corner, style: .continuous)
         let planks = paint.kind == .planks
         let side = Color.black.opacity(planks ? 0.34 : 0.26)
         return shape.fill(LinearGradient(colors: [paint.from, paint.to], startPoint: .top, endPoint: .bottom))
@@ -218,14 +219,15 @@ struct ShelfBackView: View {
     private var haze: some View {
         GeometryReader { proxy in
             let side = min(Self.fade / max(proxy.size.width, 1), 0.5)
-            let top = min(Self.fade / max(proxy.size.height, 1), 1)
+            // Nothing to fade under a board (three stops at the very top draw it solid).
+            let top = joined ? 0 : min(Self.fade / max(proxy.size.height, 1), 1)
             Rectangle().fill(paint.from.opacity(0.62))
                 .mask(LinearGradient(stops: [
                     .init(color: .clear, location: 0), .init(color: .black.opacity(0.5), location: side * 0.45), .init(color: .black, location: side),
                     .init(color: .black, location: 1 - side), .init(color: .black.opacity(0.5), location: 1 - side * 0.45), .init(color: .clear, location: 1),
                 ], startPoint: .leading, endPoint: .trailing))
                 .mask(LinearGradient(stops: [
-                    .init(color: .clear, location: 0), .init(color: .black.opacity(0.5), location: top * 0.45), .init(color: .black, location: top),
+                    .init(color: joined ? .black : .clear, location: 0), .init(color: .black.opacity(joined ? 1 : 0.5), location: top * 0.45), .init(color: .black, location: top),
                 ], startPoint: .top, endPoint: .bottom))
         }
     }
@@ -242,8 +244,81 @@ struct ShelfBackHere: View {
 
 // MARK: In a cover grid
 
-private struct ShelfGapKey: EnvironmentKey {
-    static let defaultValue: CGFloat = 0
+/// The front of a board with labels on it: their colors, and how tall both are at a text size.
+/// The labels end each tile of a cover grid, as tall as the board, so the next row starts right
+/// under it and the rows make one bookcase.
+struct ShelfFace: Equatable {
+    let colors: ShelfLook.LabelColors
+    let labelHeight: CGFloat
+
+    /// The board above a label (its lit edge included) and below it.
+    static let above: CGFloat = 7
+    static let below: CGFloat = 5
+    /// Labels grow with the text up to here; past it a cover's width holds no more than a few letters.
+    static let largestType = DynamicTypeSize.accessibility1
+
+    var height: CGFloat { Self.above + labelHeight + Self.below }
+
+    /// Nil without a shelf style, which has no edge to put labels on.
+    @MainActor
+    init?(style: ShelfLook.Style, typeSize: DynamicTypeSize) {
+        guard let colors = style.labelColors else { return nil }
+        self.colors = colors
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(min(typeSize, Self.largestType)))
+        labelHeight = max(32, UIFontMetrics(forTextStyle: .caption2).scaledValue(for: 32, compatibleWith: traits).rounded())
+    }
+}
+
+/// A label on the shelf's edge, under what stands there: a name, then stars, how far you are, or
+/// a few words. It takes the board's whole height (ShelfFace.height).
+struct ShelfEdgeLabel: View {
+    let label: ShelfLabel
+    let face: ShelfFace
+
+    var body: some View {
+        let quiet = face.colors.quiet.color, star = face.colors.star.color
+        let shape = RoundedRectangle(cornerRadius: 3, style: .continuous)
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).foregroundStyle(face.colors.ink.color).lineLimit(1)
+            HStack(spacing: 4) {
+                switch label.second {
+                case .stars(let rating): Stars(rating: rating, size: 9 * face.labelHeight / 32, on: star, off: quiet.opacity(0.7))
+                case .progress(let percent):
+                    AuroraProgressBar(fraction: percent / 100, height: 4, fill: AnyShapeStyle(star), track: quiet.opacity(0.28))
+                    Text(Percent.text(percent)).monospacedDigit().fixedSize()
+                case .text(let words): Text(words).lineLimit(1)
+                }
+                if let end = label.end {
+                    Spacer(minLength: 0)
+                    Text(end).fixedSize()
+                }
+            }
+            .foregroundStyle(quiet)
+        }
+        .font(.caption2)
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: face.labelHeight)
+        // Sunk into the wood: a shadow along its top edge and a little light on the one below.
+        .background { shape.fill(face.colors.fill.color.shadow(.inner(color: .black.opacity(0.45), radius: 1.5, y: 1))) }
+        .overlay { shape.stroke(LinearGradient(colors: [.clear, .white.opacity(0.14)], startPoint: .center, endPoint: .bottom), lineWidth: 1) }
+        .padding(.top, ShelfFace.above)
+        .padding(.bottom, ShelfFace.below)
+        .dynamicTypeSize(...ShelfFace.largestType)
+    }
+
+    private var title: AttributedString {
+        var name = AttributedString(label.title)
+        name.font = .caption2.weight(.semibold)
+        guard let number = label.number else { return name }
+        var before = AttributedString("\(number) ")
+        before.foregroundColor = face.colors.quiet.color
+        return before + name
+    }
+}
+
+private struct ShelfFaceKey: EnvironmentKey {
+    static let defaultValue: ShelfFace? = nil
 }
 
 private struct CoverGridColumnsKey: EnvironmentKey {
@@ -251,11 +326,11 @@ private struct CoverGridColumnsKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Extra room under each cover of a grid that stands on boards, so the board fits between
-    /// the cover and its progress bar or stars. 0 without boards.
-    var shelfGap: CGFloat {
-        get { self[ShelfGapKey.self] }
-        set { self[ShelfGapKey.self] = newValue }
+    /// The board under each row of this cover grid: its tiles end in a label set into it. Nil
+    /// without boards, where they end in a progress bar or stars on the page.
+    var shelfFace: ShelfFace? {
+        get { self[ShelfFaceKey.self] }
+        set { self[ShelfFaceKey.self] = newValue }
     }
 
     /// How many columns the cover grid around a tile has (0 until it has been measured).
@@ -288,10 +363,12 @@ extension View {
 }
 
 /// The boards under a cover grid: one per row, right under what stands there, running the
-/// grid's whole width and a little past it. With a back, each row has it behind what stands
-/// there, from a little above the row's tallest tile down to its board.
+/// grid's whole width and a little past it. With a back, it goes behind everything from a
+/// little above the first row's tallest tile down to the last board, with no gap between rows.
 struct ShelfBoards: View {
     let material: ShelfLook.Material
+    /// How tall each board is (ShelfFace.height).
+    let height: CGFloat
     let tiles: [ShelfTileKey.Tile]
     var back: ShelfBackPaint? = nil
     /// How far a board reaches past the grid on each side.
@@ -304,14 +381,16 @@ struct ShelfBoards: View {
                 return Standing(top: rect.minY, line: rect.minY + rect.width * tile.stand)
             }
             if let back {
-                ForEach(Self.backs(standing, rise: back.rise), id: \.line) { row in
-                    ShelfBackView(paint: back)
-                        .frame(width: proxy.size.width + bleed * 2, height: row.line - row.top)
+                let rows = Self.backs(standing, rise: back.rise, board: height)
+                ForEach(rows, id: \.line) { row in
+                    // Behind its board too, so glass shows it.
+                    ShelfBackView(paint: back, joined: row != rows.first)
+                        .frame(width: proxy.size.width + bleed * 2, height: row.line - row.top + height)
                         .offset(x: -bleed, y: row.top)
                 }
             }
             ForEach(Self.rows(standing.map(\.line)), id: \.self) { y in
-                ShelfBoard(material: material)
+                ShelfBoard(material: material, height: height)
                     .frame(width: proxy.size.width + bleed * 2)
                     .offset(x: -bleed, y: y)
             }
@@ -325,11 +404,13 @@ struct ShelfBoards: View {
         let line: CGFloat
     }
 
-    /// One back per row: from `rise` above the row's tallest tile down to its board.
-    static func backs(_ tiles: [Standing], rise: CGFloat) -> [Standing] {
-        grouped(tiles, by: \.line).map { row in
+    /// One back per row: the first from `rise` above its tallest tile, each one after it from
+    /// the bottom of the board above, so the rows join into one bookcase.
+    static func backs(_ tiles: [Standing], rise: CGFloat, board: CGFloat) -> [Standing] {
+        grouped(tiles, by: \.line).reduce(into: []) { rows, row in
             let line = row[0].line.rounded()
-            return Standing(top: min((row.map(\.top).min() ?? line) - rise, line), line: line)
+            let top = rows.last.map { $0.line + board } ?? (row.map(\.top).min() ?? line) - rise
+            rows.append(Standing(top: min(top, line), line: line))
         }
     }
 
@@ -367,13 +448,23 @@ struct KeepsakeTile: View {
     /// Tapped: see it up close (KeepsakeSheet). A gesture, not a Button, so the tile stays
     /// the grid's own child and the boards still find it.
     var onTap: (() -> Void)? = nil
-    @Environment(\.shelfGap) private var gap
+    @Environment(\.shelfFace) private var face
     @Environment(\.coverGridColumns) private var columns
 
     /// How tall its space is, as a share of its width.
     private var stand: CGFloat { CGFloat(ShelfLook.stand(index: index, firstKeepsake: firstKeepsake, keepsakes: all, columns: columns)) }
 
     var body: some View {
+        VStack(spacing: 0) {
+            drawing
+            if let face { ShelfEdgeLabel(label: .keepsake(keepsake), face: face) }
+        }
+        .contentShape(Rectangle())
+        .keepsakeTap(keepsake, onTap: onTap)
+        .shelfTile(stand: stand)
+    }
+
+    private var drawing: some View {
         Color.clear
             .aspectRatio(1 / stand, contentMode: .fit)
             .overlay {
@@ -390,10 +481,6 @@ struct KeepsakeTile: View {
                     .position(x: proxy.size.width / 2, y: proxy.size.height - width * 0.75)
                 }
             }
-            .padding(.bottom, gap)
-            .contentShape(Rectangle())
-            .keepsakeTap(keepsake, onTap: onTap)
-            .shelfTile(stand: stand)
     }
 }
 

@@ -1,6 +1,10 @@
 import { KEEPSAKE_ART, KEEPSAKE_BOX } from "@/domain/keepsake-art";
-import { SHELF_BACK_WOOD, SHELF_MATERIALS, type Keepsake, type ShelfBack, type ShelfStyle } from "@/domain/shelf-look";
+import type { ShelfLabel } from "@/domain/shelf-label";
+import { SHELF_BACK_WOOD, SHELF_LABEL_COLORS, SHELF_MATERIALS, type Keepsake, type ShelfBack, type ShelfStyle } from "@/domain/shelf-look";
+import { percentText } from "@/domain/progress";
 import { cn } from "@/lib/cn";
+import { Stars } from "./star-rating";
+import { ProgressBar } from "./ui/progress";
 
 /**
  * What the shelf rules in globals.css read from the element the boards belong to: the shelf
@@ -11,6 +15,7 @@ export function shelfProps({ shelf, back }: { shelf: ShelfStyle; back: ShelfBack
   if (shelf === "none") return {};
   const m = SHELF_MATERIALS[shelf];
   const wood = SHELF_BACK_WOOD[shelf];
+  const label = SHELF_LABEL_COLORS[shelf];
   return {
     "data-shelf": shelf,
     "data-back": back === "none" ? undefined : back,
@@ -19,6 +24,10 @@ export function shelfProps({ shelf, back }: { shelf: ShelfStyle; back: ShelfBack
       "--shelf-from": m.faceFrom,
       "--shelf-to": m.faceTo,
       "--shelf-edge": m.edge,
+      "--label-fill": label.fill,
+      "--label-ink": label.ink,
+      "--label-quiet": label.quiet,
+      "--label-star": label.star,
       ...(back === "wood" && { "--back-from": wood.from, "--back-to": wood.to }),
     } as React.CSSProperties,
   };
@@ -32,6 +41,36 @@ export function ShelfPlank() {
   return (
     <span aria-hidden className="shelf-plank">
       <span />
+    </span>
+  );
+}
+
+/**
+ * A label on the shelf's edge, under what stands there. It takes the board's whole height, so
+ * every tile of a row ends where its board does and the next shelf can start right there.
+ * `named` is off where something beside it already says the title to a screen reader.
+ */
+export function ShelfEdgeLabel({ label, named = false }: { label: ShelfLabel; named?: boolean }) {
+  const { second } = label;
+  return (
+    <span className="shelf-label">
+      <span aria-hidden={named || undefined} className="shelf-label-title">
+        {label.number && <span className="shelf-label-quiet font-normal">{label.number} </span>}
+        {label.title}
+      </span>
+      <span className="shelf-label-second">
+        {second.kind === "stars" ? (
+          <Stars rating={second.rating} starClassName="size-[0.6875rem]" />
+        ) : second.kind === "progress" ? (
+          <>
+            <ProgressBar value={second.percent} label={`${label.title} progress`} className="h-1 min-w-0 flex-1" />
+            <span aria-hidden>{percentText(second.percent)}</span>
+          </>
+        ) : (
+          <span className="truncate">{second.text}</span>
+        )}
+        {label.end && <span className="ml-auto shrink-0">{label.end}</span>}
+      </span>
     </span>
   );
 }
