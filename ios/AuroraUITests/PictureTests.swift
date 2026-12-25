@@ -35,8 +35,8 @@ final class PictureTests: XCTestCase {
 
     private func take(_ name: String, screen: String, scripted: Bool) {
         if scripted {
-            // Its steps wait a few seconds between taps.
-            Thread.sleep(forTimeInterval: 8)
+            // Its steps wait a few seconds between taps, more on a slow Mac.
+            Thread.sleep(forTimeInterval: 15)
         } else if let says = SampleScreens.all.first(where: { $0.screen == screen })?.says {
             XCTAssertTrue(app.text(says).waitForExistence(timeout: 40), "\(screen) doesn't show “\(says)”")
         }
