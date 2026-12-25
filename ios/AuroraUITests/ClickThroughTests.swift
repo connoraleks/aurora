@@ -90,19 +90,7 @@ final class ClickThroughTests: XCTestCase {
     /// for a phone closes the app here, as the book page did on 2026-12-24.
     func testEveryScreenOpens() {
         continueAfterFailure = true
-        // Words that only that screen has: every launch passes through Home, and what Home says
-        // too ("Hollow Pines") would pass before the screen opened.
-        let screens: [(String, String)] = [
-            ("home", "Log"), ("library", "All books"), ("social", "Join with a code"), ("friends", "Dana Whitfield"), ("you", "Sam Lee"),
-            ("search", "The Mapmaker's Daughter"), ("author", "Books by Ines Calder"),
-            ("book", "Log progress"), ("book-finished", "Write a review"), ("book-new", "The Tidewater Almanac"),
-            ("log", "Log progress"), ("reader", "Themes and settings"),
-            ("stats", "Stats"), ("history", "Reading history"), ("goals", "Goals"),
-            ("club", "Next book vote"), ("discussion", "Add a comment"), ("club-books", "Where everyone is"), ("club-people", "Ana Reyes"),
-            ("club-polls", "Snack theme for Thursday?"), ("club-goal", "Who's adding to it"), ("club-wishlists", "Wishlist overlap"),
-            ("profile", "Sam Lee"), ("friend", "Challenge to a duel"), ("league", "League and duels"),
-        ]
-        for (screen, says) in screens {
+        for (screen, says) in SampleScreens.all {
             XCTContext.runActivity(named: screen) { _ in
                 open(screen)
                 XCTAssertTrue(text(says).waitForExistence(timeout: 20), "\(screen) doesn't show “\(says)”")
@@ -116,16 +104,11 @@ final class ClickThroughTests: XCTestCase {
     // MARK: Helpers
 
     private func open(_ screen: String) {
-        // The reader's own controls start out hidden, so its test asks for them.
-        app.launchArguments = ["-layoutHarness", "showcase-\(screen)", "-readerChrome", "1"]
-        // The sample club has a goal only when asked for one.
-        if screen == "club-goal" { app.launchArguments += ["-showcaseHome", "sociable"] }
-        app.launch()
+        app.open(screen)
     }
 
-    /// Anything on screen whose label has these words.
     private func text(_ words: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        app.text(words)
     }
 
     /// Waits for it, then scrolls down until it can be tapped.
@@ -133,12 +116,5 @@ final class ClickThroughTests: XCTestCase {
         _ = element.waitForExistence(timeout: 20)
         for _ in 0 ..< 8 where !(element.exists && element.isHittable) { app.swipeUp() }
         XCTAssertTrue(element.exists && element.isHittable, "can't reach \(element)", file: file, line: line)
-    }
-
-    private func keepPicture(_ name: String) {
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
     }
 }

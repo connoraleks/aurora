@@ -1,0 +1,59 @@
+name: iPhone pictures
+
+# Takes pictures of the iPhone app's screens on its made-up library, for looking at. Start it by
+# hand (Actions > iPhone pictures > Run workflow); the pictures are the run's "pictures" file.
+# No secrets, and nothing real is in the pictures: the repository is public.
+on:
+  workflow_dispatch:
+    inputs:
+      screens:
+        description: "Screens, with commas (ios/AuroraUITests/SampleScreens.swift). Empty = all. you:you-theme plays that ShowcaseDriver script first"
+      themes:
+        description: "night, paper, or an app theme (cover, library, rain, night, meadow, sunset), with commas"
+        default: night
+      text:
+        description: "Text size: normal, largest, or both with a comma"
+        default: normal
+      pages:
+        description: "Screenfuls down each page"
+        default: "1"
+      options:
+        description: "More ShowcaseHarness arguments, such as -showcaseCovers"
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      OUT: ${{ github.workspace }}/ios/build/check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ios/build/check/SourcePackages
+          key: ios-packages-${{ hashFiles('ios/Aurora.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Build
+        run: |
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          ios/scripts/check.sh build
+      - name: Take the pictures
+        env:
+          SCREENS: ${{ inputs.screens }}
+          THEMES: ${{ inputs.themes }}
+          TEXT: ${{ inputs.text }}
+          PAGES: ${{ inputs.pages }}
+          OPTIONS: ${{ inputs.options }}
+        run: ios/scripts/check.sh pictures
+      - name: Keep them
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: |
+            ios/build/check/pictures
+            ios/build/check/*.log
+          retention-days: 14
