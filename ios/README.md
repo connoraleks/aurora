@@ -95,8 +95,8 @@ and `iphone-retry.yml` starts it again by itself.
 `ios/scripts/check.sh pictures` takes pictures of the screens you choose on the sample library (the
 top of the script lists the choices). To have GitHub do it, start the "iPhone pictures" workflow,
 for example with `gh api -X POST repos/connoraleks/aurora/actions/workflows/iphone-pictures.yml/dispatches
--f ref=main -f 'inputs[screens]=home,book' -f 'inputs[themes]=night,paper' -f 'inputs[text]=normal,largest' -f 'inputs[fold]=folded,unfolded'`,
-and fetch them once it ends (about 25 minutes for 24; `main` is the branch it ran on):
+-f ref=main -f 'inputs[screens]=home,book' -f 'inputs[themes]=night,paper' -f 'inputs[text]=normal,largest' -f 'inputs[fold]=folded,unfolded,unfolded-tall'`,
+and fetch them once it ends (about 25 minutes for 24 folded, and 5 to 10 more for each way unfolded; `main` is the branch it ran on):
 
 ```sh
 git fetch origin +refs/pictures/main:refs/pictures/main
