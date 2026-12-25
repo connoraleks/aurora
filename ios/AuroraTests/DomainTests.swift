@@ -69,6 +69,25 @@ final class ProgressPolicyTests: XCTestCase {
         XCTAssertTrue(policy.shouldSync(percent: 63.5, lastSyncedPercent: 62, lastSyncedAt: nil))
     }
 
+    /// Progress logged another way (an audiobook, the website) while the file was behind: reading
+    /// on in the file, or closing it, must not pull the shelf back.
+    func testAFileBehindTheShelfNeverLowersIt() {
+        func sends(_ percent: Double, synced: Double?, noted: Double?) -> Bool {
+            var file = LocalBook(id: UUID(), fileName: "dune.epub", title: "Dune", authors: [], addedAt: now)
+            file.lastSyncedPercent = synced
+            file.lastNotedShelfPercent = noted
+            return policy.shouldSync(percent: percent, lastSyncedPercent: file.furthestKnownPercent,
+                                     lastSyncedAt: .distantPast, now: now, force: true)
+        }
+        XCTAssertFalse(sends(11, synced: 10, noted: 40))
+        XCTAssertFalse(sends(0.18, synced: nil, noted: 14.77), "a file that never sent anything")
+        XCTAssertTrue(sends(41, synced: 10, noted: 40))
+        XCTAssertTrue(sends(42, synced: 41, noted: 40))
+        // Set back on purpose, which lowers both: reading goes on from there.
+        XCTAssertTrue(sends(6, synced: 5, noted: 5))
+        XCTAssertTrue(sends(0.5, synced: nil, noted: nil))
+    }
+
     func testFinishingAndForcing() {
         let recent = now.addingTimeInterval(-5)
         XCTAssertTrue(policy.shouldSync(percent: 100, lastSyncedPercent: 99.5, lastSyncedAt: recent, now: now))
