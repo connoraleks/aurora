@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "./harness";
 
-/** The club shelf (20270330000100_club_shelf.sql): who sees it, who adds, who takes away, and what may stand on it. */
+/** The club shelf (20270331000100_club_shelf.sql): who sees it, who adds, who takes away, and what may stand on it. */
 
 let db: TestDb;
 let owner: string;
