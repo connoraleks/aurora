@@ -229,7 +229,7 @@ struct ClubWishlistsView: View {
 }
 
 /// A small round avatar with an initial behind the photo, sized for lists.
-private struct MiniAvatar: View {
+struct MiniAvatar: View {
     let url: String?
     let name: String
     let size: CGFloat
