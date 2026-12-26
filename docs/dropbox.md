@@ -11,8 +11,9 @@ Worms**. It only reads. Until the app has a Dropbox key (step 3) nothing in it m
 2. In the new app:
    - **Permissions:** tick `files.metadata.read` and `files.content.read`, then Submit. Leave every
      "write" one off.
-   - **Settings > OAuth 2:** add the redirect URI `db-<App key>://2/token`, and leave **Allow public
-     clients (Implicit Grant & PKCE)** on **Allow**.
+   - **Settings > OAuth 2:** leave **Allow public clients (Implicit Grant & PKCE)** on **Allow**. The
+     app comes back through `db-<App key>://2/token`, the address Dropbox's own iPhone kit uses
+     without registering it. Only if signing in says the redirect is unknown, add it there.
 3. Put the **App key** in `ios/Config/Aurora.xcconfig` as `AURORA_DROPBOX_KEY`. It is public by
    design. The **App secret** isn't used anywhere: don't copy it.
 4. Try it with a real account (docs/release-checks.md), then add it to What's new, the website's
