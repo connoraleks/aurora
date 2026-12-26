@@ -134,7 +134,7 @@ steps for a build uploaded from Xcode's Organizer. It needs an App Store Connect
 | `Aurora/App` | App entry, configuration, root navigation |
 | `Aurora/Auth` | Email-code sign-in (supabase-swift) |
 | `Aurora/Home`, `Aurora/Shelf`, `Aurora/Stats` | Home, book page with reviews, stats and the shelf model (Supabase + `/api/v1/stats`) |
-| `Aurora/Library` | On-device library, importing, linking a file to an Aurora book, and the places the reader keeps books: iCloud, folders, a home server (`BookPlaces`) |
+| `Aurora/Library` | On-device library, importing, linking a file to an Aurora book, and the places the reader keeps books: iCloud, folders, a home server, Dropbox (`BookPlaces`) |
 | `Packages/ReaderKit` | The EPUB engine: zip/OPF/nav parsing, font de-obfuscation, CSS cascade, canonical text and positions, typesetting (Publisher/Aurora), TextKit pagination. No UI |
 | `Aurora/Reader` | `BookSession` (cached chapters and layouts), the paged controller and page views, reader UI and settings, progress syncing |
 | `Aurora/Audio` | The audiobook player: importing audio files, the app-wide `AudiobookPlayer` (AVPlayer, lock screen, sleep timer, saving and logging the place), its screen and the bar above the tabs |
@@ -146,11 +146,12 @@ steps for a build uploaded from Xcode's Organizer. It needs an App Store Connect
 
 - Never upload, share or host book files. Only metadata and positions reach the server. The reader's
   own iCloud is the one other place a file may go, and only after they say yes (`CloudLibrary`). From
-  a home server or a folder, files are only read.
+  a home server, Dropbox or a folder, files are only read.
 - iCloud needs `AURORA_ENTITLEMENTS` (a signed build). Without it, or signed out of iCloud, the app
   works as if the feature weren't there. To see it on a simulator, open the sample library with
   `-layoutHarness showcase-library -showcaseCloud ask` (or `on`), which puts a folder in its place.
-  `-showcaseServer on` (or `away`) does the same for a home server (`SampleHomeServer`).
+  `-showcaseServer on` (or `away`) does the same for a home server (`SampleHomeServer`), and
+  `-showcaseDropbox on` (or `none`, to connect it) for Dropbox (`SampleDropbox`).
 - Authorization is enforced by Postgres RLS, exactly as for the website; the app has no
   special access.
 
