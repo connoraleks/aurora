@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  BACKDROPS,
   THEME_BOOK_HINT,
   addFavorite,
   backdropBooks,
@@ -54,14 +55,15 @@ describe("profile space", () => {
     expect(parseTheme({ card_style: "marble", card_color: "#6b4a7a" })).toMatchObject({ cards: "match", cardColor: null });
   });
 
-  it("picks the books a Book cover backdrop glows with", () => {
+  it("picks the books a theme glows with, the same for every theme but the app's own", () => {
     const a = { id: "a", title: "Piranesi", authors: [], cover_url: null };
     const b = { id: "b", title: "Dune", authors: [], cover_url: null };
     const base = parseSpace({ theme: { backdrop: "cover" }, shows_books: true, top_books: [a, b] });
     expect(backdropBooks(base).map((x) => x.id)).toEqual(["a", "b"]);
     expect(backdropBooks({ ...base, theme_book: { ...b, note: null } }).map((x) => x.id)).toEqual(["b", "a"]);
     expect(backdropBooks({ ...base, top_books: [] })).toEqual([]);
-    expect(backdropBooks({ ...base, theme: { ...base.theme, backdrop: "rain" } })).toEqual([]);
+    for (const backdrop of BACKDROPS)
+      expect(backdropBooks({ ...base, theme: { ...base.theme, backdrop } }).map((x) => x.id), backdrop).toEqual(backdrop === "glow" ? [] : ["a", "b"]);
   });
 
   it("says whose cover glows and where, in the iPhone's words (ProfileSpaceRules)", () => {

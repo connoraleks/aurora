@@ -80,8 +80,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <AccountThemeSync theme={settings.saved ? settings.theme : null} />
       {/* Before <main>, so it covers the app's plain glow but a page's own cover glow paints over
           it (and lays the same wash under its cover); a profile's backdrop sits above both. */}
-      {washes && <ThemeWash layer="app" />}
-      {/* A "Book cover" theme across the app: every screen glows with your theme book. */}
+      {washes && !covers[0] && <ThemeWash layer="app" />}
+      {/* Every screen glows with your theme book, over your theme's color when it has one. */}
       {covers[0] && <CoverBackdrop book={covers[0]} shelf={covers.slice(1)} layer="app" />}
       <StickyHeader>
         <div className="mx-auto grid h-20 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">

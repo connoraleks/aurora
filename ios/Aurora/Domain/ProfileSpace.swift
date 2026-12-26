@@ -56,9 +56,11 @@ enum ProfileSpaceRules {
         isMe ? "Your guestbook" : "\(firstName)'s guestbook"
     }
 
-    /// The books a "Book cover" backdrop glows with: the theme book first (or the first Top 8
-    /// book), then the rest of the Top 8. Empty for any other backdrop, or when the viewer
-    /// can't see this reader's books, and the page falls back to the Aurora glow.
+    /// The books a theme glows with, behind the page and, across the app, behind every screen: the
+    /// theme book first (or the first Top 8 book), then the rest of the Top 8. A theme with a color
+    /// is tinted by them; "Book cover" is nothing but them. Empty for the app's own look, or when
+    /// the viewer can't see this reader's books: then only the theme's color is left, or the
+    /// Aurora glow.
     static func backdropBooks(_ space: ProfileSpace) -> [SpaceBook] {
         backdropBooks(space.theme, themeBook: space.themeBook?.book, topBooks: space.topBooks)
     }
@@ -69,11 +71,11 @@ enum ProfileSpaceRules {
     }
 
     private static func backdropBooks(_ theme: PageTheme, themeBook: SpaceBook?, topBooks: [SpaceBook]) -> [SpaceBook] {
-        guard theme.backdrop == .cover, let lead = themeBook ?? topBooks.first else { return [] }
+        guard theme.backdrop != .glow, let lead = themeBook ?? topBooks.first else { return [] }
         return [lead] + topBooks.filter { $0.id != lead.id }
     }
 
-    /// Under the "Book cover" theme in the editor: whose cover glows, and where.
+    /// Under the backdrop in the editor, with any theme but the app's own: whose cover glows, and where.
     static func coverGlowLine(title: String?, appWide: Bool) -> String {
         guard let title else {
             return "Pick a theme book or a Top 8 book and your page \(appWide ? "and app glow" : "glows") with its cover."
@@ -81,7 +83,7 @@ enum ProfileSpaceRules {
         return "Your page \(appWide ? "and app glow" : "glows") with the colors of \(title)."
     }
 
-    static let themeBookHint = "One book that sums you up, shown big near the top of your page, with a line about it. With the Book cover theme, its cover glows behind your page and app."
+    static let themeBookHint = "One book that sums you up, shown big near the top of your page, with a line about it. Its cover glows behind your page and app with any theme but Book Worms."
 
     /// What the database's rate limit and policies mean, in words.
     static func guestbookError(_ message: String) -> String {
@@ -470,7 +472,7 @@ struct AppLook: Equatable {
         switch backdropStyle {
         case "calm": "Only the soft wash of that cover at the top. Nothing along the bottom, nothing moving."
         case "plain": "No covers behind the page, only your backdrop."
-        default: "A cover glows behind the page, with more books along the bottom: the book you're reading, or your theme book with the Book cover theme."
+        default: "A cover glows behind the page, with more books along the bottom: your theme book, or with the Book Worms theme the book you're reading."
         }
     }
 

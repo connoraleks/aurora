@@ -52,22 +52,26 @@ final class ProfileSpaceTests: XCTestCase {
         XCTAssertEqual(settings.look, AppLook(theme: "paper", backdropStyle: "calm", backdropIntensity: 60))
     }
 
-    func testPicksTheBooksABookCoverBackdropGlowsWith() throws {
+    /// The same for every theme but the app's own look, whose screens glow with their own books.
+    func testPicksTheBooksAThemeGlowsWith() throws {
         let books = #"[{"id":"00000000-0000-0000-0000-00000000000a","title":"Piranesi","authors":[],"cover_url":null},{"id":"00000000-0000-0000-0000-00000000000b","title":"Dune","authors":[],"cover_url":null}]"#
         let plain = try decode(#"{"theme":{"backdrop":"cover"},"shows_books":true,"top_books":\#(books)}"#)
         XCTAssertEqual(plain.theme.backdrop, .cover)
         XCTAssertEqual(ProfileSpaceRules.backdropBooks(plain).map(\.title), ["Piranesi", "Dune"])
         let withThemeBook = try decode(#"{"theme":{"backdrop":"cover"},"shows_books":true,"top_books":\#(books),"theme_book":{"id":"00000000-0000-0000-0000-00000000000b","title":"Dune","authors":[],"cover_url":null}}"#)
         XCTAssertEqual(ProfileSpaceRules.backdropBooks(withThemeBook).map(\.title), ["Dune", "Piranesi"])
-        let rain = try decode(#"{"theme":{"backdrop":"rain"},"shows_books":true,"top_books":\#(books)}"#)
-        XCTAssertTrue(ProfileSpaceRules.backdropBooks(rain).isEmpty)
+        for backdrop in PageBackdrop.allCases {
+            let space = try decode(##"{"theme":{"backdrop":"\##(backdrop.rawValue)","backdrop_color":"#1f4d3a"},"shows_books":true,"top_books":\##(books)}"##)
+            XCTAssertEqual(ProfileSpaceRules.backdropBooks(space).map(\.title), backdrop == .glow ? [] : ["Piranesi", "Dune"], backdrop.rawValue)
+        }
         let hidden = try decode(#"{"theme":{"backdrop":"cover"},"top_books":[]}"#)
         XCTAssertTrue(ProfileSpaceRules.backdropBooks(hidden).isEmpty)
         // The same from what's picked in the editor.
         var settings = MyPageSettings()
         settings.topBooks = plain.topBooks
+        settings.theme.backdrop = .glow
         XCTAssertTrue(ProfileSpaceRules.backdropBooks(settings).isEmpty)
-        settings.theme.backdrop = .cover
+        settings.theme.backdrop = .rain
         settings.themeBook = plain.topBooks.last
         XCTAssertEqual(ProfileSpaceRules.backdropBooks(settings).map(\.title), ["Dune", "Piranesi"])
     }

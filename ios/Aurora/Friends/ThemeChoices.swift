@@ -159,6 +159,7 @@ struct ThemeSample: View {
     let theme: PageTheme
     let statusText: String
     let cover: URL?
+    var look: AppLook?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -184,7 +185,7 @@ struct ThemeSample: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(ThemePreviewBackground(theme: theme, cover: cover))
+        .background(ThemePreviewBackground(theme: theme, cover: cover, look: look))
         .onPage(side: theme.side)
         .accessibilityElement(children: .combine)
     }

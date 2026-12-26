@@ -28,7 +28,7 @@ export default async function MakeItYoursPage({ searchParams }: PageProps<"/make
       shelfLook={page.shelfLook}
       ready={{ cards: page.cardsReady, shelf: page.shelfLookReady, back: page.shelfBackReady }}
       status={page.status.text}
-      themeCover={page.library.find((b) => b.id === page.themeBookId)?.cover_url ?? null}
+      themeCover={page.themeBook?.cover_url ?? null}
       library={page.library}
     />
   );

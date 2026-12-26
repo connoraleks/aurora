@@ -48,7 +48,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-26a",
     // Profile banner and lit shelves: about when their pull request merges.
-    liveAt: "2026-12-26T18:00:00Z",
+    liveAt: "2026-12-26T22:00:00Z",
     items: [
       {
         title: "Your books are the banner on your profile",

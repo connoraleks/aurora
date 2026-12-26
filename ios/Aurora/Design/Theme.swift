@@ -275,36 +275,35 @@ struct AmbientBackground: View {
     /// The rest of your books, glowing along the bottom in "Cover glow" (the website's shelf glow).
     /// Empty: the cover glows there itself.
     var shelf: [UIImage] = []
-    /// A profile's "Book cover" page shows its own cover's glow even when your theme reaches the
-    /// app, and without the app's own red and amber, which read as another book's colors. The
-    /// violet at the side stays, as on the website (CoverBackdrop).
-    var ignoresAppTheme = false
-    /// `cover` is only what you're reading or your clubs' books (Home, Social, Messages), so a "Book
-    /// cover" theme across your app shows your theme book in its place. A book's, a club's or a
-    /// player's own cover stays. (YourBooksBackdrop on the website.)
+    /// A profile that glows with its own theme's books: its color and its cover, even when your theme
+    /// reaches the app. Without the app's own red and amber, which read as another book's colors;
+    /// the violet at the side stays, as on the website (CoverBackdrop).
+    var page: PageTheme?
+    /// `cover` is only what you're reading or your clubs' books (Home, Library, Social, Messages), so
+    /// it's for the app's own look: a theme across your app is one background on every screen, its
+    /// color and your theme book's glow. A book's, a club's or a player's own cover stays.
+    /// (YourBooksBackdrop on the website.)
     var yours = false
     /// Customize your page > Theme > Cover glow: "cover", "calm" (no colour blobs) or "plain", and a 0–150 strength.
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
 
     var body: some View {
-        // Your theme across the app: its color behind every screen in place of the app's own
-        // glow. A screen's cover still glows from the top, and the color rises to meet it.
-        if !ignoresAppTheme, let wash = AppThemeStore.shared.wash {
-            ThemeWashView(wash: wash, cover: cover, shelf: shelf)
+        let store = AppThemeStore.shared
+        // Your theme across the app: your theme book glows behind every screen that has no cover of
+        // its own, over your theme's color when it has one.
+        let themed = page == nil && (cover == nil || yours) && (store.wash != nil || store.glowsWithCovers)
+        let lead = themed ? store.covers.first : cover
+        let rest = themed ? Array(store.covers.dropFirst()) : shelf
+        if let wash = page == nil ? store.wash : page?.wash {
+            ThemeWashView(wash: wash, cover: lead, shelf: rest)
         } else {
-            glow
+            glow(cover: lead, shelf: rest, brand: page == nil && !themed)
         }
     }
 
-    private var glow: some View {
+    private func glow(cover: UIImage?, shelf: [UIImage], brand: Bool) -> some View {
         let scale = style == "plain" ? 0 : Double(intensity) / 100
-        let store = AppThemeStore.shared
-        // "Book cover" across the app: your theme book glows behind every screen of yours.
-        let themed = !ignoresAppTheme && (self.cover == nil || yours) && store.glowsWithCovers
-        let cover = themed ? store.covers.first : self.cover
-        let shelf = themed ? Array(store.covers.dropFirst()) : self.shelf
-        let brand = !ignoresAppTheme && !themed
         return ZStack {
             Theme.baseBg
             GeometryReader { geo in
@@ -403,10 +402,10 @@ extension View {
     /// Puts the app backdrop behind a whole screen. It stretches the screen to every edge first:
     /// a `.background` only covers its view's own frame, and a ScrollView showing just a spinner
     /// is only as wide as the spinner, which left a thin strip of backdrop while pages loaded.
-    func ambientBackground(cover: UIImage? = nil, shelf: [UIImage] = [], ignoresAppTheme: Bool = false, yours: Bool = false) -> some View {
+    func ambientBackground(cover: UIImage? = nil, shelf: [UIImage] = [], page: PageTheme? = nil, yours: Bool = false) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AmbientBackground(cover: cover, shelf: shelf, ignoresAppTheme: ignoresAppTheme, yours: yours))
-            .onPage(side: ignoresAppTheme ? nil : AppThemeStore.shared.side)
+            .background(AmbientBackground(cover: cover, shelf: shelf, page: page, yours: yours))
+            .onPage(side: page == nil ? AppThemeStore.shared.side : page?.side)
             .columnBackButton()
     }
 }

@@ -98,15 +98,16 @@ struct CoverArt: View {
         }
     }
 
-    private var placeholder: some View {
-        // A stable hue per title (hashValue changes between launches).
+    /// The placeholder's two colors, top then bottom: one hue per title, the same at every launch
+    /// (hashValue changes). What a book with no cover glows with, too (GlowBook).
+    static func tone(for title: String) -> [UIColor] {
         let hue = Double(title.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF } % 360) / 360
-        return ZStack(alignment: .bottomLeading) {
-            LinearGradient(
-                colors: [Color(hue: hue, saturation: 0.35, brightness: 0.45), Color(hue: hue, saturation: 0.45, brightness: 0.14)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+        return [UIColor(hue: hue, saturation: 0.35, brightness: 0.45, alpha: 1), UIColor(hue: hue, saturation: 0.45, brightness: 0.14, alpha: 1)]
+    }
+
+    private var placeholder: some View {
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(colors: Self.tone(for: title).map { Color($0) }, startPoint: .top, endPoint: .bottom)
             // Tiny covers (lists, rows) show just the colour, as on the website; the title
             // would only truncate to "…". The accessibility label still carries it. (56 pt, the
             // Clubs list card, still fits a short title in the narrow type.)
