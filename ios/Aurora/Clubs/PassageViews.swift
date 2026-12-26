@@ -491,6 +491,8 @@ struct PassageSheet: View {
     @State private var failed = false
     @State private var text = ""
     @State private var sending = false
+    /// The comment whose menu said Reply, until it's sent or put away.
+    @State private var replyingTo: UUID?
     @State private var editing: DiscussionComment?
     @State private var reporting: DiscussionComment?
     @State private var error: String?
@@ -510,6 +512,8 @@ struct PassageSheet: View {
 
     private var words: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var shown: [DiscussionComment] { (comments ?? []).filter { $0.deletedAt == nil } }
+    /// Nil too if it was deleted in the meantime.
+    private var answered: DiscussionComment? { shown.first { $0.id == replyingTo } }
 
     private var title: String {
         let n = comments == nil ? passage.commentCount : shown.count
@@ -539,7 +543,10 @@ struct PassageSheet: View {
                             mine: comment.authorId == me,
                             isAdmin: isAdmin,
                             filter: filterProfanity,
-                            onReply: { focused = true },
+                            onReply: {
+                                replyingTo = comment.id
+                                focused = true
+                            },
                             onEdit: { editing = comment },
                             onModerate: { op in act { try await api.moderateComment(comment.id, op: op) } },
                             onReport: { reporting = comment }
@@ -570,12 +577,20 @@ struct PassageSheet: View {
     }
 
     private var replyBar: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            WritingField(shown.isEmpty ? "Comment" : "Reply", text: $text, focused: $focused, onReturn: send)
-            SendArrow(enabled: !words.isEmpty && !sending, action: send)
+        VStack(spacing: 8) {
+            if let answered {
+                WritingStrip(title: "Replying to \(answered.authorName)",
+                             detail: answered.authorId == me ? answered.body : DiscussionCopy.display(answered.body, filter: filterProfanity),
+                             clear: "Stop replying") { replyingTo = nil }
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                WritingField(shown.isEmpty ? "Comment" : "Reply", text: $text, focused: $focused, onReturn: send)
+                SendArrow(enabled: !words.isEmpty && !sending, action: send)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
+        .settles(on: answered?.id)
     }
 
     private func load() async {
@@ -610,19 +625,19 @@ struct PassageSheet: View {
         act { try await api.setPassageReaction(passage.id, kind: kind, on: on, reached: reached) }
     }
 
-    /// Answers the first comment, so its writer hears about it; with none there it is the first.
     private func send() {
         guard !words.isEmpty, !sending else { return }
-        let body = words
+        let body = words, parent = Passages.answered(picked: replyingTo, among: shown)
         sending = true
         Task {
             let sent = await performed($error) {
-                try await api.postComment(clubBookId: club.id, parentId: shown.first?.id, passageId: passage.id, body: body,
+                try await api.postComment(clubBookId: club.id, parentId: parent, passageId: passage.id, body: body,
                                           anchorPercent: passage.anchorPercent, anchorLabel: passage.label)
             }
             // What was typed stays when it didn't go through.
             if sent {
                 text = ""
+                replyingTo = nil
                 Haptics.success()
                 await load()
             }

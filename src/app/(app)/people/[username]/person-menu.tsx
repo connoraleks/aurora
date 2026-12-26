@@ -11,7 +11,8 @@ import { MoreMenu, MoreMenuDivider, MoreMenuItem } from "@/components/ui/more-me
 
 /**
  * The three-dot menu on someone else's profile: Unfriend (once you are friends) and Block,
- * which both ask first, and Report, whose form opens under the header. The iPhone app keeps
+ * which both ask first, and Report. The questions and the form open under the header
+ * (`HeaderPictureSlot`): beside the picture they would squeeze the name. The iPhone app keeps
  * them in a menu too. On a phone it sits in the header card's top corner, else after the buttons.
  */
 export function PersonMenu({
@@ -23,9 +24,13 @@ export function PersonMenu({
   friendshipId: string | null;
 }) {
   // One question at a time: picking another row takes its place.
-  const [asking, ask] = useState<"unfriend" | "block" | "report" | null>(null);
+  const [asking, setAsking] = useState<"unfriend" | "block" | "report" | null>(null);
   const [panel, setPanel] = useState<HTMLElement | null>(null);
-  const close = () => ask(null);
+  const ask = (what: "unfriend" | "block" | "report") => {
+    setPanel(document.getElementById(PANEL));
+    setAsking(what);
+  };
+  const close = () => setAsking(null);
   return (
     <>
       <div className="absolute top-card right-card sm:static">
@@ -39,32 +44,30 @@ export function PersonMenu({
           <MoreMenuItem danger onSelect={() => ask("block")}>
             Block
           </MoreMenuItem>
-          <MoreMenuItem
-            danger
-            onSelect={() => {
-              setPanel(document.getElementById(PANEL));
-              ask("report");
-            }}
-          >
+          <MoreMenuItem danger onSelect={() => ask("report")}>
             Report
           </MoreMenuItem>
         </MoreMenu>
       </div>
-      {asking === "unfriend" && friendshipId && (
-        <AskFirst
-          question={`Unfriend ${person.display_name}?`}
-          detail="They aren't told, and you can add them again later."
-          confirmLabel="Unfriend"
-          danger
-          action={respondFriendAction}
-          fields={{ friendshipId, op: "remove", username: person.username }}
-          onCancel={close}
-        />
-      )}
-      {asking === "block" && <BlockPerson person={person} onCancel={close} />}
-      {asking === "report" &&
-        panel &&
-        createPortal(<ReportForm subjectType="user" subjectId={person.id} onCancel={close} />, panel)}
+      {panel &&
+        createPortal(
+          <>
+            {asking === "unfriend" && friendshipId && (
+              <AskFirst
+                question={`Unfriend ${person.display_name}?`}
+                detail="They aren't told, and you can add them again later."
+                confirmLabel="Unfriend"
+                danger
+                action={respondFriendAction}
+                fields={{ friendshipId, op: "remove", username: person.username }}
+                onCancel={close}
+              />
+            )}
+            {asking === "block" && <BlockPerson person={person} onCancel={close} />}
+            {asking === "report" && <ReportForm subjectType="user" subjectId={person.id} onCancel={close} />}
+          </>,
+          panel,
+        )}
     </>
   );
 }

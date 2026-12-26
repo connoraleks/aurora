@@ -117,6 +117,8 @@ enum ShowcaseDriver {
             return [.wait(4), .tap("Comment to your club"), .wait(1.5), .tap("This page…"), .wait(2.5)]
         case "reader-club-open":
             return [.wait(4), .tapFirst(["2 club comments", "1 club comment", "3 club reactions"]), .wait(2.5)]
+        case "reader-club-reply":
+            return [.wait(4), .tapFirst(["2 club comments"]), .wait(2.5), .tap("Comment options"), .wait(1.5), .tap("Reply"), .wait(2.5)]
         case "reader-club-settings":
             return [.wait(4), .tap("Comment to your club"), .wait(1.5), .tap("Club marks"), .wait(2.5)]
         // The same in the player (`-audioFile <path> -audioClub 41.02`).
@@ -388,24 +390,27 @@ enum ShowcaseDriver {
         return vc
     }
 
-    /// The frontmost element with this label: searches the top presented screen first.
+    /// The frontmost element with this label: searches the top presented screen first. A box to
+    /// write in comes last, so "Reply" is a menu's row before it's the box behind the menu.
     @discardableResult
     static func tap(_ label: String) -> Bool {
         var roots: [UIView] = []
         if let top = topController()?.view { roots.append(top) }
         roots += windows.reversed()
-        for root in roots {
-            if let element = find(label, in: root, depth: 0) {
-                return element.accessibilityActivate()
+        for boxes in [false, true] {
+            for root in roots {
+                if let element = find(label, in: root, depth: 0, boxes: boxes) {
+                    return element.accessibilityActivate()
+                }
             }
         }
         return false
     }
 
-    private static func find(_ label: String, in object: NSObject, depth: Int) -> NSObject? {
+    private static func find(_ label: String, in object: NSObject, depth: Int, boxes: Bool = true) -> NSObject? {
         guard depth < 60 else { return nil }
         // "Shelves…" matches any label that starts with "Shelves" (a row's label ends in its value).
-        if object.isAccessibilityElement, let own = object.accessibilityLabel,
+        if object.isAccessibilityElement, boxes || !(object is UITextInput), let own = object.accessibilityLabel,
            label.hasSuffix("…") ? own.hasPrefix(String(label.dropLast())) : own == label {
             return object
         }
@@ -418,7 +423,7 @@ enum ShowcaseDriver {
         }
         if let view = object as? UIView, !view.isHidden, view.alpha > 0.01 { children += view.subviews }
         for child in children {
-            if let found = find(label, in: child, depth: depth + 1) { return found }
+            if let found = find(label, in: child, depth: depth + 1, boxes: boxes) { return found }
         }
         return nil
     }

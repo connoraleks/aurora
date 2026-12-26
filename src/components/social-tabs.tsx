@@ -25,7 +25,9 @@ export function SocialTabs({ active }: { active: SocialSection }) {
   useFreshSocial(active === "messages" ? 0 : unread[active]);
   return (
     <nav aria-label="Social" className="mb-5">
-      <ul className="glass inline-flex rounded-full p-1">
+      {/* The widths below are in rem, so larger browser text gets the tighter tabs too. When even
+          those don't fit, the last one takes a second line, which this corner suits as well. */}
+      <ul className="glass inline-flex flex-wrap rounded-2xl p-1">
         {tabs.map((t) => {
           // Opening Friends marks it read, so its count would only flash on the way in.
           const count = active === t.id && t.id === "friends" ? 0 : unread[t.id];
@@ -35,7 +37,7 @@ export function SocialTabs({ active }: { active: SocialSection }) {
                 href={t.href}
                 aria-current={active === t.id ? "page" : undefined}
                 className={cn(
-                  "flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-medium transition-colors min-[360px]:gap-1.5 min-[360px]:px-3.5 min-[400px]:px-5 sm:min-h-9",
+                  "flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-medium transition-colors min-[22.5rem]:gap-1.5 min-[22.5rem]:px-3.5 min-[25rem]:px-5 sm:min-h-9",
                   active === t.id ? "bg-primary text-primary-ink" : "text-ink-muted hover:text-ink",
                 )}
               >

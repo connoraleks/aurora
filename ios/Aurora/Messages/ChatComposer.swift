@@ -18,10 +18,10 @@ struct ChatComposer: View {
     var body: some View {
         VStack(spacing: 8) {
             if let reply {
-                strip(clear: "Stop replying", title: "Replying to \(reply.authorName)", detail: reply.body ?? "") { self.reply = nil }
+                WritingStrip(title: "Replying to \(reply.authorName)", detail: reply.body ?? "", clear: "Stop replying") { self.reply = nil }
             }
             if let book {
-                strip(clear: "Not about \(book.title)", title: "About \(book.title)", detail: Chat.coverHint(book.percent)) { picked = nil }
+                WritingStrip(title: "About \(book.title)", detail: Chat.coverHint(book.percent), clear: "Not about \(book.title)") { picked = nil }
             }
             HStack(alignment: .bottom, spacing: 8) {
                 if !books.isEmpty { bookButton }
@@ -70,8 +70,25 @@ struct ChatComposer: View {
         .accessibilityLabel(book.map { "About \($0.title). Change the book" } ?? "Say which book this is about")
     }
 
-    /// A line above the box about the message being written, with a way to take it off.
-    private func strip(clear: String, title: String, detail: String, onClear: @escaping () -> Void) -> some View {
+    private func sendIt() {
+        guard !words.isEmpty else { return }
+        Haptics.tap()
+        send(words, book?.id)
+        text = ""
+        reply = nil
+    }
+}
+
+/// A line above a `WritingField` about what is being written ("Replying to Ana"), with a way to
+/// take it off.
+struct WritingStrip: View {
+    let title: String
+    let detail: String
+    /// What VoiceOver calls the ✕.
+    let clear: String
+    let onClear: () -> Void
+
+    var body: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink)
@@ -96,14 +113,6 @@ struct ChatComposer: View {
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.line))
         .onCard()
         .transition(.opacity)
-    }
-
-    private func sendIt() {
-        guard !words.isEmpty else { return }
-        Haptics.tap()
-        send(words, book?.id)
-        text = ""
-        reply = nil
     }
 }
 
