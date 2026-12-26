@@ -16,6 +16,9 @@ struct BookCoverView: View {
     /// square corners, a crease beside its spine, the edge of its pages and a shadow close under
     /// it (`LitBook` on the website).
     var lit = false
+    /// How much of a lit book's shadow to draw. Books behind the first in a stack draw less, or
+    /// their shadows add up to a dark patch under it.
+    var shadowStrength = 1.0
 
     private var shape: UnevenRoundedRectangle {
         lit ? UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3, bottomTrailingRadius: 5, topTrailingRadius: 5, style: .continuous)
@@ -40,7 +43,15 @@ struct BookCoverView: View {
             .background { if lit { shape.fill(.black.opacity(0.5)).offset(x: 1, y: 0.5) } }
             // In a link that opens the book's page, the page grows from here (CoverZoom.swift).
             .coverZoomSource()
-            .shadow(color: .black.opacity(lit ? 0.42 : 0.35), radius: lit ? 5.5 : 16, x: lit ? 4 : 0, y: lit ? 5 : 10)
+            // A lit book's shadow is cast by one plain shape a little smaller than it. On the cover
+            // itself each layer of a book would cast its own, and they'd add up to near black.
+            .background {
+                if lit {
+                    shape.inset(by: 2).fill(.black)
+                        .shadow(color: .black.opacity(0.42 * shadowStrength), radius: 5.5, x: 5, y: 5)
+                }
+            }
+            .shadow(color: .black.opacity(lit ? 0 : 0.35), radius: lit ? 0 : 16, x: 0, y: lit ? 0 : 10)
             .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
     }
 }

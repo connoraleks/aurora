@@ -151,7 +151,8 @@ private struct CoverStack: View {
     var body: some View {
         ZStack(alignment: .leading) {
             ForEach(Array(books.enumerated()), id: \.element.id) { index, book in
-                BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: width, lit: true)
+                BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: width, lit: true,
+                              shadowStrength: index == 0 ? 1 : 0.4)
                     .offset(x: CGFloat(index) * step)
                     .zIndex(Double(-index))
             }
