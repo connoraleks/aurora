@@ -52,6 +52,29 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(text("47%").waitForExistence(timeout: 20), "the book page doesn't show the new place")
     }
 
+    func testKeepBooksInICloudAndOpenOneFromThere() {
+        open("library", ["-showcaseCloud", "ask"])
+        let yes = app.buttons["Keep in iCloud"].firstMatch
+        reach(yes)
+        keepPicture("icloud-ask")
+        yes.tap()
+        XCTAssertTrue(yes.waitForNonExistence(timeout: 20), "it goes on asking")
+        let all = app.buttons["See all"].firstMatch
+        reach(all)
+        all.tap()
+        XCTAssertTrue(app.navigationBars["Your files"].waitForExistence(timeout: 20))
+        XCTAssertTrue(text("In your iCloud").waitForExistence(timeout: 20))
+        keepPicture("icloud-files")
+        // The sample's files can't be read, so opening one says so, offers another try and closes.
+        let book = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "The Tidewater Almanac")).firstMatch
+        reach(book)
+        book.tap()
+        XCTAssertTrue(app.buttons["Try again"].firstMatch.waitForExistence(timeout: 30))
+        keepPicture("icloud-download")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Your files"].waitForExistence(timeout: 20))
+    }
+
     // MARK: You
 
     func testPickAReadyMadePicture() {

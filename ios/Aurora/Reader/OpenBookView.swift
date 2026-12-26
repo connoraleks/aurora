@@ -10,7 +10,8 @@ struct OpenBookView: View {
     @State private var book: LocalBook
 
     init(book: LocalBook, library: LibraryStore, sessions: SessionLog, api: AuroraAPI?) {
-        _book = State(initialValue: book)
+        // As it is now: the list it was tapped in may not know yet that its file arrived.
+        _book = State(initialValue: library.book(id: book.id) ?? book)
         self.library = library
         self.sessions = sessions
         self.api = api
@@ -18,7 +19,11 @@ struct OpenBookView: View {
 
     var body: some View {
         Group {
-            if book.isAudio {
+            if book.isAway {
+                // Its file is in the reader's iCloud. Every way to open a book comes through here.
+                CloudDownloadView(book: book, cover: library.coverImage(for: book)) { book = $0 }
+                    .id(book.id)
+            } else if book.isAudio {
                 // The player lands its own finish moment (the book can end with this closed).
                 AudiobookPlayerView(book: book, api: api, startsPlaying: true)
             } else if book.isComic {
@@ -33,6 +38,8 @@ struct OpenBookView: View {
         }
         // A book finished on its last page: the finish moment lands once the reader is closed.
         .onDisappear { FinishMoment.shared.readerClosed() }
+        .onChange(of: book.id, initial: true) { _, id in CloudLibrary.shared.openBook = id }
+        .onDisappear { CloudLibrary.shared.openBook = nil }
         .closesForIncomingFile()
     }
 }

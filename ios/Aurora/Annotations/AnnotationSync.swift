@@ -13,7 +13,7 @@ import Supabase
 final class AnnotationSync {
     static let shared = AnnotationSync()
 
-    /// "Sync highlights and bookmarks" in Settings. On unless the reader turned it off here.
+    /// "Sync my place and highlights" in Settings. On unless the reader turned it off here.
     static let enabledKey = "reader.syncMarks"
     static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
 

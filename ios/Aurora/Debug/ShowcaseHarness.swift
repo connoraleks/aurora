@@ -96,6 +96,7 @@ enum Showcase {
     /// (drawn by the website beforehand, as in docs/reading-pictures); without it a share sheet has nothing to show.
     static let pictures = argument("-showcasePictures").map { URL(fileURLWithPath: $0, isDirectory: true) }
 
+    /// `-showcaseCloud ask|on`: an ordinary folder stands in for iCloud (FolderWatch.startSample).
     /// `-showcaseSearch <words>`: what the Search tab searches for on `showcase-search`
     /// ("none" leaves the box empty, for the screen before typing).
     static let searchWords: String = {
@@ -267,6 +268,7 @@ struct ShowcaseRoot: View {
             _ = try? await client.auth.setSession(accessToken: Showcase.accessToken, refreshToken: "showcase")
             auth = AuthModel(client: client)
             try? await Task.sleep(for: .milliseconds(900))
+            if let cloud = Showcase.argument("-showcaseCloud") { FolderWatch.startSample(cloud, library: library) }
             Showcase.applyAppTheme()
             if let route = ShowcaseFixtures.route(for: screen) { links.pending = route }
             if screen == "log" {

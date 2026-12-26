@@ -183,6 +183,7 @@ struct ShelfView: View {
                             // the count would read "0 books, 0 read".
                             loadingState
                         } else if shelf.entries.isEmpty && library.books.isEmpty {
+                            CloudLibraryCard()
                             emptyState
                         } else {
                             if checkCount > 0 { checkBanner }
@@ -204,8 +205,9 @@ struct ShelfView: View {
                                 if sections.isEmpty, selectedShelf != nil {
                                     EmptyNote("No books on this shelf yet.", detail: "Hold a book and choose Add to shelf, or drag it to the shelf names that show up top.")
                                 }
-                            } else if !untracked.isEmpty {
-                                notTracked
+                            } else {
+                                CloudLibraryCard()
+                                if !untracked.isEmpty { notTracked }
                             }
                             if showsAll, arrangement.by == .genre, !isFiltering { genreNote }
                             // Laid out up front (exact height) unless the library is very large.
@@ -581,7 +583,7 @@ struct ShelfView: View {
                         .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
-                Text("EPUBs, comics and audiobooks on this \(DeviceName.casual). Track one to log progress and share it with friends.")
+                Text("EPUBs, comics and audiobooks \(CloudLibrary.shared.isOn ? "of yours" : "on this \(DeviceName.casual)"). Track one to log progress and share it with friends.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             PageRow {

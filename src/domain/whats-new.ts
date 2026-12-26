@@ -48,7 +48,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-27a",
     // The lending shelf: about when its pull request merges.
-    liveAt: "2026-12-27T05:00:00Z",
+    liveAt: "2026-12-27T18:30:00Z",
     items: [
       {
         title: "Borrow paper books and comics from friends",
@@ -68,6 +68,27 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         how: "Books out of copyright are on the lending shelf too. Send one to a friend and they get a link to the free edition.",
         icon: "sparkles",
         action: { label: "Open Friends", to: "friends" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-26b",
+    // iCloud library and exact place: about when their pull request merges.
+    liveAt: "2026-12-27T18:00:00Z",
+    items: [
+      {
+        title: "Your ebooks and comics on every device",
+        headline: true,
+        how: "Keep them in your own iCloud and they show up on your other iPhones and iPads, ready to download. Turn it on in Settings, under Book files.",
+        icon: "download",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
+      },
+      {
+        title: "Pick up on the exact page",
+        how: "Close a book on one device and it opens at the same page on the other, with a way back to where you were.",
+        icon: "book",
+        platforms: ["ios"],
       },
     ],
   },

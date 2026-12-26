@@ -55,6 +55,11 @@ enum ShowcaseDriver {
         // Settings > Reading.
         case "settings-reading":
             return [.wait(2), .tap("Settings"), .wait(2), .scroll(900, 0.8), .wait(2)]
+        // Your files, from the Library (with `-showcaseCloud on`), and a book that has to download.
+        case "library-files":
+            return [.wait(4), .tap("See all"), .wait(2)]
+        case "settings-files":
+            return [.wait(2), .tap("Settings"), .wait(2), .scroll(1500, 0.8), .wait(2)]
         // Goals (`showcase-goals`): down the page, then the year's editor (both years in December).
         case "goals":
             return [.wait(2), .scroll(700, 1), .wait(1.5), .scroll(-700, 0.6), .wait(1), .tap("Change"), .wait(2)]
