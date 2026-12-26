@@ -32,7 +32,7 @@ struct FoldersSheet: View {
                                 onProblem: { problem = $0 }
                             )
                         }
-                        Text("Files are copied onto this \(DeviceName.casual) when you open them, so they work offline. Books stay on this device; only your reading position is shared.")
+                        Text("Files are copied onto this \(DeviceName.casual) when you open them, so they work offline. \(CloudLibrary.shared.isOn ? "They're kept in your own iCloud too" : "Books stay on this device"); only your reading position is shared.")
                             .font(.caption)
                             .foregroundStyle(Theme.inkFaint)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -75,7 +75,7 @@ struct FoldersSheet: View {
             }
             Button("Cancel", role: .cancel) { removing = nil }
         } message: {
-            Text("Books already copied onto this \(DeviceName.casual) stay. Nothing in the folder itself is deleted.")
+            Text("Books already copied from it stay. Nothing in the folder itself is deleted.")
         }
         .alert("That didn't work", isPresented: .constant(problem != nil)) {
             Button("OK") { problem = nil }

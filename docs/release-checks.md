@@ -28,5 +28,8 @@ On the development build, signed in to a real account, folded and then unfolded:
 6. Log progress from Home and from the widget. Both show the new place.
 7. Have someone cheer or comment: the notification arrives and opens the right page.
 8. Swipe the app away and open it again: it comes back where you were.
+9. With Book files on in Settings: add an EPUB, and see it in Files > iCloud Drive > Book Worms and on
+   a second device signed in to the same Apple Account. Open it there (it downloads, on the page you
+   left), then Remove download on one of the two and open it again.
 
 Anything that closes the app, or loses what somebody typed or logged, stops the release.
