@@ -417,6 +417,9 @@ struct MakeItYoursView: View {
             shelfSample.boxed()
             VStack(alignment: .leading, spacing: 16) {
                 ShelfStyleChoices(look: shelfLook)
+                if model.settings.shelfEdgeReady, model.settings.shelfLook.shelf != .plain {
+                    ShelfEdgeChoices(look: shelfLook)
+                }
                 if model.settings.shelfBackReady, model.settings.shelfLook.shelf != .plain {
                     ShelfBackChoices(look: shelfLook)
                 }

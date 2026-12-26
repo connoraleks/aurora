@@ -1,6 +1,6 @@
 import { KEEPSAKE_ART, KEEPSAKE_BOX } from "@/domain/keepsake-art";
 import type { ShelfLabel } from "@/domain/shelf-label";
-import { SHELF_BACK_WOOD, SHELF_LABEL_COLORS, SHELF_MATERIALS, type Keepsake, type ShelfBack, type ShelfStyle } from "@/domain/shelf-look";
+import { SHELF_BACK_WOOD, SHELF_LABEL_COLORS, SHELF_MATERIALS, type Keepsake, type ShelfBack, type ShelfEdge, type ShelfStyle } from "@/domain/shelf-look";
 import { percentText } from "@/domain/progress";
 import { storedCoverSrc } from "@/domain/stored-covers";
 import { cn } from "@/lib/cn";
@@ -10,10 +10,15 @@ import { ProgressBar } from "./ui/progress";
 
 /**
  * What the shelf rules in globals.css read from the element the boards belong to: the shelf
- * style and its back, and their colors as custom properties. Nothing without a shelf style,
+ * style, its back and its edge, and their colors as custom properties. Nothing without a shelf style,
  * which has no back either.
  */
-export function shelfProps({ shelf, back }: { shelf: ShelfStyle; back: ShelfBack }): { "data-shelf"?: ShelfStyle; "data-back"?: ShelfBack; style?: React.CSSProperties } {
+export function shelfProps({ shelf, back, edge }: { shelf: ShelfStyle; back: ShelfBack; edge: ShelfEdge }): {
+  "data-shelf"?: ShelfStyle;
+  "data-back"?: ShelfBack;
+  "data-edge"?: ShelfEdge;
+  style?: React.CSSProperties;
+} {
   if (shelf === "none") return {};
   const m = SHELF_MATERIALS[shelf];
   const wood = SHELF_BACK_WOOD[shelf];
@@ -21,6 +26,7 @@ export function shelfProps({ shelf, back }: { shelf: ShelfStyle; back: ShelfBack
   return {
     "data-shelf": shelf,
     "data-back": back === "none" ? undefined : back,
+    "data-edge": edge,
     style: {
       "--shelf-top": m.top,
       "--shelf-from": m.faceFrom,
@@ -126,12 +132,28 @@ export function KeepsakeMark({ keepsake, className, title }: { keepsake: Keepsak
   );
 }
 
-/** A short run of shelf for the editor: a board with whatever stands on it. */
-export function ShelfSample({ shelf, back = "none", children, className }: { shelf: ShelfStyle; back?: ShelfBack; children?: React.ReactNode; className?: string }) {
+/** A short run of shelf for the editor: a board with whatever stands on it, and a label set into it when given one. */
+export function ShelfSample({
+  shelf,
+  back = "none",
+  label,
+  children,
+  className,
+}: {
+  shelf: ShelfStyle;
+  back?: ShelfBack;
+  label?: ShelfLabel;
+  children?: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <span className={cn("shelf-sample relative flex items-end justify-center gap-1", className)} {...shelfProps({ shelf, back })}>
+    <span className={cn("shelf-sample relative flex items-end justify-center gap-1", className)} {...shelfProps({ shelf, back, edge: label ? "labels" : "thin" })}>
       {children}
-      {shelf !== "none" && <span aria-hidden className="shelf-sample-board" />}
+      {shelf !== "none" && (
+        <span aria-hidden className="shelf-sample-board">
+          {label && <ShelfEdgeLabel label={label} />}
+        </span>
+      )}
     </span>
   );
 }

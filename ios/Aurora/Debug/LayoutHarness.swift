@@ -138,6 +138,7 @@ enum LayoutHarness {
         // Oak boards with four keepsakes out, and two more earned but put away.
         settings.shelfLookReady = true
         settings.shelfBackReady = true
+        settings.shelfEdgeReady = true
         settings.shelfLook = ShelfLook(shelf: .oak, keepsakes: [.plant, .bookend_left, .bookends, .cat])
         settings.keepsakesEarned = [.bookend_left, .bookends, .plant, .mug, .cat, .tome]
         settings.prompts = Array(showcaseSpace.prompts.prefix(2))

@@ -1137,7 +1137,8 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
  * carries a .shelf-plank the size of its cover; only the first tile of a row shows it, and
  * its board hangs under the cover and stretches across the whole row. Each tile ends in a label
  * (.shelf-label) set into that board and as tall as it (--shelf-face), so the next row starts
- * right under the board and the rows make one bookcase. The column counts
+ * right under the board and the rows make one bookcase. With a thin edge (data-edge="thin") the
+ * board is slim, the stars and progress stay on the page under it, and rows stand apart. The column counts
  * here follow the grid's own (3, then 4, 5 and 6 from sm, md and lg). The board's colors
  * arrive as --shelf-* from the grid's style.
  */
@@ -1150,7 +1151,10 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
   --shelf-face: calc(var(--label-h) + 12px);
   row-gap: 0.875rem;
 }
+.shelved[data-edge="thin"] { --shelf-face: 11px; row-gap: 2.25rem; }
 .shelved > li { position: relative; }
+/* The space a thin board takes under a cover, before the progress bar or stars. */
+.shelved[data-edge="thin"] .shelf-stand { margin-bottom: 0.875rem; }
 /*
  * A label on the shelf's edge: two lines, always. It sits in the board (sunk in a little, hence
  * the inner shadow) in colors of its own, the same on Night and Paper like the board.
@@ -1176,6 +1180,7 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.12);
   color: var(--label-quiet);
   font-size: 0.6875rem;
+  text-align: start;
   line-height: 0.875rem;
 }
 .shelf-label-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-ink); font-weight: 600; }
@@ -1323,8 +1328,9 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
   height: var(--shelf-face);
 }
 /* The editor's short run of shelf: the board under whatever stands in the sample. */
-.shelf-sample { padding-bottom: 11px; }
-.shelf-sample-board { inset-inline: 0; bottom: 0; }
+.shelf-sample { --label-h: 2rem; --shelf-face: 11px; padding-bottom: var(--shelf-face); }
+.shelf-sample[data-edge="labels"] { --shelf-face: calc(var(--label-h) + 12px); }
+.shelf-sample-board { inset-inline: 0; bottom: 0; height: var(--shelf-face); padding-inline: 0.5rem; }
 [data-shelf="glass"] .shelf-plank > span,
 [data-shelf="glass"] > .shelf-sample-board {
   -webkit-backdrop-filter: blur(6px);
@@ -1482,7 +1488,8 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 /*
  * The shelf back (data-back, from shelfProps in src/components/shelf-look.tsx): what's behind the
  * books and keepsakes, from a little above the first row down through every board to the last, with
- * no gap between rows: each row draws its own part, which starts where the board above it ends. Wood brings its own colors (--back-from,
+ * no gap between rows: each row draws its own part, which starts where the board above it ends. On a
+ * thin edge each row has a back of its own, and the stars under its board stay on the page. Wood brings its own colors (--back-from,
  * --back-to); Blur is drawn in --shelf-back, a deep shade of the page's color (shelfBackColor in
  * app-theme.ts), and so is Color unless cards have a color of their own, which it then follows
  * (--shelf-color, shelfColorBack). Each back is one ::before that comes first among positioned
@@ -1510,6 +1517,7 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 .shelved[data-back],
 .spine-shelf[data-back] { margin-top: 0.75rem; }
 .shelved[data-back] { row-gap: var(--back-rise); }
+.shelved[data-back][data-edge="thin"] { row-gap: 2.75rem; }
 .spine-shelf[data-back] { --spine-gap: calc(var(--spine-board) + var(--back-rise)); position: relative; }
 .spine-shelf[data-back] > li,
 .shelf-sample[data-back] > * { position: relative; }
@@ -1531,8 +1539,9 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
   left: calc(-1 * var(--shelf-pad));
   width: calc(var(--shelf-cols) * 100% + (var(--shelf-cols) - 1) * var(--shelf-gap) + 2 * var(--shelf-pad));
 }
-[data-back] > li:first-child > .shelf-plank::before { border-radius: 6px 6px 0 0; }
-.shelf-sample[data-back]::before { inset: 0 0 11px; border-radius: 6px 6px 0 0; }
+[data-back] > li:first-child > .shelf-plank::before,
+[data-back][data-edge="thin"] > li > .shelf-plank::before { border-radius: 6px 6px 0 0; }
+.shelf-sample[data-back]::before { inset: 0 0 var(--shelf-face); border-radius: 6px 6px 0 0; }
 /* Planks: a seam every 58px, and a little warm light where the books stand. */
 [data-back="wood"] > li > .shelf-plank::before,
 .spine-shelf[data-back="wood"]::before,
@@ -1554,8 +1563,8 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
   mask: var(--back-sides), linear-gradient(transparent, rgb(0 0 0 / 0.5) calc(var(--back-fade) * 0.45), #000 var(--back-fade));
   mask-composite: intersect;
 }
-/* Under a board the haze goes on: only the top of the bookcase fades. */
-[data-back="blur"] > li:not(:first-child) > .shelf-plank::before { mask: var(--back-sides); }
+/* Under a board with labels the haze goes on: only the top of the bookcase fades. */
+[data-back="blur"][data-edge="labels"] > li:not(:first-child) > .shelf-plank::before { mask: var(--back-sides); }
 /* Spines: one back for every row, its layers repeating like the boards do. The mask leaves out
    the boards, which are painted under it. */
 .spine-shelf[data-back]::before {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Bookcase } from "@/components/bookcase";
 import { parseView } from "@/domain/bookcase";
 import { DEFAULT_ARRANGEMENT } from "@/domain/arrangement";
-import { SHELF_BACKS, SHELF_STYLES, type ShelfBack, type ShelfStyle } from "@/domain/shelf-look";
+import { SHELF_BACKS, SHELF_EDGES, SHELF_STYLES, type ShelfBack, type ShelfEdge, type ShelfStyle } from "@/domain/shelf-look";
 import type { SpinePalette } from "@/domain/spines";
 import type { BookRow, ShelfEntry, ShelfStatus } from "@/lib/data";
 import { SPINE_SAMPLE } from "./sample";
@@ -14,13 +14,14 @@ const stackOf = (title: string, author: string) => (author === "Matt Dinniman" ?
 
 /**
  * A showcase of the bookcase's Spines view with sample books, for screenshots and design
- * checks without signing in: /design/spines?shelf=walnut&back=wood&view=covers. Some books have
+ * checks without signing in: /design/spines?shelf=walnut&back=wood&edge=thin&view=covers. Some books have
  * no rating and two series are stacked, so every kind of shelf label shows.
  */
 export default async function SpinesShowcase({ searchParams }: PageProps<"/design/spines">) {
   const params = await searchParams;
   const shelf = (SHELF_STYLES as readonly string[]).includes(String(params.shelf)) ? (params.shelf as ShelfStyle) : "walnut";
   const back = (SHELF_BACKS as readonly string[]).includes(String(params.back)) ? (params.back as ShelfBack) : "blur";
+  const edge = (SHELF_EDGES as readonly string[]).includes(String(params.edge)) ? (params.edge as ShelfEdge) : "labels";
   const view = params.view ? parseView(params.view) : "spines";
   const palettes: Record<string, SpinePalette> = {};
   const entries = SPINE_SAMPLE.map(([status, cover, title, author, pages, genre, base, accent, ink], i) => {
@@ -61,7 +62,7 @@ export default async function SpinesShowcase({ searchParams }: PageProps<"/desig
         sort="recent"
         shelfId={null}
         arrangement={{ ...DEFAULT_ARRANGEMENT, by: "year" }}
-        shelfLook={{ shelf, back, keepsakes: ["plant", "mug"], spots: {} }}
+        shelfLook={{ shelf, back, edge, keepsakes: ["plant", "mug"], spots: {} }}
         palettes={palettes}
         stacks={STACKS}
       />

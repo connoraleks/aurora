@@ -117,6 +117,7 @@ final class StackUseTests: XCTestCase {
         settings.topBooks = Array(LayoutHarness.shelfBooks.prefix(5))
         settings.shelfLookReady = true
         settings.shelfBackReady = true
+        settings.shelfEdgeReady = true
         settings.shelfLook = ShelfLook(shelf: .oak, keepsakes: [.plant])
         settings.theme = PageTheme(backdrop: .custom, accent: .custom, accentColor: "#c1fffe", backdropColor: "#005871")
         let shelfBefore = UserDefaults.standard.string(forKey: ShelfLook.storageKey)
@@ -152,6 +153,7 @@ final class StackUseTests: XCTestCase {
                     try check(name, library(reader, layout, back: back).carriesAppThemeColors(), reader, size: folded, for: 1)
                 }
             }
+            try check("Library, covers, thin edge, picked color, \(cards.rawValue) cards", library(reader, .covers, edge: .thin).carriesAppThemeColors(), reader, size: folded, for: 1)
             // The list has no shelves, so no back.
             try check("Library, list, picked color, \(cards.rawValue) cards", library(reader, .list).carriesAppThemeColors(), reader, size: folded, for: 1)
             try check("Home, picked color, \(cards.rawValue) cards", HomeView(api: reader.api).carriesAppThemeColors(), reader, size: folded, for: 1.5)
@@ -159,10 +161,10 @@ final class StackUseTests: XCTestCase {
     }
 
     /// The Library on boards with keepsakes out, the most a shelf draws.
-    private func library(_ reader: SampleReader, _ layout: BookcaseLayout, back: ShelfLook.Back = .blur) throws -> some View {
+    private func library(_ reader: SampleReader, _ layout: BookcaseLayout, back: ShelfLook.Back = .blur, edge: ShelfLook.Edge = .labels) throws -> some View {
         let settings = try XCTUnwrap(UserDefaults(suiteName: "StackUseTests"))
         settings.set(layout.rawValue, forKey: "shelf.layout")
-        settings.set(ShelfLook(shelf: .oak, back: back, keepsakes: [.plant, .bookend_left, .bookends, .cat]).stored, forKey: ShelfLook.storageKey)
+        settings.set(ShelfLook(shelf: .oak, back: back, edge: edge, keepsakes: [.plant, .bookend_left, .bookends, .cat]).stored, forKey: ShelfLook.storageKey)
         addTeardownBlock { settings.removePersistentDomain(forName: "StackUseTests") }
         return ShelfView(api: reader.api).defaultAppStorage(settings)
     }
