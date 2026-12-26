@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { KEEPSAKE_INFO, KEEPSAKE_WIDTH, keepsakeGoal, keepsakeHeight, keepsakeStampName, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
-import { MoreDots, menuHeadingClass, menuItemClass } from "./ui/hold-menu";
+import { MoreDots, coverMenuButton, menuHeadingClass, menuItemClass } from "./ui/hold-menu";
 import { useKeepsakeChanges, useKeepsakeDrag } from "./keepsake-dnd";
 import { KeepsakeMark, ShelfSample } from "./shelf-look";
 import { useDialogFocus } from "./ui/use-dialog-focus";
@@ -106,8 +106,8 @@ export function KeepsakeButton({
               : { marginTop: `calc(${keepsakeHeight(keepsake) * KEEPSAKE_WIDTH * -100}% - 2.25rem)` }
           }
           className={cn(
-            // `absolute!`: on touch screens globals.css makes every button relative.
-            "absolute! z-10 grid size-8 place-items-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur transition-opacity peer-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+            coverMenuButton,
+            "opacity-0 peer-hover:opacity-100 hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
             // Between spines its touch area grows to the right, like the keepsake's own.
             spines ? "bottom-0 left-[max(0px,calc(50%-1rem))] after:-right-3 after:left-0" : "left-[calc(50%-1rem)]",
             open && "opacity-100",

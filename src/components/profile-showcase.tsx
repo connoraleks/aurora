@@ -4,13 +4,20 @@ import { ReportButton } from "@/components/report-button";
 import { Stars } from "@/components/star-rating";
 import { MorphCover } from "@/components/cover-morph";
 import { authorHref } from "@/domain/author-search";
+import { BookCover, LitBook } from "@/components/ui/book-cover";
+import type { FavoriteStacks } from "@/domain/favorite-books";
 import { displayText } from "@/domain/moderation";
+import type { SpaceBook } from "@/domain/profile-space";
+import { cn } from "@/lib/cn";
 import { promptLabel, reviewExcerpt, type Favorites, type FeaturedReview, type FeaturedShelf, type PromptAnswer } from "@/domain/profile-showcase";
 import { BookMenu } from "@/components/book-menu";
 
 const eyebrow = "text-page-accent text-xs font-semibold uppercase tracking-wider";
 const chip = "inline-flex rounded-full border border-line px-3 py-1 text-sm text-ink";
 const change = "tap-target text-sm font-medium text-ink underline-offset-2 hover:underline";
+
+// A series' stack: 46 px for the first cover and 28 more for each one behind it.
+const STACK_WIDTH = ["w-[46px]", "w-[74px] [--stack-step:28px]", "w-[102px] [--stack-step:28px]", "w-[112px] [--stack-step:22px]"];
 
 /** `href` makes each chip a link: an author's name opens that author's page. */
 function Chips({
@@ -47,20 +54,46 @@ function Chips({
   );
 }
 
-/** Favorite authors, series and genres, as rows of chips. */
+/** A favorite's books leaning on each other, the first in front. The name beside it says what they are. */
+function CoverStack({ books, className }: { books: SpaceBook[]; className: string }) {
+  return (
+    <span aria-hidden className={cn("relative block", className)}>
+      {books
+        .map((b, i) => (
+          <LitBook key={b.id} className={cn("w-(--stack-cover)", i > 0 && "absolute! bottom-0")} style={i > 0 ? { left: `calc(${i} * var(--stack-step))` } : undefined}>
+            <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
+          </LitBook>
+        ))
+        // Last first, so each book lies over the one behind it.
+        .reverse()}
+    </span>
+  );
+}
+
+/**
+ * Favorite authors and series as stacks of the reader's own books by them, then the genres as
+ * one quiet line. A favorite with no book on the shelf (or a shelf the viewer can't see) is a name.
+ */
 export function FavoritesPanel({
   favorites,
+  stacks,
   genres,
   isMe,
+  seriesHref,
   filterProfanity,
 }: {
   favorites: Favorites;
+  /** The books behind them (favoriteStacks). */
+  stacks: FavoriteStacks;
   genres: string[];
   isMe: boolean;
+  /** Where a series' books are in the bookcase below; null when the bookcase isn't on the page. */
+  seriesHref: ((name: string) => string) | null;
   filterProfanity: boolean;
 }) {
   const any = favorites.authors.length + favorites.series.length + genres.length > 0;
   if (!any && !isMe) return null;
+  const shown = (text: string) => displayText(text, filterProfanity);
   return (
     <section aria-labelledby="favorites-title" className="glass flex flex-col gap-4 rounded-[28px] p-card">
       <div className="flex items-baseline justify-between gap-3">
@@ -74,11 +107,66 @@ export function FavoritesPanel({
         )}
       </div>
       {any ? (
-        <dl className="flex flex-col gap-3">
-          <Chips label="Authors" names={favorites.authors} filterProfanity={filterProfanity} href={authorHref} />
-          <Chips label="Series" names={favorites.series} filterProfanity={filterProfanity} />
-          <Chips label="Genres" names={genres} filterProfanity={filterProfanity} />
-        </dl>
+        // A thin line between authors, series and genres, whichever of them there are.
+        <div className="flex flex-col divide-y divide-line [&>*]:py-4 [&>:first-child]:pt-0 [&>:last-child]:pb-0">
+          {stacks.authors.length > 0 && (
+            <ul aria-label="Favorite authors" className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-5">
+              {stacks.authors.map((a) => (
+                <li key={a.name} className="min-w-0">
+                  <Link href={authorHref(a.name)} className="group flex flex-col gap-2.5 rounded-lg">
+                    <CoverStack
+                      books={a.books}
+                      className="max-w-24 transition-transform duration-200 [--stack-cover:58%] [--stack-step:14%] group-hover:-translate-y-0.5 sm:max-w-32"
+                    />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-sm leading-tight font-semibold text-ink [overflow-wrap:anywhere] group-hover:underline">{shown(a.name)}</span>
+                      <span className="text-xs text-ink-muted">{a.detail}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {stacks.series.length > 0 && (
+            <ul aria-label="Favorite series" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {stacks.series.map((s) => {
+                const body = (
+                  <>
+                    <CoverStack books={s.books} className={cn("shrink-0 [--stack-cover:46px]", STACK_WIDTH[s.books.length - 1])} />
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className={eyebrow}>Series</span>
+                      <span className="leading-snug font-semibold text-ink [overflow-wrap:anywhere] group-hover:underline">{shown(s.name)}</span>
+                      <span className="text-xs text-ink-muted">{s.detail}</span>
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={s.name} className="min-w-0">
+                    {seriesHref ? (
+                      <Link href={seriesHref(s.name)} className="group flex items-center gap-4 rounded-lg">
+                        {body}
+                      </Link>
+                    ) : (
+                      <div className="flex items-center gap-4">{body}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {stacks.otherAuthors.length + stacks.otherSeries.length > 0 && (
+            <dl className="flex flex-col gap-3">
+              <Chips label={stacks.authors.length ? "Also" : "Authors"} names={stacks.otherAuthors} filterProfanity={filterProfanity} href={authorHref} />
+              <Chips label="Series" names={stacks.otherSeries} filterProfanity={filterProfanity} />
+            </dl>
+          )}
+          {genres.length > 0 && (
+            <p className="text-sm text-ink-muted">
+              <span className="sr-only">Favorite genres: </span>
+              {genres.map(shown).join(", ")}
+            </p>
+          )}
+        </div>
       ) : (
         <p className="text-sm text-ink-muted">
           The authors, series and genres you love. You can also answer a few questions, feature a review or a shelf, and put it all in your own order.
@@ -127,7 +215,9 @@ export function FeaturedReviewPanel({
       {/* On a phone the cover and title lead and the words run the card's full width; wider, the words sit beside the cover. */}
       <BookMenu bookId={review.id} title={review.title} compact className="shrink-0 self-start sm:row-span-2">
         <Link href={`/books/${review.id}`} className="block rounded-[6px]">
-          <MorphCover bookId={review.id} title={review.title} authors={review.authors} src={review.cover_url} className="w-16 sm:w-24" />
+          <LitBook>
+            <MorphCover bookId={review.id} title={review.title} authors={review.authors} src={review.cover_url} className="w-16 sm:w-24" />
+          </LitBook>
         </Link>
       </BookMenu>
       <div className="flex min-w-0 flex-col gap-1.5 self-center sm:self-start">
@@ -209,7 +299,9 @@ export function FeaturedShelfPanel({
             <li key={b.id}>
               <BookMenu bookId={b.id} title={b.title} compact>
                 <Link href={`/books/${b.id}`} className="block rounded-[6px]" title={b.title}>
-                  <MorphCover bookId={b.id} title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
+                  <LitBook>
+                    <MorphCover bookId={b.id} title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
+                  </LitBook>
                 </Link>
               </BookMenu>
             </li>

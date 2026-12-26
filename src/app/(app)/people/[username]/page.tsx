@@ -17,8 +17,9 @@ import { QuoteItem } from "@/components/quotes";
 import { COVERED_ON_PROFILE, lockedProfileMessage } from "@/domain/quotes";
 import { profileArrangement, withoutDates } from "@/domain/profile-bookcase";
 import { GuestbookNoteItem, SignGuestbook } from "@/components/guestbook";
-import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEight, themeClasses, themeStyle } from "@/components/profile-space";
+import { HeaderPicture, PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEight, themeClasses, themeStyle } from "@/components/profile-space";
 import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel } from "@/components/profile-showcase";
+import { bannerBooks, favoriteStacks, headerNumbers } from "@/domain/favorite-books";
 import { guestbookTitle } from "@/domain/profile-space";
 import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
 import { FriendActions, hasFriendActions } from "@/components/friend-actions";
@@ -31,6 +32,8 @@ import { preload } from "@/lib/preload";
 import { getPublicPage, loadPublicPageChoice } from "@/lib/public-page";
 import { getGuestbook, getMyAppTheme, getProfileSpace, type GuestbookNote } from "@/lib/profile-space";
 import { washStops } from "@/domain/app-theme";
+import { seriesKey as keyOfSeries } from "@/domain/discovery";
+import { formatCount } from "@/domain/stats";
 import type { ReaderQuotes } from "@/domain/quotes";
 import { getReaderQuotes } from "@/lib/quotes";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -77,6 +80,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const shelf = isMe && !bookcase.showDates ? withoutDates(page.shelf) : page.shelf;
   const read = shelf.filter((e) => e.status === "finished").length;
   const achievements = page.achievements.map(describe);
+  const numbers = headerNumbers(page.summary, shelf);
   // Sections of this profile folded shut on this device (SectionFold keeps the cookie).
   const collapsed = profileFolds(parseCollapsed(cookieStore.get(PROFILE_COLLAPSED_COOKIE)?.value), person.id);
 
@@ -85,7 +89,16 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const panel: Record<PanelKey, ReactNode> = {
     theme_book: space.theme_book && <ThemeBook book={space.theme_book} isMe={isMe} filterProfanity={filterProfanity} />,
     top_books: (space.shows_books || isMe) && <TopEight books={space.top_books} isMe={isMe} firstName={firstName} />,
-    favorites: <FavoritesPanel favorites={space.favorites} genres={person.favorite_genres} isMe={isMe} filterProfanity={filterProfanity} />,
+    favorites: (
+      <FavoritesPanel
+        favorites={space.favorites}
+        stacks={favoriteStacks(space.favorites, shelf)}
+        genres={person.favorite_genres}
+        isMe={isMe}
+        seriesHref={panels.includes("bookcase") ? (name) => `/people/${person.username}?series=${encodeURIComponent(keyOfSeries(name))}#bookcase-title` : null}
+        filterProfanity={filterProfanity}
+      />
+    ),
     prompts: <PromptsPanel prompts={space.prompts} filterProfanity={filterProfanity} />,
     reading: (page.summary || page.goal) && (
         <section aria-labelledby="reading-title">
@@ -123,11 +136,10 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                   </div>
                 )}
                 {page.summary && (
-                  <dl className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
-                    <StatFact label={`Read in ${new Date().getFullYear()}`} value={page.summary.books_this_year} />
+                  // How many books, this year and in all, is up in the header.
+                  <dl className="grid flex-1 grid-cols-2 gap-3">
                     <StatFact label="Day streak" value={page.summary.streak} />
                     <StatFact label="Days this week" value={page.summary.days_this_week} />
-                    <StatFact label="All time" value={page.summary.books_all_time} />
                   </dl>
                 )}
               </div>
@@ -243,11 +255,11 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
       {/* Your own page with your theme across the app: the app's wash (layout) is this same
           backdrop already, so it isn't drawn a second time. A "Book cover" page still glows. */}
       {!(page.isMe && appTheme && washStops(appTheme)) && <PageBackdrop space={space} />}
-      <ThemedHeader>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="flex shrink-0">
+      <ThemedHeader banner={bannerBooks(space.top_books, space.favorites, shelf)}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:group-data-banner/header:items-start">
+        <HeaderPicture>
           <ReaderPicture name={person.display_name} src={person.avatar_url} plate={page.bookplate} size="lg" />
-        </div>
+        </HeaderPicture>
         <div className="flex flex-1 flex-col gap-1">
           <h1 className="font-page text-3xl font-semibold tracking-tight">{person.display_name}</h1>
           <p className="text-sm text-ink-faint">@{person.username}</p>
@@ -261,6 +273,16 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                 </Link>
               ))}
             </div>
+          )}
+          {numbers.length > 0 && (
+            <dl className="flex gap-x-8 pt-3">
+              {numbers.map((n) => (
+                <div key={n.label} className="flex flex-col">
+                  <dd className="font-page text-2xl leading-tight font-semibold tracking-tight text-ink tabular-nums">{formatCount(n.value)}</dd>
+                  <dt className="text-xs text-ink-muted">{n.label}</dt>
+                </div>
+              ))}
+            </dl>
           )}
         </div>
         {isMe && (

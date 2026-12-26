@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { MorphCover } from "@/components/cover-morph";
+import { LitBook, smallerCover } from "@/components/ui/book-cover";
 import { displayText } from "@/domain/moderation";
+import { storedCoverSrc } from "@/domain/stored-covers";
 import { CoverBackdrop, GlowLayers } from "@/components/cover-backdrop";
 import { backdropBooks, statusAge, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
@@ -109,17 +111,47 @@ export function ThemeWash({ className = "-z-10", layer = "page", washed = true }
   );
 }
 
-/** The profile's header: a glass panel over the page's backdrop, edged in its accent. */
-export function ThemedHeader({ children }: { children: ReactNode }) {
+/**
+ * The profile's header: a glass panel over the page's backdrop, edged in its accent. With
+ * `banner` books (src/domain/favorite-books.ts) their covers run in a band behind the top of
+ * the card and fade out above the name; without, a line in the accent.
+ */
+export function ThemedHeader({ banner = [], children }: { banner?: SpaceBook[]; children: ReactNode }) {
   return (
     <header
-      className="glass relative overflow-hidden rounded-[28px] p-card"
+      data-banner={banner.length > 0 || undefined}
+      className="group/header glass relative overflow-hidden rounded-[28px] p-card data-banner:pt-(--banner-h)"
       style={{ borderColor: "color-mix(in srgb, var(--page-accent) 45%, transparent)" }}
     >
-      <div aria-hidden className="bg-page-accent absolute inset-x-0 top-0 h-1" />
+      {banner.length > 0 ? <CoverBanner books={banner} /> : <div aria-hidden className="bg-page-accent absolute inset-x-0 top-0 h-1" />}
       {children}
     </header>
   );
+}
+
+/** Enough covers for two rows across the widest header; a short list goes round again. */
+const BANNER_TILES = 28;
+
+/** Two leaning rows of covers. Decoration: the books themselves are further down the page. */
+function CoverBanner({ books }: { books: SpaceBook[] }) {
+  return (
+    <div aria-hidden className="cover-banner">
+      <div>
+        {Array.from({ length: BANNER_TILES }, (_, i) => books[i % books.length]).map(
+          (b, i) =>
+            b.cover_url && (
+              // eslint-disable-next-line @next/next/no-img-element -- covers come from our own storage or Open Library
+              <img key={i} src={storedCoverSrc(smallerCover(b.cover_url))} alt="" referrerPolicy="no-referrer" decoding="async" fetchPriority="low" />
+            ),
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A profile's picture at the top of its header: larger over a banner, hanging up into it. */
+export function HeaderPicture({ children }: { children: ReactNode }) {
+  return <div className="header-picture flex shrink-0">{children}</div>;
 }
 
 /** Section title in the page's heading font, with a short rule in its accent. */
@@ -186,7 +218,9 @@ export function TopEight({ books, isMe, firstName }: { books: ProfileSpace["top_
           {(b) => (
             <BookMenu bookId={b.id} title={b.title} compact>
               <Link href={`/books/${b.id}`} className="block rounded-[6px]" title={b.title}>
-                <MorphCover bookId={b.id} title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
+                <LitBook>
+                  <MorphCover bookId={b.id} title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
+                </LitBook>
               </Link>
             </BookMenu>
           )}
@@ -210,7 +244,9 @@ export function ThemeBook({
     <section aria-labelledby="theme-book-title" className="glass flex items-center gap-5 rounded-[28px] p-card">
       <BookMenu bookId={book.id} title={book.title} compact className="shrink-0">
         <Link href={`/books/${book.id}`} className="block rounded-[6px]">
-          <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-24 sm:w-28" />
+          <LitBook>
+            <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-24 sm:w-28" />
+          </LitBook>
         </Link>
       </BookMenu>
       <div className="flex min-w-0 flex-col gap-1.5">

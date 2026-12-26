@@ -2,8 +2,10 @@ import { KEEPSAKE_ART, KEEPSAKE_BOX } from "@/domain/keepsake-art";
 import type { ShelfLabel } from "@/domain/shelf-label";
 import { SHELF_BACK_WOOD, SHELF_LABEL_COLORS, SHELF_MATERIALS, type Keepsake, type ShelfBack, type ShelfStyle } from "@/domain/shelf-look";
 import { percentText } from "@/domain/progress";
+import { storedCoverSrc } from "@/domain/stored-covers";
 import { cn } from "@/lib/cn";
 import { Stars } from "./star-rating";
+import { toneFor } from "./ui/book-cover";
 import { ProgressBar } from "./ui/progress";
 
 /**
@@ -71,6 +73,34 @@ export function ShelfEdgeLabel({ label, named = false }: { label: ShelfLabel; na
         )}
         {label.end && <span className="ml-auto shrink-0">{label.end}</span>}
       </span>
+    </span>
+  );
+}
+
+/** A cover's art as decoration: the picture again (already loaded), or the tone of a book without one. */
+function CoverArt({ title, src }: { title: string; src: string | null }) {
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element -- the same picture as the cover beside it
+    <img src={storedCoverSrc(src)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+  ) : (
+    <span style={{ background: toneFor(title)[0] }} />
+  );
+}
+
+/** A book standing on glass, mirrored in the board under it. Only a glass shelf shows it (globals.css). */
+export function CoverReflection({ title, src }: { title: string; src: string | null }) {
+  return (
+    <span aria-hidden className="shelf-reflection">
+      <CoverArt title={title} src={src} />
+    </span>
+  );
+}
+
+/** The light around a book being read, in its cover's own colors. Follows the Cover glow setting. */
+export function BookGlow({ title, src }: { title: string; src: string | null }) {
+  return (
+    <span aria-hidden className="book-glow">
+      <CoverArt title={title} src={src} />
     </span>
   );
 }

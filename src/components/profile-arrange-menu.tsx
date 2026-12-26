@@ -55,14 +55,16 @@ export function ProfileArrangeMenu({
       closeOnSubmit={false}
       panelClassName="w-[300px]"
       buttonClassName={cn(
-        "glass inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-medium text-ink transition-colors hover:border-line-strong",
+        "glass inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-3.5 text-sm font-medium text-ink transition-colors hover:border-line-strong",
         pending && "opacity-70",
       )}
       label={
         <>
-          <span className="text-ink-faint">How others see it</span>
+          {/* Fewer words on a phone, where the shelf's name stands beside it. */}
+          <span className="text-ink-faint sm:hidden">Others see</span>
+          <span className="hidden text-ink-faint sm:inline">How others see it</span>
           {ARRANGE_LABELS[shown.arrange]}
-          {shown.stackSeries && <span className="text-ink-faint">· stacked</span>}
+          {shown.stackSeries && <span className="hidden text-ink-faint sm:inline">· stacked</span>}
           <Chevron />
         </>
       }

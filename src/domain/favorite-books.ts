@@ -1,0 +1,131 @@
+/**
+ * The books behind a profile's favorites: a stack of covers for each favorite author and
+ * series, how many of them are read, and the band of covers behind the reader's name (the
+ * banner). Worked out from the shelf the viewer may already see, so nothing here shows a book
+ * the bookcase below wouldn't; where the shelf isn't shared, favorites are names and the banner
+ * is the Top 8 the database sends for that viewer.
+ * Mirrored on iPhone in ios/Aurora/Domain/FavoriteBooks.swift; tests on both sides use the same cases.
+ */
+
+import { authorKey } from "./author-search";
+import { seriesKey } from "./discovery";
+import type { Favorites } from "./profile-showcase";
+import type { SpaceBook } from "./profile-space";
+import { seriesShelves, type SeriesSource } from "./series-shelf";
+
+/** How many covers a favorite's stack shows. */
+export const FAVORITE_STACK = 4;
+/** The most covers the banner holds, and the fewest it takes: with less than a row, the header stays plain. */
+export const BANNER_MAX = 14;
+export const BANNER_MIN = 5;
+
+export type ShelvedBook = SeriesSource & {
+  id: string;
+  /** 1 to 10, in half stars. */
+  rating: number | null;
+  book: SeriesSource["book"] & { id: string; authors: string[]; cover_url: string | null };
+};
+
+export interface FavoriteStack {
+  /** The favorite as its owner wrote it. */
+  name: string;
+  books: SpaceBook[];
+  /** "12 read", "3 of 3 read", or how many are on the shelf when none is read yet. */
+  detail: string;
+}
+
+export interface FavoriteStacks {
+  authors: FavoriteStack[];
+  series: FavoriteStack[];
+  /** Favorites with no book on the shelf: shown by name. */
+  otherAuthors: string[];
+  otherSeries: string[];
+}
+
+const spaceBook = ({ book }: ShelvedBook): SpaceBook => ({ id: book.id, title: book.title, authors: book.authors, cover_url: book.cover_url });
+
+const STATUS_RANK: Record<string, number> = { finished: 0, reading: 1, want_to_read: 2 };
+
+/** Best first: a book with a cover, then read before not, the higher rating, the latest touched, and the title. */
+function byShowing(a: ShelvedBook, b: ShelvedBook): number {
+  return (
+    Number(!a.book.cover_url) - Number(!b.book.cover_url) ||
+    (STATUS_RANK[a.status] ?? 3) - (STATUS_RANK[b.status] ?? 3) ||
+    (b.rating ?? 0) - (a.rating ?? 0) ||
+    (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0) ||
+    (a.book.title < b.book.title ? -1 : a.book.title > b.book.title ? 1 : 0)
+  );
+}
+
+function byAuthor(shelf: readonly ShelvedBook[], name: string): ShelvedBook[] {
+  const key = authorKey(name);
+  return key ? shelf.filter((e) => e.book.authors.some((a) => authorKey(a) === key)).sort(byShowing) : [];
+}
+
+const read = (entries: readonly ShelvedBook[]) => entries.filter((e) => e.status === "finished").length;
+
+/** A favorite series' books in reading order, and "3 of 5 read". */
+function inSeries(shelf: readonly ShelvedBook[], name: string): { entries: ShelvedBook[]; detail: string } | null {
+  const key = seriesKey(name);
+  const found = key ? seriesShelves(shelf).series.find((s) => s.key === key) : undefined;
+  // The first part of "3 of 5 read · Next up: …": what's next belongs to the bookcase.
+  return found ? { entries: found.entries, detail: found.summary.split(" · ")[0] } : null;
+}
+
+export function favoriteStacks(favorites: Favorites, shelf: readonly ShelvedBook[]): FavoriteStacks {
+  const out: FavoriteStacks = { authors: [], series: [], otherAuthors: [], otherSeries: [] };
+  for (const name of favorites.authors) {
+    const entries = byAuthor(shelf, name);
+    if (entries.length === 0) out.otherAuthors.push(name);
+    else {
+      const done = read(entries);
+      const detail = done > 0 ? `${done} read` : `${entries.length} ${entries.length === 1 ? "book" : "books"}`;
+      out.authors.push({ name, books: entries.slice(0, FAVORITE_STACK).map(spaceBook), detail });
+    }
+  }
+  for (const name of favorites.series) {
+    const found = inSeries(shelf, name);
+    if (!found) out.otherSeries.push(name);
+    else out.series.push({ name, books: found.entries.slice(0, FAVORITE_STACK).map(spaceBook), detail: found.detail });
+  }
+  return out;
+}
+
+/**
+ * The covers behind the name: the Top 8 in its order, then the favorite authors and series
+ * taking turns, then the reader's best-rated finished books. Only books with a cover, none
+ * twice. Empty when there are too few to fill a row.
+ */
+export function bannerBooks(topBooks: readonly SpaceBook[], favorites: Favorites, shelf: readonly ShelvedBook[]): SpaceBook[] {
+  const picked = new Map<string, SpaceBook>();
+  const add = (book: SpaceBook | undefined) => {
+    if (book?.cover_url && picked.size < BANNER_MAX && !picked.has(book.id)) picked.set(book.id, book);
+  };
+  topBooks.forEach(add);
+  const groups = [...favorites.authors.map((name) => byAuthor(shelf, name)), ...favorites.series.map((name) => inSeries(shelf, name)?.entries ?? [])];
+  const longest = Math.max(0, ...groups.map((g) => g.length));
+  for (let i = 0; i < longest; i++) for (const group of groups) add(group[i] && spaceBook(group[i]));
+  shelf
+    .filter((e) => e.status === "finished")
+    .sort(byShowing)
+    .forEach((e) => add(spaceBook(e)));
+  return picked.size < BANNER_MIN ? [] : [...picked.values()];
+}
+
+export interface HeaderNumber {
+  value: number;
+  label: string;
+}
+
+/**
+ * The numbers under the name: books read, read this year, and being read now. `summary` is
+ * reader_summary()'s, null for someone who may not see the reading. A zero is left out.
+ */
+export function headerNumbers(summary: { books_all_time: number; books_this_year: number } | null, shelf: readonly { status: string }[]): HeaderNumber[] {
+  if (!summary) return [];
+  return [
+    { value: summary.books_all_time, label: summary.books_all_time === 1 ? "book read" : "books read" },
+    { value: summary.books_this_year, label: "this year" },
+    { value: shelf.filter((e) => e.status === "reading").length, label: "reading now" },
+  ].filter((n) => n.value > 0);
+}
