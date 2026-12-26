@@ -39,6 +39,8 @@ struct SpineMarks: View {
     let shelf: CGFloat
     /// On a tinted Home Screen every color becomes one, so what lettering stands on turns faint.
     var isTinted = false
+    /// Whether a paper label's line goes all the way around, or only across its ends.
+    var isFramed = true
 
     var body: some View {
         Canvas { context, _ in
@@ -86,9 +88,15 @@ struct SpineMarks: View {
                 layer.opacity = isTinted ? 0.2 : 1
                 layer.fill(Path(box), with: .color(Color(spine: paint.paper)))
             }
-            let line = max(0.6, shelf * 0.0045)
-            context.stroke(Path(box.insetBy(dx: shelf * 0.011 + line / 2, dy: shelf * 0.011 + line / 2)),
-                           with: .color(Color(spine: paint.paperInk).opacity(0.45)), lineWidth: line)
+            let (line, inset) = Spines.labelFrame(shelf: shelf)
+            let frame = box.insetBy(dx: inset - line / 2, dy: inset - line / 2)
+            let ends = Path { path in
+                for y in [frame.minY, frame.maxY] {
+                    path.move(to: CGPoint(x: frame.minX, y: y))
+                    path.addLine(to: CGPoint(x: frame.maxX, y: y))
+                }
+            }
+            context.stroke(isFramed ? Path(frame) : ends, with: .color(Color(spine: paint.paperInk).opacity(0.45)), lineWidth: line)
         case .diamond:
             context.fill(turned(box), with: .color(Color(spine: accent)))
         case .lozenge:

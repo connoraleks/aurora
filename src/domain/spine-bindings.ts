@@ -147,7 +147,7 @@ export function spineFrame(binding: SpineBinding, w: number, h: number, author: 
     case "stripe": {
       marks.push({ kind: "stripe", x: w * 0.13, y: 0, w: Math.max(0.011, w * 0.075), h });
       const taken = author > 0 ? author + 0.04 : 0;
-      const beside = (y: number, tall: number): SpineRect => ({ x: w * 0.235, y, w: w * 0.73, h: tall });
+      const beside = (y: number, tall: number): SpineRect => ({ x: w * 0.22, y, w: w * 0.71, h: tall });
       return { marks, title: beside(0.055 + taken, h - 0.11 - taken), titleMax: 0.1, author: author > 0 ? beside(0.055, author) : null };
     }
     case "cloth": {

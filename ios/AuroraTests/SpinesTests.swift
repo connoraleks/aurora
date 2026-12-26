@@ -27,7 +27,7 @@ final class SpinesTests: XCTestCase {
         XCTAssertEqual(told(Spines.layout(title: "It", author: "Stephen King", pages: 1184, genre: "horror")),
                        "0.3600 x 0.8988 condensed jacket, It 0.1150, King 0.0470")
         XCTAssertEqual(told(Spines.layout(title: "Piranesi", author: "Susanna Clarke", pages: 272, genre: nil)),
-                       "0.1101 x 0.9177 plain stripe, Piranesi 0.0498, no author")
+                       "0.1101 x 0.9177 plain stripe, Piranesi 0.0485, no author")
         XCTAssertEqual(told(Spines.layout(title: "The Waste Lands", author: "Stephen King", pages: 566, genre: "fantasy", series: "darktower")),
                        "0.2184 x 0.9124 engraved bands, The Waste / Lands 0.0588, King 0.0470 across")
     }

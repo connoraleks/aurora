@@ -42,17 +42,17 @@ enum WidgetSpines {
     }
 
     /// The title as it goes in a box `width` points across the spine and `room` points down it,
-    /// best first: the whole title on one line, from its full size down; the whole title on two
-    /// lines (sooner on a thick spine, which has the room to set it bigger that way), then a touch
-    /// smaller than usual; then forms
+    /// best first: the whole title on one line, from its full size down, or on two where that's clearly
+    /// bigger (sooner on a thick spine); without its "The"; on three lines; then
+    /// a touch smaller than usual; then forms
     /// that lose words (`WidgetSnapshot.spineTitles`), those ending on a possessive last.
     /// - Parameter measure: how long a line runs at a size, in points.
     static func lettering(title: String, width: Double, room: Double, style: Spines.Style,
                           measure: (String, Double) -> Double) -> Lettering {
         let forms = WidgetSnapshot.spineTitles(Spines.text(title))
-        let full = forms[0]
+        let title = forms[0]
         // The whole title, and the whole title without its "The" (a suffix of it); the rest lose words.
-        let whole = forms.prefix { full.hasSuffix($0) }
+        let whole = forms.prefix { title.hasSuffix($0) }
         let shorter = forms.dropFirst(whole.count)
         let scale = Spines.types[style]?.scale ?? 1
         let sizes = steps(from: min(min(10.5, max(7.4, width * 0.58)) * scale, max(smallest, width * 0.9)))
@@ -63,11 +63,11 @@ enum WidgetSpines {
             }
             return nil
         }
-        func twoLines(from smallest: Double = smallest) -> Lettering? {
-            let across = width / (2 * Spines.lineHeight)
+        func broken(into count: Int = 2, from smallest: Double = smallest) -> Lettering? {
+            let across = width / (Double(count) * Spines.lineHeight)
             guard across >= smallest else { return nil }
             for form in whole {
-                guard let lines = WidgetSnapshot.twoLines(form)?.split(separator: "\n").map(String.init) else { continue }
+                guard let lines = WidgetSnapshot.lines(form, count), !lines.contains(where: { ["the", "a", "an"].contains($0.lowercased()) }) else { continue }
                 for size in steps(from: min(sizes[0], across), to: smallest) where lines.allSatisfy({ measure($0, size) <= room }) {
                     return Lettering(lines: lines, size: size)
                 }
@@ -75,16 +75,23 @@ enum WidgetSpines {
             return nil
         }
 
+        /// The whole title, on two lines when that sets it clearly bigger than one.
+        func full() -> Lettering? {
+            guard let one = oneLine(whole.prefix(1), sizes) else { return broken() }
+            return broken().flatMap { $0.size > one.size * 1.1 ? $0 : nil } ?? one
+        }
+
         let thick = width >= twoLineWidth
         let big = sizes.filter { $0 >= sizes[0] * 0.75 }
-        return (thick ? oneLine(whole.prefix(1), big) ?? twoLines() : nil)
+        return (thick ? oneLine(whole.prefix(1), big) ?? broken() : nil)
+            ?? full()
             ?? oneLine(whole, sizes)
-            ?? twoLines()
+            ?? broken(into: 3)
             ?? oneLine(whole, [tightest])
-            ?? twoLines(from: tightest)
+            ?? broken(from: tightest)
             ?? oneLine(shorter.filter { !WidgetSnapshot.endsOnPossessive($0) }, sizes)
             ?? oneLine(shorter.filter(WidgetSnapshot.endsOnPossessive), sizes)
-            ?? Lettering(lines: [forms.last ?? full], size: smallest)
+            ?? Lettering(lines: [forms.last ?? title], size: smallest)
     }
 
     /// From a size down to the smallest, about an eighth at a time.
@@ -115,6 +122,8 @@ enum WidgetSpines {
         let title: Lettering
         let titleBox: Spines.Rect
         let author: Author?
+        /// Whether a paper label has the room for a frame around its title; if not, only a line at each end.
+        let isFramed: Bool
     }
 
     /// The spine the Library draws for this book, on a shelf `shelf` points tall. The author goes on a
@@ -124,7 +133,8 @@ enum WidgetSpines {
     /// - Parameters:
     ///   - series: the key of its series, whose books match.
     ///   - height: how tall the book stands.
-    static func layout(title: String, author: String?, genre: String?, series: String?, thickness: Double, height: Double, shelf: Double,
+    ///   - head: how much of its top to keep clear of lettering, for the ribbon in the book being read.
+    static func layout(title: String, author: String?, genre: String?, series: String?, thickness: Double, height: Double, shelf: Double, head: Double = 0,
                        measure: (String, Double, Spines.Style) -> Double) -> Layout {
         let style = Spines.style(genre: genre)
         let binding = Spines.binding(genre: genre, key: series.flatMap { $0.isEmpty ? nil : $0 } ?? title)
@@ -134,17 +144,25 @@ enum WidgetSpines {
         func measureTitle(_ text: String, _ size: Double) -> Double { measure(text, size, style) }
 
         func points(_ r: Spines.Rect) -> Spines.Rect { Spines.Rect(x: r.x * shelf, y: r.y * shelf, w: r.w * shelf, h: r.h * shelf) }
-        func set(author length: Double, long: Bool = false) -> (frame: Spines.Frame, box: Spines.Rect, title: Lettering, isWhole: Bool) {
+        func set(author length: Double, long: Bool = false) -> (frame: Spines.Frame, box: Spines.Rect, author: Spines.Rect?, title: Lettering, isWhole: Bool) {
             let frame = Spines.frame(binding, width: thickness / shelf, height: height / shelf, author: length / shelf, long: long,
                                      thin: thickness < Spines.labelThin * thicknessShelf)
-            let box = points(frame.title)
+            var box = points(frame.title), author = frame.author.map(points)
+            // Below the ribbon; an author set above the title moves down with it.
+            let top = min(box.y, author?.y ?? box.y), down = max(0, head - top)
+            if let y = author?.y, y < box.y { author?.y = y + down }
+            box.y += down
+            box.h -= down
             let title = lettering(title: title, width: box.w, room: max(0, box.h), style: style, measure: measureTitle)
             let isWhole = title.lines.joined(separator: " ") == whole && title.lines.allSatisfy { measureTitle($0, title.size) <= box.h }
-            return (frame, box, title, isWhole)
+            return (frame, box, author, title, isWhole)
         }
-        func made(_ set: (frame: Spines.Frame, box: Spines.Rect, title: Lettering, isWhole: Bool), _ author: Layout.Author?) -> Layout {
-            Layout(binding: binding, style: style, marks: set.frame.marks,
-                   title: set.title, titleBox: set.box, author: author)
+        func made(_ set: (frame: Spines.Frame, box: Spines.Rect, author: Spines.Rect?, title: Lettering, isWhole: Bool), _ author: Layout.Author?) -> Layout {
+            // A label's frame stands in from its edge by `Spines.labelFrame`.
+            let label = set.frame.marks.first { $0.kind == .label }.map { points($0.box).w - Spines.labelFrame(shelf: shelf).inset * 2 } ?? .infinity
+            let ink = (Double(set.title.lines.count - 1) * Spines.lineHeight + 0.95) * set.title.size
+            return Layout(binding: binding, style: style, marks: set.frame.marks,
+                          title: set.title, titleBox: set.box, author: author, isFramed: ink <= label)
         }
 
         let usual = set(author: 0), long = set(author: 0, long: true)
@@ -156,7 +174,7 @@ enum WidgetSpines {
         // More than about two fifths of the book is too much for a surname.
         guard length <= height * 0.4 else { return made(alone, nil) }
         let both = set(author: length)
-        guard both.isWhole, both.title.lines.count <= alone.title.lines.count, both.title.size >= alone.title.size * 0.8, let box = both.frame.author.map(points) else { return made(alone, nil) }
+        guard both.isWhole, both.title.lines.count <= alone.title.lines.count, both.title.size >= alone.title.size * 0.8, let box = both.author else { return made(alone, nil) }
         var size = authorSize
         if across {
             size = min(authorSize * 1.2, box.h * 0.8, box.w / max(0.01, Spines.textLength(name, style)))

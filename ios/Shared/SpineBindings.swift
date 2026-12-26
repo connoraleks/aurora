@@ -91,6 +91,13 @@ extension Spines {
     /// One gilt line.
     static let ruleHeight = 0.0065
 
+    /// The line around a paper label, in points: how thick it is, and how far in from the label's edge
+    /// its inner side comes.
+    static func labelFrame(shelf: Double) -> (line: Double, inset: Double) {
+        let line = max(0.6, shelf * 0.0045)
+        return (line, shelf * 0.011 + line)
+    }
+
     /// Where everything goes on a spine `w` thick and `h` tall.
     /// - Parameter author: how long the author's surname runs down the spine (0 for none; on raised
     ///   bands it's set across, so any length will do).
@@ -148,7 +155,7 @@ extension Spines {
         case .stripe:
             marks.append(Mark(kind: .stripe, box: Rect(x: w * 0.13, y: 0, w: max(0.011, w * 0.075), h: h)))
             let taken = author > 0 ? author + 0.04 : 0
-            func beside(_ y: Double, _ tall: Double) -> Rect { Rect(x: w * 0.235, y: y, w: w * 0.73, h: tall) }
+            func beside(_ y: Double, _ tall: Double) -> Rect { Rect(x: w * 0.22, y: y, w: w * 0.71, h: tall) }
             return Frame(marks: marks, title: beside((long ? 0.035 : 0.055) + taken, h - (long ? 0.07 : 0.11) - taken), titleMax: 0.1,
                          author: author > 0 ? beside(0.055, author) : nil)
         case .cloth:

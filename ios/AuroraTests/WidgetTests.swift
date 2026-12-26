@@ -214,6 +214,11 @@ final class WidgetSpinesTests: XCTestCase {
         XCTAssertEqual(fit("To Kill a Mockingbird", 11, 52), .init(lines: ["To Kill a Mockingbird"], size: WidgetSpines.tightest))
         XCTAssertEqual(fit("Tress of the Emerald Sea", 11, 55).lines, ["Tress of the", "Emerald Sea"])
         XCTAssertEqual(fit("Tress of the Emerald Sea", 10, 55).lines, ["Tress of the Emerald"])
+        // Three lines on a thick spine keep a title that two would cut to "The Dungeon".
+        XCTAssertEqual(fit("The Dungeon Anarchist’s Cookbook", 19.5, 45).lines, ["The Dungeon", "Anarchist's", "Cookbook"])
+        // Two lines keep "The" and set it bigger, but "The" never stands alone.
+        XCTAssertEqual(fit("The Three-Body Problem", 14, 58).lines, ["The Three-Body", "Problem"])
+        XCTAssertEqual(fit("The Gunslinger", 14, 36).lines, ["The Gunslinger"])
         // A thick spine sets a long title bigger on two lines than it could on one.
         let thick = fit("The Dungeon Anarchist’s Cookbook", 26, 80)
         XCTAssertEqual(thick.lines, ["The Dungeon", "Anarchist's Cookbook"])
@@ -233,6 +238,37 @@ final class WidgetSpinesTests: XCTestCase {
         XCTAssertNil(set("It", "Pat Featherstonehaugh", "horror", thickness: 38.9).author)
         // It would fit, but only by making the title much smaller.
         XCTAssertNil(set("Incidents Around the House", "Josh Malerman", "horror", thickness: 30).author)
+    }
+
+    func testTheRibbonCoversNoLettering() {
+        for genre in ["fantasy", "science-fiction", "classics", "humor", "horror", "poetry"] {
+            for (title, thickness) in [("Saltwater Hymns", 14.0), ("The Butcher’s Masquerade", 29), ("It", 38.9)] {
+                let layout = WidgetSpines.layout(title: title, author: "Stephen King", genre: genre, series: nil, thickness: thickness, height: 74, shelf: 78,
+                                                 head: 7.5) { text, size, style in Spines.textLength(text, style) * size }
+                XCTAssertGreaterThanOrEqual(layout.titleBox.y, 7.5, "\(title), \(genre)")
+                XCTAssertGreaterThanOrEqual(layout.author?.box.y ?? 7.5, 7.5, "\(title), \(genre)")
+                if let author = layout.author, author.box.y < layout.titleBox.y {
+                    XCTAssertLessThanOrEqual(author.box.y + author.box.h, layout.titleBox.y + 0.01, "\(title), \(genre)")
+                }
+                for line in layout.title.lines {
+                    XCTAssertLessThanOrEqual(Spines.textLength(line, layout.style) * layout.title.size, layout.titleBox.h + 0.01, "\(title), \(genre)")
+                }
+            }
+        }
+    }
+
+    func testALabelsFrameGivesWayToATitleOnTwoLines() {
+        func label(_ thickness: Double, _ shelf: Double) -> WidgetSpines.Layout {
+            WidgetSpines.layout(title: "To Kill a Mockingbird", author: nil, genre: "classics", series: nil, thickness: thickness, height: shelf * 0.88, shelf: shelf) { text, size, style in
+                Spines.textLength(text, style) * size
+            }
+        }
+        XCTAssertEqual(label(14, 78).binding, .label)
+        XCTAssertEqual(label(14, 78).title.lines.count, 2)
+        XCTAssertFalse(label(14, 78).isFramed)
+        XCTAssertEqual(label(14, 103).title.lines.count, 1)
+        XCTAssertTrue(label(14, 103).isFramed)
+        XCTAssertTrue(label(34, 103).isFramed)
     }
 
     func testBooksAreBoundAsInTheLibrary() {

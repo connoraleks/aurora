@@ -375,8 +375,8 @@ struct YearShelfView: View {
                 // top and the ribbon must stay clear of the count.
                 WidgetSpine(title: book.title, author: book.authors.first, pages: book.pageCount, genre: book.genre, series: book.seriesKey,
                             palette: WidgetSpines.palette(book.spinePalette, tint: book.spineTint ?? book.tint, title: book.title),
-                            style: style, shelf: shelf, height: max(0, shelf - 4))
-                    .overlay(alignment: .top) { ribbon.frame(width: 4, height: 14).offset(y: -5) }
+                            style: style, shelf: shelf, height: max(0, shelf - 4), ribbon: 6)
+                    .overlay(alignment: .top) { ribbon.frame(width: 4, height: 11).offset(y: -5) }
                     // Leaning on its right corner, which stays on the board (glass shows anything below it).
                     .rotationEffect(.degrees(WidgetSpines.lean(thickness: thickness)), anchor: .bottomTrailing)
                     .padding(.leading, WidgetSpines.leanBefore)
@@ -440,12 +440,14 @@ private struct WidgetSpine: View {
     /// The height of the shelf, which the binding's marks are shares of.
     let shelf: CGFloat
     let height: CGFloat
+    /// How much of its top the ribbon in the book being read covers.
+    var ribbon: CGFloat = 0
     @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         let thickness = WidgetSpines.thickness(pages: pages)
         let layout = WidgetSpines.layout(title: title, author: author, genre: genre, series: series, thickness: thickness,
-                                         height: Double(height), shelf: Double(shelf)) { text, size, type in
+                                         height: Double(height), shelf: Double(shelf), head: ribbon > 0 ? Double(ribbon) + 1.5 : 0) { text, size, type in
             Double(Spines.length(text, style: type, size: size))
         }
         let paint = Spines.paint(palette)
@@ -481,7 +483,7 @@ private struct WidgetSpine: View {
         let type = layout.style, size = layout.title.size
         let isTinted = renderingMode != .fullColor
         return ZStack(alignment: .topLeading) {
-            SpineMarks(binding: layout.binding, marks: layout.marks, paint: paint, shelf: shelf, isTinted: isTinted)
+            SpineMarks(binding: layout.binding, marks: layout.marks, paint: paint, shelf: shelf, isTinted: isTinted, isFramed: layout.isFramed)
             SpineLettering(lines: layout.title.lines, font: Spines.font(type, size: size), size: size, tracking: Spines.tracking(type, size: size),
                            upper: Spines.types[type]?.upper ?? false, box: layout.titleBox.points(1))
                 .foregroundStyle(layout.binding.titleColor(paint))

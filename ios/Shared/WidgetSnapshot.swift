@@ -339,14 +339,18 @@ struct WidgetSnapshot: Codable, Equatable {
 
     /// A title broken into two lines at the word that evens them out most ("Butcher's\nMasquerade"),
     /// for a spine wide enough to letter it twice. Nil for a single word.
-    static func twoLines(_ form: String) -> String? {
+    static func twoLines(_ form: String) -> String? { lines(form, 2)?.joined(separator: "\n") }
+
+    /// The same for two lines or three; nil when there are fewer words than lines.
+    static func lines(_ form: String, _ count: Int) -> [String]? {
         let words = form.split(separator: " ").map(String.init)
-        guard words.count > 1 else { return nil }
-        var best: (lines: String, longest: Int)?
-        for i in 1 ..< words.count {
-            let top = words[..<i].joined(separator: " "), bottom = words[i...].joined(separator: " ")
-            let longest = max(top.count, bottom.count)
-            if best == nil || longest < best!.longest { best = (top + "\n" + bottom, longest) }
+        guard count > 1, words.count >= count else { return count == 1 && !words.isEmpty ? [words.joined(separator: " ")] : nil }
+        var best: (lines: [String], longest: Int)?
+        for i in 1 ... words.count - count + 1 {
+            guard let rest = lines(words[i...].joined(separator: " "), count - 1) else { continue }
+            let all = [words[..<i].joined(separator: " ")] + rest
+            let longest = all.map(\.count).max() ?? 0
+            if best == nil || longest < best!.longest { best = (all, longest) }
         }
         return best?.lines
     }
