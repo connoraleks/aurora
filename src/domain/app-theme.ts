@@ -262,6 +262,26 @@ export function shelfBackColor(theme: ThemeColors, mode: Mode): string {
   return back;
 }
 
+/** How much of a page the Blur shelf back covers (--back-haze). */
+export const SHELF_HAZE = 0.62;
+
+/**
+ * The Blur shelf back over a theme's color: a veil of white or black exactly as light as the shelf
+ * back's own shade would leave the page. A haze in that shade hid the glow of your theme book
+ * behind the shelves, and the bookcase stood on a block of the bare color (Connor, 2026-12-26).
+ * Null on the app's own page, whose haze keeps its own tone.
+ */
+export function shelfHaze(theme: ThemeColors, mode: Mode): { color: string; alpha: number } | null {
+  const page = pageColors(theme, mode)?.[1];
+  if (!page) return null;
+  const hazed = luminance(mix(page, shelfBackColor(theme, mode), SHELF_HAZE));
+  const lighter = hazed > luminance(page);
+  const color = lighter ? "#ffffff" : "#000000";
+  let percent = 0;
+  while (percent < 100 && (lighter ? luminance(mix(page, color, percent / 100)) < hazed : luminance(mix(page, color, percent / 100)) > hazed)) percent++;
+  return { color, alpha: percent / 100 };
+}
+
 /**
  * What the Color shelf back is drawn in: tied to the Cards setting, so there is no extra color
  * to pick. Cards with a color of their own lend it: the cards' own fill where that is dark

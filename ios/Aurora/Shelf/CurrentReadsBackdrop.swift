@@ -2,8 +2,8 @@ import SwiftUI
 
 extension View {
     /// Home's and Library's backdrop: the cover of the book you're reading (the one Home leads
-    /// with), with the others you're reading and what's up next glowing along the bottom. A "Book
-    /// cover" theme across your app shows your theme book instead (AmbientBackground's `yours`).
+    /// with), with the others you're reading and what's up next glowing along the bottom. A
+    /// theme across your app shows its color and your theme book instead (AmbientBackground's `yours`).
     /// CurrentReadsBackdrop on the website.
     func currentReadsBackdrop() -> some View { modifier(CurrentReadsBackdrop()) }
 }

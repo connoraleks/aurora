@@ -5,7 +5,7 @@ import { displayText } from "@/domain/moderation";
 import { CoverBackdrop, GlowLayers } from "@/components/cover-backdrop";
 import { backdropBooks, statusAge, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
-import { ACCENT_INK, CARD_BASE, SUNKEN_COLOR, cardFill, cardTint, customBackdropCss, isWashed, mix, pageColors, pagePlain, resolveAccent, shelfBackColor, shelfColorBack, textMode, textTones, trueColor, washStops } from "@/domain/app-theme";
+import { ACCENT_INK, CARD_BASE, SUNKEN_COLOR, cardFill, cardTint, customBackdropCss, isWashed, mix, pageColors, pagePlain, resolveAccent, shelfBackColor, shelfColorBack, shelfHaze, textMode, textTones, trueColor, washStops } from "@/domain/app-theme";
 import { BookMenu } from "@/components/book-menu";
 
 /**
@@ -35,6 +35,9 @@ export function themeStyle(theme: PageTheme): CSSProperties {
     }
     const page = pageColors(theme, mode);
     if (page) style[`--wash-${mode}`] = `linear-gradient(140deg, ${page.join(", ")})`;
+    const haze = shelfHaze(theme, mode);
+    // "initial" on a page of the app's own look, so the haze of the theme around it doesn't reach in.
+    if (haze || isWashed(theme)) style[`--haze-${mode}`] = haze ? `${haze.color}${Math.round(haze.alpha * 255).toString(16).padStart(2, "0")}` : "initial";
     const card = cardFill(theme, mode);
     if (card) {
       style[`--card-${mode}`] = card;
@@ -84,14 +87,15 @@ function trueColorStyle(theme: PageTheme, own: string): Record<string, string> {
 
 /**
  * The theme's backdrop behind the whole profile, fixed to the window like Home's cover glow.
- * "Book cover" glows with the reader's theme book and Top 8; the presets are washes of color
- * that fade into the page so text stays readable all the way down. It sits one layer above
- * the app's own backdrop (z -9), so a friend's page shows their backdrop over yours.
+ * The reader's theme book and Top 8 glow over the theme's color, or on their own with "Book cover".
+ * It sits one layer above the app's own backdrop (z -9), so a friend's page shows their backdrop
+ * over yours.
  */
 export function PageBackdrop({ space }: { space: ProfileSpace }) {
   const books = backdropBooks(space);
-  if (books.length > 0) return <CoverBackdrop book={books[0]} shelf={books.slice(1)} className="-z-[9]" appWash={false} />;
-  return <ThemeWash className="-z-[9]" washed={washStops(space.theme) !== null} />;
+  const washed = washStops(space.theme) !== null;
+  if (books.length > 0) return <CoverBackdrop book={books[0]} shelf={books.slice(1)} className="-z-[9]" wash={washed ? "page" : "none"} />;
+  return <ThemeWash className="-z-[9]" washed={washed} />;
 }
 
 /**

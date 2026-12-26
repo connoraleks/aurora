@@ -34,6 +34,9 @@ extension PageTheme {
     /// What the Blur shelf back is drawn in on this page, in Night and in Paper.
     var shelfBack: (night: String, paper: String) { look.shelfBack }
 
+    /// The Blur shelf back over this page's color, or nil on the app's own page (AppTheme.shelfHaze).
+    var shelfHaze: Color? { look.shelfHaze }
+
     /// What the Color shelf back is drawn in: it follows the cards (AppTheme.shelfColorBack).
     var shelfColor: (night: String, paper: String) { look.shelfColor }
 
@@ -117,6 +120,7 @@ private struct PageLook {
     let wash: PageWash?
     let card: Color?
     let shelfBack: (night: String, paper: String)
+    let shelfHaze: Color?
     let shelfColor: (night: String, paper: String)
     let text: PageText?
 
@@ -128,6 +132,7 @@ private struct PageLook {
                 accent: AppTheme.resolveAccent(theme), wash: PageWash(theme),
                 card: card(theme),
                 shelfBack: (AppTheme.shelfBackColor(theme, .night), AppTheme.shelfBackColor(theme, .paper)),
+                shelfHaze: haze(theme),
                 shelfColor: (AppTheme.shelfColorBack(theme, .night), AppTheme.shelfColorBack(theme, .paper)),
                 text: PageText(theme)
             )
@@ -141,6 +146,11 @@ private struct PageLook {
             kept[key] = look
             return look
         }
+    }
+
+    private static func haze(_ theme: PageTheme) -> Color? {
+        guard let night = AppTheme.shelfHaze(theme, .night), let paper = AppTheme.shelfHaze(theme, .paper) else { return nil }
+        return Theme.dynamic(light: UIColor(hex: paper.color, alpha: paper.alpha), dark: UIColor(hex: night.color, alpha: night.alpha))
     }
 
     private static func card(_ theme: PageTheme) -> Color? {
@@ -290,6 +300,8 @@ private struct PageThemed: ViewModifier {
     /// your own page when your theme already colors the app (it would draw the same one twice).
     var shown = true
     @State private var id = UUID()
+    /// The covers this page glows with, once loaded.
+    @State private var art: [UIImage] = []
 
     func body(content: Content) -> some View {
         Group {
@@ -309,15 +321,16 @@ private struct PageThemed: ViewModifier {
         let themed = content
             .environment(\.pageTheme, space.theme)
             .tint(space.theme.tint)
-        let books = ProfileSpaceRules.backdropBooks(space)
-        if let cover = books.first {
-            // "Book cover": the app's cover glow, from the theme book (or the first Top 8 book),
+        let books = GlowBook.list(ProfileSpaceRules.backdropBooks(space))
+        if !books.isEmpty {
+            // The cover glow from the theme book (or the first Top 8 book) over the page's color,
             // with the rest of the Top 8 as the shelf glow.
-            themed.coverBackdrop(
-                cover.coverUrl.flatMap(URL.init(string:)),
-                shelf: books.dropFirst().compactMap { $0.coverUrl.flatMap(URL.init(string:)) },
-                ignoresAppTheme: true
-            )
+            themed
+                .ambientBackground(cover: art.first, shelf: Array(art.dropFirst()), page: space.theme)
+                .task(id: books) {
+                    let loaded = await GlowBook.art(books).images
+                    if !Task.isCancelled { Motion.run { art = loaded } }
+                }
         } else {
             themed
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

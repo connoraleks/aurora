@@ -161,11 +161,23 @@ private struct ProfileActionStyle: ButtonStyle {
     }
 }
 
-/// The small preview in Customize: the chosen backdrop behind a sample of the page.
+/// The small preview in Customize: the chosen backdrop, with your theme book's glow, behind a
+/// sample of the page.
 struct ThemePreviewBackground: View {
     let theme: PageTheme
     var cover: URL?
+    /// The cover glow as picked in the editor; nil: as it is in the app now.
+    var look: AppLook?
+    @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
+    @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
     @Environment(\.colorScheme) private var scheme
+
+    /// How strong the glow is, 0–1.5.
+    private var glow: Double {
+        let style = look?.backdropStyle ?? self.style
+        let calm = style == "calm" ? (theme.wash == nil ? CoverGlow.calmCover : ThemeWashView.calmCover) : 1
+        return style == "plain" ? 0 : Double(look?.backdropIntensity ?? intensity) / 100 * calm
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -175,18 +187,21 @@ struct ThemePreviewBackground: View {
             } else {
                 shape.fill(theme.backdropGradient).opacity(AppTheme.glowOpacity(scheme == .dark ? .night : .paper))
             }
-            if theme.backdrop == .cover, let cover {
+            if theme.backdrop != .glow, let cover {
                 // Laid over an empty color, which is the preview's size: a cover filling the space is
                 // taller than it, and stretched the preview over the card's edges (Connor, 2026-12-25).
                 Color.clear.overlay {
                     AsyncImage(url: cover) { image in
-                        image.resizable().scaledToFill().blur(radius: 30).opacity(0.6)
+                        image.resizable().scaledToFill().blur(radius: 30).opacity(min(1, 0.6 * glow))
                     } placeholder: {
                         Color.clear
                     }
                 }
+                // Its hue over your color, as behind the page (ThemeWashView).
+                .blendMode(theme.wash == nil ? .normal : .color)
             }
         }
+        .compositingGroup()
         .clipShape(shape)
         .overlay(shape.stroke(Theme.line, lineWidth: 1))
         .accessibilityHidden(true)
@@ -744,12 +759,12 @@ struct CustomizePageSheet: View {
         }
     }
 
-    /// What a "Book cover" backdrop glows with: the theme book, else the first Top 8 book.
+    /// What your theme glows with: the theme book, else the first Top 8 book.
     private var coverBook: SpaceBook? { settings.themeBook ?? settings.topBooks.first }
 
     private var themeSection: some View {
         Section {
-            ThemeSample(theme: settings.theme, statusText: settings.statusText, cover: coverBook?.coverUrl.flatMap(URL.init(string:)))
+            ThemeSample(theme: settings.theme, statusText: settings.statusText, cover: coverBook?.coverUrl.flatMap(URL.init(string:)), look: settings.look)
                 .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
 
             if let look = settings.look {
@@ -768,7 +783,7 @@ struct CustomizePageSheet: View {
                 customBackdrop = $0
                 pickBackdrop(.custom)
             }
-            if settings.theme.backdrop == .cover {
+            if settings.theme.backdrop != .glow, settings.look?.backdropStyle != "plain" {
                 Text(ProfileSpaceRules.coverGlowLine(title: coverBook?.title, appWide: settings.appWide))
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }

@@ -258,6 +258,27 @@ enum AppTheme {
         return back
     }
 
+    /// How much of a page the Blur shelf back covers.
+    static let shelfHazeShare = 0.62
+
+    /// The Blur shelf back over a theme's color: a veil of white or black exactly as light as the
+    /// shelf back's own shade would leave the page, so the glow of your theme book shows through
+    /// the bookcase. Nil on the app's own page, whose haze keeps its own tone. The same as
+    /// shelfHaze in src/domain/app-theme.ts.
+    static func shelfHaze(_ theme: PageTheme, _ mode: Mode) -> (color: String, alpha: Double)? {
+        guard let page = pageColors(theme, mode)?[1] else { return nil }
+        let hazed = luminance(mix(page, shelfBackColor(theme, mode), shelfHazeShare))
+        let lighter = hazed > luminance(page)
+        let color = lighter ? "#ffffff" : "#000000"
+        var percent = 0
+        while percent < 100 {
+            let veiled = luminance(mix(page, color, Double(percent) / 100))
+            if lighter ? veiled >= hazed : veiled <= hazed { break }
+            percent += 1
+        }
+        return (color, Double(percent) / 100)
+    }
+
     /// What the Color shelf back is drawn in: tied to the Cards setting. Cards with a color of
     /// their own lend it: the cards' own fill where that is dark enough (Night, mostly), and a
     /// deeper shade of their color where cards are pale (Paper). See-through cards show the

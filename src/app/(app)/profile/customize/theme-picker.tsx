@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { themeClasses, themeStyle } from "@/components/profile-space";
 import { buttonClasses } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
@@ -45,15 +45,23 @@ export function ColorField({ label, value, onChange }: { label: string; value: s
   );
 }
 
-/** How a page looks in a theme: its backdrop and heading font, and a card with a button and a link. */
+/** How a page looks in a theme: its backdrop with your theme book's glow, its heading font, and a card with a button and a link. */
 export function ThemeSample({ theme, cover, status }: { theme: PageTheme; cover: string | null; status: string }) {
   return (
     <div className={cn("relative isolate overflow-hidden rounded-2xl border border-line p-5", themeClasses(theme))} style={themeStyle(theme)}>
-      {theme.backdrop === "cover" && cover ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a blurred wash of a catalog cover, like CoverBackdrop
-        <img src={storedCoverSrc(cover)} alt="" aria-hidden className="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-60 blur-2xl saturate-150" />
-      ) : (
+      {(theme.backdrop !== "cover" || !cover) && (
         <div aria-hidden className={cn("absolute inset-0 -z-10", washStops(theme) ? "bg-page-wash" : "bg-page-backdrop opacity-(--theme-wash)")} />
+      )}
+      {theme.backdrop !== "glow" && cover && (
+        // The cover glow, as CoverBackdrop draws it: the cover's hue over your color, as strong as you set it.
+        // eslint-disable-next-line @next/next/no-img-element -- a blurred wash of a catalog cover
+        <img
+          src={storedCoverSrc(cover)}
+          alt=""
+          aria-hidden
+          className="absolute inset-0 -z-10 size-full scale-125 object-cover blur-2xl saturate-150"
+          style={{ mixBlendMode: "var(--cover-blend, normal)" as CSSProperties["mixBlendMode"], opacity: "calc(0.6 * var(--backdrop-scale, 1) * var(--calm-cover-on-color, var(--calm-cover, 1)))" }}
+        />
       )}
       <p className="font-page text-2xl font-semibold text-ink">How your page looks</p>
       <div className="glass mt-3 flex flex-col gap-3 rounded-2xl p-4">

@@ -11,6 +11,7 @@ import {
   SAME_AT_A_GLANCE,
   SHELF_BACK_FAINT,
   SHELF_BACK_INK,
+  SHELF_HAZE,
   WASH_MAX,
   accentSurfaces,
   cardFill,
@@ -24,6 +25,7 @@ import {
   resolveAccent,
   shelfBackColor,
   shelfColorBack,
+  shelfHaze,
   softOn,
   textMode,
   textTones,
@@ -238,6 +240,26 @@ describe("app theme", () => {
       expect(contrast(SHELF_BACK_INK, back), back).toBeGreaterThanOrEqual(5.9);
       expect(faint(back), `faint text on ${back}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
     }
+  });
+
+  it("draws the Blur shelf back as a veil the cover glow shows through, as light as before", () => {
+    const block = swiftTests.split("// shelf-haze cases: start")[1].split("// shelf-haze cases: end")[0];
+    const hazes = [...block.matchAll(/"(.*?)"/g)].map((m) => m[1]);
+    const words = (theme: PageTheme) => (["night", "paper"] as const).map((m) => shelfHaze(theme, m)).map((h) => (h ? `${h.color} ${h.alpha.toFixed(2)}` : "own")).join(", ");
+    expect(swiftCases().map(({ theme }) => words(theme))).toEqual(hazes);
+    for (const { theme } of swiftCases())
+      for (const mode of ["night", "paper"] as const) {
+        const haze = shelfHaze(theme, mode);
+        if (!haze) continue;
+        const page = pageColors(theme, mode)![1];
+        // White, black or nothing, so whatever hue glows behind it stays.
+        expect(["#ffffff", "#000000"]).toContain(haze.color);
+        const [veiled, shade] = [mix(page, haze.color, haze.alpha), mix(page, shelfBackColor(theme, mode), SHELF_HAZE)];
+        expect(contrast(veiled, shade), `${theme.backdrop} ${mode}`).toBeLessThan(1.05);
+        expect(contrast(veiled, page), `${theme.backdrop} ${mode} shows`).toBeGreaterThan(1.05);
+      }
+    expect(swiftTheme).toContain(`static let shelfHazeShare = ${SHELF_HAZE}`);
+    expect(read("../app/globals.css")).toContain(`var(--shelf-haze, color-mix(in srgb, var(--shelf-back) ${SHELF_HAZE * 100}%, transparent))`);
   });
 
   it("ties the Color shelf back to your cards", () => {

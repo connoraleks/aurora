@@ -810,17 +810,17 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
 [data-backdrop="calm"] .color-filled {
   --calm-cover-on-color: 0.55;
 }
-.washed { --page-wash: var(--wash-night); --bg: var(--wash-bg-night); --shelf-back: var(--shelf-back-night); --surface-raised: var(--wash-raised-night); }
+.washed { --page-wash: var(--wash-night); --bg: var(--wash-bg-night); --shelf-back: var(--shelf-back-night); --shelf-haze: var(--haze-night); --surface-raised: var(--wash-raised-night); }
 /* Night's soft badges are a deep shade of their color here, so the text on them still reads. */
 .washed {
   --success-soft: rgb(38 62 48 / 0.5);
   --warning-soft: rgb(72 55 31 / 0.5);
   --danger-soft: rgb(73 42 38 / 0.5);
 }
-[data-theme="paper"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --shelf-back: var(--shelf-back-paper); --surface-raised: var(--wash-raised-paper); }
+[data-theme="paper"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --shelf-back: var(--shelf-back-paper); --shelf-haze: var(--haze-paper); --surface-raised: var(--wash-raised-paper); }
 [data-theme="paper"] .washed { --card-tint-brightness: 1; --success-soft: var(--base-success-soft); --warning-soft: var(--base-warning-soft); --danger-soft: var(--base-danger-soft); }
 @media (prefers-color-scheme: light) {
-  [data-theme="system"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --shelf-back: var(--shelf-back-paper); --surface-raised: var(--wash-raised-paper); }
+  [data-theme="system"] .washed { --page-wash: var(--wash-paper); --bg: var(--wash-bg-paper); --shelf-back: var(--shelf-back-paper); --shelf-haze: var(--haze-paper); --surface-raised: var(--wash-raised-paper); }
   [data-theme="system"] .washed { --card-tint-brightness: 1; --success-soft: var(--base-success-soft); --warning-soft: var(--base-warning-soft); --danger-soft: var(--base-danger-soft); }
 }
 /* Cards with a look of their own (Customize your page > Theme > Cards), cardFill() in app-theme.ts.
@@ -847,6 +847,7 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --focus: var(--base-focus);
   --ring-streak: var(--base-ring-streak);
   --shelf-back: var(--base-shelf-back);
+  --shelf-haze: initial;
 }
 
 .page-backdrop-glow, .page-backdrop-cover { --page-backdrop: var(--base-aurora); }
@@ -1363,7 +1364,8 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
   --back-rise: 12px;
   /* How far Blur takes to fade out at its top and sides, and how strong it is in the middle. */
   --back-fade: 26px;
-  --back-haze: color-mix(in srgb, var(--shelf-back) 62%, transparent);
+  /* Over a theme's color, a veil of white or black that the cover glow shows through (shelfHaze). */
+  --back-haze: var(--shelf-haze, color-mix(in srgb, var(--shelf-back) 62%, transparent));
 }
 [data-back="blur"] { --back-rise: 18px; }
 [data-back="color"] {
