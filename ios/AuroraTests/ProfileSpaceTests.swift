@@ -61,7 +61,7 @@ final class ProfileSpaceTests: XCTestCase {
         let withThemeBook = try decode(#"{"theme":{"backdrop":"cover"},"shows_books":true,"top_books":\#(books),"theme_book":{"id":"00000000-0000-0000-0000-00000000000b","title":"Dune","authors":[],"cover_url":null}}"#)
         XCTAssertEqual(ProfileSpaceRules.backdropBooks(withThemeBook).map(\.title), ["Dune", "Piranesi"])
         for backdrop in PageBackdrop.allCases {
-            let space = try decode(#"{"theme":{"backdrop":"\#(backdrop.rawValue)","backdrop_color":"#1f4d3a"},"shows_books":true,"top_books":\#(books)}"#)
+            let space = try decode(##"{"theme":{"backdrop":"\##(backdrop.rawValue)","backdrop_color":"#1f4d3a"},"shows_books":true,"top_books":\##(books)}"##)
             XCTAssertEqual(ProfileSpaceRules.backdropBooks(space).map(\.title), backdrop == .glow ? [] : ["Piranesi", "Dune"], backdrop.rawValue)
         }
         let hidden = try decode(#"{"theme":{"backdrop":"cover"},"top_books":[]}"#)
