@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   const { supabase, userId } = auth;
 
   const [
-    profile, settings, shelf, collections, goals, measureGoals, friendships, clubs, comments, rsvps, ballots, pollVotes, cheers, quotes,
+    profile, settings, shelf, collections, goals, measureGoals, friendships, clubs, clubShelves, comments, rsvps, ballots, pollVotes, cheers, quotes,
     page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices, lastActive, streakFixes,
     notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer, finishGoals, shelfGoals, paceGoal, chats, messageReactions, passages, passageReactions,
   ] = await Promise.all([
@@ -32,6 +32,8 @@ export async function GET(request: Request) {
     supabase.from("reading_measure_goals").select("year, unit, target").eq("user_id", userId),
     supabase.from("friendships").select("status, created_at, requester_id, addressee_id").or(`requester_id.eq.${userId},addressee_id.eq.${userId}`),
     supabase.from("club_memberships").select("role, joined_at, club:clubs(name)").eq("user_id", userId),
+    // Free books you put on your clubs' shelves.
+    supabase.from("club_shelf_books").select("created_at, club:clubs(name), book:books(title, authors, isbn13)").eq("added_by", userId).limit(10_000),
     supabase.from("comments").select("body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, club_id, book_id, passage_id").eq("author_id", userId),
     supabase.from("meeting_rsvps").select("*").eq("user_id", userId),
     supabase.from("round_ballots").select("*").eq("user_id", userId),
@@ -161,6 +163,7 @@ export async function GET(request: Request) {
     ],
     friendships: friendships.data ?? [],
     clubs: clubs.data ?? [],
+    club_shelf_books: clubShelves.data ?? [],
     comments: comments.data ?? [],
     meeting_rsvps: rsvps.data ?? [],
     round_ballots: ballots.data ?? [],

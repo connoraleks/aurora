@@ -22,11 +22,13 @@ import {
   peopleStatus,
   pollsStatus,
   reportsStatus,
+  shelfStatus,
   voteStatus,
   wishlistStatus,
 } from "@/domain/club-hub";
 import { getClubChat } from "@/lib/chat";
 import { getClubGoal } from "@/lib/club-goals";
+import { getClubShelfLatest } from "@/lib/club-shelf";
 import {
   countOpenReports,
   getClub,
@@ -64,7 +66,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const current = club.currentBooks.find((cb) => cb.status === "current");
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
-  const [viewer, progress, polls, rounds, overlaps, wishlists, board, openReports, quests, finished, unread, goal, chat, me, timeZone] =
+  const [viewer, progress, polls, rounds, overlaps, wishlists, board, openReports, quests, finished, unread, goal, chat, me, timeZone, shelf] =
     await Promise.all([
       getViewer(),
       current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
@@ -81,10 +83,13 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       getClubChat(club.id),
       getMyProfile(),
       getViewerTimeZone(),
+      getClubShelfLatest(club.id),
     ]);
   const viewerId = viewer?.id ?? null;
   const memberName = (id: string) =>
     id === viewerId ? "You" : (club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member");
+  // Someone who left the club since: the row names the book without them.
+  const addedBy = (id: string | null) => (id && club.members.some((m) => m.user_id === id) ? memberName(id) : null);
   const myProgress = progress.find((p) => p.user_id === viewerId);
   const openRound = rounds.find((r) => r.status !== "closed");
   const vote = voteStatus(openRound);
@@ -106,6 +111,11 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           },
         ]
       : []),
+    {
+      href: `/clubs/${club.id}/shelf`,
+      title: "Club shelf",
+      status: shelfStatus(shelf.count, shelf.latest && { title: shelf.latest.title, by: addedBy(shelf.latest.addedBy) }),
+    },
     { href: `/clubs/${club.id}/vote`, title: "Next book vote", status: vote.line, badge: vote.badge },
     { href: `/clubs/${club.id}/polls`, title: "Polls", status: pollsStatus(openPolls) },
     {

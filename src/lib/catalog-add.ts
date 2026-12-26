@@ -1,0 +1,45 @@
+import "server-only";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+
+/**
+ * A search result on its way into the catalog. Every way of adding a book (your shelf, a
+ * club's list, a favorite, a club's shelf) checks it and saves it here, so each lands on the
+ * one entry the book has (upsert_book).
+ */
+
+export const httpsOrNull = z
+  .string()
+  .nullable()
+  .transform((url) => (url && /^https:\/\//.test(url) ? url.slice(0, 1000) : null));
+
+export const candidateSchema = z.object({
+  title: z.string().trim().min(1).max(500),
+  subtitle: z.string().trim().max(500).nullable(),
+  authors: z.array(z.string().trim().min(1).max(200)).max(10),
+  coverUrl: httpsOrNull,
+  publishedYear: z.number().int().min(1).max(3000).nullable(),
+  pageCount: z.number().int().min(1).max(50_000).nullable(),
+  isbn13: z.string().regex(/^\d{13}$/).nullable(),
+  openLibraryId: z.string().max(40).nullable(),
+  googleBooksId: z.string().max(40).nullable(),
+});
+
+export type Candidate = z.infer<typeof candidateSchema>;
+
+/** The catalog's id for this book: the entry it already has, or a new one. Null when it couldn't be saved. */
+export async function upsertCandidate(supabase: SupabaseClient, c: Candidate): Promise<string | null> {
+  const { data, error } = await supabase.rpc("upsert_book", {
+    p_title: c.title,
+    p_authors: c.authors,
+    p_subtitle: c.subtitle,
+    p_cover_url: c.coverUrl,
+    p_published_year: c.publishedYear,
+    p_page_count: c.pageCount,
+    p_isbn13: c.isbn13,
+    p_open_library_id: c.openLibraryId,
+    p_google_books_id: c.googleBooksId,
+  });
+  return error || !data ? null : (data as string);
+}

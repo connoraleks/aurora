@@ -115,6 +115,16 @@ export const CLUB_INVITE_COLUMNS = "id, code, role, expires_at, max_uses, use_co
 /** A book a club is reading or has read, wearing the club's cover. */
 export const CLUB_BOOK_COLUMNS = `id, status, book_id, finish_by, ${SHOWN_BOOK}`;
 
+/** A free book on a club's shelf, wearing the club's cover when it reads the book too, with where its free editions are. */
+export const CLUB_SHELF_COLUMNS =
+  "book_id, added_by, created_at, book:shown_book(id, title, authors, cover_url, published_year, standard_ebooks_id, librivox_id)";
+
+/** The latest book on a club's shelf, for the line on the club page. */
+export const CLUB_SHELF_LATEST_COLUMNS = "added_by, book:shown_book(title)";
+
+/** A clubmate's copy of a book on the shelf: who is reading what, and where you are yourself. */
+export const CLUB_SHELF_COPY_COLUMNS = "user_id, book_id, status, progress_percent, rating";
+
 /** Which of your clubs read a book: the line on the book's page. */
 export const CLUB_READ_COLUMNS = "id, status, club:clubs!inner(id, name)";
 

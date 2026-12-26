@@ -1,7 +1,7 @@
 /**
  * The words on the club page's hub (Connor's pick, 2026-12-19): one line under the current
  * book saying where you stand, and a short status on each row of the list under "This week"
- * (Next book vote, Polls, Wishlists, Meetings, Books, People). Pure, so both the website and
+ * (Club shelf, Next book vote, Polls, Wishlists, Meetings, Books, People). Pure, so both the website and
  * the iPhone app (ios/Aurora/Domain/ClubHub.swift) say exactly the same thing.
  */
 
@@ -61,6 +61,14 @@ export function pollsStatus(openPolls: number): string {
 /** The Chat row, first in the list: the last thing said, or an invitation to start. */
 export function chatStatus(last: string | null): string {
   return last ?? "Say hello to the club";
+}
+
+/** The Club shelf row: how many free books everyone can open, and the latest one. `by` is "You" or a name, null when its reader left. */
+export function shelfStatus(count: number, latest: { title: string; by: string | null } | null): string {
+  if (count <= 0) return "Free books everyone can open";
+  const books = `${count} free ${count === 1 ? "book" : "books"}`;
+  if (!latest) return books;
+  return latest.by ? `${books} · ${latest.by} added ${latest.title}` : `${books} · Latest: ${latest.title}`;
 }
 
 /** The Reports row, there for admins while a report is open. */

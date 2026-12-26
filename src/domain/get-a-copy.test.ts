@@ -6,6 +6,8 @@ import {
   drmFreePublisher,
   FREE_EBOOK_HOSTS,
   getACopy,
+  librivoxIdFrom,
+  librivoxSearch,
   sameTitle,
   sourcesFromOpenLibrary,
   standardEbooksEpub,
@@ -123,16 +125,18 @@ describe("getACopy", () => {
     expect(classic.groups[1].note).toBeNull();
   });
 
-  it("falls back to Project Gutenberg's EPUB when Standard Ebooks has none", () => {
+  it("links to Project Gutenberg's page, never its file, when Standard Ebooks has none", () => {
     const card = getACopy({ title: "Old Book", authors: [] }, { ...NO_SOURCES, gutenbergId: "84" })!;
-    expect(card.freeEbook).toMatchObject({ source: "gutenberg", downloadUrl: "https://www.gutenberg.org/ebooks/84.epub3.images" });
-    expect(card.groups.some((g) => g.key === "free")).toBe(false);
+    expect(card.freeEbook).toBeNull();
+    expect(card.note).toMatchObject({ tone: "good", lead: "Free to read.", purchase: false });
+    expect(card.foldPurchases).toBe(true);
+    expect(card.groups[0]).toMatchObject({ key: "free", title: "Free", links: [{ id: "gutenberg", url: "https://www.gutenberg.org/ebooks/84" }] });
+    expect(JSON.stringify(card)).not.toContain(".epub3");
   });
 
-  it("only ever points free downloads at the two free libraries", () => {
-    for (const card of [classic, getACopy({ title: "Old Book", authors: [] }, { ...NO_SOURCES, gutenbergId: "84" })!]) {
-      expect(FREE_EBOOK_HOSTS).toContain(new URL(card.freeEbook!.downloadUrl).host);
-    }
+  it("only ever points free downloads at Standard Ebooks", () => {
+    expect(FREE_EBOOK_HOSTS).toEqual(["standardebooks.org"]);
+    expect(FREE_EBOOK_HOSTS).toContain(new URL(classic.freeEbook!.downloadUrl).host);
     expect(standardEbooksEpub("leo-tolstoy/war-and-peace/louise-maude_aylmer-maude")).toBe(
       "https://standardebooks.org/ebooks/leo-tolstoy/war-and-peace/louise-maude_aylmer-maude/downloads/leo-tolstoy_war-and-peace_louise-maude_aylmer-maude.epub",
     );
@@ -224,5 +228,35 @@ describe("appleBooksIdFrom", () => {
     expect(appleBooksSearch(book.title, book.authors)).toBe(
       "https://itunes.apple.com/search?term=The%20Way%20of%20Kings%20Brandon%20Sanderson&media=ebook&entity=ebook&country=us&limit=8",
     );
+  });
+});
+
+describe("LibriVox's own list", () => {
+  const shelley = [{ first_name: "Mary Wollstonecraft", last_name: "Shelley" }];
+  const answer = {
+    books: [
+      { id: "2030", title: "Frankenstein; or The Modern Prometheus (1818)", language: "English", authors: shelley },
+      { id: "381", title: "Frankenstein, or The Modern Prometheus", language: "English", authors: shelley },
+      { id: "12", title: "Frankenstein (Dramatic Reading)", language: "English", authors: shelley },
+      { id: "9", title: "Frankenstein", language: "German", authors: shelley },
+      { id: "8", title: "Frankenstein's Guest", language: "English", authors: shelley },
+      { id: "7", title: "Frankenstein", language: "English", authors: [{ first_name: "Peter", last_name: "Shelley" }] },
+    ],
+  };
+
+  it("asks for titles that start like the book's", () => {
+    expect(librivoxSearch("The Time Machine: An Invention")).toContain("title=%5ETime%20Machine&format=json");
+  });
+
+  it("finds the book's usual reading, by the same author", () => {
+    expect(librivoxIdFrom(answer, { title: "Frankenstein", authors: ["Mary Shelley"] })).toBe("381");
+    expect(librivoxIdFrom({ books: [answer.books[2]] }, { title: "Frankenstein", authors: ["Mary Shelley"] })).toBe("12");
+  });
+
+  it("finds nothing rather than another book", () => {
+    expect(librivoxIdFrom(answer, { title: "Frankenstein", authors: ["Junji Ito"] })).toBeNull();
+    expect(librivoxIdFrom(answer, { title: "Frankenstein", authors: [] })).toBeNull();
+    expect(librivoxIdFrom({ error: "Audiobooks could not be found" }, { title: "Emma", authors: ["Jane Austen"] })).toBeNull();
+    expect(librivoxIdFrom(null, { title: "Emma", authors: ["Jane Austen"] })).toBeNull();
   });
 });

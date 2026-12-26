@@ -6,6 +6,8 @@ import {
   appleBooksIdFrom,
   appleBooksSearch,
   getACopy,
+  librivoxIdFrom,
+  librivoxSearch,
   NO_SOURCES,
   sameTitle,
   sourcesFromOpenLibrary,
@@ -14,11 +16,12 @@ import {
 } from "@/domain/get-a-copy";
 import { referralIdsFrom, type ReferralContext } from "@/domain/referrals";
 import { saveToCatalog } from "@/lib/catalog-writes";
-import { openLibraryJson } from "@/lib/open-library";
+import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
 import { createClient } from "@/lib/supabase/server";
 
 const TIMEOUT_MS = 5000;
 const APPLE_TIMEOUT_MS = 4000;
+const LIBRIVOX_TIMEOUT_MS = 4000;
 const FIELDS = "key,title,publisher,id_project_gutenberg,id_standard_ebooks,id_librivox,editions,editions.publisher";
 
 interface SourcesRow {
@@ -85,6 +88,72 @@ async function lookUpAppleBooks(book: SourcesRow): Promise<string | null> {
   if (!res.ok) throw new Error(`Apple's search responded ${res.status}`);
   return appleBooksIdFrom(await res.json(), book);
 }
+
+/** The book's audiobook on LibriVox, from its own list. Null when it has none or can't be reached: the ebook doesn't wait for it. */
+async function lookUpLibrivox(book: Pick<SourcesRow, "title" | "authors">): Promise<string | null> {
+  try {
+    const res = await fetch(librivoxSearch(book.title), {
+      signal: AbortSignal.timeout(LIBRIVOX_TIMEOUT_MS),
+      headers: { Accept: "application/json", "User-Agent": catalogUserAgent() },
+      next: { revalidate: 86_400 },
+    });
+    // Its answer for "no such audiobook".
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`LibriVox responded ${res.status}`);
+    return librivoxIdFrom(await res.json(), book);
+  } catch (error) {
+    console.warn("LibriVox lookup failed", error);
+    return null;
+  }
+}
+
+/**
+ * Makes sure we know where a book can be had for free, before it goes on a club's shelf. Only
+ * Standard Ebooks and LibriVox count: both only take books that are out of copyright in the US.
+ * Asks again when the first lookup found neither, or only the ebook, since both keep adding
+ * books and Open Library knows only part of LibriVox's list.
+ */
+export async function ensureFreeEdition(supabase: SupabaseClient, bookId: string): Promise<"free" | "not_free" | "unreachable"> {
+  const { data: book, error } = await supabase.from("books").select(SOURCES).eq("id", bookId).maybeSingle<SourcesRow>();
+  if (error || !book) return "unreachable";
+  if (book.comic_kind) return "not_free";
+  const known = { standardEbooks: book.standard_ebooks_id ?? null, librivox: book.librivox_id ?? null };
+  if (known.standardEbooks && known.librivox) return "free";
+
+  let ebook = known.standardEbooks;
+  let audiobook = known.librivox;
+  let unreachable = false;
+  if (!ebook) {
+    try {
+      const found = await lookUp(book);
+      ebook = found.standardEbooksId;
+      audiobook ??= found.librivoxId;
+      // The first time anyone asked about this book: keep the rest of the answer too.
+      if (!book.sources_checked_at) await saveSources(book.id, found);
+    } catch (reason) {
+      console.warn("Club shelf: Open Library lookup failed", reason);
+      unreachable = true;
+    }
+  }
+  audiobook ??= await lookUpLibrivox(book);
+
+  if (ebook !== known.standardEbooks || audiobook !== known.librivox) {
+    const saved = await saveToCatalog("add_free_editions", { p_book: book.id, p_standard_ebooks: ebook, p_librivox: audiobook });
+    // The database only takes a book whose free edition it knows.
+    if (!saved && !known.standardEbooks && !known.librivox) return "unreachable";
+  }
+  if (ebook || audiobook) return "free";
+  return unreachable ? "unreachable" : "not_free";
+}
+
+const saveSources = (bookId: string, sources: BookSources) =>
+  saveToCatalog("set_book_sources", {
+    p_book: bookId,
+    p_publishers: sources.publishers,
+    p_gutenberg: sources.gutenbergId,
+    p_standard_ebooks: sources.standardEbooksId,
+    p_librivox: sources.librivoxId,
+  });
 
 export interface GetACopyResult {
   card: GetACopy | null;
@@ -155,14 +224,12 @@ export async function loadGetACopy(
 /** Looks the book up on Open Library and saves what it found. Null when it couldn't be reached. */
 async function findSources(book: SourcesRow): Promise<BookSources | null> {
   try {
-    const sources = await lookUp(book);
-    await saveToCatalog("set_book_sources", {
-      p_book: book.id,
-      p_publishers: sources.publishers,
-      p_gutenberg: sources.gutenbergId,
-      p_standard_ebooks: sources.standardEbooksId,
-      p_librivox: sources.librivoxId,
-    });
+    let sources = await lookUp(book);
+    // A classic with a free ebook usually has an audiobook too, whether or not Open Library lists it.
+    if (!sources.librivoxId && (sources.standardEbooksId || sources.gutenbergId)) {
+      sources = { ...sources, librivoxId: await lookUpLibrivox(book) };
+    }
+    await saveSources(book.id, sources);
     return sources;
   } catch (error) {
     console.warn("Get a copy: Open Library lookup failed", error);

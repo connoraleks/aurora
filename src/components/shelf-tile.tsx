@@ -1,0 +1,68 @@
+import type { ComponentProps, ReactNode } from "react";
+import Link from "next/link";
+import { MorphCover } from "@/components/cover-morph";
+import { LitBook } from "@/components/ui/book-cover";
+import type { ShelfLabel } from "@/domain/shelf-label";
+import type { ShelfLook } from "@/domain/shelf-look";
+import { cn } from "@/lib/cn";
+import { BookGlow, CoverReflection, ShelfEdgeLabel, shelfProps } from "./shelf-look";
+
+/**
+ * Covers standing on boards, as many to a row as fit: your bookcase and a club's shelf. Each
+ * `<li>` in it starts with a `<ShelfPlank />` when the look has a shelf style.
+ */
+export function CoverShelf({ look, className, ...props }: { look?: Pick<ShelfLook, "shelf" | "back"> | null } & ComponentProps<"ul">) {
+  return (
+    <ul
+      className={cn(
+        "cover-shelf grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6",
+        look && look.shelf !== "none" && "shelved",
+        className,
+      )}
+      data-shelf-tiles
+      {...(look && shelfProps(look))}
+      {...props}
+    />
+  );
+}
+
+/**
+ * One book standing on the shelf: its cover, then its label on the shelf's edge. With no shelf
+ * style there's no edge: pass `below` for what stands under the cover instead.
+ */
+export function ShelfTile({
+  href,
+  book,
+  label,
+  glow = false,
+  below,
+  current = false,
+}: {
+  href: string;
+  book: { id: string; title: string; authors: string[]; cover_url: string | null };
+  label: ShelfLabel | null;
+  /** What you're in the middle of lights up in its cover's own colors. */
+  glow?: boolean;
+  below?: ReactNode;
+  /** The book whose panel is open beside the shelf. */
+  current?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn("group flex flex-col", !label && "gap-2")}
+      title={`${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`}
+      aria-current={current || undefined}
+    >
+      <span className="shelf-stand relative block">
+        {glow && <BookGlow title={book.title} src={book.cover_url} />}
+        <LitBook className="transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1">
+          <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-full" />
+        </LitBook>
+        {label && <CoverReflection title={book.title} src={book.cover_url} />}
+        <span aria-hidden className="shelf-shadow absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
+      </span>
+      {label ? <ShelfEdgeLabel label={label} named /> : below}
+    </Link>
+  );
+}
