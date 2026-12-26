@@ -189,6 +189,11 @@ struct BookDetailView: View {
             }
             events = (try? await api.progressEvents(shelfEntryId: entryId)) ?? events
         }
+        // A friend's copy asked for on the page over this one, or given back here.
+        .onChange(of: shelf.borrowing) {
+            guard let bookId else { return }
+            Task { await model.loadBorrowOffers(api: api, bookId: bookId) }
+        }
         // Nothing to show of a copy that's gone: back to where the page was opened from.
         .onChange(of: copyIsGone, initial: true) { _, gone in
             guard gone, !leaving else { return }
@@ -226,13 +231,14 @@ struct BookDetailView: View {
 
     // MARK: Layout
 
-    private enum Card { case state, about, copy, people, comic, more, moreLike }
+    private enum Card { case state, borrowed, about, copy, people, comic, more, moreLike }
 
     /// One card of the page. Every card goes through here, because each has to be boxed: with
     /// all of them inside the page's own value, building it ran an iPhone out of stack (`boxed`).
     private func card(_ card: Card, _ book: PageBook) -> AnyView {
         switch card {
         case .state: stateCard(book).boxed()
+        case .borrowed: borrowedCard(book).boxed()
         case .about: aboutCard(book).boxed()
         case .copy: getCopyCard(book).boxed()
         case .people: peopleCard(book).boxed()
@@ -260,6 +266,7 @@ struct BookDetailView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     card(.state, book)
+                    card(.borrowed, book)
                     card(.copy, book)
                     card(.people, book)
                     card(.comic, book)
@@ -291,12 +298,14 @@ struct BookDetailView: View {
             VStack(spacing: 16) {
                 hero(book, proxy: proxy, wide: false)
                 card(.state, book)
+                card(.borrowed, book)
                 allCards(book)
             }
         case .twoCards:
             VStack(spacing: 16) {
                 hero(book, proxy: proxy, wide: true)
                 card(.state, book)
+                card(.borrowed, book)
                 cardColumns(book)
             }
         case .sideBySide(let twoCards):
@@ -305,6 +314,7 @@ struct BookDetailView: View {
                 VStack(spacing: 16) {
                     hero(book, proxy: proxy, wide: false)
                     card(.state, book)
+                    card(.borrowed, book)
                     // With one column of cards beside the header (the unfolded Duo held
                     // sideways), "More" goes under the progress card: the two sides come out
                     // about the same height, so the left half isn't empty as you scroll.
@@ -446,6 +456,14 @@ struct BookDetailView: View {
     @ViewBuilder
     private func stateCard(_ book: PageBook) -> some View {
         if let entry = book.entry { statePanel(entry) } else { addCard }
+    }
+
+    /// Whose it is and when it goes back, while the copy you have is a friend's.
+    @ViewBuilder
+    private func borrowedCard(_ book: PageBook) -> some View {
+        if let loan = shelf.borrowed(bookId: book.id) {
+            BorrowedCard(api: api, loan: loan, today: today)
+        }
     }
 
     /// Want to read, reading now, or already read, for a book that isn't in your library yet.
@@ -892,17 +910,21 @@ struct BookDetailView: View {
         return card.withoutFreeEbook()
     }
 
+    /// Anything for "Get a copy": stores, a free edition, or a friend who would lend theirs
+    /// (all a comic has).
+    private var hasCopies: Bool { copies != nil || !model.borrowOffers.isEmpty }
+
     /// A book you don't have yet (not in your library, or still on your list) gets a short
     /// card right under what it's about; once you're reading it or have read it, "Get a copy"
     /// is a row of "More".
     private func showsCopyCard(_ book: PageBook) -> Bool {
-        (book.entry == nil || book.entry?.status == "want_to_read") && copies != nil
+        (book.entry == nil || book.entry?.status == "want_to_read") && hasCopies
     }
 
     @ViewBuilder
     private func getCopyCard(_ book: PageBook) -> some View {
-        if showsCopyCard(book), let card = copies {
-            GetACopyCard(card: card, style: .short) { try await addFreeEbook($0, for: book) }
+        if showsCopyCard(book) {
+            GetACopyCard(card: copies, offers: model.borrowOffers, style: .short) { try await addFreeEbook($0, for: book) }
         }
     }
 
@@ -983,6 +1005,7 @@ struct BookDetailView: View {
     @ViewBuilder
     private func placeRows(_ entry: ShelfEntry) -> some View {
         shelvesRow(entry)
+        LendRow(api: api, entry: entry, today: today)
         // Older websites send no finish dates, and could not save one.
         if entry.canHaveFinishDate, shelf.stats?.finishGoals != nil {
             BookMoreSheetRow(
@@ -1015,8 +1038,8 @@ struct BookDetailView: View {
                 : "Off. You see all club discussion, even what's ahead.",
             isOn: Binding(get: { entry.spoilerShield }, set: { setSpoilerShield(entry, $0) })
         )
-        if entry.status != "want_to_read", let card = copies {
-            GetACopyCard(card: card, style: .row) { try await addFreeEbook($0, to: entry) }
+        if entry.status != "want_to_read", hasCopies {
+            GetACopyCard(card: copies, offers: model.borrowOffers, style: .row) { try await addFreeEbook($0, to: entry) }
         }
         // Before then, "Add your file" is by the main buttons.
         if local != nil || audio != nil || entry.status == "finished" || entry.status == "did_not_finish" {

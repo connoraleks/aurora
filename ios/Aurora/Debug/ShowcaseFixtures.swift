@@ -543,6 +543,13 @@ enum ShowcaseFixtures {
         case "start_buddy_read": return s(id(951))
         case "buddy_read": return buddyRead
         case "my_buddy_reads": return [Any]()
+        case "friends_lending": return friendsLending(book: (params["p_book"] as? String)?.lowercased())
+        case "my_lending": return lends ? myLending : [Any]()
+        case "my_borrowing": return lends ? myBorrowing : [Any]()
+        case "free_to_share":
+            return [(rivers, true, true), (pines, true, false), (salt, false, true)].map { b, ebook, audiobook in
+                book(b).merging(["ebook": ebook, "audiobook": audiobook]) { $1 }
+            }
         case "friend_league":
             guard sociable else { return [Any]() }
             let weekStart = day(-6 - 7 * (params["p_weeks_ago"] as? Int ?? 0))
@@ -1184,10 +1191,62 @@ enum ShowcaseFixtures {
         case "profile": return .notification("people/samlee")
         case "friend": return .notification("people/leomartins")
         case "league": return .notification("friends/league")
+        case "lending": return .notification("friends/lending")
+        case "borrow": return .notification("friends/lending/\(s(id(1602)))")
         case "club-books", "club-people", "club-polls", "club-goal", "club-wishlists":
             return .notification("clubs/\(s(club))/\(screen.dropFirst("club-".count))")
         default: return nil
         }
+    }
+
+    // MARK: Lending
+
+    /// `-showcaseHome lending`: Sam lends one book to Leo, is asked for another, and has one of
+    /// Priya's to give back in two days. Friends' own copies are on their shelf either way.
+    static var lends: Bool { Showcase.homeState.contains("lending") }
+
+    /// Friends' copies, or only the ones of one book. A book's page shows an offer only with
+    /// `-showcaseHome lending`, so its other pictures stay as they were.
+    static func friendsLending(book asked: String?) -> [Any] {
+        guard asked == nil || lends else { return [] }
+        func copy(_ n: Int, _ owner: UUID, _ b: UUID, _ more: [String: Any] = [:]) -> [String: Any] {
+            [
+                "user_book_id": s(id(n)), "owner": person(owner), "book": book(b), "state": "home", "remind_days": 28, "due_on": NSNull(),
+                "with_me": false, "holder": NSNull(), "percent": NSNull(), "waiting": [Any](), "my_request": NSNull(), "not_now": false,
+            ].merging(more) { $1 }
+        }
+        let copies = [
+            copy(1601, ana, ember),
+            copy(1603, leo, tide, ["remind_days": 14]),
+            copy(1604, priya, orchard, ["remind_days": NSNull()]),
+            copy(1602, priya, lantern, [
+                "state": "out", "due_on": day(16), "holder": person(ana), "percent": 34,
+                "waiting": [["person": person(leo), "me": false, "asked_at": ago(minutes: 60 * 24 * 2)]],
+            ]),
+            copy(1605, ana, salt, ["state": "kept"]),
+        ]
+        return copies.filter { asked == nil || ($0["book"] as? [String: Any])?["id"] as? String == asked }
+    }
+
+    static var myLending: [Any] {
+        [
+            [
+                "user_book_id": s(ePines), "book": book(pines), "on": true, "remind_days": 28, "note": "Signed, please keep the jacket on", "kept": false,
+                "loan": ["id": s(id(1701)), "person": person(leo), "due_on": day(9), "asked_back": false, "percent": 62] as [String: Any],
+                "waiting": [["id": s(id(1702)), "person": person(dana), "asked_at": ago(minutes: 60 * 30), "message": NSNull()]],
+            ] as [String: Any],
+            [
+                "user_book_id": s(eSalt), "book": book(salt), "on": true, "remind_days": 14, "note": NSNull(), "kept": false, "loan": NSNull(),
+                "waiting": [["id": s(id(1703)), "person": person(ana), "asked_at": ago(minutes: 60 * 5), "message": "No rush, any time after the holidays"]],
+            ],
+        ]
+    }
+
+    static var myBorrowing: [Any] {
+        [[
+            "id": s(id(1704)), "status": "lent", "user_book_id": s(id(1606)), "owner": person(priya), "book": book(rivers), "my_book_id": s(rivers),
+            "due_on": day(2), "asked_back": false, "ask_back_note": NSNull(), "note": "Mind the loose page near the end",
+        ] as [String: Any]]
     }
 
     // MARK: Writes

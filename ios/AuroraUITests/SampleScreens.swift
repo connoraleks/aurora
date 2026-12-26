@@ -14,6 +14,7 @@ enum SampleScreens {
         ("club", "Next book vote"), ("discussion", "What did you think?"), ("club-books", "Where everyone is"), ("club-people", "Ana Reyes"),
         ("club-polls", "Snack theme for Thursday?"), ("club-wishlists", "Wishlist overlap"),
         ("profile", "Sam Lee"), ("friend", "Challenge to a duel"), ("league", "League and duels"),
+        ("lending", "Ask to borrow"), ("borrow", "Add a message"),
         ("club-goal", "Who's adding to it"),
     ]
 }

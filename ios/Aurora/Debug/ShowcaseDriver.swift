@@ -229,6 +229,9 @@ enum ShowcaseDriver {
         // The book page's "More" card with a row open: its shelves, and its reading log.
         case "book-shelves":
             return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Shelves…"), .wait(1), .scroll(4000, 0.6)]
+        // How a copy of yours is lent (with `-showcaseHome lending`: who has it and who waits).
+        case "book-lend":
+            return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Lend this copy…"), .wait(1)]
         case "book-log":
             return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Reading log…"), .wait(1), .scroll(4000, 0.6)]
         // "Your highlights" open (the reader's marks kept on the account).

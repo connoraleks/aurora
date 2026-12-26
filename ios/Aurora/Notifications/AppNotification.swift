@@ -71,6 +71,9 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var finishBy: String?
         var perDay: Int?
         var perDayUnit: String?
+        /// A paper book on loan: the day it goes back, and who is next once it's home.
+        var dueOn: String?
+        var nextName: String?
 
         enum CodingKeys: String, CodingKey {
             case actorName = "actor_name", actorIds = "actor_ids", count, username
@@ -86,6 +89,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case profileUsername = "profile_username"
             case percent
             case label, week, weeks, endsOn = "ends_on"
+            case dueOn = "due_on", nextName = "next_name"
             case finishBy = "finish_by", perDay = "per_day", perDayUnit = "per_day_unit", started
         }
     }
@@ -115,6 +119,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
         let people = max(1, d.actorIds?.count ?? 1)
         let snippet = d.snippet.map { DiscussionCopy.display($0, filter: filterProfanity) }
         func others(_ n: Int) -> String { n == 1 ? "1 other" : "\(n) others" }
+        let due = d.dueOn.map { FinishPlan.date(String($0.prefix(10)), today: String($0.prefix(10))) }
 
         switch kind {
         case "friend_request":
@@ -149,6 +154,20 @@ struct AppNotification: Codable, Identifiable, Hashable {
             // "Behind" is wrong for a book that isn't started (a date on a Want to read book).
             return Text(title: d.started == false ? "Time to start \(book)" : "You're a little behind in \(book)",
                         body: d.perDay.flatMap { n in by.map { "\(FinishPlan.amount(n, unit)) a day gets you there by \($0)." } })
+        case "loan_request":
+            return Text(title: "\(actor) would like to borrow \(book)", body: snippet.map { "“\($0)”" } ?? "Say yes when you're ready to hand it over.")
+        case "loan_lent":
+            return Text(title: "\(actor) is lending you \(book)", body: due.map { "It goes back by \($0)." } ?? "There's no return date.")
+        case "loan_asked_back":
+            return Text(title: "\(actor) would like \(book) back", body: snippet.map { "“\($0)”" } ?? "Give it back when you next see each other.")
+        case "loan_due":
+            return Text(title: "\(book) goes back to \(actor) soon", body: due.map { "By \($0). Still reading? You can keep it two more weeks." })
+        case "loan_past_due":
+            return Text(title: "\(actor) still has \(book)", body: due.map { "It was due back \($0)." })
+        case "loan_more_time":
+            return Text(title: "\(actor) is keeping \(book) a little longer", body: due.map { "Now due back \($0). You can still ask for it back." })
+        case "loan_returned":
+            return Text(title: "\(actor) gave \(book) back", body: d.nextName.map { "\($0) is next on the waitlist." })
         case "club_invite":
             return Text(title: "\(actor) invited you to join \(club)", body: "Accept or decline in Social.")
         case "club_owner":
@@ -289,6 +308,12 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "finish_behind":
             // The date is in the book's Finish by row, under More.
             return d.bookId.map { .book($0) } ?? .list
+        case "loan_request", "loan_past_due", "loan_more_time", "loan_returned":
+            // Your copy: who asked and who has it is in the book's Lend row, under More.
+            return d.bookId.map { .book($0) } ?? .myLending
+        case "loan_lent", "loan_asked_back", "loan_due":
+            // A friend's copy: giving it back is under where you are in the book.
+            return d.bookId.map { .book($0) } ?? .lending
         case "message", "club_message", "message_reply":
             return subjectId.map { .chat($0) } ?? .messages
         case "club_invite":
@@ -346,6 +371,11 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case cheers
         /// League and duels, a page under Social's Friends half.
         case league
+        /// Friends' lending shelf, a page under Social's Friends half, and one friend's copy on it.
+        case lending
+        case borrow(UUID)
+        /// Your own Lending shelf in the Library.
+        case myLending
         /// Social's Clubs half itself (a club invite waits there).
         case clubs
         /// One conversation: a club's chat, or the messages with a friend.
@@ -369,10 +399,12 @@ struct AppNotification: Codable, Identifiable, Hashable {
         switch parts.first {
         case "friends":
             if parts.count > 1 && parts[1].hasPrefix("league") { return .league }
+            if parts.count > 1 && parts[1] == "lending" { return parts.count > 2 ? UUID(uuidString: parts[2]).map(Destination.borrow) ?? .lending : .lending }
             return fragment == "activity" ? .cheers : .friends
         case "buddy-reads": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.buddyRead) ?? .friends : .friends
         case "messages": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.chat) ?? .messages : .messages
         case "notifications": return .list
+        case "shelf": return pieces[0].contains("shelf=lending") ? .myLending : nil
         case "audible": return .audibleSetup
         case "goal": return .club(.goals)
         case "reports": return .web("reports")
@@ -430,7 +462,7 @@ struct NotifyPrefs: Equatable {
         ("discussion", "Club discussions", "New posts you can read without spoilers. Several posts fold into one."),
         ("meetings", "Meetings", "New, moved and canceled meetings, and a reminder the day before."),
         ("clubs", "Club news", "Votes, polls, the next club read, finished quests, club goals, being made a club's owner, and new members (for admins)."),
-        ("friends", "Friends and invites", "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, and when someone accepts your request."),
+        ("friends", "Friends and invites", "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, books you lend and borrow, and when someone accepts your request."),
         ("cheers", "Cheers", "When friends cheer your reading."),
         ("goals", "Your goals", "When you fall behind on a book you want to finish by a date."),
     ]

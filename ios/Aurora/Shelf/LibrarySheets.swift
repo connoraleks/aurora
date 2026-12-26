@@ -104,9 +104,12 @@ struct ShelfNameMenu: View {
     /// Entry ids that exist, so counts skip books since removed.
     let present: Set<UUID>
     @Binding var selected: UUID?
+    /// Your own Library: the Lending and Borrowed shelves, which fill themselves, while they
+    /// hold something. Opening one closes the shelf of yours that was open.
+    var loans: [LoanShelf] = []
+    var openLoan: Binding<LoanShelf.Kind?> = .constant(nil)
     /// Your own Library only.
     var actions: Actions? = nil
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     struct Actions {
         let new: () -> Void
@@ -115,6 +118,25 @@ struct ShelfNameMenu: View {
         let delete: () -> Void
     }
 
+    /// What the menu's list has a check beside.
+    private enum Choice: Hashable { case all, shelf(UUID), loan(LoanShelf.Kind) }
+    private var choice: Binding<Choice> {
+        Binding {
+            if let loan { return .loan(loan.id) }
+            return open.map { .shelf($0.id) } ?? .all
+        } set: { new in
+            switch new {
+            case .all: (selected, openLoan.wrappedValue) = (nil, nil)
+            case .shelf(let id): (selected, openLoan.wrappedValue) = (id, nil)
+            case .loan(let kind): (selected, openLoan.wrappedValue) = (nil, kind)
+            }
+        }
+    }
+
+    private var loan: LoanShelf? { loans.first { $0.id == openLoan.wrappedValue } }
+    private var openName: String { loan?.name ?? open?.name ?? allLabel }
+    private var openCount: Int { loan.map(count) ?? open.map(count) ?? total }
+    private func count(_ l: LoanShelf) -> Int { l.entryIds.filter(present.contains).count }
     private var open: ShelfCollection? { selected.flatMap { id in collections.first { $0.id == id } } }
     private func count(_ c: ShelfCollection) -> Int { c.entryIds.filter(present.contains).count }
 
@@ -123,12 +145,19 @@ struct ShelfNameMenu: View {
             name(menu: false)
         } else {
             Menu {
-                Picker("Shelf", selection: $selected) {
-                    Text("\(allLabel) (\(total))").tag(UUID?.none)
-                    ForEach(collections) { Text("\($0.name) (\(count($0)))").tag(UUID?.some($0.id)) }
+                Picker("Shelf", selection: choice) {
+                    Text("\(allLabel) (\(total))").tag(Choice.all)
+                    ForEach(collections) { Text("\($0.name) (\(count($0)))").tag(Choice.shelf($0.id)) }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
+                if !loans.isEmpty {
+                    Picker("With friends", selection: choice) {
+                        ForEach(loans) { Text("\($0.name) (\(count($0)))").tag(Choice.loan($0.id)) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                }
                 if let actions {
                     Section {
                         Button("New shelf", systemImage: "plus", action: actions.new)
@@ -151,21 +180,35 @@ struct ShelfNameMenu: View {
             .menuOrder(.fixed)
             .buttonStyle(.plain)
             .accessibilityLabel("Shelf")
-            .accessibilityValue("\(open?.name ?? allLabel), \(Bookcase.countLabel(open.map(count) ?? total))")
+            .accessibilityValue("\(openName), \(Bookcase.countLabel(openCount))")
         }
     }
 
-    /// With shelves to pick from it's a pill like the round buttons beside it, with up and down
-    /// arrows for "pick one": a bare name with a down arrow read as one more heading that folds.
     private func name(menu: Bool) -> some View {
+        PickOneLabel(symbol: "books.vertical", name: openName, count: openCount, menu: menu)
+    }
+}
+
+/// What's picked in a menu over some shelves (one of yours, one friend's), with how many books
+/// it holds. With something to pick from it's a pill like the round buttons beside it, with up
+/// and down arrows for "pick one": a bare name with a down arrow read as one more heading that
+/// folds.
+struct PickOneLabel: View {
+    let symbol: String
+    let name: String
+    let count: Int
+    var menu = true
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: menu ? 8 : 7) {
             // The name needs the room at the largest text sizes.
             if menu && !typeSize.isAccessibilitySize {
-                Image(systemName: "books.vertical").font(.subheadline.weight(.medium)).foregroundStyle(Theme.inkMuted)
+                Image(systemName: symbol).font(.subheadline.weight(.medium)).foregroundStyle(Theme.inkMuted)
                     .accessibilityHidden(true)
             }
-            Text(open?.name ?? allLabel).font(menu ? .body.weight(.semibold) : .title3.weight(.semibold)).foregroundStyle(Theme.ink)
-            Text("\(open.map(count) ?? total)").font(menu ? .body : .title3).monospacedDigit().foregroundStyle(Theme.inkFaint)
+            Text(name).font(menu ? .body.weight(.semibold) : .title3.weight(.semibold)).foregroundStyle(Theme.ink)
+            Text("\(count)").font(menu ? .body : .title3).monospacedDigit().foregroundStyle(Theme.inkFaint)
                 .layoutPriority(1)
             if menu {
                 Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)

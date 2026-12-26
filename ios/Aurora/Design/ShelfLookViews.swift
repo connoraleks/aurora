@@ -289,6 +289,12 @@ struct ShelfEdgeLabel: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title).foregroundStyle(face.colors.ink.color).lineLimit(1)
             HStack(spacing: 4) {
+                // Whoever has a lent or borrowed book, by their face.
+                if let who = label.who {
+                    AvatarImage(url: who.avatarUrl, name: who.displayName)
+                        .frame(width: face.labelHeight * 0.42, height: face.labelHeight * 0.42)
+                        .accessibilityHidden(true)
+                }
                 switch label.second {
                 case .stars(let rating):
                     // As large as the words while they fit under the cover, else smaller.

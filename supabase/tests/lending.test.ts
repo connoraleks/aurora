@@ -368,7 +368,8 @@ describe("free to share", () => {
   it("lists books with a free edition, yours first, and no others", async () => {
     await db.admin(
       `insert into public.books (title, gutenberg_id, librivox_id, standard_ebooks_id) values
-       ('A Free Ebook', 84, null, null), ('B Free Audiobook', null, 77, null), ('C Free Both', 85, 78, null)`,
+       ('A Free Ebook', 84, null, 'mary-shelley/a-free-ebook'), ('B Free Audiobook', null, 77, null), ('C Free Both', 85, 78, null),
+       ('D Only On Gutenberg', 86, null, null)`,
     );
     const [mine] = await db.admin<{ id: string }>("select id from public.books where title = 'C Free Both'");
     await db.as(dee, (q) => q("insert into public.user_books (book_id, status) values ($1, 'finished')", [mine.id]));

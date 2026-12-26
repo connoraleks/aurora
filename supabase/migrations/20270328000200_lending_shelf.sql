@@ -468,9 +468,11 @@ as $$
 $$;
 
 /**
- * Books anyone in the US may copy, with a free edition we know the address of (Project
- * Gutenberg, Standard Ebooks, LibriVox). Yours first. Sending one is a recommendation: the
- * friend gets the free edition from its own site, and nothing leaves your library.
+ * Books anyone in the US may copy, with a free edition we know the address of. Standard Ebooks
+ * and LibriVox only take books out of copyright in the US; Project Gutenberg also has a few
+ * whose owners allowed it, so its number alone doesn't list a book here. Yours first. Sending
+ * one is a recommendation: the friend gets the free edition from its own site, and nothing
+ * leaves your library.
  */
 create function public.free_to_share(p_limit int default 12)
 returns table (id uuid, title text, authors text[], cover_url text, ebook boolean, audiobook boolean, mine boolean)
@@ -484,7 +486,7 @@ as $$
   from public.books b
   cross join lateral (select exists (select 1 from public.user_books ub where ub.book_id = b.id and ub.user_id = auth.uid()) as mine) m
   where b.merged_into is null and b.comic_kind is null
-    and (b.standard_ebooks_id is not null or b.gutenberg_id is not null or b.librivox_id is not null)
+    and (b.standard_ebooks_id is not null or b.librivox_id is not null)
   order by m.mine desc, b.title
   limit least(greatest(coalesce(p_limit, 12), 1), 50);
 $$;
