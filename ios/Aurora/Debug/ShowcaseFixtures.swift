@@ -406,7 +406,8 @@ enum ShowcaseFixtures {
         ]
         t["comment_reactions"] = []
         t["reading_goals"] = [["user_id": s(me), "year": Calendar.current.component(.year, from: Date()), "books": 30]]
-        t["user_settings"] = sociable ? [["user_id": s(me), "league_joined_at": ago(minutes: 60 * 24 * 30), "public_page": false, "shelf_visibility": "friends_and_clubs"]] : []
+        // The theme too: a row without one reads as Night, over the Paper that was asked for.
+        t["user_settings"] = sociable ? [["user_id": s(me), "theme": Showcase.theme, "league_joined_at": ago(minutes: 60 * 24 * 30), "public_page": false, "shelf_visibility": "friends_and_clubs"]] : []
         t["notifications"] = []
         t["achievements"] = []
         t["blocks"] = []
