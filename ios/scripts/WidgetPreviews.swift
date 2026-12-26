@@ -173,7 +173,7 @@ struct ShelfSheet: View {
         reading.reading = [.init(id: UUID(), bookId: UUID(), title: "The Butcher's Masquerade", authors: ["Matt Dinniman"], percent: 72,
                                  remaining: nil, finishText: nil, coverFile: style.isGlass ? "ember.png" : nil, format: "audiobook",
                                  totalSeconds: 90000, pageCount: 720, tint: style.isGlass ? "#C4512A" : "#3FA34D", genre: "fantasy",
-                                 spinePalette: .init(base: "#040603", accent: "#26f307", ink: "#26f307"))]
+                                 spinePalette: .init(base: "#040603", accent: "#26f307", ink: "#26f307"), seriesKey: "dungeoncrawlercarl")]
         return reading
     }
 
@@ -592,9 +592,18 @@ enum Samples {
         ("The Gunslinger", "Stephen King", 255, "fantasy", "#39190e", "#d57f2b", "#d57f2b"),
     ]
 
+    /// The series some are in and their number there, for shelving by series; a series' spines match.
+    private static let series: [String: (String, Double)] = [
+        "Red Rising": ("redrising", 1), "The Gunslinger": ("darktower", 1), "The Waste Lands": ("darktower", 3),
+        "Carl’s Doomsday Scenario": ("dungeoncrawlercarl", 2), "The Dungeon Anarchist’s Cookbook": ("dungeoncrawlercarl", 3),
+        "The Gate of the Feral Gods": ("dungeoncrawlercarl", 4), "The Fall of Hyperion": ("hyperioncantos", 2),
+        "The Three-Body Problem": ("remembranceofearthspast", 1), "The Lightning Thief": ("percyjackson", 1),
+    ]
+
     /// Then two whose colors aren't known: one with its cover's main color, one with nothing.
     static let spines: [WidgetSnapshot.Spine] = books.map {
-        .init(title: $0.0, tint: nil, author: $0.1, pages: $0.2, genre: $0.3, palette: .init(base: $0.4, accent: $0.5, ink: $0.6))
+        .init(title: $0.0, tint: nil, author: $0.1, pages: $0.2, genre: $0.3, palette: .init(base: $0.4, accent: $0.5, ink: $0.6),
+              series: series[$0.0]?.0, seriesPlace: series[$0.0]?.1)
     } + [
         .init(title: "Tress of the Emerald Sea", tint: "#1E6B52", author: "Brandon Sanderson", pages: 369, genre: "fantasy"),
         .init(title: "Fern Country", tint: nil),
@@ -604,21 +613,12 @@ enum Samples {
 
     /// The same reader with every shelf the Bookshelf widget can show.
     static let shelves: WidgetSnapshot = {
-        // Series for shelving by series.
-        let series: [String: (String, Double)] = [
-            "Red Rising": ("red rising", 1), "The Gunslinger": ("the dark tower", 1), "The Waste Lands": ("the dark tower", 3),
-            "Carl’s Doomsday Scenario": ("dungeon crawler carl", 2), "The Dungeon Anarchist’s Cookbook": ("dungeon crawler carl", 3),
-            "The Gate of the Feral Gods": ("dungeon crawler carl", 4), "The Fall of Hyperion": ("hyperion", 2),
-            "The Three-Body Problem": ("three body", 1), "The Lightning Thief": ("percy jackson", 1),
-        ]
         let books = spines.enumerated().map { i, spine in
             var book = spine
             book.id = UUID()
             // The last two have no cover: their titles stand in.
             book.coverFile = i < spines.count - 2 ? coverFile(i) : nil
             book.finishedOn = String(format: "2026-%02d-10", i / 2 + 1)
-            book.series = series[spine.title]?.0
-            book.seriesPlace = series[spine.title]?.1
             return book
         }
         var all = reader

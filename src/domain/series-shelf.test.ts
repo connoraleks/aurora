@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bookcaseSections, sortEntries, type BookcaseEntry } from "./bookcase";
-import { parseSeriesFix, seriesEdit, seriesOf, seriesShelves, titleSeries, withTitleSeries } from "./series-shelf";
+import { parseSeriesFix, seriesEdit, seriesGenres, seriesOf, seriesShelves, titleSeries, withTitleSeries } from "./series-shelf";
 
 let n = 0;
 function entry(
@@ -217,5 +217,24 @@ describe("seriesEdit", () => {
     expect(seriesEdit(entry("Dune Messiah", { catalog }), typed("Dune  Chronicles", "2.5"))).toEqual({ series_name: "Dune Chronicles", series_position: 2.5 });
     expect(seriesEdit(entry("Dune Messiah", { catalog }), typed("", "3"))).toHaveProperty("error");
     expect(seriesEdit(entry("Dune Messiah", { catalog }), typed("Dune", "two"))).toHaveProperty("error");
+  });
+});
+
+describe("seriesGenres", () => {
+  const genres: Record<string, string | null> = { a: "fantasy", b: "horror", c: "horror", d: "thriller", e: "fantasy", f: null };
+  const book = (id: string, series?: string) => entry(id, { id, catalog: series ? { name: series } : undefined });
+  const of = (...books: BookcaseEntry[]) => Object.fromEntries(seriesGenres(books, (e) => genres[e.id]));
+
+  it("gives a series the genre most of its books have", () => {
+    expect(of(book("a", "The Dark Tower"), book("b", "The Dark Tower"), book("c", "Dark Tower Series"))).toEqual({ darktower: "horror" });
+  });
+
+  it("breaks a tie by name, whatever order the books are in", () => {
+    expect(of(book("d", "Pair"), book("a", "Pair"))).toEqual({ pair: "fantasy" });
+    expect(of(book("a", "Pair"), book("d", "Pair"))).toEqual({ pair: "fantasy" });
+  });
+
+  it("leaves out books with no series and series with no known genre", () => {
+    expect(of(book("e"), book("f", "Unknown"))).toEqual({});
   });
 });

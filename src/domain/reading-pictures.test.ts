@@ -21,7 +21,7 @@ import {
   type FinishedCopy,
 } from "./reading-pictures";
 import { SHARE_CARD_EMPTY, SHARE_CARD_KINDS, shareCardFileName } from "./share-card";
-import { fallbackPalette } from "./spines";
+import { fallbackPalette, spinePaint } from "./spines";
 import type { DayActivity } from "./stats";
 
 const day = (over: Partial<DayActivity> = {}): DayActivity => ({ date: "2026-12-24", pages: 0, seconds: 0, listenedPages: 0, percent: 0, minutes: 0, ...over });
@@ -105,11 +105,11 @@ describe("the stack", () => {
     expect(stackCardData([finish("Secret", { hidden: true }), finish("Saga #1", { isIssue: true }), finish("Dune", { finishedOn: null })])).toBeNull();
   });
 
-  it("wears each cover's own colors when they're known", () => {
+  it("wears each cover's own colors, toned as on the bookcase, when they're known", () => {
     const palette = { base: "#112233", accent: "#ffffff", ink: "#f4ebdd" };
     const [known, other] = stackCardData([finish("Dune", { coverUrl: "https://covers/a.jpg" }), finish("It", { coverUrl: "https://covers/b.jpg" })], { "https://covers/a.jpg": palette })!.books;
-    expect(known.palette).toEqual(palette);
-    expect(other.palette).toEqual(fallbackPalette("It"));
+    expect(known.palette).toEqual(spinePaint(palette));
+    expect(other.palette).toEqual(spinePaint(fallbackPalette("It")));
   });
 
   it("words its lines", () => {

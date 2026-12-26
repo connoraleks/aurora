@@ -5,7 +5,9 @@
  * the iPhone app (ios/Aurora/Domain/ClubHub.swift) say exactly the same thing.
  */
 
+import { planDate } from "./finish-by";
 import { wholePercent } from "./progress";
+import { daysBetween } from "./stats";
 
 export interface StandingRow {
   user_id: string;
@@ -41,14 +43,37 @@ export function clubStanding(
   return `${minePart} · ${leaderPart}`;
 }
 
+/**
+ * The "Finish by" line under the current book: the day the club aims to be done, and how far
+ * off it is. A club that never meets can run on this and its comments alone.
+ */
+export function finishByStatus(finishBy: string | null, today: string): string {
+  if (!finishBy) return "No date set";
+  const left = daysBetween(today, finishBy);
+  const when =
+    left === 0 ? "today" : left > 0 ? `${left} ${left === 1 ? "day" : "days"} left` : `${-left} ${left === -1 ? "day" : "days"} ago`;
+  return `${planDate(finishBy, today)} · ${when}`;
+}
+
+/** Where the date picker starts for a club that has no date yet, or one that has passed. */
+export const CLUB_FINISH_DAYS = 28;
+
+/** What the club page says when no meeting is coming up. */
+export function noMeetingLine(isAdmin: boolean): string {
+  return isAdmin ? "Nothing scheduled. Optional." : "Nothing scheduled yet.";
+}
+
 export interface RoundLike {
   title: string;
   status: string;
 }
 
-/** The vote row: what the open round is doing, and the word on its badge (none when closed). */
-export function voteStatus(round: RoundLike | null | undefined): { line: string; badge: string | null } {
-  if (!round) return { line: "No round open", badge: null };
+/**
+ * The vote row: what the open round is doing, and the word on its badge (none when closed).
+ * With no round open but wishlists in, the page shows what the club could vote on.
+ */
+export function voteStatus(round: RoundLike | null | undefined, lists = 0): { line: string; badge: string | null } {
+  if (!round) return { line: lists > 0 ? "No round open: see what the club wants" : "No round open", badge: null };
   if (round.status === "voting") return { line: `${round.title}: voting open`, badge: "Vote" };
   return { line: `${round.title}: nominations open`, badge: "Nominate" };
 }
@@ -73,7 +98,8 @@ export function wishlistStatus(overlapCount: number, topTitle: string | null, li
     return `${overlapCount} ${overlapCount === 1 ? "book" : "books"} on 2+ lists${topTitle ? `, top: ${topTitle}` : ""}`;
   }
   if (lists <= 0) return "Bring your wishlist to find shared picks";
-  return `${lists} ${lists === 1 ? "list" : "lists"} brought`;
+  // Nothing in common yet, but the page still shows what everyone wants to read.
+  return lists === 1 ? "1 list brought" : `${lists} lists: see what everyone wants to read`;
 }
 
 /** `shown` is how many upcoming meetings were loaded; the club page loads three at most. */

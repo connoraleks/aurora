@@ -30,7 +30,7 @@ struct Suggestion: Decodable, Identifiable, Hashable {
     /// The catalog book, when Book Worms already has it.
     let bookId: UUID?
     let candidate: BookCandidate
-    /// Why it's here: "Maya rated it 4.5★".
+    /// Why it's here: "Maya rated it 4.5★". Empty when the row's title says it all.
     let reason: String
     let people: [SuggestionPerson]
     let rating: OutsideRating?
