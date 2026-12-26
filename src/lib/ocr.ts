@@ -1,9 +1,11 @@
+import { rowText } from "@/domain/player-screenshot";
+
 /**
  * Text from a screenshot, in the browser. Nothing is uploaded: tesseract.js runs as
  * WebAssembly on the reader's device (its engine and English model download once from a CDN).
  * Player screens are usually light text on a dark cover-coloured background, which OCR reads
  * poorly, so the image is turned grey, flipped to dark-on-light when needed and stretched for
- * contrast first.
+ * contrast first. One line per row, with tabs between things that stand apart (`rowText`).
  */
 export async function recognizeScreenshot(file: Blob): Promise<string> {
   const bitmap = await createImageBitmap(file);
@@ -35,8 +37,13 @@ export async function recognizeScreenshot(file: Blob): Promise<string> {
   const { createWorker } = await import("tesseract.js");
   const worker = await createWorker("eng");
   try {
-    const { data } = await worker.recognize(canvas);
-    return data.text;
+    const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
+    if (!data.blocks) return data.text;
+    return data.blocks
+      .flatMap((block) => block.paragraphs)
+      .flatMap((paragraph) => paragraph.lines)
+      .map((line) => rowText(line.words.map(({ text, bbox }) => ({ text, x0: bbox.x0, x1: bbox.x1, height: bbox.y1 - bbox.y0 }))))
+      .join("\n");
   } finally {
     await worker.terminate();
   }
