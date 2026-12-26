@@ -370,7 +370,7 @@ struct ClubView: View {
             overlaps = (try? await overlapTask) ?? []
             wishlists = (try? await wishlistsTask) ?? []
             chat = await chatTask
-            freeBooks = (try? await shelfTask) ?? (0, nil)
+            freeBooks = (try? await shelfTask) ?? (count: 0, latest: nil)
             if detail.myRole.isAdmin { openReports = await api.openReportCount(clubId: clubId) }
             if let url = detail.current?.book.coverURL, backdrop == nil {
                 backdrop = await CoverLoader.image(for: url)
