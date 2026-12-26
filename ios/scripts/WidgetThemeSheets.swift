@@ -91,7 +91,7 @@ private struct ShelfTile: View {
         Tile(size: ThemeSheets.medium) {
             YearShelfView(entry: entry, size: .systemMedium, setup: setup)
         } back: {
-            YearShelfBackground(background: setup.backdrop, deepens: setup.deepens, book: entry.snapshot?.reading.first, theme: entry.theme)
+            YearShelfBackground(background: setup.backdrop(on: entry.theme), deepens: setup.deepens, book: entry.snapshot?.reading.first, theme: entry.theme)
         }
     }
 }
@@ -171,8 +171,7 @@ private struct FollowSheet: View {
                     Titled(title: "Continue reading") { ContinueTile(entry: entry) }
                     Titled(title: "Book and stats") { StatsTile(entry: entry) }
                     Titled(title: "Cover") { CoverMediumTile(entry: entry) }
-                    Titled(title: "Bookshelf, app theme") { ShelfTile(entry: entry, setup: ShelfSetup(style: .themeAccent, background: .theme)) }
-                    Titled(title: "Bookshelf, main color") { ShelfTile(entry: entry, setup: ShelfSetup(style: .themeAccent, background: .themeMain)) }
+                    Titled(title: "Bookshelf") { ShelfTile(entry: entry, setup: ShelfSetup(style: .themeAccent, background: .theme)) }
                     Titled(title: "Today's rings") { RingsTile(entry: entry) }
                     Titled(title: "Reading goal") { GoalTile(entry: entry) }
                 }

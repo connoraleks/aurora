@@ -74,26 +74,19 @@ final class WidgetThemeTests: XCTestCase {
         XCTAssertEqual(WidgetThemeSync.make(cream)?.accent, AppTheme.resolveAccent(cream)?.page)
     }
 
-    /// The Bookshelf's two theme backgrounds and the Cover's panel are one wall, in every theme with
-    /// a color. On Rainy window the shelf's main color used to be a pale blue beside a dark Cover.
-    func testTheShelfsMainColorMatchesTheOtherWidgets() throws {
+    /// The Bookshelf, the Cover's panel and the other widgets draw one wall, in every theme with a
+    /// color. On Rainy window the shelf could be a pale blue beside a dark Cover.
+    func testEveryWidgetDrawsTheThemesPage() throws {
         for preset in AppTheme.presets {
             let look = theme(preset.backdrop.rawValue, preset.accent.rawValue)
             guard let made = WidgetThemeSync.make(look), made.backdrop == .wash else { continue }
             let page = try XCTUnwrap(AppTheme.pageColors(look, .night))
-            XCTAssertEqual(made.mainWall, made.wall, preset.id)
-            XCTAssertEqual(made.mainWall?.top, page.first, preset.id)
-            XCTAssertEqual(made.mainWall?.isLight, false, preset.id)
+            XCTAssertEqual([made.wall?.top, made.wall?.bottom], [page.first, page.last], preset.id)
+            XCTAssertEqual(made.wall?.isLight, false, preset.id)
         }
-        for color in ["#005871", "#f5e6c8", "#808080"] {
-            let made = try XCTUnwrap(WidgetThemeSync.make(theme("custom", "cream", backdropColor: color)))
-            let painted = try XCTUnwrap(ShelfWall.painted(color))
-            XCTAssertEqual(made.mainWall, made.wall, color)
-            XCTAssertEqual([made.mainWall?.top, made.mainWall?.bottom], [painted.top.lowercased(), painted.bottom.lowercased()], color)
-        }
-        // Nothing to paint for the app's own glow: the shelf keeps walnut's brown.
-        XCTAssertNil(WidgetThemeSync.make(theme("glow", "sage"))?.mainWall)
-        XCTAssertNil(WidgetThemeSync.make(theme("cover", "cream"))?.mainWall)
+        // Nothing to paint for the app's own glow or the book's cover.
+        XCTAssertNil(WidgetThemeSync.make(theme("glow", "sage"))?.wall)
+        XCTAssertNil(WidgetThemeSync.make(theme("cover", "cream"))?.wall)
     }
 
     /// Every preset and some hard custom colors, on the page and on the tiles over it, as drawn and

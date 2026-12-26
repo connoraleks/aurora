@@ -60,10 +60,6 @@ struct WidgetAppTheme: Codable, Equatable {
         return ShelfWall(top: top, bottom: bottom, ink: ink, inkMuted: ink, isLight: page?.isLight ?? false)
     }
 
-    /// The Bookshelf's "My app theme's main color". A color you picked is the page already. A
-    /// ready-made theme's color is much paler as picked than on its page, so that's the page too.
-    var mainWall: ShelfWall? { wall ?? ShelfWall.painted(mainColor) }
-
     /// The app's own amber, for a theme (or no theme) that keeps it.
     static let amber = "#f0b768"
 }

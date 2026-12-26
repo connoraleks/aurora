@@ -47,7 +47,7 @@ widget looked before the setting existed, so a widget already on a Home Screen n
 | Order | Shelf order, Newest finished first, Author, Series, Title, Color |
 | Show | Spines or Covers |
 | Shelf | Walnut, Oak, White, Black, My app theme's main color, My app theme's accent, Blush, Mustard yellow, Terracotta, Sage green, Midnight blue, Burgundy, Plum, Glass, No shelf, and four older glass looks (night glow, your book's cover, the same muted, my app theme) |
-| Background | Match the shelf, eleven plain colors, My app theme's main color, My app theme's accent, Smoked glass, Night glow, Your book's cover, Your book's cover, muted, My app theme |
+| Background | Match the shelf, eleven plain colors, My app theme's accent, Smoked glass, Night glow, Your book's cover, Your book's cover, muted, My app theme |
 | Custom title, Show title, Show book count | The heading over the shelf |
 | Outline books left in your goal | The dashed outlines on the year's shelf |
 
@@ -60,10 +60,12 @@ Previews: [settings](widgets/bookshelf-settings-large-phone.jpg), [shelves](widg
   shelf gives them the background they had. Don't hide them with an options provider: iOS then stores the
   setting another way, and widgets already set lose their look on the update.
 - The theme's main color (a custom backdrop's color, or a preset's first) and accent reach the widget as
-  picked in `WidgetAppTheme`, which the app rewrites when the theme changes. The shelf is painted with them. As a
-  background, the main color is the same wall as My app theme (`WidgetAppTheme.mainWall`): a ready-made theme's
-  color as picked is much paler than its page, and didn't match the Cover (Connor, 2026-12-25). Match the shelf puts each on
-  the other (and mustard and terracotta on cream). `ShelfWall.painted` picks dark or cream ink for any color.
+  picked in `WidgetAppTheme`, which the app rewrites when the theme changes. The shelf is painted with them.
+  Match the shelf puts the main color on the accent, the accent on My app theme, and mustard and terracotta on cream.
+- Background has no main color of its own: it was removed because a ready-made theme's color as picked is much
+  paler than its page and didn't match the Cover (Connor, 2026-12-26). A widget set to it has `themeMain` saved,
+  which `ShelfBackground.init(rawValue:)` reads as My app theme. Keep that line.
+- `ShelfWall.painted` picks dark or cream ink for any color.
 - The Cover widget's panel on My theme is the app's page (`WidgetAppTheme.wall`), as on every other widget, with
   cream or dark words by the color ([previews](widgets/cover-my-theme.jpg)).
 - iOS lays a soft light over a widget's background on the Home Screen and not over what's drawn in front of it

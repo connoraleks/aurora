@@ -65,8 +65,9 @@ enum ShelfStyle: String, AppEnum, CaseIterable {
         }
     }
 
-    /// The background that goes with it: Match the shelf. Each of your theme's two colors goes
-    /// with the other one, and mustard and terracotta with cream, as they'd vanish on themselves.
+    /// The background that goes with it: Match the shelf. A shelf in your theme's main color goes on
+    /// its accent, and one in the accent on My app theme (see `ShelfSetup.backdrop(on:)`). Mustard and
+    /// terracotta go on cream, as they'd vanish on themselves.
     var background: ShelfBackground {
         switch self {
         case .cozy: .brown
@@ -74,7 +75,7 @@ enum ShelfStyle: String, AppEnum, CaseIterable {
         case .white: .gray
         case .black: .black
         case .themeMain: .themeAccent
-        case .themeAccent: .themeMain
+        case .themeAccent: .theme
         case .blush: .blush
         case .sage: .sage
         case .blue: .blue
@@ -89,10 +90,16 @@ enum ShelfStyle: String, AppEnum, CaseIterable {
     }
 }
 
-/// What's behind the books.
+/// What's behind the books. My app theme's main color was here too until it became the same wall as My
+/// app theme (Connor, 2026-12-26). A Bookshelf set to it has "themeMain" saved, which reads as My app theme.
 enum ShelfBackground: String, AppEnum, CaseIterable {
-    case match, brown, black, cream, gray, themeMain, themeAccent, blush, mustard, terracotta, sage, blue, burgundy, plum
+    case match, brown, black, cream, gray, themeAccent, blush, mustard, terracotta, sage, blue, burgundy, plum
     case smoked, night, cover, softCover, theme
+
+    init?(rawValue: String) {
+        guard let known = Self.allCases.first(where: { $0.rawValue == rawValue }) ?? (rawValue == "themeMain" ? .theme : nil) else { return nil }
+        self = known
+    }
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Background"
     static var caseDisplayRepresentations: [ShelfBackground: DisplayRepresentation] = [
@@ -101,7 +108,6 @@ enum ShelfBackground: String, AppEnum, CaseIterable {
         .black: "Black",
         .cream: "Cream",
         .gray: "Pale gray",
-        .themeMain: "My app theme's main color",
         .themeAccent: "My app theme's accent",
         .blush: "Blush",
         .mustard: "Mustard yellow",
@@ -118,13 +124,12 @@ enum ShelfBackground: String, AppEnum, CaseIterable {
     ]
 
     /// The plain colors, and your app theme's own; nil for the ones drawn their own way, which are all
-    /// dark, and for a theme with no main color, which gets walnut's brown.
+    /// dark, and for a theme with no color of its own.
     func wall(_ theme: WidgetAppTheme?) -> ShelfWall? {
         switch self {
         case .black: .black
         case .cream: .cream
         case .gray: .gray
-        case .themeMain: theme?.mainWall
         case .themeAccent: ShelfWall.painted(theme?.accentColor ?? WidgetAppTheme.amber)
         case .blush: .blush
         case .mustard: .mustard
@@ -246,14 +251,18 @@ struct ShelfSetup {
     /// The dashed outlines for the rest of the yearly goal.
     var showsOutlines = true
 
-    /// What's drawn behind the books: the chosen background, or the shelf's own.
-    var backdrop: ShelfBackground { background == .match ? style.background : background }
+    /// What's drawn behind the books: the chosen background, or the shelf's own. A shelf in your
+    /// theme's accent keeps walnut's brown behind it while your theme has no color of its own.
+    func backdrop(on theme: WidgetAppTheme?) -> ShelfBackground {
+        guard background == .match else { return background }
+        return style == .themeAccent && theme?.wall == nil ? .brown : style.background
+    }
     /// Darker behind the heading, so it reads over a white cover (4.5:1). The older glass shelves,
     /// which are on Match the shelf, keep the shade they had.
     var deepens: Bool { background != .match }
     /// Drawn with your app theme, which is then read with the snapshot.
     var usesTheme: Bool {
-        style == .themeMain || style == .themeAccent || [.theme, .themeMain, .themeAccent].contains(backdrop)
+        style == .themeMain || style == .themeAccent || [.theme, .themeAccent].contains(background == .match ? style.background : background)
     }
 }
 
