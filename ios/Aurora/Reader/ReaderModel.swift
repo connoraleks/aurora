@@ -787,6 +787,9 @@ final class ReaderModel {
         switch action {
         case .highlight(let selected, let colour):
             addHighlight(selected, colour: colour)
+        case .unhighlight(let selected):
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            annotations?.apply(clearing(selected))
         case .resize(let id, let selected):
             annotations?.update(id: id) { mark in
                 mark.position.offset = selected.offset
@@ -819,6 +822,37 @@ final class ReaderModel {
         controller?.reloadHighlights()
     }
 
+    /// Whether every word selected is highlighted already, so Highlight takes the highlight off.
+    func isHighlighted(_ selected: SelectedText) -> Bool {
+        HighlightEdit.covers(
+            NSRange(location: selected.offset, length: selected.length),
+            with: (annotations?.highlights(inChapter: selected.chapter) ?? []).map(HighlightEdit.range(of:)),
+            in: chapterText(selected.chapter)
+        )
+    }
+
+    /// Whether carrying this out deletes a note the reader wrote on a highlight.
+    func losesNote(_ action: SelectionAction) -> Bool {
+        switch action {
+        case .unhighlight(let selected): clearing(selected).losesNote
+        case .removeHighlight(let id): annotations?.annotations.first { $0.id == id }?.note?.isEmpty == false
+        default: false
+        }
+    }
+
+    private func clearing(_ selected: SelectedText) -> HighlightEdit.Change {
+        HighlightEdit.clear(
+            NSRange(location: selected.offset, length: selected.length),
+            from: annotations?.highlights(inChapter: selected.chapter) ?? [],
+            in: chapterText(selected.chapter)
+        )
+    }
+
+    /// A chapter's text, which highlights' places count along.
+    private func chapterText(_ chapter: Int) -> NSString? {
+        session?.cachedContent(at: chapter)?.canonicalText as NSString?
+    }
+
     /// Highlights a passage. Highlights it overlaps or touches become part of it, so the
     /// same words are never highlighted twice.
     private func addHighlight(_ selected: SelectedText, colour: HighlightColour) {
@@ -827,14 +861,12 @@ final class ReaderModel {
         let existing = annotations.highlights(inChapter: selected.chapter)
         let merged = SelectionMath.merged(
             NSRange(location: selected.offset, length: selected.length),
-            with: existing.map { NSRange(location: $0.position.offset, length: $0.length) }
+            with: existing.map(HighlightEdit.range(of:))
         )
         let range = merged.range
         let absorbed = merged.absorbed.map { existing[$0] }
         var text = selected.text
-        if !absorbed.isEmpty, let canonical = session?.cachedContent(at: selected.chapter)?.canonicalText as NSString?,
-           NSMaxRange(range) <= canonical.length
-        {
+        if !absorbed.isEmpty, let canonical = chapterText(selected.chapter), NSMaxRange(range) <= canonical.length {
             text = QuoteText.clean(canonical.substring(with: range))
         }
         let order = session?.document.readingOrder ?? []
@@ -843,7 +875,7 @@ final class ReaderModel {
         let now = Date()
         annotations.replace(ids: Set(absorbed.map(\.id)), with: Annotation(
             id: UUID(), kind: .highlight, position: position, length: range.length, colour: colour.rawValue,
-            excerpt: text, note: nil, chapterTitle: chapterTitle(for: position),
+            excerpt: text, note: HighlightEdit.note(joining: absorbed), chapterTitle: chapterTitle(for: position),
             createdAt: absorbed.map(\.createdAt).min() ?? now, updatedAt: now, bookTitle: title
         ))
     }

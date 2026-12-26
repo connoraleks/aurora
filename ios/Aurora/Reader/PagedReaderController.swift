@@ -33,6 +33,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     var onSelectionAction: ((SelectionAction) -> Void)?
     /// A chapter's saved highlights, for its pages to draw.
     var highlightsProvider: ((Int) -> [HighlightSpan])?
+    /// Whether every word selected is highlighted already: Highlight then takes it off.
+    var isHighlighted: ((SelectedText) -> Bool)?
+    /// Whether carrying this out deletes a note on a highlight, so the reader is asked first.
+    var losesNote: ((SelectionAction) -> Bool)?
     /// What clubmates said in a chapter, for its pages to mark.
     var clubMarksProvider: ((Int) -> [ClubMarkSpan])?
     /// A tap on a club mark: its chip, or the words themselves.

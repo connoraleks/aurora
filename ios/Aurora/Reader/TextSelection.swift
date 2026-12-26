@@ -81,6 +81,8 @@ struct SelectedText: Equatable {
 /// What the reader asked for from the selection menu, for the model to carry out.
 enum SelectionAction: Equatable {
     case highlight(SelectedText, HighlightColour)
+    /// Take the highlight off these words, leaving the rest of a longer highlight.
+    case unhighlight(SelectedText)
     /// Move an existing highlight's ends to the new selection.
     case resize(UUID, SelectedText)
     case recolour(UUID, HighlightColour)

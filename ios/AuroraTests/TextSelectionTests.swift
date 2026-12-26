@@ -327,4 +327,71 @@ final class HighlightStoreTests: XCTestCase {
         XCTAssertEqual(reopened.highlights.map(\.id), [whole.id])
         XCTAssertEqual(reopened.highlights.first?.length, 30)
     }
+
+    // MARK: - Highlight as a toggle
+
+    private let text = "over the angel, a devotion he\u{2019}s only ever heard" as NSString
+
+    private func marked(_ words: String, note: String? = nil, colour: HighlightColour = .yellow) -> Annotation {
+        let range = text.range(of: words)
+        var mark = highlight(1, range.location, range.length, colour: colour)
+        mark.excerpt = words
+        mark.note = note
+        return mark
+    }
+
+    private func covers(_ words: String, _ marks: [Annotation]) -> Bool {
+        HighlightEdit.covers(text.range(of: words), with: marks.map(HighlightEdit.range(of:)), in: text)
+    }
+
+    func testOnlyWordsThatAreAllHighlightedCountAsHighlighted() {
+        XCTAssertFalse(covers("the angel", []))
+        XCTAssertFalse(covers("the angel", [marked("devotion")]))
+        XCTAssertFalse(covers("the angel", [marked("angel")]), "a mix is highlighted, not cleared")
+        XCTAssertTrue(covers("the angel", [marked("the angel")]))
+        XCTAssertTrue(covers("angel", [marked("over the angel, a devotion")]), "part of a longer one")
+        XCTAssertTrue(covers("the angel, a", [marked("the angel"), marked("a devotion")]), "two side by side")
+        XCTAssertTrue(covers("angel, ", [marked("angel")]), "a comma and a space are not words")
+        XCTAssertFalse(covers(", ", [marked("angel")]))
+    }
+
+    func testClearingAWholeHighlightRemovesIt() {
+        let mark = marked("the angel")
+        let change = HighlightEdit.clear(text.range(of: "the angel,"), from: [mark, marked("devotion")], in: text)
+        XCTAssertEqual(change, HighlightEdit.Change(removed: [mark]))
+        XCTAssertFalse(change.losesNote)
+        XCTAssertTrue(HighlightEdit.clear(text.range(of: "the angel"), from: [marked("angel", note: "Who?")], in: text).losesNote)
+    }
+
+    func testClearingPartOfAHighlightKeepsTheRestAndItsNote() {
+        let mark = marked("over the angel, a devotion", note: "Who?", colour: .pink)
+        let store = AnnotationStore(bookKey: "k", directory: directory)
+        store.add(mark)
+        let change = HighlightEdit.clear(text.range(of: "angel"), from: store.highlights, in: text)
+        XCTAssertFalse(change.losesNote)
+        store.apply(change)
+
+        let left = AnnotationStore(bookKey: "k", directory: directory).highlights
+        XCTAssertEqual(left.map(\.excerpt), ["over the", "a devotion"])
+        XCTAssertEqual(left.map { text.substring(with: HighlightEdit.range(of: $0)) }, ["over the", "a devotion"])
+        XCTAssertEqual(left.map(\.note), ["Who?", nil])
+        XCTAssertEqual(left.map(\.colour), ["pink", "pink"])
+        XCTAssertEqual(left.first?.id, mark.id)
+
+        // The start taken off: the rest is the same highlight, note and all.
+        let end = HighlightEdit.clear(text.range(of: "over the angel"), from: [mark], in: text)
+        XCTAssertEqual(end.changed.map(\.excerpt), ["a devotion"])
+        XCTAssertEqual(end.changed.map(\.note), ["Who?"])
+        XCTAssertTrue(end.added.isEmpty && end.removed.isEmpty)
+    }
+
+    func testClearingAcrossTwoHighlightsTrimsBoth() {
+        let change = HighlightEdit.clear(text.range(of: "angel, a"), from: [marked("the angel"), marked("a devotion")], in: text)
+        XCTAssertEqual(change.changed.map(\.excerpt), ["the", "devotion"])
+    }
+
+    func testHighlightsThatBecomeOneKeepTheirNotes() {
+        XCTAssertEqual(HighlightEdit.note(joining: [marked("devotion", note: "Two"), marked("the angel", note: "One"), marked("over")]), "One\n\nTwo")
+        XCTAssertNil(HighlightEdit.note(joining: [marked("over")]))
+    }
 }

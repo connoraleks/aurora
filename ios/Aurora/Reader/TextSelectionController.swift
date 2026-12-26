@@ -7,7 +7,7 @@ import UIKit
 /// Press and hold a word, then drag: the selection grows word by word from the word first
 /// pressed. Lifting without dragging leaves that one word selected, ready to be dragged out to
 /// a sentence. A finished selection has a handle at each end to adjust it by the letter, and a
-/// menu: Copy, Look Up, Highlight, Share (for one word, Look Up opens the word sheet, with Save
+/// menu: Copy, Look Up, Highlight (Unhighlight when every word already is), Share (for one word, Look Up opens the word sheet, with Save
 /// word). When one of the reader's clubs is on this book, that menu is a panel with emoji and
 /// Comment too (`SelectionPanel`). Tapping a saved highlight selects it, with a menu to
 /// recolour or remove it.
@@ -456,6 +456,9 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         return SelectedText(chapter: selection.chapter, offset: start, length: end - start, text: text)
     }
 
+    /// Every word selected is highlighted already, so Highlight takes the highlight off.
+    private var isHighlighted: Bool { selectedText().map { host?.isHighlighted?($0) ?? false } ?? false }
+
     private var selectsOneWord: Bool { selectedText().flatMap { QuoteText.singleWord($0.text) } != nil }
 
     // MARK: - Menu
@@ -477,6 +480,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         let isWord = selectsOneWord
         let shown = UIHostingController(rootView: SelectionPanel(
             isWord: isWord,
+            isHighlighted: isHighlighted,
             isDarkPage: host.theme.isDark,
             canSharePicture: host.canShareCard?() == true,
             act: { [weak self] in self?.perform($0) }
@@ -525,6 +529,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         case .react(let kind): send(.react(text, kind))
         case .comment: send(.comment(text))
         case .highlight(let colour): send(.highlight(text, colour ?? HighlightColour.lastUsed))
+        case .unhighlight: send(.unhighlight(text))
         case .quote: send(.saveQuote(text))
         case .sharePicture: send(.shareCard(text))
         case .copy, .lookUp, .shareText: break
@@ -583,9 +588,13 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
             }
             return UIMenu(children: [copy, update] + comment + [saveQuote, share])
         }
-        let highlight = UIAction(title: "Highlight", image: UIImage(systemName: "highlighter")) { [weak self] _ in
+        let isHighlighted = isHighlighted
+        let highlight = UIAction(
+            title: isHighlighted ? "Unhighlight" : "Highlight",
+            image: UIImage(systemName: isHighlighted ? "eraser" : "highlighter")
+        ) { [weak self] _ in
             guard let self, let text = self.selectedText() else { return }
-            self.send(.highlight(text, HighlightColour.lastUsed))
+            self.send(isHighlighted ? .unhighlight(text) : .highlight(text, HighlightColour.lastUsed))
         }
         return UIMenu(children: (selectsOneWord ? [lookUp, copy] : [copy, lookUp]) + [highlight, saveQuote, share])
     }
@@ -596,8 +605,16 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
 
     private func send(_ action: SelectionAction) {
         let handler = host?.onSelectionAction
+        let asksFirst = host?.losesNote?(action) == true
         clear()
-        handler?(action)
+        guard asksFirst, let host else {
+            handler?(action)
+            return
+        }
+        let alert = UIAlertController(title: "Remove the highlight and its note?", message: "The note you wrote on it is deleted too.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Remove", style: .destructive) { _ in handler?(action) })
+        host.present(alert, animated: true)
     }
 
     private func copy() {

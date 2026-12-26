@@ -8,11 +8,14 @@ struct SelectionPanel: View {
         case comment
         /// Nil is the color used last.
         case highlight(HighlightColour?)
+        case unhighlight
         case quote, copy, lookUp, shareText, sharePicture
     }
 
     /// One word: Look Up takes Quote's place in the row, and Quote goes under More.
     let isWord: Bool
+    /// Every word is highlighted already: Highlight becomes Unhighlight.
+    let isHighlighted: Bool
     let isDarkPage: Bool
     /// The picture is drawn by the website, so it's only offered when signed in.
     let canSharePicture: Bool
@@ -54,7 +57,11 @@ struct SelectionPanel: View {
                 }
                 .buttonStyle(.plain)
                 Spacer(minLength: 0)
-                word("Highlight", .highlight(nil))
+                if isHighlighted {
+                    word("Unhighlight", .unhighlight)
+                } else {
+                    word("Highlight", .highlight(nil))
+                }
                 Spacer(minLength: 0)
                 if isWord {
                     word("Look Up", .lookUp)
