@@ -250,6 +250,8 @@ struct ShelfBackHere: View {
 struct ShelfFace: Equatable {
     let colors: ShelfLook.LabelColors
     let labelHeight: CGFloat
+    /// Glass: what stands on the board is mirrored in it (`CoverReflection`).
+    let mirrors: Bool
 
     /// The board above a label (its lit edge included) and below it.
     static let above: CGFloat = 7
@@ -264,6 +266,7 @@ struct ShelfFace: Equatable {
     init?(style: ShelfLook.Style, typeSize: DynamicTypeSize) {
         guard let colors = style.labelColors else { return nil }
         self.colors = colors
+        mirrors = style == .glass
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(min(typeSize, Self.largestType)))
         labelHeight = max(32, UIFontMetrics(forTextStyle: .caption2).scaledValue(for: 32, compatibleWith: traits).rounded())
     }
@@ -351,12 +354,102 @@ extension EnvironmentValues {
     }
 }
 
+// MARK: Reflections and glows
+
+/// Whose cover to draw again: in the board under a book, or glowing behind it.
+struct CoverPicture: Equatable {
+    let title: String
+    let image: UIImage?
+    let url: URL?
+
+    /// The art alone, at the size a cover in a grid loads, so it's the same picture from memory.
+    var art: CoverArt { CoverArt(title: title, image: image, url: url, words: false) }
+}
+
+/// A book mirrored in the glass board under it: its cover again, upside down, behind the label,
+/// which lets a little of it through (ShelfLook.Style.labelColors). `.shelf-reflection` on the website.
+struct CoverReflection: View {
+    let picture: CoverPicture
+    /// The board's height (ShelfFace.height).
+    let height: CGFloat
+
+    var body: some View {
+        Color.clear
+            .overlay(alignment: .top) {
+                picture.art
+                    .aspectRatio(2.0 / 3.0, contentMode: .fill)
+                    .scaleEffect(y: -1)
+            }
+            .frame(height: height - 2)
+            .clipped()
+            .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+            .opacity(0.8)
+            .padding(.top, 2)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// On a book's label: mirrors the book in its board, on a shelf that does (glass).
+    func mirrors(_ picture: CoverPicture?, in face: ShelfFace) -> some View {
+        background(alignment: .top) {
+            if face.mirrors, let picture { CoverReflection(picture: picture, height: face.height) }
+        }
+    }
+}
+
+/// The books being read glow in their own colors: each one's cover again, blurred, behind it.
+/// Drawn by the grid, behind every tile and over the shelf's back, so no glow lies on another
+/// book or on a label. On boards it stops at the board. Off and Calm follow Theme > Cover glow
+/// (`.book-glow` on the website).
+private struct BookGlows: View {
+    let tiles: [ShelfTileKey.Tile]
+    let onBoards: Bool
+    let proxy: GeometryProxy
+    @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
+    @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
+
+    /// How far a glow may reach past its book, and the art past it before it's blurred.
+    private static let reach: CGFloat = 44
+    private static let spread: CGFloat = 14
+
+    private var strength: Double {
+        guard style != "plain" else { return 0 }
+        return (style == "calm" ? 0.5 : 0.95) * min(1, Double(intensity) / 100)
+    }
+
+    var body: some View {
+        let glowing = tiles.compactMap { tile in tile.glow.map { (picture: $0, rect: proxy[tile.bounds]) } }
+        if strength > 0 {
+            ForEach(glowing.indices, id: \.self) { i in
+                let width = glowing[i].rect.width, height = width * 1.5
+                Color.clear
+                    .overlay {
+                        glowing[i].picture.art
+                            .frame(width: width + Self.spread * 2, height: height + Self.spread * 2)
+                            .clipped()
+                            .saturation(1.6)
+                            .blur(radius: 16)
+                    }
+                    .frame(width: width + Self.reach * 2, height: height + Self.reach * 2)
+                    .frame(height: height + Self.reach * (onBoards ? 1 : 2), alignment: .top)
+                    .clipped()
+                    .opacity(strength)
+                    .offset(x: glowing[i].rect.minX - Self.reach, y: glowing[i].rect.minY - Self.reach)
+            }
+        }
+    }
+}
+
 /// Where each tile of a cover grid sits, so the grid can draw a board under every row.
 struct ShelfTileKey: PreferenceKey {
     struct Tile: Equatable {
         let bounds: Anchor<CGRect>
         /// The height of what stands in the tile, as a share of its width: 1.5 for a cover.
         let stand: CGFloat
+        /// The cover that glows behind what stands there: a book being read.
+        var glow: CoverPicture? = nil
     }
 
     static let defaultValue: [Tile] = []
@@ -368,16 +461,17 @@ struct ShelfTileKey: PreferenceKey {
 
 extension View {
     /// Marks a tile of a cover grid: what stands in it is `stand` times as tall as the tile is wide.
-    func shelfTile(stand: CGFloat = 1.5) -> some View {
-        anchorPreference(key: ShelfTileKey.self, value: .bounds) { [ShelfTileKey.Tile(bounds: $0, stand: stand)] }
+    func shelfTile(stand: CGFloat = 1.5, glow: CoverPicture? = nil) -> some View {
+        anchorPreference(key: ShelfTileKey.self, value: .bounds) { [ShelfTileKey.Tile(bounds: $0, stand: stand, glow: glow)] }
     }
 }
 
 /// The boards under a cover grid: one per row, right under what stands there, running the
 /// grid's whole width and a little past it. With a back, it goes behind everything from a
 /// little above the first row's tallest tile down to the last board, with no gap between rows.
+/// Between the two, the glow of the books being read. Without a shelf style only that is drawn.
 struct ShelfBoards: View {
-    let material: ShelfLook.Material
+    let material: ShelfLook.Material?
     /// How tall each board is (ShelfFace.height).
     let height: CGFloat
     let tiles: [ShelfTileKey.Tile]
@@ -400,13 +494,17 @@ struct ShelfBoards: View {
                         .offset(x: -bleed, y: row.top)
                 }
             }
-            ForEach(Self.rows(standing.map(\.line)), id: \.self) { y in
-                ShelfBoard(material: material, height: height)
-                    .frame(width: proxy.size.width + bleed * 2)
-                    .offset(x: -bleed, y: y)
+            BookGlows(tiles: tiles, onBoards: material != nil, proxy: proxy)
+            if let material {
+                ForEach(Self.rows(standing.map(\.line)), id: \.self) { y in
+                    ShelfBoard(material: material, height: height)
+                        .frame(width: proxy.size.width + bleed * 2)
+                        .offset(x: -bleed, y: y)
+                }
             }
         }
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// Where one tile stands: its top, and the line its board is drawn at.

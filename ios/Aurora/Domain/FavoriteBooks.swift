@@ -1,0 +1,119 @@
+import Foundation
+
+/// The books behind a profile's favorites: a stack of covers for each favorite author and
+/// series, how many of them are read, and the band of covers behind the reader's name (the
+/// banner). Worked out from the shelf the viewer may already see, so nothing here shows a book
+/// the bookcase below wouldn't; where the shelf isn't shared, favorites are names and the banner
+/// is the Top 8 the database sends for that viewer.
+/// Mirrors src/domain/favorite-books.ts; tests on both sides use the same cases.
+struct FavoriteBooks: Equatable {
+    /// How many covers a favorite's stack shows.
+    static let stackSize = 4
+    /// The most covers the banner holds, and the fewest it takes: with less than a row, the header stays plain.
+    static let bannerMax = 14
+    static let bannerMin = 5
+
+    struct Stack: Equatable, Identifiable {
+        /// The favorite as its owner wrote it.
+        let name: String
+        let books: [SpaceBook]
+        /// "12 read", "3 of 3 read", or how many are on the shelf when none is read yet.
+        let detail: String
+        var id: String { name }
+    }
+
+    private(set) var authors: [Stack] = []
+    private(set) var series: [Stack] = []
+    /// Favorites with no book on the shelf: shown by name.
+    private(set) var otherAuthors: [String] = []
+    private(set) var otherSeries: [String] = []
+    /// The covers behind the name: the Top 8 in its order, then the favorite authors and series
+    /// taking turns, then the reader's best-rated finished books. Only books with a cover, none
+    /// twice. Empty when there are too few to fill a row.
+    private(set) var banner: [SpaceBook] = []
+
+    init<Item: BookcaseItem>(topBooks: [SpaceBook], favorites: Favorites, shelf: [Item]) {
+        var groups: [[Item]] = []
+        for name in favorites.authors {
+            let entries = Self.byAuthor(shelf, name)
+            guard !entries.isEmpty else { otherAuthors.append(name); continue }
+            let read = entries.filter { $0.status == "finished" }.count
+            authors.append(Stack(name: name, books: entries.prefix(Self.stackSize).map(Self.spaceBook),
+                                 detail: read > 0 ? "\(read) read" : Bookcase.countLabel(entries.count)))
+            groups.append(entries)
+        }
+        let shelves = favorites.series.isEmpty ? [] : SeriesShelf.shelves(shelf).series
+        for name in favorites.series {
+            let key = SeriesShelf.key(name)
+            guard !key.isEmpty, let found = shelves.first(where: { $0.key == key }) else { otherSeries.append(name); continue }
+            // The first part of "3 of 5 read · Next up: …": what's next belongs to the bookcase.
+            let detail = found.summary.components(separatedBy: " · ")[0]
+            series.append(Stack(name: name, books: found.entries.prefix(Self.stackSize).map(Self.spaceBook), detail: detail))
+            groups.append(found.entries)
+        }
+
+        var picked: [SpaceBook] = []
+        var seen: Set<UUID> = []
+        func add(_ book: SpaceBook) {
+            guard book.coverUrl?.isEmpty == false, picked.count < Self.bannerMax, seen.insert(book.id).inserted else { return }
+            picked.append(book)
+        }
+        topBooks.forEach(add)
+        for place in 0..<(groups.map(\.count).max() ?? 0) {
+            for group in groups where place < group.count { add(Self.spaceBook(group[place])) }
+        }
+        if picked.count < Self.bannerMax {
+            shelf.filter { $0.status == "finished" }.sorted(by: Self.showsFirst).forEach { add(Self.spaceBook($0)) }
+        }
+        banner = picked.count < Self.bannerMin ? [] : picked
+    }
+
+    private static func spaceBook<Item: BookcaseItem>(_ item: Item) -> SpaceBook {
+        SpaceBook(id: item.bookcaseBookId, title: item.bookcaseTitle, authors: item.bookcaseAuthors, coverUrl: item.bookcaseCoverAddress)
+    }
+
+    private static func byAuthor<Item: BookcaseItem>(_ shelf: [Item], _ name: String) -> [Item] {
+        let key = SearchMatch.authorKey(name)
+        guard !key.isEmpty else { return [] }
+        return shelf.filter { $0.bookcaseAuthors.contains { SearchMatch.authorKey($0) == key } }.sorted(by: showsFirst)
+    }
+
+    /// Best first: a book with a cover, then read before not, the higher rating, the latest touched, and the title.
+    private static func showsFirst<Item: BookcaseItem>(_ a: Item, _ b: Item) -> Bool {
+        let covers = (a.bookcaseCoverAddress != nil, b.bookcaseCoverAddress != nil)
+        if covers.0 != covers.1 { return covers.0 }
+        let ranks = (rank(a.status), rank(b.status))
+        if ranks.0 != ranks.1 { return ranks.0 < ranks.1 }
+        if a.rating ?? 0 != b.rating ?? 0 { return a.rating ?? 0 > b.rating ?? 0 }
+        if a.updatedAt != b.updatedAt { return a.updatedAt > b.updatedAt }
+        return a.bookcaseTitle < b.bookcaseTitle
+    }
+
+    private static func rank(_ status: String) -> Int {
+        switch status {
+        case "finished": 0
+        case "reading": 1
+        case "want_to_read": 2
+        default: 3
+        }
+    }
+}
+
+/// A number a profile sets big over a word or two: "57" books read. In the header and in the
+/// reader portrait (ReaderPortrait.numbers).
+struct BigNumber: Equatable, Identifiable {
+    let value: Int
+    let label: String
+    var id: String { label }
+
+    /// The header's: books read, read this year, and being read now. `summary` is
+    /// reader_summary()'s, nil for someone who may not see the reading. A zero is left out.
+    static func header(summary: ReaderSummary?, statuses: [String]) -> [BigNumber] {
+        guard let summary else { return [] }
+        return [
+            BigNumber(value: summary.booksAllTime, label: summary.booksAllTime == 1 ? "book read" : "books read"),
+            BigNumber(value: summary.booksThisYear, label: "this year"),
+            BigNumber(value: statuses.filter { $0 == "reading" }.count, label: "reading now"),
+        ].filter { $0.value > 0 }
+    }
+}

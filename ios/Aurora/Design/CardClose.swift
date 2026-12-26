@@ -10,9 +10,19 @@ struct CardCloseButton: View {
     let label: String
     let action: () -> Void
 
+    var body: some View { CardCornerButton(symbol: "xmark", label: label, action: action) }
+}
+
+/// A mark in a card's top right corner that does one thing to the card: close it, share it.
+/// Placed as `CardCloseButton` says.
+struct CardCornerButton: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+
     var body: some View {
         Button(action: action) {
-            Image(systemName: "xmark")
+            Image(systemName: symbol)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.inkFaint)
                 // 12pt of tap area past the mark on the outer side and above and below it,

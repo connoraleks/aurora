@@ -46,6 +46,25 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-26a",
+    // Profile banner and lit shelves: about when their pull request merges.
+    liveAt: "2026-12-26T18:00:00Z",
+    items: [
+      {
+        title: "Your books are the banner on your profile",
+        headline: true,
+        how: "Your Top 8 and favorites run behind your name, and favorite authors and series show as stacks of your own copies. Pick favorites with Customize on your profile.",
+        icon: "star",
+      },
+      {
+        title: "What you're reading lights up",
+        how: "In your Library, the books you're reading glow in their cover's colors. With a glass shelf, every book is mirrored in it too.",
+        icon: "book",
+        action: { label: "Open Library", to: "library" },
+      },
+    ],
+  },
+  {
     id: "2026-12-25f",
     // Shelf labels: about when its pull request merges.
     liveAt: "2026-12-25T18:00:00Z",

@@ -2,17 +2,148 @@ import SwiftUI
 
 // MARK: - On the profile
 
-/// The profile header: a glass panel over the page's backdrop, edged and topped in its accent.
+/// The profile header: a glass panel over the page's backdrop, edged in its accent. With
+/// `banner` books (FavoriteBooks) their covers run in a band behind the top of the card and fade
+/// out above the name; without, a line in the accent.
 struct ThemedHeaderBackground: View {
     let theme: PageTheme
+    var banner: [SpaceBook] = []
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         GlassFill(shape: shape)
-            .overlay(alignment: .top) { theme.tint.frame(height: 4) }
+            .overlay(alignment: .top) {
+                if banner.isEmpty { theme.tint.frame(height: 4) } else { CoverBanner(books: banner) }
+            }
             .clipShape(shape)
             .overlay(shape.stroke(theme.tint.opacity(0.45), lineWidth: 1))
             .accessibilityHidden(true)
+    }
+}
+
+/// Two leaning rows of covers. Decoration: the books themselves are further down the page.
+/// `.cover-banner` on the website.
+struct CoverBanner: View {
+    let books: [SpaceBook]
+    /// How far down the card the covers reach before they have faded out.
+    static let height: CGFloat = 116
+
+    private static let cover = CGSize(width: 64, height: 96)
+    private static let gap: CGFloat = 8
+    /// How far the rows start outside the card, so leaning leaves no corner bare.
+    private static let start = CGPoint(x: -40, y: -20)
+
+    /// A short list goes round again. The second row carries on from the first, moved along
+    /// when that would put every book under itself.
+    private func book(_ row: Int, _ place: Int, perRow: Int) -> SpaceBook {
+        let shift = perRow % books.count == 0 ? books.count / 2 : 0
+        return books[(place + row * (perRow + shift)) % books.count]
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let perRow = max(1, Int(((geo.size.width - Self.start.x * 2) / (Self.cover.width + Self.gap)).rounded(.up)))
+            VStack(spacing: Self.gap) {
+                ForEach(0..<2, id: \.self) { row in
+                    HStack(spacing: Self.gap) {
+                        ForEach(0..<perRow, id: \.self) { place in
+                            let next = book(row, place, perRow: perRow)
+                            CoverArt(title: next.title, url: next.coverURL, width: Self.cover.width, words: false)
+                                .frame(width: Self.cover.width, height: Self.cover.height)
+                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                .shadow(color: .black.opacity(0.4), radius: 3, y: 2)
+                        }
+                    }
+                }
+            }
+            .fixedSize()
+            .rotationEffect(.degrees(-5), anchor: UnitPoint(x: 0.2, y: 0))
+            .offset(x: Self.start.x, y: Self.start.y)
+        }
+        .frame(height: Self.height)
+        .clipped()
+        .mask(LinearGradient(stops: [
+            .init(color: .black, location: 0.2), .init(color: .black.opacity(0.55), location: 0.62), .init(color: .clear, location: 1),
+        ], startPoint: .top, endPoint: .bottom))
+        .opacity(0.92)
+        .allowsHitTesting(false)
+    }
+}
+
+/// The picture in a profile's header. Over a banner it's larger, ringed in the page's accent and
+/// hangs up into the covers.
+struct HeaderPicture: View {
+    let page: PersonPage
+    let theme: PageTheme
+    let overBanner: Bool
+
+    static let sizeOverBanner: CGFloat = 88
+    private static let ring: CGFloat = 3
+
+    var body: some View {
+        let size = overBanner ? Self.sizeOverBanner : 76
+        // One picture, never two: a bookplate shows here only while it is your picture or you
+        // have none.
+        Group {
+            if let plate = page.bookplate, ProfilePicture.bookplateIsPicture(page.person.avatarUrl) {
+                // A seal or a stamp has an edge of its own, not a circle's.
+                BookplateView(plate: plate, owner: page.person.displayName)
+            } else {
+                AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
+                    // An initial's circle is see-through at Night, and the covers are behind it.
+                    .background { if overBanner { Circle().fill(Theme.bg) } }
+                    .overlay {
+                        if overBanner { Circle().stroke(theme.tint.opacity(0.55), lineWidth: Self.ring).padding(-Self.ring / 2) }
+                    }
+            }
+        }
+        .frame(width: size, height: size)
+        .shadow(color: .black.opacity(overBanner ? 0.4 : 0), radius: 8, y: 6)
+    }
+}
+
+/// Numbers set big, each over its word or two, in one line as wide as they are.
+struct BigNumberRow: View {
+    let numbers: [BigNumber]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 22) {
+            ForEach(numbers) { BigNumberView(number: $0).fixedSize() }
+        }
+    }
+}
+
+/// The same in one line where they fit, else two by two (large text, or a narrow phone).
+struct BigNumbers: View {
+    let numbers: [BigNumber]
+
+    var body: some View {
+        if !numbers.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                BigNumberRow(numbers: numbers)
+                Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 12) {
+                    ForEach(Array(stride(from: 0, to: numbers.count, by: 2)), id: \.self) { start in
+                        GridRow {
+                            ForEach(numbers[start..<min(start + 2, numbers.count)]) {
+                                BigNumberView(number: $0).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct BigNumberView: View {
+    let number: BigNumber
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(number.value.formatted()).pageHeading(24).monospacedDigit().foregroundStyle(Theme.ink)
+            Text(number.label).font(.caption).foregroundStyle(Theme.inkMuted)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -255,7 +386,7 @@ struct TopEightView: View {
                     CoverGridLayout.eight {
                         ForEach(Array(books.enumerated()), id: \.element.id) { index, book in
                             NavigationLink(value: BookRoute(bookId: book.id)) {
-                                BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)))
+                                BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, lit: true)
                                     .overlay(alignment: .topLeading) {
                                         Text("\(index + 1)")
                                             // One digit in a circle on the cover: at one size, so it never spills out.
@@ -288,7 +419,7 @@ struct ThemeBookView: View {
         HStack(alignment: .center, spacing: 16) {
             NavigationLink(value: BookRoute(bookId: themeBook.book.id)) {
                 BookCoverView(title: themeBook.book.title, author: themeBook.book.authors.first,
-                              url: themeBook.book.coverUrl.flatMap(URL.init(string:)), width: 92)
+                              url: themeBook.book.coverURL, width: 92, lit: true)
             }
             .zoomsFromCover(of: themeBook.book.id)
             VStack(alignment: .leading, spacing: 6) {

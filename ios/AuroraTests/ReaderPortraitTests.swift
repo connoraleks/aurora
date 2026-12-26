@@ -72,6 +72,22 @@ final class ReaderPortraitTests: XCTestCase {
         ])
     }
 
+    func testSetsAFewNumbersBigAndLeavesTheLinesWhatTheyDontSay() {
+        XCTAssertEqual(portrait().numbers, [
+            BigNumber(value: 27, label: "in the last year"), BigNumber(value: 350, label: "pages a book"),
+            BigNumber(value: 9, label: "days a book"), BigNumber(value: 4, label: "series finished"),
+        ])
+        XCTAssertEqual(portrait().lines.map(\.key), [.genres, .when])
+        let quiet = portrait {
+            $0.length = .init(medianPages: 352, books: 2)
+            $0.pace = .init(medianDays: 1, datedBooks: 3, lastYear: 0)
+            $0.series = .init(started: 4, continued: 3, completed: 0, books: 9)
+        }
+        XCTAssertEqual(quiet.numbers, [BigNumber(value: 1, label: "day a book")])
+        XCTAssertTrue(quiet.lines.map(\.key).contains(.series))
+        XCTAssertEqual(portrait { $0.length = nil; $0.pace = nil; $0.series = .init() }.numbers, [])
+    }
+
     func testNamesAGenreOnlyWhenTheReaderLeansToIt() {
         XCTAssertEqual(portrait().leadingGenre, "fantasy")
         // One book of a kind isn't a lean, and neither is under three in ten.

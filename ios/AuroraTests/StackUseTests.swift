@@ -85,6 +85,15 @@ final class StackUseTests: XCTestCase {
         }
     }
 
+    /// Your own profile, with every card it can have in a row.
+    func testAProfileFitsAPhonesStack() throws {
+        let reader = try sampleReader()
+        for size in [CGSize(width: 466, height: 678), CGSize(width: 669, height: 951)] {
+            let page = NavigationStack { PersonView(api: reader.api, username: "samlee") }
+            try check("Profile, \(Int(size.width)) wide", page, reader, size: size, for: 1.5)
+        }
+    }
+
     /// Messages and a chat with every kind of message in it, and the club's page, which leads there.
     func testMessagesAndClubsFitAPhonesStack() throws {
         let reader = try sampleReader()

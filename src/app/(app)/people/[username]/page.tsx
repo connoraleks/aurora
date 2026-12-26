@@ -85,6 +85,8 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const collapsed = profileFolds(parseCollapsed(cookieStore.get(PROFILE_COLLAPSED_COOKIE)?.value), person.id);
 
   const panels = visiblePanels(space.panels);
+  // A panel the owner hid adds nothing to the covers behind their name either.
+  const banner = bannerBooks(panels.includes("top_books") ? space.top_books : [], panels.includes("favorites") ? space.favorites : { authors: [], series: [] }, shelf);
   // Every panel this page can show; the owner's order and hidden list decide what's drawn.
   const panel: Record<PanelKey, ReactNode> = {
     theme_book: space.theme_book && <ThemeBook book={space.theme_book} isMe={isMe} filterProfanity={filterProfanity} />,
@@ -255,7 +257,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
       {/* Your own page with your theme across the app: the app's wash (layout) is this same
           backdrop already, so it isn't drawn a second time. A "Book cover" page still glows. */}
       {!(page.isMe && appTheme && washStops(appTheme)) && <PageBackdrop space={space} />}
-      <ThemedHeader banner={bannerBooks(space.top_books, space.favorites, shelf)}>
+      <ThemedHeader banner={banner}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:group-data-banner/header:items-start">
         <HeaderPicture>
           <ReaderPicture name={person.display_name} src={person.avatar_url} plate={page.bookplate} size="lg" />
