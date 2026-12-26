@@ -63,9 +63,17 @@ enum Theme {
     static var frost: AnyShapeStyle {
         AppThemeStore.shared.barTint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.ultraThinMaterial)
     }
+    /// The hint in a text or password field (ThemedForm.swift). A step stronger at Night without a
+    /// theme, where the frosted glass behind a field is lighter than the page.
+    static var hint: Color {
+        let store = AppThemeStore.shared
+        return store.fillsForms || store.onWash ? inkFaint : plainHint
+    }
+    private static let plainHint = Color(UIColor { traits in
+        (traits.userInterfaceStyle == .dark ? UI.inkMuted : UI.inkFaint).resolvedColor(with: traits)
+    })
     /// The hint in the system's search box, which UIKit draws (searchHint, in ThemedForm.swift), on
-    /// Paper, your theme's color or a friend's; nil keeps the system's own. Other fields' hints are
-    /// `inkFaint`.
+    /// Paper, your theme's color or a friend's; nil keeps the system's own.
     static var searchHint: UIColor? {
         let store = AppThemeStore.shared
         return store.shownText?.searchHint ?? (store.fillsForms || store.onWash ? Washed.searchHint : nil)

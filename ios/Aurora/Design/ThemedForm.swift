@@ -93,7 +93,7 @@ struct TextField: View {
     }
 
     var body: some View {
-        let hint = title.foregroundStyle(Theme.inkFaint)
+        let hint = title.foregroundStyle(Theme.hint)
         // One line stays the system's one-line field, as it is without an axis.
         if axis == .horizontal {
             SwiftUI.TextField(text: $text, prompt: hint) { title }
@@ -114,7 +114,7 @@ struct SecureField: View {
     }
 
     var body: some View {
-        SwiftUI.SecureField(text: $text, prompt: Text(title).foregroundStyle(Theme.inkFaint)) { Text(title) }
+        SwiftUI.SecureField(text: $text, prompt: Text(title).foregroundStyle(Theme.hint)) { Text(title) }
     }
 }
 

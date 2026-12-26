@@ -27,6 +27,8 @@ final class ClubFeed {
     /// The nearest mark still ahead: worth asking again once they reach it.
     @ObservationIgnored private var next: Double?
     @ObservationIgnored private var asked = Date.distantPast
+    /// Whether the last ask knew how far they are. The book can answer before its page is laid out.
+    @ObservationIgnored private var askedWithPlace = false
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var askAgain = false
 
@@ -54,6 +56,8 @@ final class ClubFeed {
     /// They read or listened on: asks again when there is something new to ask for.
     func moved() {
         guard bookId != nil else { return }
+        // Asked too early: marks past the logged place would be missing until a later page.
+        if !askedWithPlace, reached() != nil { return refresh() }
         let age = Date().timeIntervalSince(asked)
         guard age > Self.restBetweenAsks else { return }
         let arrived = next.flatMap { next in reached().map { $0 >= next } } ?? false
@@ -91,6 +95,7 @@ final class ClubFeed {
     private func ask() async {
         guard let api, let bookId else { return }
         asked = Date()
+        askedWithPlace = reached() != nil
         do {
             let clubs = try await api.passageClubs(bookId: bookId)
             let reached = self.reached()
