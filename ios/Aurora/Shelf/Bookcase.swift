@@ -574,6 +574,10 @@ extension Bookcase {
         (0.84 - Double(back) * 0.03, Double(back) * 0.06, Double(back) * 2.5)
     }
 
+    /// How much of its tile that fan fills, from the bottom left corner: the front cover's height,
+    /// and a little past its width for the ones leaning behind it. The website's is `.shelf-stack`.
+    static let stackOutline = CGSize(width: 0.95, height: 0.84)
+
     /// The years a stack's books were read over, when more than one: "2024–26" (or
     /// "1999–2003"). Nil for a stack read within one year, or with no dated books.
     static func stackYears<T: BookcaseItem>(_ entries: [T]) -> String? {
