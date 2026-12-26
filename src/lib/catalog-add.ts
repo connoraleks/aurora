@@ -11,19 +11,22 @@ import { z } from "zod";
 
 export const httpsOrNull = z
   .string()
-  .nullable()
+  .nullish()
   .transform((url) => (url && /^https:\/\//.test(url) ? url.slice(0, 1000) : null));
+
+/** The iPhone app leaves empty fields out instead of sending null. */
+const orNull = <T>(value: T | null | undefined): T | null => value ?? null;
 
 export const candidateSchema = z.object({
   title: z.string().trim().min(1).max(500),
-  subtitle: z.string().trim().max(500).nullable(),
+  subtitle: z.string().trim().max(500).nullish().transform(orNull),
   authors: z.array(z.string().trim().min(1).max(200)).max(10),
   coverUrl: httpsOrNull,
-  publishedYear: z.number().int().min(1).max(3000).nullable(),
-  pageCount: z.number().int().min(1).max(50_000).nullable(),
-  isbn13: z.string().regex(/^\d{13}$/).nullable(),
-  openLibraryId: z.string().max(40).nullable(),
-  googleBooksId: z.string().max(40).nullable(),
+  publishedYear: z.number().int().min(1).max(3000).nullish().transform(orNull),
+  pageCount: z.number().int().min(1).max(50_000).nullish().transform(orNull),
+  isbn13: z.string().regex(/^\d{13}$/).nullish().transform(orNull),
+  openLibraryId: z.string().max(40).nullish().transform(orNull),
+  googleBooksId: z.string().max(40).nullish().transform(orNull),
 });
 
 export type Candidate = z.infer<typeof candidateSchema>;

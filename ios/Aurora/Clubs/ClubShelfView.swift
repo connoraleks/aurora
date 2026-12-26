@@ -1,0 +1,141 @@
+import SwiftUI
+
+/// The club's books on one shelf (the website's /clubs/[id]/shelf matches): the ones it's reading,
+/// which each member opens from their own copy, and free ones anyone in it can open. A book opens a
+/// sheet that says how you'd read it and where everyone is (ClubShelfBookSheet).
+struct ClubShelfView: View {
+    @State private var model: ClubShelfModel
+    @Environment(ShelfModel.self) private var shelf
+    @Environment(LibraryStore.self) private var library
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @AppStorage(ShelfLook.storageKey) private var shelfLookStored = ""
+    @State private var opened: OpenedBook?
+    @State private var adding = false
+
+    private struct OpenedBook: Identifiable { let id: UUID }
+
+    init(api: AuroraAPI, clubId: UUID) {
+        _model = State(initialValue: ClubShelfModel(api: api, clubId: clubId))
+    }
+
+    /// Your bookcase's boards. The labels need one to sit on: walnut when your own bookcase has none.
+    private var look: ShelfLook {
+        let mine = ShelfLook(stored: shelfLookStored)
+        return mine.shelf == .plain ? ShelfLook(shelf: .walnut, back: .plain) : mine
+    }
+
+    var body: some View {
+        ScrollView {
+            if model.club != nil {
+                VStack(alignment: .leading, spacing: 30) {
+                    section("The club is reading", count: model.reads.count) {
+                        if model.reads.isEmpty {
+                            EmptyNote("No book picked yet", detail: "The club's next read stands here once an admin chooses it.")
+                        } else {
+                            grid {
+                                ForEach(model.reads) { read in
+                                    tile(read.book, label: ClubShelf.clubReadLabel(read.book.title, mine: model.mine(read.bookId), files: files(read.bookId)))
+                                }
+                            }
+                        }
+                    }
+                    section("Free for everyone", count: model.free.count) {
+                        if model.free.isEmpty {
+                            VStack(alignment: .leading, spacing: 12) {
+                                EmptyNote("Nothing here yet", detail: "Classics with a free ebook or audiobook that everyone in the club can open.")
+                                Button("Add a free book") { adding = true }.buttonStyle(.smallPill(selected: true))
+                            }
+                        } else {
+                            grid {
+                                ForEach(model.free) { free in
+                                    tile(free.book.summary, label: ClubShelf.freeBookLabel(free.book.title, mine: model.mine(free.id),
+                                                                                           readers: model.readers(of: free.id), editions: free.book.editions))
+                                }
+                            }
+                        }
+                    }
+                    Text(ClubShelf.shelfNote)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 1180, alignment: .leading)
+                .frame(maxWidth: .infinity)
+            } else if model.loaded {
+                ContentUnavailableView("Club not found", systemImage: "person.3", description: Text("You may have left this club.").foregroundStyle(Theme.secondaryText))
+                    .padding(.top, 60)
+            } else {
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+            }
+        }
+        .ambientBackground()
+        .scrollContentBackground(.hidden)
+        .navigationTitle("Club shelf")
+        .navigationBarTitleDisplayMode(.inline)
+        .floatingNavigationBar()
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if model.club != nil {
+                    Button { adding = true } label: { Image(systemName: "plus").columnGlyph() }
+                        .accessibilityLabel("Add a free book")
+                        .columnToolbarMeasured("club-shelf-add")
+                }
+            }
+        }
+        .task {
+            await shelf.load()
+            await model.load()
+        }
+        .refreshable { await model.load() }
+        .sheet(item: $opened) { ClubShelfBookSheet(model: model, bookId: $0.id) }
+        .sheet(isPresented: $adding) { AddFreeBookSheet(model: model) }
+        .errorAlert($model.error)
+        .usageScreen("Club shelf")
+    }
+
+    private func section<Books: View>(_ title: String, count: Int, @ViewBuilder books: () -> Books) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeaderRow {
+                Text(title).font(Theme.display(22)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+            } trailing: {
+                if count > 0 { Text(Bookcase.countLabel(count)).font(.footnote).foregroundStyle(Theme.inkFaint) }
+            }
+            books()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func grid<Tiles: View>(@ViewBuilder _ tiles: () -> Tiles) -> some View {
+        let size = CoverSize(sizeClass)
+        return CoverGrid(minimum: size.minimum, maximum: size.maximum, eager: true, shelf: look.shelf, tiles: tiles)
+            .shelfBack(look)
+    }
+
+    private func tile(_ book: BookSummary, label: ShelfLabel) -> some View {
+        Button { opened = OpenedBook(id: book.id) } label: {
+            LabeledCover(title: book.title, author: book.authors.first, url: book.coverURL, label: label) { EmptyView() }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel([book.title, book.authors.first, spoken(label.second)].compactMap { $0 }.joined(separator: ", "))
+        }
+        .buttonStyle(.plain)
+        .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverURL)
+        .shelfTile(glow: model.mine(book.id)?.status == "reading" ? CoverPicture(title: book.title, image: nil, url: book.coverURL) : nil)
+    }
+
+    private func spoken(_ second: ShelfLabel.Second) -> String {
+        switch second {
+        case .progress(let percent): "\(Percent.whole(percent))% read"
+        case .stars(let rating): Review.formatStars(rating)
+        case .text(let words): words
+        }
+    }
+
+    /// Your own files of a book. Only this device knows.
+    private func files(_ bookId: UUID) -> ClubShelf.Editions {
+        guard let entry = shelf.entry(bookId: bookId) else { return ClubShelf.Editions() }
+        return ClubShelf.Editions(ebook: library.readable(for: entry.id) != nil, audiobook: library.audiobook(for: entry.id) != nil)
+    }
+}

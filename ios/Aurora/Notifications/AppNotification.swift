@@ -389,6 +389,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
                 return UUID(uuidString: parts[3]).map { .club(.discussion(clubId: clubId, clubBookId: $0)) }
             case "people": return fragment == "invite" ? .club(.invite(clubId)) : .club(.people(clubId))
             case "wishlists": return .club(.wishlists(clubId))
+            case "shelf": return .club(.shelf(clubId))
             case "meetings":
                 if parts.count > 3, let id = UUID(uuidString: parts[3]) { return .club(.meeting(clubId: clubId, meetingId: id)) }
                 return .club(.meetings(clubId))

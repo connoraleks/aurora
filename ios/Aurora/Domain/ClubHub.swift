@@ -41,6 +41,15 @@ enum ClubHub {
     /// The Chat row: the last thing said, or an invitation to start.
     static func chat(last: String?) -> String { last ?? "Say hello to the club" }
 
+    /// The Club shelf row: how many free books stand there, and who added the last one ("You",
+    /// a name, or nil when they've left).
+    static func shelf(count: Int, latest: (title: String, by: String?)?) -> String {
+        guard count > 0 else { return "Free books everyone can open" }
+        let free = "\(count) free \(count == 1 ? "book" : "books")"
+        guard let latest else { return free }
+        return "\(free) · " + (latest.by.map { "\($0) added \(latest.title)" } ?? "Latest: \(latest.title)")
+    }
+
     /// The Reports row, there for admins while a report is open.
     static func reports(open: Int) -> String {
         "\(open) \(open == 1 ? "report" : "reports") to look at"

@@ -68,7 +68,7 @@ final class LastPlaceTests: XCTestCase {
             ClubRoute.club(clubId), ClubRoute.invite(clubId),
             ClubRoute.discussion(clubId: clubId, clubBookId: otherId),
             ClubRoute.meetings(clubId), ClubRoute.meeting(clubId: clubId, meetingId: otherId),
-            ClubRoute.vote(clubId), ClubRoute.polls(clubId), ClubRoute.wishlists(clubId),
+            ClubRoute.vote(clubId), ClubRoute.polls(clubId), ClubRoute.wishlists(clubId), ClubRoute.shelf(clubId),
             ClubRoute.reports(clubId), ClubRoute.books(clubId), ClubRoute.people(clubId),
             ClubRoute.goal(clubId), ClubRoute.goal(clubId, year: 2026), ClubRoute.goals,
         ]

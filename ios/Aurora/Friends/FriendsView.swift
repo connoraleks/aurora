@@ -620,6 +620,7 @@ extension View {
             case .vote(let id): VoteView(api: api, clubId: id)
             case .polls(let id): PollsView(api: api, clubId: id)
             case .wishlists(let id): WishlistOverlapView(api: api, clubId: id)
+            case .shelf(let id): ClubShelfView(api: api, clubId: id)
             case .reports(let id): ClubReportsView(api: api, clubId: id)
             case .books(let id): ClubBooksView(api: api, clubId: id)
             case .people(let id): ClubPeopleView(api: api, clubId: id)
