@@ -97,6 +97,7 @@ enum Showcase {
     static let pictures = argument("-showcasePictures").map { URL(fileURLWithPath: $0, isDirectory: true) }
 
     /// `-showcaseCloud ask|on`: an ordinary folder stands in for iCloud (FolderWatch.startSample).
+    /// `-showcaseServer on|away`: a pretend home server is connected (SampleHomeServer).
     /// `-showcaseSearch <words>`: what the Search tab searches for on `showcase-search`
     /// ("none" leaves the box empty, for the screen before typing).
     static let searchWords: String = {

@@ -38,14 +38,23 @@ export default function SupportPage() {
           <Faq id="book-files" q="Where do my ebook files go?">
             Never to us. Files you open in the iPhone app stay on your phone. From version 1.4 you can also keep your
             ebooks and comics in your own iCloud, so they&rsquo;re on every iPhone and iPad you use: say yes when the app
-            asks, or turn it on in Settings under Book files. They sit in the Book Worms folder in iCloud Drive, which
+            asks, or turn it on in Settings under Where your books live. They sit in the Book Worms folder in iCloud Drive, which
             you can also open at{" "}
             <a href="https://www.icloud.com/iclouddrive" className="underline underline-offset-4">iCloud.com</a>, and they
             count toward your iCloud storage. Audiobooks stay on the phone.
           </Faq>
+          <Faq id="home-server" q="Can I open books from my own server, or from Google Drive?">
+            Yes, in the iPhone app from version 1.4: Settings, then Where your books live. A home server running{" "}
+            <a href="https://www.audiobookshelf.org" className="underline underline-offset-4">Audiobookshelf</a> connects
+            with the login you made on it, and its ebooks, comics and audiobooks download to your phone when you open them.
+            If its address only works on your home Wi-Fi, download books before you go out. Google Drive, OneDrive, a USB
+            drive or another computer work through the Files app: choose A folder in Files. Your sign-in stays on your
+            phone, and neither we nor your clubs see which books you have.
+          </Faq>
           <Faq q="How do I free up space on my phone without losing a book?">
-            With Book files on, hold the book in your files and choose Remove download. It stays in your library and
-            comes back from your iCloud the next time you open it. Remove from all devices deletes the file everywhere.
+            Hold a book from your iCloud or your home server in your files and choose Remove download. It stays in your
+            library and comes back the next time you open it. Remove from all devices deletes a book in your iCloud
+            everywhere; the files on your server are never touched.
           </Faq>
           <Faq q="How do I delete my account?">
             Settings → Account → Delete account, on the website or in the iPhone app. It removes your profile,

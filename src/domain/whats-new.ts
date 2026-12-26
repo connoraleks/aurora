@@ -46,6 +46,28 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-27a",
+    // Home servers and "Where your books live": about when their pull request merges.
+    liveAt: "2026-12-27T22:00:00Z",
+    items: [
+      {
+        title: "Your home server's books, in the app",
+        headline: true,
+        how: "Connect your Audiobookshelf server and its audiobooks, ebooks and comics download when you open them. The ones you track find their file by themselves.",
+        icon: "download",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
+      },
+      {
+        title: "One page for where your books live",
+        how: "iCloud, your home server and folders from Google Drive, OneDrive or a computer, all in Settings. See what's in each, and download it all at once.",
+        icon: "list",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
     id: "2026-12-26b",
     // iCloud library and exact place: about when their pull request merges.
     liveAt: "2026-12-27T18:00:00Z",
@@ -53,7 +75,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       {
         title: "Your ebooks and comics on every device",
         headline: true,
-        how: "Keep them in your own iCloud and they show up on your other iPhones and iPads, ready to download. Turn it on in Settings, under Book files.",
+        how: "Keep them in your own iCloud and they show up on your other iPhones and iPads, ready to download. Turn it on in Settings, under Where your books live.",
         icon: "download",
         action: { label: "Open Settings", to: "settings" },
         platforms: ["ios"],

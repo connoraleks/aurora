@@ -29,7 +29,7 @@ export function DeleteAccount({ username }: { username: string }) {
         <li>Your profile, library, progress, reviews, goals and settings are erased. This can&apos;t be undone.</li>
         <li>Clubs you own pass to the longest-standing admin (or member). Clubs with nobody else in them are deleted.</li>
         <li>Your discussion comments stay in their clubs, shown as from a deleted account.</li>
-        <li>Book files on your devices and in your iCloud aren&apos;t touched. Download your data first if you want a copy.</li>
+        <li>Book files on your devices, in your iCloud and on a home server aren&apos;t touched. Download your data first if you want a copy.</li>
         <li>
           Signed in with Apple? Deleting from the iPhone app also removes Book Worms from your Apple Account. From here, remove it
           yourself under{" "}

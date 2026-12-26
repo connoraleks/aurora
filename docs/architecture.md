@@ -51,6 +51,18 @@
   servers), and `removedAt` once it was removed from every device. A file deleted by hand in the
   Files app keeps its copy on the device and isn't sent up again unless asked. Audiobooks stay on
   the phone.
+- **Every place books are (iPhone):** iCloud, a folder in Files and a home server are each a
+  `BookPlace` (`Library/BookPlace.swift`): which books it has, whether it answers now, bring one
+  here, let go. `BookPlaces.shared` does the rest once for all of them: downloads and their
+  progress, a book's mark and menu, joining books the reader tracks (`PlaceShelf.joins`, by
+  `FileMatch`'s strict rule), and Settings > Where your books live (`PlacesView`). Rules are in
+  `Domain/PlaceBook.swift`. A home server's book that isn't downloaded is `isAway` like one in
+  iCloud, with `sourceKey` saying where it is; its files are only ever read, and it isn't copied
+  to iCloud. Which books a place has, its address and its sign-in never leave the phone: sign-ins
+  are in the Keychain for this device only (`Services/PlaceSignIns.swift`), and errors shown or
+  reported never carry an address. Plain http is for private addresses only (`ServerAddress`, and
+  the same names in Info.plist). Audiobookshelf's requests and answers are in
+  `Domain/Audiobookshelf.swift`, read from the source of version 3.0.1.
 - **iOS audiobook player:** `ios/Aurora/Audio` plays the listener's own DRM-free audio files
   (M4B, M4A, MP3) with AVFoundation, in the background and from the lock screen. It logs the
   same way as the reader: forward-only `in_app` progress events, with `format = 'audiobook'`

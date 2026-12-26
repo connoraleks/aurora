@@ -75,6 +75,40 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Your files"].waitForExistence(timeout: 20))
     }
 
+    func testConnectAHomeServerAndOpenABookFromIt() {
+        open("library", ["-showcaseServer", "none"])
+        let all = app.buttons["See all"].firstMatch
+        reach(all)
+        all.tap()
+        app.buttons["Where your books live"].firstMatch.tap()
+        let connect = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Connect: Home server")).firstMatch
+        XCTAssertTrue(connect.waitForExistence(timeout: 20))
+        keepPicture("places")
+        connect.tap()
+        let address = app.textFields.firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 20))
+        address.tap()
+        address.typeText("books.local:13378\n")
+        app.typeText("sam\n")
+        app.typeText("wrong\n")
+        XCTAssertTrue(text("isn't right").waitForExistence(timeout: 20), "it doesn't say the password is wrong")
+        keepPicture("server-wrong-password")
+        let password = app.secureTextFields.firstMatch
+        password.tap()
+        password.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue)
+        password.typeText("lantern\n")
+        let server = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "13 books")).firstMatch
+        XCTAssertTrue(server.waitForExistence(timeout: 30), "the server isn't in the list")
+        server.tap()
+        XCTAssertTrue(app.navigationBars["Home server"].waitForExistence(timeout: 20))
+        keepPicture("server")
+        let book = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "The Tidewater Almanac")).firstMatch
+        reach(book)
+        book.tap()
+        XCTAssertTrue(app.navigationBars["Home server"].waitForNonExistence(timeout: 40), "the book didn't open")
+        keepPicture("server-book")
+    }
+
     // MARK: You
 
     func testPickAReadyMadePicture() {
