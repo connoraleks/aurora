@@ -76,11 +76,14 @@ struct ShelfSample<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: 3) { content }
+                // One soft shade around all of it.
+                .compositingGroup()
+                .shelfShade()
                 // With a back the sample is as wide as its board. The little room above what stands
                 // there is kept without one too, so samples side by side line up.
                 .frame(maxWidth: back == .plain || style == .plain ? nil : .infinity)
                 .padding(.top, 6)
-                .background { ShelfBackHere() }
+                .background { ShelfPanelHere() }
             if let material = style.material {
                 if let label, let face = ShelfFace(style: style, edge: .labels, typeSize: typeSize) {
                     ShelfEdgeLabel(label: label, face: face)
@@ -114,9 +117,10 @@ struct ShelfSpines: View {
 
 // MARK: The shelf back
 
-/// What a shelf's back is drawn with (ShelfLook.Back): a soft haze or a panel in a deep shade
-/// of the page's color, or a panel in the shelf's own wood. The website draws the same from
-/// `data-back` (the shelf back rules in globals.css).
+/// What a shelf's back is drawn with (ShelfLook.Back): a soft shade around each thing on the shelf
+/// (ShelfShade), or a panel behind the row in a deep shade of the page's color or in the shelf's
+/// own wood (ShelfBackView). The website draws the same from `data-back` (the shelf back rules in
+/// globals.css).
 struct ShelfBackPaint: Equatable {
     enum Kind: Equatable { case haze, panel, planks }
 
@@ -124,12 +128,14 @@ struct ShelfBackPaint: Equatable {
     /// Top to bottom. `from` also fills the empty place of a series book you don't have.
     let from: Color
     let to: Color
-    /// The haze itself: over a theme's color a veil that lets the page's glow through, on the
-    /// app's own page its own tone.
+    /// What the soft shade is drawn in: over a theme's color a veil that lets the page's glow
+    /// through, on the app's own page its own tone.
     let haze: Color
 
     /// How far a back rises above what stands on the shelf.
     var rise: CGFloat { kind == .haze ? 18 : 12 }
+    /// The color of the soft shade (Blur), or nil when the back is a panel.
+    var shade: Color? { kind == .haze ? haze : nil }
     /// Light text on any back, in either mode (the website's --shelf-back-ink).
     static let ink = Color(UIColor(hex: AppTheme.shelfBackInk))
     static func ink(_ strength: Double) -> Color { ink.opacity(strength) }
@@ -183,24 +189,82 @@ extension View {
     func shelfBack(_ look: ShelfLook) -> some View { modifier(ShelfBacked(look: look)) }
 }
 
-/// A shelf's back behind one row. Give it the row's space: from a little above what stands
-/// there (`ShelfBackPaint.rise`) down to the board.
+/// The Blur back: a soft shade around each thing that stands on the shelf, not a panel behind the
+/// row. A panel ends somewhere, and over a colorful page any end shows as a hard edge, however it
+/// fades (Connor, 2026-12-26). The shade is the thing's own outline, a little bigger and blurred,
+/// so neighbors' shades run together along a full row, and an empty stretch of shelf shows the
+/// page. Draw it behind the whole row or grid, so none falls on the book beside it. The website's
+/// are the `--shade` rules in globals.css, with the same numbers.
+enum ShelfShade {
+    /// How far the shade reaches past a cover before it's blurred.
+    static let spread: CGFloat = 8
+    static let blur: CGFloat = 14
+}
+
+/// The shade behind the covers of a grid. Keepsakes cast their own (`shelfShade`).
+private struct CoverShades: View {
+    let covers: [CGRect]
+    let color: Color
+
+    var body: some View {
+        ForEach(covers.indices, id: \.self) { i in
+            let rect = covers[i].insetBy(dx: -ShelfShade.spread, dy: -ShelfShade.spread)
+            RoundedRectangle(cornerRadius: 4 + ShelfShade.spread, style: .continuous)
+                .fill(color)
+                .frame(width: rect.width, height: rect.height)
+                .blur(radius: ShelfShade.blur)
+                .offset(x: rect.minX, y: rect.minY)
+        }
+    }
+}
+
+/// The shade behind one row of spines, from the size of each, left to right and 2 points apart (a
+/// keepsake's height is 0: it casts its own). They stand shoulder to shoulder, so it's one outline,
+/// raised a little instead of wider.
+struct SpineShades: View {
+    let spines: [CGSize]
+    let color: Color
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 2) {
+            ForEach(spines.indices, id: \.self) { i in
+                Rectangle().fill(color).frame(width: spines[i].width, height: spines[i].height)
+            }
+        }
+        .compositingGroup()
+        .blur(radius: ShelfShade.blur)
+        .offset(y: -ShelfShade.spread / 2)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A shade that follows a drawing's own outline. Twice, as thin parts cast little.
+private struct DrawnShade: ViewModifier {
+    @Environment(\.shelfBackPaint) private var paint
+
+    func body(content: Content) -> some View {
+        let color = paint?.shade ?? .clear
+        content
+            .shadow(color: color, radius: ShelfShade.spread / 2)
+            .shadow(color: color, radius: ShelfShade.blur / 2)
+    }
+}
+
+extension View {
+    /// On a keepsake's drawing on a shelf, or all that stands on the editor's sample: its soft
+    /// shade, when the shelf's back is Blur.
+    func shelfShade() -> some View { modifier(DrawnShade()) }
+}
+
+/// A shelf's back behind one row, when it's a panel (Wood and Color). Give it the row's space: from
+/// a little above what stands there (`ShelfBackPaint.rise`) down to the board.
 struct ShelfBackView: View {
     let paint: ShelfBackPaint
     /// Under another row's board: the back goes on from there, with no top edge of its own.
     var joined = false
-    /// How far the haze takes to fade out at its top and sides.
-    private static let fade: CGFloat = 26
 
     var body: some View {
-        Group {
-            if paint.kind == .haze { haze } else { panel }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private var panel: some View {
         let corner: CGFloat = joined ? 0 : 6
         let shape = UnevenRoundedRectangle(topLeadingRadius: corner, topTrailingRadius: corner, style: .continuous)
         let planks = paint.kind == .planks
@@ -227,32 +291,17 @@ struct ShelfBackView: View {
             .overlay(alignment: .leading) { LinearGradient(colors: [side, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 14) }
             .overlay(alignment: .trailing) { LinearGradient(colors: [.clear, side], startPoint: .leading, endPoint: .trailing).frame(width: 14) }
             .clipShape(shape)
-    }
-
-    /// No edges: it fades out at the top and sides, and ends at the board.
-    private var haze: some View {
-        GeometryReader { proxy in
-            let side = min(Self.fade / max(proxy.size.width, 1), 0.5)
-            // Nothing to fade under a board (three stops at the very top draw it solid).
-            let top = joined ? 0 : min(Self.fade / max(proxy.size.height, 1), 1)
-            Rectangle().fill(paint.haze)
-                .mask(LinearGradient(stops: [
-                    .init(color: .clear, location: 0), .init(color: .black.opacity(0.5), location: side * 0.45), .init(color: .black, location: side),
-                    .init(color: .black, location: 1 - side), .init(color: .black.opacity(0.5), location: 1 - side * 0.45), .init(color: .clear, location: 1),
-                ], startPoint: .leading, endPoint: .trailing))
-                .mask(LinearGradient(stops: [
-                    .init(color: joined ? .black : .clear, location: 0), .init(color: .black.opacity(joined ? 1 : 0.5), location: top * 0.45), .init(color: .black, location: top),
-                ], startPoint: .top, endPoint: .bottom))
-        }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
-/// The back of the shelves around it, filling the space it's given; nothing when they have none.
-struct ShelfBackHere: View {
+/// The panel of the shelves around it, filling the space it's given; nothing with Blur or no back.
+private struct ShelfPanelHere: View {
     @Environment(\.shelfBackPaint) private var paint
 
     var body: some View {
-        if let paint { ShelfBackView(paint: paint) }
+        if let paint, paint.shade == nil { ShelfBackView(paint: paint) }
     }
 }
 
@@ -487,6 +536,9 @@ struct ShelfTileKey: PreferenceKey {
         let stand: CGFloat
         /// The cover that glows behind what stands there: a book being read.
         var glow: CoverPicture? = nil
+        /// How much of that space a book or stack fills, from its bottom left corner, for the soft
+        /// shade behind it. Nil for a keepsake, whose shade follows its drawing (`shelfShade`).
+        var shade: CGSize? = CGSize(width: 1, height: 1)
     }
 
     static let defaultValue: [Tile] = []
@@ -498,16 +550,17 @@ struct ShelfTileKey: PreferenceKey {
 
 extension View {
     /// Marks a tile of a cover grid: what stands in it is `stand` times as tall as the tile is wide.
-    func shelfTile(stand: CGFloat = 1.5, glow: CoverPicture? = nil) -> some View {
-        anchorPreference(key: ShelfTileKey.self, value: .bounds) { [ShelfTileKey.Tile(bounds: $0, stand: stand, glow: glow)] }
+    func shelfTile(stand: CGFloat = 1.5, glow: CoverPicture? = nil, shade: CGSize? = CGSize(width: 1, height: 1)) -> some View {
+        anchorPreference(key: ShelfTileKey.self, value: .bounds) { [ShelfTileKey.Tile(bounds: $0, stand: stand, glow: glow, shade: shade)] }
     }
 }
 
 /// The boards under a cover grid: one per row, right under what stands there, running the
-/// grid's whole width and a little past it. With a back, it goes behind everything from a
-/// little above the first row's tallest tile down to the last board, with no gap between rows;
-/// on thin boards each row has a back of its own, so what's under them stays on the page.
-/// Between the two, the glow of the books being read. Without a shelf style only that is drawn.
+/// grid's whole width and a little past it. With a back, it goes behind everything: a soft shade
+/// around each cover, or a panel from a little above the first row's tallest tile down to the last
+/// board, with no gap between rows; on thin boards each row has a panel of its own, so what's
+/// under them stays on the page. Between the two, the glow of the books being read. Without a
+/// shelf style only that is drawn.
 struct ShelfBoards: View {
     let material: ShelfLook.Material?
     /// How tall each board is (ShelfFace.height).
@@ -524,7 +577,14 @@ struct ShelfBoards: View {
                 let rect = proxy[tile.bounds]
                 return Standing(top: rect.minY, line: rect.minY + rect.width * tile.stand)
             }
-            if let back {
+            if let shade = back?.shade {
+                CoverShades(covers: tiles.compactMap { tile -> CGRect? in
+                    guard let share = tile.shade else { return nil }
+                    let rect = proxy[tile.bounds]
+                    let tall = rect.width * tile.stand
+                    return CGRect(x: rect.minX, y: rect.minY + tall * (1 - share.height), width: rect.width * share.width, height: tall * share.height)
+                }, color: shade)
+            } else if let back {
                 let rows = Self.backs(standing, rise: back.rise, board: height, joined: edge == .labels)
                 ForEach(rows, id: \.line) { row in
                     // Behind its board too, so glass shows it.
@@ -610,7 +670,7 @@ struct KeepsakeTile: View {
         }
         .contentShape(Rectangle())
         .keepsakeTap(keepsake, onTap: onTap)
-        .shelfTile(stand: stand)
+        .shelfTile(stand: stand, shade: nil)
     }
 
     private var drawing: some View {
@@ -625,7 +685,7 @@ struct KeepsakeTile: View {
                         if plain {
                             Ellipse().fill(.black.opacity(0.45)).frame(width: width * 0.8, height: 8).blur(radius: 5).offset(y: 3)
                         }
-                        KeepsakeView(keepsake: keepsake, decorative: true).frame(width: width, height: width * 1.5)
+                        KeepsakeView(keepsake: keepsake, decorative: true).frame(width: width, height: width * 1.5).shelfShade()
                     }
                     .position(x: proxy.size.width / 2, y: proxy.size.height - width * 0.75)
                 }

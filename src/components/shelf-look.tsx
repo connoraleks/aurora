@@ -148,7 +148,7 @@ export function ShelfSample({
 }) {
   return (
     <span className={cn("shelf-sample relative flex items-end justify-center gap-1", className)} {...shelfProps({ shelf, back, edge: label ? "labels" : "thin" })}>
-      {children}
+      <span className="shelf-sample-things flex min-w-0 items-end justify-center gap-1">{children}</span>
       {shelf !== "none" && (
         <span aria-hidden className="shelf-sample-board">
           {label && <ShelfEdgeLabel label={label} />}

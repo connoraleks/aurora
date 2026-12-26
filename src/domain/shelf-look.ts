@@ -51,8 +51,8 @@ export const SHELF_LABEL_COLORS: Record<Exclude<ShelfStyle, "none">, { fill: str
 
 /**
  * The shelf back: what's behind the books and keepsakes of each row, so pale ones stand out from
- * the page. Blur is a soft haze in a deep shade of the page's color (shelfBackColor in
- * app-theme.ts); Color is a panel in your cards' color, or the page's while cards are see-through
+ * the page. Blur is a soft shade around each of them, in a deep shade of the page's color
+ * (shelfBackColor in app-theme.ts), never a panel; Color is a panel in your cards' color, or the page's while cards are see-through
  * (shelfColorBack); Wood is a panel in the shelf's own wood. It comes with a
  * shelf style: with none there is no back.
  */

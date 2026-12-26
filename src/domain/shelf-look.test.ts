@@ -359,5 +359,14 @@ describe("keepsakes", () => {
         expect(art, k).toContain(`Layer(${parts.join(", ")})`);
       }
     }
+
+    // The Blur back is a soft shade around each thing, the same size on both.
+    const css = read("src/app/globals.css");
+    const views = read("ios/Aurora/Design/ShelfLookViews.swift");
+    for (const part of ["spread", "blur"]) {
+      const px = css.match(new RegExp(`--shade-${part}: (\\d+)px;`))?.[1];
+      expect(px, part).toBeDefined();
+      expect(views, part).toContain(`static let ${part}: CGFloat = ${px}\n`);
+    }
   });
 });

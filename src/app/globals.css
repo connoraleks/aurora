@@ -1539,19 +1539,18 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
  * The shelf back (data-back, from shelfProps in src/components/shelf-look.tsx): what's behind the
  * books and keepsakes, from a little above the first row down through every board to the last, with
  * no gap between rows: each row draws its own part, which starts where the board above it ends. On a
- * thin edge each row has a back of its own, and the stars under its board stay on the page. Wood brings its own colors (--back-from,
- * --back-to); Blur is drawn in --shelf-back, a deep shade of the page's color (shelfBackColor in
- * app-theme.ts), and so is Color unless cards have a color of their own, which it then follows
- * (--shelf-color, shelfColorBack). Each back is one ::before that comes first among positioned
+ * thin edge each row has a back of its own, and the stars under its board stay on the page. Wood
+ * brings its own colors (--back-from, --back-to); Color is drawn in --shelf-back, a deep shade of the
+ * page's color (shelfBackColor in app-theme.ts), unless cards have a color of their own, which it then
+ * follows (--shelf-color, shelfColorBack). Each panel is one ::before that comes first among positioned
  * siblings, so the rest paints over it with no z-index, which would trap the tiles' menus.
+ * Blur is no panel: see the soft shade below.
  */
 [data-back] {
   --back-from: var(--shelf-back);
   --back-to: color-mix(in srgb, var(--shelf-back) 92%, white);
   --back-rise: 12px;
-  /* How far Blur takes to fade out at its top and sides, and how strong it is in the middle. */
-  --back-fade: 26px;
-  /* Over a theme's color, a veil of white or black that the cover glow shows through (shelfHaze). */
+  /* Blur's shade. Over a theme's color, a veil of white or black that the cover glow shows through (shelfHaze). */
   --back-haze: var(--shelf-haze, color-mix(in srgb, var(--shelf-back) 62%, transparent));
 }
 [data-back="blur"] { --back-rise: 18px; }
@@ -1603,18 +1602,54 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
     repeating-linear-gradient(90deg, transparent 0 57px, rgb(0 0 0 / 0.28) 57px 58px, rgb(255 255 255 / 0.04) 58px 59px),
     linear-gradient(var(--back-from), var(--back-to));
 }
-/* Blur has no edges: it fades out at the top and sides, and ends at the board. */
+/*
+ * Blur: a soft shade around each thing that stands on the shelf, not a panel behind the row. A
+ * panel ends somewhere, and over a colorful page any end shows as a hard edge, however it fades
+ * (Connor, 2026-12-26). The shade is the thing's own outline, a little bigger and blurred, so
+ * neighbors' shades run together along a full row, and an empty stretch of shelf shows the page.
+ * It lies behind every tile (z-index -1, over the page's backdrop), so none falls on the book
+ * beside it. What holds the shelves may not have a background of its own unless it is a stacking
+ * context. The iPhone's is ShelfShade, with the same numbers.
+ */
+[data-back="blur"] {
+  --shade-spread: 8px;
+  --shade-blur: 14px;
+}
 [data-back="blur"] > li > .shelf-plank::before,
 .spine-shelf[data-back="blur"]::before,
-.shelf-sample[data-back="blur"]::before {
-  --back-sides: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.5) calc(var(--back-fade) * 0.45), #000 var(--back-fade) calc(100% - var(--back-fade)), rgb(0 0 0 / 0.5) calc(100% - var(--back-fade) * 0.45), transparent);
-  border-radius: 0;
+.shelf-sample[data-back="blur"]::before { content: none; }
+:is(.shelved, .spine-shelf)[data-back="blur"] :is(.shelf-stand, .spine-link, .spine-missing, .spine-stack) { position: relative; }
+:is(.shelved, .spine-shelf)[data-back="blur"] :is(.shelf-stand:not([role="button"]), .spine-link, .spine-missing, .spine-stack)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 4px;
+  pointer-events: none;
+  /* What stands there hides where the fill meets the shadow: far cheaper than a blur on every book. */
   background: var(--back-haze);
-  mask: var(--back-sides), linear-gradient(transparent, rgb(0 0 0 / 0.5) calc(var(--back-fade) * 0.45), #000 var(--back-fade));
-  mask-composite: intersect;
+  box-shadow: 0 0 calc(var(--shade-blur) * 2) var(--shade-spread) var(--back-haze);
 }
-/* Under a board with labels the haze goes on: only the top of the bookcase fades. */
-[data-back="blur"][data-edge="labels"] > li:not(:first-child) > .shelf-plank::before { mask: var(--back-sides); }
+/* Spines stand shoulder to shoulder: a wider shade would add up between them, so theirs is only raised a little. */
+.spine-shelf[data-back="blur"] :is(.spine-link, .spine-missing, .spine-stack)::before {
+  box-shadow: 0 calc(-1 * var(--shade-spread) / 2) calc(var(--shade-blur) * 2) var(--back-haze);
+}
+/* A stack doesn't fill its place (stackFan: the front cover is 84% of it, the ones behind lean a little
+   past that), and its spines end at different heights, so its shade shows and is blurred whole. */
+:is(.shelved, .spine-shelf)[data-back="blur"] :is(.shelf-stack, .spine-stack)::before {
+  box-shadow: none;
+  filter: blur(var(--shade-blur));
+}
+.shelved[data-back="blur"] .shelf-stack::before {
+  inset: calc(16% - var(--shade-spread)) calc(5% - var(--shade-spread)) calc(-1 * var(--shade-spread)) calc(-1 * var(--shade-spread));
+}
+.spine-shelf[data-back="blur"] .spine-stack::before { translate: 0 calc(-1 * var(--shade-spread) / 2); }
+/* A keepsake's shade follows its drawing. Twice, as its thin parts cast little. The same for all
+   that stands on the editor's sample together. */
+.shelf-sample[data-back="blur"] > .shelf-sample-things,
+:is(.shelved, .spine-shelf)[data-back="blur"] > [data-keepsake] [role="button"] > svg {
+  filter: drop-shadow(0 0 var(--shade-spread) var(--back-haze)) drop-shadow(0 0 var(--shade-blur) var(--back-haze));
+}
 /* Spines: one back for every row, its layers repeating like the boards do. The mask leaves out
    the boards, which are painted under it. */
 .spine-shelf[data-back]::before {
@@ -1625,13 +1660,6 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
   mask: repeating-linear-gradient(#000 0 var(--back-row), transparent var(--back-row) calc(var(--spine-h) + var(--spine-gap)));
 }
 .spine-shelf[data-back="wood"]::before { background-repeat: repeat-y, repeat-y, repeat-y, repeat, repeat-y; }
-.spine-shelf[data-back="blur"]::before {
-  mask:
-    var(--back-sides),
-    linear-gradient(transparent, rgb(0 0 0 / 0.5) calc(var(--back-fade) * 0.45), #000 var(--back-fade)),
-    repeating-linear-gradient(#000 0 var(--back-row), transparent var(--back-row) calc(var(--spine-h) + var(--spine-gap)));
-  mask-composite: intersect;
-}
 /* The empty place of a series book you don't have: filled in with a back behind it, so its text
    reads whatever the back is. */
 [data-back] .shelf-empty {
