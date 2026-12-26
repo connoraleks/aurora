@@ -37,7 +37,7 @@ export function themeStyle(theme: PageTheme): CSSProperties {
     if (page) style[`--wash-${mode}`] = `linear-gradient(140deg, ${page.join(", ")})`;
     const haze = shelfHaze(theme, mode);
     // "initial" on a page of the app's own look, so the haze of the theme around it doesn't reach in.
-    if (haze || isWashed(theme)) style[`--haze-${mode}`] = haze ? `${haze.color}${Math.round(haze.alpha * 255).toString(16).padStart(2, "0")}` : "initial";
+    style[`--haze-${mode}`] = haze ? `${haze.color}${Math.round(haze.alpha * 255).toString(16).padStart(2, "0")}` : "initial";
     const card = cardFill(theme, mode);
     if (card) {
       style[`--card-${mode}`] = card;

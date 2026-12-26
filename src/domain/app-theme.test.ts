@@ -5,6 +5,7 @@ import {
   ACCENT_INK,
   BACKDROP_STOPS,
   MIN_CONTRAST,
+  OWN_PLAIN,
   OWN_SHELF_BACK,
   PRESETS,
   PRESET_ACCENTS,
@@ -251,7 +252,7 @@ describe("app theme", () => {
       for (const mode of ["night", "paper"] as const) {
         const haze = shelfHaze(theme, mode);
         if (!haze) continue;
-        const page = pageColors(theme, mode)![1];
+        const page = pageColors(theme, mode)?.[1] ?? OWN_PLAIN[mode].bg;
         // White, black or nothing, so whatever hue glows behind it stays.
         expect(["#ffffff", "#000000"]).toContain(haze.color);
         const [veiled, shade] = [mix(page, haze.color, haze.alpha), mix(page, shelfBackColor(theme, mode), SHELF_HAZE)];

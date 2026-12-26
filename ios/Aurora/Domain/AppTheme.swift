@@ -261,12 +261,14 @@ enum AppTheme {
     /// How much of a page the Blur shelf back covers.
     static let shelfHazeShare = 0.62
 
-    /// The Blur shelf back over a theme's color: a veil of white or black exactly as light as the
+    /// The Blur shelf back in a theme: a veil of white or black exactly as light as the
     /// shelf back's own shade would leave the page, so the glow of your theme book shows through
-    /// the bookcase. Nil on the app's own page, whose haze keeps its own tone. The same as
-    /// shelfHaze in src/domain/app-theme.ts.
+    /// the bookcase. "Book cover" has no color, only the glow, so its veil is measured on the app's
+    /// plain page. Nil in the app's own look, whose haze keeps its own tone. The same as shelfHaze
+    /// in src/domain/app-theme.ts.
     static func shelfHaze(_ theme: PageTheme, _ mode: Mode) -> (color: String, alpha: Double)? {
-        guard let page = pageColors(theme, mode)?[1] else { return nil }
+        let plain = theme.backdrop == .cover ? (mode == .night ? bgNight : bgPaper) : nil
+        guard let page = pageColors(theme, mode)?[1] ?? plain else { return nil }
         let hazed = luminance(mix(page, shelfBackColor(theme, mode), shelfHazeShare))
         let lighter = hazed > luminance(page)
         let color = lighter ? "#ffffff" : "#000000"

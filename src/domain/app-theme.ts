@@ -266,13 +266,14 @@ export function shelfBackColor(theme: ThemeColors, mode: Mode): string {
 export const SHELF_HAZE = 0.62;
 
 /**
- * The Blur shelf back over a theme's color: a veil of white or black exactly as light as the shelf
+ * The Blur shelf back in a theme: a veil of white or black exactly as light as the shelf
  * back's own shade would leave the page. A haze in that shade hid the glow of your theme book
  * behind the shelves, and the bookcase stood on a block of the bare color (Connor, 2026-12-26).
- * Null on the app's own page, whose haze keeps its own tone.
+ * "Book cover" has no color, only the glow, so its veil is measured on the app's plain page. Null in
+ * the app's own look, whose haze keeps its own tone.
  */
 export function shelfHaze(theme: ThemeColors, mode: Mode): { color: string; alpha: number } | null {
-  const page = pageColors(theme, mode)?.[1];
+  const page = pageColors(theme, mode)?.[1] ?? (theme.backdrop === "cover" ? BG[mode] : null);
   if (!page) return null;
   const hazed = luminance(mix(page, shelfBackColor(theme, mode), SHELF_HAZE));
   const lighter = hazed > luminance(page);

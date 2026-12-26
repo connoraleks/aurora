@@ -90,7 +90,7 @@ final class AppThemeTests: XCTestCase {
     // shelf-haze cases: start
     static let shelfHazes = [
         "own, own",
-        "own, own",
+        "#ffffff 0.12, #000000 0.45",
         "#ffffff 0.09, #000000 0.39",
         "#ffffff 0.09, #000000 0.37",
         "#ffffff 0.09, #000000 0.42",
@@ -519,6 +519,7 @@ final class AppThemeTests: XCTestCase {
             func alpha(_ theme: PageTheme?) throws -> Float { try XCTUnwrap(ShelfBackPaint(blur, on: theme)).haze.resolve(in: here).opacity }
             XCTAssertEqual(try alpha(nil), Float(AppTheme.shelfHazeShare), accuracy: 0.01)
             XCTAssertLessThan(try alpha(PageTheme(backdrop: .rain, accent: .sky, font: .sans)), 0.5)
+            XCTAssertLessThan(try alpha(PageTheme(backdrop: .cover, accent: .cream, font: .serif)), 0.6)
         }
     }
 
