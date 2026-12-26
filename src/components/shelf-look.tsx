@@ -5,6 +5,7 @@ import { percentText } from "@/domain/progress";
 import { storedCoverSrc } from "@/domain/stored-covers";
 import { cn } from "@/lib/cn";
 import { Stars } from "./star-rating";
+import { Avatar } from "./ui/avatar";
 import { toneFor } from "./ui/book-cover";
 import { ProgressBar } from "./ui/progress";
 
@@ -61,10 +62,16 @@ export function ShelfEdgeLabel({ label, named = false }: { label: ShelfLabel; na
         {label.title}
       </span>
       <span className="shelf-label-second">
+        {label.who && (
+          <span aria-hidden className="shrink-0 leading-none">
+            <Avatar name={label.who.display_name} src={label.who.avatar_url} size="xs" />
+          </span>
+        )}
         {second.kind === "stars" ? (
           <Stars rating={second.rating} className="h-full" starClassName="size-[0.6875rem]" />
         ) : second.kind === "progress" ? (
           <>
+            {label.who && <span className="sr-only">With {label.who.display_name}</span>}
             <ProgressBar value={second.percent} label={`${label.title} progress`} className="h-1 min-w-0 flex-1" />
             <span aria-hidden>{percentText(second.percent)}</span>
           </>

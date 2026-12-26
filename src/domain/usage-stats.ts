@@ -87,6 +87,7 @@ export const SCREENS = [
   "Club members",
   "Friends",
   "League",
+  "Lending shelf",
   "Buddy read",
   "Messages",
   "Chat",
@@ -348,6 +349,7 @@ export function screenName(pathname: string): ScreenName {
       return "Club";
     case "friends":
       if (second === "league") return "League";
+      if (second === "lending") return "Lending shelf";
       // The full friends list, with search and suggestions (a sheet in the iPhone app).
       return second === "people" ? "People" : "Friends";
     case "buddy-reads":

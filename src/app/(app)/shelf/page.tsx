@@ -12,9 +12,12 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ARRANGE_COOKIE, arrangementFromSort, parseArrangement } from "@/domain/arrangement";
 import { COLLAPSED_COOKIE, filterEntries, parseCollapsed, offersKindFilter, parseKind, parseSort, parseStatus, parseView, stackYears } from "@/domain/bookcase";
 import { filterByTag, parseTagParam } from "@/domain/book-tags";
+import { loanShelves } from "@/domain/lending";
+import { dayKey } from "@/domain/stats";
 import { loadMyTags } from "@/lib/book-tags";
 import { getMyCollections, getMySeriesGaps, getMyShelf, getMyStacks } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
+import { getMyBorrowing, getMyLending } from "@/lib/lending";
 import { getMyBookcaseLook } from "@/lib/profile-space";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -48,7 +51,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
     typeof params.sort === "string" && !shelfId ? arrangementFromSort(sort) : parseArrangement(cookieStore.get(ARRANGE_COOKIE)?.value);
   // One round of requests for the whole page; only the series gaps need the shelf first.
   const shelfLoad = getMyShelf();
-  const [shelf, collections, stacks, stats, toCheck, gaps, shelfLook, myTags, palettes] = await Promise.all([
+  const [shelf, collections, stacks, stats, toCheck, gaps, shelfLook, myTags, palettes, lending, borrowing] = await Promise.all([
     shelfLoad,
     getMyCollections(),
     getMyStacks(),
@@ -69,6 +72,9 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
     loadMyTags(supabase),
     // The Spines view draws each book in its cover's colors.
     view === "spines" ? shelfLoad.then((entries) => bookcasePalettes(supabase, entries.map((e) => e.book.cover_url))) : undefined,
+    // The books you lend and the ones you've borrowed: two more shelves in the shelf menu.
+    getMyLending(),
+    getMyBorrowing(),
   ]);
   const tag = parseTagParam(params.tag, myTags.all);
   const openStack = stackParam && stacks[stackParam] != null ? { id: stackParam, name: stacks[stackParam] } : null;
@@ -76,6 +82,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const openStackYears = openStack ? stackYears(shelf.filter((e) => e.stack_id === openStack.id)) : null;
   await scheduleCoverRefresh(supabase, viewer?.id);
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
+  const loans = loanShelves(lending, borrowing, shelf, dayKey(new Date(), timeZone));
+  const openShelf = selected?.id ?? loans.find((l) => l.id === shelfId)?.id ?? null;
   const addButton = <ButtonLink href="/search?type=books">Add a book</ButtonLink>;
   // Importing (Goodreads, StoryGraph, Hardcover, Audible) is a one-time job: it's on an empty Library, in Settings, and Search finds it.
   const importButton = (
@@ -128,7 +136,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             base="/shelf"
             view={view}
             sort={sort}
-            shelfId={selected?.id ?? null}
+            shelfId={openShelf}
+            loans={loans}
             estimates={stats?.estimates}
             today={stats?.today}
             lead={<LibraryTabs active="books" flush />}
@@ -143,7 +152,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             shelfLook={shelfLook}
             palettes={palettes}
           />
-          {seriesParam && !openStack && !selected && (
+          {seriesParam && !openStack && !openShelf && (
             <p className="text-sm text-ink-muted">
               Every book of this series in your library, in reading order. Books you add later join the stack by themselves.
             </p>

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Chevron } from "@/components/ui/menu-icons";
 import { BookFriendsRow } from "@/components/friend-notes-sections";
 import { buddiesHidingReviews, getBookFriendNotes } from "@/lib/friend-notes";
+import { getFriendsLending, getMyBorrowing, getMyLending } from "@/lib/lending";
+import { BorrowedCard, LendRow } from "@/components/lending-sections";
 import { preload } from "@/lib/preload";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -135,6 +137,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     // on (by book id alone), so those run beside the page's own instead of a round later.
     preloadBookSections(bookId),
     preload(getBookFriendNotes(bookId)),
+    preload(Promise.all([getMyLending(), getMyBorrowing(), getFriendsLending(bookId)])),
   ]);
   if (!page) notFound();
   // An old link to an entry that was joined into another one.
@@ -191,7 +194,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   const viewer: RacePerson | null = me ? { id: me.id, username: me.username, display_name: me.display_name, avatar_url: me.avatar_url } : null;
 
   // Where to get the book: a short card right under what it's about until the reader has
-  // started it, then a row in "More". Not for comics.
+  // started it, then a row in "More". A comic only has what friends would lend.
   const copyFirst = !shelf || shelf.status === "want_to_read";
   const tagsHere = shelf ? (myTags.byEntry[shelf.id] ?? []) : [];
   const onShelves = shelf ? collections.filter((c) => c.entryIds.includes(shelf.id)).map((c) => c.name) : [];
@@ -306,6 +309,10 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               </p>
             </Card>
           )}
+
+          <Suspense fallback={null}>
+            <BorrowedCard bookId={book.id} today={today} />
+          </Suspense>
         </div>
 
         {/* Columns, not a grid: cards keep this order on a phone and pack tightly when there's room for two. */}
@@ -325,9 +332,9 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             />
           </Suspense>
 
-          {copyFirst && !comic && (
+          {copyFirst && (
             <Suspense fallback={null}>
-              <GetACopyCard bookId={book.id} as="card" />
+              <GetACopyCard bookId={book.id} as="card" stores={!comic} today={today} />
             </Suspense>
           )}
 
@@ -431,6 +438,12 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               </MoreRow>
             )}
 
+            {shelf && (
+              <Suspense fallback={<MoreRowLoading icon={MORE_ICON.lend} label="Lend this copy" />}>
+                <LendRow bookId={book.id} copyId={shelf.id} isPrivate={isPrivate} libraryHidden={settings.shelf_visibility === "only_me"} today={today} timeZone={timeZone} />
+              </Suspense>
+            )}
+
             {copy && shelf && onTheWay && (
               <MoreRow id="finish" icon={MORE_ICON.finish} label="Finish by" value={finishGoal ? planDate(finishGoal.finishBy, today) : "Pick a day"}>
                 <Suspense fallback={<div aria-busy="true" className="min-h-40" />}>
@@ -497,9 +510,9 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               </MoreControlRow>
             )}
 
-            {!copyFirst && !comic && (
-              <Suspense fallback={<MoreRowLoading icon={MORE_ICON.copy} label="Get a copy" />}>
-                <GetACopyCard bookId={book.id} as="row" />
+            {!copyFirst && (
+              <Suspense fallback={comic ? null : <MoreRowLoading icon={MORE_ICON.copy} label="Get a copy" />}>
+                <GetACopyCard bookId={book.id} as="row" stores={!comic} today={today} />
               </Suspense>
             )}
 
