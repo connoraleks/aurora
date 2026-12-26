@@ -7,6 +7,9 @@ import { authenticateRequest } from "@/lib/supabase/request";
  */
 const FRIEND_NOTE_COLUMNS = "id, kind, percent, body, created_at, reached_at, outcome, book:books(title, authors, isbn13)";
 
+/** One place for each book file, 20,000 at most (20270328000100_reading_places.sql). */
+const MAX_PLACES = 20_000;
+
 /** Messages you wrote, paged like the rest; far more than anyone has written. */
 const MAX_MESSAGES = 200_000;
 
@@ -133,6 +136,20 @@ export async function GET(request: Request) {
     if (data.length < 1000) break;
   }
 
+  // Your exact place in each ebook and comic file, from the iPhone reader.
+  const places: unknown[] = [];
+  for (let from = 0; from < MAX_PLACES; from += 1000) {
+    const { data, error } = await supabase
+      .from("reading_places")
+      .select("book_key, chapter_index, char_offset, href, page, percent, updated_at")
+      .eq("user_id", userId)
+      .order("book_key")
+      .range(from, from + 999);
+    if (error || !data?.length) break;
+    places.push(...data);
+    if (data.length < 1000) break;
+  }
+
   // Messages you wrote, in club chats and to friends. What others wrote to you is theirs.
   const messages: unknown[] = [];
   for (let from = 0; from < MAX_MESSAGES; from += 1000) {
@@ -187,6 +204,7 @@ export async function GET(request: Request) {
     last_active: lastActive.data?.active_at ?? null,
     streak_fixes: streakFixes.data ?? [],
     reader_marks: marks,
+    reader_places: places,
     friend_notes: {
       received: notesReceived.data ?? [],
       sent: mergeSentNotes(notesSentRows.data, notesSentList.data),

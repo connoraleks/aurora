@@ -146,6 +146,8 @@ final class ReaderModel {
 
     func load() async {
         guard case .loading = loadState, let book = library.book(id: bookId) else { return }
+        // The page read last on another device, asked for while the file opens.
+        let place = Task { [bookId] in await PlaceSync.shared.freshen(bookId) }
         do {
             let document = try await BookOpener.open(library.fileURL(for: book))
             let session = BookSession(document: document)
@@ -161,7 +163,8 @@ final class ReaderModel {
             marks.onRemoteChange = { [weak self] in self?.controller?.reloadHighlights() }
             annotations = marks
             tableOfContents = ReaderTOCItem.flatten(document.tableOfContents, in: document)
-            initialPosition = await resolveInitialPosition(book: book, session: session)
+            await place.value
+            initialPosition = await resolveInitialPosition(book: library.book(id: bookId) ?? book, session: session)
             loadState = .ready(session)
             keepAwakeIfNeeded()
             setUpReadAlong(session)
@@ -178,17 +181,45 @@ final class ReaderModel {
         }
     }
 
-    /// Where the book opens. When progress logged another way is ahead of this file (an
-    /// audiobook, say) or was set back by hand, it opens there and the "Back to" pill offers
-    /// the last page read in the app.
+    /// Where the book opens: the last page read here, or on another device when that was later
+    /// (`PlaceRules`). When progress logged another way is ahead of this file (an audiobook,
+    /// say) or was set back by hand, it opens there. Whenever that isn't about the last page
+    /// read here, the "Back to" pill offers that one.
     private func resolveInitialPosition(book: LocalBook, session: BookSession) async -> Position {
         let saved = await savedPosition(book: book, session: session)
-        guard let target = book.pendingShelfPercent else { return saved }
-        library.update(bookId) { $0.pendingShelfPercent = nil }
+        let opening = PlaceRules.opening(of: book)
+        library.update(bookId) { $0.opened(at: opening) }
+        switch opening {
+        case .saved:
+            return saved
+        case .shelf(let target):
+            await session.prepare()
+            guard let progress = session.progress, abs(target - progress.percent(at: saved)) > 1 else { return saved }
+            jumpBack.willJump(from: JumpBack.Place(position: saved, label: "your last page"))
+            return progress.position(atPercent: target)
+        case .other(let place):
+            guard let there = await position(of: place, session: session) else { return saved }
+            if PlaceRules.offersWayBack(from: book, to: place) {
+                jumpBack.willJump(from: JumpBack.Place(position: saved, label: "your last page here"))
+            }
+            // This device's place from now on, even if the reader closes the book right away.
+            library.update(bookId) {
+                $0.lastLocatorJSON = PositionCodec.encode(there)
+                $0.percent = place.percent
+            }
+            return there
+        }
+    }
+
+    /// A place read on another device, in this copy of the book: the exact page, or about as
+    /// far when the page isn't in it.
+    private func position(of place: ReadingPlace, session: BookSession) async -> Position? {
+        if let index = place.chapterIndex, let offset = place.offset {
+            let json = PositionCodec.encode(Position(index: index, offset: offset, href: place.href))
+            if let position = PositionCodec.decode(json, in: session.document) { return position }
+        }
         await session.prepare()
-        guard let progress = session.progress, abs(target - progress.percent(at: saved)) > 1 else { return saved }
-        jumpBack.willJump(from: JumpBack.Place(position: saved, label: "your last page"))
-        return progress.position(atPercent: target)
+        return session.progress?.position(atPercent: place.percent)
     }
 
     /// Saved ReaderKit position → migrated Readium locator → the furthest synced or local
@@ -216,6 +247,8 @@ final class ReaderModel {
 
     func positionChanged(_ position: Position, info: PageInfo) {
         let now = Date()
+        // Opening a book reports its page too, and that isn't reading on.
+        let moved = lastPosition.map { $0 != position } ?? false
         lastPosition = position
         lastInfo = info
         visibleText = VisibleText(chapter: info.chapter, range: info.visibleText)
@@ -242,7 +275,9 @@ final class ReaderModel {
             $0.lastLocatorJSON = json
             $0.percent = percent
             $0.chapter = chapter
+            if moved { $0.placeMoved(now: now) }
         }
+        if moved { PlaceSync.shared.changed() }
         pace.record(position: info.bookPage ?? info.pageInChapter, at: now)
         if let spp = pace.secondsPerPosition { UserDefaults.standard.set(spp, forKey: Self.paceKey) }
         syncer?.positionChanged()
@@ -397,6 +432,7 @@ final class ReaderModel {
     @discardableResult
     func flush() -> ReadingSession? {
         syncer?.positionChanged(force: true)
+        PlaceSync.shared.closing()
         // The audiobook of this book on the phone picks up here next time.
         library.handOver(from: bookId)
         let sitting = endSession()
@@ -578,8 +614,10 @@ final class ReaderModel {
             $0.lastLocatorJSON = json
             $0.percent = percent
             $0.chapter = chapter
-            $0.pendingShelfPercent = nil
+            $0.opened(at: .saved)
+            $0.placeMoved()
         }
+        PlaceSync.shared.changed()
         // The place may have moved back: recaps must stop at the new place too.
         prepareRecaps()
         let place = chapter ?? Percent.text(percent)

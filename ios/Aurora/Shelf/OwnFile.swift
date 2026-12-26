@@ -67,9 +67,9 @@ import SwiftUI
         case .linkedElsewhere:
             error = "That file belongs to another book. “\(file.title)” is already linked to one in your library. You can change its link on that book's page."
         case .slotTaken:
-            if picked.isNew { library.remove(file) }
+            if picked.isNew { CloudLibrary.shared.takeBack(file, from: library) }
             let kind = file.isAudio ? "an audiobook" : "a file to read"
-            error = "This book already has \(kind). Remove it from this \(DeviceName.casual) first, under Your files, to use another."
+            error = "This book already has \(kind). Remove it first, under Your files, to use another."
         }
     }
 
@@ -87,7 +87,7 @@ import SwiftUI
     func dropDoubtful(library: LibraryStore) {
         guard let picked = doubtful else { return }
         doubtful = nil
-        if picked.isNew { library.remove(picked.file) }
+        if picked.isNew { CloudLibrary.shared.takeBack(picked.file, from: library) }
     }
 }
 
@@ -132,7 +132,7 @@ struct AddOwnFileButton: View {
                     .accessibilityHint("Choose an EPUB, comic or audiobook from Files")
             } else {
                 Menu {
-                    Section("On this \(DeviceName.casual)") {
+                    Section(found.contains(where: \.isAway) ? "Your files" : "On this \(DeviceName.casual)") {
                         ForEach(found) { file in
                             Button {
                                 model.link(file, to: entry, library: library, api: api)
@@ -179,6 +179,7 @@ struct BookFilesRow: View {
                         Text(file.title).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(Self.kind(of: file)).font(.caption).foregroundStyle(Theme.inkMuted)
+                        CloudMarkLabel(book: file)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Menu {
@@ -197,7 +198,7 @@ struct BookFilesRow: View {
                     .padding(.trailing, -13)
                 }
             }
-            Text("Read or listen to your own EPUB, comic (CBZ, CBR, PDF) or audiobook (M4B, MP3) here. The file stays on this \(DeviceName.casual); only your place is shared.")
+            Text("Read or listen to your own EPUB, comic (CBZ, CBR, PDF) or audiobook (M4B, MP3) here. \(CloudLibrary.shared.isOn ? "Ebooks and comics are kept in your own iCloud, and audiobooks on this \(DeviceName.casual)" : "The file stays on this \(DeviceName.casual)"); only your place is shared.")
                 .font(.footnote)
                 .foregroundStyle(Theme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)

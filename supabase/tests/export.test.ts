@@ -73,6 +73,7 @@ describe("download my data", () => {
     const mine = await db.as(reader, async (q) => ({
       tags: await q<{ tag: string }>("select tag, user_book_id, created_at from public.book_tags where user_id = $1", [reader]),
       marks: await q("select kind, book_title, chapter_title, chapter_index, char_offset, length, color, excerpt, note, context, created_at, updated_at from public.annotations where user_id = $1 and deleted_at is null", [reader]),
+      places: await q("select book_key, chapter_index, char_offset, href, page, percent, updated_at from public.reading_places where user_id = $1", [reader]),
       timer: await q("select user_book_id, started_at, paused_at, paused_seconds from public.reading_timers where user_id = $1", [reader]),
       buddies: await q(
         "select m.status, m.role, m.created_at, m.responded_at, r.created_at, r.starts_on, r.ends_on, r.ended_at from public.buddy_read_members m join public.buddy_reads r on r.id = m.buddy_read_id where m.user_id = $1",
@@ -82,7 +83,7 @@ describe("download my data", () => {
       sent: await q<{ sent: unknown[] }>("select public.sent_friend_notes() as sent"),
     }));
     expect(mine.tags.map((t) => t.tag)).toEqual(["cozy"]);
-    expect([mine.marks, mine.timer, mine.buddies, mine.notes].map((rows) => rows.length)).toEqual([0, 0, 0, 0]);
+    expect([mine.marks, mine.places, mine.timer, mine.buddies, mine.notes].map((rows) => rows.length)).toEqual([0, 0, 0, 0, 0]);
     expect(mine.sent[0].sent).toEqual([]);
 
     const others = await db.as(stranger, (q) => q("select tag from public.book_tags where user_id = $1", [reader]));

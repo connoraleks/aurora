@@ -46,6 +46,46 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-26c",
+    // Club shelf: about when its pull request merges.
+    liveAt: "2026-12-28T18:00:00Z",
+    items: [
+      {
+        title: "A shelf for your club",
+        headline: true,
+        how: "Your club's page has a Club shelf now: what you're reading together, and free classics everyone can open. Tap one to see who's reading it.",
+        icon: "book",
+        action: { label: "Open Clubs", to: "clubs" },
+      },
+      {
+        title: "Add a free book",
+        how: "Any member can put a book on the club shelf. Search for one with a free ebook or audiobook, or start with a classic we picked.",
+        icon: "sparkles",
+      },
+    ],
+  },
+  {
+    id: "2026-12-26b",
+    // iCloud library and exact place: about when their pull request merges.
+    liveAt: "2026-12-27T18:00:00Z",
+    items: [
+      {
+        title: "Your ebooks and comics on every device",
+        headline: true,
+        how: "Keep them in your own iCloud and they show up on your other iPhones and iPads, ready to download. Turn it on in Settings, under Book files.",
+        icon: "download",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
+      },
+      {
+        title: "Pick up on the exact page",
+        how: "Close a book on one device and it opens at the same page on the other, with a way back to where you were.",
+        icon: "book",
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
     id: "2026-12-26a",
     // Profile banner and lit shelves: about when their pull request merges.
     liveAt: "2026-12-26T22:00:00Z",

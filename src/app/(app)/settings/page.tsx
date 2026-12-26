@@ -102,6 +102,16 @@ export default async function SettingsPage() {
               </Link>
             </p>
           </div>
+          <div className="flex flex-col gap-1 border-t border-line pt-5">
+            <h3 className="text-sm font-medium text-ink">Your book files</h3>
+            <p className="text-sm text-ink-muted">
+              You read your own ebooks and comics in the iPhone app, which can keep them in your own iCloud. They never
+              come to this website.{" "}
+              <Link href="/support#book-files" className="underline underline-offset-4">
+                Where they are
+              </Link>
+            </p>
+          </div>
         </CardBody>
       </Card>
 
