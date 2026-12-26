@@ -179,9 +179,13 @@ final class ComicReaderModel {
     }
 
     func load() async {
-        guard case .loading = loadState, let book = library.book(id: bookId) else { return }
+        guard case .loading = loadState, var book = library.book(id: bookId) else { return }
+        // The page read last on another device, asked for while the file opens.
+        let place = Task { [bookId] in await PlaceSync.shared.freshen(bookId) }
         do {
             let document = try await ComicOpener.open(library.fileURL(for: book))
+            await place.value
+            book = library.book(id: bookId) ?? book
             self.document = document
             // Long strips open in vertical scroll unless the reader has chosen otherwise.
             if book.comic?.vertical == nil {
@@ -190,11 +194,18 @@ final class ComicReaderModel {
             pageCache = ComicPageCache(document: document)
             thumbnailCache = ComicPageCache(document: document, countLimit: 300)
             pageCount = document.pageCount
-            page = min(max(0, resolveStartPage(book)), document.pageCount - 1)
+            let opening = PlaceRules.opening(of: book)
+            page = min(max(0, startPage(book, opening: opening)), document.pageCount - 1)
+            let start = page
             library.update(bookId) {
                 $0.lastOpenedAt = Date()
                 $0.comic?.pageCount = document.pageCount
-                $0.pendingShelfPercent = nil
+                $0.opened(at: opening)
+                // This device's place from now on, even if the reader closes the comic right away.
+                if case .other(let place) = opening {
+                    $0.comic?.page = start
+                    $0.percent = place.percent
+                }
             }
             relayout()
             nextUp = ComicRun.next(after: book, in: library.books)
@@ -212,12 +223,24 @@ final class ComicReaderModel {
         }
     }
 
-    /// Opens at the saved page, or at progress logged elsewhere when it's ahead (read on
-    /// another phone, say) or was set back by hand.
-    private func resolveStartPage(_ book: LocalBook) -> Int {
+    /// Opens at the saved page, at the page read later on another device (with the way back to
+    /// this one), or at progress logged another way when it's ahead or was set back by hand.
+    private func startPage(_ book: LocalBook, opening: PlaceRules.Opening) -> Int {
         let saved = book.comic?.page ?? 0
-        guard let target = book.pendingShelfPercent, let count = book.comic?.pageCount, count > 0 else { return saved }
-        return ComicLayout.page(atPercent: target, pageCount: count)
+        switch opening {
+        case .saved:
+            return saved
+        case .shelf(let target):
+            guard let count = book.comic?.pageCount, count > 0 else { return saved }
+            return ComicLayout.page(atPercent: target, pageCount: count)
+        case .other(let place):
+            guard let page = place.page else { return saved }
+            if PlaceRules.offersWayBack(from: book, to: place) {
+                jumpBackPage = saved
+                turnsSinceJump = 0
+            }
+            return page
+        }
     }
 
     func setViewSize(_ size: CGSize) {
@@ -328,8 +351,10 @@ final class ComicReaderModel {
             $0.comic?.page = last
             $0.percent = percent
             $0.chapter = nil
+            $0.placeMoved(now: now)
         }
         syncer?.positionChanged()
+        PlaceSync.shared.changed()
     }
 
     private func updateTimeLeft() {
@@ -351,7 +376,7 @@ final class ComicReaderModel {
         } else if let pages = next.comic?.pageCount, pages > 0 {
             detail = "\(pages) pages"
         } else {
-            detail = "On this \(DeviceName.casual)"
+            detail = next.isAway ? "In your iCloud" : "On this \(DeviceName.casual)"
         }
         return ComicNextUp(title: next.title, detail: detail, cover: library.coverImage(for: next)) { open(next) }
     }
@@ -374,6 +399,7 @@ final class ComicReaderModel {
     @discardableResult
     func flush() -> ReadingSession? {
         syncer?.positionChanged(force: true)
+        PlaceSync.shared.closing()
         let sitting = endSession()
         endPresence()
         UIApplication.shared.isIdleTimerDisabled = false

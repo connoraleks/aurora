@@ -200,17 +200,25 @@ private struct SignedInRoot: View {
             try? await Task.sleep(for: .milliseconds(50))
             withAnimation(.easeOut(duration: 0.25)) { drawn = true }
         }
-        // Highlights, notes, bookmarks and saved words follow this reader's account: in step on
-        // sign-in, whenever the app comes forward, and before it goes away.
+        // Highlights, notes, bookmarks, saved words and the exact page in each book follow this
+        // reader's account: in step on sign-in, whenever the app comes forward, and before it goes away.
         .task(id: userId) {
             if let library = AppServices.shared?.library {
                 AnnotationSync.shared.connect(api: api, userId: userId, library: library)
+                PlaceSync.shared.connect(api: api, userId: userId, library: library)
+                CloudLibrary.shared.connect(library: library, reader: userId, api: api)
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .inactive { Task { await AnnotationSync.shared.sync() } }
+            guard phase != .inactive else { return }
+            Task { await AnnotationSync.shared.sync() }
+            Task { await PlaceSync.shared.sync() }
         }
-        .onDisappear { AnnotationSync.shared.disconnect(userId: userId) }
+        .onDisappear {
+            AnnotationSync.shared.disconnect(userId: userId)
+            PlaceSync.shared.disconnect(userId: userId)
+            CloudLibrary.shared.disconnect(reader: userId)
+        }
         .task(id: userId) {
             // Your theme across the app: this device's copy at once, then the saved one.
             AppThemeStore.shared.restore(userId: userId)

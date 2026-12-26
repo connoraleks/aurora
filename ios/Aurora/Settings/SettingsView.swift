@@ -80,6 +80,7 @@ struct SettingsView: View {
                     appearanceSection
                     FinishMomentSection(api: api)
                     readingSection
+                    CloudSettingsSection()
                     NotificationSettingsSection(api: api)
                     privacySection.id(Self.privacyAnchor)
                     accountSection
@@ -261,10 +262,12 @@ struct SettingsView: View {
                     set: { setProfanityFilter($0) }
                 ))
             }
-            Toggle("Sync highlights and bookmarks", isOn: $syncMarks)
+            Toggle("Sync my place and highlights", isOn: $syncMarks)
                 .onChange(of: syncMarks) { _, on in
                     // Back on: catch up at once with what changed while it was off.
-                    if on { Task { await AnnotationSync.shared.sync() } }
+                    guard on else { return }
+                    Task { await AnnotationSync.shared.sync() }
+                    Task { await PlaceSync.shared.sync() }
                 }
             Toggle("Ask what I'm listening to", isOn: $listeningNudge)
             NavigationLink("Log Audible from a screenshot") { AudibleAutoLogView() }
@@ -325,9 +328,9 @@ struct SettingsView: View {
         }
     }
 
-    /// What "Sync highlights and bookmarks" does, under the Reading settings.
+    /// What "Sync my place and highlights" does, under the Reading settings.
     static let syncMarksHint =
-        "Highlights, notes, bookmarks and saved words from the reader are kept with your account, so they're on your other devices and on each book's page. Only you see them. Switch it off and new ones stay on this \(DeviceName.model)."
+        "The page you're on, highlights, notes, bookmarks and saved words from the reader are kept with your account, so your other devices open at the same page and have the same marks. Only you see them. Switch it off and new ones stay on this \(DeviceName.model)."
 
     /// What "Ask what I'm listening to" does, under the Reading settings.
     static let listeningNudgeHint =
@@ -855,7 +858,7 @@ struct DeleteAccountSheet: View {
                     Label("Your profile, library, progress, reviews, goals and settings are erased. This can't be undone.", systemImage: "trash")
                     Label("Clubs you own pass to the longest-standing admin or member. Clubs with nobody else are deleted.", systemImage: "person.2")
                     Label("Your discussion comments stay in their clubs, shown as from a deleted account.", systemImage: "text.bubble")
-                    Label("Books on this \(DeviceName.model) stay on this \(DeviceName.model).", systemImage: DeviceName.symbol)
+                    Label("Your book files stay where they are, on this \(DeviceName.model) and in your iCloud.", systemImage: DeviceName.symbol)
                     Label("If you signed in with Apple, Apple asks you to confirm, and Book Worms is removed from your Apple Account.", systemImage: "apple.logo")
                 }
                 .font(.callout)

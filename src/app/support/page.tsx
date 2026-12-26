@@ -35,8 +35,17 @@ export default function SupportPage() {
             <Link href="/audible" className="underline underline-offset-4">Log Audible from a screenshot</Link> for
             the steps.
           </Faq>
-          <Faq q="Where do my ebook files go?">
-            Nowhere. Files you open in the iPhone reader stay on your phone and are never uploaded or shared.
+          <Faq id="book-files" q="Where do my ebook files go?">
+            Never to us. Files you open in the iPhone app stay on your phone. From version 1.4 you can also keep your
+            ebooks and comics in your own iCloud, so they&rsquo;re on every iPhone and iPad you use: say yes when the app
+            asks, or turn it on in Settings under Book files. They sit in the Book Worms folder in iCloud Drive, which
+            you can also open at{" "}
+            <a href="https://www.icloud.com/iclouddrive" className="underline underline-offset-4">iCloud.com</a>, and they
+            count toward your iCloud storage. Audiobooks stay on the phone.
+          </Faq>
+          <Faq q="How do I free up space on my phone without losing a book?">
+            With Book files on, hold the book in your files and choose Remove download. It stays in your library and
+            comes back from your iCloud the next time you open it. Remove from all devices deletes the file everywhere.
           </Faq>
           <Faq q="How do I delete my account?">
             Settings → Account → Delete account, on the website or in the iPhone app. It removes your profile,
@@ -80,9 +89,9 @@ export default function SupportPage() {
   );
 }
 
-function Faq({ q, children }: { q: string; children: React.ReactNode }) {
+function Faq({ q, id, children }: { q: string; id?: string; children: React.ReactNode }) {
   return (
-    <div>
+    <div id={id} className="scroll-mt-24">
       <dt className="font-medium text-ink">{q}</dt>
       <dd>{children}</dd>
     </div>

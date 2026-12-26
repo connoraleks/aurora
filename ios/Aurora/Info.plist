@@ -8,6 +8,20 @@
 	<string>$(AURORA_SUPABASE_HOST)</string>
 	<key>AuroraSupabaseKey</key>
 	<string>$(AURORA_SUPABASE_PUBLISHABLE_KEY)</string>
+	<!-- What the app keeps in iCloud shows in iCloud Drive as a "Book Worms" folder. iOS reads this
+	     again only when the app's version goes up. -->
+	<key>NSUbiquitousContainers</key>
+	<dict>
+		<key>iCloud.com.connoraleks.aurora</key>
+		<dict>
+			<key>NSUbiquitousContainerIsDocumentScopePublic</key>
+			<true/>
+			<key>NSUbiquitousContainerName</key>
+			<string>Book Worms</string>
+			<key>NSUbiquitousContainerSupportedFolderLevels</key>
+			<string>Any</string>
+		</dict>
+	</dict>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
