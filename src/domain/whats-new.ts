@@ -48,13 +48,34 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-27a",
     // Shelf edge: about when its pull request merges.
-    liveAt: "2026-12-27T02:00:00Z",
+    liveAt: "2026-12-27T19:00:00Z",
     items: [
       {
         title: "Labels or a thin shelf, your pick",
         how: "Under Shelf edge in Make it yours, keep the labels with titles and stars, or go back to slim shelves with the stars below. Your profile shows the one you pick.",
         icon: "book",
         action: { label: "Make it yours", to: "make-it-yours" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-26b",
+    // iCloud library and exact place: about when their pull request merges.
+    liveAt: "2026-12-27T18:00:00Z",
+    items: [
+      {
+        title: "Your ebooks and comics on every device",
+        headline: true,
+        how: "Keep them in your own iCloud and they show up on your other iPhones and iPads, ready to download. Turn it on in Settings, under Book files.",
+        icon: "download",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
+      },
+      {
+        title: "Pick up on the exact page",
+        how: "Close a book on one device and it opens at the same page on the other, with a way back to where you were.",
+        icon: "book",
+        platforms: ["ios"],
       },
     ],
   },

@@ -8,6 +8,8 @@ import UIKit
 @Observable
 final class LibraryStore {
     private(set) var books: [LocalBook] = []
+    /// A file was added or removed, or its link to a book changed (`CloudLibrary` listens).
+    @ObservationIgnored var filesChanged: (() -> Void)?
 
     nonisolated static let rootDirectory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -97,6 +99,7 @@ final class LibraryStore {
         for other in Self.followers(of: source, in: books) {
             update(other) {
                 $0.pendingShelfPercent = percent
+                $0.pendingShelfAt = Date()
                 $0.lastNotedShelfPercent = percent
             }
         }
@@ -141,6 +144,30 @@ final class LibraryStore {
     func add(_ book: LocalBook) {
         books.append(book)
         save()
+        filesChanged?()
+    }
+
+    /// The file of a book that was only in iCloud is here now (`LocalBook.arrived`).
+    func fill(_ id: UUID, with file: LocalBook, known: Bool) {
+        guard let index = books.firstIndex(where: { $0.id == id }) else { return }
+        books[index].arrived(as: file, known: known)
+        // It had a cover already: the one just read isn't needed.
+        if let extra = file.coverFileName, extra != books[index].coverFileName {
+            try? FileManager.default.removeItem(at: Self.coversDirectory.appendingPathComponent(extra))
+        }
+        save()
+        filesChanged?()
+    }
+
+    /// Takes a book's file off this device and keeps everything else: it is in iCloud still, and
+    /// comes back down when it is opened.
+    func letGoOfFile(_ id: UUID) {
+        guard let index = books.firstIndex(where: { $0.id == id }), books[index].cloudPath != nil, !books[index].isAudio else { return }
+        if !books[index].fileName.isEmpty { try? FileManager.default.removeItem(at: fileURL(for: books[index])) }
+        books[index].fileName = ""
+        books[index].awaitsDownload = true
+        books[index].skipsBackup = nil
+        save()
     }
 
     /// Changes a book. The index file is written a moment later, once for a run of changes:
@@ -148,8 +175,10 @@ final class LibraryStore {
     /// (encode + atomic file write, on the main thread) cost a little on every turn.
     func update(_ id: UUID, _ change: (inout LocalBook) -> Void) {
         guard let index = books.firstIndex(where: { $0.id == id }) else { return }
+        let link = books[index].shelfEntryId
         change(&books[index])
         scheduleSave()
+        if books[index].shelfEntryId != link { filesChanged?() }
     }
 
     /// Progress logged another way (an audiobook, a paper copy, another phone) that is ahead
@@ -175,6 +204,7 @@ final class LibraryStore {
                 update(book.id) {
                     $0.lastNotedShelfPercent = shelfPercent
                     $0.pendingShelfPercent = shelfPercent
+                    $0.pendingShelfAt = shelfUpdatedAt
                     $0.lastSyncedPercent = shelfPercent
                     $0.lastSyncedAt = shelfUpdatedAt
                     $0.percent = shelfPercent
@@ -185,7 +215,10 @@ final class LibraryStore {
             let ahead = shelfPercent > max(book.percent, book.lastSyncedPercent ?? 0) + 1
             update(book.id) {
                 $0.lastNotedShelfPercent = shelfPercent
-                if ahead { $0.pendingShelfPercent = shelfPercent }
+                if ahead {
+                    $0.pendingShelfPercent = shelfPercent
+                    $0.pendingShelfAt = shelfUpdatedAt
+                }
             }
         }
     }
@@ -226,17 +259,21 @@ final class LibraryStore {
     func remove(_ book: LocalBook) {
         // An audiobook that's playing stops first.
         if book.isAudio { AudiobookPlayer.shared.bookRemoved(book.id) }
-        try? FileManager.default.removeItem(at: fileURL(for: book))
+        // Without a name this would be the folder of every book.
+        if !book.fileName.isEmpty { try? FileManager.default.removeItem(at: fileURL(for: book)) }
         if let cover = book.coverFileName {
             try? FileManager.default.removeItem(at: Self.coversDirectory.appendingPathComponent(cover))
         }
         books.removeAll { $0.id == book.id }
         save()
+        filesChanged?()
     }
 
     /// An already-imported copy of the same book, so re-importing doesn't duplicate it.
     /// Comics match by file only: "Saga #12" and "Saga #13" look alike by title.
-    func existing(identifier: String?, title: String, matchTitle: Bool = true) -> LocalBook? {
+    /// - Parameter waiting: the book whose file this is, when it was awaited from iCloud.
+    func existing(identifier: String?, title: String, matchTitle: Bool = true, besides waiting: UUID? = nil) -> LocalBook? {
+        let books = books.filter { $0.id != waiting }
         if let identifier, !identifier.isEmpty, let match = books.first(where: { $0.identifier == identifier }) {
             return match
         }
@@ -270,6 +307,7 @@ final class LibraryStore {
         // Already some way into it (a paper copy, another phone): the file opens there.
         let underway = entry.status == "reading" || entry.status == "want_to_read"
         file.pendingShelfPercent = underway && entry.progressPercent > file.percent + 1 ? entry.progressPercent : nil
+        file.pendingShelfAt = Timestamp.date(entry.updatedAt)
     }
 
     /// Entries that already have a file like this one: the EPUB (or comic), or the audiobook.

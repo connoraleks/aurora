@@ -1,7 +1,8 @@
 import Foundation
 
-/// A book, comic or audiobook file the reader imported onto this device. The file never leaves the device;
-/// only the link to an Aurora shelf entry and reading positions are synced.
+/// A book, comic or audiobook file the reader imported onto this device. We never get the file:
+/// it stays on the device and, when the reader wants that, in their own iCloud (`CloudLibrary`).
+/// Only the link to an Aurora shelf entry and reading positions are synced with their account.
 struct LocalBook: Codable, Identifiable, Hashable {
     let id: UUID
     /// File name inside `LibraryStore.booksDirectory`.
@@ -33,8 +34,19 @@ struct LocalBook: Codable, Identifiable, Hashable {
     /// audiobook, say) or behind it (the reader set their place back by hand). The reader
     /// jumps there once on the next open, offers the way back, then clears it.
     var pendingShelfPercent: Double?
+    /// When that progress was logged, to tell which is newer: it, or the page read on another device.
+    var pendingShelfAt: Date?
     /// The shelf percent last compared with this file, so each new value counts once.
     var lastNotedShelfPercent: Double?
+
+    // Your exact place on every device (`PlaceSync`, `PlaceRules`).
+
+    /// When the reader last turned a page here, or on the device this place came from.
+    var placeChangedAt: Date?
+    /// The `placeChangedAt` the account was last sent. Older than that one: still to send.
+    var placeSentAt: Date?
+    /// A page read later on another device. The book opens there next time.
+    var otherPlace: ReadingPlace?
 
     /// The furthest place the shelf is known to have: this file's last send, or progress
     /// logged another way since. Automatic saves only go past it; by the last send alone, a
@@ -50,6 +62,17 @@ struct LocalBook: Codable, Identifiable, Hashable {
     /// The file in a linked folder this was copied from ("<folder id>/<path in folder>"),
     /// so the folder's list knows it's already on the phone.
     var sourceKey: String?
+
+    // The file in the reader's iCloud (`CloudLibrary`, `CloudShelf`). Never set for audiobooks.
+
+    /// Its path in the app's iCloud folder. Nil while it isn't kept there.
+    var cloudPath: String?
+    /// True until its file has been downloaded to this device; `fileName` is empty then.
+    var awaitsDownload: Bool?
+    /// The link iCloud's record had when the two last agreed, to tell which side changed since.
+    var cloudEntryId: UUID?
+    /// The copy here is left out of the device's backup, because iCloud has it.
+    var skipsBackup: Bool?
 
     /// Set for comics (CBZ, CBR converted at import, or PDF), read as page images by the
     /// comic reader. Nil for EPUBs.

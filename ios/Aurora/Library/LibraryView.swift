@@ -23,6 +23,9 @@ struct PhoneBooksView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
             }
+            CloudLibraryCard()
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
             VStack(spacing: 0) {
                 ForEach(library.sortedBooks) { book in
                     Button { openBook = book } label: { BookRow(book: book, cover: library.coverImage(for: book)) }
@@ -30,7 +33,7 @@ struct PhoneBooksView: View {
                         .contextMenu { PhoneBookMenu(book: book, linkingBook: $linkingBook, removing: $removingBook) }
                     Divider().overlay(Theme.line)
                 }
-                Text("Books and audiobooks stay on this device. Only your place in them is shared with Book Worms. Press and hold one to link or remove it.")
+                Text("\(CloudLibrary.shared.isOn ? "Ebooks and comics are in your iCloud, and audiobooks stay on this device." : "Books and audiobooks stay on this device.") Only your place in them is shared with Book Worms. Press and hold one to link or remove it.")
                     .font(.caption)
                     .foregroundStyle(Theme.inkFaint)
                     .padding(.top, 14)
@@ -41,7 +44,7 @@ struct PhoneBooksView: View {
         }
         .scrollContentBackground(.hidden)
         .ambientBackground()
-        .navigationTitle("On this \(DeviceName.casual)")
+        .navigationTitle(CloudLibrary.shared.isOn ? "Your files" : "On this \(DeviceName.casual)")
         .floatingNavigationBar()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -75,7 +78,8 @@ struct PhoneBookMenu: View {
         Button(book.isLinked ? "Change Book Worms link" : "Link to Book Worms", systemImage: "link") {
             linkingBook = book
         }
-        Button("Remove from this device", systemImage: "trash", role: .destructive) {
+        CloudMenuItems(book: book)
+        Button(CloudLibrary.shared.removesEverywhere(book) ? "Remove from all devices" : "Remove from this device", systemImage: "trash", role: .destructive) {
             removing = book
         }
     }
@@ -84,9 +88,10 @@ struct PhoneBookMenu: View {
 extension View {
     /// "Remove … from this device?" for `PhoneBookMenu`: the file is deleted, so it asks first.
     func removesPhoneBook(_ removing: Binding<LocalBook?>, from library: LibraryStore) -> some View {
-        asksFirst("Remove “\(removing.wrappedValue?.title ?? "this book")” from this device?", about: removing, confirm: "Remove",
-                  message: "The file is deleted from this \(DeviceName.casual). What you logged in your library stays.") { book in
-            library.remove(book)
+        let everywhere = removing.wrappedValue.map { CloudLibrary.shared.removesEverywhere($0) } ?? false
+        return asksFirst("Remove “\(removing.wrappedValue?.title ?? "this book")” from \(everywhere ? "all your devices" : "this device")?", about: removing, confirm: "Remove",
+                         message: "The file is deleted from \(everywhere ? "your iCloud and every device" : "this \(DeviceName.casual)"). What you logged in your library stays.") { book in
+            CloudLibrary.shared.remove(book, from: library)
         }
     }
 }
@@ -148,13 +153,14 @@ private struct BookRow: View {
                         .foregroundStyle(Theme.inkFaint)
                         .lineLimit(1)
                 }
+                CloudMarkLabel(book: book)
                 HStack(spacing: 8) {
                     AuroraProgressBar(fraction: book.percent / 100)
                     Text(Percent.text(book.percent))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(Theme.inkMuted)
                     if !book.isLinked {
-                        Image(systemName: "icloud.slash")
+                        Image(systemName: "link.badge.plus")
                             .font(.caption)
                             .foregroundStyle(Theme.inkFaint)
                             .accessibilityLabel("Not linked to Book Worms")

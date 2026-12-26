@@ -445,7 +445,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             Start your club&rsquo;s next chapter.
           </h2>
           <p className="relative max-w-lg text-lg text-ink-muted">
-            Private clubs, every format, and your book files never leave your device.
+            Private clubs, every format, and book files that stay yours: we never get them.
           </p>
           <div className="relative flex flex-wrap justify-center gap-3">
             <ButtonLink href={APP_STORE_URL} size="lg">
