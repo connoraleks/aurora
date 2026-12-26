@@ -108,28 +108,15 @@ final class HomeServer: FetchingPlace {
         let whole = try await client.ask(Audiobookshelf.Whole.self) { Audiobookshelf.item($0, item) }
         let files = isAudio ? whole.media.tracks ?? [] : [whole.media.ebookFile].compactMap { $0 }
         guard !files.isEmpty else { throw HomeServerProblem.gone }
-        let sizes = files.map { Double(max(1, $0.metadata?.size ?? 1)) }
-        let total = sizes.reduce(0, +)
-        try PlaceFiles.makeRoom(for: files.reduce(0) { $0 + ($1.metadata?.size ?? 0) })
-
-        var fetched = FetchedBook(files: [], chapters: isAudio ? whole.chapters : [])
-        var done = 0.0
-        for (index, file) in files.enumerated() {
+        let parts = try files.enumerated().map { index, file -> PlaceFiles.Part in
             guard let name = Audiobookshelf.fileName(file, of: book, number: index + 1) else { throw HomeServerProblem.cannotOpen }
             let target = folder.appendingPathComponent(name)
-            let before = done
-            // One of its parts may be here from a try that stopped halfway.
-            if file.metadata?.size == nil || CloudFiles.size(of: target) != file.metadata?.size {
-                try await client.download({ Audiobookshelf.file($0, item: item, file: file.ino) }, to: target) { part in
-                    Task { @MainActor in progress((before + part * sizes[index]) / total) }
-                }
+            return PlaceFiles.Part(file: target, size: file.metadata?.size) { [client] progress in
+                try await client.download({ Audiobookshelf.file($0, item: item, file: file.ino) }, to: target, progress: progress)
             }
-            try Task.checkCancellation()
-            done += sizes[index]
-            progress(done / total)
-            fetched.files.append(target)
         }
-        return fetched
+        try await PlaceFiles.gather(parts, progress: progress)
+        return FetchedBook(files: parts.map(\.file), chapters: isAudio ? whole.chapters : [])
     }
 
     func cover(of book: PlaceBook, width: Int) async -> Data? {
@@ -145,34 +132,22 @@ final class HomeServer: FetchingPlace {
     }
 }
 
-/// The home servers the reader has connected. Their addresses and sign-ins are in the Keychain; a
-/// list of ids and what each had when it last answered are files beside the library.
+/// The home servers the reader has connected (kept in `PlaceRecords`).
 @MainActor
 @Observable
 final class HomeServerStore {
     private(set) var servers: [HomeServer] = []
     @ObservationIgnored fileprivate let transport: PlaceTransport
-    @ObservationIgnored private let signIns: PlaceSignInStore
-    @ObservationIgnored private let folder: URL
+    @ObservationIgnored private let records: PlaceRecords
 
-    init(transport: PlaceTransport = PlaceNetwork.shared, signIns: PlaceSignInStore? = nil,
-         folder: URL = LibraryStore.rootDirectory.appendingPathComponent("Places", isDirectory: true)) {
+    init(transport: PlaceTransport = PlaceNetwork.shared, records: PlaceRecords? = nil) {
         self.transport = transport
-        let signIns = signIns ?? PlaceKeychain()
-        self.signIns = signIns
-        self.folder = folder
-        let known = (try? JSONDecoder().decode([UUID].self, from: Data(contentsOf: index))) ?? []
-        servers = known.compactMap { id in
-            guard let data = signIns.read(id), let signIn = try? JSONDecoder().decode(HomeServerSignIn.self, from: data) else { return nil }
-            return HomeServer(id: id, signIn: signIn, store: self)
+        let records = records ?? PlaceRecords("servers")
+        self.records = records
+        servers = records.ids.compactMap { id in
+            records.signIn(HomeServerSignIn.self, of: id).map { HomeServer(id: id, signIn: $0, store: self) }
         }
-        // The Keychain outlives the app: a sign-in from before it was deleted and installed again
-        // belongs to nothing here.
-        for id in signIns.ids() where !known.contains(id) { signIns.delete(id) }
     }
-
-    private var index: URL { folder.appendingPathComponent("servers.json") }
-    private func list(_ id: UUID) -> URL { folder.appendingPathComponent("\(id.uuidString).json") }
 
     /// Signs in to a server and adds it, or signs in again to one that is here already.
     func connect(_ typed: String, username: String, password: String) async throws -> HomeServer {
@@ -181,40 +156,23 @@ final class HomeServerStore {
                                                        password: password, transport: transport)
         let known = servers.first { $0.address == ServerAddress.shown(address) && $0.username.lowercased() == signIn.username.lowercased() }
         let id = known?.id ?? UUID()
-        guard keep(signIn, for: id) else { throw HomeServerProblem.notKept }
+        guard records.keep(signIn, for: id, new: true) else { throw HomeServerProblem.notKept }
         if let known {
             known.signedIn(again: signIn)
             return known
         }
         let server = HomeServer(id: id, signIn: signIn, store: self)
         servers.append(server)
-        saveIndex()
         return server
     }
 
-    @discardableResult
-    fileprivate func keep(_ signIn: HomeServerSignIn, for id: UUID) -> Bool {
-        guard let data = try? JSONEncoder().encode(signIn) else { return false }
-        return signIns.write(data, for: id)
-    }
+    fileprivate func keep(_ renewed: HomeServerSignIn, for id: UUID) { records.keep(renewed, for: id) }
 
     fileprivate func forget(_ server: HomeServer) {
         servers.removeAll { $0.id == server.id }
-        signIns.delete(server.id)
-        try? FileManager.default.removeItem(at: list(server.id))
-        saveIndex()
+        records.forget(server.id)
     }
 
-    private func saveIndex() { write(servers.map(\.id), to: index) }
-    fileprivate func save(_ books: [PlaceBook], for id: UUID) { write(books, to: list(id)) }
-
-    fileprivate func savedBooks(_ id: UUID) -> [PlaceBook] {
-        (try? JSONDecoder().decode([PlaceBook].self, from: Data(contentsOf: list(id)))) ?? []
-    }
-
-    private func write(_ value: some Encodable, to file: URL) {
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        guard let data = try? JSONEncoder().encode(value) else { return }
-        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-    }
+    fileprivate func save(_ books: [PlaceBook], for id: UUID) { records.save(books, for: id) }
+    fileprivate func savedBooks(_ id: UUID) -> [PlaceBook] { records.books(of: id) }
 }

@@ -11,6 +11,10 @@ enum AppConfig {
 
     static var supabaseKey: String? { string("AuroraSupabaseKey") }
 
+    /// This app's key at Dropbox. Public: signing in there needs no secret (`Dropbox.Visit`). Without
+    /// one the app doesn't mention Dropbox.
+    static var dropboxKey: String? { string("AuroraDropboxKey") }
+
     /// Where the web app lives, for links out (e.g. a book's discussion).
     static let webURL = URL(string: "https://bookworms.live")!
 

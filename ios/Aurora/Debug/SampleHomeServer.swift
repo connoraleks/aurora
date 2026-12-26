@@ -71,7 +71,7 @@ final class SampleHomeServer: PlaceTransport, @unchecked Sendable {
     private func answer(_ request: URLRequest) throws -> (Data, HTTPURLResponse) {
         guard let url = request.url else { throw URLError(.badURL) }
         let method = request.httpMethod ?? "GET"
-        lock.withLock { state.asked.append("\(method) \(url.path)") }
+        lock.withLock { self.state.asked.append("\(method) \(url.path)") }
         let state = now
         guard state.answers else { throw URLError(.cannotConnectToHost) }
 
@@ -154,26 +154,24 @@ final class SampleHomeServer: PlaceTransport, @unchecked Sendable {
         guard LayoutHarness.mode?.hasPrefix("showcase") == true else { return nil }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("showcase-places", isDirectory: true)
         try? FileManager.default.removeItem(at: folder)
-        let kept = MemorySignIns()
+        let records = PlaceRecords("servers", signIns: MemorySignIns(), folder: folder)
         let server = SampleHomeServer(items: shelf())
         server.now.pace = .milliseconds(400)
         let wanted = Showcase.argument("-showcaseServer") ?? "none"
         if wanted != "none" {
             let id = UUID()
             let signIn = HomeServerSignIn(address: URL(string: "http://books.local:13378")!, username: server.now.username, accessToken: server.now.access, refreshToken: server.now.refresh)
-            if let data = try? JSONEncoder().encode(signIn) { kept.write(data, for: id) }
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try? JSONEncoder().encode([id]).write(to: folder.appendingPathComponent("servers.json"))
+            records.keep(signIn, for: id, new: true)
             if wanted == "away" {
                 // What it had when it last answered.
                 let key = PlaceKey(kind: .homeServer, id: id)
                 let page = try? JSONSerialization.data(withJSONObject: ["results": server.now.items.map(listed)])
                 let items = page.flatMap { try? JSONDecoder().decode(Audiobookshelf.Page.self, from: $0) }?.items ?? []
-                try? JSONEncoder().encode(items.flatMap { Audiobookshelf.books($0, in: key) }).write(to: folder.appendingPathComponent("\(id.uuidString).json"))
+                records.save(items.flatMap { Audiobookshelf.books($0, in: key) }, for: id)
                 server.now.answers = false
             }
         }
-        return HomeServerStore(transport: server, signIns: kept, folder: folder)
+        return HomeServerStore(transport: server, records: records)
     }
 
     private static func shelf() -> [Item] {

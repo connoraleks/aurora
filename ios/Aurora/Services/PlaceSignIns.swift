@@ -15,10 +15,13 @@ protocol PlaceSignInStore {
 /// not in a backup that another device could read, not in iCloud Keychain, never on our servers.
 @MainActor
 struct PlaceKeychain: PlaceSignInStore {
-    private static let service = "com.connoraleks.aurora.places"
+    /// Each kind of place has its own: at start a store deletes the sign-ins it doesn't know.
+    private let service: String
+
+    init(_ kind: String) { service = "com.connoraleks.aurora.places.\(kind)" }
 
     private func item(_ id: UUID?) -> [CFString: Any] {
-        var item: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: Self.service]
+        var item: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service]
         if let id { item[kSecAttrAccount] = id.uuidString }
         return item
     }

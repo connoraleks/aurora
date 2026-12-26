@@ -4,6 +4,8 @@
 <dict>
 	<key>AuroraAppGroup</key>
 	<string>$(AURORA_APP_GROUP)</string>
+	<key>AuroraDropboxKey</key>
+	<string>$(AURORA_DROPBOX_KEY)</string>
 	<key>AuroraSupabaseHost</key>
 	<string>$(AURORA_SUPABASE_HOST)</string>
 	<key>AuroraSupabaseKey</key>

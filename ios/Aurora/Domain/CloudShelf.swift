@@ -241,14 +241,19 @@ enum CloudShelf {
     static func fileName(for book: LocalBook, ext: String) -> String {
         var name = book.title
         if !book.isComic, let author = book.authors.first, !author.isEmpty { name += " - \(author)" }
-        name = String(name.map { "/:\\?%*|\"<>\n\r\t".contains($0) ? " " : $0 })
+        name = cleaned(name)
+        return "\(name.isEmpty ? "Book" : name).\(ext)"
+    }
+
+    /// What a file system takes as one name, whatever was in it. It allows 255 bytes, and a number
+    /// and an ending may be added.
+    static func cleaned(_ name: String) -> String {
+        var name = String(name.map { "/:\\?%*|\"<>\n\r\t".contains($0) ? " " : $0 })
         name = name.split(separator: " ").joined(separator: " ")
         // A name that starts with a dot is hidden.
         while name.hasPrefix(".") { name.removeFirst() }
-        // The file system allows 255 bytes, and a number may be added.
         while name.utf8.count > 200 { name.removeLast() }
-        name = name.trimmingCharacters(in: .whitespaces)
-        return "\(name.isEmpty ? "Book" : name).\(ext)"
+        return name.trimmingCharacters(in: .whitespaces)
     }
 
     /// "Piranesi.epub", then "Piranesi 2.epub".

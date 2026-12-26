@@ -114,6 +114,35 @@ enum PlaceFiles {
         return folder
     }
 
+    /// One of the files a book is made of.
+    struct Part {
+        var file: URL
+        /// Nil when the place doesn't say.
+        var size: Int64?
+        var get: (_ progress: @escaping @Sendable (Double) -> Void) async throws -> Void
+    }
+
+    /// Gets a book's files one after the other. One that is here from a try that stopped halfway
+    /// isn't fetched again.
+    @MainActor
+    static func gather(_ parts: [Part], progress: @escaping @MainActor (Double) -> Void) async throws {
+        try makeRoom(for: parts.reduce(0) { $0 + ($1.size ?? 0) })
+        let sizes = parts.map { Double(max(1, $0.size ?? 1)) }
+        let total = sizes.reduce(0, +)
+        var done = 0.0
+        for (part, size) in zip(parts, sizes) {
+            let before = done
+            if part.size == nil || CloudFiles.size(of: part.file) != part.size {
+                try await part.get { share in
+                    Task { @MainActor in progress((before + share * size) / total) }
+                }
+            }
+            try Task.checkCancellation()
+            done += size
+            progress(done / total)
+        }
+    }
+
     static func clear(_ ref: String) { try? FileManager.default.removeItem(at: folder(for: ref)) }
 
     /// The file is copied once more as it goes into the library; on an iPhone a copy on the same

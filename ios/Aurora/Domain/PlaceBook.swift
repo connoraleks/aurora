@@ -1,7 +1,7 @@
 import Foundation
 
 // The places a reader's own book files can be: their iCloud, a folder in Files, their home
-// server. Whatever the place, the app treats a book in it the same way, so the rules are here once
+// server, their Dropbox. Whatever the place, the app treats a book in it the same way, so the rules are here once
 // and `BookPlace` (Library) is all a new place has to be. Pure logic, so it can be tested;
 // `BookPlaces` carries it out.
 //
@@ -12,17 +12,19 @@ enum PlaceKind: String, Codable, CaseIterable, Sendable {
     case iCloud = "icloud"
     case folder
     case homeServer = "server"
+    case dropbox
 
     /// Whether what comes from here belongs here: its download can be taken off the device and
     /// fetched again, books you track join them by themselves, and it isn't copied to iCloud. A
     /// folder's books are copied in for good, because the drive they came from may never be back.
-    var keepsItsBooks: Bool { self == .homeServer }
+    var keepsItsBooks: Bool { self == .homeServer || self == .dropbox }
 
     var symbol: String {
         switch self {
         case .iCloud: "icloud"
         case .folder: "folder"
         case .homeServer: "server.rack"
+        case .dropbox: "shippingbox"
         }
     }
 
@@ -35,6 +37,7 @@ enum PlaceKind: String, Codable, CaseIterable, Sendable {
         case .iCloud: "your iCloud"
         case .folder: "your folder"
         case .homeServer: "your home server"
+        case .dropbox: "your Dropbox"
         }
     }
 }
@@ -124,6 +127,7 @@ enum PlaceTrouble: Equatable, Sendable {
     func explained(_ kind: PlaceKind) -> String {
         switch (self, kind) {
         case (.notAnswering, .homeServer): "Your home server isn't answering. Is the computer on, and are you on the same Wi-Fi?"
+        case (.notAnswering, .dropbox): "Dropbox isn't answering. Check your connection and try again."
         case (.notAnswering, _): "It isn't answering. Check your connection and try again."
         case (.signedOut, .iCloud): "iCloud isn't available right now. In the Settings app, sign in to iCloud and turn on iCloud Drive for Book Worms."
         case (.signedOut, _): "Your sign-in to \(kind.yours) ran out. Sign in again to download from it."

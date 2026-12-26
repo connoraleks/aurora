@@ -83,12 +83,14 @@ final class PlaceNetwork: NSObject, PlaceTransport, URLSessionDownloadDelegate, 
     }
 
     /// The app's folder can have another path the next time it opens, so only what is inside it counts.
-    private static func name(of file: URL) -> String { file.pathComponents.suffix(2).joined(separator: "/") }
+    private static func name(of file: URL) -> String {
+        file.pathComponents.dropFirst(PlaceFiles.root.pathComponents.count).joined(separator: "/")
+    }
 
     private static func file(named name: String) -> URL? {
-        let parts = name.split(separator: "/").map(String.init)
-        guard parts.count == 2 else { return nil }
-        return PlaceFiles.root.appendingPathComponent(parts[0], isDirectory: true).appendingPathComponent(parts[1])
+        let steps = name.split(separator: "/").map(String.init)
+        guard steps.count >= 2, !steps.contains("..") else { return nil }
+        return steps.reduce(PlaceFiles.root) { $0.appendingPathComponent($1) }
     }
 
     // MARK: - What iOS says about a download

@@ -39,7 +39,7 @@ final class HomeServerTests: XCTestCase {
     /// As when the app starts.
     private func startAgain() {
         places?.disconnect(reader: me)
-        places = BookPlaces(cloud: CloudLibrary(defaults: defaults), servers: HomeServerStore(transport: sample, signIns: signIns, folder: folder), defaults: defaults)
+        places = BookPlaces(cloud: CloudLibrary(defaults: defaults), servers: HomeServerStore(transport: sample, records: PlaceRecords("servers", signIns: signIns, folder: folder)), defaults: defaults)
         places.connect(library: library, reader: me, api: nil)
     }
 

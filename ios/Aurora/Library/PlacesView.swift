@@ -11,6 +11,7 @@ struct PlacesView: View {
 
     private let places = BookPlaces.shared
     @State private var signingIn = false
+    @State private var addingDropbox = false
     @State private var choosingFolder = false
     @State private var problem: String?
 
@@ -33,6 +34,9 @@ struct PlacesView: View {
                 }
                 Section {
                     Adding(name: "Home server", detail: "Audiobookshelf, on a computer of your own", symbol: PlaceKind.homeServer.symbol, action: "Connect") { signingIn = true }
+                    if places.dropbox.isOffered, places.dropbox.place == nil {
+                        Adding(name: "Dropbox", detail: "One folder, just for books", symbol: PlaceKind.dropbox.symbol, action: "Connect") { addingDropbox = true }
+                    }
                     Adding(name: "A folder in Files", detail: "Google Drive, OneDrive, a computer or a USB drive", symbol: PlaceKind.folder.symbol, action: "Choose") { choosingFolder = true }
                 } header: {
                     Text("Add a place")
@@ -50,6 +54,7 @@ struct PlacesView: View {
         .task { await places.refreshIfStale() }
         .refreshable { await places.refresh(places.keys) }
         .sheet(isPresented: $signingIn) { HomeServerSheet() }
+        .sheet(isPresented: $addingDropbox) { DropboxSheet() }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result else { return }
             Task {
@@ -254,6 +259,9 @@ struct PlaceView: View {
                         LabeledContent("Username", value: server.username)
                     }
                 }
+                if key.kind == .dropbox, let email = places.dropbox.place?.email {
+                    Section("Signed in") { LabeledContent("Account", value: email) }
+                }
                 if key != .iCloud {
                     Section {
                         DestructiveButton("Disconnect") { asksToLeave = true }
@@ -277,7 +285,9 @@ struct PlaceView: View {
         .fullScreenCover(item: $openBook) { book in
             OpenBookView(book: book, library: library, sessions: sessions, api: api)
         }
-        .sheet(isPresented: $signingIn) { HomeServerSheet(again: server) }
+        .sheet(isPresented: $signingIn) {
+            if let server { HomeServerSheet(again: server) } else { DropboxSheet() }
+        }
         .errorAlert($problem)
     }
 
@@ -293,7 +303,7 @@ struct PlaceView: View {
     private func troubleSection(_ trouble: PlaceTrouble) -> some View {
         Section {
             Text(trouble.explained(key.kind)).foregroundStyle(Theme.ink)
-            if trouble == .signedOut, server != nil {
+            if trouble == .signedOut, key.kind.keepsItsBooks {
                 AccentButton("Sign in again") { signingIn = true }
             } else if key != .iCloud {
                 AccentButton(isLooking ? "Trying…" : "Try again") { Task { await look() } }
@@ -378,6 +388,7 @@ struct PlaceView: View {
         case .iCloud: "No ebooks or comics yet. The ones you add to Book Worms are kept here."
         case .folder: "No EPUBs or comics in this folder yet."
         case .homeServer: "No books on this server that Book Worms can open."
+        case .dropbox: "Nothing here yet. In your Dropbox, open Apps, then Book Worms, and put ebooks, comics or audiobooks there. Give an audiobook with several files a folder of its own."
         }
     }
 
@@ -386,12 +397,13 @@ struct PlaceView: View {
         case .iCloud: "Tap a book to open it. One that isn't on this \(DeviceName.casual) downloads first."
         case .folder: "Tap a book to open it. Its file is copied to this \(DeviceName.casual), so it works offline and stays if you disconnect the folder."
         case .homeServer: "Tap a book to download and open it. Downloaded books work without your server, so get them before you go out. Books you track here find their own file."
+        case .dropbox: "Tap a book to download and open it. Add more in your Dropbox, in the Book Worms folder under Apps."
         }
     }
 
     private var leaving: String {
         key.kind.keepsItsBooks
-            ? "Books you downloaded stay on this \(DeviceName.casual). The others leave your files. Nothing on your server is deleted."
+            ? "Books you downloaded stay on this \(DeviceName.casual). The others leave your files. Nothing \(key.kind == .dropbox ? "in" : "on") \(key.kind.yours) is deleted."
             : "Books already copied from it stay. Nothing in the folder itself is deleted."
     }
 

@@ -11,7 +11,7 @@ import Observation
 final class BookPlaces {
     static let shared: BookPlaces = {
         #if DEBUG
-        if let sample = SampleHomeServer.store() { return BookPlaces(cloud: .shared, servers: sample) }
+        if let sample = SampleHomeServer.store() { return BookPlaces(cloud: .shared, servers: sample, dropbox: SampleDropbox.store()) }
         #endif
         return BookPlaces(cloud: .shared)
     }()
@@ -19,6 +19,7 @@ final class BookPlaces {
     let cloud: CloudLibrary
     let folders: LinkedFolderStore
     let servers: HomeServerStore
+    let dropbox: DropboxStore
 
     /// Books on their way here, by `PlaceBook.id`. Nil until it's known how far.
     private(set) var arriving: [String: Double?] = [:]
@@ -36,10 +37,11 @@ final class BookPlaces {
     @ObservationIgnored private let defaults: UserDefaults
     private static let declinedKey = "places.declined"
 
-    init(cloud: CloudLibrary, folders: LinkedFolderStore? = nil, servers: HomeServerStore? = nil, defaults: UserDefaults = .standard) {
+    init(cloud: CloudLibrary, folders: LinkedFolderStore? = nil, servers: HomeServerStore? = nil, dropbox: DropboxStore? = nil, defaults: UserDefaults = .standard) {
         self.cloud = cloud
         self.folders = folders ?? LinkedFolderStore()
         self.servers = servers ?? HomeServerStore()
+        self.dropbox = dropbox ?? DropboxStore()
         self.defaults = defaults
     }
 
@@ -48,7 +50,8 @@ final class BookPlaces {
     /// Every connected place, iCloud first.
     var all: [any BookPlace] {
         let cloud: [any BookPlace] = cloud.isOn ? [cloud] : []
-        return cloud + servers.servers + folders.places
+        let dropbox: [any BookPlace] = dropbox.place.map { [$0] } ?? []
+        return cloud + servers.servers + dropbox + folders.places
     }
 
     var keys: [PlaceKey] { all.map { $0.key } }
@@ -260,8 +263,8 @@ final class BookPlaces {
         library?.letGoOfFile(book.id)
     }
 
-    /// Whether removing a book also deletes its file from every device. Only iCloud's: a server's
-    /// files are never touched.
+    /// Whether removing a book also deletes its file from every device. Only iCloud's: files
+    /// on a server or in Dropbox are never touched.
     func removesEverywhere(_ book: LocalBook) -> Bool { cloud.removesEverywhere(book) }
 
     /// Takes a book out of the reader's files.
