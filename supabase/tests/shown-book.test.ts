@@ -231,7 +231,9 @@ describe("every function that touches a cover is accounted for", () => {
     "public.use_import_original(p_entry uuid)": WRITES,
 
     "public.book_link_preview(p_book_id uuid)": CATALOG_LIST,
+    "app.club_wishes(p_club uuid)": CATALOG_LIST, // only prefers the edition that has one
     "public.club_wants(p_limit integer)": CATALOG_LIST,
+    "public.club_wishlist_books(p_club uuid, p_limit integer)": CATALOG_LIST,
     "public.club_wishlist_overlap(p_club uuid, p_limit integer)": CATALOG_LIST,
     "public.friends_loved(p_limit integer)": CATALOG_LIST,
   };

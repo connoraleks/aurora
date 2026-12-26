@@ -1567,7 +1567,7 @@ export async function countOpenReports(clubId: string): Promise<number> {
 }
 
 // ---------------------------------------------------------------------------
-// Wishlist overlap
+// Club wishlists
 // ---------------------------------------------------------------------------
 
 export interface ClubWishlistShare {

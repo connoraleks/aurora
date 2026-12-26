@@ -29,6 +29,7 @@ function BookFields({ item }: { item: Suggestion }) {
   return (
     <>
       {item.bookId && <input type="hidden" name="bookId" value={item.bookId} />}
+      {item.clubId && <input type="hidden" name="clubId" value={item.clubId} />}
       <input type="hidden" name="candidate" value={JSON.stringify(item.candidate)} />
     </>
   );
@@ -116,7 +117,7 @@ export function SuggestionCard({
         <h3 className="line-clamp-2 font-display text-[15px] leading-snug font-semibold text-ink">{c.title}</h3>
         {c.authors.length > 0 && <p className="truncate text-xs text-ink-muted">{c.authors.join(", ")}</p>}
       </div>
-      <p className="line-clamp-2 text-xs font-semibold text-accent">{item.reason}</p>
+      {item.reason && <p className="line-clamp-2 text-xs font-semibold text-accent">{item.reason}</p>}
       {item.social && <p className="line-clamp-2 text-xs text-ink-muted">{item.social}</p>}
       {meta.length > 0 && <p className="text-xs text-ink-faint">{meta.join(" · ")}</p>}
     </article>
@@ -211,7 +212,8 @@ export function FeaturedRow({ row, rounds = [] }: { row: SuggestionRow; rounds?:
 export const ROW_PREVIEW = 8;
 
 export function SuggestionRowView({ row, rounds = [] }: { row: SuggestionRow; rounds?: OpenRound[] }) {
-  const id = `row-${row.id}-${row.title.length}`;
+  // By the title: a page can hold several rows of one kind ("Jonah wants to read").
+  const id = `row-${row.id}-${row.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <ExpandableRow id={id} title={row.title} note={row.note} count={row.items.length} preview={ROW_PREVIEW}>
       {row.items.map((item) => (

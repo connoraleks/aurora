@@ -12,7 +12,7 @@ enum SampleScreens {
         ("search", "The Mapmaker's Daughter"), ("log", "Log progress"), ("reader", "Themes and settings"),
         ("stats", "Stats"), ("history", "Reading history"), ("goals", "Goals"),
         ("club", "Next book vote"), ("discussion", "What did you think?"), ("club-books", "Where everyone is"), ("club-people", "Ana Reyes"),
-        ("club-polls", "Snack theme for Thursday?"), ("club-wishlists", "Wishlist overlap"),
+        ("club-polls", "Snack theme for Thursday?"), ("club-wishlists", "Club wishlists"),
         ("profile", "Sam Lee"), ("friend", "Challenge to a duel"), ("league", "League and duels"),
         ("club-goal", "Who's adding to it"),
     ]

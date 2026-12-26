@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Wishlist overlap, matching the website's /clubs/[id]/wishlists: members bring a wishlist
-/// (Want to read or one custom shelf), and books on two or more lists rise to the top.
-/// Members can nominate an overlap into the open round; admins can put the top few up for a vote.
-struct WishlistOverlapView: View {
+/// A club's wishlists, matching the website's /clubs/[id]/wishlists: members bring a list (Want
+/// to read or one custom shelf). Books on two or more lists come first, where members can
+/// nominate one into the open round and admins can put the top few up for a vote. Then the books
+/// that suit you from the others' lists, and everything each member wants to read.
+struct ClubWishlistsView: View {
     let api: AuroraAPI
     let clubId: UUID
     @Environment(ShelfModel.self) private var shelf
@@ -13,6 +14,10 @@ struct WishlistOverlapView: View {
     @State private var openRound: BookRound?
     @State private var me: UUID?
     @State private var loaded = false
+    /// What bringing a list shows of it, by your own privacy setting (the website words it).
+    @State private var privacy: String?
+    /// Goes up when you pull to refresh, so the suggestions load again too.
+    @State private var refreshes = 0
     @State private var topCount = 5
     @State private var message: String?
     @State private var error: String?
@@ -28,11 +33,15 @@ struct WishlistOverlapView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Everyone who's interested brings a wishlist. Books that show up on more than one rise to the top.")
+                Text("Bring a list, find the books you share, and see what everyone else wants to read.")
                     .font(.subheadline).foregroundStyle(Theme.inkMuted)
                 if loaded {
-                    myList
+                    // Until you've brought a list, that's the first thing to do here.
+                    if mine == nil { myList }
                     overlapCard
+                    DiscoverSection(api: api, club: clubId, onClubPage: { privacy = $0.privacy }, onWanted: { Task { await load() } })
+                        .id(refreshes)
+                    if mine != nil { myList }
                     whoIsIn
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
@@ -45,7 +54,7 @@ struct WishlistOverlapView: View {
         }
         .ambientBackground()
         .scrollContentBackground(.hidden)
-        .navigationTitle("Wishlist overlap")
+        .navigationTitle("Club wishlists")
         .usageScreen("Club wishlists")
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
@@ -53,7 +62,10 @@ struct WishlistOverlapView: View {
             await shelf.load()
             await load()
         }
-        .refreshable { await load() }
+        .refreshable {
+            await load()
+            refreshes += 1
+        }
         .errorAlert($error)
     }
 
@@ -67,8 +79,7 @@ struct WishlistOverlapView: View {
         }
         return SectionCard(title: "Your wishlist") {
             VStack(alignment: .leading, spacing: 12) {
-                Text(currentName.map { "You're bringing \($0)." }
-                    ?? "Pick a list to bring. The club only sees books that are on someone else's list too, never your whole list.")
+                Text([currentName.map { "You're bringing \($0)." } ?? "Pick a list to bring.", privacy].compactMap { $0 }.joined(separator: " "))
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
                 HStack(spacing: 10) {
                     Menu {
@@ -127,11 +138,13 @@ struct WishlistOverlapView: View {
                     RowDivider()
                 }
                 if overlaps.isEmpty {
-                    EmptyNote(
-                        sharers.count < 2 ? "Waiting on wishlists" : "No overlap yet",
-                        detail: sharers.count < 2
-                            ? "Once two or more members bring a wishlist, the books you have in common show up here."
-                            : "Nothing is on two lists yet. Add more to your Want to read, or bring a different shelf.")
+                    Text(sharers.count < 2
+                        ? "Once two or more of you bring a list, the books you have in common show up here."
+                        : mine != nil
+                            ? "No book is on two lists yet. Tap + on one below and it moves up here."
+                            : "No book is on two lists yet. Bring yours to see what you share.")
+                        .font(.footnote).foregroundStyle(Theme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(Array(overlaps.enumerated()), id: \.element.id) { index, o in
                     row(o, rank: index + 1)

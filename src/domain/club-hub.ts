@@ -73,7 +73,8 @@ export function wishlistStatus(overlapCount: number, topTitle: string | null, li
     return `${overlapCount} ${overlapCount === 1 ? "book" : "books"} on 2+ lists${topTitle ? `, top: ${topTitle}` : ""}`;
   }
   if (lists <= 0) return "Bring your wishlist to find shared picks";
-  return `${lists} ${lists === 1 ? "list" : "lists"} brought`;
+  // Nothing in common yet, but the page still shows what everyone wants to read.
+  return lists === 1 ? "1 list brought" : `${lists} lists: see what everyone wants to read`;
 }
 
 /** `shown` is how many upcoming meetings were loaded; the club page loads three at most. */

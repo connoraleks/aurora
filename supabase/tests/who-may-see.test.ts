@@ -232,7 +232,9 @@ describe("every function that reads past the tables' rules", () => {
     "a reader's public page, which they switched on (app.has_public_page): anyone may ask, signed in or not, and private copies are left out": [
       "public_page",
     ],
-    "club members who put their wishlists in: private copies are left out": ["club_wishlist_overlap"],
+    "club members who put their wishlists in: app.my_people() decides whose single wishes show, and private copies are left out": [
+      "club_wishes",
+    ],
     "answers with numbers that name no book (private copies count, as their reader's own numbers do)": [
       "achievement_values", // whether you have ever started a book
       "book_reader_stats",
@@ -404,7 +406,7 @@ describe("no read-only function shows a hidden book", () => {
    * to get the privacy rule right. Kept as a list so the control test below fails when a new
    * one joins them, which is the moment to look at how it decides who may see.
    */
-  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "cover_for", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes"];
+  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "club_wishlist_books", "cover_for", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes"];
 
   const call = async (viewer: string, name: string, args: { name: string; type: string }[], picked: unknown[]) => {
     const list = args.map((a, i) => `${a.name} => $${i + 1}::${a.type}`).join(", ");
