@@ -6,7 +6,7 @@ Aurora ships these widgets in the `AuroraWidgets` extension (`ios/AuroraWidgets`
 |---|---|---|---|
 | Continue reading | Small, Medium, Large, Lock Screen inline + rectangular | Cover, %, time left, finish estimate; Large adds "Also reading". Long-press → Edit Widget to pin one book. | The book (the reader if the file is on the phone, else its page) |
 | Book and stats | Small, Medium, Large, Lock Screen inline + rectangular | Cover, title and % next to the streak, this week's pages or listening time, and the yearly goal as a count (a percent when the goal is in pages or hours); Large adds a bar for each of the last seven days. For looking only: no buttons. Long-press → Edit Widget to pin one book. | The book; the stats open Stats on Medium and Large |
-| Bookshelf | Medium, Large | This year's finished books as spines drawn by the same rules as the Library's Spines view (its cover's colors, its genre's lettering, as thick as it is long), the current book leaning at the end and outlines for the rest of the goal. Long-press → Edit Widget for the settings below | Library |
+| Bookshelf | Medium, Large | This year's finished books as spines drawn by the same rules as the Library's Spines view (its cover's colors, its genre's lettering and binding, as thick as it is long, a series matching), the current book leaning at the end and outlines for the rest of the goal. Long-press → Edit Widget for the settings below | Library |
 | Cover | Small, Medium, Large, and the tall size on an unfolded iPhone Duo | The book's art edge to edge, melting into a panel with where you are, Continue and +. Long-press → Edit Widget for the book, the + steps and Colors (your app theme, or the cover's own) | Continue opens the book; the rest opens Home |
 | Today's rings | Small, Lock Screen circular + rectangular | Today, this week and streak rings. Long-press → Edit Widget for the background | Stats |
 | Reading goal | Small, Lock Screen circular | Yearly goal ring + streak. Long-press → Edit Widget for the background | Stats |
@@ -18,7 +18,8 @@ Book and stats (and the Bookshelf) at every size and state, drawn from the widge
 Run the script again after changing the widget and replace the two images.
 
 The bookshelf's spines come from `ios/Shared/Spines.swift` (the rules the Library and the website share)
-and `ios/Shared/WidgetSpines.swift` (fitting them on a shelf half as tall). The spine typefaces live in
+and `ios/Shared/WidgetSpines.swift` (fitting them on a shelf half as tall), and are drawn with the Library's parts
+(`ios/Shared/SpineFace.swift`). The spine typefaces live in
 `ios/Aurora/Resources/Fonts` and are members of the widget extension too, listed in its `UIAppFonts`:
 a new face needs both.
 

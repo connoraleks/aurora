@@ -8,6 +8,9 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     let sections: [Bookcase.Section<Item>]
     let layout: BookcaseLayout
     let route: (Item) -> Route
+    /// Every book of the library the sections come from, when they show only some of them (one shelf,
+    /// a search, a stack): a series' spines match, so they share the genre most of its books have.
+    var library: [Item]?
     /// Covers stored on this phone, for EPUBs the reader imported.
     var localCover: (Item) -> UIImage? = { _ in nil }
     /// Books you can read in the app (an EPUB on this phone is linked to them).
@@ -124,7 +127,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     }
 
     private var sectionViews: some View {
-        ForEach(sections) { section in
+        let genres = layout == .spines ? SeriesShelf.seriesGenres(library ?? sections.flatMap(\.entries)) : [:]
+        return ForEach(sections) { section in
             let isFolded = folded?.wrappedValue.contains(section.id) == true
             VStack(alignment: .leading, spacing: 14) {
                 if titled { sectionHeader(section, isFolded: isFolded) }
@@ -139,7 +143,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                     EmptyView()
                 } else if layout == .spines && section.id != BookcaseLayout.faceOutSection {
                     // Spines view: every section but Reading now stands spine-out.
-                    SpineShelf(shelf: spineShelf, board: shelfLook.shelf.material, pieces: spinePieces(section))
+                    SpineShelf(shelf: spineShelf, board: shelfLook.shelf.material, pieces: spinePieces(section, genres: genres))
                 } else if layout != .list {
                     coverGrid(section, numbered: section.summary != nil)
                         // The shelf the covers stand on: a line, unless each row has its board.
@@ -425,11 +429,13 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     }
 
     /// A section's books as spines, with its stacks, empty series slots and keepsakes.
-    private func spinePieces(_ section: Bookcase.Section<Item>) -> [SpinePiece] {
+    /// - Parameter genres: each series' genre, by its key.
+    private func spinePieces(_ section: Bookcase.Section<Item>, genres: [String: String]) -> [SpinePiece] {
         let shelf = spineShelf
         func layoutOf(_ item: Item) -> Spines.Layout {
-            Spines.layout(title: item.bookcaseTitle, author: item.bookcaseAuthors.first,
-                          pages: Spines.pages(item.bookcasePages, nil), genre: item.bookcaseGenre)
+            let series = SeriesShelf.placement(item.bookcaseSeries)?.key
+            return Spines.layout(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, pages: Spines.pages(item.bookcasePages, nil),
+                                 genre: series.flatMap { genres[$0] } ?? item.bookcaseGenre, series: series)
         }
         let standing = standingTiles(section)
         let target = keepsakeTarget(section, standing)
@@ -468,7 +474,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                     }
                 ))
             case .missing(let book):
-                let layout = Spines.layout(title: book.title, author: nil, pages: Spines.defaultPages, genre: nil)
+                let layout = Spines.layout(title: book.title, author: nil, pages: Spines.defaultPages, genre: nil, series: section.seriesKey)
                 return SpinePiece(id: piece.id, width: shelf * max(layout.width, 0.16), content: AnyView(
                     NavigationLink(value: BookRoute(bookId: book.id)) {
                         MissingSpineView(title: book.title, layout: layout, shelf: shelf)

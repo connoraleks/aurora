@@ -36,7 +36,7 @@ struct SeriesStackView: View {
                 if sections.isEmpty {
                     EmptyNote("No books of this series here.", detail: "They may have moved to another series.")
                 }
-                BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: inApp,
+                BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, library: shelf.entries, localCover: localCover, inApp: inApp,
                                      eager: true, ownEntry: { $0 }, shelfLook: ShelfLook(stored: shelfLookStored))
             }
             .padding(.horizontal, 20)

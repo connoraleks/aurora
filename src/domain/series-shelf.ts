@@ -146,6 +146,24 @@ export function withTitleSeries<T extends SeriesSource & { id: string }>(entries
   return found.size === 0 ? [...entries] : entries.map((e) => (found.has(e.id) ? { ...e, title_series: found.get(e.id) } : e));
 }
 
+/**
+ * The genre each series' spines follow, by series key: the one most of the reader's books in it
+ * have (the first by name when tied). Catalogs often file one book of a series differently, and a
+ * series' spines match.
+ */
+export function seriesGenres<T extends SeriesSource>(entries: readonly T[], genreOf: (entry: T) => string | null): Map<string, string> {
+  const counts = new Map<string, Map<string, number>>();
+  for (const entry of entries) {
+    const key = seriesOf(entry)?.key;
+    const genre = genreOf(entry);
+    if (!key || !genre) continue;
+    const seen = counts.get(key) ?? new Map<string, number>();
+    seen.set(genre, (seen.get(genre) ?? 0) + 1);
+    counts.set(key, seen);
+  }
+  return new Map([...counts].map(([key, seen]) => [key, [...seen].reduce((a, b) => (b[1] > a[1] || (b[1] === a[1] && b[0] < a[0]) ? b : a))[0]]));
+}
+
 /** A book of the series in the catalog that isn't in the reader's library. */
 export interface MissingBook {
   id: string;

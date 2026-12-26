@@ -938,6 +938,8 @@ export interface NominationRow {
   id: string;
   book_id: string;
   nominated_by: string | null;
+  /** Put in from the wishlists, which doesn't use up the admin's own nominations. */
+  from_overlap: boolean;
   pitch: string | null;
   book: BookRow;
   nominator: Pick<Profile, "username" | "display_name"> | null;
@@ -1567,7 +1569,7 @@ export async function countOpenReports(clubId: string): Promise<number> {
 }
 
 // ---------------------------------------------------------------------------
-// Wishlist overlap
+// Club wishlists
 // ---------------------------------------------------------------------------
 
 export interface ClubWishlistShare {
@@ -1595,6 +1597,14 @@ export async function getClubWishlists(clubId: string): Promise<ClubWishlistShar
   // Before the migration is deployed the table doesn't exist.
   if (error) return [];
   return (data ?? []) as ClubWishlistShare[];
+}
+
+/** What the club could vote on next: its wishes, yours too, most wanted first. */
+export async function getVoteBooks(clubId: string): Promise<WishlistOverlap[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("club_vote_books", { p_club: clubId });
+  if (error) return [];
+  return ((data ?? []) as WishlistOverlap[]).map((r) => ({ ...r, wanted_count: Number(r.wanted_count) }));
 }
 
 /** Books at least two members brought, most wanted first. Editions are matched in the database. */

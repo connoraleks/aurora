@@ -228,7 +228,7 @@ export function arrangedSections<T extends BookcaseEntry & { id: string }>(
         }
       } else {
         sections.push(
-          ...series.map((s) => ({ key: `series-${s.key}`, title: s.name, entries: s.entries, series: { summary: s.summary, missing: s.missing } })),
+          ...series.map((s) => ({ key: `series-${s.key}`, title: s.name, entries: s.entries, series: { key: s.key, summary: s.summary, missing: s.missing } })),
         );
       }
       if (standalone.length > 0) {

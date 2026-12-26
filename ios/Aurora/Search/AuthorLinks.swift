@@ -5,8 +5,6 @@ import SwiftUI
 struct AuthorLinks: View {
     let authors: [String]
     var font = Font.subheadline
-    /// Plain words after the names, like "Finish by Jan 4".
-    var trailing: String?
 
     var body: some View {
         NameFlow(spacing: 4) {
@@ -23,13 +21,6 @@ struct AuthorLinks: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(name)
                 .accessibilityHint("Opens this author's books")
-            }
-            if let trailing {
-                Text(authors.isEmpty ? trailing : "· \(trailing)")
-                    .font(font)
-                    .foregroundStyle(Theme.inkMuted)
-                    .frame(minHeight: 28)
-                    .accessibilityLabel(trailing)
             }
         }
     }

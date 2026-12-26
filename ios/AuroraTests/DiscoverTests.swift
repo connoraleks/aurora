@@ -25,6 +25,23 @@ final class DiscoverTests: XCTestCase {
         XCTAssertFalse(o.onShelf)
     }
 
+    /// What /api/v1/clubs/<id>/wishlists sends (src/lib/club-wishlists.ts).
+    func testClubWishlistPageDecodes() throws {
+        let json = """
+        {"rows":[{"id":"member","title":"Jonah wants to read","note":"And 2 already in your library","items":[
+          {"key":"tx:a|b","bookId":"0B1F6E1C-6F0D-4B0E-9B0E-2C2B7B7B7B7B","candidate":{"title":"A","subtitle":null,"authors":["B"],
+           "coverUrl":null,"publishedYear":null,"pageCount":300,"isbn13":null,"openLibraryId":null,"googleBooksId":null},
+           "reason":"","people":[],"rating":null,"pages":300,"moods":[],"genres":[],"social":null,
+           "clubId":"0B1F6E1C-6F0D-4B0E-9B0E-2C2B7B7B7B7C"}]}],
+         "note":null,"privacy":"The club sees what's on it."}
+        """
+        let page = try JSONDecoder().decode(ClubWishlistPage.self, from: Data(json.utf8))
+        XCTAssertEqual(page.rows.map(\.title), ["Jonah wants to read"])
+        XCTAssertEqual(page.rows[0].items[0].candidate.title, "A")
+        XCTAssertNil(page.note)
+        XCTAssertEqual(page.privacy, "The club sees what's on it.")
+    }
+
     func testTasteUsesDatabaseColumnNames() throws {
         let taste = ReaderTaste(genres: ["fantasy"], avoidGenres: ["horror"], maxPages: 450, loved: [])
         let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(taste)) as? [String: Any]

@@ -8,7 +8,19 @@ import { genresFromSubjects } from "./genres";
  * src/lib/discovery.ts.
  */
 
-export type RowId = "series" | "together" | "picked" | "friends" | "loved" | "genre" | "clubs" | "trending" | "more";
+export type RowId =
+  | "series"
+  | "together"
+  | "picked"
+  | "friends"
+  | "loved"
+  | "genre"
+  | "clubs"
+  | "trending"
+  | "more"
+  // A club's Wishlists page (src/domain/club-wishlists.ts).
+  | "wishes"
+  | "member";
 
 export interface OutsideRating {
   average: number;
@@ -31,7 +43,7 @@ export interface Suggestion {
   bookId: string | null;
   /** What "Want to read" adds when the book isn't in the catalog yet. */
   candidate: BookCandidate;
-  /** One line on why it's here: "Maya rated it 4.5★". */
+  /** One line on why it's here: "Maya rated it 4.5★". Empty when the row's title says it all. */
   reason: string;
   people: SuggestionPerson[];
   rating: OutsideRating | null;
@@ -43,6 +55,8 @@ export interface Suggestion {
   social: string | null;
   /** Already on the reader's shelf (want to read): the card offers Start reading. */
   onShelf?: boolean;
+  /** On this club's Wishlists page: "Want to read" counts on the list the reader brought there. */
+  clubId?: string;
 }
 
 export interface SuggestionRow {
