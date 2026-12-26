@@ -71,7 +71,7 @@ final class SampleHomeServer: PlaceTransport, @unchecked Sendable {
     private func answer(_ request: URLRequest) throws -> (Data, HTTPURLResponse) {
         guard let url = request.url else { throw URLError(.badURL) }
         let method = request.httpMethod ?? "GET"
-        lock.withLock { state.asked.append("\(method) \(url.path)") }
+        lock.withLock { self.state.asked.append("\(method) \(url.path)") }
         let state = now
         guard state.answers else { throw URLError(.cannotConnectToHost) }
 
