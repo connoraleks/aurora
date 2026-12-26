@@ -110,10 +110,11 @@ final class HomeServerTests: XCTestCase {
     func testAnHourLaterItSignsInAgainOnce() async throws {
         let server = try await connect()
         sample.now.access = "another"
+        let wanted = try book("b/audio")
         // Together, as several downloads would be.
         async let one: Void = places.refresh(server.key)
-        async let two = server.cover(of: book("b/audio"), width: 100)
-        _ = await (one, try two)
+        async let two = server.cover(of: wanted, width: 100)
+        _ = await (one, two)
         XCTAssertEqual(server.reach, .ready)
         XCTAssertEqual(sample.now.renewals, 1)
         // The new sign-in is the one kept.

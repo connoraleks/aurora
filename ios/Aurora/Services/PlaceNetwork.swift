@@ -26,17 +26,25 @@ final class PlaceNetwork: NSObject, PlaceTransport, URLSessionDownloadDelegate, 
     /// By where the file goes, which is also the task's description: it outlives the app.
     private var waiting: [String: Waiting] = [:]
     private var moveErrors: [String: Error] = [:]
+    private let quick = quickSession()
+    /// iOS allows one session of this name, so there is one of these: `shared`.
+    private var downloads: URLSession!
 
-    private lazy var quick: URLSession = {
+    private override init() {
+        super.init()
+        downloads = downloadSession()
+    }
+
+    private static func quickSession() -> URLSession {
         let settings = URLSessionConfiguration.ephemeral
         settings.httpShouldSetCookies = false
         settings.httpCookieAcceptPolicy = .never
         settings.urlCache = nil
         settings.waitsForConnectivity = false
         return URLSession(configuration: settings, delegate: SameHostOnly(), delegateQueue: nil)
-    }()
+    }
 
-    private lazy var downloads: URLSession = {
+    private func downloadSession() -> URLSession {
         let settings = URLSessionConfiguration.background(withIdentifier: Self.downloadsName)
         settings.httpShouldSetCookies = false
         settings.httpCookieAcceptPolicy = .never
@@ -45,7 +53,7 @@ final class PlaceNetwork: NSObject, PlaceTransport, URLSessionDownloadDelegate, 
         // Long enough for a big audiobook over a slow line; then it says it didn't work.
         settings.timeoutIntervalForResource = 6 * 60 * 60
         return URLSession(configuration: settings, delegate: self, delegateQueue: nil)
-    }()
+    }
 
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let (data, response) = try await quick.data(for: request)
@@ -91,7 +99,6 @@ final class PlaceNetwork: NSObject, PlaceTransport, URLSessionDownloadDelegate, 
     /// iOS started the app again in the background because downloads ended.
     func wake(_ done: @escaping () -> Void) {
         lock.withLock { woken = done }
-        _ = downloads
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {

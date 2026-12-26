@@ -20,16 +20,14 @@ final class PlaceNetworkTests: XCTestCase {
     func testPlainHTTPIsForHomeAndPrivateNetworksOnly() async {
         let home = ["192.168.255.254", "10.255.255.254", "172.31.255.254", "169.254.1.1", "100.127.255.254", "127.0.0.1", "[fd00::1]", "nas",
                     "box.tail1234.ts.net"] + ServerAddress.privateEndings.map { "nas.\($0)" }
-        for host in home {
-            XCTAssertTrue(ServerAddress.isPrivate(host), host)
-            let refused = await isRefused("http://\(host):9/")
-            XCTAssertFalse(refused, "iOS refuses http to \(host)")
+        let away = ["example.com", "books.example.com"]
+        for host in home { XCTAssertTrue(ServerAddress.isPrivate(host), host) }
+        for host in away { XCTAssertFalse(ServerAddress.isPrivate(host), host) }
+        let refused = await withTaskGroup(of: (String, Bool).self) { group in
+            for host in home + away { group.addTask { (host, await self.isRefused("http://\(host):9/")) } }
+            return await group.reduce(into: Set<String>()) { if $1.1 { $0.insert($1.0) } }
         }
-        for host in ["example.com", "books.example.com"] {
-            XCTAssertFalse(ServerAddress.isPrivate(host), host)
-            let refused = await isRefused("http://\(host):9/")
-            XCTAssertTrue(refused, "iOS lets http through to \(host)")
-        }
+        XCTAssertEqual(refused, Set(away), "iOS and ServerAddress should refuse the same")
     }
 
     func testAskingAndDownloading() async throws {
