@@ -5,7 +5,7 @@ import { DEFAULT_ARRANGEMENT } from "@/domain/arrangement";
 import { SHELF_BACKS, SHELF_EDGES, SHELF_STYLES, type ShelfBack, type ShelfEdge, type ShelfStyle } from "@/domain/shelf-look";
 import type { SpinePalette } from "@/domain/spines";
 import type { BookRow, ShelfEntry, ShelfStatus } from "@/lib/data";
-import { SPINE_SAMPLE } from "./sample";
+import { SPINE_SAMPLE, SPINE_SAMPLE_SERIES } from "./sample";
 
 export const metadata: Metadata = { title: "Spines view", robots: { index: false } };
 
@@ -27,7 +27,8 @@ export default async function SpinesShowcase({ searchParams }: PageProps<"/desig
   const entries = SPINE_SAMPLE.map(([status, cover, title, author, pages, genre, base, accent, ink], i) => {
     const cover_url = `https://covers.openlibrary.org/b/id/${cover}-L.jpg`;
     palettes[cover_url] = { base, accent, ink };
-    const book: BookRow = { id: `sample-${i}`, title, subtitle: null, authors: [author], cover_url, published_year: null, page_count: pages, subjects: [genre] };
+    const [series_name, series_position] = SPINE_SAMPLE_SERIES[title] ?? [null, null];
+    const book: BookRow = { series_name, series_position, id: `sample-${i}`, title, subtitle: null, authors: [author], cover_url, published_year: null, page_count: pages, subjects: [genre] };
     const entry: ShelfEntry & { book: BookRow } = {
       id: `entry-${i}`,
       book_id: book.id,

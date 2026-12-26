@@ -11,8 +11,10 @@ export interface ActivityFormState {
 
 const startSchema = z.object({
   clubId: z.uuid(),
-  title: z.string().trim().min(1, "Name the round.").max(120),
+  // Left empty, the database names it by the month ("January pick").
+  title: z.string().trim().max(120),
   perMember: z.coerce.number().int().min(1).max(10),
+  books: z.array(z.uuid()).max(50),
 });
 
 export async function startRoundAction(_prev: ActivityFormState, formData: FormData): Promise<ActivityFormState> {
@@ -20,16 +22,22 @@ export async function startRoundAction(_prev: ActivityFormState, formData: FormD
     clubId: formData.get("clubId"),
     title: formData.get("title"),
     perMember: formData.get("perMember") ?? 2,
+    books: formData.getAll("book"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the round details." };
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("book_rounds")
-    .insert({ club_id: parsed.data.clubId, title: parsed.data.title, nominations_per_member: parsed.data.perMember });
+  const { error } = await supabase.rpc("start_round", {
+    p_club: parsed.data.clubId,
+    p_title: parsed.data.title,
+    p_per_member: parsed.data.perMember,
+    p_books: parsed.data.books,
+  });
   if (error) {
     return { error: error.code === "23505" ? "Finish the open round first." : "Only club admins can start a round." };
   }
   revalidatePath(`/clubs/${parsed.data.clubId}/vote`);
+  revalidatePath(`/clubs/${parsed.data.clubId}/wishlists`);
+  revalidatePath(`/clubs/${parsed.data.clubId}`);
   return {};
 }
 

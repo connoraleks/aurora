@@ -362,9 +362,10 @@ struct YearShelfView: View {
         switch slot {
         case .book(let i):
             let book = contents.books[i]
-            WidgetSpine(title: book.title, author: book.author, pages: book.pages, genre: book.genre,
+            // As tall as the rest of its series.
+            WidgetSpine(title: book.title, author: book.author, pages: book.pages, genre: book.genre, series: book.series,
                         palette: WidgetSpines.palette(book.palette, tint: book.tint, title: book.title),
-                        style: style, shelf: shelf, height: shelf * Spines.height(title: book.title))
+                        style: style, shelf: shelf, height: shelf * Spines.height(title: book.series ?? book.title))
                 .accessibilityElement()
                 .accessibilityLabel(book.title)
         case .reading:
@@ -372,10 +373,10 @@ struct YearShelfView: View {
                 let thickness = WidgetSpines.thickness(pages: book.pageCount)
                 // The longest spine, so its title fits; a little under full height, as leaning lifts its
                 // top and the ribbon must stay clear of the count.
-                WidgetSpine(title: book.title, author: book.authors.first, pages: book.pageCount, genre: book.genre,
+                WidgetSpine(title: book.title, author: book.authors.first, pages: book.pageCount, genre: book.genre, series: book.seriesKey,
                             palette: WidgetSpines.palette(book.spinePalette, tint: book.spineTint ?? book.tint, title: book.title),
-                            style: style, shelf: shelf, height: max(0, shelf - 4))
-                    .overlay(alignment: .top) { ribbon.frame(width: 4, height: 14).offset(y: -5) }
+                            style: style, shelf: shelf, height: max(0, shelf - 4), ribbon: 6)
+                    .overlay(alignment: .top) { ribbon.frame(width: 4, height: 11).offset(y: -5) }
                     // Leaning on its right corner, which stays on the board (glass shows anything below it).
                     .rotationEffect(.degrees(WidgetSpines.lean(thickness: thickness)), anchor: .bottomTrailing)
                     .padding(.leading, WidgetSpines.leanBefore)
@@ -424,122 +425,82 @@ private struct ShelfCover: View {
     }
 }
 
-/// One book standing spine-out, drawn as the Library's Spines view draws it (SpineView in the
-/// app): its cover's colors, two bands near the top, the title down the spine in its genre's type
-/// and, on a thick book, the author's surname at the foot. `WidgetSpines` fits the lettering.
+/// One book standing spine-out, drawn as the Library's Spines view draws it (SpineView in the app):
+/// its cover's colors, the marks of its binding, the title down the spine in its genre's type and, on
+/// a thick book, the author's surname. `WidgetSpines` fits the lettering; SpineFace.swift draws the parts.
 private struct WidgetSpine: View {
     let title: String
     let author: String?
     let pages: Int?
     let genre: String?
+    /// The key of its series, whose books' spines match.
+    let series: String?
     let palette: Spines.Palette
     let style: ShelfStyle
-    /// The height of the shelf, which the bands and margins are shares of.
+    /// The height of the shelf, which the binding's marks are shares of.
     let shelf: CGFloat
     let height: CGFloat
+    /// How much of its top the ribbon in the book being read covers.
+    var ribbon: CGFloat = 0
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         let thickness = WidgetSpines.thickness(pages: pages)
-        cloth
-            .widgetAccentable()
-            // The lettering goes on after the accent, so a tinted Home Screen keeps it readable.
-            .overlay(alignment: .top) { printing(thickness: thickness) }
+        let layout = WidgetSpines.layout(title: title, author: author, genre: genre, series: series, thickness: thickness,
+                                         height: Double(height), shelf: Double(shelf), head: ribbon > 0 ? Double(ribbon) + 1.5 : 0) { text, size, type in
+            Double(Spines.length(text, style: type, size: size))
+        }
+        let paint = Spines.paint(palette)
+        cloth(layout, paint, thickness: thickness)
+            // What's printed goes on after the accent, so a tinted Home Screen keeps it readable.
+            .overlay(alignment: .topLeading) { printing(layout, paint) }
             .frame(width: thickness, height: height)
     }
 
-    /// The spine without its lettering. Cozy: round, with the Library's light and shade. Glass:
-    /// light catching its left edge and a soft shadow on the ledge.
-    @ViewBuilder private var cloth: some View {
-        let base = Color(hex: palette.base) ?? .gray
+    /// The spine without what's printed on it. On a wooden shelf: the Library's light and shade.
+    /// Glass: light catching its left edge and a soft shadow on the ledge.
+    private func cloth(_ layout: WidgetSpines.Layout, _ paint: Spines.Paint, thickness: Double) -> some View {
+        layout.binding.shape
+            .fill(Color(spine: paint.base))
+            .overlay { if renderingMode != .fullColor { light(layout, thickness: thickness) } }
+            .widgetAccentable()
+            .shadow(color: .black.opacity(style.isGlass ? 0.35 : 0), radius: 3, y: 1.5)
+    }
+
+    @ViewBuilder private func light(_ layout: WidgetSpines.Layout, thickness: Double) -> some View {
         if style.isGlass {
-            let shape = UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 1.5, bottomTrailingRadius: 1.5, topTrailingRadius: 3)
-            shape
-                .fill(base)
-                .overlay {
-                    shape.fill(LinearGradient(stops: [.init(color: .white.opacity(0.2), location: 0), .init(color: .clear, location: 0.3),
-                                                      .init(color: .black.opacity(0.28), location: 1)],
-                                              startPoint: .leading, endPoint: .trailing))
-                }
-                .overlay { shape.strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
-                .shadow(color: .black.opacity(0.35), radius: 3, y: 1.5)
+            LinearGradient(stops: [.init(color: .white.opacity(0.2), location: 0), .init(color: .white.opacity(0), location: 0.3),
+                                   .init(color: .black.opacity(0), location: 0.3), .init(color: .black.opacity(0.28), location: 1)],
+                           startPoint: .leading, endPoint: .trailing)
+                .clipShape(layout.binding.shape)
         } else {
-            let shape = UnevenRoundedRectangle(topLeadingRadius: 2, bottomLeadingRadius: 1, bottomTrailingRadius: 1, topTrailingRadius: 2)
-            shape
-                .fill(base)
-                .overlay {
-                    shape.fill(LinearGradient(stops: [.init(color: .black.opacity(0.38), location: 0), .init(color: .white.opacity(0.10), location: 0.18),
-                                                      .init(color: .white.opacity(0.02), location: 0.40), .init(color: .black.opacity(0.05), location: 0.70),
-                                                      .init(color: .black.opacity(0.42), location: 1)],
-                                              startPoint: .leading, endPoint: .trailing))
-                }
-                // A hairline of light, so black covers don't sink into the dark behind the shelf.
-                .overlay { shape.strokeBorder(.white.opacity(0.12), lineWidth: 0.5) }
+            SpineLight(isSmooth: layout.binding.isSmooth, width: thickness, height: height, shelf: shelf)
+                .clipShape(layout.binding.shape)
         }
     }
 
-    private func printing(thickness: Double) -> some View {
-        let type = Spines.style(genre: genre)
-        let accent = Color(hex: palette.accent) ?? .white, ink = Color(hex: palette.ink) ?? .white
-        let top = shelf * Spines.titleTop, bottom = shelf * Spines.titleBottom
-        let whole = Double(max(0, height - top - bottom))
-        let measure = { (text: String, size: Double) in Double(Spines.length(text, style: type, size: size)) }
-        let author = WidgetSpines.author(self.author, title: title, thickness: thickness, room: whole, style: type, measure: measure)
-        let room = whole - (author.map { $0.length + WidgetSpines.authorGap } ?? 0)
-        let lettering = WidgetSpines.lettering(title: title, thickness: thickness, room: room, style: type, measure: measure)
-        return ZStack(alignment: .top) {
-            ForEach(Spines.bands.indices, id: \.self) { i in
-                Rectangle().fill(accent).opacity(Spines.bands[i].opacity)
-                    .frame(height: max(1, shelf * Spines.bandHeight))
-                    .offset(y: shelf * Spines.bands[i].top)
+    private func printing(_ layout: WidgetSpines.Layout, _ paint: Spines.Paint) -> some View {
+        let type = layout.style, size = layout.title.size
+        let isTinted = renderingMode != .fullColor
+        return ZStack(alignment: .topLeading) {
+            SpineMarks(binding: layout.binding, marks: layout.marks, paint: paint, shelf: shelf, isTinted: isTinted, isFramed: layout.isFramed)
+            SpineLettering(lines: layout.title.lines, font: Spines.font(type, size: size), size: size, tracking: Spines.tracking(type, size: size),
+                           upper: Spines.types[type]?.upper ?? false, box: layout.titleBox.points(1))
+                .foregroundStyle(layout.binding.titleColor(paint))
+            if let author = layout.author {
+                let size = author.size
+                SpineLettering(lines: [author.name], font: author.across ? Spines.font(type, size: size) : .system(size: size, weight: .semibold), size: size,
+                               tracking: author.across ? Spines.tracking(type, size: size) : size * Spines.authorTracking,
+                               upper: author.across ? Spines.types[type]?.upper ?? false : true, across: author.across, box: author.box.points(1))
+                    .foregroundStyle(layout.binding.authorColor(paint))
             }
-            VStack(spacing: 0) {
-                DownSpine(lines: lettering.lines, font: Spines.font(type, size: lettering.size), size: lettering.size,
-                          tracking: Spines.tracking(type, size: lettering.size), upper: Spines.types[type]?.upper ?? false,
-                          thickness: thickness, length: room)
-                    .foregroundStyle(ink)
-                if let author {
-                    let size = WidgetSpines.authorSize
-                    Rectangle().fill(accent.opacity(0.7)).frame(height: 1).padding(.top, 2)
-                    DownSpine(lines: [author.name], font: .system(size: size, weight: .semibold), size: size, tracking: size * 0.06, upper: true,
-                              thickness: thickness, length: author.length)
-                        .foregroundStyle(ink.opacity(0.88))
-                        .padding(.top, 3)
-                        .padding(.bottom, 2)
-                }
-            }
-            .padding(.top, top)
+            // The light falls on what's printed too. Tinted, it's part of the cloth instead.
+            if !isTinted { light(layout, thickness: WidgetSpines.thickness(pages: pages)) }
         }
-        .frame(width: thickness, height: height, alignment: .top)
+        .clipShape(layout.binding.shape)
+        // A hairline of light, so dark covers don't sink into the dark behind the shelf.
+        .overlay { layout.binding.shape.strokeBorder(.white.opacity(style.isGlass ? 0.18 : 0.12), lineWidth: 0.5) }
         .accessibilityHidden(true)
-    }
-}
-
-/// Lines of lettering down a spine, turned a quarter clockwise and read top to bottom, the first
-/// line on the right.
-private struct DownSpine: View {
-    let lines: [String]
-    let font: Font
-    let size: CGFloat
-    let tracking: CGFloat
-    let upper: Bool
-    let thickness: CGFloat
-    let length: CGFloat
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                Text(line)
-                    .font(font)
-                    .tracking(tracking)
-                    .textCase(upper ? .uppercase : nil)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .frame(width: max(0, length), height: size * Spines.lineHeight)
-            }
-        }
-        .frame(width: max(0, length), height: thickness)
-        .rotationEffect(.degrees(90))
-        .frame(width: thickness, height: max(0, length))
     }
 }
 

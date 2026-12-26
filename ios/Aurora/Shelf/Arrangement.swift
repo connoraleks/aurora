@@ -211,7 +211,7 @@ extension Bookcase {
                     result.append(Section(id: allSeriesId, title: "Series", entries: series.flatMap(\.read), count: "\(series.count) series"))
                 }
             } else {
-                result = series.map { Section(id: "series-\($0.shelf.key)", title: $0.shelf.name, entries: $0.read, summary: $0.shelf.summary, missing: $0.shelf.missing) }
+                result = series.map { Section(id: "series-\($0.shelf.key)", title: $0.shelf.name, entries: $0.read, summary: $0.shelf.summary, missing: $0.shelf.missing, seriesKey: $0.shelf.key) }
             }
             if !standalone.isEmpty {
                 result.append(Section(id: "standalone", title: series.isEmpty ? "No series found yet" : "Not in a series", entries: standalone))

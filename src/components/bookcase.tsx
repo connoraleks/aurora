@@ -51,7 +51,7 @@ import { genreOf, needsGenreLookup } from "@/domain/genres";
 import { pinChoices, pinSections, type ProfileBookcase } from "@/domain/profile-bookcase";
 import type { TagCount } from "@/domain/book-tags";
 import { DEFAULT_SHELF_LOOK, keepsakeGaps, keepsakeSpots, keepsakeStand, type Keepsake, type ShelfEdge, type ShelfLook } from "@/domain/shelf-look";
-import { seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
+import { seriesGenres, seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
 import { cn } from "@/lib/cn";
@@ -61,7 +61,7 @@ import { bookShelfLabel, keepsakeShelfLabel, missingShelfLabel, stackShelfLabel 
 import { BookGlow, CoverReflection, ShelfEdgeLabel, ShelfPlank, shelfProps } from "./shelf-look";
 import { MissingSpine, SpineFace, SpineLink, SpineShelf } from "./spine-shelf";
 import { canGive } from "@/domain/give-a-book";
-import { spineLayout, spinePages, type SpinePalette } from "@/domain/spines";
+import { spineLayout, spinePages, type SpineLayout, type SpinePalette } from "@/domain/spines";
 
 type Entry = ShelfEntry & { book: BookRow };
 
@@ -168,6 +168,9 @@ export function Bookcase({
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
+  // The Spines view: how each book's spine is drawn. A series' books match, so they share a genre.
+  const spineGenres = view === "spines" ? seriesGenres(entries, genreOf) : new Map<string, string>();
+  const layoutOf = (entry: Entry) => spineOf(entry, spineGenres);
   // Your whole Library goes by its arrangement, so a shelf's sort doesn't follow you back to it.
   const hrefSort = (shelf: string | null | undefined) => ((menus || arrangement) && !shelf ? undefined : sort);
   const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null; kind?: BookcaseKind | null }) => {
@@ -292,7 +295,7 @@ export function Bookcase({
           key: `series-${openSeries.key}`,
           title: openSeries.name,
           entries: openSeries.entries,
-          series: { summary: openSeries.summary, missing: openSeries.missing },
+          series: { key: openSeries.key, summary: openSeries.summary, missing: openSeries.missing },
         },
       ]
     : selected
@@ -527,7 +530,7 @@ export function Bookcase({
                         <li key={m.id} data-tile={tile.id}>
                           {missingMenu(
                             m,
-                            <MissingSpine href={`/books/${m.id}`} title={m.title} position={m.position ?? null} layout={spineLayout({ title: m.title, pages: spinePages(null, null) })} />,
+                            <MissingSpine href={`/books/${m.id}`} title={m.title} position={m.position ?? null} layout={spineLayout({ title: m.title, pages: spinePages(null, null), series: section.series?.key })} />,
                             true,
                           )}
                         </li>
@@ -536,7 +539,7 @@ export function Bookcase({
                     const { item } = tile;
                     return item.kind === "stack" ? (
                       <li key={item.id} data-tile={tile.id}>
-                        {stackTile(item, <SpineStack href={tileHref(item)} name={item.name} entries={item.entries} palettes={palettes} />, true)}
+                        {stackTile(item, <SpineStack href={tileHref(item)} name={item.name} entries={item.entries} layoutOf={layoutOf} palettes={palettes} />, true)}
                       </li>
                     ) : (
                       <li key={item.entry.id} data-tile={tile.id}>
@@ -687,9 +690,16 @@ function noteText({ number, year }: BookNote): string | null {
   return [number != null ? `#${number}` : null, year].filter(Boolean).join(" · ") || null;
 }
 
-/** How a book's spine is drawn: its pages (the copy's, else the catalog's), title, author and genre. */
-function layoutOf(entry: Entry) {
-  return spineLayout({ title: entry.book.title, author: entry.book.authors[0], pages: spinePages(entry.total_pages, entry.book.page_count), genre: genreOf(entry) });
+/** How a book's spine is drawn: its pages (the copy's, else the catalog's), title, author, series and genre (its series' own, from `genres`). */
+function spineOf(entry: Entry, genres: ReadonlyMap<string, string>) {
+  const series = seriesOf(entry)?.key ?? null;
+  return spineLayout({
+    title: entry.book.title,
+    author: entry.book.authors[0],
+    pages: spinePages(entry.total_pages, entry.book.page_count),
+    genre: (series && genres.get(series)) || genreOf(entry),
+    series,
+  });
 }
 
 /** What a spine says to a screen reader: the whole title, author, place in the series and rating. */
@@ -704,7 +714,7 @@ function spineLabel(entry: Entry, number: number | null): string {
 }
 
 /** A stack on a spine shelf: its books side by side, opening the stack. */
-function SpineStack({ href, name, entries, palettes }: { href: string; name: string; entries: Entry[]; palettes?: Record<string, SpinePalette> }) {
+function SpineStack({ href, name, entries, layoutOf, palettes }: { href: string; name: string; entries: Entry[]; layoutOf: (entry: Entry) => SpineLayout; palettes?: Record<string, SpinePalette> }) {
   const years = stackYears(entries);
   const label = `${name}: ${countLabel(entries.length)}${years ? `, read ${years}` : ""}`;
   return (

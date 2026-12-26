@@ -56,9 +56,25 @@ async function bookIdFor(formData: FormData): Promise<string | null> {
   return error || !data ? null : (data as string);
 }
 
-/** "Want to read": puts the suggestion on the reader's shelf. */
+/** The pages that show suggestions, and the ones that show the shelf they go on. */
+function refreshSuggestions({ shelf = true } = {}) {
+  revalidatePath("/shelf/discover");
+  if (shelf) revalidatePath("/shelf");
+  revalidatePath("/home");
+  revalidatePath("/(app)/clubs/[clubId]/wishlists", "page");
+}
+
+/**
+ * "Want to read": puts the suggestion on the reader's shelf. From a club's Wishlists page it
+ * goes on the list they brought there too, when that's a shelf of their own.
+ */
 export async function wantToReadAction(formData: FormData) {
-  await addToWantToReadAction(formData);
+  const bookId = await addToWantToReadAction(formData);
+  const clubId = z.uuid().safeParse(formData.get("clubId"));
+  if (!bookId || !clubId.success) return;
+  const supabase = await createClient();
+  await supabase.rpc("put_on_club_wishlist", { p_club: clubId.data, p_book: bookId });
+  revalidatePath(`/clubs/${clubId.data}`);
 }
 
 /** The same from Search, which needs the book's id for what the row offers next. */
@@ -76,9 +92,7 @@ export async function addToWantToReadAction(formData: FormData): Promise<string 
       { onConflict: "user_id,book_id", ignoreDuplicates: true },
     )
     .select("id");
-  revalidatePath("/shelf/discover");
-  revalidatePath("/shelf");
-  revalidatePath("/home");
+  refreshSuggestions();
   if (added?.length) await trackUsage("Book.added", { "Book.status": "want_to_read", "Book.via": "discover", "Book.kind": "book" });
   return bookId;
 }
@@ -134,8 +148,7 @@ export async function dismissSuggestionAction(formData: FormData) {
     },
     { onConflict: "user_id,item_key" },
   );
-  revalidatePath("/shelf/discover");
-  revalidatePath("/home");
+  refreshSuggestions({ shelf: false });
 }
 
 /** "Already read it": logs it as read a while ago (no date, no reading time), then asks for a rating. */
@@ -163,9 +176,7 @@ export async function alreadyReadAction(formData: FormData) {
   if (shelf && shelf.status !== "finished") {
     await supabase.rpc("finish_book_earlier", { p_user_book: shelf.id, p_finished_on: null });
   }
-  revalidatePath("/shelf/discover");
-  revalidatePath("/shelf");
-  revalidatePath("/home");
+  refreshSuggestions();
   if (added?.length) await trackUsage("Book.added", { "Book.status": "finished", "Book.via": "discover", "Book.kind": "book" });
   redirect(`/books/${bookId}?rate=1#review`);
 }
@@ -183,9 +194,7 @@ export async function startReadingAction(formData: FormData) {
     .eq("user_id", viewer.id)
     .eq("book_id", bookId.data)
     .eq("status", "want_to_read");
-  revalidatePath("/shelf/discover");
-  revalidatePath("/shelf");
-  revalidatePath("/home");
+  refreshSuggestions();
   redirect(`/books/${bookId.data}`);
 }
 
@@ -205,9 +214,7 @@ export async function readingItNowAction(id: string): Promise<boolean> {
     .eq("book_id", bookId.data)
     .eq("status", "want_to_read")
     .select("id");
-  revalidatePath("/shelf/discover");
-  revalidatePath("/shelf");
-  revalidatePath("/home");
+  refreshSuggestions();
   return !!data?.length;
 }
 
@@ -225,7 +232,7 @@ export async function suggestToClubAction(_prev: SuggestState, formData: FormDat
   const supabase = await createClient();
   const { error } = await supabase
     .from("round_nominations")
-    .insert({ round_id: roundId.data, book_id: bookId, pitch: "Found in Discover" });
+    .insert({ round_id: roundId.data, book_id: bookId, pitch: z.uuid().safeParse(formData.get("clubId")).success ? "From our wishlists" : "Found in Discover" });
   if (error) {
     return {
       error:

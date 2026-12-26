@@ -265,7 +265,7 @@ export interface BookcaseSection<T> {
   title: string;
   entries: T[];
   /** Set on series shelves when sorting by series. */
-  series?: { summary: string; missing: MissingBook[] };
+  series?: { key: string; summary: string; missing: MissingBook[] };
   /** Shown in place of the book count ("4 series"). */
   count?: string;
 }
@@ -290,7 +290,7 @@ export function bookcaseSections<T extends BookcaseEntry>(
       key: `series-${s.key}`,
       title: s.name,
       entries: s.entries,
-      series: { summary: s.summary, missing: s.missing },
+      series: { key: s.key, summary: s.summary, missing: s.missing },
     }));
     if (standalone.length > 0) {
       sections.push({ key: "standalone", title: series.length > 0 ? "Not in a series" : "No series found yet", entries: standalone });

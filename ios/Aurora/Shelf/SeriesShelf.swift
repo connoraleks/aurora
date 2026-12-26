@@ -213,6 +213,20 @@ enum SeriesShelf {
         return entries.map { var e = $0; e.titleSeries = named[e.id]; return e }
     }
 
+    /// The genre each series' spines follow, by series key: the one most of the reader's books in it
+    /// have (the first by name when tied). Catalogs often file one book of a series differently, and
+    /// a series' spines match. Mirrors seriesGenres in src/domain/series-shelf.ts.
+    static func seriesGenres<T: BookcaseItem>(_ entries: [T]) -> [String: String] {
+        var counts: [String: [String: Int]] = [:]
+        for entry in entries {
+            guard let genre = entry.bookcaseGenre, let key = placement(entry.bookcaseSeries)?.key else { continue }
+            counts[key, default: [:]][genre, default: 0] += 1
+        }
+        return counts.compactMapValues { seen in
+            seen.min { a, b in a.value != b.value ? a.value > b.value : a.key < b.key }?.key
+        }
+    }
+
     private static func positive(_ n: Double?) -> Double? {
         guard let n, n > 0 else { return nil }
         return n
