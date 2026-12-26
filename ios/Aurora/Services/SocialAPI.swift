@@ -905,6 +905,11 @@ struct BookCandidate: Codable, Hashable, Identifiable {
     var shelf: String? = nil
     /// Set by search: how many people you can see (friends, club members) have it.
     var knownReaders: Int? = nil
+    /// Set by search and an author's page: the book's page, when it's already in your library.
+    var bookId: UUID? = nil
+    /// Set on an author's page: the series it's in, and its number there.
+    var seriesName: String? = nil
+    var seriesPosition: Double? = nil
 
     /// The tag a search result shows when it's already in Book Worms (knownLabel in src/domain/book-search.ts).
     var knownLabel: String? {

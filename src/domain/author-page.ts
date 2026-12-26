@@ -121,7 +121,8 @@ export function authorSpace(mine: readonly AuthorShelfEntry[], catalog: readonly
         bookId: entry.book.id,
         status: entry.status,
         rating: entry.rating,
-        year: entry.book.published_year ?? catalog[at]?.publishedYear ?? null,
+        // When it first came out, which the catalog knows; your copy may be a later edition.
+        year: catalog[at]?.publishedYear ?? entry.book.published_year ?? null,
         position: series?.position ?? null,
         rank: at < 0 ? UNRANKED : at,
         candidate: null,
