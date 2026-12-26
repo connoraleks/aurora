@@ -132,7 +132,8 @@ final class ClickThroughTests: XCTestCase {
 
     /// Reply on the second comment about a passage answers that one, and says so until it's sent.
     func testReplyToTheSecondCommentWhileReading() {
-        open("reader")
+        // The marks are put away while the controls are up.
+        open("reader", ["-readerChrome", "0"])
         let chip = app.buttons["2 club comments"].firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 40), "no comments marked on the page")
         chip.tap()
