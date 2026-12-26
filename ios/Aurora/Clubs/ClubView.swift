@@ -270,7 +270,7 @@ struct ClubView: View {
     // MARK: The list
 
     private func rows(_ club: AuroraAPI.ClubDetail) -> some View {
-        let vote = ClubHub.vote(title: openRound?.title, status: openRound?.status)
+        let vote = ClubHub.vote(title: openRound?.title, status: openRound?.status, lists: wishlists.count)
         let pastUnread = pastBooks.reduce(0) { $0 + (unread[$1.id] ?? 0) }
         let ranked = board.map { ClubHub.Week(userId: $0.userId, days: $0.daysThisWeek) }
         // Reports wait for an admin, so they come first; settled ones stay in Club settings.

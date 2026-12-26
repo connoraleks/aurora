@@ -90,7 +90,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
     id === viewerId ? "You" : (club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member");
   const myProgress = progress.find((p) => p.user_id === viewerId);
   const openRound = rounds.find((r) => r.status !== "closed");
-  const vote = voteStatus(openRound);
+  const vote = voteStatus(openRound, wishlists.length);
   const openPolls = polls.filter((p) => isPollOpen(p)).length;
   const next = club.meetings[0];
   // New comments on a finished book light the Books row; the current book's show on Discussion.

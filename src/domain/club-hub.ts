@@ -68,9 +68,12 @@ export interface RoundLike {
   status: string;
 }
 
-/** The vote row: what the open round is doing, and the word on its badge (none when closed). */
-export function voteStatus(round: RoundLike | null | undefined): { line: string; badge: string | null } {
-  if (!round) return { line: "No round open", badge: null };
+/**
+ * The vote row: what the open round is doing, and the word on its badge (none when closed).
+ * With no round open but wishlists in, the page shows what the club could vote on.
+ */
+export function voteStatus(round: RoundLike | null | undefined, lists = 0): { line: string; badge: string | null } {
+  if (!round) return { line: lists > 0 ? "No round open: see what the club wants" : "No round open", badge: null };
   if (round.status === "voting") return { line: `${round.title}: voting open`, badge: "Vote" };
   return { line: `${round.title}: nominations open`, badge: "Nominate" };
 }
@@ -95,7 +98,8 @@ export function wishlistStatus(overlapCount: number, topTitle: string | null, li
     return `${overlapCount} ${overlapCount === 1 ? "book" : "books"} on 2+ lists${topTitle ? `, top: ${topTitle}` : ""}`;
   }
   if (lists <= 0) return "Bring your wishlist to find shared picks";
-  return `${lists} ${lists === 1 ? "list" : "lists"} brought`;
+  // Nothing in common yet, but the page still shows what everyone wants to read.
+  return lists === 1 ? "1 list brought" : `${lists} lists: see what everyone wants to read`;
 }
 
 /** `shown` is how many upcoming meetings were loaded; the club page loads three at most. */

@@ -16,6 +16,12 @@ struct VoteView: View {
     @State private var confirmCancel = false
     @State private var ranking: [UUID] = []
     @State private var ballotMessage: String?
+    /// With no round open: what the club wants to read, and who brought a list.
+    @State private var wanted: [WishlistOverlap] = []
+    @State private var lists: [ClubWishlistShare] = []
+    /// The books an admin picked to start the round with; nil until they're loaded, when the ones
+    /// on more than one list start picked.
+    @State private var picked: Set<UUID>?
     @State private var error: String?
 
     private var isAdmin: Bool { club?.myRole.isAdmin == true }
@@ -27,13 +33,7 @@ struct VoteView: View {
                 if let open {
                     openRound(open)
                 } else if loaded {
-                    SectionCard(title: "No round open") {
-                        if isAdmin {
-                            Button("Start a round") { startingRound = true }.buttonStyle(.pill)
-                        } else {
-                            Text("An admin can start the next round.").font(.footnote).foregroundStyle(Theme.inkMuted)
-                        }
-                    }
+                    noRound
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                 }
@@ -64,7 +64,10 @@ struct VoteView: View {
             if let open { BookSearchSheet(api: api, purpose: .nominate(roundId: open.round.id)) { await load() } }
         }
         .sheet(isPresented: $startingRound) {
-            StartRoundSheet(api: api, clubId: clubId) { await load() }
+            StartRoundSheet(api: api, clubId: clubId, books: startWith) {
+                picked = nil
+                await load()
+            }
         }
         .confirmationDialog("Cancel this round?", isPresented: $confirmCancel, titleVisibility: .visible) {
             Button("Cancel round", role: .destructive) {
@@ -76,8 +79,66 @@ struct VoteView: View {
         .errorAlert($error)
     }
 
+    // MARK: No round open
+
+    /// The picked books that are still wanted, in the order shown.
+    private var startWith: [UUID] { wanted.map(\.bookId).filter { picked?.contains($0) == true } }
+
+    /// What the club wants to read, from the wishlists. An admin picks books and starts the round
+    /// with them; everyone else sees what could be up next.
+    private var noRound: some View {
+        // Lists from people who left don't count.
+        let members = Set(club?.members.map(\.userId) ?? [])
+        let brought = lists.filter { members.contains($0.userId) }
+        return SectionCard(
+            title: isAdmin ? "Start a round" : "No round open",
+            subtitle: isAdmin
+                ? (wanted.isEmpty ? "Members suggest books, then you open voting." : "Pick what to vote on, from your wishlists. Everyone can add more before voting opens.")
+                : (wanted.isEmpty ? "An admin can start the next round." : "An admin starts the next one. This is what the club wants to read so far.")
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(wanted) { book in
+                    HStack(spacing: 4) {
+                        if isAdmin { pick(book) }
+                        WishedBookRow(book: book, club: club, lists: brought.count)
+                    }
+                    RowDivider()
+                }
+                if isAdmin {
+                    Button(startWith.isEmpty ? "Start a round" : "Start with \(startWith.count) \(startWith.count == 1 ? "book" : "books")") { startingRound = true }
+                        .buttonStyle(.pill)
+                }
+                NavigationLink(value: ClubRoute.wishlists(clubId)) {
+                    Text(brought.contains { $0.userId == me } ? "See everyone's wishlists" : "Bring your wishlist, and its books show here")
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+            }
+        }
+    }
+
+    private func pick(_ book: WishlistOverlap) -> some View {
+        let on = picked?.contains(book.bookId) == true
+        return Button {
+            if on { picked?.remove(book.bookId) } else { picked = (picked ?? []).union([book.bookId]) }
+        } label: {
+            Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                .font(.title3)
+                .foregroundStyle(on ? AnyShapeStyle(PageAccentStyle()) : AnyShapeStyle(Theme.inkFaint))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, -11)
+        .accessibilityLabel("Vote on \(book.title)")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
     private func openRound(_ d: RoundDetail) -> some View {
-        let mine = d.nominations.filter { $0.nominatedBy == me }.count
+        // Books put in from the wishlists don't use up your own.
+        let mine = d.nominations.filter { $0.nominatedBy == me && $0.fromOverlap != true }.count
         return SectionCard(
             title: d.round.title,
             subtitle: d.round.status == "nominating"
@@ -90,6 +151,8 @@ struct VoteView: View {
                 if d.round.status == "nominating" {
                     if d.nominations.isEmpty {
                         EmptyNote("No nominations yet", detail: "Be the first to suggest something.")
+                        NavigationLink("See what everyone wants to read", value: ClubRoute.wishlists(clubId))
+                            .buttonStyle(.smallPill)
                     }
                     ForEach(d.nominations) { n in
                         HStack(spacing: 12) {
@@ -181,6 +244,12 @@ struct VoteView: View {
             var current: RoundDetail?, previous: RoundDetail?
             if let o = rounds.first(where: { $0.status != "closed" }) { current = try await api.round(o.id) }
             if let l = rounds.first(where: { $0.status == "closed" }) { previous = try await api.round(l.id) }
+            if current == nil {
+                async let sharesTask = api.clubWishlists(clubId: clubId)
+                wanted = (try? await api.voteBooks(clubId: clubId)) ?? wanted
+                lists = (try? await sharesTask) ?? lists
+                if picked == nil { picked = Set(wanted.filter { $0.wantedCount > 1 }.map(\.bookId)) }
+            }
             open = current
             last = previous
             if let open, open.round.status == "voting" {
@@ -283,6 +352,8 @@ private struct RoundResults: View {
 private struct StartRoundSheet: View {
     let api: AuroraAPI
     let clubId: UUID
+    /// From the wishlists, to start the round with.
+    let books: [UUID]
     var onStarted: () async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
@@ -294,7 +365,7 @@ private struct StartRoundSheet: View {
         NavigationStack {
             Form {
                 Group {
-                    TextField("Round name, e.g. January pick", text: $title)
+                    TextField("Round name (optional)", text: $title)
                     Stepper("\(perMember) \(perMember == 1 ? "nomination" : "nominations") each", value: $perMember, in: 1 ... 10)
                     FormErrorSection(error)
                 }
@@ -312,7 +383,7 @@ private struct StartRoundSheet: View {
                         saving = true
                         Task {
                             do {
-                                try await api.startRound(clubId: clubId, title: String(title.trimmingCharacters(in: .whitespaces).prefix(120)), perMember: perMember)
+                                try await api.startRound(clubId: clubId, title: String(title.trimmingCharacters(in: .whitespaces).prefix(120)), perMember: perMember, books: books)
                                 await onStarted()
                                 dismiss()
                             } catch {
@@ -321,7 +392,7 @@ private struct StartRoundSheet: View {
                             saving = false
                         }
                     }
-                    .disabled(saving || title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(saving)
                 }
             }
         }

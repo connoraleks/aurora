@@ -202,7 +202,7 @@ export function ExportImport() {
               hint={
                 stage.source === "audible"
                   ? "They go in Want to read. Books you finished or are listening to come either way."
-                  : "It feeds your clubs' wishlist overlap when you opt in there."
+                  : "You can bring it to your clubs' wishlists once it's here."
               }
             />
           )}

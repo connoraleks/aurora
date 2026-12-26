@@ -343,7 +343,9 @@ enum ShowcaseFixtures {
             },
             "club_book": ["book": ["id": s(lantern), "title": "The Lantern Keeper"]],
         ]]
-        t["book_rounds"] = [[
+        // `-showcaseHome sociable,novote`: no round open, so the page shows the wishlists' books
+        // (with `clubadmin`, to pick from).
+        t["book_rounds"] = Showcase.homeState.contains("novote") ? [] : [[
             "id": s(round), "club_id": s(club), "title": "February pick", "status": "voting", "nominations_per_member": 1,
             "winner_book_id": NSNull(), "created_at": ago(minutes: 60 * 24 * 4), "closed_at": NSNull(),
         ]]
@@ -570,12 +572,22 @@ enum ShowcaseFixtures {
                 "leaders": [(priya, 31), (me, mine), (ana, 22), (leo, 14)].sorted { $0.1 > $1.1 }.map { ["user_id": s($0.0), "amount": $0.1] as [String: Any] },
             ] as [String: Any]]
         case "club_wishlist_overlap":
-            guard sociable else { return [Any]() }
+            // `-showcaseHome sociable,nooverlap`: three lists and nothing in common.
+            guard sociable, !Showcase.homeState.contains("nooverlap") else { return [Any]() }
             return [(rivers, [me, priya, leo], true), (ember, [me, leo], false), (orchard, [priya, leo], false)].map { b, wanted, inClub in
                 let row = book(b)
                 return [
                     "match_key": s(b), "book_id": s(b), "title": row["title"] ?? "", "authors": row["authors"] ?? [String](), "cover_url": NSNull(),
                     "wanted_by": wanted.map(s), "wanted_count": wanted.count, "in_club": inClub, "nominated": !inClub,
+                ] as [String: Any]
+            }
+        case "club_vote_books":
+            guard sociable else { return [Any]() }
+            return [(ember, [me, leo]), (orchard, [priya, leo]), (salt, [priya]), (tide, [me])].map { b, wanted in
+                let row = book(b)
+                return [
+                    "match_key": s(b), "book_id": s(b), "title": row["title"] ?? "", "authors": row["authors"] ?? [String](), "cover_url": NSNull(),
+                    "wanted_by": wanted.map(s), "wanted_count": wanted.count, "in_club": false, "nominated": false,
                 ] as [String: Any]
             }
         case "annotations_since":
@@ -884,6 +896,7 @@ enum ShowcaseFixtures {
             if path.hasPrefix("/api/v1/comics/series/"), let series = comics.first(where: { path.hasSuffix("/\($0.id)") }) {
                 return ["issues": (1 ... min(series.count, 20)).map { comicIssue(series, $0) }, "hasMore": series.count > 20, "inTrades": [String: String]()] as [String: Any]
             }
+            if path.hasPrefix("/api/v1/clubs/"), path.hasSuffix("/wishlists") { return clubWishlistPage() }
             // /api/v1/books/<id>/details, /ratings, /copies and /gift, for the book page and "Give to …".
             let parts = path.split(separator: "/").map(String.init)
             guard parts.count == 5, parts[2] == "books" else { return nil }
@@ -920,6 +933,42 @@ enum ShowcaseFixtures {
         ("Small Cartographies", "Ines Calder", 2014, nil, 0), ("The Ferryman's Atlas", "Ines Calder", 2019, nil, 1),
         ("River Grammar", "Ines Calder", 2009, nil, 0), ("Letters to a Dry Country", "Ines Calder", 2011, nil, 0),
     ]
+
+    /// The club's wishlists under the overlaps: two that suit Sam, then Priya's list and Leo's.
+    private static func clubWishlistPage() -> [String: Any] {
+        func wish(_ title: String, reason: String = "", social: String? = nil) -> [String: Any]? {
+            catalog.first { $0.title == title }.map {
+                [
+                    "key": "tx:\(title)", "candidate": candidate($0), "reason": reason, "people": [Any](), "rating": NSNull(),
+                    "pages": 320, "moods": [Any](), "genres": ["mystery"], "social": social ?? NSNull(),
+                ]
+            }
+        }
+        let privacy = "The club sees what's on it, as they can in your library. Private books never show."
+        guard sociable else { return ["rows": [Any](), "note": NSNull(), "privacy": privacy] }
+        let calder = "By Ines Calder. You want to read A Map of Quiet Rivers too"
+        let tide = "Lighthouses and small towns, like The Lantern Keeper"
+        let suits: [[String: Any]?] = [
+            wish("The Mapmaker's Daughter", reason: calder, social: "Priya and Leo want to read it"),
+            wish("The Thirteenth Tide", reason: tide, social: "Priya wants to read it"),
+        ]
+        let priyas: [[String: Any]?] = [
+            wish("Margins"), wish("The Mapmaker's Daughter", reason: calder, social: "Leo wants it too"),
+            wish("The Thirteenth Tide", reason: tide), wish("Thistle and Thorn", social: "Nominated for the next book"),
+        ]
+        let leos: [[String: Any]?] = [
+            wish("Madder Lake"), wish("The Mapmaker's Daughter", reason: calder, social: "Priya wants it too"), wish("Marrow and Moss"),
+        ]
+        func row(_ id: String, _ title: String, _ note: String?, _ items: [[String: Any]?]) -> [String: Any] {
+            ["id": id, "title": title, "note": note ?? NSNull(), "items": items.compactMap { $0 }]
+        }
+        let rows = [
+            row("wishes", "You might like these", "From the others' lists, going by what you've read", suits),
+            row("member", "Priya wants to read", "And 2 already in your library", priyas),
+            row("member", "Leo wants to read", nil, leos),
+        ]
+        return ["rows": rows, "note": NSNull(), "privacy": privacy]
+    }
 
     /// Discover's rows: the big cards, then a row of small ones. Books Sam doesn't have.
     private static func suggestionRows() -> [[String: Any]] {
@@ -1184,7 +1233,7 @@ enum ShowcaseFixtures {
         case "profile": return .notification("people/samlee")
         case "friend": return .notification("people/leomartins")
         case "league": return .notification("friends/league")
-        case "club-books", "club-people", "club-polls", "club-goal", "club-wishlists":
+        case "club-books", "club-people", "club-polls", "club-goal", "club-vote", "club-wishlists":
             return .notification("clubs/\(s(club))/\(screen.dropFirst("club-".count))")
         default: return nil
         }

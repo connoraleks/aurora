@@ -28,8 +28,9 @@ enum ClubHub {
     }
 
     /// The vote row: what the open round is doing, and the word on its badge (none when closed).
-    static func vote(title: String?, status: String?) -> (line: String, badge: String?) {
-        guard let title, let status else { return ("No round open", nil) }
+    /// With no round open but wishlists in, the page shows what the club could vote on.
+    static func vote(title: String?, status: String?, lists: Int = 0) -> (line: String, badge: String?) {
+        guard let title, let status else { return (lists > 0 ? "No round open: see what the club wants" : "No round open", nil) }
         if status == "voting" { return ("\(title): voting open", "Vote") }
         return ("\(title): nominations open", "Nominate")
     }
@@ -51,7 +52,8 @@ enum ClubHub {
             return "\(overlaps) \(overlaps == 1 ? "book" : "books") on 2+ lists" + (top.map { ", top: \($0)" } ?? "")
         }
         if lists <= 0 { return "Bring your wishlist to find shared picks" }
-        return "\(lists) \(lists == 1 ? "list" : "lists") brought"
+        // Nothing in common yet, but the page still shows what everyone wants to read.
+        return lists == 1 ? "1 list brought" : "\(lists) lists: see what everyone wants to read"
     }
 
     /// The "Finish by" line under the current book: the day the club aims to be done, and how far

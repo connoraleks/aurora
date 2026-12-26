@@ -128,7 +128,7 @@ export const DISCUSSION_BOOK_COLUMNS = `id, club_id, status, book_id, finish_by,
 export const NEXT_MEETING_COLUMNS = "id, club_id, club_book_id, title, starts_at, club_book:club_books!inner(book_id)";
 
 /** A book put forward in a vote, wearing your cover when you have it, with who nominated it. */
-export const NOMINATION_COLUMNS = `id, book_id, nominated_by, pitch, book:books!inner(${BOOK_FIELDS}, ${SHOWN_COVER}), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)`;
+export const NOMINATION_COLUMNS = `id, book_id, nominated_by, from_overlap, pitch, book:books!inner(${BOOK_FIELDS}, ${SHOWN_COVER}), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)`;
 
 /** A meeting, with who is coming and the book it is about. */
 export const MEETING_COLUMNS =

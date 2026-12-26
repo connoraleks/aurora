@@ -40,6 +40,16 @@ struct WishlistOverlap: Decodable, Identifiable, Hashable {
     }
 }
 
+/// What the others in a club want to read: "You might like these" first when something on their
+/// lists suits you, then a row for each member whose reading you may see.
+struct ClubWishlistPage: Decodable {
+    let rows: [SuggestionRow]
+    /// Why somebody's list isn't there.
+    let note: String?
+    /// What bringing your own list shows of it.
+    let privacy: String
+}
+
 /// Mirrors the website's /clubs/[id]/wishlists (src/app/(app)/clubs/[clubId]/wishlists).
 extension AuroraAPI {
     /// Who has brought a list (not what's on it).
@@ -53,6 +63,30 @@ extension AuroraAPI {
             let p_limit: Int
         }
         return try await client.rpc("club_wishlist_overlap", params: Params(p_club: clubId, p_limit: limit)).execute().value
+    }
+
+    /// What the club could vote on next: its wishes, yours too, most wanted first.
+    func voteBooks(clubId: UUID) async throws -> [WishlistOverlap] {
+        struct Params: Encodable { let p_club: UUID }
+        return try await client.rpc("club_vote_books", params: Params(p_club: clubId)).execute().value
+    }
+
+    /// The website picks the books and words the reasons (src/lib/club-wishlists.ts), so both apps
+    /// suggest the same ones.
+    func clubWishlistPage(clubId: UUID) async throws -> ClubWishlistPage {
+        let data = try await webRequest("api/v1/clubs/\(clubId.uuidString.lowercased())/wishlists")
+        return try JSONDecoder().decode(ClubWishlistPage.self, from: data)
+    }
+
+    /// "Want to read" on a club's wishlists. It counts on the list you brought there too, when
+    /// that's a shelf of your own (same as the website's wantToReadAction).
+    func wantToRead(_ s: Suggestion, inClub clubId: UUID) async throws {
+        try await wantToRead(s)
+        struct Params: Encodable {
+            let p_club: UUID
+            let p_book: UUID
+        }
+        try await client.rpc("put_on_club_wishlist", params: Params(p_club: clubId, p_book: try await bookId(for: s))).execute()
     }
 
     /// Bring (or switch) the list you share with a club: nil = Want to read, or a custom shelf.

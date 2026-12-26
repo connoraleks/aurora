@@ -64,6 +64,7 @@ describe("clubStanding", () => {
 describe("row statuses", () => {
   it("vote", () => {
     expect(voteStatus(null)).toEqual({ line: "No round open", badge: null });
+    expect(voteStatus(null, 3)).toEqual({ line: "No round open: see what the club wants", badge: null });
     expect(voteStatus({ title: "Spring", status: "voting" })).toEqual({ line: "Spring: voting open", badge: "Vote" });
     expect(voteStatus({ title: "Spring", status: "nominating" })).toEqual({
       line: "Spring: nominations open",
@@ -82,6 +83,7 @@ describe("row statuses", () => {
   it("wishlists", () => {
     expect(wishlistStatus(3, "Dune", 4)).toBe("3 books on 2+ lists, top: Dune");
     expect(wishlistStatus(0, null, 1)).toBe("1 list brought");
+    expect(wishlistStatus(0, null, 3)).toBe("3 lists: see what everyone wants to read");
     expect(wishlistStatus(0, null, 0)).toBe("Bring your wishlist to find shared picks");
   });
   it("meetings", () => {
