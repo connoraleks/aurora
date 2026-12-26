@@ -80,10 +80,65 @@ final class SelectionMathTests: XCTestCase {
         XCTAssertNil(QuoteText.singleWord(""))
     }
 
+    @MainActor
     func testHighlightColoursRoundTrip() {
         for colour in HighlightColour.allCases {
             XCTAssertEqual(HighlightColour(rawValue: colour.rawValue), colour)
-            XCTAssertNotEqual(colour.fill(dark: true), colour.fill(dark: false))
+            XCTAssertNotEqual(colour.fill(on: .night), colour.fill(on: .paper))
+        }
+    }
+
+    func testANewHighlightIsYourThemesUntilYouPickAnother() {
+        let kept = UserDefaults.standard.string(forKey: HighlightColour.lastUsedKey)
+        defer { UserDefaults.standard.set(kept, forKey: HighlightColour.lastUsedKey) }
+        UserDefaults.standard.removeObject(forKey: HighlightColour.lastUsedKey)
+        XCTAssertEqual(HighlightColour.lastUsed, .theme)
+        HighlightColour.lastUsed = .pink
+        XCTAssertEqual(HighlightColour.lastUsed, .pink)
+    }
+}
+
+/// Your theme's accent on the book's page: highlights, selected text and the marks for a place.
+@MainActor
+final class ReaderAccentTests: XCTestCase {
+    private let pages: [(name: String, page: ReaderTheme)] = [("Paper", .paper), ("Sepia", .sepia), ("Night", .night)]
+
+    /// The app's own look, every ready-made theme, and accents that are hard to read on something.
+    private var themes: [PageTheme?] {
+        [nil] + AppTheme.presets.map { PageTheme(backdrop: $0.backdrop, accent: $0.accent, font: $0.font) }
+            + ["#000000", "#ffffff", "#808080", "#ffff00", "#0000ff", "#ff0000", "#c1fffe", "#005871", "#e8b86b"].map {
+                PageTheme(backdrop: .custom, accent: .custom, accentColor: $0, backdropColor: "#2f6f73")
+            }
+    }
+
+    func testWordsStayReadableOnEveryThemesHighlight() {
+        for theme in themes {
+            for (name, page) in pages {
+                let what = "\(theme?.accentColor ?? theme?.accent.rawValue ?? "own look") on \(name)"
+                let paper = ReaderAccent.hex(page.background), ink = ReaderAccent.hex(page.text)
+                let wash = ReaderAccent.highlightWash(on: page, theme: theme)
+                let behind = AppTheme.mix(paper, wash.color, wash.alpha)
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(ink, behind), 4.5, "text, \(what)")
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(paper, behind), ReaderAccent.standsOut(page), "the highlight itself, \(what)")
+                // Selected words: the same color, solid at the ends and thin over the text (SelectionOverlayView).
+                let mark = ReaderAccent.markHex(on: page, theme: theme)
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(mark, paper), 4.5, "the mark, \(what)")
+                let selected = AppTheme.mix(paper, mark, page.isDark ? 0.3 : 0.22)
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(AppTheme.mix(ink, mark, page.isDark ? 0.3 : 0.22), selected), 4.5, "selected text, \(what)")
+            }
+        }
+    }
+
+    func testTheHighlightKeepsTheAccentsHue() {
+        let sky = PageTheme(backdrop: .rain, accent: .sky, font: .sans)
+        let rose = PageTheme(backdrop: .sunset, accent: .rose, font: .serif)
+        for (name, page) in pages {
+            for theme in [sky, rose] {
+                let accent = AppTheme.toHsl(AppTheme.accentTone(theme, .night)).h
+                XCTAssertEqual(AppTheme.toHsl(ReaderAccent.highlightWash(on: page, theme: theme).color).h, accent, accuracy: 0.03, name)
+            }
+            XCTAssertNotEqual(ReaderAccent.highlight(on: page, theme: sky), ReaderAccent.highlight(on: page, theme: rose), name)
+            XCTAssertNotEqual(ReaderAccent.mark(on: page, theme: sky), ReaderAccent.mark(on: page, theme: nil), name)
         }
     }
 }

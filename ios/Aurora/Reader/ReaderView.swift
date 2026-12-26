@@ -92,6 +92,7 @@ struct ReaderView: View {
                     model: model,
                     style: model.textStyle,
                     theme: model.theme,
+                    appTheme: AppThemeStore.shared.theme,
                     pageTurn: model.preferences.pageTurn,
                     // Half open like a book, the crease is the gutter: always two pages.
                     allowsSpreads: model.preferences.spreads || foldPosture.isBook,
@@ -823,6 +824,8 @@ struct PagedReaderHost: UIViewControllerRepresentable {
     let model: ReaderModel
     let style: TextStyle
     let theme: ReaderTheme
+    /// Your theme across the app: highlights and marks take its accent.
+    let appTheme: PageTheme?
     let pageTurn: PageTurn
     let allowsSpreads: Bool
     /// Taps on the text may pick the line being heard (reading along).
@@ -880,6 +883,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.hidesClubChips = hidesClubChips
         controller.onClubPanel = onClubPanel
         controller.apply(style: style, theme: theme)
+        controller.apply(appTheme: appTheme)
         controller.apply(pageTurn: pageTurn, allowsSpreads: allowsSpreads)
     }
 }

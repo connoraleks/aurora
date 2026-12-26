@@ -64,6 +64,12 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         icon: "book",
         platforms: ["ios"],
       },
+      {
+        title: "Highlights in your theme's color",
+        how: "New highlights in a book match your theme. To change one, tap it and choose Color.",
+        icon: "sparkles",
+        platforms: ["ios"],
+      },
     ],
   },
   {

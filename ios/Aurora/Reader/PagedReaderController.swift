@@ -19,6 +19,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     let session: BookSession
     private(set) var style: TextStyle
     private(set) var theme: ReaderTheme
+    /// Your theme across the app, whose accent the pages were drawn in (`ReaderAccent`).
+    private var appTheme = AppThemeStore.shared.theme
     private(set) var pageTurn: PageTurn
     private(set) var allowsSpreads: Bool
     var onPositionChange: ((Position, PageInfo) -> Void)?
@@ -418,6 +420,18 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         relayoutIfNeeded(force: true)
     }
 
+    /// Your theme's accent changed while the book is open: highlights and marks take the new one.
+    func apply(appTheme: PageTheme?) {
+        guard appTheme != self.appTheme else { return }
+        self.appTheme = appTheme
+        guard isViewLoaded else { return }
+        textSelection.themeChanged()
+        for page in pages.values where !page.isBlank { page.accentChanged() }
+        // The pictures of pages kept for the curl were taken in the old one.
+        curlTextures.removeAll()
+        prepareNeighboursSoon()
+    }
+
     func apply(pageTurn: PageTurn, allowsSpreads: Bool) {
         guard pageTurn != self.pageTurn || allowsSpreads != self.allowsSpreads else { return }
         self.pageTurn = pageTurn
@@ -582,7 +596,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             guard view.bounds.intersects(frame) else { continue }
             let marker = UIView(frame: frame)
             marker.isUserInteractionEnabled = false
-            marker.backgroundColor = Self.placeMarkerColour(dark: theme.isDark)
+            marker.backgroundColor = ReaderAccent.mark(on: theme)
             marker.layer.cornerRadius = 2
             marker.alpha = 0
             view.insertSubview(marker, aboveSubview: pager.view)
@@ -680,7 +694,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             narrationMarker = marker
             return marker
         }()
-        marker.backgroundColor = Self.placeMarkerColour(dark: theme.isDark)
+        marker.backgroundColor = ReaderAccent.mark(on: theme)
         if marker.superview !== view { view.insertSubview(marker, aboveSubview: pager.view) }
         wash(over: showsLine ? page.lineTextRect(atCanonical: position.offset) : nil, in: page, isUnderWord: showsWord)
         glow(on: showsWord ? page.wordRects(atCanonical: position.offset) : [], in: page)
@@ -708,7 +722,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             page.view.insertSubview(wash, at: 0)
         }
         // Fainter with the word lit as well, so the word still stands out.
-        wash.show(colour: Self.placeMarkerColour(dark: theme.isDark), onDark: theme.isDark, as: isUnderWord ? .lineUnderWord : .line)
+        wash.show(colour: ReaderAccent.mark(on: theme), onDark: theme.isDark, as: isUnderWord ? .lineUnderWord : .line)
         let frame = line.insetBy(dx: -5, dy: -1)
         guard wash.isHidden || wash.frame != frame else { return }
         let isNextLine = !wash.isHidden && frame.minY > wash.frame.minY && frame.minY - wash.frame.minY < frame.height * 3
@@ -734,7 +748,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
                 continue
             }
             let frame = words[i].insetBy(dx: -3, dy: -1)
-            glow.show(colour: Self.placeMarkerColour(dark: theme.isDark), onDark: theme.isDark, as: .word)
+            glow.show(colour: ReaderAccent.mark(on: theme), onDark: theme.isDark, as: .word)
             guard glow.isHidden || glow.frame != frame else { continue }
             let isAlongTheLine = !glow.isHidden && abs(glow.frame.midY - frame.midY) < frame.height / 2 && frame.minX > glow.frame.minX
             glow.isHidden = false
@@ -776,11 +790,6 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         placeMarker?.removeFromSuperview()
         placeMarker = nil
         hideNarrationMarks()
-    }
-
-    /// The app's accent for the page colour: amber on dark pages, terracotta on light ones.
-    static func placeMarkerColour(dark: Bool) -> UIColor {
-        dark ? .hex(0xF0B768) : .hex(0xA24B26)
     }
 
     /// After a completed turn, records the pages now showing.
