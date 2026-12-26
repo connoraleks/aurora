@@ -18,7 +18,7 @@ extension Spines {
 
     /// The space added between letters: a little for the styles set in capitals.
     static func tracking(_ style: Style, size: CGFloat) -> CGFloat {
-        types[style]?.upper == true ? size * 0.04 : 0
+        types[style]?.upper == true ? size * capsTracking : 0
     }
 
     /// How long a line of lettering runs, in points.

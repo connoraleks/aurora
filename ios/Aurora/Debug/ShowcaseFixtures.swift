@@ -1349,6 +1349,17 @@ extension ShowcaseFixtures {
         ("want_to_read", 14641755, "The Martian", "Andy Weir", 369, "science-fiction", "#fc9750", "#2e0607", "#2e0607"),
     ]
 
+    /// The series some of them are in and their number there, as on the website: a series' spines match.
+    static let spineSeries: [String: (String, Double)] = [
+        "Dungeon Crawler Carl": ("Dungeon Crawler Carl", 1), "Carl’s Doomsday Scenario": ("Dungeon Crawler Carl", 2),
+        "The Dungeon Anarchist’s Cookbook": ("Dungeon Crawler Carl", 3), "The Gate of the Feral Gods": ("Dungeon Crawler Carl", 4),
+        "The Butcher’s Masquerade": ("Dungeon Crawler Carl", 5), "Hyperion": ("Hyperion Cantos", 1), "The Fall of Hyperion": ("Hyperion Cantos", 2),
+        "The Gunslinger": ("The Dark Tower", 1), "The Drawing of the Three": ("The Dark Tower", 2), "The Waste Lands": ("The Dark Tower", 3),
+        "Wizard and Glass": ("The Dark Tower", 4), "The Three-Body Problem": ("Remembrance of Earth’s Past", 1),
+        "The Dark Forest": ("Remembrance of Earth’s Past", 2), "Death's End": ("Remembrance of Earth’s Past", 3),
+        "Red Rising": ("Red Rising Saga", 1), "Golden Son": ("Red Rising Saga", 2), "Morning Star": ("Red Rising Saga", 3),
+    ]
+
     static func spineCover(_ id: Int) -> String { "https://covers.openlibrary.org/b/id/\(id)-L.jpg" }
 
     /// Two of them share a stack, and every fourth has no stars yet, for the shelf's labels.
@@ -1360,9 +1371,10 @@ extension ShowcaseFixtures {
             let finished = b.0 == "finished" ? day(-(20 + i * 23)) as Any : NSNull()
             let rating: Any = b.0 == "finished" && i % 4 != 3 ? (6 + i % 5) as Any : NSNull()
             let stack: Any = b.2.contains("Hyperion") ? s(spineStack) as Any : NSNull()
+            let series = spineSeries[b.2]
             let book: [String: Any] = [
                 "id": bookId, "title": b.2, "authors": [b.3], "cover_url": spineCover(b.1), "isbn13": NSNull(), "subtitle": NSNull(),
-                "series_name": NSNull(), "series_position": NSNull(), "series_count": NSNull(), "hardcover_series_id": NSNull(),
+                "series_name": series.map { $0.0 as Any } ?? NSNull(), "series_position": series.map { $0.1 as Any } ?? NSNull(), "series_count": NSNull(), "hardcover_series_id": NSNull(),
                 "comic_kind": NSNull(), "page_count": b.4, "subjects": [b.5], "subjects_checked_at": NSNull(),
             ]
             return [

@@ -203,29 +203,60 @@ final class WidgetSpinesTests: XCTestCase {
     }
 
     func testTitlesShrinkThenBreakThenLoseWords() {
-        func fit(_ title: String, _ thickness: Double, _ room: Double) -> WidgetSpines.Lettering {
-            WidgetSpines.lettering(title: title, thickness: thickness, room: room, style: .plain, measure: half)
+        func fit(_ title: String, _ width: Double, _ room: Double) -> WidgetSpines.Lettering {
+            WidgetSpines.lettering(title: title, width: width, room: room, style: .plain, measure: half)
         }
-        XCTAssertEqual(fit("Dune", 14, 80).lines, ["Dune"])
-        XCTAssertEqual(fit("The Butcher’s Masquerade", 13, 70).lines, ["The Butcher's Masquerade"])
-        XCTAssertEqual(fit("The Butcher’s Masquerade", 13, 58).lines, ["Butcher's Masquerade"])
-        XCTAssertEqual(fit("The Butcher’s Masquerade", 18, 45).lines, ["The Butcher's", "Masquerade"])
-        XCTAssertEqual(fit("Tress of the Emerald Sea", 13, 55).lines, ["Tress of the Emerald"])
-        XCTAssertEqual(fit("To Kill a Mockingbird", 13, 52), .init(lines: ["To Kill a Mockingbird"], size: WidgetSpines.tightest))
+        XCTAssertEqual(fit("Dune", 12, 80).lines, ["Dune"])
+        XCTAssertEqual(fit("The Butcher’s Masquerade", 11, 70).lines, ["The Butcher's Masquerade"])
+        XCTAssertEqual(fit("The Butcher’s Masquerade", 11, 58).lines, ["Butcher's Masquerade"])
+        XCTAssertEqual(fit("The Butcher’s Masquerade", 15.5, 45).lines, ["The Butcher's", "Masquerade"])
+        // A touch smaller than usual, on one line or two, before any word goes.
+        XCTAssertEqual(fit("To Kill a Mockingbird", 11, 52), .init(lines: ["To Kill a Mockingbird"], size: WidgetSpines.tightest))
+        XCTAssertEqual(fit("Tress of the Emerald Sea", 11, 55).lines, ["Tress of the", "Emerald Sea"])
+        XCTAssertEqual(fit("Tress of the Emerald Sea", 10, 55).lines, ["Tress of the Emerald"])
         // A thick spine sets a long title bigger on two lines than it could on one.
-        let thick = fit("The Dungeon Anarchist’s Cookbook", 30, 80)
+        let thick = fit("The Dungeon Anarchist’s Cookbook", 26, 80)
         XCTAssertEqual(thick.lines, ["The Dungeon", "Anarchist's Cookbook"])
         XCTAssertGreaterThan(thick.size, 6)
-        for width in [12.0, 16, 22, 38] { XCTAssertGreaterThanOrEqual(fit("The Hitchhiker's Guide to the Galaxy", width, 80).size, WidgetSpines.tightest) }
+        for width in [10.0, 14, 19, 33] { XCTAssertGreaterThanOrEqual(fit("The Hitchhiker's Guide to the Galaxy", width, 80).size, WidgetSpines.tightest) }
+    }
+
+    /// A book as the widget sets it, on a shelf 100 points tall.
+    private func set(_ title: String, _ author: String?, _ genre: String?, thickness: Double, series: String? = nil) -> WidgetSpines.Layout {
+        WidgetSpines.layout(title: title, author: author, genre: genre, series: series, thickness: thickness,
+                            height: 100 * Spines.height(title: series ?? title), shelf: 100) { text, size, style in Spines.textLength(text, style) * size }
     }
 
     func testAuthorNeedsAThickSpineAndRoomForTheTitle() {
-        XCTAssertEqual(WidgetSpines.author("Stephen King", title: "It", thickness: 38, room: 80, style: .condensed, measure: half)?.name, "King")
-        XCTAssertNil(WidgetSpines.author("Stephen King", title: "It", thickness: 14, room: 80, style: .condensed, measure: half))
+        XCTAssertEqual(set("It", "Stephen King", "horror", thickness: 38.9).author?.name, "King")
+        XCTAssertNil(set("It", "Stephen King", "horror", thickness: 14).author)
+        XCTAssertNil(set("It", "Pat Featherstonehaugh", "horror", thickness: 38.9).author)
         // It would fit, but only by making the title much smaller.
-        XCTAssertNil(WidgetSpines.author("Matt Dinniman", title: "Incidents Around the House", thickness: 38, room: 90, style: .plain, measure: half))
-        XCTAssertNil(WidgetSpines.author("Pat Featherstonehaugh", title: "It", thickness: 38, room: 80, style: .condensed, measure: half))
-        XCTAssertNil(WidgetSpines.author("Stephen King", title: "Incidents Around the House", thickness: 20, room: 60, style: .plain, measure: half))
+        XCTAssertNil(set("Incidents Around the House", "Josh Malerman", "horror", thickness: 30).author)
+    }
+
+    func testBooksAreBoundAsInTheLibrary() {
+        for (title, genre, series) in [("The Gunslinger", "fantasy", "darktower"), ("The Waste Lands", "fantasy", "darktower"), ("1984", "dystopian", nil), ("Piranesi", nil, nil)] as [(String, String?, String?)] {
+            let library = Spines.layout(title: title, author: nil, pages: 400, genre: genre, series: series)
+            let widget = set(title, nil, genre, thickness: 20, series: series)
+            XCTAssertEqual(widget.binding, library.binding, title)
+            XCTAssertEqual(widget.style, library.style, title)
+        }
+    }
+
+    func testTitlesFitTheirPlace() {
+        let titles = ["Red Rising", "Carl’s Doomsday Scenario", "The Three-Body Problem", "A Short Stay in Hell", "To Kill a Mockingbird", "Mistborn: The Final Empire"]
+        for title in titles {
+            for genre in ["fantasy", "science-fiction", "classics", "humor", "horror", "poetry"] {
+                for thickness in [12.0, 20, 30] {
+                    let layout = set(title, "Stephen King", genre, thickness: thickness)
+                    XCTAssertGreaterThanOrEqual(layout.title.size, WidgetSpines.tightest)
+                    for line in layout.title.lines {
+                        XCTAssertLessThanOrEqual(Spines.textLength(line, layout.style) * layout.title.size, layout.titleBox.h + 0.01, "\(title), \(genre), \(thickness)")
+                    }
+                }
+            }
+        }
     }
 
     func testShelvesKeepTheNewestBooksAndTheOneBeingRead() {

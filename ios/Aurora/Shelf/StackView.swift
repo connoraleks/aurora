@@ -62,7 +62,7 @@ struct StackView: View {
                 if sections.isEmpty {
                     EmptyNote("This stack is empty.", detail: "Its books are back in your library.")
                 }
-                BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: inApp,
+                BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, library: shelf.entries, localCover: localCover, inApp: inApp,
                                      eager: true, ownEntry: { $0 }, dropOnBook: rearrange(onto:in:_:intent:), note: note,
                                      shelfLook: ShelfLook(stored: shelfLookStored))
             }

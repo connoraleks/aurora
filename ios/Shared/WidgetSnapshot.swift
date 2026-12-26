@@ -36,6 +36,8 @@ struct WidgetSnapshot: Codable, Equatable {
         var spinePalette: Spines.Palette? = nil
         /// "Book 2 · The Ashfall Cycle", or just the series name when its number isn't known.
         var series: String? = nil
+        /// The Library's key for its series, whose books' spines match (nil in snapshots from older builds).
+        var seriesKey: String? = nil
         /// Where each chapter starts and ends (for the Cover widget's chapter line). Nil when the
         /// book has no chapter list yet.
         var chapters: [ChapterMark]? = nil
@@ -166,7 +168,7 @@ struct WidgetSnapshot: Codable, Equatable {
         var coverFile: String? = nil
         /// YYYY-MM-DD.
         var finishedOn: String? = nil
-        /// Its series (the Library's key for it) and its number there, for shelving by series.
+        /// Its series (the Library's key for it), whose books' spines match, and its number there.
         var series: String? = nil
         var seriesPlace: Double? = nil
 

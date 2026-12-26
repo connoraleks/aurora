@@ -1,45 +1,53 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SPINE_SAMPLE } from "../app/design/spines/sample";
 import { GENRES } from "./genres";
+import { SPINE_ADVANCES } from "./spine-advances";
+import { GENRE_BINDINGS, PLAIN_BINDINGS, SPINE_BINDINGS, SPINE_LABEL_THIN, SPINE_MARKS, SPINE_RULE, spineBinding, spineFrame, type SpineRect } from "./spine-bindings";
 import {
   GENRE_SPINE_STYLE,
-  SPINE_AUTHOR_ADVANCE,
-  SPINE_AUTHOR_MAX,
+  SPINE_AUTHOR_COST,
+  SPINE_AUTHOR_MAX_LENGTH,
   SPINE_AUTHOR_MIN,
   SPINE_AUTHOR_MIN_WIDTH,
-  SPINE_AUTHOR_PAD,
-  SPINE_BANDS,
-  SPINE_BAND_HEIGHT,
+  SPINE_AUTHOR_SIZE,
+  SPINE_AUTHOR_TRACKING,
+  SPINE_CAPS_TRACKING,
   SPINE_CLOTHS,
   SPINE_DEFAULT_PAGES,
   SPINE_LINE_HEIGHT,
-  SPINE_MIN_HEIGHT,
-  SPINE_STYLES,
-  SPINE_THICKEN,
-  SPINE_TITLE_BOTTOM,
-  SPINE_TITLE_MAX,
-  SPINE_TITLE_MIN,
-  SPINE_TITLE_TOP,
-  SPINE_TWO_LINE_MIN_WIDTH,
-  SPINE_TYPE,
   SPINE_MAX_WIDTH,
   SPINE_MIN_CONTRAST,
+  SPINE_MIN_HEIGHT,
   SPINE_MIN_WIDTH,
+  SPINE_ONE_LINE,
+  SPINE_STYLES,
+  SPINE_THICKEN,
+  SPINE_TITLE_GOOD,
+  SPINE_TITLE_MIN,
+  SPINE_TITLE_SMALL,
+  SPINE_TWO_LINE_GAIN,
+  SPINE_TYPE,
+  chroma,
   contrast,
   coverColors,
   fallbackPalette,
+  luminance,
+  mainTitle,
   parseHex,
   parsePalette,
   spineHeight,
   spineLayout,
   spinePages,
+  spinePaint,
   spinePalette,
   spineStyle,
   spineText,
   spineWidth,
   splitTitle,
   surname,
+  textLength,
   titleHash,
 } from "./spines";
 
@@ -97,18 +105,79 @@ describe("spine type", () => {
 
   it("fits a short title on one line and a long one on a thick spine on two", () => {
     const short = spineLayout({ title: "Dune", author: "Frank Herbert", pages: 600, genre: "science-fiction" });
-    expect(short.lines).toEqual(["Dune"]);
-    expect(short.author).toBe("Herbert");
+    expect(short.title.lines).toEqual(["Dune"]);
+    expect(short.author?.text).toBe("Herbert");
     const long = spineLayout({ title: "The Hitchhiker's Guide to the Galaxy and Everything After", author: "Adams", pages: 900, genre: null });
-    expect(long.lines.length).toBe(2);
+    expect(long.title.lines.length).toBe(2);
     const thin = spineLayout({ title: "A Long Title For A Thin Book Indeed", author: "Someone", pages: 90, genre: null });
-    expect(thin.lines.length).toBe(1);
     expect(thin.author).toBeNull();
-    for (const l of [short, long, thin]) {
-      expect(l.titleSize).toBeGreaterThan(0);
-      // The title's lines fit across the spine.
-      expect(l.lines.length * l.titleSize * 1.18).toBeLessThanOrEqual(l.width + 1e-6);
-    }
+  });
+
+  it("drops a subtitle only when the whole title would be too small", () => {
+    expect(mainTitle("Mistborn: The Final Empire")).toBe("Mistborn");
+    expect(mainTitle("Dungeon Crawler Carl (Dungeon Crawler Carl, #1)")).toBe("Dungeon Crawler Carl");
+    expect(mainTitle("Catch-22")).toBe("Catch-22");
+    expect(spineLayout({ title: "Dune: Part One", pages: 700 }).title.lines.join(" ")).toBe("Dune: Part One");
+    expect(spineLayout({ title: "Sapiens: A Brief History of Humankind and Everything It Built Along the Way", pages: 100 }).title.lines).toEqual(["Sapiens"]);
+  });
+
+  it("knows how long lettering runs, accents and other alphabets included", () => {
+    expect(textLength("Dune", "engraved")).toBeCloseTo((828 + 821 + 865 + 632) / 1000 + 4 * SPINE_CAPS_TRACKING, 6);
+    expect(textLength("Les Misérables", "bookish")).toBeCloseTo(textLength("Les Miserables", "bookish"), 6);
+    expect(textLength("三体", "plain")).toBeCloseTo(2.1, 6);
+    for (const face of [...SPINE_STYLES, "author"] as const) expect(SPINE_ADVANCES[face].length, face).toBe(95);
+  });
+});
+
+describe("spine bindings", () => {
+  const authors = ["Stephen King", "Matt Dinniman", "Gabriel García Márquez", "Jordan Abernathy-Whitcombe", null];
+  const titles = ["It", "Dune", "The Drawing of the Three", "The Hitchhiker's Guide to the Galaxy", "There Is No Antimemetics Division", "Interpreter", "Do Androids Dream of Electric Sheep?"];
+  const inside = (a: SpineRect, w: number, h: number) => a.x >= -1e-3 && a.y >= -1e-3 && a.w > 0 && a.h > 0 && a.x + a.w <= w + 1e-3 && a.y + a.h <= h + 1e-3;
+
+  it("suits the genre, and every genre listed is a real one", () => {
+    for (const slug of Object.keys(GENRE_BINDINGS)) expect(GENRES.some((g) => g.slug === slug), slug).toBe(true);
+    for (const slug of Object.keys(GENRE_SPINE_STYLE)) expect(GENRE_BINDINGS[slug], slug).toBeTruthy();
+    expect(spineBinding("fantasy", 0)).toBe("bands");
+    expect(spineBinding("fantasy", 0.99999)).toBe("cloth");
+    expect(spineBinding(null, 0.7)).toBe("stripe");
+  });
+
+  it("gives the books of one series the same binding and height", () => {
+    const books = ["The Gunslinger", "The Drawing of the Three", "The Waste Lands", "Wizard and Glass"].map((title, i) => spineLayout({ title, pages: 200 + i * 150, genre: "fantasy", series: "darktower" }));
+    expect(new Set(books.map((b) => b.height)).size).toBe(1);
+    expect(new Set(books.map((b) => b.binding)).size).toBe(1);
+  });
+
+  it("keeps the lettering whole, inside its spine, and clear of the author and the marks", () => {
+    for (const genre of [...Object.keys(GENRE_BINDINGS), null])
+      for (const title of titles)
+        for (const author of authors)
+          for (const pages of [90, 330, 480, 700, 1200]) {
+            const l = spineLayout({ title, author, pages, genre });
+            const what = `${title}, ${author}, ${pages}, ${genre}: ${JSON.stringify(l)}`;
+            const t = l.title;
+            expect(inside(t, l.width, l.height), what).toBe(true);
+            for (const m of l.marks) expect(inside(m, l.width, l.height), what).toBe(true);
+            expect(t.lines.length * t.size * SPINE_LINE_HEIGHT, what).toBeLessThanOrEqual(t.w + 1e-3);
+            for (const line of t.lines) expect(textLength(line, l.style) * t.size, what).toBeLessThanOrEqual(t.h + 2e-3);
+            if (!l.author) continue;
+            const a = l.author;
+            expect(inside(a, l.width, l.height), what).toBe(true);
+            expect(a.y >= t.y + t.h - 1e-3 || a.y + a.h <= t.y + 1e-3, what).toBe(true);
+            expect(textLength(a.text, a.across ? l.style : "author") * a.size, what).toBeLessThanOrEqual((a.across ? a.w : a.h) + 1e-3);
+          }
+  });
+
+  it("puts the author in the jacket's block and the title on the label", () => {
+    const jacket = spineFrame("jacket", 0.25, 0.95, 0.2);
+    const block = jacket.marks[0];
+    expect(jacket.author!.y).toBeGreaterThan(block.y);
+    expect(jacket.title.y + jacket.title.h).toBeLessThan(block.y);
+    const label = spineFrame("label", 0.25, 0.95, 0.25);
+    const paper = label.marks.find((m) => m.kind === "label")!;
+    expect(label.title.y).toBeGreaterThan(paper.y);
+    expect(label.title.y + label.title.h).toBeLessThan(paper.y + paper.h);
+    expect(label.author!.y).toBeGreaterThan(paper.y + paper.h);
   });
 });
 
@@ -148,6 +217,26 @@ describe("spine colors", () => {
     expect(fallbackPalette("Piranesi")).toBe(fallbackPalette("Piranesi"));
   });
 
+  it("paints a spine as if printed, and everything on it still reads", () => {
+    const reads = (a: string, b: string) => contrast(parseHex(a)!, parseHex(b)!);
+    const palettes = [...SPINE_SAMPLE.map(([, , , , , , base, accent, ink]) => ({ base, accent, ink })), ...SPINE_CLOTHS];
+    for (let i = 0; i < 400; i++) {
+      const c = (n: number): [number, number, number] => [(i * 53 + n) % 256, (i * 97 + n * 3) % 256, (i * 151 + n * 7) % 256];
+      palettes.push(spinePalette(picture(12, 12, (x) => (x < 9 ? c(0) : c(90))))!);
+    }
+    for (const p of palettes) {
+      const paint = spinePaint(p);
+      const what = JSON.stringify({ p, paint });
+      expect(reads(paint.ink, paint.base), what).toBeGreaterThanOrEqual(SPINE_MIN_CONTRAST);
+      expect(reads(paint.plateInk, paint.plate), what).toBeGreaterThanOrEqual(SPINE_MIN_CONTRAST);
+      expect(reads(paint.paperInk, paint.paper), what).toBeGreaterThanOrEqual(SPINE_MIN_CONTRAST);
+      // No black hole of a book, and no neon one.
+      expect(luminance(parseHex(paint.base)!), what).toBeGreaterThan(0.003);
+      expect(chroma(parseHex(paint.base)!), what).toBeLessThan(0.65);
+      expect(spinePaint(p)).toEqual(paint);
+    }
+  });
+
   it("reads only good stored palettes", () => {
     expect(parsePalette({ base: "#18285A", accent: "#ebc83c", ink: "#ebc83c" })).toEqual({ base: "#18285a", accent: "#ebc83c", ink: "#ebc83c" });
     expect(parsePalette({ base: "#777777", accent: "#000000", ink: "#888888" })).toBeNull();
@@ -156,8 +245,10 @@ describe("spine colors", () => {
   });
 });
 
-describe("the iPhone app's copy (ios/Shared/Spines.swift)", () => {
-  const swift = readFileSync(join(process.cwd(), "ios/Shared/Spines.swift"), "utf8");
+describe("the iPhone app's copy (ios/Shared/Spines.swift, SpineBindings.swift, SpineAdvances.swift)", () => {
+  const read = (name: string) => readFileSync(join(process.cwd(), "ios/Shared", name), "utf8");
+  const swift = read("Spines.swift");
+  const bindings = read("SpineBindings.swift");
 
   it("keeps the same sizes", () => {
     const numbers: [string, number][] = [
@@ -166,31 +257,46 @@ describe("the iPhone app's copy (ios/Shared/Spines.swift)", () => {
       ["maxWidth", SPINE_MAX_WIDTH],
       ["thicken", SPINE_THICKEN],
       ["minHeight", SPINE_MIN_HEIGHT],
-      ["bandHeight", SPINE_BAND_HEIGHT],
-      ["titleTop", SPINE_TITLE_TOP],
-      ["titleBottom", SPINE_TITLE_BOTTOM],
       ["authorMinWidth", SPINE_AUTHOR_MIN_WIDTH],
-      ["twoLineMinWidth", SPINE_TWO_LINE_MIN_WIDTH],
-      ["titleMax", SPINE_TITLE_MAX],
-      ["titleMin", SPINE_TITLE_MIN],
+      ["capsTracking", SPINE_CAPS_TRACKING],
+      ["authorTracking", SPINE_AUTHOR_TRACKING],
       ["lineHeight", SPINE_LINE_HEIGHT],
+      ["oneLine", SPINE_ONE_LINE],
+      ["twoLineGain", SPINE_TWO_LINE_GAIN],
+      ["titleSmall", SPINE_TITLE_SMALL],
+      ["titleGood", SPINE_TITLE_GOOD],
+      ["titleMin", SPINE_TITLE_MIN],
+      ["authorSize", SPINE_AUTHOR_SIZE],
+      ["authorMaxLength", SPINE_AUTHOR_MAX_LENGTH],
       ["authorMin", SPINE_AUTHOR_MIN],
-      ["authorMax", SPINE_AUTHOR_MAX],
-      ["authorAdvance", SPINE_AUTHOR_ADVANCE],
-      ["authorPad", SPINE_AUTHOR_PAD],
+      ["authorCost", SPINE_AUTHOR_COST],
     ];
     for (const [name, value] of numbers) expect(swift, name).toContain(`static let ${name} = ${value}\n`);
-    expect(swift).toContain(`static let bands: [(top: Double, opacity: Double)] = [${SPINE_BANDS.map((b) => `(${b.top}, ${b.opacity})`).join(", ")}]`);
+    expect(bindings).toContain(`static let labelThin = ${SPINE_LABEL_THIN}\n`);
+    expect(bindings).toContain(`static let ruleHeight = ${SPINE_RULE}\n`);
   });
 
   it("keeps the same type styles and genres", () => {
     expect(swift).toContain(`case ${SPINE_STYLES.join(", ")}\n`);
     for (const style of SPINE_STYLES) {
       const t = SPINE_TYPE[style];
-      expect(swift, style).toMatch(new RegExp(`\\.${style}: TypeStyle\\(upper: ${t.upper}, scale: ${t.scale}, advance: ${t.advance}, `));
+      expect(swift, style).toMatch(new RegExp(`\\.${style}: TypeStyle\\(upper: ${t.upper}, scale: ${t.scale}, `));
     }
     for (const [genre, style] of Object.entries(GENRE_SPINE_STYLE)) expect(swift, genre).toContain(`"${genre}": .${style}`);
     expect((swift.match(/": \.[a-z]+[,\n]/g) ?? []).length).toBe(Object.keys(GENRE_SPINE_STYLE).length);
+  });
+
+  it("keeps the same bindings and genres", () => {
+    expect(bindings).toContain(`case ${SPINE_BINDINGS.join(", ")}\n`);
+    expect(bindings).toContain(`case ${SPINE_MARKS.join(", ")}\n`);
+    const listed = Object.fromEntries([...bindings.matchAll(/"([a-z-]+)": \[([^\]]+)\]/g)].map((m) => [m[1], m[2].replace(/[.\s]/g, "").split(",")]));
+    expect(listed).toEqual(GENRE_BINDINGS);
+    expect(bindings).toContain(`static let plainBindings: [Binding] = [${PLAIN_BINDINGS.map((b) => `.${b}`).join(", ")}]`);
+  });
+
+  it("keeps the same letter widths", () => {
+    const listed = Object.fromEntries([...read("SpineAdvances.swift").matchAll(/"([a-z]+)": \[([^\]]+)\]/g)].map((m) => [m[1], m[2].split(",").map((n) => n.trim()).filter(Boolean).map(Number)]));
+    expect(listed).toEqual(SPINE_ADVANCES);
   });
 
   it("keeps the same stand-in cloths, in order", () => {

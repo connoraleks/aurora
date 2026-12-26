@@ -17,7 +17,7 @@
 import { amountPercent } from "./progress";
 import { ratingStars, type YearShelfRow } from "./share-card";
 import { formatCount, formatHours, type DayActivity } from "./stats";
-import { fallbackPalette, spinePages, spineStyle, spineText, surname, titleHash, type SpinePalette, type SpineStyle } from "./spines";
+import { fallbackPalette, spinePages, spinePaint, spineStyle, spineText, surname, titleHash, type SpinePalette, type SpineStyle } from "./spines";
 
 /** A finished copy with what a spine or a shelf needs on top of what the year picture reads. */
 export interface FinishedCopy extends YearShelfRow {
@@ -155,7 +155,8 @@ export function stackCardData(rows: readonly FinishedCopy[], palettes: Readonly<
     inches: bookInches(spinePages(r.pages, null)),
     length: 0.8 + 0.2 * titleHash(r.title),
     style: spineStyle(r.genre),
-    palette: (r.coverUrl && palettes[r.coverUrl]) || fallbackPalette(r.title),
+    // Toned as on the bookcase, so the same book is the same color in both.
+    palette: spinePaint((r.coverUrl && palettes[r.coverUrl]) || fallbackPalette(r.title)),
   }));
   return {
     books,
