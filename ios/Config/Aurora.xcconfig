@@ -10,7 +10,7 @@ AURORA_SUPABASE_PUBLISHABLE_KEY =
 // The app's key at Dropbox (dropbox.com/developers/apps, access "App folder", permissions
 // files.metadata.read and files.content.read). Public by design: there is no secret.
 // Empty leaves Dropbox out of the app. See docs/dropbox.md.
-AURORA_DROPBOX_KEY =
+AURORA_DROPBOX_KEY = zc4mgu4f8ai12pz
 
 // Sign in with Apple and password AutoFill need a paid Apple Developer team, so they are opt-in:
 // Secrets.xcconfig sets AURORA_ENTITLEMENTS = Aurora/Aurora.entitlements. See docs/sign-in.md.

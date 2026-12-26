@@ -131,7 +131,7 @@ struct PlacesSettingsSection: View {
         } header: {
             Text("Book files")
         } footer: {
-            Text("Keep ebooks and comics in your iCloud, or open books from a home server or a folder.")
+            Text("Keep ebooks and comics in your iCloud, or open books from a home server, Dropbox or a folder.")
         }
     }
 }

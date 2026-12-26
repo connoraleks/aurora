@@ -77,7 +77,7 @@ export default function PrivacyPage() {
       <Section title="What we don't keep">
         Book files stay yours. Ebooks and comics you open in the iPhone app stay on your device and, if you turn that
         on, in your own iCloud. Apple keeps them there for you, with a small note of which book in your library each
-        file is. If you connect a home server or a folder in the app, your phone talks to it directly: its address,
+        file is. If you connect a home server, Dropbox or a folder in the app, your phone talks to it directly: its address,
         your sign-in and the list of books on it stay on your phone and never reach us. We can&rsquo;t see your iCloud,
         book files are never sent to us, and we never share them between people. Story
         recaps and questions about a book run on your iPhone with Apple Intelligence; the book&rsquo;s text is not

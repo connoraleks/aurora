@@ -1,9 +1,9 @@
 # Dropbox
 
 The iPhone app can open books from one folder of its own in the reader's Dropbox: **Apps > Book
-Worms**. It only reads. Until the app has a Dropbox key (step 3) nothing in it mentions Dropbox.
+Worms**. It only reads. A build without the app's Dropbox key doesn't mention it.
 
-## Setting it up (once)
+## How it was set up
 
 1. Open https://www.dropbox.com/developers/apps and choose **Create app**: Scoped access, **App
    folder**, and the name **Book Worms** (it is also the folder's name; one that is taken needs
@@ -16,8 +16,7 @@ Worms**. It only reads. Until the app has a Dropbox key (step 3) nothing in it m
      without registering it. Only if signing in says the redirect is unknown, add it there.
 3. Put the **App key** in `ios/Config/Aurora.xcconfig` as `AURORA_DROPBOX_KEY`. It is public by
    design. The **App secret** isn't used anywhere: don't copy it.
-4. Try it with a real account (docs/release-checks.md), then add it to What's new, the website's
-   support page and the privacy page.
+4. Try it with a real account before a release (docs/release-checks.md).
 
 ## When people use it
 

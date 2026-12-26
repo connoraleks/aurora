@@ -59,8 +59,15 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         platforms: ["ios"],
       },
       {
+        title: "Books from your Dropbox",
+        how: "Connect it once and put ebooks, comics and audiobooks in its Book Worms folder. The app sees that folder and nothing else.",
+        icon: "download",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
+      },
+      {
         title: "One page for where your books live",
-        how: "iCloud, your home server and folders from Google Drive, OneDrive or a computer, all in Settings. See what's in each, and download it all at once.",
+        how: "iCloud, your home server, Dropbox and folders from Google Drive, OneDrive or a computer, all in Settings. See what's in each, and download it all at once.",
         icon: "list",
         action: { label: "Open Settings", to: "settings" },
         platforms: ["ios"],
