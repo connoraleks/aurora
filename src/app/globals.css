@@ -1392,58 +1392,108 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 .spine-link { display: block; border-radius: 2px; }
 .spine {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: block;
   overflow: hidden;
-  border-radius: 2px 2px 1px 1px;
-  box-shadow: 0 2px 4px rgb(0 0 0 / 0.35);
+  border-radius: min(3.5px, 0.2rem) min(3.5px, 0.2rem) 1px 1px;
+  background-color: var(--spine-base);
+  /* A fine weave; smooth jackets and paperbacks have none. */
+  background-image:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.022) 0 0.5px, transparent 0.5px calc(var(--spine-h) / 110)),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.03) 0 0.5px, transparent 0.5px calc(var(--spine-h) / 110));
+  box-shadow:
+    calc(var(--spine-h) * 0.012) 0 calc(var(--spine-h) * 0.026) rgb(0 0 0 / 0.42),
+    0 calc(var(--spine-h) * 0.008) calc(var(--spine-h) * 0.02) rgb(0 0 0 / 0.42);
 }
-/* The light on a round spine: darker at both edges, a soft shine just left of center. */
+.spine-smooth { background-image: none; }
+.spine-paperback { border-radius: 1px; }
+/*
+ * The light, over everything printed on it: from the upper left, as on a face-out cover (LitBook).
+ * Across: the shade the book before it casts, the joint, the shine of a round back, the far joint.
+ * Down: the lit edge at the head, the caps, and a little dark toward the board.
+ */
 .spine::after {
+  --joint: clamp(1.2px, 7%, 3px);
+  --shine: 0.2;
+  --far: 0.34;
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, rgb(0 0 0 / 0.38) 0%, rgb(255 255 255 / 0.1) 18%, rgb(255 255 255 / 0.02) 40%, rgb(0 0 0 / 0.05) 70%, rgb(0 0 0 / 0.42) 100%);
+  background:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.42) 0,
+      rgb(0 0 0 / 0.1) var(--joint),
+      rgb(255 255 255 / var(--shine)) 26%,
+      rgb(255 255 255 / 0.04) 46%,
+      rgb(0 0 0 / 0.08) 70%,
+      rgb(0 0 0 / var(--far)) calc(100% - var(--joint)),
+      rgb(0 0 0 / 0.5) 100%
+    ),
+    linear-gradient(
+      rgb(255 255 255 / 0.3) 0,
+      rgb(255 255 255 / 0.1) calc(var(--spine-h) * 0.008),
+      rgb(0 0 0 / 0.2) calc(var(--spine-h) * 0.014),
+      transparent calc(var(--spine-h) * 0.034) 72%,
+      rgb(0 0 0 / 0.2) calc(100% - var(--spine-h) * 0.012),
+      rgb(0 0 0 / 0.42) 100%
+    );
 }
-.spine-band {
+.spine-smooth::after { --shine: 0.1; --far: 0.24; }
+/* What a binding prints on a spine. Gilt catches the light left of center. */
+.spine-mark { position: absolute; display: block; }
+.spine-rule {
+  min-height: 0.8px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--spine-accent), black 18%),
+    color-mix(in srgb, var(--spine-accent), white 34%) 30%,
+    var(--spine-accent) 58%,
+    color-mix(in srgb, var(--spine-accent), black 20%)
+  );
+}
+.spine-hairline { min-height: 0.8px; background: var(--spine-ink); opacity: 0.6; }
+.spine-block { min-width: 1.6px; background: var(--spine-accent); }
+.spine-raised {
+  background: linear-gradient(
+    color-mix(in srgb, var(--spine-base), white 26%),
+    color-mix(in srgb, var(--spine-base), white 6%) 45%,
+    color-mix(in srgb, var(--spine-base), black 40%)
+  );
+  box-shadow: 0 calc(var(--spine-h) * 0.007) calc(var(--spine-h) * 0.012) rgb(0 0 0 / 0.45);
+}
+.spine-label { background: var(--spine-paper); box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.55); }
+.spine-label::after {
+  content: "";
   position: absolute;
-  inset-inline: 0;
-  height: calc(var(--spine-h) * 0.013);
-  background: var(--spine-accent);
+  inset: calc(var(--spine-h) * 0.011);
+  border: max(0.6px, var(--spine-h) * 0.0045) solid var(--spine-paper-ink);
+  opacity: 0.45;
 }
-.spine-title {
-  flex: 1 1 0;
-  min-height: 0;
-  max-width: 100%;
-  padding-top: calc(var(--spine-h) * 0.107);
-  padding-bottom: calc(var(--spine-h) * 0.027);
+.spine-diamond { background: var(--spine-accent); transform: rotate(45deg); }
+.spine-lozenge { border: max(0.8px, var(--spine-h) * 0.0065) solid var(--spine-accent); transform: rotate(45deg); }
+.spine-dot { border-radius: 50%; background: var(--spine-accent); }
+/* Lettering down a spine, centered in its box. It's sized to fit (spineLayout), so nothing is cut
+   unless a title is too long for the smallest type. */
+.spine-text {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   writing-mode: vertical-rl;
-  line-height: 1.18;
-  text-align: center;
-  overflow: hidden;
+  line-height: 1.12;
 }
-.spine-title > span,
-.spine-author > span {
+.spine-text > span {
   display: block;
+  max-height: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.spine-author {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  margin-top: 4px;
-  padding: 6px 0 8px;
-  border-top: 2px solid color-mix(in srgb, var(--spine-accent) 70%, transparent);
-  writing-mode: vertical-rl;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.88;
-}
+.spine-across { writing-mode: horizontal-tb; }
+.spine-across > span { max-height: none; overflow: visible; }
+.spine-author { font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .spine-missing {
   display: flex;
   flex-direction: column;

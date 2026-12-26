@@ -579,7 +579,7 @@ struct PersonView: View {
                 }
                 let shelves = sections(page, shelf: chosen)
                 let own = page.isMe && preview == nil
-                BookcaseSectionsView(sections: shelves, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true,
+                BookcaseSectionsView(sections: shelves, layout: layout, route: { BookRoute(bookId: $0.book.id) }, library: page.shelf, eager: true,
                                      // Your own books: held, they can be dragged to another section, as in your Library.
                                      ownEntry: { own ? shelf?.entry(bookId: $0.book.id) : nil },
                                      giveTo: giftFriend(page),
@@ -604,7 +604,7 @@ struct PersonView: View {
     /// `kind` keeps a stack to the books or comics the bookcase is showing.
     private func stackPage(_ ref: Bookcase.StackRef, _ page: PersonPage, kind: BookcaseKind?) -> AnyView {
         let stack = Bookcase.profileStack(ref, entries: shownShelf(page, kind: kind), names: page.stacks)
-        return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, note: stack.note,
+        return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, library: page.shelf, layout: layout, note: stack.note,
                                         shelfLook: page.bookcase.look, giveTo: giftFriend(page), refresh: { await load() }))
     }
 

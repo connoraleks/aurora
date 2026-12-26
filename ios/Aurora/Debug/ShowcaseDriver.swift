@@ -210,6 +210,9 @@ enum ShowcaseDriver {
         // The same on an author's page (`showcase-author`).
         case "author-want":
             return [.wait(3), .tap("Want to read…"), .wait(1.5)]
+        // The club's finish date as an admin (`showcase-club -showcaseHome clubadmin`).
+        case "club-finish-by":
+            return [.wait(3), .tap("Change the finish date…"), .wait(2.5)]
         // The club's Books page as an admin (`showcase-club-books -showcaseHome clubadmin`):
         // Mark finished asks first; then Cancel, or go ahead.
         case "club-finish":

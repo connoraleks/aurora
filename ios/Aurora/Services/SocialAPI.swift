@@ -609,6 +609,8 @@ struct Nomination: Decodable, Identifiable, Hashable {
     let id: UUID
     let bookId: UUID
     let nominatedBy: UUID?
+    /// Put in from the wishlists, which doesn't use up the admin's own nominations.
+    var fromOverlap: Bool?
     let pitch: String?
     let book: BookSummary
     let nominator: Nominator?
@@ -623,6 +625,7 @@ struct Nomination: Decodable, Identifiable, Hashable {
         case id, pitch, book, nominator
         case bookId = "book_id"
         case nominatedBy = "nominated_by"
+        case fromOverlap = "from_overlap"
     }
 }
 
@@ -2184,14 +2187,17 @@ extension AuroraAPI {
         return RoundDetail(round: round, nominations: try await noms, myBallot: (try? await ballot)?.first?.ranking, results: results)
     }
 
-    func startRound(clubId: UUID, title: String, perMember: Int) async throws {
-        struct New: Encodable {
-            let club_id: UUID
-            let title: String
-            let nominations_per_member: Int
+    /// Opens nominations, with books from the club's wishlists in it or with none. With no name,
+    /// the database calls it "January pick".
+    func startRound(clubId: UUID, title: String, perMember: Int, books: [UUID] = []) async throws {
+        struct Params: Encodable {
+            let p_club: UUID
+            let p_title: String
+            let p_per_member: Int
+            let p_books: [UUID]
         }
         do {
-            try await client.from("book_rounds").insert(New(club_id: clubId, title: title, nominations_per_member: perMember), returning: .minimal).execute()
+            try await client.rpc("start_round", params: Params(p_club: clubId, p_title: title, p_per_member: perMember, p_books: books)).execute()
         } catch let error as PostgrestError {
             throw SocialError.message(error.code == "23505" ? "Finish the open round first." : "Only club admins can start a round.")
         }

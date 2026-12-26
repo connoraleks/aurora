@@ -211,7 +211,7 @@ struct ShelfView: View {
                             }
                             if showsAll, arrangement.by == .genre, !isFiltering { genreNote }
                             // Laid out up front (exact height) unless the library is very large.
-                            BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: isInApp,
+                            BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, library: shelf.entries, localCover: localCover, inApp: isInApp,
                                                  eager: shelf.entries.count <= 200, ownEntry: { $0 },
                                                  // A search shows only part of a section, so its order can't be saved from there.
                                                  // A search shows only part of a section, so nothing is arranged or stacked there.

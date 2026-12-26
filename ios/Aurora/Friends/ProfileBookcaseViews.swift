@@ -161,6 +161,8 @@ struct ProfileBookcaseSheet: View {
 struct ProfileStackView: View {
     let title: String
     let sections: [Bookcase.Section<FriendShelfEntry>]
+    /// Every book on their bookcase (see BookcaseSectionsView).
+    let library: [FriendShelfEntry]
     let layout: BookcaseLayout
     /// Each book's number and year ("#2 · 2025").
     var note: (FriendShelfEntry) -> BookNote = { _ in BookNote() }
@@ -177,7 +179,7 @@ struct ProfileStackView: View {
                 if sections.isEmpty {
                     EmptyNote("This stack is empty.", detail: "Its books may have moved.")
                 }
-                BookcaseSectionsView(sections: sections, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true, giveTo: giveTo, note: note,
+                BookcaseSectionsView(sections: sections, layout: layout, route: { BookRoute(bookId: $0.book.id) }, library: library, eager: true, giveTo: giveTo, note: note,
                                      shelfLook: shelfLook)
             }
             .padding(.horizontal, 20)

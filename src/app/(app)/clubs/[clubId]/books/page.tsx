@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Chevron } from "@/components/ui/menu-icons";
 import { BookCoverLink, BookTitleLink } from "@/components/book-links";
+import { ClubFinishBy } from "@/components/club-finish-by";
 import { ClubFinishShare } from "@/components/club-finish-share";
 import { ClubQuestBars } from "@/components/league";
 import { PersonLink } from "@/components/person-link";
@@ -18,6 +19,7 @@ import { menuItem } from "@/components/ui/menu";
 import { describeInMyFormat } from "@/domain/chapters";
 import { describeProgress } from "@/domain/progress";
 import { shareCardFileName } from "@/domain/share-card";
+import { dayKey } from "@/domain/stats";
 import { getClubQuests } from "@/lib/competition";
 import {
   getBookChapters,
@@ -29,6 +31,7 @@ import {
 } from "@/lib/data";
 import { getClubDiscussionUnread } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import { setClubBookStatusAction } from "../../actions";
 import { NewCount } from "../new-count";
 import { MarkFinished } from "./mark-finished";
@@ -48,7 +51,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
   const current = club.currentBooks.find((cb) => cb.status === "current");
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
-  const [viewer, progress, chapterData, race, readingNow, quests, finished, unread] = await Promise.all([
+  const [viewer, progress, chapterData, race, readingNow, quests, finished, unread, timeZone] = await Promise.all([
     getViewer(),
     current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
     current ? getBookChapters(current.book_id) : Promise.resolve(null),
@@ -57,6 +60,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
     getClubQuests(club.id),
     getFinishedClubBooks(club.id, 200),
     getClubDiscussionUnread(club.id),
+    getViewerTimeZone(),
   ]);
   const myProgress = progress.find((p) => p.user_id === viewer?.id);
   const chapters = chapterData?.chapters ?? [];
@@ -136,16 +140,6 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                   <div className="flex min-w-0 flex-col gap-1">
                     <BookTitleLink book={current.book} className="text-xl" />
                     <span className="text-sm text-ink-muted">{current.book.authors.join(", ")}</span>
-                    {current.finish_by && (
-                      <span className="text-sm text-ink-faint">
-                        Finish by{" "}
-                        {new Date(current.finish_by).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          timeZone: "UTC",
-                        })}
-                      </span>
-                    )}
                     <div className="mt-2 flex flex-wrap gap-2">
                       <ButtonLink href={`/clubs/${club.id}/books/${current.id}`} size="sm">
                         Discussion
@@ -160,6 +154,16 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                     </div>
                   </div>
                 </div>
+
+                <ClubFinishBy
+                  key={current.id}
+                  clubId={club.id}
+                  clubBookId={current.id}
+                  title={current.book.title}
+                  finishBy={current.finish_by}
+                  today={dayKey(new Date(), timeZone)}
+                  canEdit={isAdmin}
+                />
 
                 <SharePictureButton
                   label="Share as picture"
