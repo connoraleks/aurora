@@ -91,7 +91,8 @@ enum ShelfStyle: String, AppEnum, CaseIterable {
 }
 
 /// What's behind the books. My app theme's main color was here too until it became the same wall as My
-/// app theme (Connor, 2026-12-26). A Bookshelf set to it has "themeMain" saved, which reads as My app theme.
+/// app theme (Connor, 2026-12-26). A Bookshelf set to it has "themeMain" saved. iOS 27 still hands that over,
+/// so it's drawn as My app theme until the widget is next edited; iOS 17 drops it for Match the shelf.
 enum ShelfBackground: String, AppEnum, CaseIterable {
     case match, brown, black, cream, gray, themeAccent, blush, mustard, terracotta, sage, blue, burgundy, plum
     case smoked, night, cover, softCover, theme

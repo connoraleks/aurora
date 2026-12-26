@@ -63,8 +63,11 @@ Previews: [settings](widgets/bookshelf-settings-large-phone.jpg), [shelves](widg
   picked in `WidgetAppTheme`, which the app rewrites when the theme changes. The shelf is painted with them.
   Match the shelf puts the main color on the accent, the accent on My app theme, and mustard and terracotta on cream.
 - Background has no main color of its own: it was removed because a ready-made theme's color as picked is much
-  paler than its page and didn't match the Cover (Connor, 2026-12-26). A widget set to it has `themeMain` saved,
-  which `ShelfBackground.init(rawValue:)` reads as My app theme. Keep that line.
+  paler than its page and didn't match the Cover (Connor, 2026-12-26). A widget set to it has `themeMain` saved.
+  On iOS 27 `ShelfBackground.init(rawValue:)` reads that as My app theme, until the widget is next edited: Edit
+  Widget says Match the shelf, and saves that. iOS 17 goes to Match the shelf at once (both tried on a simulator).
+  No case can be taken out of an AppEnum without this, and one can't be hidden either: the build stops unless
+  `caseDisplayRepresentations` names every case.
 - `ShelfWall.painted` picks dark or cream ink for any color.
 - The Cover widget's panel on My theme is the app's page (`WidgetAppTheme.wall`), as on every other widget, with
   cream or dark words by the color ([previews](widgets/cover-my-theme.jpg)).

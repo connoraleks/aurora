@@ -35,7 +35,7 @@ describe("widget backgrounds", () => {
     expect(stats).toEqual({ black: shelf.black, clear: backdrop.clear, night: backdrop.night, theme: backdrop.theme });
   });
 
-  it("offer your theme once on the Bookshelf, and keep widgets saved with the choice that was removed", () => {
+  it("offer your theme once on the Bookshelf, and still draw widgets saved with the choice that was removed", () => {
     expect(Object.values(shelf).filter((name) => name.startsWith("My app theme"))).toEqual(["My app theme's accent", "My app theme"]);
     expect(source("ShelfWidgetSettings.swift")).toContain('rawValue == "themeMain" ? .theme : nil');
   });
