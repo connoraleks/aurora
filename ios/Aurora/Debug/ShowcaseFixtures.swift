@@ -1192,6 +1192,9 @@ enum ShowcaseFixtures {
         case "friend": return .notification("people/leomartins")
         case "league": return .notification("friends/league")
         case "lending": return .notification("friends/lending")
+        // These two need `-showcaseHome lending`: a friend's book you have, and your Lending shelf.
+        case "book-borrowed": return .notification("books/\(s(rivers))")
+        case "my-lending": return .notification("shelf?shelf=lending")
         case "borrow": return .notification("friends/lending/\(s(id(1602)))")
         case "club-books", "club-people", "club-polls", "club-goal", "club-wishlists":
             return .notification("clubs/\(s(club))/\(screen.dropFirst("club-".count))")
