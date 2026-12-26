@@ -55,3 +55,24 @@ export const SPINE_SAMPLE: [string, number, string, string, number, string, stri
   ["want_to_read", 12836959, "Foundation", "Isaac Asimov", 244, "science-fiction", "#0b0504", "#8f7b73", "#8f7b73"],
   ["want_to_read", 14641755, "The Martian", "Andy Weir", 369, "science-fiction", "#fc9750", "#2e0607", "#2e0607"],
 ];
+
+/** The series some of them are in and their number there. A series' spines match. */
+export const SPINE_SAMPLE_SERIES: Record<string, [string, number]> = {
+  "Dungeon Crawler Carl": ["Dungeon Crawler Carl", 1],
+  "Carl’s Doomsday Scenario": ["Dungeon Crawler Carl", 2],
+  "The Dungeon Anarchist’s Cookbook": ["Dungeon Crawler Carl", 3],
+  "The Gate of the Feral Gods": ["Dungeon Crawler Carl", 4],
+  "The Butcher’s Masquerade": ["Dungeon Crawler Carl", 5],
+  Hyperion: ["Hyperion Cantos", 1],
+  "The Fall of Hyperion": ["Hyperion Cantos", 2],
+  "The Gunslinger": ["The Dark Tower", 1],
+  "The Drawing of the Three": ["The Dark Tower", 2],
+  "The Waste Lands": ["The Dark Tower", 3],
+  "Wizard and Glass": ["The Dark Tower", 4],
+  "The Three-Body Problem": ["Remembrance of Earth’s Past", 1],
+  "The Dark Forest": ["Remembrance of Earth’s Past", 2],
+  "Death's End": ["Remembrance of Earth’s Past", 3],
+  "Red Rising": ["Red Rising Saga", 1],
+  "Golden Son": ["Red Rising Saga", 2],
+  "Morning Star": ["Red Rising Saga", 3],
+};

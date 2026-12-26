@@ -20,6 +20,7 @@ private struct Book: BookcaseItem {
     var catalogPosition: Double?
     var catalogCount: Int?
     var named: TitleSeries?
+    var bookcaseGenre: String?
 
     var bookcaseSeries: SeriesSource {
         SeriesSource(ownName: ownName, ownPosition: ownPosition, named: named, title: bookcaseTitle,
@@ -28,6 +29,14 @@ private struct Book: BookcaseItem {
 }
 
 final class SeriesShelfTests: XCTestCase {
+    /// A series' spines match, so its books share the genre most of them have.
+    func testSeriesGenres() {
+        func book(_ genre: String?, _ series: String?) -> Book { Book(bookcaseTitle: "A Standalone", catalogName: series, bookcaseGenre: genre) }
+        XCTAssertEqual(SeriesShelf.seriesGenres([book("fantasy", "The Dark Tower"), book("horror", "The Dark Tower"), book("horror", "Dark Tower Series")]), ["darktower": "horror"])
+        XCTAssertEqual(SeriesShelf.seriesGenres([book("thriller", "Pair"), book("fantasy", "Pair")]), ["pair": "fantasy"])
+        XCTAssertEqual(SeriesShelf.seriesGenres([book("fantasy", nil), book(nil, "Unknown")]), [:])
+    }
+
     func testPlacementPrefersFixThenCatalogThenTitle() {
         let catalog = SeriesShelf.placement(Book(bookcaseTitle: "Oathbringer", catalogName: "The Stormlight Archive", catalogPosition: 3, catalogCount: 5).bookcaseSeries)
         XCTAssertEqual(catalog?.name, "The Stormlight Archive")

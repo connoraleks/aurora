@@ -26,7 +26,7 @@ import {
 } from "@/domain/reading-pictures";
 import { READING_MATCH, matchBooksLine, matchNames, type ReadingMatchData } from "@/domain/reading-match";
 import { libraryCardAddress } from "@/domain/share-card";
-import { SPINE_TYPE, titleHash, type SpineStyle } from "@/domain/spines";
+import { SPINE_TYPE, textLength, titleHash, type SpineStyle } from "@/domain/spines";
 import { toStars } from "@/domain/reviews";
 import { addDays, daysBetween } from "@/domain/stats";
 import { YEAR_COLOR_LINE, squareColor, yearColorBooks, yearColorDays, yearColorTitle, type YearColorData } from "@/domain/year-color";
@@ -229,8 +229,9 @@ function LyingSpine({ book, x, y, longest, thickness }: { book: StackBook; x: nu
   // As large as the spine's thickness and the title's length allow; past the smallest, it's cut.
   const biggest = Math.min(thickness * 0.56, 62) * type.scale;
   const smallest = Math.min(biggest, 24);
-  const size = Math.max(smallest, Math.min(biggest, room / (book.title.length * type.advance)));
-  const title = clip(book.title, Math.max(6, Math.floor(room / (size * type.advance) + 0.01)));
+  const long = textLength(book.title, book.style);
+  const size = Math.max(smallest, Math.min(biggest, room / long));
+  const title = clip(book.title, Math.max(6, Math.floor((book.title.length * room) / (size * long) + 0.01)));
   return (
     <div
       style={{

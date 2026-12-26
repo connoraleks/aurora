@@ -28,8 +28,9 @@ enum ClubHub {
     }
 
     /// The vote row: what the open round is doing, and the word on its badge (none when closed).
-    static func vote(title: String?, status: String?) -> (line: String, badge: String?) {
-        guard let title, let status else { return ("No round open", nil) }
+    /// With no round open but wishlists in, the page shows what the club could vote on.
+    static func vote(title: String?, status: String?, lists: Int = 0) -> (line: String, badge: String?) {
+        guard let title, let status else { return (lists > 0 ? "No round open: see what the club wants" : "No round open", nil) }
         if status == "voting" { return ("\(title): voting open", "Vote") }
         return ("\(title): nominations open", "Nominate")
     }
@@ -51,7 +52,25 @@ enum ClubHub {
             return "\(overlaps) \(overlaps == 1 ? "book" : "books") on 2+ lists" + (top.map { ", top: \($0)" } ?? "")
         }
         if lists <= 0 { return "Bring your wishlist to find shared picks" }
-        return "\(lists) \(lists == 1 ? "list" : "lists") brought"
+        // Nothing in common yet, but the page still shows what everyone wants to read.
+        return lists == 1 ? "1 list brought" : "\(lists) lists: see what everyone wants to read"
+    }
+
+    /// The "Finish by" line under the current book: the day the club aims to be done, and how far
+    /// off it is. A club that never meets can run on this and its comments alone.
+    static func finishBy(_ day: String?, today: String) -> String {
+        guard let day else { return "No date set" }
+        guard let left = BuddySchedule.daysBetween(today, day) else { return day }
+        let when = left == 0 ? "today" : left > 0 ? "\(left) \(left == 1 ? "day" : "days") left" : "\(-left) \(left == -1 ? "day" : "days") ago"
+        return "\(FinishPlan.date(day, today: today)) · \(when)"
+    }
+
+    /// Where the date picker starts for a club that has no date yet, or one that has passed.
+    static let finishDays = 28
+
+    /// What the club page says when no meeting is coming up.
+    static func noMeeting(isAdmin: Bool) -> String {
+        isAdmin ? "Nothing scheduled. Optional." : "Nothing scheduled yet."
     }
 
     /// `shown` is how many upcoming meetings were loaded; the club page loads three at most.

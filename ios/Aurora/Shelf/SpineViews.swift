@@ -79,8 +79,9 @@ extension Spines {
     static func shelfHeight(regular: Bool) -> CGFloat { regular ? 190 : 150 }
 }
 
-/// One book standing spine-out: its colors, two bands near the top, the title down the spine
-/// in its genre's type and the author's surname at the foot.
+/// One book standing spine-out, bound to suit its genre: its cover's colors as they'd look printed,
+/// the rules or blocks of its binding, the title down the spine in its genre's type and the author's
+/// surname. SpineFace.swift draws the parts, which the Bookshelf widget shares.
 struct SpineView: View {
     let layout: Spines.Layout
     let palette: Spines.Palette
@@ -88,86 +89,55 @@ struct SpineView: View {
     let shelf: CGFloat
 
     var body: some View {
-        let type = Spines.types[layout.style]!
-        let base = Color(UIColor(hex: palette.base))
-        let accent = Color(UIColor(hex: palette.accent))
-        let ink = Color(UIColor(hex: palette.ink))
-        let height = shelf * layout.height
-        ZStack(alignment: .top) {
-            base
-            ForEach(Spines.bands.indices, id: \.self) { i in
-                Rectangle().fill(accent).opacity(Spines.bands[i].opacity)
-                    .frame(height: shelf * Spines.bandHeight)
-                    .offset(y: shelf * Spines.bands[i].top)
+        let paint = Spines.paint(palette)
+        let binding = layout.binding
+        let width = shelf * layout.width, height = shelf * layout.height
+        ZStack(alignment: .topLeading) {
+            Color(spine: paint.base)
+            if !binding.isSmooth { SpineWeave(pitch: shelf / 110) }
+            SpineMarks(binding: binding, marks: layout.marks, paint: paint, shelf: shelf)
+            title.foregroundStyle(binding.titleColor(paint))
+            if let author = layout.author {
+                lettering(author).foregroundStyle(binding.authorColor(paint))
             }
-            VStack(spacing: 0) {
-                let size = shelf * layout.titleSize
-                VerticalLines(lines: layout.lines, font: Spines.font(layout.style, size: size), size: size,
-                              tracking: type.upper ? size * 0.04 : 0, upper: type.upper, color: ink)
-                    .padding(.top, shelf * Spines.titleTop)
-                    .padding(.bottom, shelf * Spines.titleBottom)
-                    .frame(maxHeight: .infinity)
-                if let author = layout.author {
-                    let size = shelf * layout.authorSize
-                    let length = min(CGFloat(author.utf16.count) * Spines.authorAdvance * size + 4, height * 0.4)
-                    VStack(spacing: 0) {
-                        Rectangle().fill(accent.opacity(0.7)).frame(height: 2)
-                        VerticalLines(lines: [author], font: .system(size: size, weight: .semibold), size: size, tracking: size * 0.06, upper: true,
-                                      color: ink.opacity(0.88))
-                            .frame(height: length)
-                            .padding(.top, 6)
-                            .padding(.bottom, 8)
-                    }
-                    .padding(.top, 4)
-                }
-            }
-            // The light on a round spine: darker at both edges, a soft shine just left of center.
-            LinearGradient(stops: [
-                .init(color: .black.opacity(0.38), location: 0),
-                .init(color: .white.opacity(0.10), location: 0.18),
-                .init(color: .white.opacity(0.02), location: 0.40),
-                .init(color: .black.opacity(0.05), location: 0.70),
-                .init(color: .black.opacity(0.42), location: 1),
-            ], startPoint: .leading, endPoint: .trailing)
-            .allowsHitTesting(false)
+            SpineLight(isSmooth: binding.isSmooth, width: width, height: height, shelf: shelf)
         }
-        .frame(width: shelf * layout.width, height: height)
-        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 2, bottomLeadingRadius: 1, bottomTrailingRadius: 1, topTrailingRadius: 2, style: .continuous))
-        .shadow(color: .black.opacity(0.35), radius: 2, y: 2)
+        .frame(width: width, height: height)
+        .clipShape(binding.shape)
+        .shadow(color: .black.opacity(0.4), radius: shelf * 0.013, x: shelf * 0.01, y: shelf * 0.004)
+    }
+
+    private var title: some View {
+        let size = shelf * layout.title.size
+        return SpineLettering(lines: layout.title.lines, font: Spines.font(layout.style, size: size), size: size,
+                              tracking: Spines.tracking(layout.style, size: size), upper: Spines.types[layout.style]?.upper ?? false,
+                              box: layout.title.box.points(shelf))
+    }
+
+    /// The author, small capitals down the spine, or level in the title's face between raised bands.
+    private func lettering(_ author: Spines.Layout.Author) -> some View {
+        let size = shelf * author.size
+        return SpineLettering(lines: [author.text],
+                              font: author.across ? Spines.font(layout.style, size: size) : .system(size: size, weight: .semibold), size: size,
+                              tracking: author.across ? Spines.tracking(layout.style, size: size) : size * Spines.authorTracking,
+                              upper: author.across ? Spines.types[layout.style]?.upper ?? false : true,
+                              across: author.across, box: author.box.points(shelf))
     }
 }
 
-/// Lines of text set down a spine (turned a quarter clockwise, read top to bottom, the
-/// first line on the right), each cut short with an ellipsis if it doesn't fit.
-private struct VerticalLines: View {
-    let lines: [String]
-    let font: Font
-    let size: CGFloat
-    let tracking: CGFloat
-    let upper: Bool
-    let color: Color
+/// The fine weave of a cloth or leather binding.
+private struct SpineWeave: View {
+    let pitch: CGFloat
 
     var body: some View {
-        GeometryReader { g in
-            VStack(spacing: 0) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    Text(line)
-                        .font(font)
-                        .tracking(tracking)
-                        .textCase(upper ? .uppercase : nil)
-                        .foregroundStyle(color)
-                        .lineLimit(1)
-                        // Shrink a little before cutting short (the size is worked out from the
-                        // title's length, and some faces run wider than that guess).
-                        .minimumScaleFactor(0.7)
-                        .truncationMode(.tail)
-                        .frame(width: g.size.height, height: size * Spines.lineHeight)
-                }
-            }
-            .frame(width: g.size.height, height: g.size.width)
-            .rotationEffect(.degrees(90))
-            .frame(width: g.size.width, height: g.size.height)
+        Canvas { context, size in
+            var level = Path(), upright = Path()
+            for y in stride(from: 0, to: size.height, by: pitch) { level.addRect(CGRect(x: 0, y: y, width: size.width, height: 0.5)) }
+            for x in stride(from: 0, to: size.width, by: pitch) { upright.addRect(CGRect(x: x, y: 0, width: 0.5, height: size.height)) }
+            context.fill(level, with: .color(.white.opacity(0.022)))
+            context.fill(upright, with: .color(.black.opacity(0.03)))
         }
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
@@ -184,8 +154,9 @@ struct MissingSpineView: View {
         let ink = back == nil ? Theme.inkMuted : ShelfBackPaint.ink(0.88)
         VStack(spacing: 4) {
             Text("+").font(.system(size: 14, weight: .semibold))
-            VerticalLines(lines: [title], font: .system(size: 11), size: 11, tracking: 0, upper: false, color: ink)
-                .frame(maxHeight: .infinity)
+            GeometryReader { g in
+                SpineLettering(lines: [title], font: .system(size: 11), size: 11, tracking: 0, upper: false, box: CGRect(origin: .zero, size: g.size))
+            }
         }
         .foregroundStyle(ink)
         .padding(.vertical, 8)

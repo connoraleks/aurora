@@ -87,6 +87,40 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await expect(robin.getByRole("main").getByRole("link", { name: /The Salt Road/ }).first()).toBeVisible();
 });
 
+test("a club that never meets sets a day to finish the book by", async ({ reader }) => {
+  const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
+  const club = await startClub(robin, "Early Birds");
+  await chooseBook(robin, club, "The Lantern Keeper");
+  await joinByLink(robin, club, sage);
+
+  // Nothing to set, and nothing about a date, for someone who doesn't run the club.
+  await sage.goto(club);
+  await expect(sage.getByText("Nothing scheduled yet.")).toBeVisible();
+  await expect(sage.getByText("Finish by")).toHaveCount(0);
+
+  await robin.goto(club);
+  await robin.getByRole("button", { name: "Set a date to finish The Lantern Keeper by" }).click();
+  const soon = new Date(Date.now() + 10 * 86_400_000);
+  await robin.getByLabel("Finish by").fill(soon.toISOString().slice(0, 10));
+  await robin.getByRole("button", { name: "Save" }).click();
+  const day = soon.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+  await expect(robin.getByText(new RegExp(`${day} · \\d+ days left`))).toBeVisible();
+
+  await sage.goto(club);
+  await expect(sage.getByText(new RegExp(`${day} · \\d+ days left`))).toBeVisible();
+  await expect(sage.getByRole("button", { name: /finish date/ })).toHaveCount(0);
+  await expect(sage.getByText("Next meeting")).toHaveCount(0);
+  await addToLibrary(sage, "The Lantern Keeper");
+  await sage.goto("/goals");
+  await expect(sage.getByText(`For Early Birds, ${day}`)).toBeVisible();
+
+  // The Books page has the same row, and the date can go again.
+  await robin.goto(`${club}/books`);
+  await robin.getByRole("button", { name: "Change the finish date for The Lantern Keeper" }).click();
+  await robin.getByRole("button", { name: "Remove the date" }).click();
+  await expect(robin.getByText("No date set")).toBeVisible();
+});
+
 async function schedule(page: Page, club: string) {
   await page.goto(`${club}/meetings/new`);
   await page.getByLabel("Title").fill("Part one");

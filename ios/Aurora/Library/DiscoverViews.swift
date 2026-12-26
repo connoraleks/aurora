@@ -4,11 +4,17 @@ import SwiftUI
 /// large swipeable "Picked for you" card, and rows of suggestions, each saying why it's here.
 /// Matches the website's /shelf/discover. With `like` set it shows "More like this" for that
 /// book instead (the website's /shelf/discover/like); `embedded` is the quiet version at the
-/// foot of a book's page (the website's MoreLikeBook).
+/// foot of a book's page (the website's MoreLikeBook). With `club` set it's the rows on that
+/// club's wishlists: what suits you from the others' lists, then what each of them wants.
 struct DiscoverSection: View {
     let api: AuroraAPI
     var like: MoreLikeRef?
     var embedded = false
+    var club: UUID?
+    /// The club's page came in, with the words about your own list.
+    var onClubPage: (ClubWishlistPage) -> Void = { _ in }
+    /// "Want to read" went through.
+    var onWanted: () -> Void = {}
     /// The genre it opens on (a genre chip on a book's page).
     var startsOn: String? = nil
     @Environment(ShelfModel.self) private var shelf
@@ -36,6 +42,8 @@ struct DiscoverSection: View {
     @State private var expanded: Set<String> = []
     @State private var featuredKey: String?
     @State private var width: CGFloat = 0
+    /// Small print under a club's rows.
+    @State private var clubNote: String?
 
     /// Cards a row shows before "See all" (the website's ROW_PREVIEW).
     private static let preview = 8
@@ -54,7 +62,9 @@ struct DiscoverSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
-            if like == nil {
+            if club != nil {
+                EmptyView()
+            } else if like == nil {
                 VStack(alignment: .leading, spacing: 0) {
                     toolbar
                     // While looking around, not while narrowing down by genre or length.
@@ -73,7 +83,9 @@ struct DiscoverSection: View {
                     .transition(.opacity)
             }
 
-            if embedded {
+            if club != nil {
+                clubRows
+            } else if embedded {
                 // On a book's page: just the rows, or nothing at all.
                 ForEach(Array((rows ?? []).enumerated()), id: \.element.rowKey) { i, row in
                     rowView(i == 0 && !row.title.hasPrefix("More by")
@@ -227,7 +239,12 @@ struct DiscoverSection: View {
 
     func load() async {
         do {
-            if let like {
+            if let club {
+                let page = try await api.clubWishlistPage(clubId: club)
+                rows = page.rows
+                clubNote = page.note
+                onClubPage(page)
+            } else if let like {
                 rows = try await api.moreLike(like)
             } else {
                 async let t = try? api.taste()
@@ -241,7 +258,24 @@ struct DiscoverSection: View {
         } catch {
             failed = rows == nil
         }
-        rounds = (try? await api.openRounds()) ?? []
+        let everyRound = (try? await api.openRounds()) ?? []
+        // On a club's page, only that club's vote.
+        rounds = everyRound.filter { club == nil || $0.clubId == club }
+    }
+
+    @ViewBuilder private var clubRows: some View {
+        if let rows {
+            ForEach(rows, id: \.rowKey) { rowView($0) }
+            if let clubNote {
+                Text(clubNote).font(.footnote).foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else if failed {
+            Text("Couldn't load what the others want to read. Pull down to try again.")
+                .font(.footnote).foregroundStyle(Theme.inkMuted)
+        } else {
+            ProgressView("Finding books you might like…").frame(maxWidth: .infinity)
+        }
     }
 
     private func reload() async {
@@ -360,15 +394,24 @@ struct DiscoverSection: View {
                 }
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 14) {
-                        ForEach(row.items.prefix(Self.preview)) { card($0, width: 140) }
-                    }
-                    .padding(.leading, bleed ? 20 : 0)
-                    .scrollTargetLayout()
+                    strip(row)
+                        .padding(.leading, bleed ? 20 : 0)
+                        .scrollTargetLayout()
                 }
                 .scrollTargetBehavior(.viewAligned)
                 .padding(.leading, bleed ? -20 : 0)
             }
+        }
+    }
+
+    /// A lazy strip is as tall as the first cards it draws. On a club's lists only some books have a
+    /// reason, so one further along can be taller: those are laid out up front.
+    @ViewBuilder private func strip(_ row: SuggestionRow) -> some View {
+        let cards = ForEach(row.items.prefix(Self.preview)) { card($0, width: 140) }
+        if club != nil {
+            HStack(alignment: .top, spacing: 14) { cards }
+        } else {
+            LazyHStack(alignment: .top, spacing: 14) { cards }
         }
     }
 
@@ -402,9 +445,14 @@ struct DiscoverSection: View {
         busy.insert(item.key)
         Task {
             await perform($error) {
-                try await api.wantToRead(item)
+                if let club {
+                    try await api.wantToRead(item, inClub: club)
+                } else {
+                    try await api.wantToRead(item)
+                }
                 added.insert(item.key)
                 Haptics.success()
+                onWanted()
             }
             busy.remove(item.key)
             await shelf.refresh()
@@ -438,7 +486,7 @@ struct DiscoverSection: View {
     private func suggest(_ item: Suggestion, to round: OpenRound) {
         Task {
             await perform($error) {
-                try await api.nominate(roundId: round.id, candidate: item.candidate, pitch: "Found in Discover")
+                try await api.nominate(roundId: round.id, candidate: item.candidate, pitch: club == nil ? "Found in Discover" : "From our wishlists")
                 show("Suggested \(item.candidate.title) to \(round.clubName).")
             }
         }
@@ -604,10 +652,12 @@ struct SuggestionCardView: View {
                     .foregroundStyle(Theme.inkMuted)
                     .lineLimit(1)
             }
-            Text(item.reason)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(Theme.accent)
-                .lineLimit(2)
+            if !item.reason.isEmpty {
+                Text(item.reason)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(2)
+            }
             if let social = item.social {
                 Text(social).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
             }
