@@ -31,6 +31,8 @@ enum WidgetSync {
     private static func write(shelf: ShelfModel, library: LibraryStore) async -> Bool {
         guard WidgetStore.isAvailable, shelf.loadedAt != nil else { return false }
         var palettes = SpinePalettes()
+        // A series' spines match, so they share a genre, as in the Library.
+        let genres = SeriesShelf.seriesGenres(shelf.entries)
         await WidgetActions.flush()
         let stats = shelf.stats
         var books: [WidgetSnapshot.Book] = []
@@ -41,9 +43,7 @@ enum WidgetSync {
             let cover = await storeCover(for: entry, source: source, local: local, library: library)
             let tint = await tint(for: entry, source: source, coverFile: cover)
             let spineTint = await spineTint(for: entry, source: source, coverFile: cover)
-            let series = SeriesShelf.placement(entry.bookcaseSeries).map {
-                WidgetSnapshot.Book.seriesLine(name: $0.name, position: $0.position)
-            }
+            let series = SeriesShelf.placement(entry.bookcaseSeries)
             let marks = await chapterMarks(for: entry)
             books.append(.init(
                 id: entry.id,
@@ -60,10 +60,11 @@ enum WidgetSync {
                 pageCount: entry.totalPages ?? entry.book.pageCount,
                 tint: tint,
                 spineTint: spineTint,
-                genre: entry.bookcaseGenre,
+                genre: series.flatMap { genres[$0.key] } ?? entry.bookcaseGenre,
                 // The colors belong to the cover's address, so not when the book file's own cover shows.
                 spinePalette: source == entry.coverUrl ? palettes.of(source) : nil,
-                series: series,
+                series: series.map { WidgetSnapshot.Book.seriesLine(name: $0.name, position: $0.position) },
+                seriesKey: series?.key,
                 chapters: marks?.marks,
                 audioSeconds: marks?.audioSeconds
             ))
@@ -88,7 +89,7 @@ enum WidgetSync {
             let palette = palettes.of(entry.coverUrl)
             // Until its colors are known, the cover's main color stands in.
             let tint = palette == nil ? await spineTint(for: entry, source: entry.coverUrl, coverFile: nil) : nil
-            finished.append(spine(for: entry, tint: tint, palette: palette, library: library))
+            finished.append(spine(for: entry, tint: tint, palette: palette, genres: genres, library: library))
         }
         let standing = Self.shelves(of: shelf)
         var shelfBooks: [WidgetSnapshot.Spine] = []
@@ -102,7 +103,7 @@ enum WidgetSync {
         }
         var kept = standing.map { stood in
             WidgetSnapshot.Shelf(id: stood.id, name: stood.name, count: stood.count, books: stood.entries.map { entry in
-                place(entry.id) { spine(for: entry, tint: nil, palette: palettes.of(entry.coverUrl), library: library) }
+                place(entry.id) { spine(for: entry, tint: nil, palette: palettes.of(entry.coverUrl), genres: genres, library: library) }
             })
         }
         // The reader's own shelves haven't loaded (offline, say): keep the ones the widgets had.
@@ -168,10 +169,11 @@ enum WidgetSync {
         return all
     }
 
-    private static func spine(for entry: ShelfEntry, tint: String?, palette: Spines.Palette?, library: LibraryStore) -> WidgetSnapshot.Spine {
+    private static func spine(for entry: ShelfEntry, tint: String?, palette: Spines.Palette?, genres: [String: String],
+                              library: LibraryStore) -> WidgetSnapshot.Spine {
         let series = SeriesShelf.placement(entry.bookcaseSeries)
         return WidgetSnapshot.Spine(title: entry.book.title, tint: tint, author: entry.book.authors.first, pages: entry.bookcasePages,
-                                    genre: entry.bookcaseGenre, palette: palette, id: entry.id, coverFile: shelfCoverFile(for: entry, library: library),
+                                    genre: series.flatMap { genres[$0.key] } ?? entry.bookcaseGenre, palette: palette, id: entry.id, coverFile: shelfCoverFile(for: entry, library: library),
                                     finishedOn: entry.finishedOn, series: series?.key, seriesPlace: series?.position)
     }
 

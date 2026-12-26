@@ -25,6 +25,29 @@ extension AuroraAPI {
         if rows.isEmpty { throw SocialError.message("Only the owner and admins can change the club.") }
     }
 
+    /// The day the club aims to finish a book by (YYYY-MM-DD); nil takes it away.
+    func setClubFinishBy(clubId: UUID, clubBookId: UUID, day: String?) async throws {
+        struct Update: Encodable {
+            let finish_by: String?
+            enum CodingKeys: CodingKey { case finish_by }
+            // Written out so that no date is sent as null: left out, it would change nothing.
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(finish_by, forKey: .finish_by)
+            }
+        }
+        struct Row: Decodable { let id: UUID }
+        let rows: [Row] = try await client
+            .from("club_books")
+            .update(Update(finish_by: day))
+            .eq("id", value: clubBookId.uuidString)
+            .eq("club_id", value: clubId.uuidString)
+            .select("id")
+            .execute()
+            .value
+        if rows.isEmpty { throw SocialError.message("Only the owner and admins can change the date.") }
+    }
+
     /// A club's emblem and motto, read as a member. Asked apart from the club's own row so a
     /// screen never fails over its look: before the club look columns are live, or on any
     /// error, the club simply has none.

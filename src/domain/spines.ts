@@ -7,13 +7,18 @@
  *   inches, on an 8.25 inch book, drawn 1.35x thicker so the titles stay readable);
  * - a slightly different height per title, so a row looks like real books;
  * - colors from its cover (worked out once per cover on the server, src/lib/spine-colors.ts,
- *   and saved in cover_palettes so the website and the iPhone app draw the same spine);
- * - a type style that fits its genre.
+ *   and saved in cover_palettes so the website and the iPhone app draw the same spine), toned
+ *   when it's drawn (`spinePaint`) so they look printed instead of lit up on a screen;
+ * - a type style and a binding that fit its genre (spine-bindings.ts). Books of one series share
+ *   a binding and a height.
  *
  * Every size here is a share of the shelf's height (the tallest a spine can be), so the
  * website (CSS) and the iPhone app (ios/Shared/Spines.swift) lay a spine out the same
  * way at any size. spines.test.ts checks the Swift copy keeps the same numbers.
  */
+
+import { SPINE_ADVANCES } from "./spine-advances";
+import { spineBinding, spineFrame, type SpineBinding, type SpineMark, type SpineRect } from "./spine-bindings";
 
 export type RGB = readonly [number, number, number];
 
@@ -54,7 +59,10 @@ export function spineWidth(pages: number): number {
   return round4(Math.min(SPINE_MAX_WIDTH, Math.max(SPINE_MIN_WIDTH, (inches / 8.25) * SPINE_THICKEN)));
 }
 
-/** A spine's height, as a share of the shelf's height: 86% to 100%, the same for a title everywhere. */
+/**
+ * A spine's height, as a share of the shelf's height: 86% to 100%, the same for a title everywhere.
+ * Books of one series go by the series, so they stand level.
+ */
 export function spineHeight(title: string): number {
   return round4(SPINE_MIN_HEIGHT + (1 - SPINE_MIN_HEIGHT) * titleHash(title));
 }
@@ -79,19 +87,17 @@ export interface SpineType {
   upper: boolean;
   /** How big the title is set, against the plain style. */
   scale: number;
-  /** A letter's average advance, as a share of the type size (with the spacing). */
-  advance: number;
 }
 
 export const SPINE_TYPE: Record<SpineStyle, SpineType> = {
-  engraved: { upper: true, scale: 0.9, advance: 0.78 }, // Cinzel
-  tech: { upper: true, scale: 0.82, advance: 0.7 }, // Exo 2
-  condensed: { upper: true, scale: 1, advance: 0.52 }, // Oswald
-  poster: { upper: true, scale: 1.15, advance: 0.44 }, // Bebas Neue
-  heavy: { upper: true, scale: 1, advance: 0.52 }, // Anton
-  bookish: { upper: false, scale: 0.85, advance: 0.56 }, // Libre Baskerville
-  rounded: { upper: false, scale: 0.95, advance: 0.53 }, // Fredoka
-  plain: { upper: false, scale: 0.9, advance: 0.52 }, // Fraunces (a serif on the iPhone)
+  engraved: { upper: true, scale: 0.9 }, // Cinzel
+  tech: { upper: true, scale: 0.82 }, // Exo 2
+  condensed: { upper: true, scale: 1 }, // Oswald
+  poster: { upper: true, scale: 1.15 }, // Bebas Neue
+  heavy: { upper: true, scale: 1 }, // Anton
+  bookish: { upper: false, scale: 0.85 }, // Libre Baskerville
+  rounded: { upper: false, scale: 0.95 }, // Fredoka
+  plain: { upper: false, scale: 0.9 }, // Fraunces (a serif on the iPhone)
 };
 
 /** Which type style each genre's spines get (genre slugs from src/domain/genres.ts). */
@@ -132,42 +138,41 @@ export function spineStyle(genre: string | null | undefined): SpineStyle {
 
 // ── Layout ────────────────────────────────────────────────────────────────────────────────
 
-/** The two accent bands near the top, and the room the title leaves above and below it. */
-export const SPINE_BANDS = [
-  { top: 0.047, opacity: 0.9 },
-  { top: 0.073, opacity: 0.5 },
-] as const;
-export const SPINE_BAND_HEIGHT = 0.013;
-export const SPINE_TITLE_TOP = 0.107;
-export const SPINE_TITLE_BOTTOM = 0.027;
 /** Spines thinner than this give the title the whole length (no author). */
-export const SPINE_AUTHOR_MIN_WIDTH = 0.18;
-/** Spines this thick may set a long title on two lines. */
-export const SPINE_TWO_LINE_MIN_WIDTH = 0.2;
-/** The biggest a title is set, before its style's scale; and the smallest. */
-export const SPINE_TITLE_MAX = 0.09;
-export const SPINE_TITLE_MIN = 0.05;
-export const SPINE_LINE_HEIGHT = 1.18;
-/** Author type: a share of the width, kept between these. */
-export const SPINE_AUTHOR_MIN = 0.043;
-export const SPINE_AUTHOR_MAX = 0.05;
-/** The author's caps are spaced, so a letter takes about this much of the type size. */
-export const SPINE_AUTHOR_ADVANCE = 0.72;
-/** The line above the author and the room around it. */
-export const SPINE_AUTHOR_PAD = 0.1;
+export const SPINE_AUTHOR_MIN_WIDTH = 0.17;
+/** Letters set in capitals are spaced a little, and the author's a little more (shares of the type size). */
+export const SPINE_CAPS_TRACKING = 0.04;
+export const SPINE_AUTHOR_TRACKING = 0.08;
+export const SPINE_LINE_HEIGHT = 1.12;
+/** One line of a title takes at most this much of the room across. */
+export const SPINE_ONE_LINE = 0.62;
+/** Two lines are used when they set the title at least this much bigger than one. */
+export const SPINE_TWO_LINE_GAIN = 1.12;
+/** A title that would come out smaller than this is set without its subtitle. */
+export const SPINE_TITLE_SMALL = 0.042;
+/** From this size a title reads comfortably, so it gives up room to the author only down to here. */
+export const SPINE_TITLE_GOOD = 0.05;
+/** The smallest a title is ever set; one too long even for that is cut short. */
+export const SPINE_TITLE_MIN = 0.028;
+/** The author's type, the longest it may run, and the smallest it's worth setting. */
+export const SPINE_AUTHOR_SIZE = 0.047;
+export const SPINE_AUTHOR_MAX_LENGTH = 0.25;
+export const SPINE_AUTHOR_MIN = 0.03;
+/** The author goes on when the title keeps this much of the size it has alone. */
+export const SPINE_AUTHOR_COST = 0.68;
 
 export interface SpineLayout {
   /** Thickness and height, as shares of the shelf's height. */
   width: number;
   height: number;
   style: SpineStyle;
-  /** One line, or two for a long title on a thick spine. */
-  lines: string[];
-  /** The title's type size, as a share of the shelf's height. */
-  titleSize: number;
-  /** The author's surname, or null on a thin spine. */
-  author: string | null;
-  authorSize: number;
+  binding: SpineBinding;
+  /** The rules, blocks and bands printed on it, painted in this order. */
+  marks: SpineMark[];
+  /** The title: one line, or two when that sets it bigger, and its type size. */
+  title: SpineRect & { lines: string[]; size: number };
+  /** The author's surname, or null when it would crowd the title. `across`: set level, in the title's face. */
+  author: (SpineRect & { text: string; size: number; across: boolean }) | null;
 }
 
 /** Curly apostrophes don't sit right in vertical type, so they're drawn straight. */
@@ -179,47 +184,96 @@ export function surname(author: string | null | undefined): string | null {
   return words.length ? words[words.length - 1] : null;
 }
 
-/**
- * How one spine is drawn. Works the title's size out from its length, so it doesn't need to
- * measure text: a long title shrinks, then (on a thick spine) takes two lines split at the
- * space nearest its middle; the views still cut anything left over with an ellipsis.
- */
-export function spineLayout(book: { title: string; author?: string | null; pages: number; genre?: string | null }): SpineLayout {
-  const width = spineWidth(book.pages);
-  const height = spineHeight(book.title);
-  const style = spineStyle(book.genre);
-  const type = SPINE_TYPE[style];
-  const title = spineText(book.title) || "Untitled";
-
-  let author = width >= SPINE_AUTHOR_MIN_WIDTH ? surname(book.author) : null;
-  const authorSize = round4(Math.min(SPINE_AUTHOR_MAX, Math.max(SPINE_AUTHOR_MIN, width * 0.3)));
-  let authorRoom = author ? author.length * SPINE_AUTHOR_ADVANCE * authorSize + SPINE_AUTHOR_PAD : 0;
-  // A long surname would crowd the title out: leave it off.
-  if (author && authorRoom > height * 0.45) {
-    author = null;
-    authorRoom = 0;
+/** The main title, without a subtitle or a series note: "Mistborn: The Final Empire" is "Mistborn". */
+export function mainTitle(title: string): string {
+  let short = title;
+  for (const mark of [": ", " (", " [", " - ", " \u2013 ", " \u2014 "]) {
+    const at = short.indexOf(mark);
+    if (at >= 0) short = short.slice(0, at);
   }
-  const room = height - SPINE_TITLE_TOP - SPINE_TITLE_BOTTOM - authorRoom;
-  const biggest = Math.min(width * 0.5, SPINE_TITLE_MAX) * type.scale;
-  const fit = (text: string) => room / (Math.max(1, text.length) * type.advance);
+  return short.trim() || title.trim();
+}
 
-  const one = Math.min(biggest, fit(title));
-  let lines = [title];
-  let size = one;
-  if (one < Math.max(SPINE_TITLE_MIN, width * 0.3) && width >= SPINE_TWO_LINE_MIN_WIDTH) {
-    const two = splitTitle(title);
-    if (two) {
-      // Two lines side by side across the spine, with room at the edges.
-      const across = (width * 0.86) / (2 * SPINE_LINE_HEIGHT);
-      const both = Math.min(width * 0.34 * type.scale, across, fit(two[0]), fit(two[1]));
-      if (both > one) {
-        lines = two;
-        size = both;
-      }
+/** How long a line runs at type size 1, from the faces' own letter widths. */
+export function textLength(text: string, face: SpineStyle | "author"): number {
+  const upper = face === "author" || SPINE_TYPE[face].upper;
+  const tracking = face === "author" ? SPINE_AUTHOR_TRACKING : upper ? SPINE_CAPS_TRACKING : 0;
+  const advances = SPINE_ADVANCES[face];
+  let sum = 0;
+  for (const letter of (upper ? text.toUpperCase() : text).normalize("NFD")) {
+    if (/\p{M}/u.test(letter)) continue;
+    const code = letter.codePointAt(0)!;
+    // A letter the table doesn't have: Chinese, Japanese and Korean are square, others average.
+    sum += (advances[code - 32] ?? (code >= 0x2e80 ? 1050 : 640)) / 1000 + tracking;
+  }
+  return sum;
+}
+
+/** A title as big as it goes in its box: on one line, or on two when that's clearly bigger. */
+export function fitTitle(title: string, style: SpineStyle, box: SpineRect, max: number): { lines: string[]; size: number } {
+  const { scale } = SPINE_TYPE[style];
+  const fits = (line: string) => box.h / Math.max(0.01, textLength(line, style));
+  const one = Math.min(max * scale, box.w * SPINE_ONE_LINE * Math.max(1, scale), fits(title));
+  const split = splitTitle(title);
+  if (split) {
+    const two = Math.min(max * scale * 0.86, box.w / (2 * SPINE_LINE_HEIGHT), fits(split[0]), fits(split[1]));
+    if (two > one * SPINE_TWO_LINE_GAIN) return { lines: split, size: two };
+  }
+  return { lines: [title], size: one };
+}
+
+/**
+ * How one spine is drawn. The lettering is fitted from the faces' letter widths, so a title is
+ * whole and as big as its spine allows, with no measuring in the browser. Give a book of a series
+ * its `series` (seriesKey) and every book of it gets the same binding and height.
+ */
+export function spineLayout(book: { title: string; author?: string | null; pages: number; genre?: string | null; series?: string | null }): SpineLayout {
+  const key = book.series || book.title;
+  const width = spineWidth(book.pages);
+  const height = spineHeight(key);
+  const style = spineStyle(book.genre);
+  const binding = spineBinding(book.genre, titleHash(`${key}|spine`));
+  const full = spineText(book.title) || "Untitled";
+
+  const set = (author: number) => {
+    const frame = spineFrame(binding, width, height, author);
+    let title = fitTitle(full, style, frame.title, frame.titleMax);
+    if (title.size < SPINE_TITLE_SMALL) {
+      const short = fitTitle(mainTitle(full), style, frame.title, frame.titleMax);
+      if (short.size > title.size) title = short;
+    }
+    return { frame, title };
+  };
+
+  let { frame, title } = set(0);
+  let author: SpineLayout["author"] = null;
+  const name = width >= SPINE_AUTHOR_MIN_WIDTH ? surname(book.author) : null;
+  if (name) {
+    // Between raised bands the author is set across the spine, in the title's own face.
+    const across = binding === "bands";
+    const long = textLength(name, across ? style : "author");
+    const withAuthor = set(across ? 1 : Math.min(SPINE_AUTHOR_MAX_LENGTH, long * SPINE_AUTHOR_SIZE + 0.01));
+    const box = withAuthor.frame.author!;
+    const size = Math.min(SPINE_AUTHOR_SIZE, across ? box.h * 0.8 : width * 0.42, (across ? box.w : box.h) / long);
+    // A jacket is made to carry its author, so there the title gives up more.
+    const least = binding === "jacket" ? SPINE_AUTHOR_COST * 0.75 : SPINE_AUTHOR_COST;
+    if (size >= SPINE_AUTHOR_MIN && withAuthor.title.size >= Math.min(title.size * 0.95, Math.max(SPINE_TITLE_GOOD, title.size * least))) {
+      ({ frame, title } = withAuthor);
+      author = { ...round(box), text: name, size: round4(size), across };
     }
   }
-  return { width, height, style, lines, titleSize: round4(Math.max(size, SPINE_TITLE_MIN * 0.8)), author, authorSize };
+  return {
+    width,
+    height,
+    style,
+    binding,
+    marks: frame.marks.map(round),
+    title: { ...round(frame.title), lines: title.lines, size: round4(Math.max(title.size, SPINE_TITLE_MIN)) },
+    author,
+  };
 }
+
+const round = <T extends SpineRect>(box: T): T => ({ ...box, x: round4(box.x), y: round4(box.y), w: round4(box.w), h: round4(box.h) });
 
 /** A title split in two at the space nearest its middle, or null for one word. */
 export function splitTitle(title: string): [string, string] | null {
@@ -356,6 +410,95 @@ export function spinePalette(rgb: Uint8Array | readonly number[]): SpinePalette 
     }
   }
   return { base: toHex(base), accent: toHex(accent), ink: toHex(ink) };
+}
+
+/** What a spine is painted with: its palette, toned, and the colors that follow from it. */
+export interface SpinePaint extends SpinePalette {
+  /** A block of the accent color that lettering stands on, and that lettering. */
+  plate: string;
+  plateInk: string;
+  /** A pasted title label and its lettering. */
+  paper: string;
+  paperInk: string;
+}
+
+/** Hue in degrees, saturation and lightness 0 to 1. */
+function toHsl(c: RGB): [number, number, number] {
+  const [r, g, b] = [c[0] / 255, c[1] / 255, c[2] / 255];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l];
+  const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
+}
+
+function fromHsl(h: number, s: number, l: number): RGB {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return rounded([(r + m) * 255, (g + m) * 255, (b + m) * 255]);
+}
+
+const rounded = (c: RGB): RGB => [Math.round(c[0]), Math.round(c[1]), Math.round(c[2])];
+const between = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
+
+const LIGHT: RGB = [250, 243, 230];
+const DARK: RGB = [20, 18, 22];
+const PAPER = parseHex("#efe3c8")!;
+
+/** Mixes `color` toward `target` a little at a time until it stands out from `other` enough to read. */
+function untilReads(color: RGB, other: RGB, target: RGB): RGB {
+  let c = color;
+  for (let i = 0; i < 40 && contrast(c, other) < SPINE_MIN_CONTRAST + 0.1; i++) c = rounded(mixColors(c, target, 0.12));
+  return c;
+}
+
+/**
+ * A palette as it would come off a press: no pure black cloth, no colors only a screen can show.
+ * A black cover becomes a very dark cloth leaning to its accent; vivid ones are calmed. The
+ * lettering still reads at 4.5:1 on whatever it stands on.
+ */
+export function spinePaint(palette: SpinePalette): SpinePaint {
+  const cover = parseHex(palette.base)!;
+  const vivid = parseHex(palette.accent)!;
+  let [h, s, l] = toHsl(cover);
+  if (l < 0.13) {
+    if (chroma(cover) < 0.06 && chroma(vivid) > 0.2) {
+      h = toHsl(vivid)[0];
+      s = 0.1;
+    }
+    s = Math.min(s, 0.26);
+    l = 0.085 + l * 0.5;
+  } else {
+    s = Math.min(s, l > 0.3 && l < 0.7 ? 0.62 : 0.7);
+    if (l > 0.93) l = 0.91;
+    if (chroma(cover) > 0.7) {
+      l = Math.min(l, 0.36);
+      s = Math.min(s, 0.56);
+    }
+  }
+  let base = fromHsl(h, s, l);
+  const dark = contrast(LIGHT, base) >= contrast(DARK, base);
+
+  const calm = (c: RGB): RGB => {
+    if (chroma(c) <= 0.55) return c;
+    const [ch, cs, cl] = toHsl(c);
+    return fromHsl(ch, Math.min(cs, 0.66), between(cl, 0.5, 0.68));
+  };
+  let accent = calm(vivid);
+  const ink = untilReads(palette.ink === palette.accent ? accent : parseHex(palette.ink)!, base, dark ? LIGHT : DARK);
+  // A cloth in between light and dark carries neither, so it gives way.
+  for (let i = 0; i < 20 && contrast(ink, base) < SPINE_MIN_CONTRAST; i++) base = rounded(mixColors(base, dark ? [0, 0, 0] : [255, 255, 255], 0.06));
+  if (contrast(accent, base) < 1.9) accent = rounded(mixColors(accent, dark ? LIGHT : DARK, 0.35));
+
+  const plateInk = contrast(INK, accent) >= contrast(CREAM, accent) ? INK : CREAM;
+  const plate = untilReads(accent, plateInk, plateInk === INK ? [255, 255, 255] : [0, 0, 0]);
+  const paper = rounded(luminance(base) > 0.3 ? mixColors(base, [0, 0, 0], 0.72) : mixColors(PAPER, accent, 0.1));
+  const paperInk = contrast(INK, paper) >= contrast(CREAM, paper) ? INK : CREAM;
+  return { base: toHex(base), accent: toHex(accent), ink: toHex(ink), plate: toHex(plate), plateInk: toHex(plateInk), paper: toHex(paper), paperInk: toHex(paperInk) };
 }
 
 /**
