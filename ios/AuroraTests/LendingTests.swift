@@ -46,7 +46,7 @@ final class LendingTests: XCTestCase {
     private func held(id: UUID = UUID(), status: Borrowing.Status = .lent, due: String? = "2027-01-09", askedBack: Bool = false, backNote: String? = nil, note: String? = nil, myBookId: UUID? = nil) -> Borrowing {
         Borrowing(id: id, status: status, userBookId: UUID(), owner: priya, book: book, myBookId: myBookId, dueOn: due, askedBack: askedBack, askBackNote: backNote, note: note)
     }
-    private func copy(id: UUID = UUID(), owner: Person? = nil, state: FriendCopy.State = .home, due: String? = nil, withMe: Bool = false, holder: Person? = nil,
+    private func aCopy(id: UUID = UUID(), owner: Person? = nil, state: FriendCopy.State = .home, due: String? = nil, withMe: Bool = false, holder: Person? = nil,
                       percent: Double? = nil, waiting: [FriendCopy.Waiting] = [], asked: Bool = false, notNow: Bool = false) -> FriendCopy {
         FriendCopy(userBookId: id, owner: owner ?? leo, book: book, state: state, dueOn: due, withMe: withMe, holder: holder, percent: percent, waiting: waiting,
                    myRequest: asked ? UUID() : nil, notNow: notNow)
@@ -110,25 +110,25 @@ final class LendingTests: XCTestCase {
             let o = Lending.offer(c, today: today)
             return [o.title, o.detail, o.action.rawValue]
         }
-        XCTAssertEqual(offer(copy()), ["Borrow Leo's copy", "At home now", "Ask"])
-        XCTAssertEqual(offer(copy(waiting: [.init(person: ana)])), ["Borrow Leo's copy", "At home now · 1 waiting", "Join waitlist"])
-        XCTAssertEqual(offer(copy(state: .out, due: "2027-01-06", holder: priya, percent: 62)), ["Borrow Leo's copy", "Priya is 62% in, due back Jan 6", "Join waitlist"])
-        XCTAssertEqual(offer(copy(state: .out, due: "2026-12-01"))[1], "A friend has it")
-        XCTAssertEqual(offer(copy(state: .kept))[1], "Leo is keeping it for now")
-        XCTAssertEqual(offer(copy(waiting: [.init(me: true)], asked: true)), ["You asked for Leo's copy", "Waiting for Leo to say yes", "Open"])
-        XCTAssertEqual(offer(copy(state: .out, waiting: [.init(), .init(me: true)], asked: true))[1], "You're 2nd on the waitlist")
-        XCTAssertEqual(offer(copy(notNow: true))[2], "See")
-        XCTAssertEqual(offer(copy(state: .out, due: "2027-01-09", withMe: true)), ["You have Leo's copy", "Due back Jan 9", "Open"])
+        XCTAssertEqual(offer(aCopy()), ["Borrow Leo's copy", "At home now", "Ask"])
+        XCTAssertEqual(offer(aCopy(waiting: [.init(person: ana)])), ["Borrow Leo's copy", "At home now · 1 waiting", "Join waitlist"])
+        XCTAssertEqual(offer(aCopy(state: .out, due: "2027-01-06", holder: priya, percent: 62)), ["Borrow Leo's copy", "Priya is 62% in, due back Jan 6", "Join waitlist"])
+        XCTAssertEqual(offer(aCopy(state: .out, due: "2026-12-01"))[1], "A friend has it")
+        XCTAssertEqual(offer(aCopy(state: .kept))[1], "Leo is keeping it for now")
+        XCTAssertEqual(offer(aCopy(waiting: [.init(me: true)], asked: true)), ["You asked for Leo's copy", "Waiting for Leo to say yes", "Open"])
+        XCTAssertEqual(offer(aCopy(state: .out, waiting: [.init(), .init(me: true)], asked: true))[1], "You're 2nd on the waitlist")
+        XCTAssertEqual(offer(aCopy(notNow: true))[2], "See")
+        XCTAssertEqual(offer(aCopy(state: .out, due: "2027-01-09", withMe: true)), ["You have Leo's copy", "Due back Jan 9", "Open"])
     }
 
     func testWhoHasItAtTheTopOfTheWaitlist() {
-        XCTAssertNil(Lending.now(copy(), today: today))
-        let priyas = Lending.now(copy(state: .out, due: "2027-01-06", holder: priya, percent: 62), today: today)
+        XCTAssertNil(Lending.now(aCopy(), today: today))
+        let priyas = Lending.now(aCopy(state: .out, due: "2027-01-06", holder: priya, percent: 62), today: today)
         XCTAssertEqual([priyas?.title, priyas?.detail], ["Priya has it now", "62% in, due back Jan 6"])
         XCTAssertEqual(priyas?.person, priya)
-        let someones = Lending.now(copy(state: .out, due: "2027-01-06"), today: today)
+        let someones = Lending.now(aCopy(state: .out, due: "2027-01-06"), today: today)
         XCTAssertEqual([someones?.title, someones?.detail], ["A friend has it now", "Due back Jan 6"])
-        XCTAssertEqual(Lending.now(copy(state: .kept), today: today)?.title, "Leo has it now")
+        XCTAssertEqual(Lending.now(aCopy(state: .kept), today: today)?.title, "Leo has it now")
     }
 
     func testAFriendsCopysLabel() {
@@ -136,23 +136,23 @@ final class LendingTests: XCTestCase {
             let label = Lending.label(c, today: today)
             return [label.words, label.who?.displayName]
         }
-        XCTAssertEqual(say(copy()), ["Leo", "Leo Park"])
-        XCTAssertEqual(say(copy(state: .out, holder: priya)), ["With Priya", "Priya Nair"])
-        XCTAssertEqual(say(copy(state: .out, due: "2027-01-06")), ["Back Jan 6", nil])
-        XCTAssertEqual(say(copy(state: .out)), ["Lent out", nil])
-        XCTAssertEqual(say(copy(state: .kept)), ["With Leo", "Leo Park"])
-        XCTAssertEqual(say(copy(waiting: [.init(me: true)], asked: true)), ["You asked", "Leo Park"])
-        XCTAssertEqual(say(copy(state: .out, waiting: [.init(), .init(me: true)], asked: true)), ["You're 2nd", "Leo Park"])
-        XCTAssertEqual(say(copy(state: .out, withMe: true)), ["With you", nil])
+        XCTAssertEqual(say(aCopy()), ["Leo", "Leo Park"])
+        XCTAssertEqual(say(aCopy(state: .out, holder: priya)), ["With Priya", "Priya Nair"])
+        XCTAssertEqual(say(aCopy(state: .out, due: "2027-01-06")), ["Back Jan 6", nil])
+        XCTAssertEqual(say(aCopy(state: .out)), ["Lent out", nil])
+        XCTAssertEqual(say(aCopy(state: .kept)), ["With Leo", "Leo Park"])
+        XCTAssertEqual(say(aCopy(waiting: [.init(me: true)], asked: true)), ["You asked", "Leo Park"])
+        XCTAssertEqual(say(aCopy(state: .out, waiting: [.init(), .init(me: true)], asked: true)), ["You're 2nd", "Leo Park"])
+        XCTAssertEqual(say(aCopy(state: .out, withMe: true)), ["With you", nil])
     }
 
     func testWhatYouCanAskForStandsFirst() {
-        let a = copy(), b = copy(state: .out), c = copy(state: .out, asked: true), d = copy(state: .out, withMe: true)
+        let a = aCopy(), b = aCopy(state: .out), c = aCopy(state: .out, asked: true), d = aCopy(state: .out, withMe: true)
         let shelves = Lending.shelves([b, a, c, d])
         XCTAssertEqual(shelves.map(\.title), ["Ask to borrow", "Lent out"])
         XCTAssertEqual(shelves.map { $0.copies.map(\.id) }, [[a.id], [d.id, c.id, b.id]])
         XCTAssertTrue(Lending.shelves([]).isEmpty)
-        let friends = Lending.friends([copy(), copy(owner: ana), copy()])
+        let friends = Lending.friends([aCopy(), aCopy(owner: ana), aCopy()])
         XCTAssertEqual(friends.map(\.person.username), ["ana", "leo"])
         XCTAssertEqual(friends.map(\.count), [1, 2])
         XCTAssertEqual([[], [a, b], [b]].map { Lending.friendsRow($0).detail }, ["Borrow paper books and comics", "1 you can borrow now", "1 lent out, with a waitlist"])
