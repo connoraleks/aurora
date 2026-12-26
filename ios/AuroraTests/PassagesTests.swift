@@ -44,6 +44,15 @@ final class PassagesTests: XCTestCase {
 
     // MARK: The discussion
 
+    /// The parent is who hears about it, so Reply on the second comment must not reach the first's writer.
+    func testAReplyGoesToTheCommentPicked() {
+        let first = comment(41, "2026-12-25T00:00:01Z"), second = comment(41, "2026-12-25T00:00:02Z", parent: first.id)
+        XCTAssertEqual(Passages.answered(picked: second.id, among: [first, second]), second.id)
+        XCTAssertEqual(Passages.answered(picked: nil, among: [first, second]), first.id)
+        XCTAssertEqual(Passages.answered(picked: UUID(), among: [first, second]), first.id, "the one picked was deleted")
+        XCTAssertNil(Passages.answered(picked: nil, among: []))
+    }
+
     func testThreadsAboutAPassageStayTogetherInBookOrder() {
         let p0 = passage(30), p1 = passage(41)
         let early = UUID(), b = UUID(), a = UUID(), late = UUID()

@@ -80,8 +80,11 @@ struct SmallPillLook: ViewModifier {
             // Small pills sit in rows; past the second accessibility size one pill ("Discussion
             // 2 new") was wider than the screen.
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            // One still too wide shrinks a little before it is cut short.
+            // One still too wide shrinks a little before it is cut short. Only for width: a
+            // two-column layout measuring a tight height shrank Home's invite buttons to 8 points
+            // on the unfolded Duo.
             .minimumScaleFactor(0.6)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
             .foregroundStyle(selected ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(destructive ? Theme.danger : Theme.ink))

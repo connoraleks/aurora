@@ -130,6 +130,28 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("reader-club-marks")
     }
 
+    /// Reply on the second comment about a passage answers that one, and says so until it's sent.
+    func testReplyToTheSecondCommentWhileReading() {
+        open("reader")
+        let chip = app.buttons["2 club comments"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 40), "no comments marked on the page")
+        chip.tap()
+        let second = app.buttons.matching(NSPredicate(format: "label == 'Comment options'")).element(boundBy: 1)
+        reach(second)
+        second.tap()
+        let reply = app.buttons["Reply"].firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 10))
+        reply.tap()
+        let answering = text("Replying to Leo Martins")
+        XCTAssertTrue(answering.waitForExistence(timeout: 10), "it doesn't say who is answered")
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+        app.typeText("On purpose, I think.")
+        keepPicture("reader-club-reply")
+        app.buttons["Send"].firstMatch.tap()
+        XCTAssertTrue(answering.waitForNonExistence(timeout: 20), "the reply didn't send")
+        XCTAssertTrue(text("On purpose, I think.").waitForExistence(timeout: 20))
+    }
+
     /// Holding one word selects it, and its end can be dragged on to take in a sentence. Look Up
     /// on one word still opens the word sheet, where it can be saved.
     func testDragOneWordOutToASentence() {

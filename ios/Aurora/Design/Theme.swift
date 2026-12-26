@@ -63,12 +63,9 @@ enum Theme {
     static var frost: AnyShapeStyle {
         AppThemeStore.shared.barTint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.ultraThinMaterial)
     }
-    /// A text field's hint on Paper, your theme's color or a friend's; nil keeps the system's own.
-    static func hintText(in scheme: ColorScheme) -> Color? {
-        let store = AppThemeStore.shared
-        return store.fillsForms(in: scheme) || store.onWash ? inkFaint : nil
-    }
-    /// The same for the system's search box, which UIKit draws (searchHint, in ThemedForm.swift).
+    /// The hint in the system's search box, which UIKit draws (searchHint, in ThemedForm.swift), on
+    /// Paper, your theme's color or a friend's; nil keeps the system's own. Other fields' hints are
+    /// `inkFaint`.
     static var searchHint: UIColor? {
         let store = AppThemeStore.shared
         return store.shownText?.searchHint ?? (store.fillsForms || store.onWash ? Washed.searchHint : nil)

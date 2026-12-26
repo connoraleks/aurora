@@ -206,7 +206,7 @@ final class AppThemeTests: XCTestCase {
                 if let own { XCTAssertEqual(pages, [own, own]) }
                 let cards = AppTheme.cardFill(theme, mode).map { [$0] } ?? pages.map { Self.over($0, Theme.baseSurface, scheme) }
                 if let card = store.card { XCTAssertEqual(Self.over(pages[0], card, scheme), cards[0], "the pane comes out as the card's color") }
-                let tones = [("muted", Theme.inkMuted), ("faint", Theme.inkFaint), ("form", Theme.secondaryText), ("hint", Theme.hintText(in: scheme) ?? .clear),
+                let tones = [("muted", Theme.inkMuted), ("faint", Theme.inkFaint), ("form", Theme.secondaryText),
                              ("red", Theme.danger), ("red button", Theme.dangerText(in: scheme) ?? .clear)]
                 for (name, tone) in tones {
                     for (place, surfaces) in [("page", pages), ("card", cards)] {
@@ -227,7 +227,7 @@ final class AppThemeTests: XCTestCase {
     }
 
     /// Forms with no theme: Paper wears the app's own page and cards, whose small text must read,
-    /// and Night stays as the system draws it.
+    /// and Night stays as the system draws it, but for the hints, which it draws under 3:1.
     @MainActor
     func testPlainFormsReadOnPaper() {
         let store = AppThemeStore.shared
@@ -238,12 +238,16 @@ final class AppThemeTests: XCTestCase {
         XCTAssertTrue(store.fillsForms(in: .light))
         let page = AppTheme.ownPlain(.paper).bg
         for surface in [page, Self.over(page, Theme.baseSurfaceRaised, .light)] {
-            for (name, tone) in [("form", Theme.secondaryText), ("hint", Theme.hintText(in: .light) ?? .clear), ("red button", Theme.dangerText(in: .light) ?? .clear)] {
+            for (name, tone) in [("form", Theme.secondaryText), ("hint", Theme.inkFaint), ("red button", Theme.dangerText(in: .light) ?? .clear)] {
                 XCTAssertGreaterThanOrEqual(AppTheme.contrast(Self.over(surface, tone, .light), surface), 4.5, "\(name) on \(surface)")
             }
         }
         XCTAssertFalse(store.fillsForms(in: .dark))
-        XCTAssertNil(Theme.hintText(in: .dark))
+        // The app's own page and boxes, and the grays of the system's form rows.
+        let night = AppTheme.ownPlain(.night).bg
+        for surface in [night, Self.over(night, Theme.baseSurface, .dark), Self.over(night, Theme.baseSurfaceRaised, .dark), "#1c1c1e", "#2c2c2e"] {
+            XCTAssertGreaterThanOrEqual(AppTheme.contrast(Self.over(surface, Theme.inkFaint, .dark), surface), 4.5, "hint on \(surface)")
+        }
         XCTAssertNil(Theme.dangerText(in: .dark))
     }
 

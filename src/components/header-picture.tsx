@@ -38,7 +38,7 @@ export function HeaderPictureButton({ label, className, children }: { label: Rea
 }
 
 /**
- * Where the picture opens, and the form that reports someone (`PersonMenu`). Empty until then.
+ * Where the picture opens, and what a person's menu asks (`PersonMenu`). Empty until then.
  * `underActions`: on a phone the row of buttons (`ProfileActionRow`) hangs over the card's padding, so the panel starts that much further down.
  */
 export function HeaderPictureSlot({ underActions = false }: { underActions?: boolean }) {

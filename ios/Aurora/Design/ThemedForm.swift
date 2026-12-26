@@ -3,8 +3,10 @@ import SwiftUI
 // Forms and lists over your theme's color, and on Paper. The system draws a form's section titles,
 // footers and values in its own gray, which is too faint on a color (under 3:1 on some cards), and
 // its rows in pure white, which glares on Paper's warm page. Here they take Theme.secondaryText and
-// your cards. At Night without a theme's color nothing changes: every form looks as iOS draws it. The readers' sheets and controls take your theme too (`themedInk`, `readerGlass`); the
-// page itself keeps its own Paper, Sepia or Night, and they are drawn dark or light to match it.
+// your cards. At Night without a theme's color every form looks as iOS draws it, except the
+// hints in its fields. The readers' sheets and controls take your theme too (`themedInk`,
+// `readerGlass`); the page itself keeps its own Paper, Sepia or Night, and they are drawn dark or
+// light to match it.
 
 /// SwiftUI's `Section`, with its title, footer and `LabeledContent` values readable on your
 /// theme's color. It has the same name on purpose: every `Section` in the app gets this, new ones
@@ -69,13 +71,13 @@ extension Section where Header == Text, Footer == EmptyView {
     }
 }
 
-/// SwiftUI's `TextField`, with its hint ("Add a note (optional)") readable on your theme's color.
-/// The system draws hints paler than the gray above. `SwiftUI.TextField` is still the plain one.
+/// SwiftUI's `TextField`, with its hint ("Add a note (optional)") readable everywhere. The system
+/// draws hints paler than the gray above: under 3:1 at Night too. `SwiftUI.TextField` is still the
+/// plain one.
 struct TextField: View {
     private let title: Text
     @Binding private var text: String
     private let axis: Axis
-    @Environment(\.colorScheme) private var scheme
 
     init(_ title: LocalizedStringKey, text: Binding<String>, axis: Axis = .horizontal) {
         self.title = Text(title)
@@ -91,13 +93,28 @@ struct TextField: View {
     }
 
     var body: some View {
-        let hint = Theme.hintText(in: scheme).map { title.foregroundStyle($0) }
+        let hint = title.foregroundStyle(Theme.inkFaint)
         // One line stays the system's one-line field, as it is without an axis.
         if axis == .horizontal {
             SwiftUI.TextField(text: $text, prompt: hint) { title }
         } else {
             SwiftUI.TextField(text: $text, prompt: hint, axis: axis) { title }
         }
+    }
+}
+
+/// The same for passwords.
+struct SecureField: View {
+    private let title: String
+    @Binding private var text: String
+
+    init(_ title: String, text: Binding<String>) {
+        self.title = title
+        _text = text
+    }
+
+    var body: some View {
+        SwiftUI.SecureField(text: $text, prompt: Text(title).foregroundStyle(Theme.inkFaint)) { Text(title) }
     }
 }
 

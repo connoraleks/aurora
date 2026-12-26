@@ -117,6 +117,8 @@ enum ShowcaseDriver {
             return [.wait(4), .tap("Comment to your club"), .wait(1.5), .tap("This page…"), .wait(2.5)]
         case "reader-club-open":
             return [.wait(4), .tapFirst(["2 club comments", "1 club comment", "3 club reactions"]), .wait(2.5)]
+        case "reader-club-reply":
+            return [.wait(4), .tapFirst(["2 club comments"]), .wait(2.5), .tap("Comment options"), .wait(1.5), .tap("Reply"), .wait(2.5)]
         case "reader-club-settings":
             return [.wait(4), .tap("Comment to your club"), .wait(1.5), .tap("Club marks"), .wait(2.5)]
         // The same in the player (`-audioFile <path> -audioClub 41.02`).

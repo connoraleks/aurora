@@ -171,6 +171,12 @@ enum Passages {
         return items.sorted { a, b in a.at != b.at ? a.at < b.at : a.since < b.since }.map(\.item)
     }
 
+    /// The comment a reply is sent to, so its writer hears about it: the one picked with Reply, or
+    /// the first when none was or it's gone since. Nil makes it the first comment itself.
+    static func answered(picked: UUID?, among comments: [DiscussionComment]) -> UUID? {
+        comments.first { $0.id == picked }?.id ?? comments.first?.id
+    }
+
     // MARK: What a new comment is about
 
     /// The chapter a place is in, among those given (the ones the reader has reached).
