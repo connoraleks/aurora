@@ -54,6 +54,20 @@ final class ClubHubTests: XCTestCase {
         XCTAssertEqual(ClubHub.books(upNext: nil, finished: 0), "Up next and past books")
     }
 
+    func testFinishBy() {
+        XCTAssertEqual(ClubHub.finishBy(nil, today: "2026-12-26"), "No date set")
+        XCTAssertEqual(ClubHub.finishBy("2027-01-14", today: "2026-12-26"), "January 14 · 19 days left")
+        XCTAssertEqual(ClubHub.finishBy("2026-12-27", today: "2026-12-26"), "December 27 · 1 day left")
+        XCTAssertEqual(ClubHub.finishBy("2026-12-26", today: "2026-12-26"), "December 26 · today")
+        XCTAssertEqual(ClubHub.finishBy("2026-12-25", today: "2026-12-26"), "December 25 · 1 day ago")
+        XCTAssertEqual(ClubHub.finishBy("2026-12-20", today: "2026-12-26"), "December 20 · 6 days ago")
+    }
+
+    func testNoMeeting() {
+        XCTAssertEqual(ClubHub.noMeeting(isAdmin: true), "Nothing scheduled. Optional.")
+        XCTAssertEqual(ClubHub.noMeeting(isAdmin: false), "Nothing scheduled yet.")
+    }
+
     func testPeople() {
         XCTAssertEqual(
             ClubHub.people(members: 4, ranked: [.init(userId: ana, days: 4), .init(userId: me, days: 2)], me: me, nameOf: name),

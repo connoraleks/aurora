@@ -54,6 +54,23 @@ enum ClubHub {
         return "\(lists) \(lists == 1 ? "list" : "lists") brought"
     }
 
+    /// The "Finish by" line under the current book: the day the club aims to be done, and how far
+    /// off it is. A club that never meets can run on this and its comments alone.
+    static func finishBy(_ day: String?, today: String) -> String {
+        guard let day else { return "No date set" }
+        guard let left = BuddySchedule.daysBetween(today, day) else { return day }
+        let when = left == 0 ? "today" : left > 0 ? "\(left) \(left == 1 ? "day" : "days") left" : "\(-left) \(left == -1 ? "day" : "days") ago"
+        return "\(FinishPlan.date(day, today: today)) · \(when)"
+    }
+
+    /// Where the date picker starts for a club that has no date yet, or one that has passed.
+    static let finishDays = 28
+
+    /// What the club page says when no meeting is coming up.
+    static func noMeeting(isAdmin: Bool) -> String {
+        isAdmin ? "Nothing scheduled. Optional." : "Nothing scheduled yet."
+    }
+
     /// `shown` is how many upcoming meetings were loaded; the club page loads three at most.
     static func meetings(shown: Int, limit: Int = 3) -> String {
         if shown <= 0 { return "Nothing scheduled" }

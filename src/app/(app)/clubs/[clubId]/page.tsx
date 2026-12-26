@@ -10,6 +10,7 @@ import { GearIcon } from "@/components/settings-link";
 import { ButtonLink } from "@/components/ui/button";
 import { formatMeetingTime } from "@/domain/meetings";
 import { isPollOpen } from "@/components/poll-card";
+import { ClubFinishBy } from "@/components/club-finish-by";
 import { ClubSeals } from "@/components/league";
 import { getClubQuests } from "@/lib/competition";
 import { clubGoalPath, clubGoalProgress } from "@/domain/club-goals";
@@ -19,12 +20,14 @@ import {
   chatStatus,
   clubStanding,
   meetingsStatus,
+  noMeetingLine,
   peopleStatus,
   pollsStatus,
   reportsStatus,
   voteStatus,
   wishlistStatus,
 } from "@/domain/club-hub";
+import { dayKey } from "@/domain/stats";
 import { getClubChat } from "@/lib/chat";
 import { getClubGoal } from "@/lib/club-goals";
 import {
@@ -49,8 +52,8 @@ export const metadata: Metadata = { title: "Club" };
 
 /**
  * A club's page as a hub (Connor's pick, 2026-12-19, replacing four numbered sections): the
- * first card answers "this week" (the book with Discussion and Log, the next meeting with
- * RSVP), and one list under it opens everything else, each row with a short status. The things
+ * first card answers "this week" (the book with Discussion and Log, the day to finish it by,
+ * the next meeting with RSVP), and one list under it opens everything else, each row with a short status. The things
  * you do for the club are on those pages (Invite on People, Choose a book on Books, Schedule on
  * Meetings, Start a poll on Polls); the gear by the name is Club settings. The iPhone app's
  * ClubView matches.
@@ -197,8 +200,6 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                   <BookTitleLink book={current.book} className="text-xl" />
                   <span className="text-sm text-ink-muted">
                     <AuthorLinks authors={current.book.authors} />
-                    {current.finish_by &&
-                      ` · Finish by ${new Date(current.finish_by).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`}
                   </span>
                   {/* A full 44px line with a chevron, so it reads as something to tap. */}
                   <Link
@@ -244,7 +245,23 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
               </div>
             )}
 
-            <div className="border-t border-line" />
+            {current && (isAdmin || current.finish_by) && (
+              <>
+                <div className="border-t border-line" />
+                <ClubFinishBy
+                  key={current.id}
+                  clubId={club.id}
+                  clubBookId={current.id}
+                  title={current.book.title}
+                  finishBy={current.finish_by}
+                  today={dayKey(new Date(), timeZone)}
+                  canEdit={isAdmin}
+                />
+              </>
+            )}
+
+            {/* A club that runs on a finish date and its comments needn't hear about meetings. */}
+            {(next || isAdmin || !current?.finish_by) && <div className="border-t border-line" />}
 
             {next ? (
               <div className="flex flex-col gap-3">
@@ -268,13 +285,11 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                   mine={next.rsvps.find((r) => r.user_id === viewerId)?.response ?? null}
                 />
               </div>
-            ) : (
+            ) : isAdmin || !current?.finish_by ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-col">
                   <span className="text-xs font-semibold text-ink-muted">Next meeting</span>
-                  <span className="text-sm text-ink-muted">
-                    {isAdmin ? "Nothing scheduled yet." : "Nothing scheduled yet. An admin will set one."}
-                  </span>
+                  <span className="text-sm text-ink-muted">{noMeetingLine(isAdmin)}</span>
                 </div>
                 {isAdmin && (
                   <ButtonLink href={`/clubs/${club.id}/meetings/new`} size="sm" variant="secondary">
@@ -282,7 +297,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                   </ButtonLink>
                 )}
               </div>
-            )}
+            ) : null}
           </CardBody>
         </Card>
 

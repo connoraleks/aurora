@@ -4,9 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { inviteErrorMessage, type ClubInviteOption } from "@/domain/club-invites";
+import { latestFinishBy } from "@/domain/finish-by";
 import { isWellFormedInviteCode, normalizeInviteCode } from "@/domain/invites";
+import { dayKey } from "@/domain/stats";
 import { getClubInviteOptions } from "@/lib/club-invites";
 import { createClient } from "@/lib/supabase/server";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import { trackUsage } from "@/lib/usage-stats";
 
 export interface FormState {
@@ -141,6 +144,38 @@ export async function setClubBookStatusAction(formData: FormData) {
   }
   // The club page and its Books page both show these.
   revalidatePath(`/clubs/${clubId}`, "layout");
+}
+
+const clubFinishBySchema = z.object({
+  clubId: z.uuid(),
+  clubBookId: z.uuid(),
+  finishBy: z.iso.date("Pick a day.").nullable(),
+});
+
+/** Admins set, change or (with null) take away the day the club aims to finish a book by. */
+export async function setClubFinishByAction(input: z.infer<typeof clubFinishBySchema>): Promise<{ error?: string }> {
+  const parsed = clubFinishBySchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Pick a day." };
+  const { clubId, clubBookId, finishBy } = parsed.data;
+  if (finishBy) {
+    const today = dayKey(new Date(), await getViewerTimeZone());
+    if (finishBy < today) return { error: "Pick today or a later day." };
+    if (finishBy > latestFinishBy(today)) return { error: "Pick a day within a year." };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("club_books")
+    .update({ finish_by: finishBy })
+    .eq("id", clubBookId)
+    .eq("club_id", clubId)
+    .select("id");
+  if (error) return { error: finishBy ? "Couldn't save the date. Try again." : "Couldn't remove the date. Try again." };
+  // RLS changes nothing for anyone but the club's owner and admins.
+  if (data.length === 0) return { error: "Only the owner and admins can change the date." };
+  revalidatePath(`/clubs/${clubId}`, "layout");
+  // Members with the book on their shelf see the club's date there.
+  revalidatePath("/goals");
+  return {};
 }
 
 /**

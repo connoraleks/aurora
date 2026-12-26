@@ -24,6 +24,8 @@ struct ClubBooksView: View {
     /// The current book, while "Mark finished" asks first: it ends the book for the whole club.
     @State private var finishing: ClubBook?
     @State private var removing: ClubBook?
+    /// The current book, while its finish date is being picked.
+    @State private var datingBook: ClubBook?
     @State private var logging: ShelfEntry?
     @State private var picture: ShareCard.Request?
 
@@ -86,6 +88,9 @@ struct ClubBooksView: View {
                 await load()
             }
         }
+        .sheet(item: $datingBook) { book in
+            ClubFinishBySheet(api: api, clubId: clubId, book: book) { await load() }
+        }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .errorAlert($error)
         .usageScreen("Club books")
@@ -128,6 +133,9 @@ struct ClubBooksView: View {
             VStack(alignment: .leading, spacing: 20) {
                 if let current = club.current {
                     currentBook(current, club: club)
+                    if ClubFinishByRow.shows(current, canEdit: club.myRole.isAdmin) {
+                        ClubFinishByRow(book: current, canEdit: club.myRole.isAdmin) { datingBook = current }
+                    }
                     Button {
                         picture = ShareCard.Request(.clubPick(clubBookId: current.id, bookId: current.bookId, clubName: club.name, title: current.book.title))
                     } label: {
@@ -151,9 +159,6 @@ struct ClubBooksView: View {
             VStack(alignment: .leading, spacing: 6) {
                 BookTitleLink(bookId: current.bookId, title: current.book.title, size: 22)
                 AuthorLinks(authors: current.book.authors)
-                if let finishBy = current.finishBy, let label = DateFormatting.monthDay(finishBy) {
-                    Text("Finish by \(label)").font(.footnote).foregroundStyle(Theme.inkFaint)
-                }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { currentButtons(current, club: club, mine: mine) }
                     VStack(alignment: .leading, spacing: 8) { currentButtons(current, club: club, mine: mine) }
