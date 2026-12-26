@@ -77,16 +77,23 @@ export async function findFreeBooks(supabase: SupabaseClient, clubId: string, qu
   const found = await searchFreeBooks(query, lang);
   const matches = new Map((await catalogMatches(supabase, found.map((f) => f.candidate))).map((m) => [m.idx, m.book_id]));
   const ids = new Set(shelf.map((b) => b.id));
+  // A book somebody has already may have an edition here that Open Library's search leaves out.
+  type Row = { id: string; standard_ebooks_id: string | null; librivox_id: string | null };
+  const { data } = matches.size
+    ? await supabase.from("books").select("id, standard_ebooks_id, librivox_id").in("id", [...new Set(matches.values())])
+    : { data: [] };
+  const editions = new Map(((data ?? []) as Row[]).map((b) => [b.id, b]));
   return found.map(({ candidate, sources }, i) => {
     const bookId = matches.get(i) ?? null;
+    const known = bookId ? editions.get(bookId) : undefined;
     return {
       bookId,
       title: candidate.title,
       authors: candidate.authors,
       coverUrl: candidate.coverUrl,
       publishedYear: candidate.publishedYear,
-      ebook: !!sources.standardEbooksId,
-      audiobook: !!sources.librivoxId,
+      ebook: !!(sources.standardEbooksId ?? known?.standard_ebooks_id),
+      audiobook: !!(sources.librivoxId ?? known?.librivox_id),
       onShelf: !!bookId && ids.has(bookId),
       candidate,
     };
