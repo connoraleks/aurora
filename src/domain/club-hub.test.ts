@@ -3,7 +3,9 @@ import {
   booksStatus,
   chatStatus,
   clubStanding,
+  finishByStatus,
   meetingsStatus,
+  noMeetingLine,
   peopleStatus,
   pollsStatus,
   reportsStatus,
@@ -86,6 +88,18 @@ describe("row statuses", () => {
     expect(meetingsStatus(0)).toBe("Nothing scheduled");
     expect(meetingsStatus(2)).toBe("2 coming up");
     expect(meetingsStatus(3)).toBe("3 or more coming up");
+  });
+  it("finish by", () => {
+    expect(finishByStatus(null, "2026-12-26")).toBe("No date set");
+    expect(finishByStatus("2027-01-14", "2026-12-26")).toBe("January 14 · 19 days left");
+    expect(finishByStatus("2026-12-27", "2026-12-26")).toBe("December 27 · 1 day left");
+    expect(finishByStatus("2026-12-26", "2026-12-26")).toBe("December 26 · today");
+    expect(finishByStatus("2026-12-25", "2026-12-26")).toBe("December 25 · 1 day ago");
+    expect(finishByStatus("2026-12-20", "2026-12-26")).toBe("December 20 · 6 days ago");
+  });
+  it("no meeting coming up", () => {
+    expect(noMeetingLine(true)).toBe("Nothing scheduled. Meetings are optional.");
+    expect(noMeetingLine(false)).toBe("Nothing scheduled yet.");
   });
   it("books", () => {
     expect(booksStatus("Rivers", 1)).toBe("Up next: Rivers · 1 finished");

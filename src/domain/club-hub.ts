@@ -5,7 +5,9 @@
  * the iPhone app (ios/Aurora/Domain/ClubHub.swift) say exactly the same thing.
  */
 
+import { planDate } from "./finish-by";
 import { wholePercent } from "./progress";
+import { daysBetween } from "./stats";
 
 export interface StandingRow {
   user_id: string;
@@ -39,6 +41,26 @@ export function clubStanding(
     return rows.length > 1 && minePct < 100 ? `You're in the lead at ${minePct}%` : minePart;
   }
   return `${minePart} · ${leaderPart}`;
+}
+
+/**
+ * The "Finish by" line under the current book: the day the club aims to be done, and how far
+ * off it is. A club that never meets can run on this and its comments alone.
+ */
+export function finishByStatus(finishBy: string | null, today: string): string {
+  if (!finishBy) return "No date set";
+  const left = daysBetween(today, finishBy);
+  const when =
+    left === 0 ? "today" : left > 0 ? `${left} ${left === 1 ? "day" : "days"} left` : `${-left} ${left === -1 ? "day" : "days"} ago`;
+  return `${planDate(finishBy, today)} · ${when}`;
+}
+
+/** Where the date picker starts for a club that has no date yet, or one that has passed. */
+export const CLUB_FINISH_DAYS = 28;
+
+/** What the club page says when no meeting is coming up. */
+export function noMeetingLine(isAdmin: boolean): string {
+  return isAdmin ? "Nothing scheduled. Meetings are optional." : "Nothing scheduled yet.";
 }
 
 export interface RoundLike {
