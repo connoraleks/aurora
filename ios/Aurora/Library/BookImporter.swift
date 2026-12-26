@@ -52,10 +52,10 @@ enum BookImporter {
         case alreadyInLibrary(LocalBook)
     }
 
-    /// - Parameter waiting: a book that was only in iCloud, whose file `source` is.
+    /// - Parameter waiting: a book that was only in one of the reader's places, whose file `source` is.
     static func importBook(from source: URL, into library: LibraryStore, filling waiting: Waiting? = nil) async throws -> ImportResult {
         defer { clearInbox([source]) }
-        if AudiobookImporter.isAudiobook(source) { return try await AudiobookImporter.importAudiobook(from: [source], into: library) }
+        if AudiobookImporter.isAudiobook(source) { return try await AudiobookImporter.importAudiobook(from: [source], into: library, filling: waiting) }
         if isFolder(source) { throw AudiobookImportError.noAudio }
         if isComic(source) { return try await importComic(from: source, into: library, filling: waiting) }
         let id = UUID()
@@ -74,8 +74,10 @@ enum BookImporter {
             let identifier = metadata.identifier
 
             let existing = library.existing(identifier: identifier, title: title, besides: waiting?.id)
-            // In iCloud and not downloaded yet: the reader just handed over the same file.
-            let handedOver = waiting == nil && identifier != nil && existing?.isAway == true && existing?.identifier == identifier
+            // Not downloaded yet: the reader just handed over the same file. A home server's book
+            // doesn't say which file it is, and goes by its title.
+            let handedOver = waiting == nil && existing?.isAway == true
+                && ((identifier != nil && existing?.identifier == identifier) || (existing?.home != nil && existing?.identifier == nil))
             if let existing, !handedOver {
                 try? FileManager.default.removeItem(at: destination)
                 return .alreadyInLibrary(existing)
@@ -116,15 +118,15 @@ enum BookImporter {
 }
 
 extension BookImporter {
-    /// A book that is only in iCloud, about to get its file.
+    /// A book that is only in one of the reader's places, about to get its file.
     struct Waiting {
         let id: UUID
-        /// iCloud's record is about this very file (see `LocalBook.arrived`).
+        /// What the place says of the book stands (see `LocalBook.arrived`).
         let known: Bool
     }
 
     /// Adds the book, or gives a book that was waiting for its file what was read from it.
-    private static func finish(_ book: LocalBook, in library: LibraryStore, filling waiting: Waiting?) -> ImportResult {
+    static func finish(_ book: LocalBook, in library: LibraryStore, filling waiting: Waiting?) -> ImportResult {
         guard let waiting, library.book(id: waiting.id) != nil else {
             library.add(book)
             return .added(book)
@@ -153,10 +155,10 @@ extension BookImporter {
     }
 
     /// Imports one book: a single file or folder, or the audio files that make up an audiobook.
-    static func importBook(from sources: [URL], into library: LibraryStore) async throws -> ImportResult {
-        if sources.count == 1, let source = sources.first { return try await importBook(from: source, into: library) }
+    static func importBook(from sources: [URL], into library: LibraryStore, filling waiting: Waiting? = nil) async throws -> ImportResult {
+        if sources.count == 1, let source = sources.first { return try await importBook(from: source, into: library, filling: waiting) }
         defer { clearInbox(sources) }
-        return try await AudiobookImporter.importAudiobook(from: sources, into: library)
+        return try await AudiobookImporter.importAudiobook(from: sources, into: library, filling: waiting)
     }
 
     /// Book Worms in the share sheet is handed a copy of its own. The Library has its copy by

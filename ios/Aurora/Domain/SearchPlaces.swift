@@ -6,7 +6,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
     // Shared with the website.
     case importBooks, settings, theme, makeItYours, discover, messages, notifications, whatsNew, startClub, stats, readingGoal, clubGoal
     // Only on iPhone and iPad.
-    case importFile, folder, audible, widgets
+    case importFile, places, audible, widgets
 
     var id: String { rawValue }
 
@@ -25,7 +25,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .readingGoal: "Goals"
         case .clubGoal: "Club goal"
         case .importFile: "Import a book, comic or audiobook"
-        case .folder: "Read from a folder"
+        case .places: "Where your books live"
         case .audible: "Log Audible from a screenshot"
         case .widgets: "Widgets"
         }
@@ -47,7 +47,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .readingGoal: "reading goal yearly daily challenge target"
         case .clubGoal: "goal club challenge"
         case .importFile: "file epub cbz cbr pdf audiobook m4b mp3"
-        case .folder: "folder files icloud"
+        case .places: "folder files icloud home server audiobookshelf storage download connect"
         case .audible: "audible audiobook screenshot"
         case .widgets: "widget home screen lock screen"
         }
@@ -68,7 +68,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable, Codable {
         case .readingGoal: "target"
         case .clubGoal: "flag"
         case .importFile: "doc.badge.plus"
-        case .folder: "folder"
+        case .places: "externaldrive"
         case .audible: "headphones"
         case .widgets: "square.grid.2x2"
         }

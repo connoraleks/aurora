@@ -37,7 +37,7 @@ enum AudiobookImporter {
     }
 
     @MainActor
-    static func importAudiobook(from sources: [URL], into library: LibraryStore) async throws -> BookImporter.ImportResult {
+    static func importAudiobook(from sources: [URL], into library: LibraryStore, filling waiting: BookImporter.Waiting? = nil) async throws -> BookImporter.ImportResult {
         let id = UUID()
         let folder = LibraryStore.booksDirectory.appendingPathComponent(folderName(for: id), isDirectory: true)
 
@@ -53,7 +53,10 @@ enum AudiobookImporter {
             let facts = try await read(staged)
 
             let identifier = "audio:\(staged.bytes)-\(Int(facts.totalSeconds.rounded()))"
-            if let existing = library.existing(identifier: identifier, title: facts.title, matchTitle: false) {
+            let existing = library.existing(identifier: identifier, title: facts.title, matchTitle: false, besides: waiting?.id)
+            // Taken off this device to save space, and handed over again by the reader.
+            let handedOver = waiting == nil && existing?.isAway == true
+            if let existing, !handedOver {
                 try? FileManager.default.removeItem(at: folder)
                 return .alreadyInLibrary(existing)
             }
@@ -79,8 +82,11 @@ enum AudiobookImporter {
                 addedAt: Date()
             )
             book.audio = LocalAudio(tracks: facts.tracks, chapters: facts.chapters, narrators: facts.narrators.isEmpty ? nil : facts.narrators)
-            library.add(book)
-            return .added(book)
+            if handedOver, let existing {
+                library.fill(existing.id, with: book, known: true)
+                return .alreadyInLibrary(library.book(id: existing.id) ?? existing)
+            }
+            return BookImporter.finish(book, in: library, filling: waiting)
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error

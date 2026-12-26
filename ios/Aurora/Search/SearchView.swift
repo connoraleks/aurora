@@ -45,7 +45,7 @@ struct SearchView: View {
     @State private var byHand: ByHandRequest?
     @State private var startingClub = false
     @State private var importingBooks = false
-    @State private var showsFolders = false
+    @State private var showsPlaces = false
     /// The box is ready to type in ("Find a book" from elsewhere in the app).
     @State private var typing = false
     /// Searches made on this phone, newest first (JSON list). Never leaves the phone.
@@ -177,7 +177,7 @@ struct SearchView: View {
             ImportBooksView(api: api) { await shelf.refresh() }
         }
         .sheet(isPresented: $customizingTheme) { CustomizePageSheet(api: api, startStep: .theme) }
-        .sheet(isPresented: $showsFolders) { FoldersSheet(api: api) }
+        .sheet(isPresented: $showsPlaces) { PlacesSheet() }
         .sheet(isPresented: $startingClub) {
             NewClubSheet(api: api) { id in
                 clubs = (try? await api.myClubs()) ?? clubs
@@ -554,7 +554,7 @@ struct SearchView: View {
         case .messages: links.pending = .messages
         case .importBooks: importingBooks = true
         case .importFile: links.pending = .importFile
-        case .folder: showsFolders = true
+        case .places: showsPlaces = true
         }
     }
 

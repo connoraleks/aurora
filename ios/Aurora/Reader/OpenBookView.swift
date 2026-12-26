@@ -20,8 +20,9 @@ struct OpenBookView: View {
     var body: some View {
         Group {
             if book.isAway {
-                // Its file is in the reader's iCloud. Every way to open a book comes through here.
-                CloudDownloadView(book: book, cover: library.coverImage(for: book)) { book = $0 }
+                // Its file is in the reader's iCloud, or another of their places. Every way to open a
+                // book comes through here.
+                BookDownloadView(book: book, cover: library.coverImage(for: book)) { book = $0 }
                     .id(book.id)
             } else if book.isAudio {
                 // The player lands its own finish moment (the book can end with this closed).

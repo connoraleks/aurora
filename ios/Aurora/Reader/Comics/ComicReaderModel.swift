@@ -376,7 +376,7 @@ final class ComicReaderModel {
         } else if let pages = next.comic?.pageCount, pages > 0 {
             detail = "\(pages) pages"
         } else {
-            detail = next.isAway ? "In your iCloud" : "On this \(DeviceName.casual)"
+            detail = next.isAway ? (next.home?.kind ?? .iCloud).within : "On this \(DeviceName.casual)"
         }
         return ComicNextUp(title: next.title, detail: detail, cover: library.coverImage(for: next)) { open(next) }
     }

@@ -103,6 +103,7 @@ export const SCREENS = [
   "Reports inbox",
   "Reader",
   "Story so far",
+  "Book places",
   "Other",
 ] as const;
 export type ScreenName = (typeof SCREENS)[number];

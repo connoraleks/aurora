@@ -79,7 +79,7 @@ extension LocalBook {
     /// size and page count.
     var cloudKey: String? { bookKey ?? identifier }
 
-    /// The file is in iCloud and hasn't been downloaded here yet.
+    /// The file is in iCloud, or another of the reader's places, and hasn't been downloaded here yet.
     var isAway: Bool { awaitsDownload == true }
 
     /// A book in the iCloud folder that this device doesn't have yet. It lists, links and shows
@@ -111,12 +111,25 @@ extension LocalBook {
         fileName = file.fileName
         awaitsDownload = nil
         coverFileName = coverFileName ?? file.coverFileName
-        if !known {
+        if known {
+            // A place that isn't iCloud knows the book, but not the file's own key.
+            identifier = identifier ?? file.identifier
+            isbn13 = isbn13 ?? file.isbn13
+            bookKey = bookKey ?? file.bookKey
+        } else {
             title = file.title
             authors = file.authors
             identifier = file.identifier
             isbn13 = file.isbn13
             bookKey = file.bookKey
+        }
+        if var facts = file.audio {
+            if let mine = audio {
+                facts.position = min(mine.position, facts.totalSeconds)
+                facts.lastPlayedAt = mine.lastPlayedAt
+                facts.narrators = mine.narrators ?? facts.narrators
+            }
+            audio = facts
         }
         guard var facts = file.comic else { return comic = nil }
         if let mine = comic {
@@ -177,7 +190,8 @@ enum CloudShelf {
                listed[record.path] != nil, !claimed.contains(record.path) {
                 plan.settle[book.id] = record.path
                 claimed.insert(record.path)
-            } else {
+            } else if book.home == nil {
+                // What a home server keeps stays there: a copy in iCloud would only fill it up.
                 plan.upload.append(book.id)
             }
         }
