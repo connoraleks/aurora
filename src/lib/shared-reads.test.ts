@@ -116,9 +116,10 @@ const KNOWN_FUNCTIONS: Known[] = [
     website: ["operator_feedback", "operator_mark_feedback", "operator_reports", "operator_resolve_report"],
   },
   {
-    why: "The iPhone asks the website's API for these (imports, search, Discover, comics, stats, the cover picker), and the website calls the function",
+    why: "The iPhone asks the website's API for these (imports, search, Discover, club wishlists, comics, stats, the cover picker), and the website calls the function",
     website: [
       "book_reader_stats",
+      "club_wishlist_books",
       "confirm_import_match",
       "finish_import",
       "import_book",

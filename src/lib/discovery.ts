@@ -72,7 +72,7 @@ async function getJson(url: string, revalidate = DAY): Promise<unknown> {
 }
 
 /** Never let one slow or failing source take a row (or the page) down with it. */
-async function quietly<T>(work: PromiseLike<T>, fallback: T, what: string): Promise<T> {
+export async function quietly<T>(work: PromiseLike<T>, fallback: T, what: string): Promise<T> {
   try {
     return await work;
   } catch (error) {
@@ -356,7 +356,7 @@ export interface DiscoverOptions {
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** What every row needs to know about the reader: their shelf, dismissals, taste, series and people. */
-async function readerContext(supabase: SupabaseClient, userId: string) {
+export async function readerContext(supabase: SupabaseClient, userId: string) {
   const [signals, shelf, dismissals, tuned, favorites] = await Promise.all([
     quietly(
       supabase.rpc("people_signals").then(({ data, error }) => {
@@ -476,13 +476,13 @@ type ReaderContext = Awaited<ReturnType<typeof readerContext>>;
 // Similar books: shared specific subjects, not one broad genre
 // ---------------------------------------------------------------------------
 
-interface SeedBook {
+export interface SeedBook {
   title: string;
   authors: string[];
   open_library_id: string | null;
 }
 
-const minLength = (a: number | null, b: number | null) => (a && b ? Math.min(a, b) : (a ?? b));
+export const minLength = (a: number | null, b: number | null) => (a && b ? Math.min(a, b) : (a ?? b));
 
 const WORK_ID = /^OL\d+W$/;
 
@@ -576,6 +576,45 @@ async function similarToSeeds(
   };
 }
 
+/**
+ * The books that say what a reader loves: rated 4★ or more, picked in "Tune your picks", or on
+ * their Top 8. Readers who don't rate get their finished books instead.
+ */
+export function favouriteBooks({ shelf, taste, favorites }: Pick<ReaderContext, "shelf" | "taste" | "favorites">): SeedBook[] {
+  const lovedBooks: SeedBook[] = [
+    ...shelf
+      .filter((e) => (e.rating ?? 0) >= 8)
+      .sort(
+        (a, b) =>
+          (b.rating ?? 0) - (a.rating ?? 0) ||
+          (b.reviewed_at ?? b.updated_at).localeCompare(a.reviewed_at ?? a.updated_at),
+      )
+      .slice(0, 10)
+      .map((e) => e.book),
+    ...taste.loved.map((c) => ({ title: c.title, authors: c.authors, open_library_id: c.openLibraryId })),
+    ...favorites.filter((f) => !shelf.some((e) => e.book.id === f.id && (e.rating ?? 0) >= 8)),
+  ];
+  if (lovedBooks.length >= 2) return lovedBooks;
+  return [
+    ...lovedBooks,
+    ...shelf
+      .filter((e) => e.status === "finished" && (e.rating === null || e.rating >= 6))
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+      .slice(0, 6)
+      .map((e) => e.book),
+  ];
+}
+
+/** What several books are about, in one Open Library search (cached for a month), by work id. */
+export async function subjectsByWork(books: SeedBook[]): Promise<Map<string, SubjectProfile>> {
+  const ids = [...new Set(books.map((b) => b.open_library_id).filter((id): id is string => !!id && WORK_ID.test(id)))].sort();
+  if (ids.length === 0) return new Map();
+  const q = `key:(${ids.map((id) => `/works/${id}`).join(" OR ")})`;
+  const json = await quietly(getJson(searchUrl(q, { limit: ids.length, fields: "key,subject" }), MONTH), null, "subjects");
+  const docs = (json as { docs?: { key?: unknown; subject?: unknown }[] } | null)?.docs ?? [];
+  return new Map(docs.map((d) => [String(d.key ?? "").replace(/^\/works\//, ""), subjectProfile(d.subject)]));
+}
+
 /** "More like this" for one book. */
 async function similarTo(
   seed: SeedBook,
@@ -646,7 +685,7 @@ export async function loadDiscover(
     opts.quick ? Promise.resolve([] as ClubWantRow[]) : rpcRows<ClubWantRow>("club_wants", { p_limit: 20 }),
     readerContext(supabase, userId),
   ]);
-  const { shelf, known, muted, seen, taste, favorites, learned, seriesProgress, seriesInfo, signalByKey, annotate } = ctx;
+  const { shelf, known, muted, seen, taste, learned, seriesProgress, seriesInfo, signalByKey, annotate } = ctx;
   const seed = `${userId}|${today()}`;
   const maxPages = minLength(taste.maxPages, learned.maxPages);
   // Genres the reader keeps turning down stay out of rows from outside sources;
@@ -768,31 +807,7 @@ export async function loadDiscover(
 
   // 4. Based on your favourites: what several loved books have in common (Open Library's
   // specific subjects), not one book. Single-book "More like this" lives on each book's page.
-  // Readers who don't rate get their finished books instead.
-  const lovedBooks: SeedBook[] = [
-    ...shelf
-      .filter((e) => (e.rating ?? 0) >= 8)
-      .sort(
-        (a, b) =>
-          (b.rating ?? 0) - (a.rating ?? 0) ||
-          (b.reviewed_at ?? b.updated_at).localeCompare(a.reviewed_at ?? a.updated_at),
-      )
-      .slice(0, 10)
-      .map((e) => e.book),
-    ...taste.loved.map((c) => ({ title: c.title, authors: c.authors, open_library_id: c.openLibraryId })),
-    ...favorites.filter((f) => !shelf.some((e) => e.book.id === f.id && (e.rating ?? 0) >= 8)),
-  ];
-  const favourites =
-    lovedBooks.length >= 2
-      ? lovedBooks
-      : [
-          ...lovedBooks,
-          ...shelf
-            .filter((e) => e.status === "finished" && (e.rating === null || e.rating >= 6))
-            .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-            .slice(0, 6)
-            .map((e) => e.book),
-        ];
+  const favourites = favouriteBooks(ctx);
   const seedsToday = await Promise.all(dailyMix(favourites, seed, opts.quick ? 3 : 6).map((f) => profiled(f)));
   const dislikedSubjects = opts.quick ? new Set<string>() : await dislikedSubjectsFor(ctx);
   if (seedsToday.length > 0) {
@@ -991,7 +1006,7 @@ function pushRow(
   if (items.length > 0) rows.push({ id, title, note, items: items.slice(0, ROW_SIZE) });
 }
 
-async function addOutsideRatings(rows: SuggestionRow[]) {
+export async function addOutsideRatings(rows: SuggestionRow[]) {
   const need = rows.flatMap((r) => r.items).filter((s) => !s.rating && s.candidate.openLibraryId);
   if (need.length === 0) return;
   const works = await fillFacts(

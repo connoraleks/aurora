@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { SPINE_BANDS, SPINE_TYPE, fallbackPalette, type SpineLayout, type SpinePalette } from "@/domain/spines";
+import { type SpineMark, type SpineRect } from "@/domain/spine-bindings";
+import { SPINE_TYPE, fallbackPalette, spinePaint, type SpineLayout, type SpinePalette } from "@/domain/spines";
 import type { ShelfLook } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
 import { SPINE_FONT_CLASS } from "@/lib/spine-fonts";
@@ -8,30 +9,65 @@ import { shelfProps } from "./shelf-look";
 /** A size as a share of the shelf's height (--spine-h, set by .spine-shelf in globals.css). */
 const h = (share: number) => `calc(var(--spine-h) * ${share})`;
 
+const place = (box: SpineRect) => ({ left: h(box.x), top: h(box.y), width: h(box.w), height: h(box.h) });
+
+/** The class that paints each thing printed on a spine (globals.css). */
+const MARK_CLASS: Record<SpineMark["kind"], string> = {
+  rule: "spine-rule",
+  hairline: "spine-hairline",
+  block: "spine-block",
+  stripe: "spine-block",
+  band: "spine-raised",
+  label: "spine-label",
+  diamond: "spine-diamond",
+  lozenge: "spine-lozenge",
+  dot: "spine-dot",
+};
+
+/** The bindings printed on a smooth jacket or paperback; the rest are woven cloth or leather. */
+const SMOOTH = new Set<SpineLayout["binding"]>(["jacket", "block", "stripe"]);
+
 /**
- * One book standing spine-out: its cover's colors, two bands near the top, the title down the
- * spine in its genre's type and the author's surname at the foot. Sizes come from
- * spineLayout (src/domain/spines.ts), the same rules the iPhone app draws with.
+ * One book standing spine-out, bound to suit its genre: its cover's colors as they'd look
+ * printed, the rules or blocks of its binding, the title down the spine in its genre's type and
+ * the author's surname. Everything's size and place comes from spineLayout (src/domain/spines.ts),
+ * the same rules the iPhone app draws with.
  */
 export function SpineFace({ title, layout, palette, className }: { title: string; layout: SpineLayout; palette?: SpinePalette | null; className?: string }) {
-  const colors = palette ?? fallbackPalette(title);
+  const paint = spinePaint(palette ?? fallbackPalette(title));
+  const { binding, author } = layout;
   const type = SPINE_TYPE[layout.style];
+  const face = cn(SPINE_FONT_CLASS[layout.style], type.upper && "uppercase tracking-[0.04em]");
   return (
     <span
-      className={cn("spine", className)}
-      style={{ width: h(layout.width), height: h(layout.height), backgroundColor: colors.base, color: colors.ink, "--spine-accent": colors.accent } as React.CSSProperties}
+      aria-hidden
+      className={cn("spine", SMOOTH.has(binding) && "spine-smooth", binding === "stripe" && "spine-paperback", className)}
+      style={
+        {
+          width: h(layout.width),
+          height: h(layout.height),
+          "--spine-base": paint.base,
+          "--spine-accent": binding === "jacket" || binding === "block" ? paint.plate : paint.accent,
+          "--spine-ink": paint.ink,
+          "--spine-paper": paint.paper,
+          "--spine-paper-ink": paint.paperInk,
+        } as React.CSSProperties
+      }
     >
-      {SPINE_BANDS.map((b) => (
-        <span key={b.top} aria-hidden className="spine-band" style={{ top: h(b.top), opacity: b.opacity }} />
+      {layout.marks.map((mark, i) => (
+        <span key={i} className={cn("spine-mark", MARK_CLASS[mark.kind])} style={place(mark)} />
       ))}
-      <span aria-hidden className={cn("spine-title", SPINE_FONT_CLASS[layout.style], type.upper && "uppercase tracking-[0.04em]")} style={{ fontSize: h(layout.titleSize) }}>
-        {layout.lines.map((line, i) => (
+      <span className={cn("spine-text", face)} style={{ ...place(layout.title), fontSize: h(layout.title.size), color: binding === "label" ? paint.paperInk : paint.ink }}>
+        {layout.title.lines.map((line, i) => (
           <span key={i}>{line}</span>
         ))}
       </span>
-      {layout.author && (
-        <span aria-hidden className="spine-author" style={{ fontSize: h(layout.authorSize) }}>
-          <span>{layout.author}</span>
+      {author && (
+        <span
+          className={cn("spine-text", author.across ? cn("spine-across", face) : "spine-author")}
+          style={{ ...place(author), fontSize: h(author.size), color: binding === "jacket" ? paint.plateInk : paint.ink }}
+        >
+          <span>{author.text}</span>
         </span>
       )}
     </span>

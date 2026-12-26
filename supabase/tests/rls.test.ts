@@ -403,6 +403,26 @@ describe("cover palettes", () => {
   });
 });
 
+describe("a club book's finish date", () => {
+  const set = (who: string, day: string | null) =>
+    db.as(who, (q) => q<{ id: string }>("update public.club_books set finish_by = $2 where id = $1 returning id", [clubBookId, day]));
+  const read = async (who: string) =>
+    (await db.as(who, (q) => q<{ day: string | null }>("select finish_by::text as day from public.club_books where id = $1", [clubBookId])))[0]?.day;
+
+  it("is the owner's and admins' to set and take away, and every member's to see", async () => {
+    expect(await set(admin, "2027-01-14")).toHaveLength(1);
+    expect(await read(member)).toBe("2027-01-14");
+    expect(await read(outsider)).toBeUndefined();
+
+    expect(await set(member, "2027-02-01")).toHaveLength(0);
+    expect(await set(outsider, "2027-02-01")).toHaveLength(0);
+    expect(await read(member)).toBe("2027-01-14");
+
+    expect(await set(owner, null)).toHaveLength(1);
+    expect(await read(member)).toBeNull();
+  });
+});
+
 describe("meetings", () => {
   it("are created by admins and RSVP'd by members", async () => {
     await expectDenied(

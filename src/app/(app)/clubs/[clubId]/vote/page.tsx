@@ -8,7 +8,17 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { getClub, getRound, getRounds, type RoundDetail } from "@/lib/data";
+import { WishedBook } from "@/components/wished-book";
+import {
+  getClub,
+  getClubWishlists,
+  getRound,
+  getRounds,
+  getVoteBooks,
+  type ClubDetail,
+  type RoundDetail,
+  type WishlistOverlap,
+} from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
 import { cancelRoundAction, withdrawNominationAction } from "./actions";
 import { Ballot } from "./ballot";
@@ -62,6 +72,57 @@ function Results({ detail }: { detail: RoundDetail }) {
   );
 }
 
+/**
+ * No round open: what the club wants to read, from the wishlists. An admin ticks books and
+ * starts the round with them; everyone else sees what could be up next.
+ */
+async function NoRound({ club, isAdmin, viewerId }: { club: ClubDetail; isAdmin: boolean; viewerId: string | null }) {
+  const [books, shares] = await Promise.all([getVoteBooks(club.id), getClubWishlists(club.id)]);
+  // Shares from people who left don't count.
+  const lists = shares.filter((s) => club.members.some((m) => m.user_id === s.user_id));
+  const mine = lists.some((s) => s.user_id === viewerId);
+  const row = (b: WishlistOverlap) => <WishedBook book={b} club={club} lists={lists.length} />;
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-col gap-1">
+          <CardTitle>{isAdmin ? "Start a round" : "No round open"}</CardTitle>
+          <p className="text-sm text-ink-muted">
+            {isAdmin
+              ? books.length > 0
+                ? "Pick what to vote on, from your wishlists. Everyone can add more before voting opens."
+                : "Members suggest books, then you open voting."
+              : books.length > 0
+                ? "An admin starts the next one. This is what the club wants to read so far."
+                : "An admin can start the next round."}
+          </p>
+        </div>
+      </CardHeader>
+      <CardBody className="flex flex-col gap-4">
+        {isAdmin ? (
+          <StartRoundForm
+            clubId={club.id}
+            books={books.map((b) => ({ id: b.book_id, title: b.title, shared: b.wanted_count > 1, row: row(b) }))}
+          />
+        ) : (
+          books.length > 0 && (
+            <ul className="grid grid-cols-1 gap-x-8 lg:grid-cols-2">
+              {books.map((b) => (
+                <li key={b.book_id} className="flex min-w-0 items-center gap-3 border-b border-line py-3">
+                  {row(b)}
+                </li>
+              ))}
+            </ul>
+          )
+        )}
+        <ButtonLink href={`/clubs/${club.id}/wishlists`} size="sm" variant="ghost" edge="start" className="self-start">
+          {mine ? "See everyone's wishlists" : "Bring your wishlist, and its books show here"}
+        </ButtonLink>
+      </CardBody>
+    </Card>
+  );
+}
+
 export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vote">) {
   const { clubId } = await params;
   // A malformed id would make the list queries throw (500) before the club check runs.
@@ -73,21 +134,14 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
   const openDetail = open ? await getRound(open.id) : null;
   const lastClosed = rounds.find((r) => r.status === "closed");
   const lastDetail = lastClosed ? await getRound(lastClosed.id) : null;
-  const myNominations = openDetail?.nominations.filter((n) => n.nominated_by === viewer?.id).length ?? 0;
+  const myNominations = openDetail?.nominations.filter((n) => n.nominated_by === viewer?.id && !n.from_overlap).length ?? 0;
 
   return (
     <>
       <PageHeader back={{ href: `/clubs/${club.id}`, label: club.name }} title="Pick the next book" description="Nominate, rank, and let the count decide." />
       <div className="flex flex-col gap-6">
         {!openDetail ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>No round open</CardTitle>
-            </CardHeader>
-            <CardBody>
-              {isAdmin ? <StartRoundForm clubId={club.id} /> : <p className="text-sm text-ink-muted">An admin can start the next round.</p>}
-            </CardBody>
-          </Card>
+          <NoRound club={club} isAdmin={isAdmin} viewerId={viewer?.id ?? null} />
         ) : (
           <Card>
             <CardHeader>
@@ -101,7 +155,16 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
               {openDetail.round.status === "nominating" && (
                 <>
                   {openDetail.nominations.length === 0 ? (
-                    <EmptyState title="No nominations yet">Be the first to suggest something.</EmptyState>
+                    <EmptyState
+                      title="No nominations yet"
+                      action={
+                        <ButtonLink href={`/clubs/${club.id}/wishlists`} size="sm" variant="secondary">
+                          See what everyone wants to read
+                        </ButtonLink>
+                      }
+                    >
+                      Be the first to suggest something.
+                    </EmptyState>
                   ) : (
                     <ul className="flex flex-col divide-y divide-line">
                       {openDetail.nominations.map((n) => (

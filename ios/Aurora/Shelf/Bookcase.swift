@@ -101,6 +101,8 @@ enum Bookcase {
         /// Set on series shelves when sorting by series: "2 of 5 read · Next up", and "+ Add" slots.
         var summary: String? = nil
         var missing: [MissingSeriesBook] = []
+        /// The series' key, on a series shelf.
+        var seriesKey: String? = nil
         /// Shown in place of the book count ("4 series").
         var count: String? = nil
     }
@@ -216,7 +218,7 @@ enum Bookcase {
         if sort == .series {
             // One shelf per series in reading order, then everything else, so no book is hidden.
             let (series, standalone) = SeriesShelf.shelves(entries, missing: missing)
-            var sections = series.map { Section(id: "series-\($0.key)", title: $0.name, entries: $0.entries, summary: $0.summary, missing: $0.missing) }
+            var sections = series.map { Section(id: "series-\($0.key)", title: $0.name, entries: $0.entries, summary: $0.summary, missing: $0.missing, seriesKey: $0.key) }
             if !standalone.isEmpty {
                 sections.append(Section(id: "standalone", title: series.isEmpty ? "No series found yet" : "Not in a series", entries: standalone))
             }

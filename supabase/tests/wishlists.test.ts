@@ -34,6 +34,9 @@ async function want(user: string, bookId: string, status = "want_to_read") {
   return row.id;
 }
 
+const everyWish = (user: string, club = clubId) =>
+  db.as(user, (q) => q<Overlap>("select * from public.club_wishlist_books($1)", [club]));
+
 const overlap = (user: string) =>
   db.as(user, (q) => q<Overlap>("select * from public.club_wishlist_overlap($1)", [clubId]));
 
@@ -115,6 +118,9 @@ describe("club wishlists", () => {
     expect((await overlap(cat)).some((r) => r.title === "Harry Potter and the Philosopher's Stone")).toBe(true);
     expect((await overlap(ana)).some((r) => r.title === "Harry Potter and the Philosopher's Stone")).toBe(false);
     expect((await overlap(ben)).some((r) => r.title === "Harry Potter and the Philosopher's Stone")).toBe(false);
+    // Nor does the page's list of what the others want, while their shelves are hidden.
+    expect((await everyWish(cat)).map((r) => r.title).sort()).toEqual((await overlap(cat)).map((r) => r.title).sort());
+    expect(await everyWish(ana)).toEqual([]);
   });
 
   it("ranks by how many want it and stops counting people who leave or block", async () => {
@@ -170,5 +176,140 @@ describe("club wishlists", () => {
   it("drops the share when the shelf it points at is deleted", async () => {
     await db.as(ben, (q) => q("delete from public.collections where user_id = $1", [ben]));
     expect(await db.admin("select 1 from public.club_wishlists where user_id = $1", [ben])).toHaveLength(0);
+  });
+});
+
+/** Connor's club: three members, three lists, shelves clubmates may see, one book on two of them. */
+describe("a small club whose shelves are open", () => {
+  let dana: string;
+  let eli: string;
+  let fay: string; // shows their shelf to nobody
+  let club: string;
+  let shared: string;
+  let single: string;
+  let elisShelf: string;
+
+  const titles = async (user: string) => (await everyWish(user, club)).map((r) => r.title).sort();
+  const overlaps = (user: string) =>
+    db.as(user, async (q) => (await q<Overlap>("select * from public.club_wishlist_overlap($1)", [club])).map((r) => r.title));
+
+  beforeAll(async () => {
+    dana = await db.createUser("wl-dana@example.com");
+    eli = await db.createUser("wl-eli@example.com");
+    fay = await db.createUser("wl-fay@example.com");
+    club = await db.as(dana, async (q) => (await q<{ id: string }>("select public.create_club('Small club') as id"))[0].id);
+    await db.admin("insert into public.club_memberships (club_id, user_id, role) values ($1, $2, 'member'), ($1, $3, 'member')", [club, eli, fay]);
+    await db.admin("insert into public.user_settings (user_id, shelf_visibility) values ($1, 'only_me')", [fay]);
+    shared = await book("Wanted By Two", ["Writer One"]);
+    single = await book("Wanted By Eli", ["Writer Two"]);
+    const secret = await book("Eli's Private Wish", ["Writer Three"]);
+    const hidden = await book("Wanted By Fay", ["Writer Four"]);
+    elisShelf = await db.as(eli, async (q) => (await q<{ id: string }>("insert into public.collections (name) values ('For the club') returning id"))[0].id);
+    for (const b of [shared, single, secret]) {
+      const copy = await want(eli, b);
+      await db.as(eli, (q) => q("insert into public.collection_books (collection_id, user_book_id) values ($1, $2)", [elisShelf, copy]));
+    }
+    await db.as(eli, (q) => q("update public.user_books set private = true where book_id = $1", [secret]));
+    await want(dana, shared);
+    await want(dana, await book("Wanted By Dana", ["Writer Five"]));
+    await want(fay, hidden);
+    await db.as(dana, (q) => q("insert into public.club_wishlists (club_id) values ($1)", [club]));
+    await db.as(eli, (q) => q("insert into public.club_wishlists (club_id, collection_id) values ($1, $2)", [club, elisShelf]));
+    await db.as(fay, (q) => q("insert into public.club_wishlists (club_id) values ($1)", [club]));
+  });
+
+  it("tells the two people who share a book that they do", async () => {
+    expect(await overlaps(dana)).toEqual(["Wanted By Two"]);
+    expect(await overlaps(eli)).toEqual(["Wanted By Two"]);
+  });
+
+  it("shows what the others want, and leaves out private books and hidden shelves", async () => {
+    expect(await titles(dana)).toEqual(["Wanted By Eli", "Wanted By Two"]);
+    expect(await titles(eli)).toEqual(["Wanted By Dana", "Wanted By Two"]);
+    // Fay hides their shelf, so nobody is shown their wish; they still see the open ones.
+    expect(await titles(fay)).toEqual(["Wanted By Dana", "Wanted By Eli", "Wanted By Two"]);
+    expect(await everyWish(outsider, club)).toEqual([]);
+  });
+
+  it("says nothing of a hidden shelf's wish until two other people want the book", async () => {
+    const copy = await want(fay, single);
+    // Eli and Fay both want it now: two people besides Dana.
+    expect((await everyWish(dana, club)).find((r) => r.title === "Wanted By Eli")!.wanted_by.sort()).toEqual([eli, fay].sort());
+    // Eli isn't told: besides them only Fay wants it, and Fay's shelf is hidden.
+    expect(await titles(eli)).toEqual(["Wanted By Dana", "Wanted By Two"]);
+    expect(await overlaps(eli)).toEqual(["Wanted By Two"]);
+    await db.as(fay, (q) => q("delete from public.user_books where id = $1", [copy]));
+  });
+
+  it("follows the reader's own choice of who sees their shelf, and blocks", async () => {
+    await db.admin("insert into public.user_settings (user_id, shelf_visibility) values ($1, 'friends')", [eli]);
+    expect(await titles(dana)).toEqual([]);
+    await db.admin("insert into public.friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')", [dana, eli]);
+    expect(await titles(dana)).toEqual(["Wanted By Eli", "Wanted By Two"]);
+    await db.admin("delete from public.user_settings where user_id = $1", [eli]);
+
+    await db.as(fay, (q) => q("insert into public.blocks (blocked_id) values ($1)", [eli]));
+    expect(await titles(fay)).toEqual(["Wanted By Dana", "Wanted By Two"]);
+    await db.as(fay, (q) => q("delete from public.blocks where blocked_id = $1", [eli]));
+  });
+
+  it("lists what the club could vote on, your own wishes too, most wanted first", async () => {
+    const forVote = (user: string) =>
+      db.as(user, async (q) => (await q<Overlap>("select * from public.club_vote_books($1)", [club])).map((r) => r.title));
+    const danas = await forVote(dana);
+    expect(danas[0]).toBe("Wanted By Two");
+    expect([...danas].sort()).toEqual(["Wanted By Dana", "Wanted By Eli", "Wanted By Two"]);
+    // Fay sees their own wish; nobody else does.
+    expect((await forVote(fay)).sort()).toEqual(["Wanted By Dana", "Wanted By Eli", "Wanted By Fay", "Wanted By Two"]);
+    expect(await forVote(outsider)).toEqual([]);
+  });
+
+  it("takes turns between the members' lists, so a long one doesn't fill the vote", async () => {
+    const extra: string[] = [];
+    for (const n of [1, 2, 3]) extra.push(await want(dana, await book(`Dana's Pile ${n}`, [`Pile Writer ${n}`])));
+    const rows = await db.as(dana, (q) => q<Overlap>("select * from public.club_vote_books($1, 3)", [club]));
+    expect(rows.map((r) => r.title)).toEqual(expect.arrayContaining(["Wanted By Two", "Wanted By Eli"]));
+    await db.as(dana, (q) => q("delete from public.user_books where id = any ($1)", [extra]));
+  });
+
+  it("starts a round with the books an admin ticks, and only ones they're shown", async () => {
+    const [hidden] = await db.admin<{ id: string }>("select id from public.books where title = 'Wanted By Fay'");
+    const start = (user: string, title: string | null, books: string[]) =>
+      db.as(user, async (q) => (await q<{ id: string }>("select public.start_round($1, $2, 1, $3) as id", [club, title, books]))[0].id);
+    await expect(start(eli, "Mine", [])).rejects.toThrow(/only club admins/);
+
+    const round = await start(dana, "  ", [shared, single, hidden.id]);
+    const noms = await db.as(eli, (q) =>
+      q<{ title: string; pitch: string }>(
+        "select b.title, n.pitch from public.round_nominations n join public.books b on b.id = n.book_id where n.round_id = $1 order by 1",
+        [round],
+      ),
+    );
+    expect(noms).toEqual([
+      { title: "Wanted By Eli", pitch: "From our wishlists" },
+      { title: "Wanted By Two", pitch: "On 2 wishlists" },
+    ]);
+    const [{ title }] = await db.admin<{ title: string }>("select title from public.book_rounds where id = $1", [round]);
+    expect(title).toMatch(/^[A-Z][a-z]+ pick$/);
+    await expect(start(dana, "Another", [])).rejects.toThrow(/book_rounds_one_open/);
+
+    // The admin's own nomination is still theirs to use.
+    const own = await book("Dana's Own Nomination", ["Writer Six"]);
+    await db.as(dana, (q) => q("insert into public.round_nominations (round_id, book_id) values ($1, $2)", [round, own]));
+    await db.admin("delete from public.book_rounds where id = $1", [round]);
+  });
+
+  it("puts a book wanted from the page on the shelf the member brought", async () => {
+    const wish = (await everyWish(eli, club)).find((r) => r.title === "Wanted By Dana")!;
+    await want(eli, wish.book_id);
+    expect(await overlaps(eli)).toEqual(["Wanted By Two"]); // on Want to read, but Eli brought a shelf
+    const put = (user: string) => db.as(user, (q) => q("select public.put_on_club_wishlist($1, $2)", [club, wish.book_id]));
+    await put(eli);
+    await put(eli); // twice is fine
+    expect((await overlaps(eli)).sort()).toEqual(["Wanted By Dana", "Wanted By Two"]);
+    // Somebody who brought their Want to read list has nothing more to do, and an outsider can't.
+    await put(dana);
+    await put(outsider);
+    expect(await db.admin("select 1 from public.collection_books where collection_id = $1", [elisShelf])).toHaveLength(4);
   });
 });

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A club's page as a hub (Connor's pick, 2026-12-19, replacing four numbered sections),
 /// matching the website's /clubs/[id]: the first card answers "this week" (the book with
-/// Discussion and Log, the next meeting with RSVP), and one list under it opens everything
+/// Discussion and Log, the day to finish it by, the next meeting with RSVP), and one list under it opens everything
 /// else, each row with a short status (ClubHub). The things you do for the club are on those
 /// pages: Invite on People, Choose a book on Books, Schedule on Meetings, Start a poll on Polls.
 /// The gear opens Club settings.
@@ -44,6 +44,8 @@ struct ClubView: View {
     @State private var showsInvites = false
     @State private var openedInvites = false
     @State private var scheduling = false
+    /// The current book, while its finish date is being picked.
+    @State private var datingBook: ClubBook?
     @State private var showsSettings = false
     /// Set when you leave or delete the club from settings: the page closes once the sheet has.
     @State private var leftClub = false
@@ -97,6 +99,9 @@ struct ClubView: View {
         }
         .sheet(isPresented: $scheduling) {
             if let club { MeetingFormSheet(api: api, clubId: club.id, books: club.books, meeting: nil) { _ in await load() } }
+        }
+        .sheet(item: $datingBook) { book in
+            ClubFinishBySheet(api: api, clubId: clubId, book: book) { await load() }
         }
         .sheet(isPresented: $showsSettings, onDismiss: { if leftClub { dismiss() } }) {
             if let club {
@@ -167,8 +172,15 @@ struct ClubView: View {
                     Button("Choose a book") { choosingBook = true }.buttonStyle(.smallPill(selected: true))
                 }
             }
-            RowDivider()
-            nextMeeting(club)
+            if let current = club.current, ClubFinishByRow.shows(current, canEdit: club.myRole.isAdmin) {
+                RowDivider()
+                ClubFinishByRow(book: current, canEdit: club.myRole.isAdmin) { datingBook = current }
+            }
+            // A club that runs on a finish date and its comments needn't hear about meetings.
+            if club.meetings.first != nil || club.myRole.isAdmin || club.current?.finishBy == nil {
+                RowDivider()
+                nextMeeting(club)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
@@ -183,13 +195,12 @@ struct ClubView: View {
             me: me,
             nameOf: { club.name(of: $0) }
         )
-        let finishBy = current.finishBy.flatMap(DateFormatting.monthDay).map { "Finish by \($0)" }
         // At accessibility sizes the cover goes above the title and buttons.
         return AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))) {
             BookCoverLink(bookId: current.bookId, book: current.book, width: 64)
             VStack(alignment: .leading, spacing: 4) {
                 BookTitleLink(bookId: current.bookId, title: current.book.title, size: 20)
-                AuthorLinks(authors: current.book.authors, font: .footnote, trailing: finishBy)
+                AuthorLinks(authors: current.book.authors, font: .footnote)
                 // A full 44 pt row with a chevron, so it reads as something to tap.
                 NavigationLink(value: ClubRoute.books(club.id)) {
                     HStack(spacing: 4) {
@@ -247,7 +258,7 @@ struct ClubView: View {
             SectionHeaderRow(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Next meeting").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
-                    Text(club.myRole.isAdmin ? "Nothing scheduled yet." : "Nothing scheduled yet. An admin will set one.")
+                    Text(ClubHub.noMeeting(isAdmin: club.myRole.isAdmin))
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
             } trailing: {
@@ -261,7 +272,7 @@ struct ClubView: View {
     // MARK: The list
 
     private func rows(_ club: AuroraAPI.ClubDetail) -> some View {
-        let vote = ClubHub.vote(title: openRound?.title, status: openRound?.status)
+        let vote = ClubHub.vote(title: openRound?.title, status: openRound?.status, lists: wishlists.count)
         let pastUnread = pastBooks.reduce(0) { $0 + (unread[$1.id] ?? 0) }
         let ranked = board.map { ClubHub.Week(userId: $0.userId, days: $0.daysThisWeek) }
         // Reports wait for an admin, so they come first; settled ones stay in Club settings.

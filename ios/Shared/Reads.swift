@@ -27,7 +27,7 @@ enum Reads {
     static let myClubColumns = "role, clubs!inner(id, name, description, club_memberships(count))"
     static let myShelfColumns = "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url, own_series_name, own_series_position, own_genre, library_position, read_position, stack_id, stack_position, last_active_at"
     static let nextMeetingColumns = "id, club_id, club_book_id, title, starts_at, club_book:club_books!inner(book_id)"
-    static let nominationColumns = "id, book_id, nominated_by, pitch, book:books!inner(id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id, cover_url:shown_cover), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)"
+    static let nominationColumns = "id, book_id, nominated_by, from_overlap, pitch, book:books!inner(id, title, subtitle, authors, published_year, page_count, series_name, series_position, series_count, hardcover_series_id, cover_url:shown_cover), nominator:profiles!round_nominations_nominated_by_fkey(username, display_name)"
     static let notificationColumns = "id, kind, club_id, subject_id, data, created_at, updated_at, read_at"
     static let openRoundColumns = "id, club_id, title, club:clubs!inner(name)"
     static let person = "id, username, display_name, avatar_url"
