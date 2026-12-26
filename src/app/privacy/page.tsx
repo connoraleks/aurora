@@ -42,6 +42,11 @@ export default function PrivacyPage() {
             in the app&rsquo;s Settings; the ones you make after that stay on that iPhone.
           </li>
           <li>
+            The page you&rsquo;re on in each ebook and comic you read in the iPhone app, so another device opens at the
+            same one. It is a position and a percent, with no text from the book. Only you can see it, and the same
+            switch turns it off.
+          </li>
+          <li>
             Your page: your status line, the look you pick for it, your Top 8 and theme book, and guestbook notes
             (the ones friends leave on your page and the ones you leave on theirs).
           </li>
@@ -70,8 +75,10 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="What we don't keep">
-        Book files stay on your device. Ebooks and comics you open in the iPhone app are never uploaded, and we never
-        share book files between people. Story
+        Book files stay yours. Ebooks and comics you open in the iPhone app stay on your device and, if you turn that
+        on, in your own iCloud. Apple keeps them there for you, with a small note of which book in your library each
+        file is. We can&rsquo;t see your iCloud, book files are never sent to us, and we never share them between
+        people. Story
         recaps and questions about a book run on your iPhone with Apple Intelligence; the book&rsquo;s text is not
         sent to us or to anyone else. Screenshots you use to log audiobook progress are read on your device and are
         not uploaded. (On the website, the tool that reads them is downloaded once from a public code host; your

@@ -46,13 +46,12 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
-    id: "2026-12-26b",
+    id: "2026-12-26c",
     // The author page: about when its pull request merges.
-    liveAt: "2026-12-27T03:00:00Z",
+    liveAt: "2026-12-27T18:00:00Z",
     items: [
       {
         title: "See your place in an author's books",
-        headline: true,
         how: "Tap an author's name on any book. Each series is in order with the ones you've read ticked off, and Up next is the book after the one you're on.",
         icon: "book",
         action: { label: "Find an author", to: "search" },
@@ -61,6 +60,27 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         title: "Favorite an author from their page",
         how: "Tap Favorite and they join the favorite authors on your profile. You can also see your average rating and which friends read them.",
         icon: "star",
+      },
+    ],
+  },
+  {
+    id: "2026-12-26b",
+    // iCloud library and exact place: about when their pull request merges.
+    liveAt: "2026-12-27T18:00:00Z",
+    items: [
+      {
+        title: "Your ebooks and comics on every device",
+        headline: true,
+        how: "Keep them in your own iCloud and they show up on your other iPhones and iPads, ready to download. Turn it on in Settings, under Book files.",
+        icon: "download",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
+      },
+      {
+        title: "Pick up on the exact page",
+        how: "Close a book on one device and it opens at the same page on the other, with a way back to where you were.",
+        icon: "book",
+        platforms: ["ios"],
       },
     ],
   },
