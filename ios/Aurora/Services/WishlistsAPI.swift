@@ -65,6 +65,12 @@ extension AuroraAPI {
         return try await client.rpc("club_wishlist_overlap", params: Params(p_club: clubId, p_limit: limit)).execute().value
     }
 
+    /// What the club could vote on next: its wishes, yours too, most wanted first.
+    func voteBooks(clubId: UUID) async throws -> [WishlistOverlap] {
+        struct Params: Encodable { let p_club: UUID }
+        return try await client.rpc("club_vote_books", params: Params(p_club: clubId)).execute().value
+    }
+
     /// The website picks the books and words the reasons (src/lib/club-wishlists.ts), so both apps
     /// suggest the same ones.
     func clubWishlistPage(clubId: UUID) async throws -> ClubWishlistPage {

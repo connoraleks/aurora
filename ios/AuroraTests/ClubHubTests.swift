@@ -32,6 +32,7 @@ final class ClubHubTests: XCTestCase {
         XCTAssertEqual(ClubHub.reports(open: 2), "2 reports to look at")
         XCTAssertEqual(ClubHub.vote(title: nil, status: nil).line, "No round open")
         XCTAssertNil(ClubHub.vote(title: nil, status: nil).badge)
+        XCTAssertEqual(ClubHub.vote(title: nil, status: nil, lists: 3).line, "No round open: see what the club wants")
         XCTAssertEqual(ClubHub.vote(title: "Spring", status: "voting").line, "Spring: voting open")
         XCTAssertEqual(ClubHub.vote(title: "Spring", status: "voting").badge, "Vote")
         XCTAssertEqual(ClubHub.vote(title: "Spring", status: "nominating").line, "Spring: nominations open")

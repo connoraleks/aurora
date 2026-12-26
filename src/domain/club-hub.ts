@@ -46,9 +46,12 @@ export interface RoundLike {
   status: string;
 }
 
-/** The vote row: what the open round is doing, and the word on its badge (none when closed). */
-export function voteStatus(round: RoundLike | null | undefined): { line: string; badge: string | null } {
-  if (!round) return { line: "No round open", badge: null };
+/**
+ * The vote row: what the open round is doing, and the word on its badge (none when closed).
+ * With no round open but wishlists in, the page shows what the club could vote on.
+ */
+export function voteStatus(round: RoundLike | null | undefined, lists = 0): { line: string; badge: string | null } {
+  if (!round) return { line: lists > 0 ? "No round open: see what the club wants" : "No round open", badge: null };
   if (round.status === "voting") return { line: `${round.title}: voting open`, badge: "Vote" };
   return { line: `${round.title}: nominations open`, badge: "Nominate" };
 }

@@ -28,8 +28,9 @@ enum ClubHub {
     }
 
     /// The vote row: what the open round is doing, and the word on its badge (none when closed).
-    static func vote(title: String?, status: String?) -> (line: String, badge: String?) {
-        guard let title, let status else { return ("No round open", nil) }
+    /// With no round open but wishlists in, the page shows what the club could vote on.
+    static func vote(title: String?, status: String?, lists: Int = 0) -> (line: String, badge: String?) {
+        guard let title, let status else { return (lists > 0 ? "No round open: see what the club wants" : "No round open", nil) }
         if status == "voting" { return ("\(title): voting open", "Vote") }
         return ("\(title): nominations open", "Nominate")
     }

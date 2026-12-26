@@ -1,9 +1,7 @@
-import { Fragment, Suspense } from "react";
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { BookCoverLink } from "@/components/book-links";
 import { PersonLink } from "@/components/person-link";
 import { SuggestionRowView } from "@/components/suggestion-card";
 import { Avatar } from "@/components/ui/avatar";
@@ -11,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { WishedBook } from "@/components/wished-book";
 import { listPrivacy } from "@/domain/club-wishlists";
 import { loadClubWishlistRows } from "@/lib/club-wishlists";
 import { cn } from "@/lib/cn";
@@ -100,40 +99,7 @@ export default async function WishlistsPage({ params }: PageProps<"/clubs/[clubI
                   {overlaps.map((o, i) => (
                     <li key={o.match_key} className="flex items-center gap-3 py-3">
                       <span className="w-5 text-sm text-ink-faint tabular-nums">{i + 1}</span>
-                      <BookCoverLink
-                        book={{ id: o.book_id, title: o.title, authors: o.authors, cover_url: o.cover_url }}
-                        className="w-10"
-                      />
-                      <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <Link href={`/books/${o.book_id}`} className="truncate font-medium hover:text-accent">
-                          {o.title}
-                        </Link>
-                        <span className="truncate text-sm text-ink-muted">{o.authors.join(", ")}</span>
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="flex -space-x-1.5">
-                            {o.wanted_by.slice(0, 6).map((id) => (
-                              <Avatar
-                                key={id}
-                                name={nameOf(id)}
-                                src={member(id)?.profile?.avatar_url}
-                                size="sm"
-                                className="ring-2 ring-surface"
-                              />
-                            ))}
-                          </span>
-                          <span className="text-xs text-ink-faint">
-                            {o.wanted_count} of {sharers.length} ·{" "}
-                            {o.wanted_by.map((id, j) => (
-                              <Fragment key={id}>
-                                {j > 0 && ", "}
-                                <PersonLink username={member(id)?.profile?.username} className="tap-target">
-                                  {nameOf(id)}
-                                </PersonLink>
-                              </Fragment>
-                            ))}
-                          </span>
-                        </span>
-                      </span>
+                      <WishedBook book={o} club={club} lists={sharers.length} />
                       <span className="flex shrink-0 flex-col items-end gap-1">
                         {o.in_club ? (
                           <Badge>Club book</Badge>

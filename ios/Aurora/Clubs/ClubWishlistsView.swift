@@ -164,27 +164,7 @@ struct ClubWishlistsView: View {
     private func row(_ o: WishlistOverlap, rank: Int) -> some View {
         HStack(spacing: 12) {
             Text("\(rank)").font(.footnote.monospacedDigit()).foregroundStyle(Theme.inkFaint).frame(width: 18)
-            NavigationLink(value: BookRoute(bookId: o.bookId)) {
-                HStack(spacing: 12) {
-                    BookCoverView(title: o.title, author: o.authors.first, url: o.coverURL, width: 40)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(o.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                        Text(o.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                        HStack(spacing: 6) {
-                            HStack(spacing: -6) {
-                                ForEach(o.wantedBy.prefix(5), id: \.self) { id in
-                                    MiniAvatar(url: avatar(of: id), name: name(of: id), size: 20)
-                                }
-                            }
-                            whoWants(o)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .zoomsFromCover(of: o.bookId)
-            .bookMenu(bookId: o.bookId, title: o.title, author: o.authors.first, coverURL: o.coverURL)
+            WishedBookRow(book: o, club: club, lists: sharers.count)
             if o.inClub {
                 TagBadge(text: "Club book")
             } else if o.nominated {
@@ -194,23 +174,6 @@ struct ClubWishlistsView: View {
                     .buttonStyle(.smallPill)
             }
         }
-    }
-
-    /// "3 of 3 · Sam Lee, Priya Shah": first names where that's too long, and only the count where
-    /// even those would be cut off (the faces beside it say who).
-    private func whoWants(_ o: WishlistOverlap) -> some View {
-        let count = "\(o.wantedCount) of \(sharers.count)"
-        let names = o.wantedBy.map(name(of:))
-        let full = "\(count) · \(names.joined(separator: ", "))"
-        let short = names.map { $0.split(separator: " ").first.map(String.init) ?? $0 }.joined(separator: ", ")
-        return ViewThatFits(in: .horizontal) {
-            Text(full)
-            Text("\(count) · \(short)")
-            Text(count)
-        }
-        .font(.caption2).foregroundStyle(Theme.inkFaint).lineLimit(1)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(full)
     }
 
     // MARK: Who's in

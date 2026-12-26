@@ -13,13 +13,15 @@
 --     way they did: they count toward what several want, and are never shown on their own).
 -- Private copies stay out, and so does anyone you blocked or who blocked you.
 --
--- app.club_wishes(club) holds that answer once. Two functions read it:
+-- app.club_wishes(club) holds that answer once. These read it:
 --   * club_wishlist_overlap: books on two or more lists (the page's first card, the club page's
 --     row, "Your clubs want these", and what an admin puts up for a vote);
 --   * club_wishlist_books: every wish of the others, with what the suggestions need to say why
---     a book might suit you (src/lib/club-wishlists.ts).
+--     a book might suit you (src/lib/club-wishlists.ts);
+--   * club_vote_books and start_round (20270329000200): what the club could vote on next.
 
-create function app.club_wishes(p_club uuid)
+-- `p_mine` adds the wishes only you have: no news on the wishlist page, but a vote is for your books too.
+create function app.club_wishes(p_club uuid, p_mine boolean default false)
 returns table (
   match_key text,
   book_id uuid,
@@ -94,12 +96,13 @@ begin
         count(distinct e.user_id)::int as n,
         -- Show the edition with a cover, else the oldest row.
         (array_agg(k.id order by (k.cover_url is null), k.created_at))[1] as book_id,
-        max(e.added_at) filter (where o.user_id is not null) as added_at
+        max(e.added_at) filter (where o.user_id is not null or e.user_id = auth.uid()) as added_at
       from entries e
       join keyed k on k.id = e.book_id
       left join open_shelves o on o.user_id = e.user_id
       group by k.k
       having count(o.user_id) > 0
+        or (p_mine and bool_or(e.user_id = auth.uid()))
         or count(distinct e.user_id) filter (where e.user_id is distinct from auth.uid()) >= 2
     )
     select g.k, g.book_id, g.wanted_by, g.n,
@@ -110,7 +113,7 @@ begin
 end;
 $$;
 
-revoke execute on function app.club_wishes(uuid) from public, anon, authenticated;
+revoke execute on function app.club_wishes(uuid, boolean) from public, anon, authenticated;
 
 create or replace function public.club_wishlist_overlap(p_club uuid, p_limit integer default 50)
 returns table (

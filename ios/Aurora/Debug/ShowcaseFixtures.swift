@@ -343,7 +343,9 @@ enum ShowcaseFixtures {
             },
             "club_book": ["book": ["id": s(lantern), "title": "The Lantern Keeper"]],
         ]]
-        t["book_rounds"] = [[
+        // `-showcaseHome sociable,novote`: no round open, so the page shows the wishlists' books
+        // (with `clubadmin`, to pick from).
+        t["book_rounds"] = Showcase.homeState.contains("novote") ? [] : [[
             "id": s(round), "club_id": s(club), "title": "February pick", "status": "voting", "nominations_per_member": 1,
             "winner_book_id": NSNull(), "created_at": ago(minutes: 60 * 24 * 4), "closed_at": NSNull(),
         ]]
@@ -577,6 +579,15 @@ enum ShowcaseFixtures {
                 return [
                     "match_key": s(b), "book_id": s(b), "title": row["title"] ?? "", "authors": row["authors"] ?? [String](), "cover_url": NSNull(),
                     "wanted_by": wanted.map(s), "wanted_count": wanted.count, "in_club": inClub, "nominated": !inClub,
+                ] as [String: Any]
+            }
+        case "club_vote_books":
+            guard sociable else { return [Any]() }
+            return [(ember, [me, leo]), (orchard, [priya, leo]), (salt, [priya]), (tide, [me])].map { b, wanted in
+                let row = book(b)
+                return [
+                    "match_key": s(b), "book_id": s(b), "title": row["title"] ?? "", "authors": row["authors"] ?? [String](), "cover_url": NSNull(),
+                    "wanted_by": wanted.map(s), "wanted_count": wanted.count, "in_club": false, "nominated": false,
                 ] as [String: Any]
             }
         case "annotations_since":
@@ -1222,7 +1233,7 @@ enum ShowcaseFixtures {
         case "profile": return .notification("people/samlee")
         case "friend": return .notification("people/leomartins")
         case "league": return .notification("friends/league")
-        case "club-books", "club-people", "club-polls", "club-goal", "club-wishlists":
+        case "club-books", "club-people", "club-polls", "club-goal", "club-vote", "club-wishlists":
             return .notification("clubs/\(s(club))/\(screen.dropFirst("club-".count))")
         default: return nil
         }

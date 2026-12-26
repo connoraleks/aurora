@@ -62,6 +62,7 @@ describe("clubStanding", () => {
 describe("row statuses", () => {
   it("vote", () => {
     expect(voteStatus(null)).toEqual({ line: "No round open", badge: null });
+    expect(voteStatus(null, 3)).toEqual({ line: "No round open: see what the club wants", badge: null });
     expect(voteStatus({ title: "Spring", status: "voting" })).toEqual({ line: "Spring: voting open", badge: "Vote" });
     expect(voteStatus({ title: "Spring", status: "nominating" })).toEqual({
       line: "Spring: nominations open",
