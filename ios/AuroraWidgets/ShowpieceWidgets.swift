@@ -134,7 +134,7 @@ struct YearShelfWidget: Widget {
         AppIntentConfiguration(kind: "YearShelf", intent: ShelfStyleIntent.self, provider: ShelfProvider()) { shelf in
             YearShelfView(entry: shelf.entry, setup: shelf.setup)
                 .containerBackground(for: .widget) {
-                    YearShelfBackground(background: shelf.setup.backdrop, deepens: shelf.setup.deepens, book: shelf.entry.snapshot?.reading.first, theme: shelf.entry.theme)
+                    YearShelfBackground(background: shelf.setup.backdrop(on: shelf.entry.theme), deepens: shelf.setup.deepens, book: shelf.entry.snapshot?.reading.first, theme: shelf.entry.theme)
                 }
         }
         .configurationDisplayName("Bookshelf")
@@ -144,7 +144,7 @@ struct YearShelfWidget: Widget {
 }
 
 struct YearShelfBackground: View {
-    /// See `ShelfSetup.backdrop`.
+    /// See `ShelfSetup.backdrop(on:)`.
     var background = ShelfStyle.cozy.background
     /// See `ShelfSetup.deepens`.
     var deepens = false
@@ -203,7 +203,7 @@ struct YearShelfView: View {
 
     private var family: WidgetFamily { size ?? widgetFamily }
     private var style: ShelfStyle { setup.style }
-    private var backdrop: ShelfBackground { setup.backdrop }
+    private var backdrop: ShelfBackground { setup.backdrop(on: entry.theme) }
     private var wall: ShelfWall? { backdrop.wall(entry.theme) }
     private var ink: Color { wall.flatMap { Color(hex: $0.ink) } ?? WidgetTheme.ink }
     private var inkMuted: Color { wall.flatMap { Color(hex: $0.inkMuted) } ?? WidgetTheme.inkMuted }

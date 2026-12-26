@@ -129,7 +129,7 @@ struct ShelfWidget: View {
         YearShelfView(entry: entry, size: family, setup: setup)
             .padding(16)
             .frame(width: size.width, height: size.height)
-            .background(YearShelfBackground(background: setup.backdrop, deepens: setup.deepens, book: entry.snapshot?.reading.first, theme: entry.theme))
+            .background(YearShelfBackground(background: setup.backdrop(on: entry.theme), deepens: setup.deepens, book: entry.snapshot?.reading.first, theme: entry.theme))
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
@@ -316,16 +316,16 @@ struct ShelfThemeColorsSheet: View {
     let sizes: Sizes
 
     var body: some View {
-        let blueYellow = WidgetAppTheme(backdrop: .glow, wash: [], mainColor: "#2f5fb3", accentColor: "#f2c14e")
+        let blueYellow = WidgetAppTheme(backdrop: .wash, wash: ShelfWall.painted("#2f5fb3").map { [$0.top, $0.bottom] } ?? [], mainColor: "#2f5fb3", accentColor: "#f2c14e")
         let accentShelf = ShelfSetup(style: .themeAccent), mainShelf = ShelfSetup(style: .themeMain)
         VStack(alignment: .leading, spacing: 24) {
             ShelfGrid(sizes: sizes, columns: 4, theme: blueYellow, items: [
                 ("Blue and yellow theme: accent shelf", Samples.shelves, accentShelf), ("Main color shelf", Samples.shelves, mainShelf),
                 ("Accent shelf, covers", Samples.shelves, ShelfSetup(faces: .covers, style: .themeAccent)),
                 ("Accent shelf, goal outlines", Samples.earlyYear, accentShelf),
-                ("Main color shelf on the main color", Samples.shelves, ShelfSetup(style: .themeMain, background: .themeMain)),
+                ("Main color shelf on My app theme", Samples.shelves, ShelfSetup(style: .themeMain, background: .theme)),
                 ("Accent shelf on Black", Samples.shelves, ShelfSetup(style: .themeAccent, background: .black)),
-                ("Glass on the main color", Samples.shelves, ShelfSetup(style: .glassClear, background: .themeMain)),
+                ("Glass on My app theme", Samples.shelves, ShelfSetup(style: .glassClear, background: .theme)),
                 ("White on the accent", Samples.shelves, ShelfSetup(style: .white, background: .themeAccent)),
             ])
             ForEach([("Sunset", WidgetAppTheme.previewSunset), ("Meadow", .previewMeadow), ("Custom teal and blue", .previewCustom)], id: \.0) { name, theme in
