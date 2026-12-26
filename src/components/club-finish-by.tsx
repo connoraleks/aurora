@@ -94,7 +94,7 @@ export function ClubFinishBy({
           onChange={(e) => setDay(e.target.value)}
           style={{ width: "11rem" }}
         />
-        <p className="text-sm text-ink-muted">Everyone in the club sees this day, on the club page and in their goals.</p>
+        <p className="text-sm text-ink-muted">The whole club sees this day. Members with the book also see it in their goals.</p>
       </div>
       {error && (
         <p role="alert" className="text-sm text-danger">

@@ -98,7 +98,7 @@ describe("row statuses", () => {
     expect(finishByStatus("2026-12-20", "2026-12-26")).toBe("December 20 · 6 days ago");
   });
   it("no meeting coming up", () => {
-    expect(noMeetingLine(true)).toBe("Nothing scheduled. Meetings are optional.");
+    expect(noMeetingLine(true)).toBe("Nothing scheduled. Optional.");
     expect(noMeetingLine(false)).toBe("Nothing scheduled yet.");
   });
   it("books", () => {

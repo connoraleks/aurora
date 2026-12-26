@@ -68,7 +68,7 @@ enum ClubHub {
 
     /// What the club page says when no meeting is coming up.
     static func noMeeting(isAdmin: Bool) -> String {
-        isAdmin ? "Nothing scheduled. Meetings are optional." : "Nothing scheduled yet."
+        isAdmin ? "Nothing scheduled. Optional." : "Nothing scheduled yet."
     }
 
     /// `shown` is how many upcoming meetings were loaded; the club page loads three at most.

@@ -70,7 +70,7 @@ struct ClubFinishBySheet: View {
                 } header: {
                     Text(book.book.title)
                 } footer: {
-                    Text("Everyone in the club sees this day, on the club page and in their goals.")
+                    Text("The whole club sees this day. Members with the book also see it in their goals.")
                 }
                 if book.finishBy != nil {
                     Section {

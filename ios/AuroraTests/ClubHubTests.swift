@@ -64,7 +64,7 @@ final class ClubHubTests: XCTestCase {
     }
 
     func testNoMeeting() {
-        XCTAssertEqual(ClubHub.noMeeting(isAdmin: true), "Nothing scheduled. Meetings are optional.")
+        XCTAssertEqual(ClubHub.noMeeting(isAdmin: true), "Nothing scheduled. Optional.")
         XCTAssertEqual(ClubHub.noMeeting(isAdmin: false), "Nothing scheduled yet.")
     }
 

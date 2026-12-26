@@ -60,7 +60,7 @@ export const CLUB_FINISH_DAYS = 28;
 
 /** What the club page says when no meeting is coming up. */
 export function noMeetingLine(isAdmin: boolean): string {
-  return isAdmin ? "Nothing scheduled. Meetings are optional." : "Nothing scheduled yet.";
+  return isAdmin ? "Nothing scheduled. Optional." : "Nothing scheduled yet.";
 }
 
 export interface RoundLike {
