@@ -163,6 +163,7 @@ const IPHONE_OWN_READS: { file: string; table: string; reads: number; why: strin
   { file: "ios/Aurora/Services/ComicsAPI.swift", table: "books", reads: 1, why: `What a comic collects ${ROLLOUT}` },
   { file: "ios/Aurora/Services/ProfileSpaceAPI.swift", table: "guestbook_entries", reads: 1, why: `The guestbook ${ROLLOUT}` },
   { file: "ios/Aurora/Services/ProfileSpaceAPI.swift", table: "profile_pages", reads: 2, why: `Your page and your theme: each ${ROLLOUT}` },
+  { file: "ios/Aurora/Services/PlacesAPI.swift", table: "reading_places", reads: 2, why: "Your exact page in your own ebook and comic files: the reader is on the iPhone only" },
 ];
 
 /** The download of your data reads every column on purpose, so it says nothing about a screen. */
