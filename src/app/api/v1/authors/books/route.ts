@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
 import { isOpenLibraryAuthorKey } from "@/domain/author-search";
-import { tagKnownBooks } from "@/domain/book-search";
-import { findAuthor } from "@/lib/authors";
-import { knownBooks } from "@/lib/book-search";
-import { worksByAuthor } from "@/lib/discovery";
+import { preferredLanguage } from "@/domain/covers";
+import { bioOf, findAuthor, friendsOfAuthor, isFavoriteAuthor, withWhatWeKnow, worksByAuthor } from "@/lib/authors";
 import { rateLimited, withinRateLimit } from "@/lib/rate-limit";
 import { authenticateRequest } from "@/lib/supabase/request";
 
 /**
- * GET /api/v1/authors/books?name=Ursula+K.+Le+Guin&key=OL31353A — the author page's catalog
- * half: what Open Library knows about the author, and their books, most read first (up to 40),
- * tagged like book search results (on your shelf, read by friends). `key` is optional.
- * Signed-in only. 503 search_unavailable when the catalog isn't answering.
+ * GET /api/v1/authors/books?name=Ursula+K.+Le+Guin&key=OL31353A — what an author's page needs
+ * beyond your own shelf: who they are and their bio, their books in your language, most read
+ * first, each tagged like a book search result (on your shelf, read by friends) and with its
+ * place in a series, the friends who read them, and whether they're a favorite of yours.
+ * `key` is optional. `all=1` asks for up to 80 books; without it, 40, for the versions of the
+ * iPhone app that list them in rows. Signed-in only. 503 search_unavailable when the catalog
+ * isn't answering.
  */
 export async function GET(request: Request) {
   const auth = await authenticateRequest(request);
@@ -22,10 +23,24 @@ export async function GET(request: Request) {
   const key = isOpenLibraryAuthorKey(params.get("key")) ? params.get("key") : null;
   if (!(await withinRateLimit(auth.supabase, "book_search"))) return rateLimited();
 
+  const { supabase, userId } = auth;
+  const lang = preferredLanguage(request.headers.get("accept-language"));
+  const quietly = <T>(work: Promise<T>, fallback: T) =>
+    work.catch((error) => {
+      console.warn("Author page extra failed", error);
+      return fallback;
+    });
   try {
-    const [author, works] = await Promise.all([findAuthor(name, key), worksByAuthor(name, key)]);
-    const books = tagKnownBooks(works, await knownBooks(auth.supabase, auth.userId, works));
-    return NextResponse.json({ author, books }, { headers: { "Cache-Control": books.length ? "private, max-age=300" : "no-store" } });
+    const found = findAuthor(name, key);
+    const [author, bio, friends, favorite, books] = await Promise.all([
+      found,
+      found.then((a) => bioOf(a?.openLibraryKey ?? key)),
+      quietly(found.then((a) => friendsOfAuthor(supabase, userId, name, a ? [a.name] : [])), null),
+      quietly(isFavoriteAuthor(supabase, userId, name), false),
+      worksByAuthor(name, key, { limit: params.get("all") === "1" ? 80 : 40, lang }).then((works) => withWhatWeKnow(supabase, userId, name, works)),
+    ]);
+    // Friends and favorites change from one visit to the next; the catalog half is cached where it's fetched.
+    return NextResponse.json({ author, bio, books, friends, favorite }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.warn("Author books failed", error);
     return NextResponse.json({ error: "search_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
