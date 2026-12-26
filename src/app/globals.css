@@ -451,9 +451,10 @@ select:not([multiple], [size]) {
   padding: 0.6875rem 1.125rem;
   font-size: 0.9375rem;
   font-weight: 600;
-  box-shadow: var(--shadow-md);
 }
 .skip-link:focus {
+  /* Only when it shows: above the page, its shadow fell on the top left corner. */
+  box-shadow: var(--shadow-md);
   transform: none;
 }
 
