@@ -155,7 +155,7 @@ struct ShelfLook: Equatable {
             case .oak: LabelColors(fill: Tint("#5e3f1b"), ink: Tint("#fbf1de"), quiet: Tint("#e0cba6"), star: Tint("#f0c67a"))
             case .walnut: LabelColors(fill: Tint("#3c2513"), ink: Tint("#f4e9d4"), quiet: Tint("#cdb99b"), star: Tint("#e8b765"))
             case .white: LabelColors(fill: Tint("#d9d3c5"), ink: Tint("#2b2620"), quiet: Tint("#564d41"), star: Tint("#8a5510"))
-            case .glass: LabelColors(fill: Tint("#1f2a31"), ink: Tint("#eef4f7"), quiet: Tint("#b4c3cb"), star: Tint("#e8b765"))
+            case .glass: LabelColors(fill: Tint("#1f2a31", 0.82), ink: Tint("#eef4f7"), quiet: Tint("#c6d3da"), star: Tint("#f0c67a"))
             }
         }
 

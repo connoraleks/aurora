@@ -38,13 +38,15 @@ export const SHELF_MATERIALS: Record<Exclude<ShelfStyle, "none">, ShelfMaterial>
 
 /**
  * The labels on a shelf's edge (src/domain/shelf-label.ts), set into its board: the fill, the
- * name, the quieter words, and the stars. A light board has a pale label with dark words.
+ * name, the quieter words, and the stars. A light board has a pale label with dark words. The
+ * glass shelf's label lets some of the book mirrored in the board through (.shelf-reflection), and
+ * its words read even over a white cover.
  */
 export const SHELF_LABEL_COLORS: Record<Exclude<ShelfStyle, "none">, { fill: string; ink: string; quiet: string; star: string }> = {
   oak: { fill: "#5e3f1b", ink: "#fbf1de", quiet: "#e0cba6", star: "#f0c67a" },
   walnut: { fill: "#3c2513", ink: "#f4e9d4", quiet: "#cdb99b", star: "#e8b765" },
   white: { fill: "#d9d3c5", ink: "#2b2620", quiet: "#564d41", star: "#8a5510" },
-  glass: { fill: "#1f2a31", ink: "#eef4f7", quiet: "#b4c3cb", star: "#e8b765" },
+  glass: { fill: "rgba(31, 42, 49, 0.82)", ink: "#eef4f7", quiet: "#c6d3da", star: "#f0c67a" },
 };
 
 /**

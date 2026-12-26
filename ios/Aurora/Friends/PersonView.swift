@@ -294,51 +294,10 @@ struct PersonView: View {
         // the panels up to the first long one (bookcase, quotes, guestbook) on the left of the
         // crease, the rest on the right.
         let columns = ProfileShowcaseRules.columns(space.panels.visible)
+        let favorites = favoriteBooks(page)
         return PageColumns(flat: .stacked(spacing: 20)) {
             VStack(alignment: .leading, spacing: 20) {
-                VStack(spacing: 0) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        // At accessibility sizes the photo sits above the name, so the name and
-                        // username get the full width instead of breaking mid-word.
-                        let header = typeSize.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                            : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
-                        header {
-                            // One picture, never two: a bookplate shows here only while it is
-                            // your picture or you have none.
-                            Group {
-                                if let plate = page.bookplate, ProfilePicture.bookplateIsPicture(page.person.avatarUrl) {
-                                    BookplateView(plate: plate, owner: page.person.displayName)
-                                } else {
-                                    AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
-                                }
-                            }
-                            .frame(width: 76, height: 76)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(page.person.displayName).font(space.theme.font.font(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
-                                Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
-                            }
-                        }
-                        if let status = space.status {
-                            StatusLineView(status: status, theme: space.theme, filterProfanity: filterProfanity)
-                        }
-                        if let bio = page.person.bio, !bio.isEmpty {
-                            Text(bio).foregroundStyle(Theme.inkMuted)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(18)
-                    if page.isMe {
-                        ProfileHeaderActions(
-                            onCustomize: { customizing = .list },
-                            onLibraryCard: { showsLibraryCard = true }
-                        )
-                    } else {
-                        ProfileActionRow(actions: friendActions(page))
-                    }
-                }
-                .background(ThemedHeaderBackground(theme: space.theme))
-                .onCard()
+                header(page, favorites).boxed()
                 if !page.sharedClubs.isEmpty {
                     PageRow {
                         HStack(spacing: 8) {
@@ -350,17 +309,69 @@ struct PersonView: View {
                     }
                 }
 
-                ForEach(columns.leading) { panelView($0, page, firstName: firstName) }
+                ForEach(columns.leading) { panelView($0, page, favorites, firstName: firstName) }
             }
         } trailing: {
             VStack(alignment: .leading, spacing: 20) {
-                ForEach(columns.trailing) { panelView($0, page, firstName: firstName) }
+                ForEach(columns.trailing) { panelView($0, page, favorites, firstName: firstName) }
             }
         }
         // Asked for here, not by the two sections: each draws nothing until it has something
         // to show, and a view that isn't on the page never runs its own load. Again when the
         // notes open up to you (a friend request accepted on this page).
         .task(id: "\(page.person.id) \(mayReadNotes(page)) \(page.canSeeShelf)") { await loadSections(page) }
+    }
+
+    /// The books behind the favorites and the banner. A panel the owner hid adds nothing to either.
+    private func favoriteBooks(_ page: PersonPage) -> FavoriteBooks {
+        let shows = space.panels.visible
+        return FavoriteBooks(topBooks: shows.contains(.topBooks) ? space.topBooks : [],
+                             favorites: shows.contains(.favorites) ? space.favorites : Favorites(authors: [], series: []),
+                             shelf: page.shelf)
+    }
+
+    /// The card at the top: picture, name, status, bio, how much they've read, and what you can
+    /// do. With enough covers, a band of them runs behind its top and the picture hangs into it.
+    private func header(_ page: PersonPage, _ favorites: FavoriteBooks) -> some View {
+        let overBanner = !favorites.banner.isEmpty
+        let inset: CGFloat = 18
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                // Under a banner and at accessibility sizes the picture sits above the name, so
+                // the name and username get the full width instead of breaking mid-word.
+                let row = overBanner || typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
+                row {
+                    HeaderPicture(page: page, theme: space.theme, overBanner: overBanner)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(page.person.displayName).font(space.theme.font.font(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
+                        Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
+                    }
+                }
+                if let status = space.status {
+                    StatusLineView(status: status, theme: space.theme, filterProfanity: filterProfanity)
+                }
+                if let bio = page.person.bio, !bio.isEmpty {
+                    Text(bio).foregroundStyle(Theme.inkMuted)
+                }
+                BigNumbers(numbers: BigNumber.header(summary: page.summary, statuses: page.shelf.map(\.status)))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // A little over half of the picture is on the covers; the name starts below them.
+            .padding(.top, overBanner ? CoverBanner.height - HeaderPicture.sizeOverBanner * 0.55 - inset : 0)
+            .padding(inset)
+            if page.isMe {
+                ProfileHeaderActions(
+                    onCustomize: { customizing = .list },
+                    onLibraryCard: { showsLibraryCard = true }
+                )
+            } else {
+                ProfileActionRow(actions: friendActions(page))
+            }
+        }
+        .background(ThemedHeaderBackground(theme: space.theme, banner: favorites.banner))
+        .onCard()
     }
 
     /// Who the guestbook shows for: you, anyone who may see their shelf, and their friends.
@@ -393,7 +404,7 @@ struct PersonView: View {
     /// One panel of the page. The owner's order and hidden list (space.panels) decide which
     /// are drawn and where; a panel with nothing to show draws nothing.
     @ViewBuilder
-    private func panelView(_ panel: ProfilePanel, _ page: PersonPage, firstName: String) -> some View {
+    private func panelView(_ panel: ProfilePanel, _ page: PersonPage, _ favorites: FavoriteBooks, firstName: String) -> some View {
         let editable = page.isMe && preview == nil
         switch panel {
         case .themeBook:
@@ -405,8 +416,10 @@ struct PersonView: View {
                 TopEightView(books: space.topBooks, isMe: editable, firstName: firstName, theme: space.theme) { customizing = .step(.topEight) }
             }
         case .favorites:
-            FavoritesPanelView(favorites: space.favorites, genres: page.person.favoriteGenres, isMe: editable,
-                               theme: space.theme, filterProfanity: filterProfanity) { customizing = .step(.favorites) }
+            let opensSeries = page.canSeeShelf && space.panels.visible.contains(.bookcase)
+            FavoritesPanelView(favorites: space.favorites, books: favorites, genres: page.person.favoriteGenres, isMe: editable,
+                               theme: space.theme, filterProfanity: filterProfanity,
+                               seriesPage: opensSeries ? { stackPage(.series(SeriesShelf.key($0)), page, kind: nil) } : nil) { customizing = .step(.favorites) }
         case .prompts:
             PromptsPanelView(prompts: space.prompts, theme: space.theme, filterProfanity: filterProfanity)
         case .reading:
@@ -458,8 +471,9 @@ struct PersonView: View {
         }
     }
 
-    /// Goal ring plus this year, streak, this week and all time. Friends see it when they can
-    /// see the library; your own adds links to your goals and the full stats page.
+    /// Goal ring plus streak and this week (how many books, this year and in all, is up in the
+    /// header). Friends see it when they can see the library; your own adds links to your goals
+    /// and the full stats page.
     private func readingPanel(_ page: PersonPage) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeaderRow {
@@ -486,28 +500,14 @@ struct PersonView: View {
                 }
             }
             if let s = page.summary {
-                // Four across at normal sizes; two by two at accessibility sizes.
-                if typeSize.isAccessibilitySize {
-                    Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 14) {
-                        GridRow { facts(s)[0]; facts(s)[1] }
-                        GridRow { facts(s)[2]; facts(s)[3] }
-                    }
-                } else {
-                    HStack(alignment: .top) { ForEach(0..<4, id: \.self) { facts(s)[$0] } }
+                HStack(alignment: .top) {
+                    fact("\(s.streak)", "day streak")
+                    fact("\(s.daysThisWeek)", "days this week")
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
-    }
-
-    private func facts(_ s: ReaderSummary) -> [AnyView] {
-        [
-            AnyView(fact("\(s.booksThisYear)", "read in \(String(Calendar.current.component(.year, from: Date())))")),
-            AnyView(fact("\(s.streak)", "day streak")),
-            AnyView(fact("\(s.daysThisWeek)", "days this week")),
-            AnyView(fact("\(s.booksAllTime)", "all time")),
-        ]
     }
 
     private func fact(_ value: String, _ label: String) -> some View {
@@ -559,7 +559,7 @@ struct PersonView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .glassPanel()
             } else {
-                let shown = shownShelf(page)
+                let shown = shownShelf(page, kind: kind)
                 // The Library's own row: the open shelf's name over the others, and the options.
                 HStack(spacing: 8) {
                     ShelfNameMenu(allLabel: kind == .comics ? "All comics" : "All books", total: shown.count, collections: page.collections,
@@ -584,11 +584,7 @@ struct PersonView: View {
                                      ownEntry: { own ? shelf?.entry(bookId: $0.book.id) : nil },
                                      giveTo: giftFriend(page),
                                      stackLayout: chosen == nil ? stackLayout(page, shelves) : nil,
-                                     stackDestination: { ref in
-                                         let stack = Bookcase.profileStack(ref, entries: shown, names: page.stacks)
-                                         return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, note: stack.note,
-                                                                         shelfLook: page.bookcase.look, giveTo: giftFriend(page), refresh: { await load() }))
-                                     },
+                                     stackDestination: { stackPage($0, page, kind: kind) },
                                      sectionDrops: own,
                                      folded: foldedSections(page, shelf: chosen),
                                      shelfLook: page.bookcase.look,
@@ -602,6 +598,14 @@ struct PersonView: View {
                                      } : nil)
             }
         }
+    }
+
+    /// The page a stack of theirs opens, or a favorite series: its books on the same shelves.
+    /// `kind` keeps a stack to the books or comics the bookcase is showing.
+    private func stackPage(_ ref: Bookcase.StackRef, _ page: PersonPage, kind: BookcaseKind?) -> AnyView {
+        let stack = Bookcase.profileStack(ref, entries: shownShelf(page, kind: kind), names: page.stacks)
+        return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, note: stack.note,
+                                        shelfLook: page.bookcase.look, giveTo: giftFriend(page), refresh: { await load() }))
     }
 
     /// Who the books on this bookcase can be given to: its owner, when they're your friend.
@@ -623,7 +627,7 @@ struct PersonView: View {
 
     /// Their books as the profile shows them. Your own profile shows what others see: for
     /// them the server has already blanked the dates, for you it blanks them here.
-    private func shownShelf(_ page: PersonPage) -> [FriendShelfEntry] {
+    private func shownShelf(_ page: PersonPage, kind: BookcaseKind?) -> [FriendShelfEntry] {
         let shown = Bookcase.filter(page.shelf, kind: kind)
         guard page.isMe, !page.bookcase.showDates else { return shown }
         return shown.map { entry in
@@ -636,7 +640,7 @@ struct PersonView: View {
     /// The whole bookcase as its owner arranged it, pinned groups first.
     private func wholeBookcase(_ page: PersonPage) -> [Bookcase.Section<FriendShelfEntry>] {
         let shelves = page.collections.map { (id: $0.id, name: $0.name, entryIds: $0.entryIds) }
-        return Bookcase.pinSections(Bookcase.arrangedSections(shownShelf(page), page.bookcase.arrangement, shelves: shelves),
+        return Bookcase.pinSections(Bookcase.arrangedSections(shownShelf(page, kind: kind), page.bookcase.arrangement, shelves: shelves),
                                     pinned: page.bookcase.pinned)
     }
 
@@ -653,7 +657,7 @@ struct PersonView: View {
 
     private func sections(_ page: PersonPage, shelf chosen: ShelfCollection?) -> [Bookcase.Section<FriendShelfEntry>] {
         guard let chosen else { return wholeBookcase(page) }
-        let shown = shownShelf(page)
+        let shown = shownShelf(page, kind: kind)
         let byId = Dictionary(uniqueKeysWithValues: shown.map { ($0.id, $0) })
         let entries = Bookcase.sort(chosen.entryIds.compactMap { byId[$0] }, by: sort)
         return entries.isEmpty ? [] : [Bookcase.Section(id: chosen.id.uuidString, title: chosen.name, entries: entries)]

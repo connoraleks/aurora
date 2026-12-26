@@ -27,6 +27,9 @@ export const tokens = {
     auroraPaper: ["#a86d1c", "#d9645a", "#7b5ea7"],
     /** Achievement stamp metals, the same in both themes. */
     stamp: { bronze: "#c98a5a", silver: "#c9c4bb", gold: "#e8c26a" },
+    /** The same metals where the light catches them, and where it doesn't reach. */
+    stampLight: { bronze: "#efc3a0", silver: "#f3f2ee", gold: "#f9e5ad" },
+    stampDark: { bronze: "#93592f", silver: "#8f8d88", gold: "#ab7d2c" },
     /** The reader's highlight colors, the same in both themes. */
     mark: { yellow: "#f2c230", green: "#5cbf6a", blue: "#4e9bea", pink: "#f06c9b", purple: "#9b7ad8" },
   },

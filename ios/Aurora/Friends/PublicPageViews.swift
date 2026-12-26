@@ -116,6 +116,6 @@ struct PublicPageBooks: View {
     }
 
     private func cover(_ book: SpaceBook, width: CGFloat? = nil) -> some View {
-        BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: width)
+        BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: width, lit: true)
     }
 }

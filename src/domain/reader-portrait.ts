@@ -178,9 +178,12 @@ function paceValue(p: ReaderPortrait): string | null {
   return parts.length ? parts.join(" · ") : null;
 }
 
+/** To the nearest ten: a typical length, not a count. */
+const typicalPages = (median: number) => Math.max(10, Math.round(median / 10) * 10);
+
 function lengthValue(p: ReaderPortrait): string | null {
   if (!p.length || p.length.books < PORTRAIT_MIN_BOOKS) return null;
-  const pages = Math.max(10, Math.round(p.length.medianPages / 10) * 10);
+  const pages = typicalPages(p.length.medianPages);
   if (pages < 250) return `Quick reads, around ${formatCount(pages)} pages`;
   if (pages >= 450) return `Long reads, around ${formatCount(pages)} pages`;
   return `Around ${formatCount(pages)} pages a book`;
@@ -206,6 +209,31 @@ export function portraitFacts(p: ReaderPortrait): PortraitFact[] {
     ["series", "Series", seriesValue(p)],
   ];
   return lines.filter((l): l is [PortraitFactKey, string, string] => l[2] != null).map(([key, label, value]) => ({ key, label, value }));
+}
+
+export interface PortraitNumber {
+  value: string;
+  label: string;
+}
+
+/** The numbers the panel sets big: books in the last year, pages a book, days a book, series finished. */
+export function portraitNumbers(p: ReaderPortrait): PortraitNumber[] {
+  const out: PortraitNumber[] = [];
+  if (p.pace && p.pace.lastYear > 0) out.push({ value: formatCount(p.pace.lastYear), label: "in the last year" });
+  if (p.length && p.length.books >= PORTRAIT_MIN_BOOKS) {
+    out.push({ value: formatCount(typicalPages(p.length.medianPages)), label: "pages a book" });
+  }
+  if (p.pace?.medianDays && p.pace.datedBooks >= PORTRAIT_MIN_BOOKS) {
+    out.push({ value: formatCount(p.pace.medianDays), label: p.pace.medianDays === 1 ? "day a book" : "days a book" });
+  }
+  if (p.series.completed > 0) out.push({ value: formatCount(p.series.completed), label: "series finished" });
+  return out;
+}
+
+/** The panel's lines under its ring and numbers: the facts those don't already say. */
+export function portraitLines(p: ReaderPortrait): PortraitFact[] {
+  const said: PortraitFactKey[] = ["formats", "pace", "length", ...(p.series.completed > 0 ? (["series"] as const) : [])];
+  return portraitFacts(p).filter((f) => !said.includes(f.key));
 }
 
 /** Under the portrait on the owner's own page, when they hide their reading dates. */

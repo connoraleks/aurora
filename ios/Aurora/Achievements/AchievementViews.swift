@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// An achievement as an embossed bookplate seal: scalloped rim, inner rings and a symbol.
+/// An achievement as a struck metal seal: scalloped rim, inner rings and a symbol, with the
+/// light crossing it from the top left.
 /// Locked ones are a faint dashed outline. Mirrors src/components/achievement-stamp.tsx.
 struct AchievementStamp: View {
     let symbol: String
@@ -13,11 +14,20 @@ struct AchievementStamp: View {
     static let gold = Color(UIColor.hex(0xE8C26A))
     static let ink = Color(UIColor.hex(0x1D1611))
 
+    /// A bright band crosses the metal, as light does on a coin (--stamp-light, --stamp-dark).
+    private static func metal(_ light: UInt32, _ base: Color, _ dark: UInt32) -> AnyShapeStyle {
+        let light = Color(UIColor.hex(light)), dark = Color(UIColor.hex(dark))
+        return AnyShapeStyle(LinearGradient(stops: [
+            .init(color: light, location: 0), .init(color: base, location: 0.4), .init(color: light, location: 0.51),
+            .init(color: base, location: 0.62), .init(color: dark, location: 1),
+        ], startPoint: UnitPoint(x: 0.05, y: 0), endPoint: UnitPoint(x: 0.95, y: 1)))
+    }
+
     private var fill: AnyShapeStyle {
         switch tone {
-        case .bronze: AnyShapeStyle(Self.bronze)
-        case .silver: AnyShapeStyle(Self.silver)
-        case .gold: AnyShapeStyle(Self.gold)
+        case .bronze: Self.metal(0xEFC3A0, Self.bronze, 0x93592F)
+        case .silver: Self.metal(0xF3F2EE, Self.silver, 0x8F8D88)
+        case .gold: Self.metal(0xF9E5AD, Self.gold, 0xAB7D2C)
         case .aurora: AnyShapeStyle(LinearGradient(colors: Theme.auroraColors, startPoint: .topLeading, endPoint: .bottomTrailing))
         case .locked: AnyShapeStyle(Theme.lineStrong)
         }
@@ -35,6 +45,12 @@ struct AchievementStamp: View {
             } else {
                 ScallopedSeal(bumps: 18)
                     .fill(fill)
+                    .shadow(color: .black.opacity(0.38), radius: 3, y: 2)
+                // The lit lower lip of the ring: it's pressed in, like the symbol.
+                Circle()
+                    .stroke(.white.opacity(0.45), lineWidth: size * 0.009)
+                    .padding(size * 0.16)
+                    .offset(y: size * 0.012)
                 Circle()
                     .stroke(Self.ink.opacity(0.35), lineWidth: size * 0.015)
                     .padding(size * 0.16)
@@ -44,6 +60,7 @@ struct AchievementStamp: View {
                 Image(systemName: symbol)
                     .font(.system(size: size * 0.3, weight: .semibold))
                     .foregroundStyle(Self.ink.opacity(0.78))
+                    .shadow(color: .white.opacity(0.5), radius: 0, y: size * 0.012)
                 // The shine keeps to the seal, so none shows between the scallops.
                 ScallopedSeal(bumps: 18)
                     .fill(RadialGradient(colors: [.white.opacity(0.45), .white.opacity(0)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: size * 0.6))

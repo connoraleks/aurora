@@ -206,21 +206,42 @@ export function SharePicturePanel({ request, note, options, footer, startLook, o
   );
 }
 
-/** A "Share as picture" button that opens the panel in place, under whatever it sits in. */
+/**
+ * A "Share as picture" button that opens the panel in place, under whatever it sits in. `icon`:
+ * just the share mark, for a card's corner; the button stays there and `className` places the
+ * panel, which is a sibling of it.
+ */
 export function SharePictureButton({
   request,
   label = "Share as picture",
   note,
   variant = "secondary",
+  icon = false,
   className,
 }: {
   request: SharePictureRequest;
   label?: string;
   note?: ReactNode;
   variant?: "primary" | "secondary" | "ghost";
+  icon?: boolean;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  if (icon)
+    return (
+      <>
+        <Button size="sm" variant="ghost" edge="end" title={label} aria-label={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 14.5V3.5M8 7l4-3.8L16 7M7.5 10.5H6.7A1.7 1.7 0 0 0 5 12.2v6.6a1.7 1.7 0 0 0 1.7 1.7h10.6a1.7 1.7 0 0 0 1.7-1.7v-6.6a1.7 1.7 0 0 0-1.7-1.7h-.8" />
+          </svg>
+        </Button>
+        {open && (
+          <div className={className}>
+            <SharePicturePanel request={request} note={note} onDone={() => setOpen(false)} />
+          </div>
+        )}
+      </>
+    );
   return (
     // Open, it takes the whole line where buttons sit side by side.
     <div className={cn("flex flex-col gap-3", open && "w-full", className)}>

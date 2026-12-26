@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand";
-import { PageBackdrop, ThemedHeader, themeClasses, themeStyle } from "@/components/profile-space";
+import { HeaderPicture, PageBackdrop, ThemedHeader, themeClasses, themeStyle } from "@/components/profile-space";
 import { MakeYourOwn } from "@/components/make-your-own";
 import { PublicPageBooks } from "@/components/public-page";
 import { ReaderPicture } from "@/components/reader-picture";
 import { ButtonLink } from "@/components/ui/button";
+import { bannerBooks } from "@/domain/favorite-books";
 import { inviteDevice, type InviteDevice } from "@/domain/invites";
 import { publicLibraryCard, usernameFromPath, type PublicPage } from "@/domain/public-page";
 import { libraryCardFacts } from "@/domain/share-card";
@@ -81,11 +82,11 @@ export default async function PublicPersonPage({ params }: PageProps<"/card/[use
 function PublicHeader({ page }: { page: PublicPage }) {
   const [handle, ...facts] = libraryCardFacts(publicLibraryCard(page), true);
   return (
-    <ThemedHeader>
+    <ThemedHeader banner={bannerBooks(page.space.top_books, page.space.favorites, [])}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="flex shrink-0">
+        <HeaderPicture>
           <ReaderPicture name={page.name} src={page.avatarUrl} plate={page.bookplate} size="lg" />
-        </div>
+        </HeaderPicture>
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="font-page text-3xl font-semibold tracking-tight">{page.name}</h1>
           <p className="text-sm text-ink-muted">{handle}</p>

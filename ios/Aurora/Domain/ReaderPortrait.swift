@@ -263,10 +263,14 @@ struct ReaderPortrait: Decodable, Equatable {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    private var lengthValue: String? {
+    /// A typical book's pages to the nearest ten (half rounds up, as on the website), nil with too few to say.
+    private var typicalPages: Int? {
         guard let length, length.books >= Self.minBooks else { return nil }
-        // Half rounds up, as on the website.
-        let pages = max(10, Int((Double(length.medianPages) / 10 + 0.5).rounded(.down)) * 10)
+        return max(10, Int((Double(length.medianPages) / 10 + 0.5).rounded(.down)) * 10)
+    }
+
+    private var lengthValue: String? {
+        guard let pages = typicalPages else { return nil }
         if pages < 250 { return "Quick reads, around \(Self.formatCount(pages)) pages" }
         if pages >= 450 { return "Long reads, around \(Self.formatCount(pages)) pages" }
         return "Around \(Self.formatCount(pages)) pages a book"
@@ -294,6 +298,24 @@ struct ReaderPortrait: Decodable, Equatable {
             (.series, "Series", seriesValue),
         ]
         return lines.compactMap { key, label, value in value.map { Fact(key: key, label: label, value: $0) } }
+    }
+
+    /// The numbers the panel sets big: books in the last year, pages a book, days a book, series finished.
+    var numbers: [BigNumber] {
+        var out: [BigNumber] = []
+        if let pace, pace.lastYear > 0 { out.append(BigNumber(value: pace.lastYear, label: "in the last year")) }
+        if let pages = typicalPages { out.append(BigNumber(value: pages, label: "pages a book")) }
+        if let pace, let days = pace.medianDays, pace.datedBooks >= Self.minBooks {
+            out.append(BigNumber(value: days, label: days == 1 ? "day a book" : "days a book"))
+        }
+        if series.completed > 0 { out.append(BigNumber(value: series.completed, label: "series finished")) }
+        return out
+    }
+
+    /// The panel's lines under its ring and numbers: the facts those don't already say.
+    var lines: [Fact] {
+        let said: Set<FactKey> = [.formats, .pace, .length]
+        return facts.filter { !said.contains($0.key) && !($0.key == .series && series.completed > 0) }
     }
 
     /// Under the portrait on the owner's own page, when they hide their reading dates.

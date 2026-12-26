@@ -140,16 +140,46 @@ private struct Eyebrow: View {
 
 // MARK: - On the profile
 
-/// Favorite authors, series and genres, as rows of chips.
+/// A favorite's books leaning on each other, the first in front. The name beside it says what
+/// they are.
+private struct CoverStack: View {
+    let books: [SpaceBook]
+    let width: CGFloat
+    /// How much of each book shows past the one in front of it.
+    let step: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            ForEach(Array(books.enumerated()), id: \.element.id) { index, book in
+                BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: width, lit: true,
+                              shadowStrength: index == 0 ? 1 : 0.4)
+                    .offset(x: CGFloat(index) * step)
+                    .zIndex(Double(-index))
+            }
+        }
+        .padding(.trailing, CGFloat(books.count - 1) * step)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Favorite authors and series as stacks of the reader's own books by them, then the genres as
+/// one quiet line. A favorite with no book on the shelf (or a shelf you can't see) is a name.
 struct FavoritesPanelView: View {
     let favorites: Favorites
+    /// The books behind them.
+    let books: FavoriteBooks
     let genres: [String]
     let isMe: Bool
     let theme: PageTheme
     let filterProfanity: Bool
+    /// A series' books in the bookcase below; nil when the bookcase isn't on the page.
+    var seriesPage: ((String) -> AnyView)?
     var onEdit: () -> Void = {}
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var hasAny: Bool { !(favorites.authors.isEmpty && favorites.series.isEmpty && genres.isEmpty) }
+
+    private func shown(_ text: String) -> String { DiscussionCopy.display(text, filter: filterProfanity) }
 
     var body: some View {
         if hasAny || isMe {
@@ -166,9 +196,11 @@ struct FavoritesPanelView: View {
                     }
                 }
                 if hasAny {
-                    authors
-                    group("Series", favorites.series)
-                    group("Genres", genres)
+                    // A thin line between authors, series and genres, whichever of them there are.
+                    ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                        if index > 0 { Divider().overlay(Theme.line) }
+                        group
+                    }
                 } else {
                     Text("The authors, series and genres you love. You can also answer a few questions, feature a review or a shelf, and put it all in your own order.")
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
@@ -179,45 +211,120 @@ struct FavoritesPanelView: View {
         }
     }
 
-    /// Each opens the author's page, as on the website.
-    @ViewBuilder
-    private var authors: some View {
-        if !favorites.authors.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Eyebrow(text: "Authors", theme: theme)
-                ChipRows {
-                    ForEach(favorites.authors, id: \.self) { name in
-                        NavigationLink(value: AuthorRoute(name: name)) {
-                            Chip(text: DiscussionCopy.display(name, filter: filterProfanity))
-                                .padding(.vertical, 8)
-                                .contentShape(Rectangle())
+    private var groups: [AnyView] {
+        var out: [AnyView] = []
+        if !books.authors.isEmpty { out.append(authorStacks.boxed()) }
+        if !books.series.isEmpty { out.append(seriesStacks.boxed()) }
+        if !(books.otherAuthors.isEmpty && books.otherSeries.isEmpty) { out.append(others.boxed()) }
+        if !genres.isEmpty {
+            out.append(Text(genres.map(shown).joined(separator: ", "))
+                .font(.subheadline).foregroundStyle(Theme.inkMuted)
+                .accessibilityLabel("Favorite genres: \(genres.map(shown).joined(separator: ", "))")
+                .boxed())
+        }
+        return out
+    }
+
+    /// Three across on a phone, all five when there's room; one under another at accessibility
+    /// sizes. Each opens the author's page, as on the website.
+    private var authorStacks: some View {
+        CoverGridLayout(minimum: typeSize.isAccessibilitySize ? 10_000 : 89, maximum: .infinity, spacing: 12, rowSpacing: 18) {
+            ForEach(books.authors) { author in
+                NavigationLink(value: AuthorRoute(name: author.name)) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        // Smaller where the column can't hold four at full size.
+                        ViewThatFits(in: .horizontal) {
+                            CoverStack(books: author.books, width: 56, step: 14)
+                            CoverStack(books: author.books, width: 48, step: 12)
                         }
-                        .buttonStyle(.plain)
-                        // A 44 pt tap area. Half its extra room stays, so lines of chips sit far
-                        // enough apart not to share a tap.
-                        .padding(.vertical, -4)
-                        .accessibilityHint("Opens this author's books")
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(shown(author.name)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(author.detail).font(.caption).foregroundStyle(Theme.inkMuted)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .padding(.vertical, -4)
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens this author's books")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    @ViewBuilder
-    private func group(_ label: String, _ names: [String]) -> some View {
-        if !names.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Eyebrow(text: label, theme: theme)
-                ChipRows {
-                    ForEach(names, id: \.self) { Chip(text: DiscussionCopy.display($0, filter: filterProfanity)) }
+    /// One to a row on a phone, two when there's room.
+    private var seriesStacks: some View {
+        CoverGridLayout(minimum: 250, maximum: .infinity, spacing: 16, rowSpacing: 16) {
+            ForEach(books.series) { series in
+                if let seriesPage {
+                    NavigationLink { seriesPage(series.name) } label: { seriesRow(series) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens this series")
+                } else {
+                    seriesRow(series)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(label): \(names.map { DiscussionCopy.display($0, filter: filterProfanity) }.joined(separator: ", "))")
         }
+    }
+
+    private func seriesRow(_ series: FavoriteBooks.Stack) -> some View {
+        // Beside each other, or one over the other at accessibility sizes.
+        let row = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 16))
+        return row {
+            CoverStack(books: series.books, width: 46, step: series.books.count > 3 ? 22 : 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Eyebrow(text: "Series", theme: theme)
+                Text(shown(series.name)).font(.callout.weight(.semibold)).foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(series.detail).font(.caption).foregroundStyle(Theme.inkMuted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var others: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if !books.otherAuthors.isEmpty { otherAuthors }
+            if !books.otherSeries.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Eyebrow(text: "Series", theme: theme)
+                    ChipRows {
+                        ForEach(books.otherSeries, id: \.self) { Chip(text: shown($0)) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Series: \(books.otherSeries.map(shown).joined(separator: ", "))")
+            }
+        }
+    }
+
+    private var otherAuthors: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Eyebrow(text: books.authors.isEmpty ? "Authors" : "Also", theme: theme)
+            ChipRows {
+                ForEach(books.otherAuthors, id: \.self) { name in
+                    NavigationLink(value: AuthorRoute(name: name)) {
+                        Chip(text: shown(name))
+                            .padding(.vertical, 8)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    // A 44 pt tap area. Half its extra room stays, so lines of chips sit far
+                    // enough apart not to share a tap.
+                    .padding(.vertical, -4)
+                    .accessibilityHint("Opens this author's books")
+                }
+            }
+            .padding(.vertical, -4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -267,11 +374,11 @@ struct FeaturedReviewView: View {
             HStack(alignment: .center, spacing: 14) {
                 NavigationLink(value: BookRoute(bookId: review.book.id)) {
                     BookCoverView(title: review.book.title, author: review.book.authors.first,
-                                  url: review.book.coverUrl.flatMap(URL.init(string:)), width: 64)
+                                  url: review.book.coverURL, width: 64, lit: true)
                 }
                 .zoomsFromCover(of: review.book.id)
                 .bookMenu(bookId: review.book.id, title: review.book.title, author: review.book.authors.first,
-                          coverURL: review.book.coverUrl.flatMap(URL.init(string:)))
+                          coverURL: review.book.coverURL)
                 .accessibilityLabel(review.book.title)
                 VStack(alignment: .leading, spacing: 5) {
                     Eyebrow(text: "Featured review", theme: theme)
@@ -360,10 +467,10 @@ struct FeaturedShelfView: View {
                 ShelfCoverGrid {
                     ForEach(shelf.books) { book in
                         NavigationLink(value: BookRoute(bookId: book.id)) {
-                            BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)))
+                            BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, lit: true)
                         }
                         .zoomsFromCover(of: book.id)
-                        .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverUrl.flatMap(URL.init(string:)))
+                        .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverURL)
                         .accessibilityLabel(book.title)
                     }
                 }

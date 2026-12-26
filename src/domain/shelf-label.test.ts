@@ -1,9 +1,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { contrast } from "./app-theme";
+import { contrast, mix } from "./app-theme";
 import { bookShelfLabel, keepsakeShelfLabel, missingShelfLabel, stackShelfLabel } from "./shelf-label";
 import { KEEPSAKES, SHELF_LABEL_COLORS, SHELF_STYLES } from "./shelf-look";
+
+/** A label's fill as a color and how solid it is: glass lets some of the reflection through. */
+function parts(fill: string): { hex: string; alpha: number } {
+  const rgba = fill.match(/^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/);
+  if (!rgba) return { hex: fill, alpha: 1 };
+  return { hex: `#${rgba.slice(1, 4).map((c) => Number(c).toString(16).padStart(2, "0")).join("")}`, alpha: Number(rgba[4]) };
+}
 
 // The same cases as ShelfLabelTests on iPhone.
 describe("shelf labels", () => {
@@ -38,11 +45,14 @@ describe("shelf labels", () => {
     for (const style of SHELF_STYLES) {
       if (style === "none") continue;
       const c = SHELF_LABEL_COLORS[style];
-      expect(contrast(c.ink, c.fill), style).toBeGreaterThanOrEqual(7);
-      expect(contrast(c.quiet, c.fill), style).toBeGreaterThanOrEqual(4.5);
+      const { hex, alpha } = parts(c.fill);
+      // At its palest: over the reflection of a white cover.
+      const fill = mix("#ffffff", hex, alpha);
+      expect(contrast(c.ink, fill), style).toBeGreaterThanOrEqual(7);
+      expect(contrast(c.quiet, fill), style).toBeGreaterThanOrEqual(4.5);
       // Stars and the bar are shapes, which need 3:1.
-      expect(contrast(c.star, c.fill), style).toBeGreaterThanOrEqual(3);
-      expect(swift, style).toContain(`case .${style}: LabelColors(fill: Tint("${c.fill}"), ink: Tint("${c.ink}"), quiet: Tint("${c.quiet}"), star: Tint("${c.star}"))`);
+      expect(contrast(c.star, fill), style).toBeGreaterThanOrEqual(3);
+      expect(swift, style).toContain(`case .${style}: LabelColors(fill: Tint("${hex}"${alpha < 1 ? `, ${alpha}` : ""}), ink: Tint("${c.ink}"), quiet: Tint("${c.quiet}"), star: Tint("${c.star}"))`);
     }
   });
 });

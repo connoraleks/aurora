@@ -213,7 +213,7 @@ struct GlowBook: Codable, Hashable {
     }
 
     private var placeholder: UIImage {
-        let colors = BookCoverView.tone(for: title).map(\.cgColor)
+        let colors = CoverArt.tone(for: title).map(\.cgColor)
         let size = CGSize(width: 20, height: 30)
         return UIGraphicsImageRenderer(size: size).image { context in
             guard let tone = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 1]) else { return }

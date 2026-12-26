@@ -110,8 +110,14 @@ enum ShowcaseFixtures {
             tide: (UIColor(red: 0.35, green: 0.85, blue: 0.90, alpha: 1), UIColor(red: 0.05, green: 0.25, blue: 0.40, alpha: 1)),
         ]
         var art: [String: Data] = [:]
-        for (u, title, _) in books {
-            let (top, bottom) = palettes[u] ?? (.gray, .darkGray)
+        // The extra finished books take a hue each.
+        let extras = (0 ..< Showcase.extraBooks).map { i -> (UUID, String, (UIColor, UIColor)) in
+            let hue = (CGFloat(i) * 0.618).truncatingRemainder(dividingBy: 1)
+            return (id(10_000 + i), extraTitle(i), (UIColor(hue: hue, saturation: 0.55, brightness: 0.85, alpha: 1), UIColor(hue: hue, saturation: 0.8, brightness: 0.3, alpha: 1)))
+        }
+        let known = books.map { b -> (UUID, String, (UIColor, UIColor)) in (b.0, b.1, palettes[b.0] ?? (.gray, .darkGray)) }
+        for (u, title, colors) in known + extras {
+            let (top, bottom) = colors
             let size = CGSize(width: 300, height: 450)
             let image = UIGraphicsImageRenderer(size: size).image { ctx in
                 let cg = ctx.cgContext
@@ -171,14 +177,24 @@ enum ShowcaseFixtures {
         ]
     }
 
-    /// `-showcaseBooks <n>`: more finished books, spread over the last years, for timing a big Library.
+    static func extraTitle(_ i: Int) -> String { "Shelf Book \(i + 1)" }
+
+    /// The made-up series the last author's extra books are in, with `-showcaseCovers`.
+    static let extraSeries = "Harbor Lights"
+
+    /// `-showcaseBooks <n>`: more finished books, spread over the last years, for timing a big
+    /// Library. With `-showcaseCovers` they have covers and a series too, for a profile whose
+    /// favorites and banner are full.
     static func extraEntries(_ count: Int) -> [[String: Any]] {
         let authors = ["Mara Lindqvist", "Tobias Reed", "Ines Okafor", "Hal Brannigan", "Suri Venkat", "Odile Marchetti"]
         return (0 ..< count).map { i -> [String: Any] in
             let bookId = s(id(10_000 + i)), daysAgo = 40 + i * 6
+            let place = Showcase.covers && i % authors.count == 5 ? i / authors.count + 1 : nil
             let book: [String: Any] = [
-                "id": bookId, "title": "Shelf Book \(i + 1)", "authors": [authors[i % authors.count]], "cover_url": NSNull(),
-                "isbn13": NSNull(), "subtitle": NSNull(), "series_name": NSNull(), "series_position": NSNull(),
+                "id": bookId, "title": extraTitle(i), "authors": [authors[i % authors.count]],
+                "cover_url": Showcase.covers ? "https://showcase.invalid/showcase-covers/\(bookId).jpg" as Any : NSNull(),
+                "isbn13": NSNull(), "subtitle": NSNull(), "series_name": place == nil ? NSNull() as Any : extraSeries as Any,
+                "series_position": place == nil ? NSNull() as Any : Double(place!) as Any,
                 "series_count": NSNull(), "hardcover_series_id": NSNull(),
             ]
             return [
@@ -625,14 +641,22 @@ enum ShowcaseFixtures {
                 ] as [String: Any]
             }
             guard (params["p_user"] as? String)?.lowercased() == s(me).lowercased() else { return nil }
+            // With `-showcaseCovers -showcaseBooks 24` the favorites have stacks of books, and come
+            // right after the Top 8 to be seen.
+            let stacked = Showcase.covers && Showcase.extraBooks > 0
             return [
                 "shows_books": true,
+                "favorites": [
+                    "authors": stacked ? ["Mara Lindqvist", "Tobias Reed", "Suri Venkat", "Mara Ellison", "Marguerite Vale"] : ["Mara Ellison", "Theo Vance", "Ines Calder"],
+                    "series": stacked ? [extraSeries] : [],
+                ],
                 // An eighth, made-up book only for the Top 8, so all eight places are filled.
                 "top_books": [salt, lantern, pines, orchard, tide, rivers, ember].map(book) + [[
                     "id": s(id(291)), "title": "The Paper Comet", "authors": ["Wren Abernathy"], "cover_url": NSNull(),
                 ]],
                 "panels": [
-                    "order": ["top_books", "portrait", "bookcase", "favorites", "reading", "achievements"],
+                    "order": stacked ? ["top_books", "favorites", "portrait", "bookcase", "reading", "achievements"]
+                        : ["top_books", "portrait", "bookcase", "favorites", "reading", "achievements"],
                     "hidden": ["theme_book", "prompts", "review", "shelf", "quotes", "guestbook"],
                 ],
             ] as [String: Any]

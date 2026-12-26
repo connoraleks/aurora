@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageHeading, TopBooks } from "@/components/profile-space";
 import { Stars } from "@/components/star-rating";
-import { BookCover } from "@/components/ui/book-cover";
+import { BookCover, LitBook } from "@/components/ui/book-cover";
 import { ProgressBar } from "@/components/ui/progress";
 import type { SpaceBook } from "@/domain/profile-space";
 import { finishedHeading, type PublicPage } from "@/domain/public-page";
@@ -17,7 +17,9 @@ export function PublicPageBooks({ page, linked = false }: { page: PublicPage; li
   const top = page.space.top_books;
   const cover = (book: SpaceBook, className: string) => (
     <MaybeLink book={book} linked={linked}>
-      <BookCover title={book.title} authors={book.authors} src={book.cover_url} className={className} />
+      <LitBook>
+        <BookCover title={book.title} authors={book.authors} src={book.cover_url} className={className} />
+      </LitBook>
     </MaybeLink>
   );
   if (!page.reading.length && !top.length && !page.finished.length) {

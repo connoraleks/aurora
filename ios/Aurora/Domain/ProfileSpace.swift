@@ -281,6 +281,7 @@ struct SpaceBook: Codable, Hashable, Identifiable {
     let title: String
     let authors: [String]
     let coverUrl: String?
+    var coverURL: URL? { coverUrl.flatMap(URL.init(string:)) }
 
     enum CodingKeys: String, CodingKey {
         case id, title, authors

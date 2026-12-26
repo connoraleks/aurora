@@ -8,6 +8,8 @@ import {
   parsePortrait,
   portraitFacts,
   portraitHeadline,
+  portraitLines,
+  portraitNumbers,
   type ReaderPortrait,
 } from "./reader-portrait";
 import { portraitCardData, portraitCardLine } from "./share-card";
@@ -51,6 +53,20 @@ describe("reader portrait", () => {
     expect(hasPortrait(null)).toBe(false);
     expect(hasPortrait(portrait({ books: 2 }))).toBe(false);
     expect(hasPortrait(portrait({ books: 3 }))).toBe(true);
+  });
+
+  it("sets a few numbers big, and leaves the lines what they don't say", () => {
+    expect(portraitNumbers(portrait())).toEqual([
+      { value: "27", label: "in the last year" },
+      { value: "350", label: "pages a book" },
+      { value: "9", label: "days a book" },
+      { value: "4", label: "series finished" },
+    ]);
+    expect(portraitLines(portrait()).map((f) => f.key)).toEqual(["genres", "when"]);
+    const quiet = portrait({ length: { medianPages: 352, books: 2 }, pace: { medianDays: 1, datedBooks: 3, lastYear: 0 }, series: { started: 4, continued: 3, completed: 0, books: 9 } });
+    expect(portraitNumbers(quiet)).toEqual([{ value: "1", label: "day a book" }]);
+    expect(portraitLines(quiet).map((f) => f.key)).toContain("series");
+    expect(portraitNumbers(portrait({ length: null, pace: null, series: { started: 0, continued: 0, completed: 0, books: 0 } }))).toEqual([]);
   });
 
   it("writes the whole card for a well-read night owl", () => {

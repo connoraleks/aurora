@@ -12,6 +12,18 @@ struct BookCoverView: View {
     /// How far to go for remote art. Nil: decided by `width` (CoverImages.detail(forWidth:)).
     /// A big cover that takes the space it's given says `.full` itself.
     var detail: CoverImages.Detail?
+    /// A book to pick up, on a shelf or in a stack, rather than a picture of its cover: nearly
+    /// square corners, a crease beside its spine, the edge of its pages and a shadow close under
+    /// it (`LitBook` on the website).
+    var lit = false
+    /// How much of a lit book's shadow to draw. Books behind the first in a stack draw less, or
+    /// their shadows add up to a dark patch under it.
+    var shadowStrength = 1.0
+
+    private var shape: UnevenRoundedRectangle {
+        lit ? UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3, bottomTrailingRadius: 5, topTrailingRadius: 5, style: .continuous)
+            : UnevenRoundedRectangle(topLeadingRadius: 10, bottomLeadingRadius: 10, bottomTrailingRadius: 10, topTrailingRadius: 10, style: .continuous)
+    }
 
     var body: some View {
         // The 2:3 frame comes first and the art is laid over it, so an image of any shape
@@ -21,22 +33,69 @@ struct BookCoverView: View {
             .frame(width: width, height: width.map { $0 * 1.5 })
             .aspectRatio(2.0 / 3.0, contentMode: .fit)
             .overlay {
-                if let image {
-                    CoverFill(image: image)
-                } else if let url {
-                    RemoteCover(url: url, maxPixels: CoverImages.maxPixels(forWidth: width),
-                                detail: detail ?? CoverImages.detail(forWidth: width)) { placeholder }
-                } else {
-                    placeholder
-                }
+                CoverArt(title: title, author: author, image: image, url: url, width: width, detail: detail)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.line))
+            .overlay { if lit { BookLight() } }
+            .contentShape(shape)
+            .clipShape(shape)
+            .overlay(shape.stroke(lit ? .white.opacity(0.14) : Theme.line, lineWidth: lit ? 0.5 : 1))
+            // Its pages, past the cover at the side away from the spine.
+            .background { if lit { shape.fill(.black.opacity(0.5)).offset(x: 1, y: 0.5) } }
             // In a link that opens the book's page, the page grows from here (CoverZoom.swift).
             .coverZoomSource()
-            .shadow(color: .black.opacity(0.35), radius: 16, y: 10)
+            // A lit book's shadow is cast by one plain shape a little smaller than it. On the cover
+            // itself each layer of a book would cast its own, and they'd add up to near black.
+            .background {
+                if lit {
+                    shape.inset(by: 2).fill(.black)
+                        .shadow(color: .black.opacity(0.42 * shadowStrength), radius: 5.5, x: 5, y: 5)
+                }
+            }
+            .shadow(color: .black.opacity(lit ? 0 : 0.35), radius: lit ? 0 : 16, x: 0, y: lit ? 0 : 10)
             .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
+    }
+}
+
+/// The light on a book standing on a shelf: bright along the spine's edge, dark in the crease
+/// beside it, and a little shine across the top. The same stops as the website's .book-lit.
+private struct BookLight: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(stops: [
+                .init(color: .white.opacity(0.26), location: 0), .init(color: .white.opacity(0.05), location: 0.02), .init(color: .black.opacity(0.3), location: 0.042),
+                .init(color: .white.opacity(0.13), location: 0.06), .init(color: .white.opacity(0), location: 0.11),
+            ], startPoint: .leading, endPoint: .trailing)
+            LinearGradient(stops: [
+                .init(color: .white.opacity(0.16), location: 0), .init(color: .white.opacity(0), location: 0.2),
+                .init(color: .black.opacity(0), location: 0.74), .init(color: .black.opacity(0.2), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// A cover's art alone, filling the space it's given: the local image, else the catalog's, else
+/// the tinted stand-in. `BookCoverView` frames it; a reflection, a glow and the band of covers
+/// on a profile show it as it is.
+struct CoverArt: View {
+    let title: String
+    var author: String?
+    var image: UIImage?
+    var url: URL?
+    var width: CGFloat?
+    var detail: CoverImages.Detail?
+    /// The title on the stand-in. Off where the art is only color.
+    var words = true
+
+    var body: some View {
+        if let image {
+            CoverFill(image: image)
+        } else if let url {
+            RemoteCover(url: url, maxPixels: CoverImages.maxPixels(forWidth: width),
+                        detail: detail ?? CoverImages.detail(forWidth: width)) { placeholder }
+        } else {
+            placeholder
+        }
     }
 
     /// The placeholder's two colors, top then bottom: one hue per title, the same at every launch
@@ -52,7 +111,7 @@ struct BookCoverView: View {
             // Tiny covers (lists, rows) show just the colour, as on the website; the title
             // would only truncate to "…". The accessibility label still carries it. (56 pt, the
             // Clubs list card, still fits a short title in the narrow type.)
-            if (width ?? .infinity) >= 56 {
+            if words, (width ?? .infinity) >= 56 {
             // Narrow covers get smaller type (and no author) so a long word fits on a line
             // instead of breaking in the middle ("Lanter / n").
             let narrow = (width ?? .infinity) < 96

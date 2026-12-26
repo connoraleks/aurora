@@ -606,9 +606,11 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --stamp-ink: #1d1611;
 }
 
-.stamp-bronze { --stamp: var(--stamp-bronze); }
-.stamp-silver { --stamp: var(--stamp-silver); }
-.stamp-gold { --stamp: var(--stamp-gold); }
+.stamp-bronze { --stamp: var(--stamp-bronze); --stamp-light: #efc3a0; --stamp-dark: #93592f; }
+.stamp-silver { --stamp: var(--stamp-silver); --stamp-light: #f3f2ee; --stamp-dark: #8f8d88; }
+.stamp-gold { --stamp: var(--stamp-gold); --stamp-light: #f9e5ad; --stamp-dark: #ab7d2c; }
+/* A struck seal stands a little off the card. */
+.stamp-struck { filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.38)); }
 .stamp-aurora { --stamp: var(--stamp-aurora-1); }
 .stamp-locked { --stamp: var(--line-strong); }
 
@@ -1082,6 +1084,55 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 }
 
 /*
+ * A profile's banner (CoverBanner in profile-space.tsx): two leaning rows of covers at the top of
+ * the header card, faded out before the name starts, so no word ever sits on a cover. The
+ * reader's picture hangs up into it.
+ */
+.cover-banner,
+[data-banner] { --banner-h: 7.25rem; --banner-cover: 4rem; --picture: 5.5rem; }
+@media (min-width: 40rem) {
+  .cover-banner,
+  [data-banner] { --banner-h: 9rem; --banner-cover: 5.5rem; --picture: 7rem; }
+}
+.cover-banner {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--banner-h);
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.92;
+  -webkit-mask-image: linear-gradient(#000 20%, rgb(0 0 0 / 0.55) 62%, transparent);
+  mask-image: linear-gradient(#000 20%, rgb(0 0 0 / 0.55) 62%, transparent);
+}
+.cover-banner > div {
+  position: absolute;
+  inset: -1.25rem -2.5rem auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  transform: rotate(-5deg);
+  transform-origin: 20% 0;
+}
+.cover-banner img {
+  width: var(--banner-cover);
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+}
+[data-banner] .header-picture { position: relative; margin-top: calc(var(--picture) * -0.55); }
+[data-banner] .header-picture > * {
+  width: var(--picture);
+  height: var(--picture);
+  font-size: 1.75rem;
+}
+[data-banner] .header-picture > :not(svg) {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--page-accent) 55%, transparent), 0 6px 16px rgb(0 0 0 / 0.4);
+}
+/* A bookplate is a drawing with an edge of its own, not a circle. */
+[data-banner] .header-picture > svg { filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.4)); }
+
+/*
  * Shelf look: a cover grid standing on boards (src/components/shelf-look.tsx). Every tile
  * carries a .shelf-plank the size of its cover; only the first tile of a row shows it, and
  * its board hangs under the cover and stretches across the whole row. Each tile ends in a label
@@ -1110,6 +1161,8 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
   --surface-sunken: color-mix(in srgb, var(--label-quiet) 28%, transparent);
   --line-strong: color-mix(in srgb, var(--label-quiet) 60%, transparent);
   position: relative;
+  /* Over the glow of a book being read in the row below. */
+  z-index: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1132,6 +1185,74 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 .shelf-label-second:has(> [role="img"]) { flex-wrap: wrap; align-content: start; overflow: hidden; }
 /* A board casts its own shadow, so the soft one under each cover goes. */
 .shelved .shelf-shadow { display: none; }
+/*
+ * A cover drawn as a real book (LitBook in ui/book-cover.tsx). The fold where the cover meets the
+ * spine and the light down the front lie over the art; the pages' edge and the shadow are the
+ * cover's own box shadow, so it costs one paint. Light comes from the upper left everywhere.
+ */
+.book-lit { position: relative; display: block; }
+.book-lit > * {
+  border-radius: 3px 5px 5px 3px;
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.14),
+    1px 0.5px 0 rgb(0 0 0 / 0.45),
+    2px 2px 3px rgb(0 0 0 / 0.35),
+    6px 6px 11px -2px rgb(0 0 0 / 0.42);
+}
+.book-lit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 3px 5px 5px 3px;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 0.26) 0, rgb(255 255 255 / 0.05) 2%, rgb(0 0 0 / 0.3) 4.2%, rgb(255 255 255 / 0.13) 6%, transparent 11%),
+    linear-gradient(rgb(255 255 255 / 0.16), transparent 20% 74%, rgb(0 0 0 / 0.2));
+}
+
+/*
+ * On a glass shelf each book is mirrored in the board under it: the cover again, upside down,
+ * behind the label. The labels there let a little of it through (SHELF_LABEL_COLORS).
+ */
+.shelf-reflection { display: none; }
+[data-shelf="glass"] .shelf-reflection {
+  display: block;
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 2px);
+  height: calc(var(--shelf-face) - 2px);
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.8;
+  -webkit-mask-image: linear-gradient(#000, transparent);
+  mask-image: linear-gradient(#000, transparent);
+}
+:is(.shelf-reflection, .book-glow) > * { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; }
+.shelf-reflection > * { transform: scaleY(-1); filter: blur(1px); }
+
+/*
+ * A book being read glows in its own colors: its cover again, blurred, behind it. Drawn after
+ * the shelf's back and before the cover. It fades before it reaches the book on its left, which
+ * is painted first, and stops at the board, or without a shelf fades under the book too. Off and
+ * Calm follow the Cover glow setting (data-backdrop, --backdrop-scale).
+ */
+.book-glow {
+  --glow-reach: 20px;
+  position: absolute;
+  inset: -2.75rem calc(-1 * var(--glow-reach));
+  overflow: hidden;
+  pointer-events: none;
+  opacity: calc(var(--book-glow, 0.95) * min(1, var(--backdrop-scale, 1)));
+  --sides: linear-gradient(90deg, transparent, #000 var(--glow-reach) calc(100% - var(--glow-reach) * 0.6), transparent);
+  mask: var(--sides), linear-gradient(#000 calc(100% - 2.75rem), transparent);
+  mask-composite: intersect;
+}
+.book-glow > * { position: absolute; inset: 1.75rem 4px; width: auto; height: auto; filter: blur(16px) saturate(1.6); }
+.shelved .book-glow { bottom: 0; mask: var(--sides); }
+.shelved .book-glow > * { bottom: 0; height: 100%; }
+[data-backdrop="calm"] .book-glow { --book-glow: 0.5; }
+[data-backdrop="plain"] .book-glow { display: none; }
+
 .shelf-plank {
   display: none;
   position: absolute;

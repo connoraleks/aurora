@@ -16,7 +16,7 @@ import {
 import { SectionFold } from "@/components/section-fold";
 import { ShelfItem } from "@/components/shelf-item";
 import { Stars } from "@/components/star-rating";
-import { BookCover } from "@/components/ui/book-cover";
+import { BookCover, LitBook } from "@/components/ui/book-cover";
 import { MorphCover } from "@/components/cover-morph";
 import { ProgressBar } from "@/components/ui/progress";
 import {
@@ -58,7 +58,7 @@ import { cn } from "@/lib/cn";
 import { KeepsakeButton } from "./keepsake-card";
 import { KeepsakeDragProvider, KeepsakeSection } from "./keepsake-dnd";
 import { bookShelfLabel, keepsakeShelfLabel, missingShelfLabel, stackShelfLabel } from "@/domain/shelf-label";
-import { ShelfEdgeLabel, ShelfPlank, shelfProps } from "./shelf-look";
+import { BookGlow, CoverReflection, ShelfEdgeLabel, ShelfPlank, shelfProps } from "./shelf-look";
 import { MissingSpine, SpineFace, SpineLink, SpineShelf } from "./spine-shelf";
 import { canGive } from "@/domain/give-a-book";
 import { spineLayout, spinePages, type SpinePalette } from "@/domain/spines";
@@ -747,13 +747,12 @@ function CoverTile({ entry, note, shelved }: { entry: Entry; note: BookNote; she
       title={`${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`}
     >
       <span className="shelf-stand relative block">
-        <MorphCover
-          bookId={book.id}
-          title={book.title}
-          authors={book.authors}
-          src={book.cover_url}
-          className="w-full transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1"
-        />
+        {/* What you're in the middle of lights up in its cover's own colors. */}
+        {entry.status === "reading" && <BookGlow title={book.title} src={book.cover_url} />}
+        <LitBook className="transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1">
+          <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-full" />
+        </LitBook>
+        {shelved && <CoverReflection title={book.title} src={book.cover_url} />}
         <span aria-hidden className="shelf-shadow absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
       </span>
       {shelved ? (
@@ -796,10 +795,13 @@ function StackTile({ href, name, entries, shelved }: { href: string; name: strin
               // board none of them floats above it.
               style={{ transform: stackFanTransform(i) }}
             >
-              <BookCover title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-full shadow-lg" />
+              <LitBook>
+                <BookCover title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-full" />
+              </LitBook>
             </span>
           ))
           .reverse()}
+        {shelved && shown[0] && <CoverReflection title={shown[0].book.title} src={shown[0].book.cover_url} />}
         <span aria-hidden className="shelf-shadow absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
       </span>
       {shelved ? (

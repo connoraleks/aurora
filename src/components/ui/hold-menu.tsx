@@ -13,6 +13,15 @@ export const menuHeadingClass = "px-3 pt-2 pb-1 text-xs font-medium uppercase tr
 const WIDTH = 260;
 
 /**
+ * The ⋯ button over a cover or a keepsake. With a pointer it's a disc that shows on hover. A
+ * touch screen has no hover, so it always shows there, and as a small disc that leaves the art
+ * alone; the tap area stays the same size.
+ */
+export const coverMenuButton =
+  // `absolute!`: on touch screens globals.css makes every button relative.
+  "absolute! z-10 grid size-8 place-items-center rounded-full text-white transition-opacity before:absolute before:rounded-full before:bg-black/55 before:backdrop-blur before:inset-0 [@media(hover:none)]:before:inset-[7px] [@media(hover:none)]:before:bg-black/45 [&>svg]:relative [@media(hover:none)]:[&>svg]:size-3";
+
+/**
  * The menu behind a thing on the page (a book, a stack, a club's card, a friend): right-click
  * it, hold it on a touch screen, or use its ⋯ button. What the menu offers is up to the caller,
  * so everything that can be held opens, sits and closes the same way. The iPhone app's match is
@@ -72,8 +81,7 @@ export function HoldMenu({
         aria-controls={open ? menuId : undefined}
         title={`More for ${title}`}
         className={cn(
-          // `absolute!`: on touch screens globals.css makes every button relative.
-          "absolute! z-10 grid size-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition-opacity",
+          coverMenuButton,
           compact
             ? // Out of the pointer's way until the keyboard reaches it: unseen, it must not take a tap meant for the thing itself.
               "pointer-events-none top-1.5 left-1/2 -translate-x-1/2 opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100"

@@ -514,7 +514,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                     CoverTile(item: item, image: localCover(item), inApp: inApp(item),
                               note: numbered ? BookNote(number: SeriesShelf.placement(item.bookcaseSeries)?.position) : note(item))
                 }
-                .shelfTile()
+                .shelfTile(glow: item.status == "reading" ? item.coverPicture(localCover(item)) : nil)
             case .item(.stack(let ref, let name, let entries)):
                 stackLink(ref, name: name, count: entries.count, tile: tile.tile, keepsakes: target) { StackTile(name: name, entries: entries, image: localCover) }
                     .shelfTile()
@@ -575,7 +575,7 @@ struct CoverGrid<Tiles: View>: View {
         .environment(\.shelfFace, face)
         .frame(maxWidth: .infinity, alignment: .leading)
         .backgroundPreferenceValue(ShelfTileKey.self) { standing in
-            if let board = shelf.material, let face { ShelfBoards(material: board, height: face.height, tiles: standing, back: back) }
+            ShelfBoards(material: face == nil ? nil : shelf.material, height: face?.height ?? 0, tiles: standing, back: back)
         }
         // Room above the first row for its back.
         .padding(.top, back?.rise ?? 0)
@@ -825,18 +825,18 @@ private struct StackTile<Item: BookcaseItem>: View {
                     // right, leaning on their bottom-right corner (Bookcase.stackFan), so on a
                     // board none of them floats above it. Same as the website.
                     let fan = Bookcase.stackFan(back: i)
-                    BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image(item), url: item.bookcaseCoverURL)
+                    BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image(item), url: item.bookcaseCoverURL, lit: true)
                         .scaleEffect(fan.scale, anchor: .bottomLeading)
                         // The scaled cover's bottom-right corner, in the tile's own frame.
                         .rotationEffect(.degrees(fan.tilt), anchor: UnitPoint(x: fan.scale, y: 1))
                         .visualEffect { content, proxy in content.offset(x: proxy.size.width * fan.shift) }
-                        .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
                 }
             }
             // Read over more than one year: "2024–26".
             let years = Bookcase.stackYears(entries)
             if let face {
                 ShelfEdgeLabel(label: .stack(name, count: entries.count, years: years), face: face)
+                    .mirrors(entries.first.map { $0.coverPicture(image($0)) }, in: face)
             } else {
                 HStack(alignment: .firstTextBaseline) {
                     Text(name).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
@@ -943,6 +943,13 @@ struct CoverGridLayout: Layout {
     }
 }
 
+private extension BookcaseItem {
+    /// Its cover, to draw again as a reflection or a glow; `image` is the one on this device.
+    func coverPicture(_ image: UIImage?) -> CoverPicture {
+        CoverPicture(title: bookcaseTitle, image: image, url: bookcaseCoverURL)
+    }
+}
+
 private struct CoverTile<Item: BookcaseItem>: View {
     let item: Item
     let image: UIImage?
@@ -953,11 +960,12 @@ private struct CoverTile<Item: BookcaseItem>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: face == nil ? 8 : 0) {
-            BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image, url: item.bookcaseCoverURL)
+            BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image, url: item.bookcaseCoverURL, lit: true)
                 .overlay(alignment: .topTrailing) { if inApp { InAppBadge().padding(5) } }
             if let face {
                 ShelfEdgeLabel(label: .book(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, status: item.status,
                                             percent: item.progressPercent, rating: item.rating, note: note), face: face)
+                    .mirrors(item.coverPicture(image), in: face)
             } else {
                 if let caption = note.text {
                     Text(caption).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)

@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
 import { storedCoverSrc } from "@/domain/stored-covers";
 import { cn } from "@/lib/cn";
 
@@ -103,5 +103,18 @@ export function BookCover({
         <span className="relative hidden truncate text-[9px] tracking-[0.12em] uppercase opacity-70 @[4.5rem]:block">{authors[0]}</span>
       )}
     </div>
+  );
+}
+
+/**
+ * A cover drawn as a real book (`.book-lit` in globals.css): a crease along the spine, light
+ * across the front, the pages' edge and a shadow. Wrap it around a `BookCover` or `MorphCover`
+ * where books stand or lie; a small thumbnail in a list stays flat.
+ */
+export function LitBook({ className, style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
+  return (
+    <span className={cn("book-lit", className)} style={style}>
+      {children}
+    </span>
   );
 }
