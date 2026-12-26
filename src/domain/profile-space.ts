@@ -218,18 +218,20 @@ function parseFeaturedShelf(raw: unknown): FeaturedShelf | null {
 }
 
 /**
- * The books a "Book cover" backdrop glows with: the theme book first (or the first Top 8 book),
- * then the rest of the Top 8 as the softer shelf glow. Empty for any other backdrop, or when the
- * viewer can't see this reader's books, and the page falls back to the Aurora glow.
+ * The books a theme glows with, behind the page and, across the app, behind every screen: the theme
+ * book first (or the first Top 8 book), then the rest of the Top 8 as the softer shelf glow. A
+ * theme with a color is tinted by them; "Book cover" is nothing but them. Empty for the app's own
+ * look, or when the viewer can't see this reader's books: then only the theme's color is left, or
+ * the Aurora glow.
  */
 export function backdropBooks(space: ProfileSpace): SpaceBook[] {
-  if (space.theme.backdrop !== "cover") return [];
+  if (space.theme.backdrop === "glow") return [];
   const lead = space.theme_book ?? space.top_books[0];
   if (!lead) return [];
   return [lead, ...space.top_books.filter((b) => b.id !== lead.id)];
 }
 
-/** Under the "Book cover" theme in the editor: whose cover glows, and where. */
+/** Under the backdrop in the editor, with any theme but the app's own: whose cover glows, and where. */
 export function coverGlowLine(title: string | null | undefined, appWide: boolean): string {
   const glows = appWide ? "and app glow" : "glows";
   return title
@@ -238,7 +240,7 @@ export function coverGlowLine(title: string | null | undefined, appWide: boolean
 }
 
 export const THEME_BOOK_HINT =
-  "One book that sums you up, shown big near the top of your page, with a line about it. With the Book cover theme, its cover glows behind your page and app.";
+  "One book that sums you up, shown big near the top of your page, with a line about it. Its cover glows behind your page and app with any theme but Book Worms.";
 
 /** Spaces folded, trimmed, cut to the limit; empty means "no status". */
 export function cleanLine(text: string, max: number): string {

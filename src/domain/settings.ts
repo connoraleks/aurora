@@ -79,7 +79,7 @@ export const LABELS = {
   theme: { night: "Night", paper: "Paper", system: "Match device" },
   backdrop_style: { cover: "Full", calm: "Calm", plain: "Off" },
   backdrop_style_hint: {
-    cover: "A cover glows behind the page, with more books along the bottom: the book you're reading, or your theme book with the Book cover theme.",
+    cover: "A cover glows behind the page, with more books along the bottom: your theme book, or with the Book Worms theme the book you're reading.",
     calm: "Only the soft wash of that cover at the top. Nothing along the bottom, nothing moving.",
     plain: "No covers behind the page, only your backdrop.",
   },

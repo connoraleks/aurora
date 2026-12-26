@@ -125,13 +125,12 @@ export const getMyAppTheme = cache(async (): Promise<PageTheme | null> => {
 });
 
 /**
- * What your whole app glows with when your theme is "Book cover" and it reaches the app: your theme
- * book first, then your Top 8, the same as on your page. Empty for any other theme (no extra read),
- * or with no such book: each screen then glows with your own current books, as without a theme.
+ * What your whole app glows with when your theme reaches it: your theme book first, then your Top 8,
+ * the same as on your page. Empty with the app's own look (no extra read), or with no such book.
  */
 export const getMyAppCovers = cache(async (): Promise<SpaceBook[]> => {
   const [viewer, theme] = await Promise.all([getViewer(), getMyAppTheme()]);
-  if (!viewer || theme?.backdrop !== "cover") return [];
+  if (!viewer || !theme || theme.backdrop === "glow") return [];
   return backdropBooks(await getProfileSpace(viewer.id));
 });
 
@@ -143,7 +142,7 @@ export interface MyPage {
   appWide: boolean;
   /** Night or Paper and the cover glow: your account's, edited with your theme. */
   look: AppLook;
-  themeBookId: string | null;
+  themeBook: SpaceBook | null;
   themeNote: string;
   topBooks: SpaceBook[];
   /** Books in your library to pick from, most recently touched first. */
@@ -240,12 +239,15 @@ export async function getMyPage(): Promise<MyPage | null> {
     if (series) seriesNames.push(series);
     if (row.id && row.review?.trim()) reviewed.push({ ...book, entryId: row.id, rating: row.rating ?? null, review: row.review, at: row.reviewed_at ?? "" });
   }
+  // Removed from your library since, or past the newest thousand: it's still your theme book.
+  const themeBookId = p?.theme_book_id;
+  const themeBook = themeBookId ? (books.find((b) => b.id === themeBookId) ?? (await getProfileSpace(viewer.id)).theme_book ?? null) : null;
   return {
     status: { text: p?.status_text ?? "", setAt: p?.status_set_at ?? null, pinned: p?.status_pinned ?? false },
     theme: p ? parseTheme(p) : DEFAULT_THEME,
     appWide: (p?.app_wide as boolean | undefined) ?? true,
     look: appLook(settings),
-    themeBookId: p?.theme_book_id ?? null,
+    themeBook,
     themeNote: p?.theme_note ?? "",
     topBooks: ((top.data ?? []) as unknown as Row[])
       .map((r) => r.book)

@@ -451,9 +451,10 @@ select:not([multiple], [size]) {
   padding: 0.6875rem 1.125rem;
   font-size: 0.9375rem;
   font-weight: 600;
-  box-shadow: var(--shadow-md);
 }
 .skip-link:focus {
+  /* Only when it shows: above the page, its shadow fell on the top left corner. */
+  box-shadow: var(--shadow-md);
   transform: none;
 }
 
@@ -811,6 +812,12 @@ body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
   --calm-cover-on-color: 0.55;
 }
 .washed { --page-wash: var(--wash-night); --bg: var(--wash-bg-night); --shelf-back: var(--shelf-back-night); --surface-raised: var(--wash-raised-night); }
+/* The Blur shelf back's see-through veil (shelfHaze in app-theme.ts); unset in the app's own look. */
+.app-themed, .page-themed { --shelf-haze: var(--haze-night); }
+[data-theme="paper"] :is(.app-themed, .page-themed) { --shelf-haze: var(--haze-paper); }
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] :is(.app-themed, .page-themed) { --shelf-haze: var(--haze-paper); }
+}
 /* Night's soft badges are a deep shade of their color here, so the text on them still reads. */
 .washed {
   --success-soft: rgb(38 62 48 / 0.5);
@@ -1363,7 +1370,8 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
   --back-rise: 12px;
   /* How far Blur takes to fade out at its top and sides, and how strong it is in the middle. */
   --back-fade: 26px;
-  --back-haze: color-mix(in srgb, var(--shelf-back) 62%, transparent);
+  /* Over a theme's color, a veil of white or black that the cover glow shows through (shelfHaze). */
+  --back-haze: var(--shelf-haze, color-mix(in srgb, var(--shelf-back) 62%, transparent));
 }
 [data-back="blur"] { --back-rise: 18px; }
 [data-back="color"] {

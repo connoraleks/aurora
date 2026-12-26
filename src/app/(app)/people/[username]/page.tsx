@@ -19,7 +19,7 @@ import { profileArrangement, withoutDates } from "@/domain/profile-bookcase";
 import { GuestbookNoteItem, SignGuestbook } from "@/components/guestbook";
 import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEight, themeClasses, themeStyle } from "@/components/profile-space";
 import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel } from "@/components/profile-showcase";
-import { guestbookTitle } from "@/domain/profile-space";
+import { backdropBooks, guestbookTitle } from "@/domain/profile-space";
 import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
 import { FriendActions, hasFriendActions } from "@/components/friend-actions";
 import { HeaderPictureSlot } from "@/components/header-picture";
@@ -240,9 +240,9 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
 
   return (
     <div data-theme-root className={`mx-auto flex max-w-5xl flex-col gap-6 ${themeClasses(space.theme)}`} style={themeStyle(space.theme)}>
-      {/* Your own page with your theme across the app: the app's wash (layout) is this same
-          backdrop already, so it isn't drawn a second time. A "Book cover" page still glows. */}
-      {!(page.isMe && appTheme && washStops(appTheme)) && <PageBackdrop space={space} />}
+      {/* Your own page with your theme across the app: the app's backdrop (layout) is this same
+          one already, so it isn't drawn a second time. */}
+      {!(page.isMe && appTheme && (washStops(appTheme) || backdropBooks(space).length > 0)) && <PageBackdrop space={space} />}
       <ThemedHeader>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div className="flex shrink-0">

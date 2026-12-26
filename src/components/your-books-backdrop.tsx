@@ -1,15 +1,19 @@
 import { CoverBackdrop } from "@/components/cover-backdrop";
+import { washStops } from "@/domain/app-theme";
 import { byRecentActivity } from "@/domain/bookcase";
 import { getMyShelf } from "@/lib/data";
-import { getMyAppCovers } from "@/lib/profile-space";
+import { getMyAppCovers, getMyAppTheme } from "@/lib/profile-space";
 
 /**
  * The cover glow of a screen about you (Home, Library, Social), from the books you're reading or
- * your clubs' books. With a "Book cover" theme across your app it draws nothing: the app's layout
- * already glows with your theme book. A book's or a club's own page uses CoverBackdrop itself.
+ * your clubs' books. Only with the app's own look: a theme across your app is one background on every
+ * screen, its color and your theme book's glow, which the app's layout draws. A book's or a club's
+ * own page uses CoverBackdrop itself.
  */
 export async function YourBooksBackdrop({ books }: { books: { title: string; cover_url: string | null }[] }) {
-  if (!books[0] || (await getMyAppCovers()).length > 0) return null;
+  if (!books[0]) return null;
+  const [theme, covers] = await Promise.all([getMyAppTheme(), getMyAppCovers()]);
+  if (covers.length > 0 || (theme && washStops(theme))) return null;
   return <CoverBackdrop book={books[0]} shelf={books.slice(1)} />;
 }
 

@@ -216,8 +216,8 @@ private struct SignedInRoot: View {
             AppThemeStore.shared.restore(userId: userId)
             if let saved = try? await api.myAppTheme() {
                 AppThemeStore.shared.update(theme: saved.theme, appWide: saved.appWide)
-                // "Book cover" across the app glows with your theme book: which one is it now?
-                if saved.appWide, saved.theme.backdrop == .cover, let space = try? await api.profileSpace(userId: userId) {
+                // Any theme but the app's own look glows with your theme book: which one is it now?
+                if saved.appWide, saved.theme.backdrop != .glow, let space = try? await api.profileSpace(userId: userId) {
                     AppThemeStore.shared.update(theme: saved.theme, appWide: true, books: ProfileSpaceRules.backdropBooks(space))
                 }
             }

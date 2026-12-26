@@ -115,6 +115,9 @@ struct ShelfBackPaint: Equatable {
     /// Top to bottom. `from` also fills the empty place of a series book you don't have.
     let from: Color
     let to: Color
+    /// The haze itself: over a theme's color a veil that lets the page's glow through, on the
+    /// app's own page its own tone.
+    let haze: Color
 
     /// How far a back rises above what stands on the shelf.
     var rise: CGFloat { kind == .haze ? 18 : 12 }
@@ -129,6 +132,7 @@ struct ShelfBackPaint: Equatable {
             kind = .planks
             from = wood.from.color
             to = wood.to.color
+            haze = from
         } else {
             // Blur follows the page's color and Color the cards'; the app's own look has one tone for both.
             let tone = (look.back == .color ? theme?.shelfColor : theme?.shelfBack)
@@ -136,6 +140,7 @@ struct ShelfBackPaint: Equatable {
             kind = look.back == .blur ? .haze : .panel
             from = Theme.dynamic(light: UIColor(hex: tone.paper), dark: UIColor(hex: tone.night))
             to = Theme.dynamic(light: UIColor(hex: AppTheme.mix(tone.paper, "#ffffff", 0.08)), dark: UIColor(hex: AppTheme.mix(tone.night, "#ffffff", 0.08)))
+            haze = theme?.shelfHaze ?? from.opacity(AppTheme.shelfHazeShare)
         }
     }
 }
@@ -221,7 +226,7 @@ struct ShelfBackView: View {
             let side = min(Self.fade / max(proxy.size.width, 1), 0.5)
             // Nothing to fade under a board (three stops at the very top draw it solid).
             let top = joined ? 0 : min(Self.fade / max(proxy.size.height, 1), 1)
-            Rectangle().fill(paint.from.opacity(0.62))
+            Rectangle().fill(paint.haze)
                 .mask(LinearGradient(stops: [
                     .init(color: .clear, location: 0), .init(color: .black.opacity(0.5), location: side * 0.45), .init(color: .black, location: side),
                     .init(color: .black, location: 1 - side), .init(color: .black.opacity(0.5), location: 1 - side * 0.45), .init(color: .clear, location: 1),

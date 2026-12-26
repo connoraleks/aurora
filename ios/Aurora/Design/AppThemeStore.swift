@@ -19,17 +19,19 @@ final class AppThemeStore {
     private(set) var accentInk: Color?
     private(set) var accentSoft: Color?
     private(set) var accentHover: Color?
-    /// Your color behind every screen, or nil for a glow (Aurora's own, or Book cover's `covers`).
+    /// Your color behind every screen, or nil for a glow alone (Aurora's own, or Book cover's `covers`).
     private(set) var wash: PageWash?
-    /// "Book cover" across the app: the covers every screen of yours glows with, your theme book's
-    /// first and then your Top 8 (AmbientBackground). Empty until they load, and for other themes.
+    /// The covers every screen of yours glows with, over your theme's color: your theme book's first
+    /// and then your Top 8 (AmbientBackground). Empty until they load, and in the app's own look.
     private(set) var covers: [UIImage] = []
     /// True from the moment those books are known, so the app's own red never flashes before them.
-    var glowsWithCovers: Bool { !glowURLs.isEmpty }
-    private var glowURLs: [URL] = []
-    /// The covers of your theme's books as last known, for whichever theme is on.
-    private var bookURLs: [URL] = []
+    var glowsWithCovers: Bool { !glowing.isEmpty }
+    private var glowing: [GlowBook] = []
+    /// Your theme's books as last known, for whichever theme is on.
+    private var books: [GlowBook] = []
     @ObservationIgnored private var loadingCovers: Task<Void, Never>?
+    /// A cover didn't load (offline, say), so the next update tries again.
+    @ObservationIgnored private var missedCover = false
     /// What your cards are filled with, or nil when they're see-through (Theme > Cards).
     private(set) var card: Color?
     private(set) var headingDesign: Font.Design = .serif
@@ -88,7 +90,7 @@ final class AppThemeStore {
         var theme: PageTheme
         var appWide: Bool
         /// Nil when saved by a version that didn't keep them.
-        var covers: [URL]?
+        var books: [GlowBook]?
     }
 
     private static func key(_ userId: UUID) -> String { "appTheme.\(userId.uuidString)" }
@@ -99,22 +101,21 @@ final class AppThemeStore {
         guard let data = UserDefaults.standard.data(forKey: Self.key(userId)),
               let saved = try? JSONDecoder().decode(Saved.self, from: data) else {
             savedTheme = nil
-            bookURLs = []
+            books = []
             apply(nil)
             return
         }
         savedTheme = saved.theme
-        bookURLs = saved.covers ?? []
+        books = saved.books ?? []
         apply(saved.appWide ? saved.theme : nil)
     }
 
     /// Your theme as you saved it: shown across the app when `appWide`, remembered either way.
-    /// `books` is what "Book cover" glows with (ProfileSpaceRules.backdropBooks); nil keeps the
-    /// ones already known.
+    /// `books` is what it glows with (ProfileSpaceRules.backdropBooks); nil keeps the ones already
+    /// known.
     func update(theme: PageTheme, appWide: Bool, books: [SpaceBook]? = nil) {
-        // The lead and up to six along the bottom, as on a page (coverBackdrop).
-        if let books { bookURLs = Array(books.compactMap { $0.coverUrl.flatMap(URL.init(string:)) }.prefix(7)) }
-        if let userId, let data = try? JSONEncoder().encode(Saved(theme: theme, appWide: appWide, covers: bookURLs)) {
+        if let books { self.books = GlowBook.list(books) }
+        if let userId, let data = try? JSONEncoder().encode(Saved(theme: theme, appWide: appWide, books: self.books)) {
             UserDefaults.standard.set(data, forKey: Self.key(userId))
         }
         if savedTheme != theme { savedTheme = theme }
@@ -126,7 +127,7 @@ final class AppThemeStore {
         if let userId { UserDefaults.standard.removeObject(forKey: Self.key(userId)) }
         userId = nil
         savedTheme = nil
-        bookURLs = []
+        books = []
         apply(nil)
     }
 
@@ -134,7 +135,7 @@ final class AppThemeStore {
         let shown = next.flatMap { AppTheme.isCustomized($0) ? $0 : nil }
         // The widgets' "My theme" background follows what the app shows (a no-op when unchanged).
         WidgetThemeSync.store(shown)
-        glow(with: shown?.backdrop == .cover ? bookURLs : [])
+        glow(with: (shown?.backdrop ?? .glow) == .glow ? [] : books)
         guard shown != theme else { return }
         theme = shown
         let resolved = shown?.resolvedAccent
@@ -162,31 +163,62 @@ final class AppThemeStore {
     }
 
     /// Loads the covers the app glows with, keeping the last ones on screen until the new ones are in.
-    private func glow(with urls: [URL]) {
-        guard urls != glowURLs else { return }
+    private func glow(with next: [GlowBook]) {
+        guard next != glowing || missedCover else { return }
         loadingCovers?.cancel()
-        glowURLs = urls
-        guard !urls.isEmpty else {
+        glowing = next
+        missedCover = false
+        guard !next.isEmpty else {
             covers = []
             return
         }
         loadingCovers = Task { @MainActor [weak self] in
-            var art: [UIImage] = []
-            for url in urls {
-                if let image = await CoverLoader.image(for: url) { art.append(image) }
-                if Task.isCancelled { return }
-            }
-            guard let self else { return }
-            withAnimation { self.covers = art }
-            // Offline with none kept on the phone: each screen glows with its own books again,
-            // and the next update tries once more.
-            if art.isEmpty { self.glowURLs = [] }
+            let art = await GlowBook.art(next)
+            guard let self, !Task.isCancelled else { return }
+            withAnimation { self.covers = art.images }
+            self.missedCover = art.missed
         }
     }
 
     /// A backdrop's stops as a gradient, corner to corner like the website's.
     static func gradient(_ stops: [String]) -> LinearGradient {
         LinearGradient(colors: stops.map { Color(UIColor(hex: $0)) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+/// A book a theme glows with. One with no cover, or whose cover didn't load, glows in its
+/// placeholder's color and keeps its place, so your theme book always leads (CoverWash on the website).
+struct GlowBook: Codable, Hashable {
+    let title: String
+    let cover: URL?
+
+    /// The lead and up to six along the bottom (ShelfGlow).
+    static func list(_ books: [SpaceBook]) -> [GlowBook] {
+        books.prefix(7).map { GlowBook(title: $0.title, cover: $0.coverUrl.flatMap(URL.init(string:))) }
+    }
+
+    /// An image for each book, in order. `missed`: a cover that should be there didn't load.
+    @MainActor static func art(_ books: [GlowBook]) async -> (images: [UIImage], missed: Bool) {
+        var images: [UIImage] = []
+        var missed = false
+        for book in books {
+            var image: UIImage?
+            if let cover = book.cover {
+                image = await CoverLoader.image(for: cover)
+                if image == nil { missed = true }
+            }
+            images.append(image ?? book.placeholder)
+        }
+        return (images, missed)
+    }
+
+    private var placeholder: UIImage {
+        let colors = BookCoverView.tone(for: title).map(\.cgColor)
+        let size = CGSize(width: 20, height: 30)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            guard let tone = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 1]) else { return }
+            context.cgContext.drawLinearGradient(tone, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+        }
     }
 }
 

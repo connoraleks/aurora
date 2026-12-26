@@ -86,6 +86,33 @@ final class AppThemeTests: XCTestCase {
     ]
     // shelf-back cases: end
 
+    /// The Blur shelf back over each case's page: a veil of white or black, Night then Paper.
+    // shelf-haze cases: start
+    static let shelfHazes = [
+        "own, own",
+        "#ffffff 0.12, #000000 0.45",
+        "#ffffff 0.09, #000000 0.39",
+        "#ffffff 0.09, #000000 0.37",
+        "#ffffff 0.09, #000000 0.42",
+        "#ffffff 0.08, #000000 0.37",
+        "#ffffff 0.08, #000000 0.37",
+        "#000000 0.31, #000000 0.31",
+        "own, own",
+        "own, own",
+        "#ffffff 0.08, #000000 0.37",
+        "#ffffff 0.09, #000000 0.42",
+        "#ffffff 0.09, #000000 0.39",
+        "#000000 0.41, #000000 0.41",
+        "#000000 0.31, #000000 0.31",
+        "#000000 0.31, #000000 0.31",
+        "#000000 0.31, #000000 0.31",
+        "own, own",
+        "own, own",
+        "#ffffff 0.09, #000000 0.37",
+        "#ffffff 0.08, #000000 0.37",
+    ]
+    // shelf-haze cases: end
+
     func testShelfBacksMatchTheWebsiteAndKeepPaleThingsClear() {
         XCTAssertEqual(Self.shelfBacks.count, Self.cases.count)
         for (c, want) in zip(Self.cases, Self.shelfBacks) {
@@ -103,6 +130,16 @@ final class AppThemeTests: XCTestCase {
         let own = PageTheme(rawBackdrop: "glow", rawAccent: "cream", rawFont: "serif", accentColor: nil, backdropColor: nil, rawCards: "match", cardColor: nil)
         XCTAssertEqual(AppTheme.shelfBackColor(own, .night), AppTheme.ownShelfBackNight)
         XCTAssertEqual(AppTheme.shelfBackColor(own, .paper), AppTheme.ownShelfBackPaper)
+    }
+
+    /// The Blur shelf back lets the cover glow through: it only lightens or darkens the page.
+    func testShelfHazesMatchTheWebsite() {
+        let words = Self.cases.map { c in
+            [AppTheme.Mode.night, .paper].map { mode in
+                AppTheme.shelfHaze(c.theme, mode).map { "\($0.color) \(String(format: "%.2f", $0.alpha))" } ?? "own"
+            }.joined(separator: ", ")
+        }
+        XCTAssertEqual(words, Self.shelfHazes)
     }
 
     /// Text over a color you picked, on Night's cards, Paper's and the page itself: the card's fill
@@ -422,21 +459,29 @@ final class AppThemeTests: XCTestCase {
         XCTAssertEqual(store.headingDesign, .default)
     }
 
-    /// "Book cover" across the app glows with your theme book on every screen; no other theme does.
-    @MainActor func testBookCoverAcrossTheAppGlowsWithYourThemeBook() {
+    /// A theme across the app glows with your theme book on every screen, whatever its color; the
+    /// app's own look keeps each screen's own books.
+    @MainActor func testAThemeAcrossTheAppGlowsWithYourThemeBook() {
         let store = AppThemeStore(), me = UUID()
         let cover = PageTheme(backdrop: .cover, accent: .cream, font: .serif)
         let book = SpaceBook(id: UUID(), title: "Dune", authors: [], coverUrl: "https://covers.invalid/dune.jpg")
         let bare = SpaceBook(id: UUID(), title: "Piranesi", authors: [], coverUrl: nil)
         store.restore(userId: me)
+        store.update(theme: cover, appWide: true, books: [])
+        XCTAssertFalse(store.glowsWithCovers, "no book to glow with: each screen keeps its own")
         store.update(theme: cover, appWide: true, books: [bare])
-        XCTAssertFalse(store.glowsWithCovers, "no cover to glow with: each screen keeps its own books")
+        XCTAssertTrue(store.glowsWithCovers, "a book with no cover glows in its placeholder's color")
         store.update(theme: cover, appWide: true, books: [book, bare])
         XCTAssertTrue(store.glowsWithCovers)
         store.update(theme: cover, appWide: false)
         XCTAssertFalse(store.glowsWithCovers, "switched off: profile only")
-        store.update(theme: PageTheme(backdrop: .rain, accent: .sky, font: .sans), appWide: true)
-        XCTAssertFalse(store.glowsWithCovers)
+        for theme in [PageTheme(backdrop: .rain, accent: .sky, font: .sans), PageTheme(backdrop: .custom, backdropColor: "#f5e6c8")] {
+            store.update(theme: theme, appWide: true)
+            XCTAssertTrue(store.glowsWithCovers, "over a color too, the same on every tab")
+            XCTAssertNotNil(store.wash)
+        }
+        store.update(theme: PageTheme(backdrop: .glow, accent: .rose, font: .serif), appWide: true)
+        XCTAssertFalse(store.glowsWithCovers, "the app's own look, whatever its accent")
         store.update(theme: cover, appWide: true)
         XCTAssertTrue(store.glowsWithCovers, "the books already known are kept")
         // The next launch knows them before anything loads; signing out forgets them.
@@ -446,6 +491,36 @@ final class AppThemeTests: XCTestCase {
         next.clear()
         XCTAssertFalse(next.glowsWithCovers)
         store.clear()
+    }
+
+    /// Your theme book leads the glow even when it has no cover, or its cover can't be loaded: it
+    /// used to be left out, and the first Top 8 book took over.
+    @MainActor func testAThemeBookWithNoCoverStillLeadsTheGlow() async {
+        let books = [
+            SpaceBook(id: UUID(), title: "Piranesi", authors: [], coverUrl: nil),
+            SpaceBook(id: UUID(), title: "Dune", authors: [], coverUrl: "https://covers.invalid/dune.jpg"),
+        ]
+        let glow = GlowBook.list(books)
+        XCTAssertEqual(glow.map(\.title), ["Piranesi", "Dune"])
+        let bare = await GlowBook.art(Array(glow.prefix(1)))
+        XCTAssertEqual(bare.images.count, 1)
+        XCTAssertFalse(bare.missed)
+        let offline = await GlowBook.art(glow)
+        XCTAssertEqual(offline.images.count, 2)
+        XCTAssertTrue(offline.missed, "tried again at the next update")
+    }
+
+    /// The Blur shelf back is see-through over a theme's color, and the app's own tone without one.
+    @MainActor func testTheBlurShelfBackLetsAThemesGlowThrough() throws {
+        let blur = ShelfLook(shelf: .glass, back: .blur)
+        for scheme in [ColorScheme.dark, .light] {
+            var here = EnvironmentValues()
+            here.colorScheme = scheme
+            func alpha(_ theme: PageTheme?) throws -> Float { try XCTUnwrap(ShelfBackPaint(blur, on: theme)).haze.resolve(in: here).opacity }
+            XCTAssertEqual(try alpha(nil), Float(AppTheme.shelfHazeShare), accuracy: 0.01)
+            XCTAssertLessThan(try alpha(PageTheme(backdrop: .rain, accent: .sky, font: .sans)), 0.5)
+            XCTAssertLessThan(try alpha(PageTheme(backdrop: .cover, accent: .cream, font: .serif)), 0.6)
+        }
     }
 
     func testPresetsMatch() {

@@ -102,9 +102,7 @@ export function PageEditor({
   const [backdropColor, setBackdropColor] = useState(page.theme.backdropColor ?? DEFAULT_CUSTOM_BACKDROP);
   const [cardColor, setCardColor] = useState(page.theme.cardColor ?? DEFAULT_CUSTOM_CARD);
   const [top, setTop] = useState<SpaceBook[]>(page.topBooks);
-  const [themeBook, setThemeBook] = useState<SpaceBook | null>(
-    page.themeBookId ? (page.library.find((b) => b.id === page.themeBookId) ?? null) : null,
-  );
+  const [themeBook, setThemeBook] = useState<SpaceBook | null>(page.themeBook);
   const [note, setNote] = useState(page.themeNote);
   const [panels, setPanels] = useState<PagePanels>(page.panels);
   const [authors, setAuthors] = useState(page.favoriteAuthors);
@@ -115,7 +113,7 @@ export function PageEditor({
   const [shelfId, setShelfId] = useState(page.featuredShelfId ?? "");
   const [pending, start] = useTransition();
   const [result, setResult] = useState<{ error?: string; saved?: number }>({});
-  // What a "Book cover" backdrop glows with: the theme book, else the first Top 8 book.
+  // What your theme glows with: the theme book, else the first Top 8 book.
   const coverBook = themeBook ?? top[0] ?? null;
   const statusChanged = status.trim() !== page.status.text;
   const shownTheme: PageTheme = {
@@ -190,7 +188,7 @@ export function PageEditor({
       hint="How Book Worms looks, all in one place. Friends see the backdrop, cards, accent and font on your page. Night or Paper and the cover glow are only for you."
     >
       <ThemeSample theme={shownTheme} cover={coverBook?.cover_url ?? null} status={status.trim()} />
-      {theme.backdrop === "cover" && (
+      {theme.backdrop !== "glow" && look.backdrop_style !== "plain" && (
         <p className="text-sm text-ink-muted">
           {coverGlowLine(coverBook?.title, appWide)}
         </p>
