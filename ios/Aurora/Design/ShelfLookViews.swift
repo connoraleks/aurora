@@ -406,42 +406,39 @@ extension View {
 
 /// The books being read glow in their own colors: each one's cover again, blurred, behind it.
 /// Drawn by the grid, behind every tile and over the shelf's back, so no glow lies on another
-/// book or on a label. On boards it stops at the board. Off and Calm follow Theme > Cover glow
-/// (`.book-glow` on the website).
+/// book or on a label. A soft rim of light that stays in the gap beside the book. The art is
+/// rounded and fades out toward its foot before the blur, and nothing clips the light after it,
+/// so it has no corners and never ends in a line at the board. Off and Calm follow Theme > Cover
+/// glow (`.book-glow` on the website, with the same numbers).
 private struct BookGlows: View {
     let tiles: [ShelfTileKey.Tile]
-    let onBoards: Bool
     let proxy: GeometryProxy
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
 
-    /// How far a glow may reach past its book, and the art past it before it's blurred.
-    private static let reach: CGFloat = 44
-    private static let spread: CGFloat = 14
+    /// How far the art reaches past its book before it's blurred.
+    private static let spread: CGFloat = 5
 
     private var strength: Double {
         guard style != "plain" else { return 0 }
-        return (style == "calm" ? 0.5 : 0.95) * min(1, Double(intensity) / 100)
+        return (style == "calm" ? 0.34 : 0.6) * min(1, Double(intensity) / 100)
     }
 
     var body: some View {
         let glowing = tiles.compactMap { tile in tile.glow.map { (picture: $0, rect: proxy[tile.bounds]) } }
         if strength > 0 {
             ForEach(glowing.indices, id: \.self) { i in
-                let width = glowing[i].rect.width, height = width * 1.5
+                let width = glowing[i].rect.width + Self.spread * 2
+                let height = glowing[i].rect.width * 1.5 + Self.spread * 2
                 Color.clear
-                    .overlay {
-                        glowing[i].picture.art
-                            .frame(width: width + Self.spread * 2, height: height + Self.spread * 2)
-                            .clipped()
-                            .saturation(1.6)
-                            .blur(radius: 16)
-                    }
-                    .frame(width: width + Self.reach * 2, height: height + Self.reach * 2)
-                    .frame(height: height + Self.reach * (onBoards ? 1 : 2), alignment: .top)
-                    .clipped()
+                    .frame(width: width, height: height)
+                    .overlay { glowing[i].picture.art.frame(width: width, height: height) }
+                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .clear, location: 0.92)], startPoint: .top, endPoint: .bottom))
+                    .saturation(1.25)
+                    .blur(radius: 12)
                     .opacity(strength)
-                    .offset(x: glowing[i].rect.minX - Self.reach, y: glowing[i].rect.minY - Self.reach)
+                    .offset(x: glowing[i].rect.minX - Self.spread, y: glowing[i].rect.minY - Self.spread)
             }
         }
     }
@@ -499,7 +496,7 @@ struct ShelfBoards: View {
                         .offset(x: -bleed, y: row.top)
                 }
             }
-            BookGlows(tiles: tiles, onBoards: material != nil, proxy: proxy)
+            BookGlows(tiles: tiles, proxy: proxy)
             if let material {
                 ForEach(Self.rows(standing.map(\.line)), id: \.self) { y in
                     ShelfBoard(material: material, height: height)

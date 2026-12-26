@@ -1231,26 +1231,29 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 .shelf-reflection > * { transform: scaleY(-1); filter: blur(1px); }
 
 /*
- * A book being read glows in its own colors: its cover again, blurred, behind it. Drawn after
- * the shelf's back and before the cover. It fades before it reaches the book on its left, which
- * is painted first, and stops at the board, or without a shelf fades under the book too. Off and
- * Calm follow the Cover glow setting (data-backdrop, --backdrop-scale).
+ * A book being read glows softly in its own colors: its cover again, blurred, behind it, as a rim
+ * of light that stays in the gap beside it (Connor, 2026-12-26: the first one was too intense, and
+ * square in the corners). Drawn after the shelf's back and before the cover. The art is rounded and
+ * fades out toward its foot before the blur, and nothing clips the light after it, so it has no
+ * corners and never ends in a line at the board. Off and Calm follow the Cover glow setting
+ * (data-backdrop, --backdrop-scale). The iPhone's is BookGlows, with the same numbers.
  */
 .book-glow {
-  --glow-reach: 20px;
   position: absolute;
-  inset: -2.75rem calc(-1 * var(--glow-reach));
-  overflow: hidden;
+  inset: 0;
   pointer-events: none;
-  opacity: calc(var(--book-glow, 0.95) * min(1, var(--backdrop-scale, 1)));
-  --sides: linear-gradient(90deg, transparent, #000 var(--glow-reach) calc(100% - var(--glow-reach) * 0.6), transparent);
-  mask: var(--sides), linear-gradient(#000 calc(100% - 2.75rem), transparent);
-  mask-composite: intersect;
+  filter: blur(12px) saturate(1.25);
+  opacity: calc(var(--book-glow, 0.6) * min(1, var(--backdrop-scale, 1)));
 }
-.book-glow > * { position: absolute; inset: 1.75rem 4px; width: auto; height: auto; filter: blur(16px) saturate(1.6); }
-.shelved .book-glow { bottom: 0; mask: var(--sides); }
-.shelved .book-glow > * { bottom: 0; height: 100%; }
-[data-backdrop="calm"] .book-glow { --book-glow: 0.5; }
+.book-glow > * {
+  position: absolute;
+  inset: -5px;
+  width: auto;
+  height: auto;
+  border-radius: 28px;
+  mask-image: linear-gradient(#000 45%, transparent 92%);
+}
+[data-backdrop="calm"] .book-glow { --book-glow: 0.34; }
 [data-backdrop="plain"] .book-glow { display: none; }
 
 .shelf-plank {
