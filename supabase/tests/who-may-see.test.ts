@@ -128,6 +128,9 @@ beforeAll(async () => {
      select vote.id, b, n from vote, unnest($3::uuid[]) with ordinality as t(b, n)`,
     [priv, voteCode, [open, hiddenBooks["Private Wanted"]]],
   );
+  // Every copy, hidden ones too, is on its reader's lending shelf (written past the function
+  // that refuses a private one), and Finn has asked for none of them.
+  await db.admin("insert into public.lendable_books (user_book_id, user_id) select id, user_id from public.user_books where user_id in ($1, $2)", [priv, hid]);
   const names = await db.admin<{ id: string; username: string }>("select id, username from public.profiles where id in ($1, $2)", [priv, hid]);
   privName = names.find((n) => n.id === priv)!.username;
   hidName = names.find((n) => n.id === hid)!.username;
@@ -218,7 +221,17 @@ describe("every function that reads past the tables' rules", () => {
    * copy's own `private` flag.
    */
   const GROUPS: Record<string, string[]> = {
-    "shows your people's books, through app.shared_copies()": ["book_people", "friends_loved", "people_signals"],
+    "shows your people's books, through app.shared_copies()": [
+      "ask_to_borrow", // only a copy its owner lends to friends
+      "book_people",
+      "friends_lending", // friends only, and who has a copy only as app.lending_shows() allows
+      "friends_loved",
+      "people_signals",
+    ],
+    "a loan between two people, told to those two": [
+      "loan_notify", // the book's title, to the owner or the borrower of that loan
+      "my_borrowing", // copies the caller has or asked for; asking takes a copy they may see, and one made private drops its requests
+    ],
     "shows one named reader's books: app.can_see_reader or app.visible_readers decides, and private copies are left out": [
       "buddy_read_json", // the readers of one buddy read, to each other
       "cheers_fill",
@@ -250,6 +263,7 @@ describe("every function that reads past the tables' rules", () => {
     "a reader's place in a book, for spoiler rules and notes; never handed to a screen as it is": ["position_of", "reader_position"],
     "the rule's own helpers": ["hidden_books", "hidden_copies", "keeps_private"],
     "only the caller's own copies": [
+      "answer_loan_request", // the caller's copy; adds the book to the library of the friend they lend it to
       "book_tags_tidy",
       "chat_place", // how far the caller may read messages about a book
       "conversation", // the books its reader can pick for a message
@@ -259,10 +273,12 @@ describe("every function that reads past the tables' rules", () => {
       "is_cover_upload_name",
       "my_book_positions",
       "my_known_keys",
+      "my_lending", // and who has or waits for them; how far along only as app.lending_shows() allows
       "progress_events_fill",
       "reads_book",
       "respond_duel",
       "set_book_comic_kind",
+      "set_lending",
       "set_my_book_cover",
       "set_reading_now",
       "start_pick_vote", // refuses a private copy; pick_vote leaves off one made private later
@@ -296,6 +312,7 @@ describe("every function that reads past the tables' rules", () => {
       "user_books_join_series_stack", // puts a copy in its own reader's stack
       "user_books_private_presence",
       "user_books_reading_to_front",
+      "user_books_stop_lending", // a copy made private leaves the lending shelf
       "user_books_stack_cleanup",
     ],
   };
@@ -404,7 +421,7 @@ describe("no read-only function shows a hidden book", () => {
    * to get the privacy rule right. Kept as a list so the control test below fails when a new
    * one joins them, which is the moment to look at how it decides who may see.
    */
-  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "cover_for", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes"];
+  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "cover_for", "friends_lending", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes"];
 
   const call = async (viewer: string, name: string, args: { name: string; type: string }[], picked: unknown[]) => {
     const list = args.map((a, i) => `${a.name} => $${i + 1}::${a.type}`).join(", ");
