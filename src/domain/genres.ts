@@ -12,6 +12,19 @@ export interface Genre {
   subject: string;
   /** Matched against lower-cased Open Library subjects. */
   match: RegExp;
+  /**
+   * For a genre that says what form a book takes, not what it is about. Open Library keeps
+   * one list of subjects for every edition of a book, so a novel also collects its comic's
+   * and its stage version's ("Comic books, strips" on The Hobbit, "Drama" on Moby Dick). Such
+   * a genre counts only when the list says it often and early enough (measured on 250 books,
+   * 2026-12-26):
+   */
+  form?: {
+    /** at least this share of the subjects say so, */
+    share: number;
+    /** and the first of them is among this many from the top (adaptations are listed late). */
+    within?: number;
+  };
 }
 
 export const GENRES: readonly Genre[] = [
@@ -58,6 +71,7 @@ export const GENRES: readonly Genre[] = [
     label: "Graphic novels",
     subject: "graphic novels",
     match: /graphic novels?|comic books|\bcomics\b|\bmanga\b/,
+    form: { share: 0.05, within: 14 },
   },
   { slug: "short-stories", label: "Short stories", subject: "short stories", match: /short stories/ },
   { slug: "poetry", label: "Poetry", subject: "poetry", match: /\bpoetry\b|\bpoems\b/ },
@@ -94,14 +108,21 @@ export const GENRES: readonly Genre[] = [
     slug: "business",
     label: "Business",
     subject: "business",
-    match: /\bbusiness\b|\bmanagement\b|\beconomics\b|entrepreneur/,
+    // Not "Business intelligence", which is corporate spying (Neuromancer).
+    match: /\bbusiness\b(?! intelligence)|\bmanagement\b|\beconomics\b|entrepreneur/,
   },
   { slug: "politics", label: "Politics", subject: "politics", match: /\bpolitic/ },
   { slug: "religion", label: "Religion", subject: "religion", match: /\breligio|spiritual|christian life/ },
   { slug: "nature", label: "Nature", subject: "nature", match: /\bnature\b|natural history|\bclimate\b|environment/ },
-  { slug: "travel", label: "Travel", subject: "travel", match: /\btravel\b|description and travel/ },
+  {
+    slug: "travel",
+    label: "Travel",
+    subject: "travel",
+    // Not "Time travel", "Space travel" or "Travel, fiction".
+    match: /^travel\b(?!.*fiction)|description and travel|travel writ/,
+  },
   { slug: "cooking", label: "Cooking", subject: "cooking", match: /\bcook(ing|ery)\b|recipes/ },
-  { slug: "plays", label: "Plays", subject: "drama", match: /^drama\b|\bplays\b/ },
+  { slug: "plays", label: "Plays", subject: "drama", match: /\bdramas?\b|\bplays\b/, form: { share: 0.08 } },
 ];
 
 const BY_SLUG = new Map(GENRES.map((g) => [g.slug, g]));
@@ -120,18 +141,29 @@ const NOISE =
 
 /**
  * Open Library subjects to genre slugs, most-mentioned first, at most `max`.
- * "Fiction, fantasy, epic" and "Dragons" both vote for fantasy.
+ * "Fiction, fantasy, epic" and "Dragons" both vote for fantasy. Give it the whole list in Open
+ * Library's order: a genre with a `form` depends on both.
  */
 export function genresFromSubjects(subjects: unknown, max = 4): string[] {
   if (!Array.isArray(subjects)) return [];
   const votes = new Map<string, number>();
-  for (const raw of subjects.slice(0, 80)) {
+  const firstAt = new Map<string, number>();
+  const list = subjects.slice(0, 80);
+  for (const [at, raw] of list.entries()) {
     if (typeof raw !== "string") continue;
     const s = raw.toLowerCase().trim();
     if (!s || NOISE.test(s)) continue;
     for (const g of GENRES) {
-      if (g.match.test(s)) votes.set(g.slug, (votes.get(g.slug) ?? 0) + 1);
+      if (!g.match.test(s)) continue;
+      votes.set(g.slug, (votes.get(g.slug) ?? 0) + 1);
+      if (!firstAt.has(g.slug)) firstAt.set(g.slug, at);
     }
+  }
+  for (const { slug, form } of GENRES) {
+    if (!form || !votes.has(slug)) continue;
+    const enough = votes.get(slug)! / list.length >= form.share;
+    const early = form.within === undefined || firstAt.get(slug)! < form.within;
+    if (!enough || !early) votes.delete(slug);
   }
   // Stable: ties keep the list's order, which puts fiction genres before broad ones.
   const order = new Map(GENRES.map((g, i) => [g.slug, i]));
