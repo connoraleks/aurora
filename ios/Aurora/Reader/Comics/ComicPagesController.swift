@@ -132,7 +132,7 @@ final class ComicPageCache: @unchecked Sendable {
 
 /// Pages through a comic one spread at a time, by swipe or by tapping the sides, with
 /// pinch and double-tap zoom. Right-to-left comics turn the other way.
-final class ComicPagesController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate, ComicPageJumping {
+final class ComicPagesController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate, ComicPageJumping, ReaderPageTurning {
     var onShowSpread: ((Int) -> Void)?
     var onTapCenter: (() -> Void)?
 
@@ -237,27 +237,32 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
     }
 
     /// Forward or back one step: the next panel in Panel View, else the next page.
-    private func step(forward: Bool) {
-        if guided, let page = pager.viewControllers?.first as? ComicSpreadController, page.stepPanel(forward: forward) { return }
-        turn(by: forward ? 1 : -1)
+    /// False when there is nothing that way.
+    @discardableResult
+    private func step(forward: Bool) -> Bool {
+        if guided, let page = pager.viewControllers?.first as? ComicSpreadController, page.stepPanel(forward: forward) { return true }
+        return turn(by: forward ? 1 : -1)
     }
 
-    private func turn(by delta: Int) {
+    private func turn(by delta: Int) -> Bool {
         let target = current + delta
-        guard target >= 0, target < slotCount else { return }
+        guard target >= 0, target < slotCount else { return false }
         current = target
         show(spread: target, animated: !UIAccessibility.isReduceMotionEnabled, forward: delta > 0)
         if spreads.indices.contains(target) { onShowSpread?(target) }
+        return true
     }
 
     /// `arriving` is the panel Panel View opens the page on: the first when reading
     /// forward, the last when coming back.
     private func makePage(_ index: Int, arriving: ComicPanelArrival) -> UIViewController {
         if index == spreads.count, let nextUp { return ComicEndController(next: nextUp) }
-        return ComicSpreadController(
+        let page = ComicSpreadController(
             index: index, pages: spreads[index], cache: cache, maxPixels: maxPixels, crop: crop, rightToLeft: rightToLeft,
             panels: guided && spreads[index].count == 1 ? arriving : nil
         )
+        page.turning = self
+        return page
     }
 
     private func prefetch(around index: Int) {
@@ -322,25 +327,28 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
 
     override var canBecomeFirstResponder: Bool { true }
 
-    override var keyCommands: [UIKeyCommand]? {
-        [
-            UIKeyCommand(input: UIKeyCommand.inputRightArrow, modifierFlags: [], action: #selector(keyRight)),
-            UIKeyCommand(input: UIKeyCommand.inputLeftArrow, modifierFlags: [], action: #selector(keyLeft)),
-            UIKeyCommand(input: " ", modifierFlags: [], action: #selector(keyNext)),
-        ]
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // Take the keyboard so its keys turn pages without tapping the page first.
+        becomeFirstResponder()
     }
 
-    @objc private func keyRight() { step(forward: !rightToLeft) }
-    @objc private func keyLeft() { step(forward: rightToLeft) }
-    @objc private func keyNext() { step(forward: true) }
+    override var keyCommands: [UIKeyCommand]? {
+        ReaderPageInput.keyCommands(forward: #selector(keyForward), backward: #selector(keyBackward), rightToLeft: rightToLeft)
+    }
+
+    @objc private func keyForward() { step(forward: true) }
+    @objc private func keyBackward() { step(forward: false) }
+
+    func accessibilityTurnPage(forward: Bool) -> Bool { step(forward: forward) }
+    func accessibilityShowControls() { onTapCenter?() }
 
     override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -> Bool {
         switch direction {
         case .left, .next: step(forward: true)
         case .right, .previous: step(forward: false)
-        default: return false
+        default: false
         }
-        return true
     }
 }
 
@@ -353,6 +361,8 @@ enum ComicPanelArrival {
 /// One spread: one page, or two side by side, in a zoomable scroll view.
 final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
     let index: Int
+    /// The reader, for VoiceOver's page turns.
+    weak var turning: ReaderPageTurning?
     private let pages: [Int]
     private let cache: ComicPageCache
     private let maxPixels: Int
@@ -426,6 +436,7 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
             imageView.tag = slot
             imageView.isAccessibilityElement = true
             imageView.accessibilityLabel = "Page \(page + 1)"
+            imageView.accessibilityCustomActions = turning.map { ReaderPageInput.accessibilityActions($0) }
             content.addSubview(imageView)
             imageViews.append(imageView)
             cache.image(page: page, maxPixels: maxPixels, crop: crop) { [weak self] image in

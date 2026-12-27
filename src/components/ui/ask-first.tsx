@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 
 /**
  * "Unfriend Maya?" with the button that does it and a way out: one more tap before something
@@ -62,11 +63,7 @@ export function AskFirst({
           Cancel
         </Button>
       </form>
-      {problem && (
-        <p role="alert" className="text-sm text-danger">
-          {problem}
-        </p>
-      )}
+      {problem && <ErrorText>{problem}</ErrorText>}
     </div>
   );
 }

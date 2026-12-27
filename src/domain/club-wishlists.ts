@@ -11,6 +11,7 @@ import {
 } from "./discovery";
 import { genre } from "./genres";
 import { closestSeed, genreConflict, shortTitle, similarReason, type SubjectProfile } from "./similar";
+import { firstName } from "./words";
 
 /**
  * A club's Wishlists page, below the overlaps: books on the others' lists that suit the reader,
@@ -83,8 +84,6 @@ interface Fit {
 }
 
 const BROAD_FIT = 40;
-
-const first = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 /** What the reader makes of an author, from their shelf. Null: they've turned them down. */
 function authorFit(wish: ClubWish, reader: WishReader): Fit | "never" | null {
@@ -213,7 +212,7 @@ export function wishRows({
   suits,
 }: WishRowsInput): SuggestionRow[] {
   const others = sharers.filter((m) => m.id !== viewerId);
-  const firsts = others.map((m) => first(m.name));
+  const firsts = others.map((m) => firstName(m.name));
   const nameOf = new Map(
     others.map((m, i) => [m.id, firsts.filter((f) => f === firsts[i]).length > 1 ? m.name : firsts[i]]),
   );

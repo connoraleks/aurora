@@ -4,7 +4,9 @@
  * The iPhone app mirrors it in ios/Aurora/Competition/Competition.swift.
  */
 
+import { addDays, formatDay, shortDay } from "./days";
 import { percentText } from "./progress";
+import { counted, formatCount } from "./words";
 
 /** One row of public.friend_league(). */
 export interface LeagueRow {
@@ -57,8 +59,6 @@ export interface QuestRow {
   helped: boolean;
 }
 
-const n = (value: number) => Math.round(value).toLocaleString("en-US");
-const plural = (count: number, one: string, many = `${one}s`) => `${n(count)} ${count === 1 ? one : many}`;
 
 export const LEAGUE_RULES =
   "Pages read in any format, up to 400 from one book in a day, plus 50 for each book you finish. Imported history doesn't count. A new week starts every Monday.";
@@ -73,18 +73,16 @@ export const DUEL_LENGTHS = [7, 14] as const;
 
 /** "Dec 7 – 13" for the week starting on `weekStart` (a date, no time zone). */
 export function weekLabel(weekStart: string): string {
-  const start = new Date(`${weekStart}T00:00:00Z`);
-  const end = new Date(start.getTime() + 6 * 86_400_000);
-  const month = (d: Date) => d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
-  const sameMonth = start.getUTCMonth() === end.getUTCMonth();
-  return `${month(start)} ${start.getUTCDate()} – ${sameMonth ? "" : `${month(end)} `}${end.getUTCDate()}`;
+  const weekEnd = addDays(weekStart, 6);
+  const sameMonth = weekStart.slice(0, 7) === weekEnd.slice(0, 7);
+  return `${shortDay(weekStart)} – ${sameMonth ? formatDay(weekEnd, { day: "numeric" }) : shortDay(weekEnd)}`;
 }
 
 /** "340 pages · 1 finish · 5 days" for one league row. */
 export function leagueDetail(row: Pick<LeagueRow, "pages" | "finishes" | "days">): string {
-  const parts = [plural(row.pages, "page")];
-  if (row.finishes > 0) parts.push(plural(row.finishes, "finish", "finishes"));
-  parts.push(plural(row.days, "day"));
+  const parts = [counted(row.pages, "page")];
+  if (row.finishes > 0) parts.push(counted(row.finishes, "finish", "finishes"));
+  parts.push(counted(row.days, "day"));
   return parts.join(" · ");
 }
 
@@ -112,7 +110,7 @@ export function leagueRowText(input: {
   duelsRunning: number;
 }): { title: string; detail: string; answer: boolean } {
   const { joined, mine, players, duelInvites, duelsRunning } = input;
-  const points = (mine?.points ?? 0).toLocaleString("en-US");
+  const points = formatCount(mine?.points ?? 0);
   const duels =
     duelInvites > 0
       ? duelInvites === 1
@@ -149,7 +147,7 @@ export function duelScore(metric: DuelMetric, score: number | null): string {
   if (score === null) return "Private";
   const value = Number(score);
   if (metric === "finish") return value >= 100 ? "Finished" : percentText(value);
-  return plural(value, metric === "pages" ? "page" : "day");
+  return counted(value, metric === "pages" ? "page" : "day");
 }
 
 /** "3 days left", "5 hours left", "Ends soon". */
@@ -157,8 +155,8 @@ export function timeLeft(endsAt: string, now: number = Date.now()): string {
   const ms = new Date(endsAt).getTime() - now;
   if (ms <= 3_600_000) return "Ends soon";
   const hours = Math.floor(ms / 3_600_000);
-  if (hours < 24) return `${plural(hours, "hour")} left`;
-  return `${plural(Math.floor(hours / 24), "day")} left`;
+  if (hours < 24) return `${counted(hours, "hour")} left`;
+  return `${counted(Math.floor(hours / 24), "day")} left`;
 }
 
 export interface DuelView {
@@ -195,19 +193,19 @@ export function describeDuel(duel: DuelRow, viewerId: string, otherName: string,
 }
 
 const monthName = (month: string, withYear = false) =>
-  new Date(`${month}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: withYear ? "numeric" : undefined, timeZone: "UTC" });
+  formatDay(month, { month: "long", year: withYear ? "numeric" : undefined });
 
 /** "Read 900 pages together in December", "Everyone past halfway in Dune by the meeting". */
 export function questTitle(quest: Pick<QuestRow, "kind" | "month" | "target" | "book_title">): string {
-  if (quest.kind === "pages") return `Read ${n(quest.target)} pages together${quest.month ? ` in ${monthName(quest.month)}` : ""}`;
+  if (quest.kind === "pages") return `Read ${formatCount(quest.target)} pages together${quest.month ? ` in ${monthName(quest.month)}` : ""}`;
   return `Everyone past halfway in ${quest.book_title ?? "the club read"} by the meeting`;
 }
 
 /** "640 of 900 pages", "3 of 4 readers past halfway". */
 export function questProgress(quest: Pick<QuestRow, "kind" | "target" | "progress" | "participants">): string {
-  if (quest.kind === "pages") return `${n(Math.min(quest.progress, quest.target))} of ${n(quest.target)} pages`;
+  if (quest.kind === "pages") return `${formatCount(Math.min(quest.progress, quest.target))} of ${formatCount(quest.target)} pages`;
   if (quest.participants === 0) return "Nobody has started it yet";
-  return `${n(quest.progress)} of ${plural(quest.participants, "reader")} past halfway`;
+  return `${formatCount(quest.progress)} of ${counted(quest.participants, "reader")} past halfway`;
 }
 
 export function questFraction(quest: Pick<QuestRow, "kind" | "target" | "progress" | "participants">): number {
@@ -217,7 +215,7 @@ export function questFraction(quest: Pick<QuestRow, "kind" | "target" | "progres
 
 /** What a completed quest is remembered as: "December 2026: 900 pages together". */
 export function sealLabel(quest: Pick<QuestRow, "kind" | "month" | "target" | "book_title">): string {
-  if (quest.kind === "pages") return `${quest.month ? `${monthName(quest.month, true)}: ` : ""}${n(quest.target)} pages together`;
+  if (quest.kind === "pages") return `${quest.month ? `${monthName(quest.month, true)}: ` : ""}${formatCount(quest.target)} pages together`;
   return `Halfway together: ${quest.book_title ?? "a club read"}`;
 }
 

@@ -58,6 +58,7 @@ import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { BookMenu } from "@/components/book-menu";
+import { firstName, formatCount } from "@/domain/words";
 
 // Room for the cover check that runs after the page is sent (see scheduleCoverRefresh).
 export const maxDuration = 60;
@@ -149,7 +150,7 @@ export default async function HomePage() {
   const reading = byRecentActivity(shelf.filter((e) => e.status === "reading"));
   const upNext = shelf.filter((e) => e.status === "want_to_read").slice(0, 6);
   const [current, ...otherReading] = reading;
-  const firstName = profile?.display_name.split(" ")[0] ?? "reader";
+  const myFirstName = profile ? firstName(profile.display_name) : "reader";
   const hasFriend = (friendships?.count ?? 0) > 0;
   // One first-day card at a time: after the first log the invite card stands in for Getting
   // started (its club and friend steps are the same people), which comes back once it's closed.
@@ -247,8 +248,8 @@ export default async function HomePage() {
                   {almost.levelCount > 1 && almost.level > 0 && `, Level ${almost.level + 1}`}
                 </span>
                 <span className="truncate text-xs text-ink-muted">
-                  {almost.next.goal} · {Math.floor(almost.next.value).toLocaleString()} of{" "}
-                  {almost.next.target.toLocaleString()}
+                  {almost.next.goal} · {formatCount(Math.floor(almost.next.value))} of{" "}
+                  {formatCount(almost.next.target)}
                 </span>
                 <ProgressBar value={almost.next.fraction * 100} label={`${almost.name} progress`} className="h-1" />
               </span>
@@ -378,7 +379,7 @@ export default async function HomePage() {
             >
               <span aria-hidden>{CHEER_EMOJI[c.emoji]}</span>{" "}
               <span className="font-semibold text-ink group-hover:text-accent">
-                {c.from!.display_name.split(" ")[0]}
+                {firstName(c.from!.display_name)}
               </span>{" "}
               cheered{" "}
               {c.event?.book ? (
@@ -441,7 +442,7 @@ export default async function HomePage() {
           {when.weekday} {when.part}
         </p>
         <h1 className="font-display text-5xl font-semibold tracking-tight text-balance text-ink sm:text-6xl">
-          {when.greeting}, <em className="font-normal">{firstName}.</em>
+          {when.greeting}, <em className="font-normal">{myFirstName}.</em>
         </h1>
         {/* Today's goal only: the streak, the yearly goal and the week's pages are on the This week card. */}
         {stats && (

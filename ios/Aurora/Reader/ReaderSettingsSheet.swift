@@ -84,7 +84,7 @@ struct ReaderSettingsSheet: View {
                 }
             }
             .themedForm()
-            .navigationTitle("Reading")
+            .navigationTitle("Themes and settings")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(.trailing)
         }

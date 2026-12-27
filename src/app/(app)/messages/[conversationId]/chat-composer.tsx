@@ -5,6 +5,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { Popover } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/field";
 import { menuHeading, menuItem } from "@/components/ui/menu";
+import { Cross } from "@/components/ui/menu-icons";
 import { coverHint, MESSAGE_LIMIT, type ChatMessage, type ChatPlace } from "@/domain/chat";
 import { wholePercent } from "@/domain/progress";
 import { cn } from "@/lib/cn";
@@ -140,9 +141,7 @@ function Strip({ label, onClear, children }: { label: string; onClear: () => voi
     <div className="flex animate-settle-in items-center gap-2 rounded-xl bg-surface-sunken py-1.5 pr-1.5 pl-3.5 text-xs text-ink-muted">
       <span className="flex min-w-0 flex-1 flex-col">{children}</span>
       <button type="button" aria-label={label} onClick={onClear} className="tap-target grid size-8 shrink-0 place-items-center rounded-full hover:bg-surface-sunken hover:text-ink">
-        <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <path d="m5 5 10 10M15 5 5 15" />
-        </svg>
+        <Cross strokeWidth={1.6} />
       </button>
     </div>
   );

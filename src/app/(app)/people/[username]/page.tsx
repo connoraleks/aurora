@@ -40,6 +40,7 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 import { bookcasePalettes } from "@/lib/spine-colors";
 import { PersonMenu } from "./person-menu";
 import { wholePercent } from "@/domain/progress";
+import { firstName } from "@/domain/words";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -74,7 +75,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   // you see what someone without an account sees.
   const publicPage = page.canSeeShelf ? null : await getPublicPage(page.person.username);
   const filterProfanity = me?.filter_profanity ?? true;
-  const firstName = page.person.display_name.split(" ")[0];
+  const first = firstName(page.person.display_name);
   const { person, isMe, friendship, sharedClubs, collections, canSeeShelf, acceptsFriendRequests, bookcase } = page;
   // Your own profile shows what others see: for them the server has already blanked the dates.
   const shelf = isMe && !bookcase.showDates ? withoutDates(page.shelf) : page.shelf;
@@ -90,7 +91,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   // Every panel this page can show; the owner's order and hidden list decide what's drawn.
   const panel: Record<PanelKey, ReactNode> = {
     theme_book: space.theme_book && <ThemeBook book={space.theme_book} isMe={isMe} filterProfanity={filterProfanity} />,
-    top_books: (space.shows_books || isMe) && <TopEight books={space.top_books} isMe={isMe} firstName={firstName} />,
+    top_books: (space.shows_books || isMe) && <TopEight books={space.top_books} isMe={isMe} firstName={first} />,
     favorites: (
       <FavoritesPanel
         favorites={space.favorites}
@@ -155,7 +156,8 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           views={achievements}
           front={showcase(achievements)}
           isMe={isMe}
-          firstName={person.display_name.split(" ")[0]}
+          firstName={firstName(person.display_name)}
+          timeZone={timeZone}
           keepsakesOut={isMe ? page.shelfLook.keepsakes : undefined}
         />
       ),
@@ -178,7 +180,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
       <section aria-labelledby="bookcase-title" className="flex flex-col gap-4">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="bookcase-title" className="font-page text-3xl font-semibold tracking-tight">
-            {isMe ? "Your bookcase" : `${person.display_name.split(" ")[0]}'s bookcase`}
+            {isMe ? "Your bookcase" : `${firstName(person.display_name)}'s bookcase`}
           </h2>
           {canSeeShelf && shelf.length > 0 && (
             <span className="text-sm text-ink-faint">
@@ -220,7 +222,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             pinned={bookcase.pinned}
             profileSettings={isMe ? bookcase : undefined}
             ownDates={isMe ? Object.fromEntries(page.shelf.map((e) => [e.id, e.finished_on])) : undefined}
-            giveTo={!isMe && friendship?.status === "accepted" ? { username: person.username, firstName } : undefined}
+            giveTo={!isMe && friendship?.status === "accepted" ? { username: person.username, firstName: first } : undefined}
             shelfLook={page.shelfLook}
             palettes={palettes}
             stacks={page.stacks}
@@ -234,7 +236,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
     ),
     quotes: (
       <Suspense fallback={null}>
-        <ProfileQuotes quotes={quotes} firstName={person.display_name.split(" ")[0]} isMe={isMe} />
+        <ProfileQuotes quotes={quotes} firstName={firstName(person.display_name)} isMe={isMe} />
       </Suspense>
     ),
     guestbook: (isMe || canSeeShelf || friendship?.status === "accepted") && viewer && (
@@ -243,7 +245,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             guestbook={guestbook}
             ownerId={person.id}
             viewerId={viewer.id}
-            firstName={firstName}
+            firstName={first}
             isMe={isMe}
             canSign={!isMe && friendship?.status === "accepted"}
             filterProfanity={filterProfanity}
@@ -300,7 +302,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           <div className="contents sm:flex sm:items-start sm:gap-2 sm:self-start">
             <FriendActions
               person={{ id: person.id, username: person.username }}
-              firstName={firstName}
+              firstName={first}
               friendship={friendship}
               acceptsFriendRequests={acceptsFriendRequests}
               canSeeShelf={canSeeShelf}

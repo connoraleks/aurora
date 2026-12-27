@@ -16,6 +16,8 @@ import {
   rankComicSeries,
   seriesAddedMessage,
   seriesTitle,
+  comicSeriesLine,
+  type ComicSeries,
 } from "./comics";
 
 describe("issue numbers", () => {
@@ -169,6 +171,17 @@ describe("rankComicSeries", () => {
   it("keeps Metron's order when nothing stands out", () => {
     const list = [s("Batman (2016)", "Ongoing Series", 150), s("Batman (2011)", "Ongoing Series", 52)];
     expect(rankComicSeries(list, "batman").map((x) => x.name)).toEqual(["Batman (2016)", "Batman (2011)"]);
+  });
+});
+
+describe("comicSeriesLine", () => {
+  const series = (over: Partial<ComicSeries>) => ({ publisher: "Image Comics", yearBegan: 2012, yearEnd: null, issueCount: 54, kind: "issue", ...over }) as ComicSeries;
+  it("says who published it, when and how many", () => {
+    expect(comicSeriesLine(series({}))).toBe("Image Comics · 2012– · 54 issues");
+    expect(comicSeriesLine(series({ yearEnd: 2019, issueCount: 1 }))).toBe("Image Comics · 2012–2019 · 1 issue");
+  });
+  it("says one year once", () => {
+    expect(comicSeriesLine(series({ publisher: null, yearEnd: 2012, issueCount: null }))).toBe("2012");
   });
 });
 

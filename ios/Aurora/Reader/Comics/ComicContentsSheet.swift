@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Every page as a thumbnail, and the bookmarked ones, in a sheet laid out like the book
-/// reader's contents (ReaderContentsSheet): a switch at the top, Done to close.
+/// reader's contents (ReaderContentsSheet): a switch at the top, and rows that answer the same.
 struct ComicContentsSheet: View {
     enum Tab: String, CaseIterable, Identifiable {
         case pages = "Pages"
@@ -85,12 +85,7 @@ struct ComicContentsSheet: View {
 
     @ViewBuilder private var bookmarks: some View {
         if model.bookmarks.isEmpty {
-            ContentUnavailableView(
-                "No bookmarks",
-                systemImage: "bookmark",
-                description: Text("Tap the bookmark button while reading to mark a page.")
-            )
-            .themedInk()
+            ReaderNoBookmarks()
         } else {
             List {
                 ForEach(model.bookmarks, id: \.self) { page in
@@ -103,20 +98,14 @@ struct ComicContentsSheet: View {
                             Text("Page \(page + 1)")
                                 .font(.body.weight(model.isShowing(page) ? .semibold : .regular))
                             Spacer(minLength: 0)
-                            if model.isShowing(page) {
-                                Text("You're here")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Theme.quietInk)
-                            }
+                            if model.isShowing(page) { ReaderHereLabel() }
                         }
                         .themedInk()
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .themedRows(edgeToEdge: true)
-                    .swipeActions {
-                        Button("Remove", role: .destructive) { model.removeBookmark(page) }
-                    }
+                    .removesFromList { model.removeBookmark(page) }
                 }
             }
             .themedList()

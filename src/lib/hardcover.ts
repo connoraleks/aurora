@@ -9,9 +9,10 @@ import { catalogUserAgent } from "@/lib/open-library";
 
 export class HardcoverError extends Error {}
 
-
-export async function call<T>(token: string, query: string, variables: Record<string, unknown> = {}): Promise<T> {
+/** `timeoutMs`: when to stop asking. A reader waiting on the answer gets a short one. */
+export async function call<T>(token: string, query: string, variables: Record<string, unknown> = {}, { timeoutMs = 30_000 } = {}): Promise<T> {
   const key = token.trim().replace(/^bearer\s+/i, "");
+  const signal = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await fetch(HARDCOVER_API, {
@@ -19,9 +20,10 @@ export async function call<T>(token: string, query: string, variables: Record<st
       headers: { "content-type": "application/json", authorization: `Bearer ${key}`, "user-agent": catalogUserAgent() },
       body: JSON.stringify({ query, variables }),
       cache: "no-store",
-      signal: AbortSignal.timeout(30_000),
+      signal,
     });
   } catch {
+    if (signal.aborted) throw new HardcoverError(`Hardcover took longer than ${timeoutMs / 1000} s.`);
     throw new HardcoverError("Couldn't reach Hardcover. Try again in a minute.");
   }
   if (response.status === 401 || response.status === 403) {

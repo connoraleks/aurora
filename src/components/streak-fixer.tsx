@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { fixStreakDayAction, type FixState } from "@/app/(app)/stats/actions";
+import { ErrorText } from "@/components/ui/error-text";
 import { cn } from "@/lib/cn";
 import { fixDayLong, fixDayShort, fixNote, type FixDay, type StreakFix } from "@/domain/streak-fix";
 
@@ -21,11 +22,7 @@ export function StreakFixer({ fix }: { fix: StreakFix }) {
         ))}
       </ul>
       <p className="text-sm text-ink-muted">{fixNote(fix.left)}</p>
-      {state.error && (
-        <p role="alert" className="text-sm text-danger">
-          {state.error}
-        </p>
-      )}
+      {state.error && <ErrorText>{state.error}</ErrorText>}
     </div>
   );
 }

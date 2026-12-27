@@ -1,3 +1,4 @@
+import { formatCount } from "./words";
 /**
  * Highlights from the iPhone reader, kept with the reader's account (the annotations table)
  * so they follow them to another device and show on the book's page: "Your highlights".
@@ -41,8 +42,8 @@ export function cleanMarkNote(text: string): string | null {
 /** The short answer on the row: "12" or "12 · 3 notes". */
 export function marksSummary(marks: readonly Pick<BookMark, "note">[]): string {
   const notes = marks.filter((m) => m.note).length;
-  const count = marks.length.toLocaleString("en");
-  return notes === 0 ? count : `${count} · ${notes.toLocaleString("en")} ${notes === 1 ? "note" : "notes"}`;
+  const count = formatCount(marks.length);
+  return notes === 0 ? count : `${count} · ${formatCount(notes)} ${notes === 1 ? "note" : "notes"}`;
 }
 
 /** A highlight to paste somewhere else: the passage in quotes, the note under it, then the book. */

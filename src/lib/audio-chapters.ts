@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pickAudibleEdition } from "@/domain/audible";
+import { pause } from "@/domain/wait";
 import { fetchAudibleChaptersOrThrow, searchAudibleOrThrow } from "@/lib/audible";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -68,8 +69,6 @@ export interface AudioChaptersCatchUp {
   found: number;
   failed: number;
 }
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * The job: books on someone's shelf, one at a time with a short pause (Audible's catalog and

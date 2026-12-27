@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { ProgressBar } from "@/components/ui/progress";
 import { CLUB_GOAL_RULES, clubGoalPrompt, clubGoalYearParam } from "@/domain/club-goals";
 import { dayKey } from "@/domain/stats";
+import { formatCount } from "@/domain/words";
 import { getClubGoalScreen } from "@/lib/club-goals";
 import { getClub } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
@@ -72,7 +73,7 @@ export default async function ClubGoalPage({ params, searchParams }: PageProps<"
                       </Link>
                       <ProgressBar value={top ? (p.amount / top) * 100 : 0} label={`${p.display_name}: ${p.amount} ${unit}`} />
                       <span className="text-right text-xs text-ink-muted tabular-nums">
-                        {p.amount.toLocaleString("en-US")} {p.amount === 1 ? unit.slice(0, -1) : unit}
+                        {formatCount(p.amount)} {p.amount === 1 ? unit.slice(0, -1) : unit}
                       </span>
                     </li>
                   ))}

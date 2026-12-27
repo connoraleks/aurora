@@ -3,6 +3,7 @@
  * bit above it, by a day you pick. The iPhone app mirrors the words in
  * ios/Aurora/Domain/PaceGoal.swift and gets the numbers with the reading stats.
  */
+import { shortDay } from "./days";
 import { planAmount, planDate, type DailyAverage } from "./finish-by";
 import { addDays, dayEffort, daysBetween, formatCount, type DayActivity } from "./stats";
 
@@ -96,5 +97,5 @@ export function paceProgress(goal: PaceGoal, now: number, today: string): PacePr
 /** "Dec 10", or "Now" for the week up to today. */
 export function weekLabel(endsOn: string, today: string): string {
   if (endsOn >= today) return "Now";
-  return new Date(`${endsOn}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+  return shortDay(endsOn);
 }
