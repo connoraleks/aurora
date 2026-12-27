@@ -7,6 +7,7 @@ import { authenticateRequest } from "@/lib/supabase/request";
  */
 const FRIEND_NOTE_COLUMNS = "id, kind, percent, body, created_at, reached_at, outcome, book:books(title, authors, isbn13)";
 
+const LOAN_COLUMNS = "user_book_id, owner_id, borrower_id, status, message, asked_at, answered_at, due_on, asked_back_at, ask_back_note, returned_at";
 /** One place for each book file, 20,000 at most (20270328000100_reading_places.sql). */
 const MAX_PLACES = 20_000;
 
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
   const [
     profile, settings, shelf, collections, goals, measureGoals, friendships, clubs, clubLibraries, comments, rsvps, ballots, pollVotes, cheers, quotes,
     page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices, lastActive, streakFixes,
-    notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer, finishGoals, shelfGoals, paceGoal, chats, messageReactions, passages, passageReactions,
+    notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer, finishGoals, shelfGoals, paceGoal, chats, messageReactions, passages, passageReactions, lending, loans,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
@@ -105,6 +106,9 @@ export async function GET(request: Request) {
     // Spots in a club's book you were the first to mark, and your emoji on any of them.
     supabase.from("passages").select("id, club_book_id, kind, quote, label, from_percent, anchor_percent, created_at").eq("created_by", userId).limit(10_000),
     supabase.from("passage_reactions").select("passage_id, kind, created_at").eq("user_id", userId).limit(10_000),
+    // Paper books you'd lend, and every loan or request you were on either side of.
+    supabase.from("lendable_books").select("user_book_id, remind_days, note, kept_at, created_at").eq("user_id", userId).limit(10_000),
+    supabase.from("book_loans").select(LOAN_COLUMNS).or(`owner_id.eq.${userId},borrower_id.eq.${userId}`).order("asked_at").limit(10_000),
   ]);
   // Progress is paged: the Data API caps a response at 1000 rows.
   const events: unknown[] = [];
@@ -211,6 +215,7 @@ export async function GET(request: Request) {
     },
     buddy_reads: buddyReads.data ?? [],
     duels: duels.data ?? [],
+    lending_shelf: { copies: lending.data ?? [], loans: loans.data ?? [] },
     book_tags: tags.data ?? [],
     reading_timer: timer.data ?? null,
     finish_goals: finishGoals.data ?? [],

@@ -20,6 +20,20 @@ struct ShelfLabel: Equatable {
     let second: Second
     /// A small note at the end of the second line: the year a stacked book was read.
     var end: String? = nil
+    /// The person a lent or borrowed book is with, drawn small before the second line.
+    var who: Person? = nil
+
+    /// A lent or borrowed book's second line in words, where it isn't on a shelf's edge:
+    /// "With Ana, 34%".
+    var words: String {
+        switch second {
+        case .stars: return ""
+        case .text(let text): return text
+        case .progress(let percent):
+            guard let who else { return Percent.text(percent) }
+            return "With \(Lending.firstName(who)), \(Percent.text(percent))"
+        }
+    }
 
     /// `note` is what the shelf says beside its books: a number in the series, the year read.
     static func book(title: String, author: String?, status: String, percent: Double, rating: Int?, note: BookNote = BookNote()) -> ShelfLabel {

@@ -18,6 +18,9 @@ recipient into `notifications`:
 | `club_owner` | whoever a club is handed to, or who inherits it when its owner deletes their account; an unread one goes if the club is handed on again | Club news |
 | `friend_request`, `friend_accepted` | the other person | Friends |
 | `club_invite` | the person an admin invited (in-app invite, `club_member_invites`); accept or decline under Clubs | Friends |
+| `loan_request` | the owner of a paper book a friend would like to borrow, once it's theirs to lend | Friends |
+| `loan_lent`, `loan_asked_back`, `loan_due` | whoever asked for or has the book: it's theirs to read, its owner needs it back, it goes back in two days (`queue_loan_reminders()`, one reminder a loan) | Friends |
+| `loan_past_due`, `loan_more_time`, `loan_returned` | the owner: once after the day it was due, when the reader keeps it two more weeks, and when they gave it back | Friends |
 | `cheer` | whoever was cheered | Cheers |
 
 Rules: never yourself, never across a block, never a comment past your position (spoilers).

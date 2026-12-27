@@ -8,7 +8,9 @@
  */
 
 import { countLabel } from "./bookcase";
+import { percentText } from "./progress";
 import { KEEPSAKE_INFO, keepsakeStampName, type Keepsake } from "./shelf-look";
+import { firstName } from "./words";
 
 export interface ShelfLabel {
   /** The book's number in its series ("#2"), before the title. */
@@ -18,6 +20,15 @@ export interface ShelfLabel {
   second: { kind: "stars"; rating: number } | { kind: "progress"; percent: number } | { kind: "text"; text: string };
   /** A small note at the end of the second line: the year a stacked book was read. */
   end: string | null;
+  /** The person a lent or borrowed book is with, drawn small before the second line. */
+  who?: { display_name: string; avatar_url: string | null } | null;
+}
+
+/** A lent or borrowed book's second line in words, where it isn't on a shelf's edge: "With Ana, 34%". */
+export function labelWords({ second, who }: ShelfLabel): string {
+  if (second.kind !== "progress") return second.kind === "text" ? second.text : "";
+  const percent = percentText(second.percent);
+  return who ? `With ${firstName(who.display_name)}, ${percent}` : percent;
 }
 
 export function bookShelfLabel(book: {
