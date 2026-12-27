@@ -1,7 +1,10 @@
 import { addToLibrary, expect, test, yourPage } from "./readers";
 
 test("change your shelves from the Library's options, and find the rest from there", async ({ reader }) => {
-  const { page } = await reader("Robin Tester");
+  const { page } = await reader("Robin Tester", {
+    // No stamp for the first book: pressing its button is a click outside the options, which closes them.
+    before: (page) => page.route("**/rest/v1/rpc/sync_achievements*", (route) => route.abort()),
+  });
   await addToLibrary(page, "The Lantern Keeper");
   await page.goto("/shelf");
   const shelves = page.locator("[data-shelf-tiles]").first();
