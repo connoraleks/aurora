@@ -1,5 +1,20 @@
 import SwiftUI
 
+/// The day the club started its current book and how long ago that was, under the book's author on
+/// the club page and its Books page. Nothing to show for a book it hasn't started.
+struct ClubReadingSince: View {
+    let book: ClubBook
+
+    var body: some View {
+        if let line = ClubHub.readingSince(book.startedAt) {
+            Text(line)
+                .font(.caption)
+                .foregroundStyle(Theme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 /// The day a club aims to finish its book by, under the book on the club page and its Books page.
 /// The owner and admins set, change or remove it from here; members see it once there is one. It
 /// needs no meeting. The website has the same row (src/components/club-finish-by.tsx).

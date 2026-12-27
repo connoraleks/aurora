@@ -8,6 +8,7 @@ import {
   noMeetingLine,
   peopleStatus,
   pollsStatus,
+  readingSince,
   reportsStatus,
   libraryStatus,
   voteStatus,
@@ -99,6 +100,22 @@ describe("row statuses", () => {
     expect(finishByStatus("2026-12-26", "2026-12-26")).toBe("December 26 · today");
     expect(finishByStatus("2026-12-25", "2026-12-26")).toBe("December 25 · 1 day ago");
     expect(finishByStatus("2026-12-20", "2026-12-26")).toBe("December 20 · 6 days ago");
+  });
+  it("reading since", () => {
+    const since = (startedAt: string | null, today = "2026-12-27") => readingSince(startedAt, today, "America/New_York");
+    expect(since(null)).toBeNull();
+    expect(since("2026-12-27T15:00:00Z")).toBe("Started today");
+    // Still the 26th in New York.
+    expect(since("2026-12-27T03:00:00Z")).toBe("Reading since December 26 · 1 day");
+    expect(since("2026-12-19T15:08:39.509496+00:00")).toBe("Reading since December 19 · 8 days");
+    expect(since("2026-12-14T17:00:00Z")).toBe("Reading since December 14 · 13 days");
+    expect(since("2026-12-13T17:00:00Z")).toBe("Reading since December 13 · 2 weeks");
+    expect(since("2026-10-28T17:00:00Z")).toBe("Reading since October 28 · 8 weeks");
+    expect(since("2026-10-27T17:00:00Z")).toBe("Reading since October 27 · 2 months");
+    expect(since("2025-12-28T17:00:00Z")).toBe("Reading since December 28, 2025 · 11 months");
+    expect(since("2025-12-27T17:00:00Z")).toBe("Reading since December 27, 2025 · 1 year");
+    // A clock that runs ahead.
+    expect(since("2026-12-28T17:00:00Z")).toBe("Started today");
   });
   it("no meeting coming up", () => {
     expect(noMeetingLine(true)).toBe("Nothing scheduled. Optional.");

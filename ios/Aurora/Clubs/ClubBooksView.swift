@@ -159,6 +159,7 @@ struct ClubBooksView: View {
             VStack(alignment: .leading, spacing: 6) {
                 BookTitleLink(bookId: current.bookId, title: current.book.title, size: 22)
                 AuthorLinks(authors: current.book.authors)
+                ClubReadingSince(book: current)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { currentButtons(current, club: club, mine: mine) }
                     VStack(alignment: .leading, spacing: 8) { currentButtons(current, club: club, mine: mine) }

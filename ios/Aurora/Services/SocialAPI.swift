@@ -486,12 +486,15 @@ struct ClubBook: Decodable, Identifiable, Hashable {
     let id: UUID
     let status: String
     let bookId: UUID
+    /// When the club made it the current book; nil until then, and where it isn't asked for.
+    var startedAt: String?
     let finishBy: String?
     let book: BookSummary
 
     enum CodingKeys: String, CodingKey {
         case id, status, book
         case bookId = "book_id"
+        case startedAt = "started_at"
         case finishBy = "finish_by"
     }
 }
@@ -1781,8 +1784,9 @@ extension AuroraAPI {
     func chooseClubBook(clubId: UUID, bookId: UUID, status: String) async throws {
         struct Status: Encodable { let status: String }
         if status == "current" {
+            // Picking the current book again leaves it be, or its "Reading since" would start over.
             try await client.from("club_books").update(Status(status: "finished"), returning: .minimal)
-                .eq("club_id", value: clubId.uuidString).eq("status", value: "current").execute()
+                .eq("club_id", value: clubId.uuidString).eq("status", value: "current").neq("book_id", value: bookId.uuidString).execute()
         }
         struct Row: Encodable {
             let club_id: UUID

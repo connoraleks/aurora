@@ -492,3 +492,42 @@ describe("signed-out access", () => {
     expect(missing).toHaveLength(0);
   });
 });
+
+describe("when a club started its book", () => {
+  const started = async (id: string) =>
+    (await db.admin<{ at: Date | null; age: number | null }>(
+      "select started_at as at, extract(epoch from now() - started_at)::float8 as age from public.club_books where id = $1",
+      [id],
+    ))[0];
+  const status = (id: string, to: string) =>
+    db.as(admin, (q) => q("update public.club_books set status = $2::public.club_book_status where id = $1", [id, to]));
+
+  it("is stamped when a book becomes the current one, not when it waits in Up next", async () => {
+    const [book] = await db.admin<{ id: string }>("insert into public.books (title, authors) values ('A Book Up Next', '{Someone}') returning id");
+    const [cb] = await db.as(admin, (q) =>
+      q<{ id: string }>("insert into public.club_books (club_id, book_id, status) values ($1, $2, 'upcoming') returning id", [clubId, book.id]),
+    );
+    expect((await started(cb.id)).at).toBeNull();
+
+    await status(cb.id, "current");
+    expect((await started(cb.id)).age).toBeLessThan(60);
+
+    // Another change to the same book, and finishing it, leave the start alone.
+    await db.admin("update public.club_books set started_at = now() - interval '20 days' where id = $1", [cb.id]);
+    await db.as(admin, (q) => q("update public.club_books set finish_by = current_date + 9 where id = $1", [cb.id]));
+    // What the apps send when an admin picks the book the club is already reading.
+    await db.as(admin, (q) =>
+      q(
+        `insert into public.club_books (club_id, book_id, status) values ($1, $2, 'current')
+         on conflict (club_id, book_id) do update set club_id = excluded.club_id, book_id = excluded.book_id, status = excluded.status`,
+        [clubId, book.id],
+      ),
+    );
+    await status(cb.id, "finished");
+    expect((await started(cb.id)).age).toBeGreaterThan(19 * 86_400);
+
+    // Reading it again counts from the new start.
+    await status(cb.id, "current");
+    expect((await started(cb.id)).age).toBeLessThan(60);
+  });
+});
