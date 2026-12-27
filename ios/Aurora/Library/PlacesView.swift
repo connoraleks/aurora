@@ -97,9 +97,7 @@ struct PlacesView: View {
                 }
             }
             .foregroundStyle(Theme.ink)
-            .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(action): \(name). \(detail)")
-            .accessibilityAddTraits(.isButton)
         }
     }
 }

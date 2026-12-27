@@ -41,6 +41,15 @@ enum ShowcaseSheets {
     }
 
     @MainActor @ViewBuilder
+    private static func place(_ kind: PlaceKind) -> some View {
+        if let place = BookPlaces.shared.all.first(where: { $0.key.kind == kind }) {
+            NavigationStack { PlaceView(key: place.key).sheetCloseToolbarItem() }.sheetClose("Done")
+        } else {
+            Text("No \(kind.rawValue) connected")
+        }
+    }
+
+    @MainActor @ViewBuilder
     static func sheet(_ name: String, api: AuroraAPI) -> some View {
         let entry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern)!
         let title = entry.book.title
@@ -105,6 +114,13 @@ enum ShowcaseSheets {
         case "words":
             let _ = saveWords()
             NavigationStack { SavedWordsView() }
+        // Where your books live, the pages of a home server and of Dropbox (with `-showcaseServer on
+        // -showcaseDropbox on`), and connecting each.
+        case "places": PlacesSheet()
+        case "place-server": place(.homeServer)
+        case "place-dropbox": place(.dropbox)
+        case "connect-server": HomeServerSheet()
+        case "connect-dropbox": DropboxSheet()
         default: Text("No sheet named \(name)")
         }
     }

@@ -45,8 +45,6 @@ enum ShowcaseDriver {
         return args[i + 1]
     }
 
-    private static let toPlaces: [Step] = [.wait(2), .tap("Settings"), .wait(2), .scroll(1500, 0.8), .wait(1), .tap("\(PlacesView.title)…")]
-
     static func script(named name: String) -> [Step] {
         switch name {
         case "home":
@@ -70,19 +68,6 @@ enum ShowcaseDriver {
             return [.wait(4), .tap("See all"), .wait(2)]
         case "settings-files":
             return [.wait(2), .tap("Settings"), .wait(2), .scroll(1500, 0.8), .wait(2)]
-        // Where your books live, from Settings (`showcase-you`), then a home server's own page (with
-        // `-showcaseServer on`) and signing in to one.
-        case "places":
-            return toPlaces + [.wait(3)]
-        case "places-server":
-            return toPlaces + [.wait(2), .tap("Home server…"), .wait(3)]
-        case "places-connect":
-            return toPlaces + [.wait(2), .tap("Connect: Home server…"), .wait(3)]
-        // Dropbox's own page (with `-showcaseDropbox on`), and connecting it (`none`).
-        case "places-dropbox":
-            return toPlaces + [.wait(2), .tap("Dropbox…"), .wait(3)]
-        case "places-dropbox-connect":
-            return toPlaces + [.wait(2), .tap("Connect: Dropbox…"), .wait(3)]
         // Goals (`showcase-goals`): down the page, then the year's editor (both years in December).
         case "goals":
             return [.wait(2), .scroll(700, 1), .wait(1.5), .scroll(-700, 0.6), .wait(1), .tap("Change"), .wait(2)]

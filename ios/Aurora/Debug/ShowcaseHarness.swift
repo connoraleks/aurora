@@ -241,7 +241,7 @@ struct ShowcaseRoot: View {
         }
         // `-showcaseSheet <name>` (ShowcaseSheets).
         .sheet(isPresented: $showsSheet) {
-            if let auth, let name = ShowcaseSheets.name { ShowcaseSheets.sheet(name, api: AuroraAPI(client: client)).environment(auth).environment(library).environment(links) }
+            if let auth, let name = ShowcaseSheets.name { ShowcaseSheets.sheet(name, api: AuroraAPI(client: client)).environment(auth).environment(library).environment(sessions).environment(links) }
         }
         .task {
             // Timing marks from the app (Perf.mark) go to the log beside the requests.
