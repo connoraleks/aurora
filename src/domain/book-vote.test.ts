@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backDetail, justClosed, nominatedLine, nominatingHelp, nominators, openVotingQuestion, votedLine, winnerLine } from "./book-vote";
+import { backDetail, ballotError, justClosed, nominatedLine, nominatingHelp, nominators, openVotingQuestion, votedLine, winnerLine } from "./book-vote";
 
 const robin = { id: "r", name: "Robin Hale", isAdmin: true };
 const sage = { id: "s", name: "Sage Moss", isAdmin: false };
@@ -51,6 +51,12 @@ it("counts votes", () => {
   expect(backDetail(0)).toBe("The books stay, and everyone can add more.");
   expect(backDetail(1)).toBe("The books stay, and everyone can add more. The 1 vote so far is cleared, since the books can change.");
   expect(backDetail(2)).toContain("The 2 votes so far are cleared");
+});
+
+it("says why a vote wasn't saved", () => {
+  expect(ballotError("22023")).toBe("The books changed. Check the list, then vote again.");
+  expect(ballotError("42501")).toBe("Voting isn't open right now.");
+  expect(ballotError(undefined)).toBe("Couldn't save your vote. Try again.");
 });
 
 it("says how the book was picked and where it went", () => {

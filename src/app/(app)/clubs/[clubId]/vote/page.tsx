@@ -62,18 +62,16 @@ function Results({ detail }: { detail: RoundDetail }) {
             <span className="w-5 text-sm text-ink-faint">{i + 1}</span>
             <BookCoverLink book={n.book} className="w-8" />
             <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="flex items-center gap-2 text-sm font-medium">
-                <Link href={`/books/${n.book.id}`} className="hover:text-accent">
-                  {n.book.title}
-                </Link>
-                {i === 0 && <Badge tone="success">Winner</Badge>}
-              </span>
+              <Link href={`/books/${n.book.id}`} className="text-sm font-medium hover:text-accent">
+                {n.book.title}
+              </Link>
               <span className="h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
                 <span className="bg-aurora block h-full rounded-full" style={{ width: `${(r.points / max) * 100}%` }} />
               </span>
-            </span>
-            <span className="text-xs text-ink-muted tabular-nums">
-              {r.points} pts · {r.first_place} first
+              <span className="flex flex-wrap items-center gap-2 text-xs text-ink-muted tabular-nums">
+                {i === 0 && <Badge tone="success">Winner</Badge>}
+                {r.points} pts · {r.first_place} first
+              </span>
             </span>
           </li>
         );
@@ -288,20 +286,20 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
                   ) : (
                     <ul className="flex flex-col divide-y divide-line">
                       {openDetail.nominations.map((n) => (
-                        <li key={n.id} className="flex flex-wrap items-center gap-3 py-3">
+                        <li key={n.id} className="flex flex-wrap items-center gap-3 py-3 [&>button]:ml-auto">
                           <BookCoverLink book={n.book} className="w-10" />
-                          <span className="flex min-w-0 flex-1 flex-col">
-                            <Link href={`/books/${n.book.id}`} className="truncate font-medium hover:text-accent">
+                          <span className="row-words flex flex-col">
+                            <Link href={`/books/${n.book.id}`} className="line-clamp-2 font-medium hover:text-accent">
                               {n.book.title}
                             </Link>
-                            <span className="truncate text-sm text-ink-muted">
-                              {n.book.authors.join(", ")} ·{" "}
+                            <span className="truncate text-sm text-ink-muted">{n.book.authors.join(", ")}</span>
+                            <span className="text-sm text-ink-muted">
                               {n.from_overlap ? (
                                 // Nobody's own nomination: the lists it's on put it here.
                                 (n.pitch ?? "From the wishlists")
                               ) : (
                                 <>
-                                  nominated by{" "}
+                                  Nominated by{" "}
                                   <PersonLink username={n.nominator?.username} className="tap-target">
                                     {n.nominator?.display_name ?? "a member"}
                                   </PersonLink>
@@ -313,7 +311,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
                             )}
                           </span>
                           {n.nominated_by === viewer?.id && !n.from_overlap ? (
-                            <form action={withdrawNominationAction}>
+                            <form action={withdrawNominationAction} className="ml-auto">
                               <input type="hidden" name="clubId" value={club.id} />
                               <input type="hidden" name="nominationId" value={n.id} />
                               <Button type="submit" size="sm" variant="ghost" edge="end">

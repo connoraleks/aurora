@@ -94,7 +94,7 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await sage.getByLabel(/Search by title/).fill("");
   await wished.click();
   await sage.waitForURL(`**${club}/vote**`);
-  await expect(sage.getByRole("listitem").filter({ hasText: "The Salt Road" })).toContainText("nominated by Sage Tester");
+  await expect(sage.getByRole("listitem").filter({ hasText: "The Salt Road" })).toContainText("Nominated by Sage Tester");
   // Taking out someone else's book asks first, and says whose it is.
   await robin.goto(`${club}/vote`);
   await robin.getByRole("button", { name: "Remove The Salt Road" }).click();
@@ -104,11 +104,22 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
 
   // Opening voting asks first, and can be undone: the books stay.
   await openVoting(robin);
+  await sage.goto(`${club}/vote`);
+  await expect(sage.getByRole("button", { name: "Cast my vote" })).toBeVisible();
   await robin.getByRole("button", { name: "Back to nominations" }).click();
   await robin.getByRole("button", { name: "Go back" }).click();
   await expect(robin.getByRole("button", { name: "Open voting" })).toBeVisible();
   await expect(robin.getByRole("link", { name: "The Salt Road", exact: true })).toBeVisible();
+  // Taken out and put back in while Sage has the ballot open: it's a new entry on the list.
+  await robin.getByRole("button", { name: "Withdraw" }).click();
+  await expect(robin.getByRole("link", { name: "The Lantern Keeper", exact: true })).toHaveCount(0);
+  await robin.getByRole("link", { name: "Nominate a book" }).click();
+  await pickBook(robin, "The Lantern Keeper", "Nominate");
+  await robin.waitForURL(`**${club}/vote**`);
   await openVoting(robin);
+  await sage.getByRole("button", { name: "Cast my vote" }).click();
+  await expect(sage.getByText("The books changed. Check the list, then vote again.")).toBeVisible();
+  await expect(sage.getByRole("button", { name: "+ The Lantern Keeper" })).toBeVisible();
 
   // Two books and no votes: nothing to pick a winner from.
   const closeVoting = async () => {

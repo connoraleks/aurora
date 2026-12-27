@@ -32,8 +32,31 @@ revoke execute on function public.reopen_nominations(uuid) from public, anon;
 grant execute on function public.reopen_nominations(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- How many have voted: a number, never who or for what. Of the people still in the club.
+-- How many have voted: a number, never who or for what
 -- ---------------------------------------------------------------------------
+
+-- Leaving the club takes your vote out of a round that's still open, as deleting your account
+-- does. Otherwise nobody left had voted, and a book could still win on that vote.
+create function app.drop_open_ballots()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.round_ballots b
+  using public.book_rounds r
+  where r.id = b.round_id and r.club_id = old.club_id and r.status <> 'closed' and b.user_id = old.user_id;
+  return null;
+end;
+$$;
+create trigger club_memberships_drop_ballots after delete on public.club_memberships
+  for each row execute function app.drop_open_ballots();
+
+delete from public.round_ballots b
+using public.book_rounds r
+where r.id = b.round_id and r.status <> 'closed'
+  and not exists (select 1 from public.club_memberships m where m.club_id = r.club_id and m.user_id = b.user_id);
 
 create function public.round_votes_in(p_round uuid)
 returns int
@@ -45,7 +68,6 @@ as $$
   select count(*)::int
   from public.round_ballots b
   join public.book_rounds r on r.id = b.round_id
-  join public.club_memberships m on m.club_id = r.club_id and m.user_id = b.user_id
   where b.round_id = p_round and app.is_club_member(r.club_id);
 $$;
 revoke execute on function public.round_votes_in(uuid) from public, anon;

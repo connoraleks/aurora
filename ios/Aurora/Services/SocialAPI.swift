@@ -2265,8 +2265,8 @@ extension AuroraAPI {
         }
         do {
             try await client.from("round_ballots").upsert(Row(round_id: roundId, ranking: ranking), onConflict: "round_id,user_id", returning: .minimal).execute()
-        } catch {
-            throw SocialError.message("Voting is closed for this round.")
+        } catch let error as PostgrestError {
+            throw SocialError.message(BookVote.ballotError(error.code))
         }
     }
 

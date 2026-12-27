@@ -46,6 +46,17 @@ export function votedLine(voted: number, members: number): string {
   return `${voted} of ${members} ${voted === 1 ? "has" : "have"} voted.`;
 }
 
+/**
+ * Why a vote wasn't saved, by the database's code: it's for a book that's no longer there, or
+ * voting has closed or gone back to nominations.
+ */
+export const BOOKS_CHANGED = "22023";
+export function ballotError(code: string | undefined): string {
+  if (code === BOOKS_CHANGED) return "The books changed. Check the list, then vote again.";
+  if (code === "42501") return "Voting isn't open right now.";
+  return "Couldn't save your vote. Try again.";
+}
+
 /** What to do while nominations are open, and who moves the vote on. */
 export function nominatingHelp(perMember: number, members: readonly VoteMember[], me: string | undefined): string {
   const admins = members.filter((m) => m.isAdmin);

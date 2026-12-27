@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { ballotError, BOOKS_CHANGED } from "@/domain/book-vote";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ActivityFormState {
@@ -115,7 +116,11 @@ export async function castBallotAction(_prev: ActivityFormState, formData: FormD
   const { error } = await supabase
     .from("round_ballots")
     .upsert({ round_id: parsed.data.roundId, ranking: parsed.data.ranking }, { onConflict: "round_id,user_id" });
-  if (error) return { error: "Voting is closed for this round." };
+  if (error) {
+    // The ballot stays on the page with the books as they are now.
+    if (error.code === BOOKS_CHANGED) revalidatePath(`/clubs/${parsed.data.clubId}/vote`);
+    return { error: ballotError(error.code) };
+  }
   revalidatePath(`/clubs/${parsed.data.clubId}/vote`);
   return { ok: "Vote saved. You can change it until voting closes." };
 }

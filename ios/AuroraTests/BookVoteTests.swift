@@ -58,6 +58,12 @@ final class BookVoteTests: XCTestCase {
         XCTAssertTrue(BookVote.backDetail(voted: 2).contains("The 2 votes so far are cleared"))
     }
 
+    func testSaysWhyAVoteWasntSaved() {
+        XCTAssertEqual(BookVote.ballotError("22023"), "The books changed. Check the list, then vote again.")
+        XCTAssertEqual(BookVote.ballotError("42501"), "Voting isn't open right now.")
+        XCTAssertEqual(BookVote.ballotError(nil), "Couldn't save your vote. Try again.")
+    }
+
     func testSaysHowTheBookWasPickedAndWhereItWent() {
         XCTAssertEqual(BookVote.winnerLine(ballots: 3, nominations: 3, place: "upcoming"), "3 people voted. It's in the club's Up next.")
         XCTAssertEqual(BookVote.winnerLine(ballots: 1, nominations: 3, place: "current"), "1 person voted. The club is reading it now.")

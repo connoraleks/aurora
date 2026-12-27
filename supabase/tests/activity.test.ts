@@ -131,6 +131,38 @@ describe("moving a round on", () => {
   });
 });
 
+describe("a voter who leaves the club", () => {
+  it("takes their vote out of the open round, and leaves closed ones alone", async () => {
+    const [{ id: leaver }] = await db.admin<{ id: string }>("select id from public.profiles where id = $1", [outsider]);
+    const join = () => db.admin("insert into public.club_memberships (club_id, user_id, role) values ($1, $2, 'member')", [clubId, leaver]);
+    const leave = () => db.as(leaver, (q) => q("delete from public.club_memberships where club_id = $1 and user_id = $2", [clubId, leaver]));
+    const ballots = async (round: string) => (await db.admin("select 1 from public.round_ballots where round_id = $1", [round])).length;
+    const voted = async () => {
+      const [round] = await db.as(owner, (q) =>
+        q<{ id: string }>("insert into public.book_rounds (club_id, title, nominations_per_member) values ($1, 'Leaving', 3) returning id", [clubId]),
+      );
+      const picks: string[] = [];
+      for (const t of ["Alpha", "Gamma"]) {
+        picks.push((await db.as(owner, (q) => q<{ id: string }>("insert into public.round_nominations (round_id, book_id) values ($1, $2) returning id", [round.id, books[t]])))[0].id);
+      }
+      await db.as(owner, (q) => q("select public.advance_round($1)", [round.id]));
+      await db.as(leaver, (q) => q("insert into public.round_ballots (round_id, ranking) values ($1, $2)", [round.id, picks]));
+      return round.id;
+    };
+    await join();
+    const closed = await voted();
+    await db.as(owner, (q) => q("select public.advance_round($1)", [closed]));
+    const open = await voted();
+
+    await leave();
+    expect(await ballots(open)).toBe(0);
+    expect(await ballots(closed)).toBe(1);
+    // Nobody has voted, on the page and when it closes.
+    await expect(db.as(owner, (q) => q("select public.advance_round($1)", [open]))).rejects.toThrow(/nobody has voted/);
+    await db.admin("delete from public.book_rounds where id = any($1)", [[open, closed]]);
+  });
+});
+
 describe("back to nominations", () => {
   type Note = { kind: string; data: Record<string, unknown> };
   const notes = (user: string, round: string) =>

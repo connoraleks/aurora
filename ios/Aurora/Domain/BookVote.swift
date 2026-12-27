@@ -46,6 +46,16 @@ enum BookVote {
         return "\(voted) of \(members) \(voted == 1 ? "has" : "have") voted."
     }
 
+    /// Why a vote wasn't saved, by the database's code: it's for a book that's no longer there, or
+    /// voting has closed or gone back to nominations.
+    static func ballotError(_ code: String?) -> String {
+        switch code {
+        case "22023": "The books changed. Check the list, then vote again."
+        case "42501": "Voting isn't open right now."
+        default: "Couldn't save your vote. Try again."
+        }
+    }
+
     /// What to do while nominations are open, and who moves the vote on.
     static func nominatingHelp(perMember: Int, _ members: [Member], me: UUID?) -> String {
         let admins = members.filter(\.isAdmin)
