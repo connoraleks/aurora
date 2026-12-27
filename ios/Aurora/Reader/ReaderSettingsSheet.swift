@@ -177,12 +177,12 @@ private struct TextSizeRow: View {
             .themedInk()
             .accessibilityHidden(true)
             HStack(spacing: 8) {
-                arrow("chevron.down", label: "Smaller text", steps: -1)
+                arrow("chevron.backward", label: "Smaller text", steps: -1)
                 Slider(value: $preferences.fontSize, in: ReaderPreferences.fontSizeRange, step: ReaderPreferences.fontSizeStep) {
                     Text("Text size")
                 }
                 .accessibilityValue(percent)
-                arrow("chevron.up", label: "Larger text", steps: 1)
+                arrow("chevron.forward", label: "Larger text", steps: 1)
             }
         }
     }
