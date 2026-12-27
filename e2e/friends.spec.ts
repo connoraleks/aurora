@@ -95,20 +95,25 @@ test("a book is lent from its menu in the Library, and a friend can ask for it",
   const lend = sage.getByRole("menuitem", { name: "Lend this copy" });
   // Again when the menu is gone: the first press can come before the page's scripts, and closing
   // the card of a new stamp closes the menu too.
-  const openMenu = () =>
+  const inMenu = (then: () => Promise<void>) =>
     expect(async () => {
       if (!(await lend.isVisible())) await sage.getByRole("button", { name: "More for The Lantern Keeper" }).first().click({ timeout: 2000 });
       await expect(lend).toBeVisible({ timeout: 1000 });
+      await then();
     }).toPass({ timeout: 25_000 });
   await sage.goto("/shelf");
-  await openMenu();
-  await lend.click();
-  await expect(sage.getByText("Friends can now borrow your paper copy")).toBeVisible();
+  await inMenu(async () => {
+    // Already lent, when a card closed the menu right after the press.
+    if ((await lend.innerText({ timeout: 1000 })).includes("Friends can borrow it")) return;
+    await lend.click({ timeout: 2000 });
+    await expect(sage.getByText("Friends can now borrow your paper copy")).toBeVisible({ timeout: 4000 });
+  });
   // It says so from now on, and goes to everything about it.
   await sage.reload();
-  await openMenu();
-  await expect(lend).toContainText("Friends can borrow it");
-  await lend.click();
+  await inMenu(async () => {
+    await expect(lend).toContainText("Friends can borrow it", { timeout: 1000 });
+    await lend.click({ timeout: 2000 });
+  });
   await sage.waitForURL(/\/books\/.*#lend$/);
   await expect(sage.getByRole("switch", { name: "Friends can borrow it" })).toBeChecked();
 
@@ -117,6 +122,5 @@ test("a book is lent from its menu in the Library, and a friend can ask for it",
   await robin.getByRole("button", { name: "Ask to borrow" }).click();
   await expect(robin.getByRole("button", { name: "Ask to borrow" })).toHaveCount(0);
   await sage.goto("/shelf");
-  await openMenu();
-  await expect(lend).toContainText("Robin asked");
+  await inMenu(() => expect(lend).toContainText("Robin asked", { timeout: 1000 }));
 });
