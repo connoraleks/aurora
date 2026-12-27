@@ -227,10 +227,11 @@ export function AddQuote({ book, label = "Add a quote" }: { book: QuoteBook; lab
   );
 }
 
-/** Share a quote as text (the phone's share sheet) or copy it. */
-function ShareQuoteButton({ text }: { text: string }) {
+/** Share a quote as text (the phone's share sheet) or copy it, with a link to its book. */
+function ShareQuoteButton({ quote, source }: { quote: Pick<Quote, "body" | "book_id">; source: QuoteSource }) {
   const [copied, setCopied] = useState(false);
   async function share() {
+    const text = quoteShareText(quote.body, source.title, source.authors, new URL(`/books/${quote.book_id}`, window.location.origin).toString());
     if (navigator.share) {
       try {
         await navigator.share({ text });
@@ -257,8 +258,11 @@ export interface QuoteSource {
   coverUrl?: string | null;
 }
 
+/** Under the picture. The same words on iPhone (QuoteCard.linkNote). */
+const QUOTE_LINK_NOTE = "Share sends a Book Worms link with the picture, so friends can join.";
+
 /** The quote as a picture to share (POST /api/v1/quote-card), square or tall, Night or Paper. */
-function ShareCardPanel({ body, source, onDone }: { body: string; source: QuoteSource; onDone: () => void }) {
+function ShareCardPanel({ quote: { body, book_id }, source, onDone }: { quote: Pick<Quote, "body" | "book_id">; source: QuoteSource; onDone: () => void }) {
   return (
     <SharePicturePanel
       request={{
@@ -267,6 +271,8 @@ function ShareCardPanel({ body, source, onDone }: { body: string; source: QuoteS
         fileName: quoteCardFileName(source.title),
         alt: `“${body}” on a card to share`,
         problem: (shape) => quoteCardProblem(body, shape),
+        linkPath: `/books/${book_id}`,
+        linkNote: QUOTE_LINK_NOTE,
       }}
       onDone={onDone}
     />
@@ -411,7 +417,7 @@ export function QuoteItem({ quote, byline, source, coveredText, filterProfanity,
         </figcaption>
         {/* Share stays a button; the rest waits in a three-dot menu, as in the iPhone app. */}
         <div className="flex items-center gap-1 pl-1">
-          <ShareQuoteButton text={quoteShareText(quote.body, source.title, source.authors)} />
+          <ShareQuoteButton quote={quote} source={source} />
           <MoreMenu label="More for this quote" align="left">
             <MoreMenuItem onSelect={() => setSharingCard(true)}>Share as picture</MoreMenuItem>
             {clubs.length > 0 && <MoreMenuItem onSelect={() => setPosting(true)}>Post to club</MoreMenuItem>}
@@ -448,7 +454,7 @@ export function QuoteItem({ quote, byline, source, coveredText, filterProfanity,
         )}
         {deleting && <DeleteConfirm quote={quote} onKeep={() => setDeleting(false)} />}
         {reporting && <ReportForm subjectType="quote" subjectId={quote.id} onCancel={() => setReporting(false)} />}
-        {sharingCard && <ShareCardPanel body={quote.body} source={source} onDone={() => setSharingCard(false)} />}
+        {sharingCard && <ShareCardPanel quote={quote} source={source} onDone={() => setSharingCard(false)} />}
         {posting && clubs.length > 0 && <PostToClubPanel quote={quote} clubs={clubs} onDone={() => setPosting(false)} />}
       </figure>
     </li>

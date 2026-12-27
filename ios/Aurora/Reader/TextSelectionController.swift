@@ -639,7 +639,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         guard let host, let text = selectedText() else { return }
         let box = overlay.bounding ?? CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
         let source = host.quoteSource?()
-        let quote = QuoteText.quote(text.text, title: source?.title ?? "", author: source?.author)
+        let quote = QuoteCopy.withLink(QuoteText.quote(text.text, title: source?.title ?? "", author: source?.author), bookId: source?.bookId)
         clear()
         let sheet = UIActivityViewController(activityItems: [quote], applicationActivities: nil)
         sheet.popoverPresentationController?.sourceView = host.view

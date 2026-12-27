@@ -65,6 +65,9 @@ describe("wording", () => {
   it("writes a quote out with its source", () => {
     expect(quoteShareText("Beware.", "Frankenstein", ["Mary Shelley", "Someone Else"])).toBe("“Beware.”\nMary Shelley, Frankenstein");
     expect(quoteShareText("Beware.", "", [])).toBe("“Beware.”");
+    expect(quoteShareText("Beware.", "Frankenstein", ["Mary Shelley"], "https://bookworms.live/books/1")).toBe(
+      "“Beware.”\nMary Shelley, Frankenstein\n\nhttps://bookworms.live/books/1",
+    );
   });
 });
 

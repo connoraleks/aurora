@@ -73,6 +73,17 @@ final class QuotesTests: XCTestCase {
         XCTAssertEqual(QuoteCopy.shareText("Beware.", title: ""), "\u{201C}Beware.\u{201D}")
     }
 
+    func testAQuoteGoesOutWithALinkToItsBook() throws {
+        let id = try XCTUnwrap(UUID(uuidString: "3F2B8C1E-9A4D-4E7B-8C2A-1D5E6F7A8B9C"))
+        let link = "https://bookworms.live/books/3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c"
+        XCTAssertEqual(QuoteCopy.withLink("Beware.", bookId: id), "Beware.\n\n\(link)")
+        XCTAssertEqual(QuoteCopy.link(bookId: id).absoluteString, link)
+        // Whoever has the app lands on the book in it.
+        XCTAssertEqual(DeepLinks.route(for: QuoteCopy.link(bookId: id)), .book(id))
+        // A file that isn't in the library still brings people to Book Worms.
+        XCTAssertEqual(QuoteCopy.link(bookId: nil), AppConfig.webURL)
+    }
+
     func testProblemWantsAPassageWithinTheCapWithAPlaceUnlessPrivate() {
         XCTAssertNotNil(QuoteCopy.problem(body: "", percent: 10, onlyMe: false))
         XCTAssertNotNil(QuoteCopy.problem(body: String(repeating: "x", count: 1001), percent: 10, onlyMe: false))

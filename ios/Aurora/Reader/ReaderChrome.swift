@@ -747,11 +747,11 @@ extension ReaderContentsSheet {
                             .themedRows(edgeToEdge: true)
                             // The same choices, in the same order, as the quote's ⋯ on the book's page.
                             .removesFromList("Delete", asks: true) { deleting = quote } menu: {
-                                ShareLink(item: QuoteText.quote(quote.body, title: model.title, author: model.author)) {
+                                ShareLink(item: QuoteCopy.withLink(QuoteText.quote(quote.body, title: model.title, author: model.author), bookId: quote.bookId)) {
                                     Label("Share", systemImage: "square.and.arrow.up")
                                 }
                                 Button("Share as picture", systemImage: "photo") {
-                                    quoteCard = QuoteCard.Request(body: quote.body, title: model.title, author: model.author)
+                                    quoteCard = QuoteCard.Request(body: quote.body, title: model.title, author: model.author, bookId: quote.bookId)
                                 }
                                 Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = quote.body }
                                 Button("Edit", systemImage: "pencil") { quoteDraft = model.makeQuoteDraft(editing: quote) }
@@ -788,10 +788,10 @@ extension ReaderContentsSheet {
                 if model.canSaveQuotes {
                     Button("Save quote", systemImage: "quote.opening") { quoteDraft = model.makeQuoteDraft(for: mark) }
                 }
-                ShareLink(item: model.quote(mark)) { Label("Share", systemImage: "square.and.arrow.up") }
+                ShareLink(item: QuoteCopy.withLink(model.quote(mark), bookId: model.auroraBookId)) { Label("Share", systemImage: "square.and.arrow.up") }
                 if model.quoteAPI != nil {
                     Button("Share as picture", systemImage: "photo") {
-                        quoteCard = QuoteCard.Request(body: mark.excerpt, title: model.title, author: model.author)
+                        quoteCard = QuoteCard.Request(body: mark.excerpt, title: model.title, author: model.author, bookId: model.auroraBookId)
                     }
                 }
             }
