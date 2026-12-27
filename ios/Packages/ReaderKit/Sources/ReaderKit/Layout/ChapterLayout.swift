@@ -24,12 +24,15 @@ public final class ChapterLayout {
 
     private var pages: [Page] = []
     private var storages: [NSTextStorage] = []
+    /// Kept here because a layout manager doesn't keep its delegate.
+    private let pageFoot: PageFoot
 
     public var pageCount: Int { pages.count }
 
     private init(text: ChapterText, pageSize: CGSize) {
         self.text = text
         self.pageSize = pageSize
+        pageFoot = PageFoot(pageHeight: pageSize.height)
     }
 
     public static func layout(_ text: ChapterText, pageSize: CGSize) -> ChapterLayout {
@@ -62,6 +65,7 @@ public final class ChapterLayout {
         let manager = NSLayoutManager()
         manager.usesFontLeading = true
         manager.allowsNonContiguousLayout = false
+        manager.delegate = pageFoot
         storage.addLayoutManager(manager)
         storages.append(storage)
 
@@ -193,5 +197,27 @@ public final class ChapterLayout {
 
     private func clamp(_ page: Int) -> Int {
         min(max(0, page), max(0, pages.count - 1))
+    }
+}
+
+/// Fits a paragraph's last line at the foot of a page. TextKit counts the space under a
+/// paragraph as part of its last line, so a line that fitted was sent to the next page when
+/// only that space didn't. Nothing follows it on the page, so the space gives way instead.
+private final class PageFoot: NSObject, NSLayoutManagerDelegate {
+    private let pageHeight: CGFloat
+
+    init(pageHeight: CGFloat) {
+        self.pageHeight = pageHeight
+    }
+
+    func layoutManager(_ manager: NSLayoutManager, paragraphSpacingAfterGlyphAt glyph: Int, withProposedLineFragmentRect rect: CGRect) -> CGFloat {
+        let index = manager.characterIndexForGlyph(at: glyph)
+        guard let storage = manager.textStorage, index < storage.length else { return 0 }
+        let attributes = storage.attributes(at: index, effectiveRange: nil)
+        let spacing = (attributes[.paragraphStyle] as? NSParagraphStyle)?.paragraphSpacing ?? 0
+        let room = pageHeight - rect.maxY
+        // A line that doesn't fit by itself moves on with its space, as does a heading.
+        guard room >= 0, room < spacing, attributes[.readerHeading] == nil else { return spacing }
+        return room.rounded(.down)
     }
 }
