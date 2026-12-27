@@ -21,8 +21,7 @@ const GIVE_UP_AFTER = 3 * 60 * MINUTE;
 const MOST_ATTEMPTS = 12;
 
 /** The job that needs a Mac, among all of a run's jobs. */
-export const macJob = (jobs) =>
-  jobs.find((job) => job.labels.some((label) => label === OURS || label === GITHUBS));
+export const macJob = (jobs) => jobs.find((job) => job.labels.some((label) => label === OURS || label === GITHUBS));
 
 const isOurs = (job) => job.labels.includes(OURS);
 
@@ -126,7 +125,8 @@ const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 async function again(run) {
   for (const { number } of run.pull_requests ?? []) {
-    if ((await github(`/pulls/${number}`)).state !== "open") return console.log(`${run.id}: its pull request is closed.`);
+    if ((await github(`/pulls/${number}`)).state !== "open")
+      return console.log(`${run.id}: its pull request is closed.`);
   }
   // Every job, not only the failed ones: the first one picks the Mac.
   await github(`/actions/runs/${run.id}/rerun`, "POST");

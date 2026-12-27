@@ -65,7 +65,9 @@ describe("which Mac a check asks for", () => {
 describe("a check that never ran", () => {
   it("got no Mac, was turned down, or lost it halfway", () => {
     expect(neverRan(noMac)).toBe(true);
-    expect(neverRan(ran(OURS, ["Set up job", "success"], ["Set up runner", "failure"], ["Build", "skipped"]))).toBe(true);
+    expect(neverRan(ran(OURS, ["Set up job", "success"], ["Set up runner", "failure"], ["Build", "skipped"]))).toBe(
+      true,
+    );
     expect(neverRan(ran(OURS, ["Set up runner", "success"], ["Build", "success"], ["Tests", null]))).toBe(true);
   });
   it("isn't one that failed, passed, or was replaced while running", () => {
