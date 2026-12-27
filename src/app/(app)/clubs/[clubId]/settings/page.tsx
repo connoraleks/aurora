@@ -7,7 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { canChangeRole, canEditClub, canLeave, canRemove, isOwner } from "@/domain/club-roles";
-import { roomKeepsakeChoices } from "@/domain/club-room";
+import { ROOM_WORDS, roomKeepsakeChoices } from "@/domain/club-room";
 import { MEMBERS_SHARE } from "@/domain/club-showing";
 import { countOpenReports, getClub } from "@/lib/data";
 import { getClubChatOn } from "@/lib/chat";
@@ -18,7 +18,7 @@ import { getMyEarnedKeepsakes } from "@/lib/profile-space";
 import { getViewer } from "@/lib/supabase/server";
 import { removeMemberAction, setMemberRoleAction } from "./actions";
 import { ReportClub } from "./report-club";
-import { ClubChatSwitch, ClubDetailsForm, ClubLookForm, ClubSuperlativesSwitch, DeleteClub, LeaveClub, MembersShareSwitch, TransferOwnership } from "./forms";
+import { ClubChatSwitch, ClubDetailsForm, ClubLookForm, ClubRoomForm, ClubSuperlativesSwitch, DeleteClub, LeaveClub, MembersShareSwitch, TransferOwnership } from "./forms";
 
 export const metadata: Metadata = { title: "Club settings" };
 
@@ -47,12 +47,23 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
       )}
 
       {canEditClub(me) && (
+        <Card id="room" className="scroll-mt-24">
+          <CardHeader>
+            <CardTitle>{ROOM_WORDS.room}</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <ClubRoomForm clubId={club.id} saved={roomLook} keepsakes={roomKeepsakeChoices(earned, roomLook.keepsakes)} />
+          </CardBody>
+        </Card>
+      )}
+
+      {canEditClub(me) && (
         <Card id="look" className="scroll-mt-24">
           <CardHeader>
             <CardTitle>Club look</CardTitle>
           </CardHeader>
           <CardBody>
-            <ClubLookForm clubId={club.id} clubName={club.name} saved={club.look} savedRoom={roomLook} keepsakes={roomKeepsakeChoices(earned, roomLook.keepsakes)} />
+            <ClubLookForm clubId={club.id} clubName={club.name} saved={club.look} />
           </CardBody>
         </Card>
       )}

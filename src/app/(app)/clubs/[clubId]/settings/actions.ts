@@ -44,10 +44,10 @@ export async function saveClubDetailsAction(_prev: ClubSettingsState, formData: 
 }
 
 /**
- * Save the club's emblem, its motto and how its room is decorated (owner and admins; RLS checks,
- * and the database checks the emblem's parts, the motto's length and the keepsakes again).
+ * Save the club's emblem and motto (owner and admins; RLS checks, and the database checks the
+ * emblem's parts and the motto's length again).
  */
-export async function saveClubLookAction(clubId: string, emblem: unknown, motto: string, room: RoomLook): Promise<ClubSettingsState> {
+export async function saveClubLookAction(clubId: string, emblem: unknown, motto: string): Promise<ClubSettingsState> {
   if (!z.uuid().safeParse(clubId).success || typeof motto !== "string") return { error: "Couldn't save the club's look." };
   const plate = emblem == null ? null : parseBookplate(emblem);
   if (emblem != null && !plate) return { error: "Pick a drawing or type the club's initials." };
@@ -55,11 +55,24 @@ export async function saveClubLookAction(clubId: string, emblem: unknown, motto:
   if (problem) return { error: problem };
   const look = clubLookToStore({ emblem: plate, motto });
   const supabase = await createClient();
-  const { data, error } = await supabase.from("clubs").update({ ...look, ...roomLookToStore(room) }).eq("id", clubId).select("id");
-  if (error?.message.includes("keepsake")) return { error: ROOM_WORDS.notEarned };
+  const { data, error } = await supabase.from("clubs").update(look).eq("id", clubId).select("id");
   if (error || !data?.length) return { error: "Couldn't save. Only the owner and admins can change the club's look." };
   revalidatePath(`/clubs/${clubId}`, "layout");
   revalidatePath("/clubs");
+  return { ok: "Saved." };
+}
+
+/**
+ * Save how the club's room is decorated: its shelf and the keepsakes on it (owner and admins; RLS
+ * checks, and the database checks that whoever puts a keepsake out has earned it).
+ */
+export async function saveClubRoomAction(clubId: string, room: RoomLook): Promise<ClubSettingsState> {
+  if (!z.uuid().safeParse(clubId).success) return { error: ROOM_WORDS.notSaved };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("clubs").update(roomLookToStore(room)).eq("id", clubId).select("id");
+  if (error?.message.includes("keepsake")) return { error: ROOM_WORDS.notEarned };
+  if (error || !data?.length) return { error: ROOM_WORDS.notSaved };
+  revalidatePath(`/clubs/${clubId}`, "layout");
   return { ok: "Saved." };
 }
 

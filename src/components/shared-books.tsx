@@ -12,6 +12,7 @@ import { formatCount } from "@/domain/words";
 
 export interface SharedReader {
   name: string;
+  isYou: boolean;
   avatar_url: string | null;
 }
 
@@ -47,13 +48,13 @@ export function SharedBooks({ books, total, members, readers }: { books: SharedB
                       <LitBook>
                         <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-full" />
                       </LitBook>
-                      <span className="sr-only">, read by {sharedReaders(who.map((r) => r.name))}</span>
+                      <span className="sr-only">, read by {sharedReaders(who.map((r) => (r.isYou ? "you" : r.name)))}</span>
                     </Link>
                   </BookMenu>
                   {/* The link above says who. Four faces fit under a cover on a phone. */}
                   <span aria-hidden className="flex pl-0.5">
                     {who.slice(0, 4).map((r, i) => (
-                      <Avatar key={i} name={r.name} src={r.avatar_url} size="xs" className="-ml-1.5 size-5.5! text-[0.6rem]! ring-2 ring-surface-raised first:ml-0" />
+                      <Avatar key={i} name={r.name} src={r.avatar_url} size="xs" className="-ml-1 size-5.5! text-[0.6rem]! ring-2 max-[380px]:-ml-2 max-[380px]:size-4.5! ring-surface-raised first:ml-0" />
                     ))}
                   </span>
                 </li>

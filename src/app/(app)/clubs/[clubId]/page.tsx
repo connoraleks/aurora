@@ -24,7 +24,6 @@ import {
   libraryStatus,
   meetingsStatus,
   pollsStatus,
-  readingSince,
   reportsStatus,
   voteStatus,
   wishlistStatus,
@@ -33,6 +32,7 @@ import { ROOM_WORDS, clubTheme, memberBadge, memberLine, roomShelf, roomStats } 
 import { formatMeetingTime } from "@/domain/meetings";
 import type { RaceRow } from "@/domain/race";
 import { dayKey } from "@/domain/stats";
+import { possessive } from "@/domain/words";
 import { getClubChat } from "@/lib/chat";
 import { getClubGoal } from "@/lib/club-goals";
 import { getClubLibraryLatest } from "@/lib/club-library";
@@ -104,7 +104,6 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const viewerId = viewer?.id ?? null;
   const today = dayKey(new Date(), timeZone);
   const base = `/clubs/${club.id}`;
-  const since = readingSince(current?.started_at ?? null, today, timeZone);
   const members: (RoomMember & Pick<(typeof club.members)[number], "role" | "joined_at">)[] = club.members.map((m) => ({
     id: m.user_id,
     username: m.profile?.username ?? null,
@@ -153,11 +152,13 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       className={`mx-auto flex max-w-5xl flex-col gap-6 ${theme ? themeClasses(theme) : ""}`}
     >
       {theme && <ThemeWash className="-z-[9]" />}
-      {/* On a laptop what the club shares sits beside the room; on a phone it follows it. */}
-      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
+      {/* On a laptop there are two columns, each stacked by itself: the room, the meeting and the
+          members beside the rest. The room reaches past the first row and the trophies start in
+          the second, so neither waits for the other. On a phone they follow each other as written. */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-6 lg:row-span-2">
           <section
-            aria-label={`${club.name}'s room`}
+            aria-label={`${possessive(club.name)} room`}
             className="glass relative overflow-hidden rounded-[28px] p-card"
             style={{ borderColor: "color-mix(in srgb, var(--accent) 45%, transparent)" }}
           >
@@ -171,33 +172,30 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
             </Link>
             <div className="flex flex-col gap-4">
               <RoomHeading name={club.name} look={club.look} />
-              <BookShelf look={roomLook} books={books} />
+              <BookShelf look={roomLook} books={books} choosePath={isAdmin ? `/books/add?club=${club.id}` : null} />
 
               <h2 className="sr-only">This week</h2>
               {current ? (
                 <div className="flex flex-col gap-3">
-                  <div className="flex flex-col gap-0.5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                      <BookTitleLink book={current.book} className="text-2xl" />
-                      {(isAdmin || current.finish_by) && (
-                        <ClubFinishBy
-                          key={current.id}
-                          clubId={club.id}
-                          clubBookId={current.id}
-                          title={current.book.title}
-                          finishBy={current.finish_by}
-                          today={today}
-                          canEdit={isAdmin}
-                          beside
-                        />
-                      )}
-                    </div>
-                    {since && <span className="text-xs text-ink-muted">{since}</span>}
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <BookTitleLink book={current.book} className="text-2xl" />
+                    {(isAdmin || current.finish_by) && (
+                      <ClubFinishBy
+                        key={current.id}
+                        clubId={club.id}
+                        clubBookId={current.id}
+                        title={current.book.title}
+                        finishBy={current.finish_by}
+                        today={today}
+                        canEdit={isAdmin}
+                        beside
+                      />
+                    )}
                   </div>
                   <RaceLine rows={race} people={racers} viewerId={viewerId} readingIds={new Set()} filled />
-                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
                     {/* A full 44px line with a chevron, so it reads as something to tap. */}
-                    <Link href={`${base}/books`} className="inline-flex min-h-11 items-center gap-1 text-sm text-ink-muted hover:text-ink">
+                    <Link href={`${base}/books`} className="-my-2 inline-flex min-h-11 items-center gap-1 text-sm text-ink-muted hover:text-ink">
                       {clubStanding(progress, viewerId, memberName)}
                       {pastUnread > 0 && <NewCount n={pastUnread} />}
                       <Forward className="size-3.5" />
@@ -205,7 +203,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                     <div className="flex flex-wrap gap-2">
                       <ButtonLink href={`${base}/books/${current.id}`} size="sm">
                         Discussion
-                        {unread[current.id] ? <NewCount n={unread[current.id]} /> : null}
+                        {unread[current.id] ? <NewCount n={unread[current.id]} onButton /> : null}
                       </ButtonLink>
                       <ButtonLink href={`/books/${current.book.id}#log`} size="sm" variant="secondary">
                         {myProgress ? "Log progress" : "Start reading"}
@@ -237,7 +235,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
               {room && <RoomStats stats={roomStats(room, today, timeZone)} />}
               <ProfileActionRow>
                 {isAdmin && (
-                  <Link href={`${base}/settings#look`} className={profileActionClasses()}>
+                  <Link href={`${base}/settings#room`} className={profileActionClasses()}>
                     <ActionIcon>
                       <path d="M9.8 12 18.4 3.7a1.35 1.35 0 0 1 1.9 1.9L12 14.2" />
                       <path d="M9.8 12c-2.7-.3-4.4 1.2-4.6 3.5-.1 1.7-.8 2.8-2.2 3.6 3.7 1.5 8.8.8 9-4.9z" />
@@ -275,7 +273,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-6 lg:col-start-2 lg:row-start-1">
           {/* Reports wait for an admin, so they come first; settled ones stay in Club settings. */}
           {openReports > 0 && (
             <Card className="overflow-hidden">
@@ -288,29 +286,33 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
               books={room.shared}
               total={room.sharedCount}
               members={members.length}
-              readers={Object.fromEntries(members.map((m) => [m.id, { name: memberName(m.id), avatar_url: m.avatar_url }]))}
+              readers={Object.fromEntries(members.map((m) => [m.id, { name: m.name, isYou: m.id === viewerId, avatar_url: m.avatar_url }]))}
             />
           )}
         </div>
 
-        <RoomMembers
-          members={members.map((m) => {
-            const place = progress.find((p) => p.user_id === m.id);
-            return {
-              ...m,
-              line: memberLine({
-                current: current?.book ?? null,
-                place: place ? { percent: place.progress_percent, finished: place.status === "finished" } : null,
-                reading: room?.members.get(m.id) ?? null,
-                joinedAt: m.joined_at,
-              }),
-              badge: memberBadge({ user_id: m.id, role: m.role }, room?.founder ?? null, superlatives),
-            };
-          })}
-          peoplePath={`${base}/people`}
-          canInvite={isAdmin}
-        />
-        <RoomTrophies quests={quests} goal={goal} clubId={club.id} />
+        <div className="min-w-0 lg:col-start-1 lg:row-start-3">
+          <RoomMembers
+            members={members.map((m) => {
+              const place = progress.find((p) => p.user_id === m.id);
+              return {
+                ...m,
+                line: memberLine({
+                  current: current?.book ?? null,
+                  place: place ? { percent: place.progress_percent, finished: place.status === "finished" } : null,
+                  reading: room?.members.get(m.id) ?? null,
+                  joinedAt: m.joined_at,
+                }),
+                badge: memberBadge({ user_id: m.id, role: m.role }, room?.founder ?? null, superlatives),
+              };
+            })}
+            peoplePath={`${base}/people`}
+            canInvite={isAdmin}
+          />
+        </div>
+        <div className="min-w-0 empty:hidden lg:col-start-2 lg:row-span-2 lg:row-start-2">
+          <RoomTrophies quests={quests} goal={goal} clubId={club.id} />
+        </div>
       </div>
     </div>
   );

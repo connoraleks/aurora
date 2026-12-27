@@ -21,6 +21,7 @@ import {
   saveClubChatAction,
   saveClubDetailsAction,
   saveClubLookAction,
+  saveClubRoomAction,
   saveClubSuperlativesAction,
   saveMembersShareAction,
   transferOwnershipAction,
@@ -31,9 +32,8 @@ import {
  * The club's emblem and motto. The emblem is made from the same shapes, inks and drawings as
  * a reader's bookplate; the motto prints in the emblem's ink.
  */
-export function ClubLookForm({ clubId, clubName, saved, savedRoom, keepsakes }: { clubId: string; clubName: string; saved: ClubLook; savedRoom: RoomLook; keepsakes: Keepsake[] }) {
+export function ClubLookForm({ clubId, clubName, saved }: { clubId: string; clubName: string; saved: ClubLook }) {
   const [look, setLook] = useState<ClubLook>(saved);
-  const [room, setRoom] = useState<RoomLook>(savedRoom);
   const [state, setState] = useState<ClubSettingsState>({});
   const [pending, start] = useTransition();
   const problem = bookplateProblem(look.emblem);
@@ -43,15 +43,10 @@ export function ClubLookForm({ clubId, clubName, saved, savedRoom, keepsakes }: 
     setState({});
   };
 
-  const decorate = (next: RoomLook) => {
-    setRoom(next);
-    setState({});
-  };
-
   function save() {
     start(async () => {
       const stored = clubLookToStore(look);
-      setState(await saveClubLookAction(clubId, stored.emblem, stored.motto ?? "", room));
+      setState(await saveClubLookAction(clubId, stored.emblem, stored.motto ?? ""));
     });
   }
 
@@ -79,27 +74,44 @@ export function ClubLookForm({ clubId, clubName, saved, savedRoom, keepsakes }: 
           <Input {...props} value={look.motto} onChange={(e) => change({ ...look, motto: e.target.value })} maxLength={CLUB_MOTTO_MAX} placeholder="One more chapter" autoComplete="off" />
         )}
       </Field>
-      <div className="flex flex-col gap-3 border-t border-line pt-5">
-        <div className="flex flex-col gap-1">
-          <h3 className="text-sm font-semibold text-ink">{ROOM_WORDS.room}</h3>
-          <p className="text-sm text-ink-muted">{ROOM_WORDS.decorateIntro}</p>
-        </div>
-        <ShelfSample shelf={room.shelf} className="min-h-24 rounded-2xl border border-line px-6 pt-4">
-          {room.keepsakes[0] && <KeepsakeMark keepsake={room.keepsakes[0]} className="w-12" />}
-          <span className="flex items-end gap-1 px-2">
-            <Spines />
-          </span>
-          {room.keepsakes[1] && <KeepsakeMark keepsake={room.keepsakes[1]} className="w-12" />}
-        </ShelfSample>
-        <div role="group" aria-label={ROOM_WORDS.shelf}>
-          <ShelfStyleTiles styles={ROOM_SHELVES} value={room.shelf} onPick={(shelf) => decorate({ ...room, shelf })} />
-        </div>
+      {state.error && <Alert tone="danger">{state.error}</Alert>}
+      {state.ok && !pending && <Alert tone="success">{state.ok}</Alert>}
+      <div>
+        <Button type="button" onClick={save} disabled={pending || problem != null}>
+          {pending ? "Saving…" : "Save look"}
+        </Button>
       </div>
-      <div role="group" aria-label={ROOM_WORDS.keepsakes} className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h3 className="text-sm font-semibold text-ink">{ROOM_WORDS.keepsakes}</h3>
-          <p className="text-sm text-ink-muted">{ROOM_WORDS.keepsakesHint}</p>
-        </div>
+    </div>
+  );
+}
+
+/** The shelf this week's book stands on at the top of the club's page, and the keepsake at each end of it. */
+export function ClubRoomForm({ clubId, saved, keepsakes }: { clubId: string; saved: RoomLook; keepsakes: Keepsake[] }) {
+  const [room, setRoom] = useState<RoomLook>(saved);
+  const [state, setState] = useState<ClubSettingsState>({});
+  const [pending, start] = useTransition();
+  const [left, right] = room.keepsakes;
+  const decorate = (next: RoomLook) => {
+    setRoom(next);
+    setState({});
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-sm text-ink-muted">{ROOM_WORDS.decorateIntro}</p>
+      <ShelfSample shelf={room.shelf} className="min-h-24 rounded-2xl border border-line px-6 pt-4">
+        {left && <KeepsakeMark keepsake={left} className="w-12" />}
+        <span className="flex items-end gap-1 px-2">
+          <Spines />
+        </span>
+        {right && <KeepsakeMark keepsake={right} className="w-12" />}
+      </ShelfSample>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="pb-3 text-sm font-semibold text-ink">{ROOM_WORDS.shelf}</legend>
+        <ShelfStyleTiles styles={ROOM_SHELVES} value={room.shelf} onPick={(shelf) => decorate({ ...room, shelf })} />
+      </fieldset>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="pb-3 text-sm font-semibold text-ink">{ROOM_WORDS.keepsakes}</legend>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {keepsakes.map((keepsake) => {
             const out = room.keepsakes.includes(keepsake);
@@ -117,12 +129,13 @@ export function ClubLookForm({ clubId, clubName, saved, savedRoom, keepsakes }: 
             );
           })}
         </div>
-      </div>
+        <p className="text-xs text-ink-faint">{ROOM_WORDS.keepsakesHint}</p>
+      </fieldset>
       {state.error && <Alert tone="danger">{state.error}</Alert>}
       {state.ok && !pending && <Alert tone="success">{state.ok}</Alert>}
       <div>
-        <Button type="button" onClick={save} disabled={pending || problem != null}>
-          {pending ? "Saving…" : "Save look"}
+        <Button type="button" onClick={() => start(async () => setState(await saveClubRoomAction(clubId, room)))} disabled={pending}>
+          {pending ? "Saving…" : ROOM_WORDS.save}
         </Button>
       </div>
     </div>

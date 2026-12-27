@@ -45,6 +45,18 @@ function RoomKeepsake({ keepsake }: { keepsake: Keepsake | undefined }) {
   return keepsake ? <KeepsakeMark keepsake={keepsake} title={KEEPSAKE_INFO[keepsake].name} className="room-keepsake" /> : <span aria-hidden className="room-keepsake" />;
 }
 
+/** Where this week's book would stand, on a shelf with nothing to put on it yet. */
+function EmptyPlace({ path }: { path: string | null }) {
+  // The words and the button to choose one are right under the shelf.
+  return path ? (
+    <Link href={path} tabIndex={-1} aria-hidden className="room-book room-empty hover:text-ink">
+      <span className="text-3xl font-light">+</span>
+    </Link>
+  ) : (
+    <span aria-hidden className="room-book room-empty" />
+  );
+}
+
 /** The club's emblem, name and motto, at the head of its room. */
 export function RoomHeading({ name, look }: { name: string; look: ClubLook }) {
   return (
@@ -52,7 +64,7 @@ export function RoomHeading({ name, look }: { name: string; look: ClubLook }) {
     <div className="flex items-center gap-3.5 pr-10">
       <ClubEmblem look={look} clubName={name} size={76} className="shrink-0 drop-shadow-lg" />
       <div className="flex min-w-0 flex-col gap-1.5">
-        <h1 className="font-page font-display text-[1.75rem] leading-tight font-semibold tracking-tight text-balance break-words">{name}</h1>
+        <h1 className="font-display text-[1.75rem] leading-tight font-semibold tracking-tight text-balance break-words">{name}</h1>
         <ClubMotto look={look} />
       </div>
     </div>
@@ -60,13 +72,13 @@ export function RoomHeading({ name, look }: { name: string; look: ClubLook }) {
 }
 
 /** The top shelf: this week's book in the light, a book on each side of it and a keepsake at each end. */
-export function BookShelf({ look, books }: { look: RoomLook; books: { before: SpaceBook | null; current: SpaceBook | null; after: SpaceBook | null; middle: SpaceBook | null } }) {
+export function BookShelf({ look, books, choosePath }: { look: RoomLook; books: { before: SpaceBook | null; current: SpaceBook | null; after: SpaceBook | null; middle: SpaceBook | null }; choosePath: string | null }) {
   const { before, current, after, middle } = books;
   return (
     <RoomShelf look={look}>
       <RoomKeepsake keepsake={look.keepsakes[0]} />
       {before && <RoomBook book={before} />}
-      {current ? <RoomBook book={current} lit /> : middle && <RoomBook book={middle} />}
+      {current ? <RoomBook book={current} lit /> : middle ? <RoomBook book={middle} /> : <EmptyPlace path={choosePath} />}
       {after && <RoomBook book={after} />}
       <RoomKeepsake keepsake={look.keepsakes[1]} />
     </RoomShelf>
@@ -87,7 +99,7 @@ export function PortraitShelf({ look, seals, members, peoplePath }: { look: Room
     <RoomShelf look={look} label="Seals and members">
       {shown.seals.map((q) => (
         <span key={q.id} title={sealLabel(q)} className="grid flex-none place-items-end">
-          <AchievementStamp glyph={sealGlyph(q.kind)} tone="gold" size={54} label={sealLabel(q)} />
+          <AchievementStamp glyph={sealGlyph(q.kind)} tone="gold" size={54} label={sealLabel(q)} className="room-seal" />
         </span>
       ))}
       {shown.members.map((m) => (
@@ -111,7 +123,7 @@ export function RoomStats({ stats }: { stats: RoomStat[] }) {
     <dl className="flex flex-wrap justify-between gap-x-6 gap-y-3 sm:justify-start sm:gap-x-12">
       {stats.map((s) => (
         <div key={s.label} className="flex flex-col">
-          <dd className="font-page text-2xl leading-tight font-semibold tracking-tight text-ink tabular-nums">{s.value}</dd>
+          <dd className="font-display text-2xl leading-tight font-semibold tracking-tight text-ink tabular-nums">{s.value}</dd>
           <dt className="order-last text-xs text-ink-muted">{s.label}</dt>
         </div>
       ))}

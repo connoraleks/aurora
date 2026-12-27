@@ -71,8 +71,10 @@ export const ROOM_WORDS = {
   shelf: "Shelf",
   keepsakes: "Keepsakes",
   notEarned: "You can only set out keepsakes you've earned.",
-  decorateIntro: "The room at the top of the club's page: the shelf this week's book stands on, and a keepsake at each end of it.",
-  keepsakesHint: "Up to two. Every room has the candle and the plant. The rest are ones you've earned for your own shelves.",
+  decorateIntro: "The room is the top of the club's page: the shelf this week's book stands on, with a keepsake at each end. The page takes its color from the club's emblem, in Club look below.",
+  keepsakesHint: "Up to two. Every room has the candle and the plant; the rest are ones you've earned for your own shelves.",
+  save: "Save room",
+  notSaved: "Couldn't save. Only the owner and admins can decorate the club's room.",
 } as const;
 
 /** The club's page in its own color. A club with no emblem has no color of its own: the app's look stays. */
@@ -190,7 +192,7 @@ export const SHARED_SHOWN = 4;
 
 /** The card before there is anything in it. */
 export function sharedEmpty(members: number): string {
-  return members < 2 ? "Once someone joins, the books you've both finished show up here." : "Nothing yet. Finish a book someone here has read and it shows up in this spot.";
+  return members < 2 ? "Once someone joins, the books you've both finished show up here." : "Nothing yet. Finish a book someone here has read and it shows up here.";
 }
 
 /** Who read it, for a screen reader: "Ana, Sam and Leo". */

@@ -803,8 +803,10 @@ function ClubShowingCard({ frame, data, covers }: { frame: Frame; data: ClubShow
  * The club card: the club's emblem, name and motto, the books its members have in common standing
  * on a lit shelf, and what the club has read. In the club's own color. Names nobody.
  */
-function ClubCard({ frame, data, covers }: { frame: Frame; data: ClubCardData; covers: (string | null)[] }) {
-  const { tall, look } = frame;
+function ClubCard({ frame, theme, data, covers }: { frame: Frame; theme: QuoteCardTheme; data: ClubCardData; covers: (string | null)[] }) {
+  const { look } = frame;
+  // With no books in common yet, the emblem and the name have the picture to themselves.
+  const tall = frame.tall || data.books.length === 0;
   const inner = frame.width - 96 * 2;
   const align = tall ? "center" : "flex-start";
   const name = clip(data.clubName.trim(), 44);
@@ -812,9 +814,12 @@ function ClubCard({ frame, data, covers }: { frame: Frame; data: ClubCardData; c
   const gap = tall ? 20 : 22;
   const count = Math.max(data.books.length, 1);
   const width = Math.min(tall ? 230 : 190, Math.floor((inner - gap * (count - 1)) / count));
+  const glow = frame.tall ? 140 : 80;
+  const [lamp, light] = theme === "paper" ? (["255,250,235", 0.95] as const) : (["255,232,190", 0.4] as const);
+  const rgba = (rgb: string, alpha: number) => `rgba(${rgb},${alpha})`;
   return (
     <Body frame={frame}>
-      <div style={{ display: "flex", flexDirection: tall ? "column" : "row", alignItems: "center", width: inner }}>
+      <div style={{ display: "flex", flexDirection: tall ? "column" : "row", alignItems: "center", width: inner, ...(data.books.length === 0 ? { flex: 1, justifyContent: "center" } : {}) }}>
         {emblem && <div style={{ display: "flex", ...(tall ? { marginBottom: 40 } : { marginRight: 36 }) }}>{emblem}</div>}
         <div style={{ display: "flex", flexDirection: "column", alignItems: align, ...(tall ? { width: inner } : { flex: 1 }) }}>
           <div style={{ display: "flex", fontSize: name.length > 24 ? (tall ? 76 : 58) : tall ? 100 : 80, fontWeight: 600, lineHeight: 1.06, letterSpacing: "-0.02em", color: look.ink, textAlign: tall ? "center" : "left" }}>
@@ -831,11 +836,11 @@ function ClubCard({ frame, data, covers }: { frame: Frame; data: ClubCardData; c
             style={{
               position: "absolute",
               display: "flex",
-              left: -96,
-              top: tall ? -140 : -80,
-              width: frame.width,
-              height: width * 1.5 + (tall ? 280 : 160),
-              backgroundImage: "radial-gradient(closest-side, rgba(255,232,190,0.36), rgba(255,232,190,0.12) 55%, rgba(255,232,190,0))",
+              left: -40,
+              top: -glow,
+              width: inner + 80,
+              height: width * 1.5 + glow * 2,
+              backgroundImage: `radial-gradient(ellipse 50% 50% at 50% 50%, ${rgba(lamp, light)} 0%, ${rgba(lamp, light * 0.36)} 55%, ${rgba(lamp, 0)} 100%)`,
             }}
           />
           <div style={{ display: "flex", alignItems: "flex-end" }}>
@@ -846,9 +851,9 @@ function ClubCard({ frame, data, covers }: { frame: Frame; data: ClubCardData; c
           <div style={{ display: "flex", width: inner + 40, height: 16, borderRadius: 4, backgroundImage: "linear-gradient(rgba(255,255,255,0.55), rgba(255,255,255,0.16))", boxShadow: "0 12px 20px rgba(0,0,0,0.3)" }} />
         </div>
       )}
-      <div style={{ display: "flex", justifyContent: tall ? "center" : "flex-start", width: inner }}>
+      <div style={{ display: "flex", justifyContent: tall ? "center" : "space-between", width: inner }}>
         {data.stats.map((stat, i) => (
-          <div key={stat.label} style={{ display: "flex", flexDirection: "column", alignItems: align, marginLeft: i ? (tall ? 52 : 60) : 0 }}>
+          <div key={stat.label} style={{ display: "flex", flexDirection: "column", alignItems: align, marginLeft: i && tall ? 52 : 0 }}>
             <div style={{ display: "flex", fontSize: tall ? 76 : 62, fontWeight: 600, lineHeight: 1.1, letterSpacing: "-0.02em", color: look.ink }}>{stat.value}</div>
             <div style={{ display: "flex", fontSize: tall ? 31 : 27, color: look.soft }}>{stat.label}</div>
           </div>
@@ -936,7 +941,7 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
     ) : input.kind === "club_showing" ? (
       <ClubShowingCard frame={frame} data={input.data} covers={shelf} />
     ) : input.kind === "club_card" ? (
-      <ClubCard frame={frame} data={input.data} covers={shelf} />
+      <ClubCard frame={frame} theme={theme} data={input.data} covers={shelf} />
     ) : input.kind === "month" ? (
       <Month frame={frame} data={input.data} show={input.show} covers={Array.isArray(loaded) ? loaded : []} />
     ) : (

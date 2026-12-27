@@ -982,6 +982,11 @@ html .washed.true-color[class*="page-accent-"]:not(.page-accent-cream) {
   /* Grain would shift the color you picked. */
   --grain-opacity: 0;
 }
+/* A page in its own color fills the window, so the app's bar at the top, clear until you scroll,
+   is read on that color. Its boxes (the tabs, Search) keep a card's text. */
+html:has(.page-themed.page-ink-light) header[data-scrolled="false"] { --ink: #f4efe4; --ink-muted: rgb(244 239 228 / 0.84); --ink-faint: rgb(244 239 228 / 0.76); color: var(--ink); }
+html:has(.page-themed.page-ink-dark) header[data-scrolled="false"] { --ink: #211d18; --ink-muted: #453d35; --ink-faint: #514940; color: var(--ink); }
+html:has(.page-themed.true-color) header[data-scrolled="false"] .glass { --ink: var(--base-ink); --ink-muted: var(--base-ink-muted); --ink-faint: var(--base-ink-faint); color: var(--ink); }
 @media (prefers-contrast: more) {
   .true-color { --on-line: 50%; --on-line-strong: 70%; }
 }
@@ -1370,8 +1375,6 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 @media (prefers-color-scheme: light) {
   [data-theme="system"] .room-shelf { --room-light: rgb(255 246 224 / 0.95); --room-light-far: rgb(255 246 224 / 0.4); }
 }
-/* A club's own color is a deep ink, so its page is dark in Paper too: the lamp stays low. */
-[data-theme] .true-color .room-shelf { --room-light: rgb(255 232 190 / 0.4); --room-light-far: rgb(255 232 190 / 0.13); }
 .room-shelf::before {
   content: "";
   position: absolute;
@@ -1398,7 +1401,9 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 }
 .room-book { display: block; flex: none; width: min(4.5rem, 17.5cqw); }
 .room-book[data-lit] { width: min(7rem, 27.5cqw); }
+.room-empty { display: grid; place-items: center; width: min(5.5rem, 21.5cqw); aspect-ratio: 2 / 3; margin-bottom: 4px; border: 1.5px dashed var(--ink-faint); border-radius: 6px; color: var(--ink-faint); }
 .room-keepsake { flex: none; width: min(3.25rem, 12.9cqw); filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.35)); }
+.room-seal { width: min(3.375rem, 13.9cqw); height: auto; }
 /* A member's portrait in a thin gold frame, as tall as the seals beside it. */
 .room-frame {
   display: grid;
