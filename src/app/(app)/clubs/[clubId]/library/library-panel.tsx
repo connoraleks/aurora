@@ -80,7 +80,7 @@ export async function LibraryPanel({
           timeZone={timeZone}
         />
       )}
-      {free ? <FreeEditions book={free.book} /> : <YourCopies bookId={book.id} mine={mine} />}
+      {free ? <FreeEditions book={free.book} /> : read && <YourCopies bookId={book.id} mine={mine} />}
 
       {(places.length > 0 || free) && (
         <Card>

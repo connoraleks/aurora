@@ -81,7 +81,7 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
         <PageHeader
           back={{ href: `/clubs/${club.id}`, label: club.name }}
           title="Club library"
-          description="What you're reading together, and free books everyone here can open."
+          description={lending.canLend ? "What you're reading together, books to borrow, and free ones everyone here can open." : "What you're reading together, and free books everyone here can open."}
           actions={<ButtonLink href={`${library}/add`}>Add a free book</ButtonLink>}
         />
       </div>

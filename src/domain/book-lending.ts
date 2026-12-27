@@ -31,9 +31,14 @@ export const formatName = (format: FileFormat): string => ({ ebook: "Ebook", com
 export function copiesText({ copies, free, back_by }: Pick<ClubFile, "copies" | "free" | "back_by">, timeZone: string): string {
   if (free > 0) return copies === 1 ? "1 copy, free now" : `${free} of ${copies} copies free`;
   if (back_by) return `${copies === 1 ? "Out" : `All ${copies} out`} until ${day(back_by, timeZone)}`;
-  // None is with a clubmate, so its owner has the last one.
-  return "Its owner is reading it";
+  // None is with a clubmate, so its owner is reading the last one. Said without saying so: they may
+  // keep what they read to themselves.
+  return "With its owner";
 }
+
+/** The end of "Yours · …" on your own. */
+export const myCopiesText = (file: Pick<ClubFile, "copies" | "free" | "back_by">, timeZone: string): string =>
+  file.free === 0 && !file.back_by ? "with you while you read it" : copiesText(file, timeZone);
 
 /** A clubmate has a copy of one of these that is free. */
 export const canBorrow = (files: readonly ClubFile[], me: string): boolean => files.some((f) => f.free > 0 && f.owner_id !== me && !f.my_loan);
@@ -46,7 +51,7 @@ export function lendingLabel(files: readonly ClubFile[], me: string, timeZone: s
   const mine = files.find((f) => f.owner_id === me);
   if (mine) return mine.loans?.length ? `Yours, ${mine.loans.length} out` : "You share this";
   const back = files.flatMap((f) => f.back_by ?? []).sort()[0];
-  return back ? `Out until ${day(back, timeZone)}` : "Its owner is reading it";
+  return back ? `Out until ${day(back, timeZone)}` : "With its owner";
 }
 
 /** "Until Jan 17", "Asked back, by Jan 17". */

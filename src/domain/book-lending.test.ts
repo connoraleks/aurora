@@ -4,6 +4,7 @@ import {
   borrowerText,
   canBorrow,
   copiesText,
+  myCopiesText,
   explained,
   filesOf,
   lendingLabel,
@@ -24,7 +25,9 @@ describe("lending book files in a club", () => {
     expect(copiesText({ copies: 3, free: 2, back_by: later }, zone)).toBe("2 of 3 copies free");
     expect(copiesText({ copies: 1, free: 0, back_by: later }, zone)).toBe("Out until Jan 17");
     expect(copiesText({ copies: 2, free: 0, back_by: later }, zone)).toBe("All 2 out until Jan 17");
-    expect(copiesText({ copies: 1, free: 0, back_by: null }, zone)).toBe("Its owner is reading it");
+    expect(copiesText({ copies: 1, free: 0, back_by: null }, zone)).toBe("With its owner");
+    expect(myCopiesText({ copies: 1, free: 0, back_by: null }, zone)).toBe("with you while you read it");
+    expect(myCopiesText({ copies: 3, free: 2, back_by: later }, zone)).toBe("2 of 3 copies free");
   });
 
   it("labels it on the shelf: yours first, else whether you can have one", () => {
@@ -34,7 +37,7 @@ describe("lending book files in a club", () => {
     expect(lendingLabel([file({ owner_id: "me", loans: [] })], "me", zone)).toBe("You share this");
     expect(lendingLabel([file({ owner_id: "me", free: 0, loans: [borrower()] })], "me", zone)).toBe("Yours, 1 out");
     expect(lendingLabel([file({ free: 0, back_by: later })], "me", zone)).toBe("Out until Jan 17");
-    expect(lendingLabel([file({ free: 0 })], "me", zone)).toBe("Its owner is reading it");
+    expect(lendingLabel([file({ free: 0 })], "me", zone)).toBe("With its owner");
     // Yours has nothing to borrow for you, but a clubmate's may.
     expect(canBorrow([file({ owner_id: "me" })], "me")).toBe(false);
     expect(canBorrow([file({ owner_id: "me" }), file()], "me")).toBe(true);

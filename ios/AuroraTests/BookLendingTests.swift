@@ -26,7 +26,9 @@ final class BookLendingTests: XCTestCase {
         XCTAssertEqual(BookLending.copiesText(copies: 3, free: 2, backBy: later), "2 of 3 copies free")
         XCTAssertEqual(BookLending.copiesText(copies: 1, free: 0, backBy: later), "Out until \(day)")
         XCTAssertEqual(BookLending.copiesText(copies: 2, free: 0, backBy: later), "All 2 out until \(day)")
-        XCTAssertEqual(BookLending.copiesText(copies: 1, free: 0, backBy: nil), "Its owner is reading it")
+        XCTAssertEqual(BookLending.copiesText(copies: 1, free: 0, backBy: nil), "With its owner")
+        XCTAssertEqual(BookLending.myCopiesText(copies: 1, free: 0, backBy: nil), "with you while you read it")
+        XCTAssertEqual(BookLending.myCopiesText(copies: 3, free: 2, backBy: later), "2 of 3 copies free")
     }
 
     func testTheLabelOnTheShelf() {
@@ -36,7 +38,7 @@ final class BookLendingTests: XCTestCase {
         XCTAssertEqual(BookLending.label([file(owner: me, loans: [])], me: me), "You share this")
         XCTAssertEqual(BookLending.label([file(owner: me, free: 0, loans: [borrower()])], me: me), "Yours, 1 out")
         XCTAssertEqual(BookLending.label([file(free: 0, backBy: later)], me: me), "Out until \(day)")
-        XCTAssertEqual(BookLending.label([file(free: 0)], me: me), "Its owner is reading it")
+        XCTAssertEqual(BookLending.label([file(free: 0)], me: me), "With its owner")
         // Yours has nothing to borrow for you, but a clubmate's may.
         XCTAssertFalse(BookLending.canBorrow([file(owner: me)], me: me))
         XCTAssertTrue(BookLending.canBorrow([file(owner: me), file()], me: me))

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { ErrorText } from "@/components/ui/error-text";
 import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
-import { BOOK_LENDING_COPY, borrowerText, copiesText, formatName, MAX_COPIES, theirCopyText } from "@/domain/book-lending";
+import { BOOK_LENDING_COPY, borrowerText, formatName, MAX_COPIES, myCopiesText, theirCopyText } from "@/domain/book-lending";
 import type { ClubFile } from "@/domain/book-lending-answers";
 import { lendingAction, stopSharingAction, type LendingOp, type LendingState } from "./actions";
 
@@ -60,7 +60,7 @@ function Copy({ file, clubId, isMine, isAdmin, owner, timeZone }: { file: ClubFi
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 basis-40 flex-col">
           <span className="font-medium text-ink">{name}</span>
-          <span className="text-sm text-ink-muted">{isMine ? `Yours · ${copiesText(file, timeZone)}` : `From ${owner} · ${theirCopyText(file, timeZone)}`}</span>
+          <span className="text-sm text-ink-muted">{isMine ? `Yours · ${myCopiesText(file, timeZone)}` : `From ${owner} · ${theirCopyText(file, timeZone)}`}</span>
         </div>
         <div className="flex items-center gap-2">
           {!isMine && !file.my_loan && file.free > 0 && (

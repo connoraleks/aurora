@@ -185,8 +185,14 @@ enum BookLending {
     static func copiesText(copies: Int, free: Int, backBy: String?) -> String {
         if free > 0 { return copies == 1 ? "1 copy, free now" : "\(free) of \(copies) copies free" }
         if let backBy { return "\(copies == 1 ? "Out" : "All \(copies) out") until \(Timestamp.short(backBy))" }
-        // None is with a clubmate, so its owner has the last one.
-        return "Its owner is reading it"
+        // None is with a clubmate, so its owner is reading the last one. Said without saying so:
+        // they may keep what they read to themselves.
+        return "With its owner"
+    }
+
+    /// The end of "Yours · …" on your own.
+    static func myCopiesText(copies: Int, free: Int, backBy: String?) -> String {
+        free == 0 && backBy == nil ? "with you while you read it" : copiesText(copies: copies, free: free, backBy: backBy)
     }
 
     /// A clubmate has a copy of one of these that is free.
@@ -201,7 +207,7 @@ enum BookLending {
             return out > 0 ? "Yours, \(out) out" : "You share this"
         }
         if let back = files.compactMap(\.backBy).min() { return "Out until \(Timestamp.short(back))" }
-        return "Its owner is reading it"
+        return "With its owner"
     }
 
     /// The database's refusals, in words.

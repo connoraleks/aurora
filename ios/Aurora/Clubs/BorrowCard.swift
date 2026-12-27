@@ -87,7 +87,7 @@ struct BorrowCard: View {
 
     private func mine(_ file: BookLending.File) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            CopyRow(symbol: symbol(file), title: BookLending.name(file.format), detail: "Yours · \(BookLending.copiesText(file))") {
+            CopyRow(symbol: symbol(file), title: BookLending.name(file.format), detail: "Yours · \(BookLending.myCopiesText(copies: file.copies, free: file.free, backBy: file.backBy))") {
                 Button("Stop sharing") { stopping = file }.buttonStyle(.smallPill).disabled(busy == file.id)
             }
             CopiesStepper(copies: file.copies) { copies in

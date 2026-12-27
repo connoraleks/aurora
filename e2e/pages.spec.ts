@@ -35,5 +35,5 @@ test("every main page opens", async ({ reader }) => {
 });
 
 test("every page for people who aren't signed in opens", async ({ visitor }) => {
-  await openEach(visitor, ["/", "/sign-in", "/privacy", "/terms", "/support", "/acknowledgements"]);
+  await openEach(visitor, ["/", "/sign-in", "/privacy", "/terms", "/support", "/at-home", "/acknowledgements"]);
 });

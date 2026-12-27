@@ -17,6 +17,7 @@ npx supabase stop                             # when done: the script leaves Sup
 | `make-it-yours.spec.ts` | The walkthrough opens by itself once, and never over a link; genres and favorites picked in it stay on your page and out of your Library |
 | `reading.spec.ts` | Add a book, log progress, finish it |
 | `club.spec.ts` | Comments that wait for a reader's place, a vote and its winner, meetings and answers |
+| `borrow.spec.ts` | One copy of a book file, two clubmates, and Book Worms at home running here: borrow, fetch, ask back, return |
 | `friends.spec.ts` | Ask, accept, see each other |
 | `picture.spec.ts` | Pick a ready-made profile picture, come back to it, remove it; pick one in Make it yours |
 | `bookcase-look.spec.ts` | Change the shelf style in the Library's options, and the bookcase's look in Theme and colors |
