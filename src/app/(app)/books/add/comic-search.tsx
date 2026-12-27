@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { useCatalogSearch } from "@/components/use-catalog-search";
 import { comicLabel, type ComicIssue, type ComicSeries } from "@/domain/comics";
 import { useNoResultsSignal } from "@/lib/usage-client";
 import { addBookAction, addComicSeriesAction, type FormState } from "../actions";
@@ -24,45 +25,16 @@ import { PlacementFields } from "./book-search";
 export function ComicSearch({ clubId, roundId, query: outside, openSeriesId }: { clubId?: string; roundId?: string; query?: string; openSeriesId?: string }) {
   const [typed, setQuery] = useState("");
   const query = outside ?? typed;
-  const [found, setFound] = useState<{ series: ComicSeries[]; issues: ComicIssue[] }>({ series: [], issues: [] });
-  const [status, setStatus] = useState<"idle" | "loading" | "error" | "done">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState<ComicSeries | null>(null);
+  const search = useCatalogSearch("comics", query, { waitMs: 450 });
+  const series = search.found?.series ?? [];
+  const issues = search.found?.issues ?? [];
+  // The series opened in this answer; a new answer opens the one tapped in Search's All view, if any.
+  const [picked, setPicked] = useState<{ from: unknown; series: ComicSeries | null } | null>(null);
+  const open = picked && picked.from === search.found ? picked.series : (series.find((s) => s.metronSeriesId === openSeriesId) ?? null);
+  const setOpen = (next: ComicSeries | null) => setPicked({ from: search.found, series: next });
   const [state, action, pending] = useActionState<FormState, FormData>(addBookAction, {});
 
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      setStatus("loading");
-      try {
-        const res = await fetch(`/api/v1/comics/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
-        const body = await res.json();
-        if (!res.ok) {
-          setError(body.error ?? "Comic search isn't responding.");
-          setStatus("error");
-          return;
-        }
-        setFound(body);
-        setOpen((body.series as ComicSeries[] | undefined)?.find((s) => s.metronSeriesId === openSeriesId) ?? null);
-        setStatus("done");
-      } catch (e) {
-        if ((e as Error).name !== "AbortError") {
-          setError("Comic search isn't responding.");
-          setStatus("error");
-        }
-      }
-    }, 450);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query, openSeriesId]);
-
-  const active = query.trim().length >= 2;
-  const shown = active ? status : "idle";
-  useNoResultsSignal("comic", shown === "done" && found.series.length === 0 && found.issues.length === 0);
+  useNoResultsSignal("comic", search.status === "done" && series.length === 0 && issues.length === 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -83,25 +55,25 @@ export function ComicSearch({ clubId, roundId, query: outside, openSeriesId }: {
       )}
 
       <div aria-live="polite" className="flex flex-col gap-3">
-        {shown === "loading" && <p className="text-sm text-ink-muted">Searching…</p>}
-        {shown === "error" && <Alert tone="danger">{error}</Alert>}
-        {shown === "done" && found.series.length === 0 && (
+        {search.status === "loading" && <p className="text-sm text-ink-muted">Searching…</p>}
+        {search.status === "error" && <Alert tone="danger">{search.error ?? "Comic search isn't responding."}</Alert>}
+        {search.status === "done" && series.length === 0 && (
           <p className="text-sm text-ink-muted">
             No series found. Try the series name alone, or look for collected editions on the Books tab.
           </p>
         )}
 
-        {active && found.issues.length > 0 && !open && (
-          <IssueList issues={found.issues} action={action} pending={pending} clubId={clubId} roundId={roundId} />
+        {issues.length > 0 && !open && (
+          <IssueList issues={issues} action={action} pending={pending} clubId={clubId} roundId={roundId} />
         )}
 
-        {active && open && (
+        {open && (
           <SeriesIssues series={open} onBack={() => setOpen(null)} action={action} pending={pending} clubId={clubId} roundId={roundId} />
         )}
 
-        {active && !open && found.series.length > 0 && (
+        {!open && series.length > 0 && (
           <ul className="flex flex-col divide-y divide-line glass rounded-2xl">
-            {found.series.map((s) => (
+            {series.map((s) => (
               <li key={s.metronSeriesId}>
                 <button
                   type="button"

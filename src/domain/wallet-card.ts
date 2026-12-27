@@ -9,6 +9,7 @@
  * goes out of date in a day (what they're reading, their streak). Adding it again replaces it.
  */
 
+import { rgbOf } from "./color";
 import type { WalletTheme } from "./card-theme";
 import type { LibraryCardData } from "./share-card";
 import { formatCount } from "./stats";
@@ -36,7 +37,7 @@ export const WALLET_COLORS = { card: "#6b2a22", ink: "#ffffff", label: "#e7c79a"
 
 /** Wallet wants colors as "rgb(107, 42, 34)". */
 function rgb(hex: string): string {
-  return `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(", ")})`;
+  return `rgb(${rgbOf(hex).join(", ")})`;
 }
 
 const longDay = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });

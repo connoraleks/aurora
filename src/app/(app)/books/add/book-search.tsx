@@ -1,12 +1,13 @@
 "use client";
 
 import { Chevron } from "@/components/ui/menu-icons";
-import { createContext, useActionState, useContext, useEffect, useState } from "react";
+import { createContext, useActionState, useContext, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import { knownLabel, type BookCandidate } from "@/domain/book-search";
+import { useCatalogSearch } from "@/components/use-catalog-search";
+import { knownLabel } from "@/domain/book-search";
 import { useNoResultsSignal } from "@/lib/usage-client";
 import { addBookAction, type FormState } from "../actions";
 
@@ -131,47 +132,10 @@ function ShelfFields() {
  */
 export function BookSearch({ clubId, roundId, byHand = false, byHandTitle = "" }: { clubId?: string; roundId?: string; byHand?: boolean; byHandTitle?: string }) {
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<BookCandidate[]>([]);
-  const [searchStatus, setStatus] = useState<"idle" | "loading" | "error" | "done">("idle");
   const [state, action, pending] = useActionState<FormState, FormData>(addBookAction, {});
 
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      setStatus("loading");
-      const get = async (suggest: boolean) => {
-        const res = await fetch(`/api/v1/books/search?q=${encodeURIComponent(q)}${suggest ? "&suggest=1" : ""}`, { signal: controller.signal });
-        if (!res.ok) throw new Error(String(res.status));
-        return (await res.json()) as { results: BookCandidate[] };
-      };
-      // Instant matches from our own list of books first; the full catalog answer replaces them.
-      let answered = false;
-      get(true)
-        .then((body) => {
-          if (!answered && !controller.signal.aborted && body.results.length) setFound(body.results);
-        })
-        .catch(() => {});
-      try {
-        const body = await get(false);
-        answered = true;
-        setFound(body.results);
-        setStatus("done");
-      } catch (error) {
-        if ((error as Error).name !== "AbortError") setStatus("error");
-      }
-    }, 200);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query]);
-
-  // Short queries don't search; hide whatever the last search showed.
-  const active = query.trim().length >= 2;
-  const status = active ? searchStatus : "idle";
-  const results = active ? found : [];
+  const { status, found } = useCatalogSearch("books", query, { waitMs: 200, instant: true });
+  const results = found?.results ?? [];
   useNoResultsSignal("book", status === "done" && results.length === 0);
 
   return (
