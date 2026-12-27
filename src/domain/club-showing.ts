@@ -126,9 +126,11 @@ export function showingPreview(clubName: string, showing: ClubShowing): { title:
 export const CLUB_SHARE = {
   button: "Share",
   /** On the panel, before the buttons. */
-  note: "The link shows these books and your club's name to anyone who has it, and lets them join. It never shows members' names, who suggested what, or how the vote is going. It works for 30 days.",
+  note: "The link shows these books and your club's name to anyone who has it, and lets them join. It never shows members' names, who suggested what, or how the vote is going. A link works for up to 30 days.",
   linkPrompt: "Or send only the link.",
   linkButton: "Share the link",
+  /** Beside such a link in the admins' list of invite links. */
+  listed: "Made with Share",
   problem: "The link couldn't be made. Check your connection and try again.",
   notAllowed: "Only the owner and admins can share this. An admin can let everyone in Club settings.",
 } as const;

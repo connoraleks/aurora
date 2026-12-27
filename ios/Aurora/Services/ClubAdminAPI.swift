@@ -67,38 +67,69 @@ extension AuroraAPI {
     /// Switches the club's superlatives on or off. Throws the words to show when you may not
     /// change the club.
     func saveClubSuperlatives(_ clubId: UUID, on: Bool) async throws {
-        struct Update: Encodable { let superlatives: Bool }
-        struct Row: Decodable { let id: UUID }
-        let rows: [Row] = try await client
-            .from("clubs")
-            .update(Update(superlatives: on))
-            .eq("id", value: clubId.uuidString)
-            .select("id")
-            .execute()
-            .value
-        if rows.isEmpty { throw SocialError.message("Only the owner and admins can switch superlatives on or off.") }
+        try await saveClubSwitch("superlatives", clubId, on: on, refused: "Only the owner and admins can switch superlatives on or off.")
     }
 
-    /// Whether the club has its chat, for the switch in its settings. Nil when that can't be asked.
-    func clubChatOn(_ clubId: UUID) async -> Bool? {
-        struct Row: Decodable { let chat_on: Bool }
-        let rows: [Row]? = try? await client.from("clubs").select("chat_on").eq("id", value: clubId.uuidString).limit(1).execute().value
-        return rows?.first?.chat_on
+    /// The switches in a club's settings that its page doesn't already know.
+    struct ClubSwitches: Decodable, Equatable {
+        /// Whether the club has its chat.
+        var chat: Bool
+        /// Whether every member may share what the club is voting on (ClubShowing).
+        var membersShare: Bool
+        enum CodingKeys: String, CodingKey {
+            case chat = "chat_on"
+            case membersShare = "members_share"
+        }
+    }
+
+    /// Nil when that can't be asked.
+    func clubSwitches(_ clubId: UUID) async -> ClubSwitches? {
+        let rows: [ClubSwitches]? = try? await client.from("clubs").select("chat_on, members_share").eq("id", value: clubId.uuidString).limit(1).execute().value
+        return rows?.first
     }
 
     /// Switches the club's chat on or off. Throws the words to show when you may not change
     /// the club.
     func saveClubChat(_ clubId: UUID, on: Bool) async throws {
-        struct Update: Encodable { let chat_on: Bool }
+        try await saveClubSwitch("chat_on", clubId, on: on, refused: "Only the owner and admins can switch the chat on or off.")
+    }
+
+    /// Lets every member share what the club is voting on, or only its owner and admins.
+    func saveMembersShare(_ clubId: UUID, on: Bool) async throws {
+        try await saveClubSwitch("members_share", clubId, on: on, refused: ClubShowing.MembersShare.problem)
+    }
+
+    /// One of the club's on-off settings. No row comes back when you may not change the club.
+    private func saveClubSwitch(_ column: String, _ clubId: UUID, on: Bool, refused: String) async throws {
         struct Row: Decodable { let id: UUID }
         let rows: [Row] = try await client
             .from("clubs")
-            .update(Update(chat_on: on))
+            .update([column: on])
             .eq("id", value: clubId.uuidString)
             .select("id")
             .execute()
             .value
-        if rows.isEmpty { throw SocialError.message("Only the owner and admins can switch the chat on or off.") }
+        if rows.isEmpty { throw SocialError.message(refused) }
+    }
+
+    /// What the club is voting on, or has up next, and whether you may share it. Nil when that
+    /// can't be asked: the Share button is simply not there.
+    func clubShowing(_ clubId: UUID) async -> ClubShowing? {
+        struct Params: Encodable { let p_club: UUID }
+        let answer: ClubShowing?? = try? await client.rpc("club_showing", params: Params(p_club: clubId)).execute().value
+        return answer ?? nil
+    }
+
+    /// The picture and link that share what a club shows. The link is made here, or your last one
+    /// that still works is found again.
+    func shareClub(_ clubId: UUID, name: String, showing: ClubShowing) async throws -> ShareCard.Request {
+        struct Params: Encodable { let p_club: UUID }
+        do {
+            let code: String = try await client.rpc("share_club_link", params: Params(p_club: clubId)).execute().value
+            return ShareCard.Request(.clubShowing(clubId: clubId, clubName: name, stage: showing.stage, code: code))
+        } catch {
+            throw SocialError.message(ClubShowing.Share.problem("\(error)"))
+        }
     }
 
     /// The looks of every club you're in, keyed by club (clubs without one are left out).

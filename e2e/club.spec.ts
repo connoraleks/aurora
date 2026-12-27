@@ -128,9 +128,11 @@ test("a club shares its vote, and somebody new sees the books, joins and lands o
   await visitor.goto(`/join/${code}`);
   await expect(visitor.getByRole("heading", { level: 1, name: "Help choose our next book" })).toBeVisible();
   await expect(visitor.getByRole("list", { name: "Books" }).getByRole("listitem")).toHaveCount(2);
-  await expect(visitor.getByText("The Salt Road")).toBeVisible();
+  await expect(visitor.getByRole("listitem").filter({ hasText: "The Salt Road" })).toBeVisible();
   await expect(visitor.getByText(/Tester/)).toHaveCount(0);
-  const picture = await visitor.request.get((await visitor.locator('meta[property="og:image"]').getAttribute("content"))!);
+  // The preview's address is the real site's; ask this one for it.
+  const preview = new URL((await visitor.locator('meta[property="og:image"]').getAttribute("content"))!);
+  const picture = await visitor.request.get(preview.pathname + preview.search);
   expect(picture.headers()["content-type"]).toBe("image/png");
   // Joining while signed out goes by way of signing in.
   await visitor.getByRole("button", { name: "Join and suggest a book" }).click();

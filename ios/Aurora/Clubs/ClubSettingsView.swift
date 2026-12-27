@@ -30,8 +30,9 @@ struct ClubSettingsView: View {
     @State private var savedLook: ClubLook?
     /// Whether the club hands out superlatives; saved as the switch is flipped.
     @State private var superlativesOn: Bool
-    /// Whether the club has its chat; nil until that's known. Saved as the switch is flipped.
-    @State private var chatOn: Bool?
+    /// Whether the club has its chat and whether every member may share its vote; nil until
+    /// that's known. Saved as each switch is flipped.
+    @State private var switches: AuroraAPI.ClubSwitches?
     @State private var working = false
     @State private var error: String?
     @State private var confirmRemove: ClubMember?
@@ -81,6 +82,7 @@ struct ClubSettingsView: View {
 
                         lookSections
                         chatSection
+                        sharingSection
                         superlativesSection
                     }
 
@@ -183,7 +185,7 @@ struct ClubSettingsView: View {
             .errorAlert($error)
             // Reports, and the discussions they're about, open inside this sheet.
             .socialDestinations(api: api)
-            .task { if ClubPermissions.canEditClub(myRole) { chatOn = await api.clubChatOn(club.id) } }
+            .task { if ClubPermissions.canEditClub(myRole) { switches = await api.clubSwitches(club.id) } }
             .task { if myRole.isAdmin { openReports = await api.openReportCount(clubId: club.id) } }
             .sheet(isPresented: $reporting) {
                 ReportSheet(api: api, subject: .club, subjectId: club.id, title: "Report club")
@@ -279,9 +281,9 @@ struct ClubSettingsView: View {
 
     /// The switch for the club's chat. It saves as it's flipped and goes back if the save fails.
     @ViewBuilder private var chatSection: some View {
-        if let chatOn {
+        if let switches {
             Section {
-                Toggle("Club chat", isOn: Binding(get: { chatOn }, set: { saveChat($0) }))
+                Toggle("Club chat", isOn: Binding(get: { switches.chat }, set: { on in save(\.chat, on) { try await api.saveClubChat(club.id, on: on) } }))
                     .disabled(working)
             } header: {
                 Text("Chat")
@@ -291,16 +293,30 @@ struct ClubSettingsView: View {
         }
     }
 
-    private func saveChat(_ on: Bool) {
-        guard on != chatOn, !working else { return }
-        chatOn = on
+    /// The same for who may share what the club is voting on.
+    @ViewBuilder private var sharingSection: some View {
+        if let switches {
+            Section {
+                Toggle(ClubShowing.MembersShare.label, isOn: Binding(get: { switches.membersShare }, set: { on in save(\.membersShare, on) { try await api.saveMembersShare(club.id, on: on) } }))
+                    .disabled(working)
+            } header: {
+                Text(ClubShowing.MembersShare.title)
+            } footer: {
+                Text(ClubShowing.MembersShare.body)
+            }
+        }
+    }
+
+    private func save(_ which: WritableKeyPath<AuroraAPI.ClubSwitches, Bool>, _ on: Bool, _ send: @escaping () async throws -> Void) {
+        guard let before = switches?[keyPath: which], on != before, !working else { return }
+        switches?[keyPath: which] = on
         working = true
         Task {
             do {
-                try await api.saveClubChat(club.id, on: on)
+                try await send()
                 await onChanged()
             } catch {
-                chatOn = !on
+                switches?[keyPath: which] = before
                 self.error = (error as? SocialError)?.errorDescription ?? "Something went wrong. Try again."
             }
             working = false

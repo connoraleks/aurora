@@ -447,9 +447,12 @@ struct ClubInvite: Decodable, Identifiable {
     let expiresAt: String
     let maxUses: Int?
     let useCount: Int
+    /// Made with Share on the club's vote or Up next: it also shows the books.
+    let forShare: Bool
 
     enum CodingKeys: String, CodingKey {
         case id, code, role
+        case forShare = "for_share"
         case expiresAt = "expires_at"
         case maxUses = "max_uses"
         case useCount = "use_count"
@@ -457,7 +460,7 @@ struct ClubInvite: Decodable, Identifiable {
 
     /// XXXXX-XXXXX, easier to read aloud (src/domain/invites.ts).
     var formattedCode: String { InviteCode.format(code) }
-    var link: URL { AppConfig.webURL.appending(path: "join/\(code)") }
+    var link: URL { InviteCode.link(code) }
 }
 
 enum InviteCode {
@@ -471,6 +474,8 @@ enum InviteCode {
         guard c.count == 10 else { return c }
         return "\(c.prefix(5))-\(c.suffix(5))"
     }
+
+    static func link(_ code: String) -> URL { AppConfig.webURL.appending(path: "join/\(code)") }
 
     /// The code from a pasted invite link (…/join/CODE) or the code itself.
     static func extract(from input: String) -> String {
@@ -1545,19 +1550,22 @@ extension AuroraAPI {
         let role: ClubRole
         /// The club's emblem and motto, so the invite looks like the club.
         let look: ClubLook
+        /// What the club is voting on or has up next, for a link made with Share; nil for an ordinary invite.
+        let showing: ClubShowing?
         enum CodingKeys: String, CodingKey {
             case clubId = "club_id"
             case clubName = "club_name"
             case memberCount = "member_count"
-            case role
+            case role, showing
         }
 
-        init(clubId: UUID, clubName: String, memberCount: Int, role: ClubRole, look: ClubLook = .empty) {
+        init(clubId: UUID, clubName: String, memberCount: Int, role: ClubRole, look: ClubLook = .empty, showing: ClubShowing? = nil) {
             self.clubId = clubId
             self.clubName = clubName
             self.memberCount = memberCount
             self.role = role
             self.look = look
+            self.showing = showing
         }
 
         init(from decoder: Decoder) throws {
@@ -1568,6 +1576,7 @@ extension AuroraAPI {
             role = try c.decode(ClubRole.self, forKey: .role)
             // The emblem and motto ride on the same row; none before they're live.
             look = (try? ClubLook(from: decoder)) ?? .empty
+            showing = try? c.decodeIfPresent(ClubShowing.self, forKey: .showing)
         }
     }
 

@@ -11,7 +11,7 @@ enum Reads {
     static let bookReviewColumns = "user_id, status, rating, review, review_has_spoilers, moods, pace, reviewed_at, profile:profiles(username, display_name, avatar_url)"
     static let cheerReceivedColumns = "id, emoji, created_at, from:profiles!cheers_from_user_fkey(id, username, display_name, avatar_url), event:progress_events(id, percent, book:shown_book(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)"
     static let clubBookColumns = "id, status, book_id, finish_by, book:shown_book(id, title, authors, cover_url)"
-    static let clubInviteColumns = "id, code, role, expires_at, max_uses, use_count"
+    static let clubInviteColumns = "id, code, role, expires_at, max_uses, use_count, for_share"
     static let clubMemberColumns = "user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)"
     static let clubReadColumns = "id, status, club:clubs!inner(id, name)"
     static let collectionColumns = "id, name, description, books:collection_books(user_book_id, added_at, position)"
