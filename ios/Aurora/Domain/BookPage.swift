@@ -179,6 +179,7 @@ enum BookPageCopy {
 
     /// "3 friends", "1 friend", "2 clubmates", "2 friends and 1 clubmate"; nil with nobody.
     static func peopleSummary(_ people: [BookPerson]) -> String? {
+        guard !people.isEmpty else { return nil }
         let friends = people.filter(\.isFriend).count
         let mates = people.count - friends
         return Words.listed([
