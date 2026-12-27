@@ -52,7 +52,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     items: [
       {
         title: "Change your shelves from the Library",
-        how: "Open the options button beside search and tap a shelf style: your shelves change right behind it. Bookcase look is in Settings, under Theme and colors, too.",
+        how: "Open the options button beside search and tap a shelf style to change your shelves at once. Bookcase look is in Settings, under Theme and colors, too.",
         icon: "book",
         action: { label: "Open your Library", to: "library" },
       },
