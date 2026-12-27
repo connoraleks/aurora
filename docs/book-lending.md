@@ -18,8 +18,9 @@ Book files never pass through us. The rules are ours and the storage is the owne
 Until its owner stops, which they can do on the club's page for the book or in Settings under Where your
 books live, "Books you share" (on the website: Settings, Reading). It also ends by itself, for good, when
 the owner leaves the club or is removed, and when the book leaves their library: triggers on
-`club_memberships` and `user_books`. Coming back doesn't share it again. The owner's app takes the copy out
-of iCloud the next time it asks us.
+`club_memberships` and `user_books`. Coming back doesn't share it again. When their entry moves to another
+book (two catalog entries joined, an import that had matched the wrong one), the share moves with it.
+When a share ends, the owner's app takes the copy out of iCloud the next time it asks us.
 
 A book its owner makes private stays shared but nobody can open it, and Settings says so.
 

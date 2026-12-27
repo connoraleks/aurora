@@ -350,6 +350,25 @@ describe("a share ends", () => {
     expect(await shared()).toMatchObject([{ title: "Ours to Lend" }]);
   });
 
+  it("when the book does, even after an import turned out to be another book", async () => {
+    fileId = await bens();
+    await db.admin("update public.user_books set needs_check = true, import_original = $2 where user_id = $1", [ben, { title: "Another Book Entirely", authors: ["Someone Else"] }]);
+    const [entry] = await db.admin<{ id: string }>("select id from public.user_books where user_id = $1", [ben]);
+    expect(await one(ben, "public.use_import_original($1)", [entry.id])).toBe(true);
+    expect(await shared(ben)).toMatchObject([{ id: fileId, title: "Another Book Entirely", clubs: ["Lenders"] }]);
+    await db.as(ben, (q) => q("delete from public.user_books where id = $1", [entry.id]));
+    expect(await shared(ben)).toEqual([]);
+  });
+
+  it("not when its book is joined with another entry for it", async () => {
+    const [kept] = await db.admin<{ id: string }>("insert into public.books (title) values ('Ours to Lend, Kept') returning id");
+    const [joined] = await db.admin<{ id: string }>("insert into public.books (title) values ('Ours to Lend, Again') returning id");
+    await db.admin("insert into public.user_books (user_id, book_id, status) values ($1, $2, 'finished')", [ben, joined.id]);
+    fileId = await one<string>(ben, "public.share_book_file($1, $2, $3, $4, 'ebook', 1)", [clubId, "55555555-5555-4555-8555-555555555555", URL, joined.id]);
+    await db.admin("select app.join_books($1, $2, 'test')", [kept.id, joined.id]);
+    expect(await shared(ben)).toMatchObject([{ id: fileId, title: "Ours to Lend, Kept", clubs: ["Lenders"] }]);
+  });
+
   it("with what was asked about it", async () => {
     await ask(ana);
     await ask(ben);

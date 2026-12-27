@@ -156,6 +156,8 @@ struct BorrowCard: View {
                     }
                     .labelsHidden()
                     .tint(Theme.ink)
+                    // Its words line up with the text above them, not the room it keeps around itself.
+                    .padding(.leading, -12)
                     Button("Ask") { act(file) { try await api.askForOffline(file.id, days: days) } }
                         .buttonStyle(.smallPill)
                         .accessibilityLabel("Ask \(owner(file)) to take it offline")

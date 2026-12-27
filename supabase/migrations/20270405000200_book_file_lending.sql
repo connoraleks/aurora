@@ -371,6 +371,27 @@ $$;
 create trigger user_books_end_shares after delete on public.user_books
   for each row execute function app.shares_end_with_book();
 
+-- Their entry can move to another book: two catalog entries became one, or an import had matched the
+-- wrong one. What they share goes with it, or ends if they already have a file under that book.
+create function app.shares_follow_book()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.shared_files f set book_id = new.book_id
+  where f.owner_id = new.user_id and f.book_id = old.book_id
+    and not exists (select 1 from public.shared_files k where k.owner_id = f.owner_id and k.format = f.format and k.book_id = new.book_id);
+  delete from public.shared_file_clubs fc using public.shared_files f
+  where f.id = fc.file_id and f.owner_id = new.user_id and f.book_id = old.book_id;
+  return null;
+end;
+$$;
+create trigger user_books_move_shares after update of book_id on public.user_books
+  for each row when (new.book_id is distinct from old.book_id)
+  execute function app.shares_follow_book();
+
 -- What was asked, or said yes to, ends with it for whoever has no other club to borrow it through.
 create function app.requests_end_with_share()
 returns trigger
@@ -708,25 +729,6 @@ as $$
         and (exists (select 1 from public.shared_file_clubs fc where fc.file_id = f.id) or app.copies_free(f.id) < f.copies)), '[]')
   );
 $$;
-
--- Two catalog entries for one book become one: what is shared follows the entry that was kept.
--- Somebody who shared both keeps the first.
-create function app.shared_files_follow_join()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  update public.shared_files f set book_id = new.merged_into
-  where f.book_id = new.id
-    and not exists (select 1 from public.shared_files k where k.owner_id = f.owner_id and k.format = f.format and k.book_id = new.merged_into);
-  return null;
-end;
-$$;
-create trigger books_shared_files_follow_join after update of merged_into on public.books
-  for each row when (new.merged_into is not null and new.merged_into is distinct from old.merged_into)
-  execute function app.shared_files_follow_join();
 
 -- ---------------------------------------------------------------------------
 -- The switches, for the people who run Book Worms
