@@ -43,6 +43,9 @@ struct JumpBack<Spot: Equatable>: Equatable {
     /// "Back to page 212".
     var title: String? { place.map { "Back to \($0.label)" } }
 
+    /// "Go to page 212", for a page read later on another device (`PlaceRules.offersLate`).
+    var offerTitle: String? { place.map { "Go to \($0.label)" } }
+
     /// "Undo, back to 14%", for a place that was moved.
     var undoTitle: String? { place.map { "Undo, back to \($0.label)" } }
 }
