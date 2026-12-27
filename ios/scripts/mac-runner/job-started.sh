@@ -7,16 +7,15 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 OURS="connoraleks/aurora"
 ROOM=12 # GB a check needs free, with some to spare
 
-# Failing isn't enough: a step marked "always" would still run. This ends the whole job.
+# GitHub's runner starts this with "bash -e", where a command that fails would end it too early.
+set +e
+
+# Failing isn't enough: a step marked "always" would still run. The job's own process is what
+# started this, and without it nothing more runs.
 refuse() {
   echo "::error::$1"
-  local pid=$$
-  while [ "${pid:-1}" -gt 1 ]; do
-    case "$(ps -o comm= -p "$pid")" in
-      *Runner.Worker) sleep 1; kill -9 "$pid" ;;
-    esac
-    pid="$(ps -o ppid= -p "$pid" | tr -d ' ')"
-  done
+  sleep 1 # for the message to get through
+  kill -9 "$PPID"
   exit 1
 }
 

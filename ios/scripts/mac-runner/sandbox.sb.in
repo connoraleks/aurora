@@ -4,17 +4,14 @@
 ; filled in by install.sh. The last rule that matches counts.
 (allow default)
 (deny file-read-data file-write* (subpath "@HOME@"))
-(allow file-read-data (literal "@HOME@") (literal "@HOME@/Library"))
+(allow file-read-data (literal "@HOME@") (literal "@HOME@/Library") (literal "@HOME@/Library/Caches"))
 (allow file-read-data file-write*
   (subpath "@HOME@/Library/Developer")
-  (subpath "@HOME@/Library/Caches")
   (subpath "@HOME@/Library/Logs")
-  (subpath "@HOME@/Library/Preferences")
   (subpath "@HOME@/Library/Saved Application State")
-  (subpath "@HOME@/Library/HTTPStorages")
   (subpath "@HOME@/Library/org.swift.swiftpm")
   (subpath "@HOME@/.swiftpm")
-  (subpath "@HOME@/.cache"))
+  (regex #"^@HOME@/Library/(Caches|Preferences|HTTPStorages)/(com\.apple\.|org\.swift)"))
 (deny file-read-data file-write*
   (subpath "@HOME@/Library/Developer/Xcode/Archives")
   (subpath "@HOME@/Library/Developer/Xcode/UserData/Provisioning Profiles"))
