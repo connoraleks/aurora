@@ -58,6 +58,8 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
         var comicKind: String? = nil
         /// The catalog's page count (turns audiobook listening into pages for the daily ring).
         var pageCount: Int? = nil
+        /// When this edition came out.
+        var publishedYear: Int? = nil
         /// Genre slugs from the catalog, most fitting first.
         var subjects: [String]? = nil
         /// When the catalog was last asked for genres (nil = never).
@@ -76,6 +78,7 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
             case hardcoverSeriesId = "hardcover_series_id"
             case comicKind = "comic_kind"
             case pageCount = "page_count"
+            case publishedYear = "published_year"
             case subjects
             case subjectsCheckedAt = "subjects_checked_at"
         }

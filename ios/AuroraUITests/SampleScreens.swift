@@ -7,7 +7,7 @@ import XCTest
 enum SampleScreens {
     static let all: [(screen: String, says: String)] = [
         ("home", "Log"), ("library", "All books"), ("social", "Join with a code"), ("friends", "Dana Whitfield"), ("you", "Sam Lee"),
-        ("author", "Books by Ines Calder"),
+        ("author", "Born 1971"),
         ("book", "Log progress"), ("book-finished", "Write a review"), ("book-new", "The Tidewater Almanac"),
         ("search", "The Mapmaker's Daughter"), ("log", "Log progress"), ("reader", "Themes and settings"),
         ("stats", "Stats"), ("history", "Reading history"), ("goals", "Goals"),

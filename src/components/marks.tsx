@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 
 /** The bar beside a highlight, in the color it has in the reader. */
 const BAR: Record<MarkColor, string> = {
+  theme: "border-accent",
   yellow: "border-mark-yellow",
   green: "border-mark-green",
   blue: "border-mark-blue",
