@@ -60,7 +60,7 @@ final class SampleComputer: PlaceTransport, LendingDesk, @unchecked Sendable {
 
     private func online() throws { if !now.isOnline { throw URLError(.notConnectedToInternet) } }
 
-    func myLending() async throws -> BookLending.Mine {
+    func fileLending() async throws -> BookLending.Mine {
         try online()
         return now.mine
     }

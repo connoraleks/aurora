@@ -235,7 +235,7 @@ final class BookLendingStore {
         let task = Task {
             guard let desk, let reader else { return }
             await tellBack()
-            guard let found = try? await desk.myLending(), self.reader == reader else { return }
+            guard let found = try? await desk.fileLending(), self.reader == reader else { return }
             take(found)
             keep()
             tidy()

@@ -3,7 +3,7 @@ import Supabase
 
 /// What the phone asks our database about lending. Files never come this way.
 protocol LendingDesk {
-    func myLending() async throws -> BookLending.Mine
+    func fileLending() async throws -> BookLending.Mine
     /// Nil when the computer was disconnected.
     func ticket(computer: UUID) async throws -> BookLending.Ticket?
     /// Nil when the loan is over. From then on this phone may have the file.
@@ -39,7 +39,7 @@ extension AuroraAPI: LendingDesk {
 
     // MARK: Yours
 
-    func myLending() async throws -> BookLending.Mine { try await lend("my_book_lending", LendingCalls.None()) }
+    func fileLending() async throws -> BookLending.Mine { try await lend("my_book_lending", LendingCalls.None()) }
 
     /// The code to type on the computer, good for 15 minutes.
     func computerCode() async throws -> String { try await lend("start_book_server_code", LendingCalls.None()) }
