@@ -46,7 +46,7 @@ struct ReadAlongPill: View {
                 iconButton("xmark", label: isPacing ? "Stop" : "Stop listening") { readAlong.stop() }
             case .finding:
                 textButton(readAlong.hasHeardWords ? "Finding your place…" : "Play your audiobook", systemImage: "waveform", action: onOpen)
-                    .accessibilityHint("Opens Read Along")
+                    .accessibilityHint("Opens Read along")
             case .running where readAlong.version == .listen:
                 iconButton("waveform", label: "Listening along", tint: Theme.accent, action: onOpen)
             case .running where isPacing:
@@ -90,7 +90,7 @@ struct ReadAlongPill: View {
                 .contentShape(Rectangle().inset(by: Self.reach))
         }
         .accessibilityLabel("\(readAlong.wordsPerMinute) words a minute")
-        .accessibilityHint(onShowControls == nil ? "Opens Read Along" : "Shows reader controls")
+        .accessibilityHint(onShowControls == nil ? "Opens Read along" : "Shows reader controls")
     }
 
     private var slower: some View {
