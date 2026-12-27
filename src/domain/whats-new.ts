@@ -46,6 +46,18 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-27i",
+    // Borrowing from a library: about when its pull request merges.
+    liveAt: "2026-12-27T22:30:00Z",
+    items: [
+      {
+        title: "Borrow with your library card",
+        how: "A book's page now has Borrow from your library, under Get a copy. It looks the book up for Libby or on hoopla. Read or listen there, and log your progress here.",
+        icon: "book",
+      },
+    ],
+  },
+  {
     id: "2026-12-27h",
     // Links with shared quotes: about when its pull request merges.
     liveAt: "2026-12-27T19:30:00Z",

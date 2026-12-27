@@ -53,3 +53,16 @@ test("a book's menu opens where you right-click, over the card it is in", async 
   }).toPass({ timeout: 25_000 });
   await expect(page).toHaveURL(/\/books\/.*#log$/);
 });
+
+test("a book's page leads to Libby and hoopla, for borrowing with a library card", async ({ reader }) => {
+  const { page } = await reader("Robin Tester");
+  await addToLibrary(page, "The Lantern Keeper");
+
+  const row = page.locator("#copy");
+  await expect(row).toContainText("Libraries and stores");
+  await row.locator("summary").first().click();
+  await expect(row.getByRole("heading", { name: "Borrow from your library" })).toBeVisible();
+  const search = "The%20Lantern%20Keeper%20Ada%20Whitcombe";
+  await expect(row.getByRole("link", { name: /Libby/ })).toHaveAttribute("href", `https://www.overdrive.com/search?q=${search}`);
+  await expect(row.getByRole("link", { name: /hoopla/ })).toHaveAttribute("href", `https://www.hoopladigital.com/search?q=${search}`);
+});

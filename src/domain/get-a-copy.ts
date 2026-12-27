@@ -1,6 +1,7 @@
 /**
  * "Get a copy" on the book page: where a book can be had as a file the reader owns and can
- * open in Book Worms. Free public-domain editions first, then stores that sell without DRM,
+ * open in Book Worms. Free public-domain editions first, then the apps that lend books with a
+ * library card (Libby, hoopla), then stores that sell without DRM,
  * then the big stores most people already use (Kindle, Audible, Apple Books), plainly marked
  * as locked to their own apps.
  *
@@ -27,7 +28,7 @@ export interface BookSources {
 
 export const NO_SOURCES: BookSources = { publishers: [], gutenbergId: null, standardEbooksId: null, librivoxId: null, appleBooksId: null };
 
-export type CopyTag = "free" | "drm_free" | "usually_drm_free" | "check" | "locked";
+export type CopyTag = "free" | "library" | "drm_free" | "usually_drm_free" | "check" | "locked";
 
 /** Green for a copy that will open here, amber for "check first", grey for a plain fact. */
 export type CopyTone = "good" | "warn" | "plain";
@@ -63,7 +64,7 @@ export interface CopyLink {
 }
 
 export interface CopyGroup {
-  key: "free" | "ebook" | "audiobook" | "apps";
+  key: "free" | "library" | "ebook" | "audiobook" | "apps";
   title: string;
   /** True when the links lead to a shop. The iPhone app hides these outside the US App Store. */
   purchase: boolean;
@@ -251,6 +252,7 @@ export function drmFreePublisher(publishers: readonly string[]): string | null {
 
 const TAG_LABEL: Record<CopyTag, string> = {
   free: "Free",
+  library: "Library card",
   drm_free: "DRM-free",
   usually_drm_free: "Usually DRM-free",
   check: "Check store",
@@ -259,6 +261,8 @@ const TAG_LABEL: Record<CopyTag, string> = {
 
 const TAG_TONE: Record<CopyTag, CopyTone> = {
   free: "good",
+  // Free to borrow, but only in the library's own app: not a copy that opens here.
+  library: "plain",
   drm_free: "good",
   usually_drm_free: "good",
   check: "warn",
@@ -362,6 +366,19 @@ export const storeSearch = {
   audible: (q: string) => `https://www.audible.com/search?keywords=${q}`,
 } as const;
 
+/**
+ * Where public libraries lend ebooks and audiobooks, each opened at its search for the book in
+ * the browser. We don't know the reader's library or whether it has the book. Libby's own search
+ * address needs the library's code (libbyapp.com/search/<library>/...), so its row searches
+ * OverDrive's site, the company behind Libby, which covers every library. Exact Libby links
+ * need a key from OverDrive (its Title Link API), and OverDrive doesn't allow Libby inside
+ * another app's web view.
+ */
+export const librarySearch = {
+  libby: (q: string) => `https://www.overdrive.com/search?q=${q}`,
+  hoopla: (q: string) => `https://www.hoopladigital.com/search?q=${q}`,
+} as const;
+
 /** The only place the iPhone app will download a free ebook from. */
 export const FREE_EBOOK_HOSTS = ["standardebooks.org"] as const;
 
@@ -382,12 +399,19 @@ const LOCKED_NOTE: CopyNote = {
   text: "These stores lock books to their own apps, so they won't open in Book Worms. Read or listen there and log your progress here.",
 };
 
+const LIBRARY_NOTE: CopyNote = {
+  tone: "plain",
+  lead: null,
+  purchase: false,
+  text: "Read or listen in the library's app and log your progress here.",
+};
+
 export const PURCHASE_FOOTNOTE =
   `Bought a ${DRM_FREE} ebook? Download the file on your iPhone, then import it with the + in your Library. Book Worms doesn't sell books; you buy from the store.`;
 
 /**
  * Everything the card shows for one book. Comics get no card: none of these stores sell
- * them as files. Returns null when there's nothing to offer.
+ * them as files. Returns null for a comic or a book without a title.
  */
 export function getACopy(
   book: { title: string; authors: readonly string[]; isComic?: boolean; isbn13?: string | null },
@@ -451,6 +475,18 @@ export function getACopy(
   };
   const free: CopyGroup = { key: "free", title: freeEbook ? "Also free" : "Free", purchase: false, note: null, links: freeLinks };
 
+  // Borrowing isn't buying, so the iPhone app shows these on every App Store.
+  const library: CopyGroup = {
+    key: "library",
+    title: "Borrow from your library",
+    purchase: false,
+    note: LIBRARY_NOTE,
+    links: [
+      link("libby", "Libby", "Li", "Searches OverDrive's site", librarySearch.libby(q), "library"),
+      link("hoopla", "hoopla", "h", "If your library offers hoopla", librarySearch.hoopla(q), "library"),
+    ],
+  };
+
   const note: CopyNote | null = freeToRead
     ? {
         tone: "good",
@@ -470,7 +506,7 @@ export function getACopy(
 
   // When we can vouch for the ebook, it leads; otherwise the audiobook, which we can vouch for.
   // Referral codes never change this order.
-  let groups = [...(freeLinks.length > 0 ? [free] : []), ...(publisher || freeToRead ? [ebooks, audiobooks] : [audiobooks, ebooks]), apps];
+  let groups = [...(freeLinks.length > 0 ? [free] : []), library, ...(publisher || freeToRead ? [ebooks, audiobooks] : [audiobooks, ebooks]), apps];
   const earning: string[] = [];
   if (referrals) {
     groups = groups.map((group) =>

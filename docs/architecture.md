@@ -180,7 +180,8 @@ Gutenberg, LibriVox) and its publishers, and saves them with `set_book_sources()
 (`books.gutenberg_id`, `standard_ebooks_id`, `librivox_id`, `publishers`,
 `sources_checked_at`). An audiobook Open Library doesn't list comes from LibriVox's own list. Project Gutenberg
 asks to be linked by a book's page, never its file, so only Standard Ebooks' ebooks download in one tap. `getACopy()` in `src/domain/get-a-copy.ts` turns that into the card:
-free copies, store links (title-and-author searches, with a referral code where `src/domain/referrals.ts` has one) and an honest
+free copies, Libby and hoopla for borrowing with a library card (plain links to their search, marked as not a purchase, so the iPhone app shows
+them on every App Store; OverDrive forbids showing Libby in a web view or using its logo without written permission), store links (title-and-author searches, with a referral code where `src/domain/referrals.ts` has one) and an honest
 DRM label. While Audible's link earns, its row also has a small "New to Audible?" sign-up line
 (`CopyLink.offer`, website only until Amazon approves the iPhone app). No store publishes a per-book DRM flag, so only Libro.fm (always DRM-free) and
 publishers known to sell without DRM get a good label; everything else says to check before

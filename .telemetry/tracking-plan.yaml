@@ -227,7 +227,7 @@ events:
     properties:
       - name: Store.name
         type: string
-        enum: [standard_ebooks, gutenberg, librivox, bookshop, kobo, ebooks_com, libro_fm, kindle, audible, apple_books, other]
+        enum: [standard_ebooks, gutenberg, librivox, libby, hoopla, bookshop, kobo, ebooks_com, libro_fm, kindle, audible, apple_books, other]
         required: true
     expected_frequency: low
     answers: [Q5]
