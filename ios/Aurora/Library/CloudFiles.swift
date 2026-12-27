@@ -118,6 +118,8 @@ struct CloudFiles: Sendable {
                 try? FileManager.default.startDownloadingUbiquitousItem(at: url)
                 continue
             }
+            // What is here is read meanwhile; the newest is listed again once it has come.
+            if !file.isCurrent { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
             settleConflict(at: url)
             var failed: NSError?
             NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &failed) { readable in
@@ -203,9 +205,11 @@ final class CloudContainerWatch: CloudWatch {
                 path: inside,
                 size: (item.value(forAttribute: NSMetadataItemFSSizeKey) as? NSNumber)?.int64Value ?? 0,
                 isDownloaded: state != NSMetadataUbiquitousItemDownloadingStatusNotDownloaded,
+                isCurrent: state == nil || state == NSMetadataUbiquitousItemDownloadingStatusCurrent,
                 isUploaded: (item.value(forAttribute: NSMetadataUbiquitousItemIsUploadedKey) as? NSNumber)?.boolValue ?? true,
                 downloaded: (item.value(forAttribute: NSMetadataUbiquitousItemPercentDownloadedKey) as? NSNumber).map { $0.doubleValue / 100 },
-                isTurnedAway: turnedAway
+                isTurnedAway: turnedAway,
+                changedAt: item.value(forAttribute: NSMetadataItemFSContentChangeDateKey) as? Date
             )
             switch area {
             case "Documents" where FolderScan.isBook(file.name): listing.books.append(file)
