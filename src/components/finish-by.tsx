@@ -4,15 +4,13 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { setFinishByAction, type FinishState } from "@/app/(app)/goals/actions";
 import { BookCoverLink } from "@/components/book-links";
+import { GoalDayRow, GoalFormEnd } from "@/components/goal-form";
 import { Button } from "@/components/ui/button";
-import { ErrorText } from "@/components/ui/error-text";
-import { Input } from "@/components/ui/field";
 import { ProgressBar } from "@/components/ui/progress";
 import { QuietButton } from "@/components/ui/quiet-button";
 import {
   finishByLabel,
   finishPlan,
-  latestFinishBy,
   planLine,
   type DailyAverage,
   type FinishGoal,
@@ -58,22 +56,7 @@ export function FinishByForm({
     <form action={action} onReset={(e) => e.preventDefault()} className="flex flex-col gap-3">
       <input type="hidden" name="shelfId" value={shelfId} />
       <input type="hidden" name="bookId" value={bookId} />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink">
-        <label htmlFor={`finish-${shelfId}`} className="font-medium">
-          Finish by
-        </label>
-        <Input
-          id={`finish-${shelfId}`}
-          name="finishBy"
-          type="date"
-          required
-          min={today}
-          max={latestFinishBy(today)}
-          value={day}
-          onChange={(e) => setDay(e.target.value)}
-          style={{ width: "11rem" }}
-        />
-      </div>
+      <GoalDayRow label="Finish by" id={`finish-${shelfId}`} name="finishBy" required day={day} onDay={setDay} today={today} />
       {plan && (
         <div aria-live="polite">
           <p className="font-display text-2xl leading-tight font-semibold text-ink">{plan.perDayText}</p>
@@ -84,17 +67,11 @@ export function FinishByForm({
         <input type="checkbox" name="remind" defaultChecked={goal?.remind ?? true} className="size-5 shrink-0 accent-accent" />
         Remind me if I fall behind
       </label>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
-        {goal && (
-          <button type="submit" name="remove" value="yes" formNoValidate disabled={pending} className="tap-target text-sm text-ink-faint hover:text-ink">
-            Remove the date
-          </button>
-        )}
-      </div>
-      {state.error && <ErrorText>{state.error}</ErrorText>}
+      <GoalFormEnd
+        pending={pending}
+        remove={goal && { type: "submit", name: "remove", value: "yes", formNoValidate: true, children: "Remove the date" }}
+        error={state.error}
+      />
     </form>
   );
 }

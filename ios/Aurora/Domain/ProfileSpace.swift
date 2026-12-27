@@ -487,16 +487,12 @@ struct MyPageSettings: Equatable {
     var theme = PageTheme()
     /// "Use these colors across the app": your theme also colors your own Home, Library, Social and You.
     var appWide = true
-    /// False until the cards migration is live: the editor leaves that choice out.
-    var cardsReady = false
     /// Night or Paper and the cover glow: your account's settings, picked here with the rest of
     /// your theme. Nil when they couldn't be loaded: the editor leaves them out.
     var look: AppLook?
     var themeBook: SpaceBook?
     var themeNote = ""
     var topBooks: [SpaceBook] = []
-    /// False until the showcase migration is live: the editor leaves those sections out.
-    var showcaseReady = false
     var panels = PagePanels()
     var favoriteAuthors: [String] = []
     var favoriteSeries: [String] = []
@@ -506,19 +502,10 @@ struct MyPageSettings: Equatable {
     /// The shelf entry (your copy of the book) whose review is featured.
     var featuredReviewId: UUID?
     var featuredShelfId: UUID?
-    /// False until the bookplate migration is live: the editor leaves that section out.
-    var bookplateReady = false
     /// Lives on your profile; saved with the page. Nil while you have none.
     var bookplate: Bookplate?
     /// Your name, for the initials a new bookplate starts with.
     var displayName = ""
-    /// False until the shelf look migration is live: the editor leaves that section out.
-    var shelfLookReady = false
-    /// False until the shelf back migration is live: the editor leaves that choice out, and a
-    /// save doesn't write it.
-    var shelfBackReady = false
-    /// False until the shelf edge migration is live: the editor leaves that choice out.
-    var shelfEdgeReady = false
     /// Your shelf style, its back and the keepsakes set out; saved with the page.
     var shelfLook = ShelfLook()
     /// The keepsakes your stamps have earned.

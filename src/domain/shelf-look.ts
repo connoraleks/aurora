@@ -8,7 +8,7 @@
  * each keepsake was moved to); other people get them from profile_bookcase(), which
  * leaves out any keepsake whose stamp isn't held. The lists here match the migrations
  * (20270216000100_shelf_look.sql, 20270309000100_keepsake_spots.sql, 20270321000700_shelf_back.sql,
- * 20270321000900_bookend_pair.sql, 20270330000100_shelf_edge.sql) and
+ * 20270321000900_bookend_pair.sql, 20270330000100_shelf_edge.sql, 20270401000100_shelf_edge_names.sql) and
  * ios/Aurora/Domain/ShelfLook.swift; tests on both sides compare them. Pure TypeScript.
  */
 
@@ -75,14 +75,15 @@ export const SHELF_BACK_WOOD: Record<Exclude<ShelfStyle, "none">, { from: string
 
 /**
  * The shelf edge, in a bookcase of covers. Labels: a board tall enough for a label under each
- * book, with the next row right under it. Thin: a slim board, with stars and progress on the page
- * under it and room between the rows. It comes with a shelf style, like the back. Rows of spines
- * always have a thin edge.
+ * book, with the next row right under it. The other two are thin: a slim board with room between
+ * the rows, and the same kind of thing on the page under every book, never a name beside a rating.
+ * Thin: its stars, or how far you are while you read it. Names: its name. It comes with a shelf
+ * style, like the back. Rows of spines always have a thin edge.
  */
-export const SHELF_EDGES = ["labels", "thin"] as const;
+export const SHELF_EDGES = ["labels", "thin", "names"] as const;
 export type ShelfEdge = (typeof SHELF_EDGES)[number];
 
-export const SHELF_EDGE_LABELS: Record<ShelfEdge, string> = { labels: "Labels", thin: "Thin" };
+export const SHELF_EDGE_LABELS: Record<ShelfEdge, string> = { labels: "Labels", thin: "Thin with ratings", names: "Thin with names" };
 
 /** How thick a board is drawn, in px or pt, and the lit line along its top. */
 export const SHELF_BOARD = { height: 11, top: 2, edge: 1 } as const;
@@ -379,7 +380,7 @@ export function keepsakeStand(keepsakes: readonly Keepsake[]): number {
   return Math.round(Math.min(1.5, Math.max(0.5, tallest * KEEPSAKE_WIDTH + 0.06)) * 100) / 100;
 }
 
-/** The editor's choice as the user_settings columns, or an error message. Without a back or an edge (its migration isn't live yet) that column is left as it is. */
+/** The editor's choice as the user_settings columns, or an error message. Without a back or an edge, that column is left as it is. */
 export function shelfLookToStore(
   input: { shelf: unknown; back?: unknown; edge?: unknown; keepsakes: readonly unknown[] },
   stamps: Iterable<string>,

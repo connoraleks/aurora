@@ -57,8 +57,8 @@ import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { KeepsakeButton } from "./keepsake-card";
 import { KeepsakeDragProvider, KeepsakeSection } from "./keepsake-dnd";
-import { bookShelfLabel, keepsakeShelfLabel, missingShelfLabel, stackShelfLabel } from "@/domain/shelf-label";
-import { BookGlow, CoverReflection, ShelfEdgeLabel, ShelfPlank, shelfProps } from "./shelf-look";
+import { bookShelfLabel, keepsakeShelfLabel, missingShelfLabel, stackRating, stackShelfLabel } from "@/domain/shelf-label";
+import { BookGlow, CoverReflection, ShelfEdgeLabel, ShelfPlank, shelfProps, ThinName } from "./shelf-look";
 import { MissingSpine, SpineFace, SpineLink, SpineShelf } from "./spine-shelf";
 import { canGive } from "@/domain/give-a-book";
 import { spineLayout, spinePages, type SpineLayout, type SpinePalette } from "@/domain/spines";
@@ -456,7 +456,7 @@ export function Bookcase({
                       ? (selected || menus ? (["custom", ...GENERAL_SORTS] as const) : GENERAL_SORTS).map((s) => ({ label: SORT_LABELS[s], href: href({ sort: s }), on: s === sort }))
                       : undefined
                   }
-                  look={menus}
+                  look={menus ? shelfLook : undefined}
                   select={menus}
                   // A profile: the owner chose the arrangement.
                   note={arranged && !menus && !profileSettings ? `Grouped by ${ARRANGE_LABELS[arranged.by].toLowerCase()}` : undefined}
@@ -739,14 +739,22 @@ function MissingTile({ book, edge }: { book: MissingBook; edge: ShelfEdge | null
         <span className="line-clamp-3">{book.title}</span>
         <span className="font-semibold text-ink">+ Add</span>
       </span>
-      {edge === "labels" ? <ShelfEdgeLabel label={missingShelfLabel(book.title, book.position)} named /> : <span className="text-xs text-ink-faint">Not in your library</span>}
+      {edge === "labels" ? (
+        <ShelfEdgeLabel label={missingShelfLabel(book.title, book.position)} named />
+      ) : edge === "names" ? (
+        <ThinName number={book.position} title={book.title} />
+      ) : (
+        // Under a thin edge only ratings, and it has none.
+        !edge && <span className="text-xs text-ink-faint">Not in your library</span>
+      )}
     </Link>
   );
 }
 
 /**
- * One book standing on the shelf: its cover, then its label on the shelf's edge. On a thin edge,
- * or with no shelf style (a soft shadow instead of a board): its progress or rating below it.
+ * One book standing on the shelf: its cover, then its label on the shelf's edge. On a thin edge its
+ * progress or rating below it, or its name (ShelfEdge); with no shelf style (a soft shadow instead
+ * of a board) its progress or rating.
  */
 function CoverTile({ entry, note, edge }: { entry: Entry; note: BookNote; edge: ShelfEdge | null }) {
   const { book } = entry;
@@ -771,6 +779,8 @@ function CoverTile({ entry, note, edge }: { entry: Entry; note: BookNote; edge: 
           label={bookShelfLabel({ title: book.title, author: book.authors[0], status: entry.status, percent: entry.progress_percent, rating: entry.rating, ...note })}
           named
         />
+      ) : edge === "names" ? (
+        <ThinName number={note.number} title={book.title} />
       ) : (
         <>
           {caption && <span className="-mb-1 text-xs text-ink-faint">{caption}</span>}
@@ -785,10 +795,11 @@ function CoverTile({ entry, note, edge }: { entry: Entry; note: BookNote; edge: 
   );
 }
 
-/** A stack in the Library: its first covers fanned out, its name and how many books. */
+/** A stack in the Library: its first covers fanned out, its name and how many books. On a thin edge with ratings, their average, so its row says one kind of thing. */
 function StackTile({ href, name, entries, edge }: { href: string; name: string; entries: Entry[]; edge: ShelfEdge | null }) {
   const shown = entries.slice(0, 3);
   const years = stackYears(entries);
+  const rating = stackRating(entries.map((e) => e.rating));
   return (
     <Link
       href={href}
@@ -817,6 +828,13 @@ function StackTile({ href, name, entries, edge }: { href: string; name: string; 
       </span>
       {edge === "labels" ? (
         <ShelfEdgeLabel label={stackShelfLabel(name, entries.length, years)} />
+      ) : edge === "names" ? (
+        <ThinName title={name} count={entries.length} />
+      ) : edge === "thin" ? (
+        <>
+          <span className="sr-only">{`${name}, ${countLabel(entries.length)}`}</span>
+          {rating != null && <Stars rating={rating} starClassName="size-3" />}
+        </>
       ) : (
         <>
           <span className="flex items-baseline justify-between gap-2 text-xs">

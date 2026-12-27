@@ -116,7 +116,7 @@ export function RemoveClubGoal({ clubId, year, kind }: { clubId: string; year: n
       <Button type="submit" size="sm" variant="ghost" className="self-start">
         Remove the goal
       </Button>
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
+      {state.error && <ErrorText>{state.error}</ErrorText>}
     </form>
   );
 }

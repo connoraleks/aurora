@@ -4,7 +4,7 @@ import Supabase
 /// Status line, theme, theme book, Top 8 and guestbook. Who sees what is the database's
 /// call (profile_space(), guestbook_entries RLS); nothing here filters.
 extension AuroraAPI {
-    /// Someone's page as the viewer may see it. Empty across a block or before the migration.
+    /// Someone's page as the viewer may see it. Empty across a block.
     func profileSpace(userId: UUID) async throws -> ProfileSpace {
         struct Params: Encodable { let p_user: UUID }
         let space: ProfileSpace? = try await client.rpc("profile_space", params: Params(p_user: userId)).execute().value
@@ -13,27 +13,18 @@ extension AuroraAPI {
 
     /// The newest notes on someone's page.
     func guestbook(profileId: UUID, limit: Int = 30) async throws -> [GuestbookNote] {
-        func notes(_ author: String) async throws -> [GuestbookNote] {
-            try await client
-                .from("guestbook_entries")
-                .select("id, body, created_at, author:profiles!guestbook_entries_author_id_fkey(\(author))")
-                .eq("profile_id", value: profileId.uuidString)
-                .order("created_at", ascending: false)
-                .limit(limit)
-                .execute()
-                .value
-        }
-        let author = "id, username, display_name, avatar_url"
-        // Before the bookplate migration is live that column doesn't exist: read the notes as before.
-        do {
-            return try await notes(author + ", bookplate")
-        } catch {
-            return try await notes(author)
-        }
+        try await client
+            .from("guestbook_entries")
+            .select(Reads.guestbookColumns)
+            .eq("profile_id", value: profileId.uuidString)
+            .order("created_at", ascending: false)
+            .limit(limit)
+            .execute()
+            .value
     }
 
     /// Someone's bookplate: nil when they have none, across a block, or one this app can't
-    /// draw. Throws before the bookplate migration is live.
+    /// draw.
     func bookplate(userId: UUID) async throws -> Bookplate? {
         struct Row: Decodable { let bookplate: Lossy<Bookplate>? }
         let rows: [Row] = try await client
@@ -85,14 +76,10 @@ extension AuroraAPI {
         try await client.from("guestbook_entries").delete().eq("id", value: id.uuidString).execute()
     }
 
-    /// Your cards' look, read apart so a page keeps its theme until that migration is live.
-    private static let cardColumns = ", card_style, card_color"
-    /// Postgres: that column doesn't exist.
-    private static let undefinedColumn = "42703"
-
     /// Your page's settings for the editor. Its theme book and Top 8 carry the covers your page
     /// shows (your own copy's, when you chose one): the database answers that (shown_cover,
-    /// shown_book), so nothing here swaps covers.
+    /// shown_book), so nothing here swaps covers. Throws when any of it can't be read: shown as
+    /// empty, that part would be saved over what's there.
     func myPageSettings() async throws -> MyPageSettings {
         let me = try await currentUserId()
         struct PageRow: Decodable {
@@ -104,13 +91,12 @@ extension AuroraAPI {
             let heading_font: String
             let accent_color: String?
             let backdrop_color: String?
-            // Your cards' look; absent before that migration is live.
             let card_style: String?
             let card_color: String?
-            let app_wide: Bool?
+            let app_wide: Bool
             let theme_note: String?
             let theme_book: SpaceBook?
-            // Showcases and favorites; absent before that migration is live.
+            // Showcases and favorites.
             let panel_order: [String]?
             let panels_hidden: [String]?
             let favorite_authors: [String]?
@@ -120,11 +106,8 @@ extension AuroraAPI {
             let featured_collection_id: UUID?
         }
         struct TopRow: Decodable { let book: SpaceBook? }
-        let columns = "status_text, status_set_at, status_pinned, backdrop, accent, heading_font, accent_color, backdrop_color, app_wide, theme_note, theme_book:books(id, title, authors, cover_url:shown_cover)"
-        let showcase = ", panel_order, panels_hidden, favorite_authors, favorite_series, prompts, featured_review_id, featured_collection_id"
-        func pages(_ select: String) async throws -> [PageRow] {
-            try await client.from("profile_pages").select(select).eq("user_id", value: me.uuidString).limit(1).execute().value
-        }
+        let columns = "\(Reads.myPageColumns), theme_book:books(\(Reads.bookCardColumns))"
+        async let pages: [PageRow] = client.from("profile_pages").select(columns).eq("user_id", value: me.uuidString).limit(1).execute().value
         async let tops: [TopRow] = client
             .from("top_books")
             .select(Reads.topBookColumns)
@@ -133,34 +116,12 @@ extension AuroraAPI {
             .execute()
             .value
         async let profile = editableProfile()
-        // Throws before the bookplate migration is live: the editor then leaves the section out.
         async let plate = bookplate(userId: me)
-        // Throws before the shelf look migration is live: the editor then leaves that section out.
         async let shelfLook = myShelfLookSettings(userId: me)
         // Night or Paper and the cover glow. No row yet: what this device shows.
         async let account = accountSettings()
-        // Before the showcase migration is live those columns don't exist: read the page as before.
-        var showcaseReady = true
-        // The same for the cards migration, which came after it.
-        var cardsReady = true
-        let page: PageRow?
-        do {
-            do {
-                page = try await pages(columns + showcase + Self.cardColumns).first
-            } catch let error as PostgrestError where error.code == Self.undefinedColumn {
-                cardsReady = false
-                page = try await pages(columns + showcase).first
-            }
-        } catch {
-            cardsReady = false
-            showcaseReady = false
-            page = try await pages(columns).first
-        }
-        let top = try await tops
         var settings = MyPageSettings()
-        settings.showcaseReady = showcaseReady
-        settings.cardsReady = cardsReady
-        if let page {
+        if let page = try await pages.first {
             settings.statusText = page.status_text ?? ""
             settings.statusSetAt = page.status_set_at
             settings.statusPinned = page.status_pinned
@@ -173,7 +134,7 @@ extension AuroraAPI {
                 rawCards: page.card_style,
                 cardColor: page.card_color
             )
-            settings.appWide = page.app_wide ?? true
+            settings.appWide = page.app_wide
             settings.themeBook = page.theme_book
             settings.themeNote = page.theme_note ?? ""
             settings.panels = ProfileShowcaseRules.resolvePanels(order: page.panel_order ?? [], hidden: page.panels_hidden ?? [])
@@ -183,87 +144,63 @@ extension AuroraAPI {
             settings.featuredReviewId = page.featured_review_id
             settings.featuredShelfId = page.featured_collection_id
         }
-        let mine = try? await profile
-        settings.favoriteGenres = mine?.favoriteGenres ?? []
-        settings.displayName = mine?.displayName ?? ""
-        do {
-            settings.bookplate = try await plate
-            settings.bookplateReady = true
-        } catch {
-            settings.bookplateReady = false
-        }
-        if let found = try? await shelfLook {
-            settings.shelfLook = found.look
-            settings.keepsakesEarned = found.earned
-            settings.shelfLookReady = true
-            settings.shelfBackReady = found.backReady
-            settings.shelfEdgeReady = found.edgeReady
-        }
-        // When it can't be read the editor leaves these out, so a save never resets them.
+        let mine = try await profile
+        settings.favoriteGenres = mine.favoriteGenres
+        settings.displayName = mine.displayName
+        settings.bookplate = try await plate
+        (settings.shelfLook, settings.keepsakesEarned) = try await shelfLook
+        // Only these are left out of the editor when they can't be read: a save never resets them.
         do { settings.look = try await account?.look ?? AppearancePrefs.deviceLook } catch { settings.look = nil }
-        settings.topBooks = top.compactMap(\.book)
+        settings.topBooks = try await tops.compactMap(\.book)
         return settings
     }
 
     /// Your shelf style, its back and the keepsakes set out, with the keepsakes your stamps have
-    /// earned. Throws before the shelf look migration is live; `backReady` and
-    /// `edgeReady` are false before the shelf back's and the shelf edge's are.
-    func myShelfLookSettings(userId: UUID) async throws -> (look: ShelfLook, earned: [Keepsake], backReady: Bool, edgeReady: Bool) {
+    /// earned.
+    func myShelfLookSettings(userId: UUID) async throws -> (look: ShelfLook, earned: [Keepsake]) {
         struct Stamp: Decodable { let key: String }
-        struct Row: Decodable {
-            let look: ShelfLook
-            let hasBack: Bool
-            let hasEdge: Bool
-            private enum Key: String, CodingKey { case back = "bookcase_back", edge = "bookcase_edge" }
-            init(from decoder: Decoder) throws {
-                look = try ShelfLook(from: decoder)
-                let columns = try? decoder.container(keyedBy: Key.self)
-                hasBack = columns?.contains(.back) ?? false
-                hasEdge = columns?.contains(.edge) ?? false
-            }
-        }
-        async let rows: [Row] = client
+        async let rows: [ShelfLook] = client
             .from("user_settings")
-            // Every column: the keepsakes' spots too once that migration is live, without
-            // failing before it is.
-            .select("*")
+            .select(Reads.shelfLookColumns)
             .eq("user_id", value: userId.uuidString)
             .limit(1)
             .execute()
             .value
         async let stamps: [Stamp] = client.from("user_achievements").select("key").eq("user_id", value: userId.uuidString).execute().value
-        let earned = ShelfLook.earned(stamps: ((try? await stamps) ?? []).map(\.key))
-        let row = try await rows.first
-        var look = row?.look ?? ShelfLook()
+        let earned = ShelfLook.earned(stamps: try await stamps.map(\.key))
+        var look = try await rows.first ?? ShelfLook()
         // A keepsake only stands while its stamp is held.
         look.keepsakes = look.keepsakes.filter { earned.contains($0) }
-        var backReady = row?.hasBack ?? false, edgeReady = row?.hasEdge ?? false
-        if row == nil {
-            // No settings saved yet, so no row to look at: ask for the columns themselves.
-            backReady = (try? await client.from("user_settings").select("bookcase_back").limit(1).execute()) != nil
-            edgeReady = (try? await client.from("user_settings").select("bookcase_edge").limit(1).execute()) != nil
-        }
-        return (look, earned, backReady, edgeReady)
+        return (look, earned)
     }
 
     /// Saves your shelf style and keepsakes. Keepsakes must be earned (the profile leaves out
     /// any that aren't, whatever is stored).
-    /// The back and the edge are written only once their migrations are live (`backReady`, `edgeReady`).
-    func saveShelfLook(_ look: ShelfLook, earned: [Keepsake], backReady: Bool, edgeReady: Bool) async throws {
+    func saveShelfLook(_ look: ShelfLook, earned: [Keepsake]) async throws {
         if let problem = look.problem(earned: earned) { throw SocialError.message(problem) }
         struct Row: Encodable {
             let user_id: UUID
             let bookcase_shelf: String
-            /// Left out of the row when nil.
-            let bookcase_back: String?
-            let bookcase_edge: String?
+            let bookcase_back: String
+            let bookcase_edge: String
             let bookcase_keepsakes: [String]
         }
         let row = Row(
             user_id: try await currentUserId(), bookcase_shelf: look.shelf.rawValue,
-            bookcase_back: backReady ? look.back.rawValue : nil, bookcase_edge: edgeReady ? look.edge.rawValue : nil,
+            bookcase_back: look.back.rawValue, bookcase_edge: look.edge.rawValue,
             bookcase_keepsakes: look.keepsakes.map(\.rawValue)
         )
+        try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
+    }
+
+    /// Stands your books on other boards, leaving the back and your keepsakes as they are.
+    /// Matches the website's setShelfStyleAction.
+    func setShelfStyle(_ style: ShelfLook.Style) async throws {
+        struct Row: Encodable {
+            let user_id: UUID
+            let bookcase_shelf: String
+        }
+        let row = Row(user_id: try await currentUserId(), bookcase_shelf: style.rawValue)
         try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
     }
 
@@ -312,25 +249,16 @@ extension AuroraAPI {
             let backdrop_color: String?
             let card_style: String?
             let card_color: String?
-            let app_wide: Bool?
+            let app_wide: Bool
         }
-        let columns = "backdrop, accent, heading_font, accent_color, backdrop_color, app_wide"
-        let page = { [client] (select: String) in
-            client.from("profile_pages").select(select).eq("user_id", value: me.uuidString).limit(1)
-        }
-        let rows: [Row]
-        do {
-            rows = try await page(columns + Self.cardColumns).execute().value
-        } catch let error as PostgrestError where error.code == Self.undefinedColumn {
-            rows = try await page(columns).execute().value
-        }
+        let rows: [Row] = try await client.from("profile_pages").select(Reads.pageThemeColumns).eq("user_id", value: me.uuidString).limit(1).execute().value
         guard let row = rows.first else { return nil }
         let theme = PageTheme(
             rawBackdrop: row.backdrop, rawAccent: row.accent, rawFont: row.heading_font,
             accentColor: row.accent_color, backdropColor: row.backdrop_color,
             rawCards: row.card_style, cardColor: row.card_color
         )
-        return (theme, row.app_wide ?? true)
+        return (theme, row.app_wide)
     }
 
     /// Saves everything on Customize your page at once. `look` (Night or Paper and the cover glow)
@@ -349,25 +277,16 @@ extension AuroraAPI {
             let app_wide: Bool
             let theme_book_id: UUID?
             let theme_note: String?
-            /// Your cards' look: left out of the request before that migration is live.
-            var cards: Cards?
-            /// Showcases and favorites: left out of the request before that migration is live.
-            var showcase: Showcase?
-
-            struct Cards {
-                let card_style: String
-                let card_color: String?
-            }
-
-            struct Showcase {
-                let panel_order: [String]
-                let panels_hidden: [String]
-                let favorite_authors: [String]
-                let favorite_series: [String]
-                let prompts: [PromptAnswer]
-                let featured_review_id: UUID?
-                let featured_collection_id: UUID?
-            }
+            let card_style: String
+            let card_color: String?
+            // Showcases and favorites.
+            let panel_order: [String]
+            let panels_hidden: [String]
+            let favorite_authors: [String]
+            let favorite_series: [String]
+            let prompts: [PromptAnswer]
+            let featured_review_id: UUID?
+            let featured_collection_id: UUID?
 
             enum CodingKeys: String, CodingKey {
                 case user_id, status_text, status_pinned, backdrop, accent, heading_font, accent_color, backdrop_color, app_wide, theme_book_id, theme_note
@@ -389,24 +308,21 @@ extension AuroraAPI {
                 try c.encode(app_wide, forKey: .app_wide)
                 try c.encode(theme_book_id, forKey: .theme_book_id)
                 try c.encode(theme_note, forKey: .theme_note)
-                if let cards {
-                    try c.encode(cards.card_style, forKey: .card_style)
-                    try c.encode(cards.card_color, forKey: .card_color)
-                }
-                guard let showcase else { return }
-                try c.encode(showcase.panel_order, forKey: .panel_order)
-                try c.encode(showcase.panels_hidden, forKey: .panels_hidden)
-                try c.encode(showcase.favorite_authors, forKey: .favorite_authors)
-                try c.encode(showcase.favorite_series, forKey: .favorite_series)
-                try c.encode(showcase.prompts, forKey: .prompts)
-                try c.encode(showcase.featured_review_id, forKey: .featured_review_id)
-                try c.encode(showcase.featured_collection_id, forKey: .featured_collection_id)
+                try c.encode(card_style, forKey: .card_style)
+                try c.encode(card_color, forKey: .card_color)
+                try c.encode(panel_order, forKey: .panel_order)
+                try c.encode(panels_hidden, forKey: .panels_hidden)
+                try c.encode(favorite_authors, forKey: .favorite_authors)
+                try c.encode(favorite_series, forKey: .favorite_series)
+                try c.encode(prompts, forKey: .prompts)
+                try c.encode(featured_review_id, forKey: .featured_review_id)
+                try c.encode(featured_collection_id, forKey: .featured_collection_id)
             }
         }
         struct Params: Encodable { let p_books: [UUID] }
         // Checked first, so nothing is saved when the bookplate can't be.
-        if s.bookplateReady, let problem = BookplateRules.problem(s.bookplate) { throw SocialError.message(problem) }
-        if s.shelfLookReady, let problem = s.shelfLook.problem(earned: s.keepsakesEarned) { throw SocialError.message(problem) }
+        if let problem = BookplateRules.problem(s.bookplate) { throw SocialError.message(problem) }
+        if let problem = s.shelfLook.problem(earned: s.keepsakesEarned) { throw SocialError.message(problem) }
         let status = ProfileSpaceRules.cleanLine(s.statusText, max: ProfileSpaceRules.statusMax)
         let note = ProfileSpaceRules.cleanLine(s.themeNote, max: ProfileSpaceRules.themeNoteMax)
         let panels = ProfileShowcaseRules.panelsToStore(s.panels)
@@ -422,34 +338,27 @@ extension AuroraAPI {
             app_wide: s.appWide,
             theme_book_id: s.themeBook?.id,
             theme_note: s.themeBook == nil || note.isEmpty ? nil : note,
-            cards: s.cardsReady
-                ? Row.Cards(card_style: s.theme.cards.rawValue, card_color: s.theme.cards == .custom ? s.theme.cardColor : nil)
-                : nil,
-            showcase: s.showcaseReady
-                ? Row.Showcase(
-                    panel_order: panels.order,
-                    panels_hidden: panels.hidden,
-                    favorite_authors: ProfileShowcaseRules.cleanNames(s.favoriteAuthors),
-                    favorite_series: ProfileShowcaseRules.cleanNames(s.favoriteSeries),
-                    prompts: ProfileShowcaseRules.cleanPrompts(s.prompts),
-                    featured_review_id: s.featuredReviewId,
-                    featured_collection_id: s.featuredShelfId
-                )
-                : nil
+            card_style: s.theme.cards.rawValue,
+            card_color: s.theme.cards == .custom ? s.theme.cardColor : nil,
+            panel_order: panels.order,
+            panels_hidden: panels.hidden,
+            favorite_authors: ProfileShowcaseRules.cleanNames(s.favoriteAuthors),
+            favorite_series: ProfileShowcaseRules.cleanNames(s.favoriteSeries),
+            prompts: ProfileShowcaseRules.cleanPrompts(s.prompts),
+            featured_review_id: s.featuredReviewId,
+            featured_collection_id: s.featuredShelfId
         )
         async let page = client.from("profile_pages").upsert(row, onConflict: "user_id").execute()
         async let top = client.rpc("set_top_books", params: Params(p_books: Array(s.topBooks.prefix(ProfileSpaceRules.topBooksMax).map(\.id)))).execute()
         _ = try await (page, top)
         // Favorite genres live on your profile (Settings edits the same list).
-        if s.showcaseReady { try await setFavoriteGenres(Array(s.favoriteGenres.prefix(ProfileShowcaseRules.genresMax))) }
+        try await setFavoriteGenres(Array(s.favoriteGenres.prefix(ProfileShowcaseRules.genresMax)))
         // So does your bookplate.
-        if s.bookplateReady {
-            try await setBookplate(s.bookplate)
-            // Your picture is a copy of it when you chose to use it. Your page is saved either way.
-            try? await refreshBookplatePicture(s.bookplate)
-        }
+        try await setBookplate(s.bookplate)
+        // Your picture is a copy of it when you chose to use it. Your page is saved either way.
+        try? await refreshBookplatePicture(s.bookplate)
         // Your shelf style and keepsakes live with your other bookcase settings.
-        if s.shelfLookReady { try await saveShelfLook(s.shelfLook, earned: s.keepsakesEarned, backReady: s.shelfBackReady, edgeReady: s.shelfEdgeReady) }
+        try await saveShelfLook(s.shelfLook, earned: s.keepsakesEarned)
         if let look { try await saveAppLook(look) }
     }
 }

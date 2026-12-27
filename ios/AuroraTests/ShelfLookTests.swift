@@ -277,8 +277,12 @@ final class ShelfLookTests: XCTestCase {
         XCTAssertEqual(try decode(#"{"shelf":"oak","edge":"round"}"#).edge, .labels)
         XCTAssertEqual(try decode(#"{"shelf":"oak","edge":"thin"}"#), ShelfLook(shelf: .oak, edge: .thin))
         XCTAssertEqual(try decode(#"{"bookcase_shelf":"glass","bookcase_edge":"thin"}"#), ShelfLook(shelf: .glass, edge: .thin))
-        XCTAssertEqual(ShelfLook.Edge.allCases.map(\.label), ["Labels", "Thin"])
+        XCTAssertEqual(ShelfLook.Edge.allCases.map(\.label), ["Labels", "Thin with ratings", "Thin with names"])
         for back in ShelfLook.Back.allCases {
+            for edge in ShelfLook.Edge.allCases {
+                let look = ShelfLook(shelf: .walnut, back: back, edge: edge, keepsakes: [.plant])
+                XCTAssertEqual(ShelfLook(stored: look.stored), look, "\(back) \(edge)")
+            }
             let look = ShelfLook(shelf: .walnut, back: back, edge: .thin, keepsakes: [.plant], spots: [.plant: .init(section: "a:b|c")])
             XCTAssertEqual(ShelfLook(stored: look.stored), look, back.rawValue)
         }

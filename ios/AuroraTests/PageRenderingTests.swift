@@ -18,7 +18,8 @@ final class PageRenderingTests: XCTestCase {
         }
     }
 
-    private func makeLayout(_ body: String) throws -> ChapterLayout {
+    private func makeLayout(_ body: String, size: CGSize? = nil) throws -> ChapterLayout {
+        let pageSize = size ?? pageSize
         let html = "<html xmlns:epub='http://www.idpf.org/2007/ops'><head><title>T</title></head><body>\(body)</body></html>"
         let dom = ChapterDOM(
             resource: EPUBResource(index: 0, href: "OEBPS/c.xhtml", mediaType: "application/xhtml+xml"),
@@ -63,6 +64,19 @@ final class PageRenderingTests: XCTestCase {
         let page = makePage(try makeLayout("<p>Some words on the page.</p><p><img src='a.png' alt=''/></p>"))
         XCTAssertGreaterThan(try count(in: page) { r, g, b in r < 100 && g < 100 && b < 100 }, 20, "no dark text pixels")
         XCTAssertGreaterThan(try count(in: page) { r, g, b in r > 200 && g < 60 && b < 60 }, 200, "the image wasn't drawn")
+    }
+
+    /// The space under a paragraph doesn't push its last line to the next page (Connor, 2026-12-27:
+    /// the left page of the unfolded Duo ended a line before the right one).
+    func testAPageKeepsAParagraphsLastLineWhenOnlyTheSpaceUnderItIsTooMuch() throws {
+        let body = "<p>one<br/>two<br/>three</p><p>four</p>"
+        let roomy = try makeLayout(body)
+        let manager = roomy.layoutManager(forPage: 0)
+        let three = (roomy.text.attributed.string as NSString).range(of: "three").location
+        let bottom = manager.lineFragmentUsedRect(forGlyphAt: manager.glyphIndexForCharacter(at: three), effectiveRange: nil).maxY
+        let tight = try makeLayout(body, size: CGSize(width: pageSize.width, height: bottom.rounded(.up) + 2))
+        XCTAssertEqual(tight.page(containingRendered: three), 0)
+        XCTAssertEqual(tight.range(ofPage: 1).location, (roomy.text.attributed.string as NSString).range(of: "four").location)
     }
 
     func testShowingAPageLeavesTheChapterLayoutAlone() throws {
