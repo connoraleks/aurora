@@ -70,7 +70,7 @@ final class SharedSoundEar: NSObject, NarrationEar {
                     self?.end(reason)
                 }
             } catch let error as NarrationTranscriber.Unavailable {
-                return end(error.errorDescription)
+                return end(error.errorDescription, forGood: error.isForGood)
             } catch {
                 return end("Speech-to-text couldn't get ready. Check your connection and try again.")
             }
@@ -101,11 +101,11 @@ final class SharedSoundEar: NSObject, NarrationEar {
     }
 
     /// It's over without being asked to stop.
-    private func end(_ reason: String?) {
+    private func end(_ reason: String?, forGood: Bool = false) {
         guard !isStopped else { return }
         let onEvent = onEvent
         stop()
-        onEvent?(.ended(reason))
+        if forGood, let reason { onEvent?(.unavailable(reason)) } else { onEvent?(.ended(reason)) }
     }
 
     private func begin(_ filter: SCContentFilter) async {
