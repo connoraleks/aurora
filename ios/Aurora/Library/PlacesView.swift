@@ -68,7 +68,7 @@ struct PlacesView: View {
     }
 
     private func row(_ place: any BookPlace) -> some View {
-        NavigationLink { PlaceView(key: place.key) } label: { PlaceRow(place: place) }
+        NavigationLink { PlaceView(key: place.key) } label: { ConnectedPlaceRow(place: place) }
     }
 
     /// "Home server", "iCloud and 2 more": what Settings says beside the page's name.
@@ -138,7 +138,7 @@ struct PlacesSettingsSection: View {
 
 // MARK: - Rows
 
-private struct PlaceRow: View {
+private struct ConnectedPlaceRow: View {
     let place: any BookPlace
 
     private var isOff: Bool { place.key == .iCloud && !BookPlaces.shared.cloud.isOn }
