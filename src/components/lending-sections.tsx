@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import {
   LENDING_COPY,
+  REMIND_FIRST,
   borrowOffer,
   borrowedLine,
   canHaveMoreTime,
@@ -116,7 +117,7 @@ export async function LendRow({
         <p className="text-sm text-ink-muted">{LENDING_COPY.privateBook}</p>
       ) : (
         <>
-          <LendForm copy={copyId} bookId={bookId} on={copy?.on ?? false} days={copy?.on ? copy.remind_days : 28} note={copy?.note ?? ""} waiting={waiting.length} />
+          <LendForm copy={copyId} bookId={bookId} on={copy?.on ?? false} days={copy?.on ? copy.remind_days : REMIND_FIRST} note={copy?.note ?? ""} waiting={waiting.length} />
           {libraryHidden && <p className="text-sm text-ink-muted">{LENDING_COPY.hiddenLibrary}</p>}
         </>
       )}

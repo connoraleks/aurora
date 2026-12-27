@@ -114,6 +114,31 @@ final class ClickThroughTests: XCTestCase {
 
     // MARK: Your bookcase
 
+    func testLendABookByHoldingIt() {
+        open("library")
+        let book = app.button("The Lantern Keeper")
+        reach(book)
+        book.press(forDuration: 1.2)
+        let lend = app.button("Lend this copy")
+        XCTAssertTrue(lend.waitForExistence(timeout: 20), "the menu doesn't offer to lend it")
+        keepPicture("lend-menu")
+        lend.tap()
+        XCTAssertTrue(text("Friends can now borrow your paper copy").waitForExistence(timeout: 20))
+        keepPicture("lend-lent")
+        // The menu says so now, and opens how it's lent.
+        XCTAssertTrue(lend.waitForNonExistence(timeout: 20))
+        book.press(forDuration: 1.2)
+        XCTAssertTrue(lend.waitForExistence(timeout: 20))
+        lend.tap()
+        XCTAssertTrue(app.navigationBars["Lend this copy"].waitForExistence(timeout: 20))
+        let borrow = app.switches.matching(NSPredicate(format: "label CONTAINS %@", "Friends can borrow it")).firstMatch
+        XCTAssertTrue(borrow.waitForExistence(timeout: 20))
+        XCTAssertEqual(borrow.value as? String, "1", "it isn't on the lending shelf")
+        keepPicture("lend-sheet")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Lend this copy"].waitForNonExistence(timeout: 20))
+    }
+
     func testChangeTheShelvesFromTheLibrary() {
         open("library", ["-showcaseShelf", "walnut|plant,cat"])
         let options = app.buttons["Filter and view"].firstMatch

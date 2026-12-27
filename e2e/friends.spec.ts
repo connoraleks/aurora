@@ -81,3 +81,42 @@ test("blocking a friend asks first, from their page and from the chat", async ({
   await robin.goto(sagesPage);
   await expect(robin.getByRole("main").getByText("Sage Tester")).toHaveCount(0);
 });
+
+test("a book is lent from its menu in the Library, and a friend can ask for it", async ({ reader }) => {
+  const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
+  await addToLibrary(sage, "The Lantern Keeper");
+  await robin.goto(await yourPage(sage));
+  await robin.getByRole("button", { name: "Add friend" }).click();
+  await expect(robin.getByRole("button", { name: "Cancel request" })).toBeVisible();
+  await sage.goto("/friends");
+  await sage.getByRole("listitem").filter({ hasText: "Friend request" }).getByRole("button", { name: "Accept" }).click();
+  await expect(sage.getByText("Friend request")).toHaveCount(0);
+
+  const lend = sage.getByRole("menuitem", { name: "Lend this copy" });
+  // Again when the menu is gone: the first press can come before the page's scripts, and closing
+  // the card of a new stamp closes the menu too.
+  const openMenu = () =>
+    expect(async () => {
+      if (!(await lend.isVisible())) await sage.getByRole("button", { name: "More for The Lantern Keeper" }).first().click({ timeout: 2000 });
+      await expect(lend).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 25_000 });
+  await sage.goto("/shelf");
+  await openMenu();
+  await lend.click();
+  await expect(sage.getByText("Friends can now borrow your paper copy")).toBeVisible();
+  // It says so from now on, and goes to everything about it.
+  await sage.reload();
+  await openMenu();
+  await expect(lend).toContainText("Friends can borrow it");
+  await lend.click();
+  await sage.waitForURL(/\/books\/.*#lend$/);
+  await expect(sage.getByRole("switch", { name: "Friends can borrow it" })).toBeChecked();
+
+  await robin.goto("/friends/lending");
+  await robin.getByRole("main").getByRole("link", { name: /The Lantern Keeper/ }).first().click();
+  await robin.getByRole("button", { name: "Ask to borrow" }).click();
+  await expect(robin.getByRole("button", { name: "Ask to borrow" })).toHaveCount(0);
+  await sage.goto("/shelf");
+  await openMenu();
+  await expect(lend).toContainText("Robin asked");
+});

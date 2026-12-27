@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What happens when you hold a book, anywhere it shows: a lifted preview and a menu. One of
-/// your own: log, finish, move, shelve, re-cover, recommend, share or remove it, without
+/// your own: log, finish, move, shelve, re-cover, recommend, lend, share or remove it, without
 /// opening the book page. Any other book: add it (Want to read, Start reading), recommend or
 /// share it. On a friend's bookcase, a book they want to read can also be given to them. Every tab has `.bookActions(_:)` on its NavigationStack; a cover or row takes
 /// `.bookMenu(bookId:title:…)`, or `.bookMenu(entry)` where the screen has the shelf entry.
@@ -10,7 +10,7 @@ import SwiftUI
 @Observable
 final class BookActions {
     enum Sheet: Identifiable {
-        case log(ShelfEntry), finishDate(ShelfEntry), cover(ShelfEntry), newShelf(ShelfEntry)
+        case log(ShelfEntry), finishDate(ShelfEntry), cover(ShelfEntry), newShelf(ShelfEntry), lend(ShelfEntry)
         /// The finish-date sheet starting on a day (YYYY-MM-DD): a book dropped on a year.
         case finishOn(ShelfEntry, String)
         /// Recommend a book (by id and title) to friends; it needn't be in your library.
@@ -26,6 +26,7 @@ final class BookActions {
             case .finishOn(let e, let day): return "finish-\(e.id)-\(day)"
             case .cover(let e): return "cover-\(e.id)"
             case .newShelf(let e): return "shelf-\(e.id)"
+            case .lend(let e): return "lend-\(e.id)"
             }
         }
     }
@@ -119,6 +120,22 @@ final class BookActions {
             show(on ? "Added to \(collection.name)" : "Taken off \(collection.name)") {
                 try? await self.api.setOnCollection(collection.id, entryId: entry.id, on: !on)
                 await self.shelf?.reloadCollections()
+            }
+        }
+    }
+
+    /// Puts your copy on the lending shelf, with the reminder every copy starts with.
+    func lend(_ entry: ShelfEntry) {
+        Task {
+            await perform(binding(\.error)) { try await self.api.setLending(copyId: entry.id, on: true, remindDays: LendingRules.remindFirst, note: "") }
+            await shelf?.reloadLoans()
+            guard error == nil else { return }
+            Haptics.success()
+            // Only me: no friend sees it yet, so say so instead of leaving them to wonder.
+            let hidden = (try? await api.publicPageChoice())?.shelfVisibility == "only_me"
+            show(hidden ? Lending.lentHidden : Lending.lentNow) {
+                try? await self.api.setLending(copyId: entry.id, on: false, remindDays: nil, note: "")
+                await self.shelf?.reloadLoans()
             }
         }
     }
@@ -229,12 +246,27 @@ struct BookMenuItems: View {
         Divider()
         Button("Choose cover art", systemImage: "photo") { actions.sheet = .cover(entry) }
         Button("Recommend to a friend", systemImage: "paperplane") { actions.sheet = .recommend(entry.bookId, entry.book.title) }
+        lend
         if let gift { GiveBookButton(gift: gift) }
         ShareLink(item: AppConfig.bookURL(entry.bookId)) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
         Divider()
         Button("Remove from library", systemImage: "trash", role: .destructive) { actions.removing = entry }
+    }
+
+    /// "Lend this copy": one tap puts it on the lending shelf. Once it's there, or out with a
+    /// friend, the same row says so and opens everything about it.
+    @ViewBuilder private var lend: some View {
+        let copy = shelf.lending.first { $0.userBookId == entry.id }
+        if let choice = Lending.menuChoice(copy, borrowed: shelf.borrowed(bookId: entry.bookId) != nil) {
+            Button {
+                if choice.on { actions.sheet = .lend(entry) } else { actions.lend(entry) }
+            } label: {
+                Label("Lend this copy", systemImage: LendingSymbol.name)
+                if choice.on { Text(choice.value) }
+            }
+        }
     }
 }
 
@@ -428,6 +460,8 @@ private struct BookActionsHost: ViewModifier {
                         try await actions.api.createCollection(name: name, entryId: entry.id)
                         await shelf.reloadCollections()
                     }
+                case .lend(let entry):
+                    LendSheet(api: actions.api, entry: entry)
                 case .recommend(let bookId, let title):
                     ShareWithFriendsSheet(api: actions.api, bookId: bookId, title: title,
                                           startPercent: shelf.entry(bookId: bookId)?.progressPercent)

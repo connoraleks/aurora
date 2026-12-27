@@ -121,12 +121,59 @@ struct LendRow: View {
     }
 }
 
+/// The same, from the menu behind a book: how your copy is lent, who has it and who waits.
+struct LendSheet: View {
+    let api: AuroraAPI
+    let entry: ShelfEntry
+    @Environment(ShelfModel.self) private var shelf
+    @State private var typing = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 14) {
+                        BookCoverView(title: entry.book.title, author: entry.book.authors.first, url: entry.coverUrl.flatMap(URL.init(string:)), width: 56)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(entry.book.title).font(Theme.display(20)).foregroundStyle(Theme.ink)
+                            if let author = entry.book.authors.first {
+                                Text(author).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                    }
+                    LendRowContent(
+                        api: api, entry: entry, copy: shelf.lending.first { $0.userBookId == entry.id },
+                        isPrivate: shelf.privateCopies.contains(entry.id), today: Lending.today(), typing: $typing
+                    )
+                    .glassPanel()
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+                .readableColumn()
+            }
+            .ambientBackground()
+            .scrollContentBackground(.hidden)
+            .navigationTitle("Lend this copy")
+            .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem(.trailing)
+        }
+        .sheetClose(unsaved: typing)
+        .followsAppTheme()
+    }
+}
+
 private struct LendRowContent: View {
     let api: AuroraAPI
     let entry: ShelfEntry
     let copy: MyCopy?
     let isPrivate: Bool
     let today: String
+    /// Words typed and not saved yet, for a sheet that asks before they are lost.
+    var typing: Binding<Bool> = .constant(false)
 
     /// The switch and the reminder as they were just set, until the answer is back.
     private struct Choice: Equatable {
@@ -146,8 +193,9 @@ private struct LendRowContent: View {
     @State private var error: String?
 
     private var waiting: [LoanRequest] { copy?.waiting ?? [] }
-    private var choice: Choice { ahead ?? Choice(on: copy?.on ?? false, days: copy?.on == true ? copy?.remindDays : 28) }
+    private var choice: Choice { ahead ?? Choice(on: copy?.on ?? false, days: copy?.on == true ? copy?.remindDays : LendingRules.remindFirst) }
     private var typedNote: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var unsaved: Bool { (choice.on && typedNote != (copy?.note ?? "")) || (askingBack && !backNote.isEmpty) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -168,6 +216,7 @@ private struct LendRowContent: View {
         }
         .disabled(busy)
         .onChange(of: copy?.note, initial: true) { _, saved in note = saved ?? "" }
+        .onChange(of: unsaved) { _, now in typing.wrappedValue = now }
         .task { libraryHidden = (try? await api.publicPageChoice())?.shelfVisibility == "only_me" }
         .screenConfirmation("Take it off the lending shelf?", isPresented: $takingOff) {
             Button("Take it off", role: .destructive) { save(Choice(on: false, days: choice.days)) }

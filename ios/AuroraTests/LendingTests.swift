@@ -69,6 +69,15 @@ final class LendingTests: XCTestCase {
         XCTAssertEqual(Lending.rowValue(mine(kept: true, waiting: [asked()])), "Yours for now")
     }
 
+    func testTheMenuBehindABook() {
+        XCTAssertEqual(Lending.menuChoice(nil, borrowed: false), .init(on: false, value: "Off"))
+        XCTAssertEqual(Lending.menuChoice(mine(waiting: [asked()]), borrowed: false), .init(on: true, value: "Leo asked"))
+        XCTAssertEqual(Lending.menuChoice(mine(loan: out()), borrowed: false), .init(on: true, value: "With Priya"))
+        // A friend's copy isn't yours to lend on; your own of the same book still is.
+        XCTAssertNil(Lending.menuChoice(nil, borrowed: true))
+        XCTAssertEqual(Lending.menuChoice(mine(), borrowed: true)?.on, true)
+    }
+
     func testHowFarTheyAreOnlyWhenItMaySay() {
         XCTAssertEqual(
             [(priya, 34), (priya, 100), (priya, 0), (priya, nil), (nil, nil)].map { (who: Person?, percent: Double?) in Lending.holderLine(who, percent: percent) },

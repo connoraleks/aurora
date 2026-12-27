@@ -2,8 +2,11 @@
 
 import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
+import { setLendingAction } from "@/app/(app)/friends/lending/actions";
 import type { BookMenuState } from "@/components/book-menu";
-import { getMyCollections } from "@/lib/data";
+import { REMIND_FIRST, lendMenu } from "@/domain/lending";
+import { getMyCollections, getMySettings } from "@/lib/data";
+import { getMyBorrowing, getMyLending } from "@/lib/lending";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { trackUsage } from "@/lib/usage-stats";
 
@@ -17,9 +20,11 @@ export async function bookMenuStateAction(bookId: string): Promise<BookMenuState
   const viewer = await getViewer();
   if (!id.success || !viewer) return { entry: null, shelves: [] };
   const supabase = await createClient();
-  const [{ data: row }, collections] = await Promise.all([
+  const [{ data: row }, collections, lending, borrowing] = await Promise.all([
     supabase.from("user_books").select("id, status, stack_id").eq("user_id", viewer.id).eq("book_id", id.data).maybeSingle(),
     getMyCollections(),
+    getMyLending(),
+    getMyBorrowing(),
   ]);
   if (!row) return { entry: null, shelves: [] };
   // A stack of one shows as a plain book: nothing to take it out of.
@@ -33,7 +38,7 @@ export async function bookMenuStateAction(bookId: string): Promise<BookMenuState
     inStack = (count ?? 0) > 1;
   }
   return {
-    entry: { id: row.id as string, status: row.status as string, inStack },
+    entry: { id: row.id as string, status: row.status as string, inStack, lend: lendMenu({ id: row.id as string, bookId: id.data }, lending, borrowing) },
     shelves: collections.map((c) => ({ id: c.id, name: c.name, on: c.entryIds.includes(row.id as string) })),
   };
 }
@@ -62,6 +67,23 @@ export async function quickShelveAction(bookId: string, status: "want_to_read" |
   // The page the menu was opened on (a profile, search, a club) shows it too.
   refresh();
   return { ok: true };
+}
+
+/**
+ * From the book menu: put your copy on the lending shelf, with the reminder every copy starts
+ * with. `hidden`: your library is set to Only me, so no friend sees it yet.
+ */
+export async function quickLendAction(entryId: string, bookId: string): Promise<{ error?: string; hidden?: boolean }> {
+  const form = new FormData();
+  form.set("copy", entryId);
+  form.set("bookId", bookId);
+  form.set("on", "true");
+  form.set("days", String(REMIND_FIRST));
+  const { error } = await setLendingAction(form);
+  if (error) return { error };
+  // The page the menu was opened on (Home, a profile, search) shows it too.
+  refresh();
+  return { hidden: (await getMySettings()).shelf_visibility === "only_me" };
 }
 
 /** From the book menu: take a book out of your library, staying on the page you're on. */

@@ -52,7 +52,7 @@ import type { TagCount } from "@/domain/book-tags";
 import { DEFAULT_SHELF_LOOK, keepsakeGaps, keepsakeSpots, keepsakeStand, type Keepsake, type ShelfEdge, type ShelfLook } from "@/domain/shelf-look";
 import { seriesGenres, seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
-import type { LoanShelf } from "@/domain/lending";
+import { lendMenu, type Borrowing, type LoanShelf, type MyCopy } from "@/domain/lending";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { KeepsakeButton } from "./keepsake-card";
@@ -77,6 +77,9 @@ type Standing =
  * reading now, read (by year), want to read and didn't finish, with their custom shelves as
  * filters. Used for your own Shelf page and for a profile, which is what friends see.
  */
+/** Nothing lent and nothing borrowed. */
+const NOT_LENDING: { lending: MyCopy[]; borrowing: Borrowing[] } = { lending: [], borrowing: [] };
+
 export function Bookcase({
   entries,
   collections,
@@ -106,6 +109,7 @@ export function Bookcase({
   ownDates,
   giveTo,
   loans = [],
+  lends = NOT_LENDING,
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -169,6 +173,8 @@ export function Bookcase({
   giveTo?: GiftFriend;
   /** Your own Library: the Lending and Borrowed shelves, which fill themselves. `shelfId` opens one like any shelf. */
   loans?: LoanShelf[];
+  /** Your own bookcase: what you lend and borrow, for "Lend this copy" in each book's menu. */
+  lends?: { lending: MyCopy[]; borrowing: Borrowing[] };
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const loan = shelfId && !selected ? (loans.find((l) => l.id === shelfId) ?? null) : null;
@@ -250,7 +256,7 @@ export function Bookcase({
           bookId={entry.book.id}
           title={entry.book.title}
           known={{
-            entry: { id: entry.id, status: entry.status, inStack: !!entry.stack_id && !!stacks?.[entry.stack_id] },
+            entry: { id: entry.id, status: entry.status, inStack: !!entry.stack_id && !!stacks?.[entry.stack_id], lend: lendMenu({ id: entry.id, bookId: entry.book.id }, lends.lending, lends.borrowing) },
             shelves: collections.map((c) => ({ id: c.id, name: c.name, on: c.entryIds.includes(entry.id) })),
           }}
           compact={compact}
