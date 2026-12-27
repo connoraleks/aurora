@@ -69,8 +69,8 @@ goes to nobody else.
 ## Turning it off
 
 "Borrowing book files" on `/reports`: for everybody, or club by club. It works without an app update.
-Open books close, and nobody gets an address. The copies stay in their owners' iCloud, so turning it on
-again brings everything back; a member can take theirs out with Stop sharing.
+Open books close, and nobody gets an address. The copies stay in their owners' iCloud meanwhile, so
+turning it on again brings everything back.
 
 ## The home computer version
 
