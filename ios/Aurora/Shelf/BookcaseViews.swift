@@ -991,6 +991,7 @@ private struct CoverTile<Item: BookcaseItem>: View {
             } else if let loan {
                 // Who has it matters more than its name, whatever the edge.
                 Text(loan.words).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                    .dynamicTypeSize(...ShelfFace.largestType)
             } else if face?.edge == .names {
                 ThinName(number: note.number, title: item.bookcaseTitle)
             } else {

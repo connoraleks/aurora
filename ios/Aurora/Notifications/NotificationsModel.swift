@@ -166,6 +166,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return configuration
     }
 
+    /// Books from a home server that finished downloading while the app wasn't running.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        guard identifier == PlaceNetwork.downloadsName else { return completionHandler() }
+        PlaceNetwork.shared.wake(completionHandler)
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Task { @MainActor in PushRegistration.shared.didRegister(deviceToken: deviceToken) }
     }

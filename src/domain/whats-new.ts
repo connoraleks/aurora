@@ -48,7 +48,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-27e",
     // The lending shelf: about when its pull request merges.
-    liveAt: "2026-12-27T23:00:00Z",
+    liveAt: "2026-12-27T18:00:00Z",
     items: [
       {
         title: "Borrow paper books and comics from friends",
@@ -72,9 +72,38 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     ],
   },
   {
+    id: "2026-12-27d",
+    // Home servers and "Where your books live": when their pull request merged.
+    liveAt: "2026-12-27T16:50:00Z",
+    items: [
+      {
+        title: "Your home server's books, in the app",
+        headline: true,
+        how: "Connect your Audiobookshelf server and its audiobooks, ebooks and comics download when you open them. The ones you track find their file by themselves.",
+        icon: "download",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
+      },
+      {
+        title: "Books from your Dropbox",
+        how: "Connect it once and put ebooks, comics and audiobooks in its Book Worms folder. The app sees that folder and nothing else.",
+        icon: "download",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
+      },
+      {
+        title: "One page for where your books live",
+        how: "iCloud, your home server, Dropbox and folders from Google Drive, OneDrive or a computer, all in Settings. See what's in each, and download it all at once.",
+        icon: "list",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
     id: "2026-12-27b",
-    // Shelf style in the Library's options: about when its pull request merges.
-    liveAt: "2026-12-27T20:00:00Z",
+    // Shelf style in the Library's options: when its pull request merged.
+    liveAt: "2026-12-27T03:45:00Z",
     items: [
       {
         title: "Change your shelves from the Library",
@@ -86,8 +115,8 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-27a",
-    // Shelf edge: about when its pull request merges.
-    liveAt: "2026-12-27T19:00:00Z",
+    // Shelf edge: when the last of its pull requests merged.
+    liveAt: "2026-12-27T03:07:00Z",
     items: [
       {
         title: "Labels or thin shelves, your pick",
@@ -99,8 +128,8 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-26c",
-    // The author page: about when its pull request merges.
-    liveAt: "2026-12-27T18:00:00Z",
+    // The author page: when its pull request merged.
+    liveAt: "2026-12-27T00:56:00Z",
     items: [
       {
         title: "See your place in an author's books",
@@ -117,13 +146,13 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-26b",
-    // iCloud library and exact place: about when their pull request merges.
-    liveAt: "2026-12-27T18:00:00Z",
+    // iCloud library and exact place: when their pull request merged.
+    liveAt: "2026-12-26T22:59:00Z",
     items: [
       {
         title: "Your ebooks and comics on every device",
         headline: true,
-        how: "Keep them in your own iCloud and they show up on your other iPhones and iPads, ready to download. Turn it on in Settings, under Book files.",
+        how: "Keep them in your own iCloud and they show up on your other iPhones and iPads, ready to download. Turn it on in Settings, under Where your books live.",
         icon: "download",
         action: { label: "Open Settings", to: "settings" },
         platforms: ["ios"],
@@ -144,8 +173,8 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-26a",
-    // Profile banner and lit shelves: about when their pull request merges.
-    liveAt: "2026-12-26T22:00:00Z",
+    // Profile banner and lit shelves: when their pull request merged.
+    liveAt: "2026-12-26T20:45:00Z",
     items: [
       {
         title: "Your books are the banner on your profile",

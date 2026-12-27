@@ -80,7 +80,7 @@ struct SettingsView: View {
                     appearanceSection
                     FinishMomentSection(api: api)
                     readingSection
-                    CloudSettingsSection()
+                    PlacesSettingsSection()
                     NotificationSettingsSection(api: api)
                     privacySection.id(Self.privacyAnchor)
                     accountSection

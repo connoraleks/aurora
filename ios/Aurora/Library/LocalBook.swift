@@ -59,11 +59,12 @@ struct LocalBook: Codable, Identifiable, Hashable {
     /// of a later book know the people from the earlier ones (`SeriesMemory`).
     var series: LocalSeries?
 
-    /// The file in a linked folder this was copied from ("<folder id>/<path in folder>"),
-    /// so the folder's list knows it's already on the phone.
+    /// The book in one of the reader's places this came from (`PlaceKey.ref`), so the place's list
+    /// knows it's already on the phone. For a home server it is also where to fetch it again.
     var sourceKey: String?
 
-    // The file in the reader's iCloud (`CloudLibrary`, `CloudShelf`). Never set for audiobooks.
+    // The file in the reader's iCloud (`CloudLibrary`, `CloudShelf`). Never set for audiobooks,
+    // but for `awaitsDownload`, which every place uses.
 
     /// Its path in the app's iCloud folder. Nil while it isn't kept there.
     var cloudPath: String?

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Learns how long a "position" (a page of the book, as the reader lays it out) takes this reader, so the
-/// reader can say how much time is left in the chapter and the book.
+/// reader can say how much time is left in the book.
 ///
 /// Page turns are timed; jumps (table of contents, links) and long pauses are ignored.
 /// The estimate is an exponential moving average so it settles quickly but keeps

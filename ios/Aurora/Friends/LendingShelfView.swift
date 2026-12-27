@@ -227,6 +227,7 @@ private struct FriendCopyTile: View {
                     .mirrors(picture, in: face)
             } else {
                 Text(label.words).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                    .dynamicTypeSize(...ShelfFace.largestType)
             }
         }
         .hoverEffect(.lift)

@@ -52,9 +52,8 @@ export default function TermsPage() {
       </Section>
 
       <Section title="Books and files">
-        Book files you open in the app stay on your device, and in your own iCloud if you turn that on. Book Worms
-        never gets them and never shares them with anyone. Only open
-        files you have the right to use. Book details and covers come from public catalogs and belong to their
+        Book files you open in the app stay on your device and in the places you connect: your own iCloud, your home
+        server, your Dropbox or a folder you choose. Book Worms never gets them and never shares them with anyone. Only open files you have the right to use. Book details and covers come from public catalogs and belong to their
         owners.
       </Section>
 
