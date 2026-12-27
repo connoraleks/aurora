@@ -21,6 +21,7 @@ import {
   quietly,
   readerContext,
   subjectsByWork,
+  wearRowCovers,
   type SeedBook,
 } from "@/lib/discovery";
 import { CLUB_MEMBER_COLUMNS } from "@/lib/reads";
@@ -165,7 +166,7 @@ export async function loadClubWishlistRows(
       mutedAuthors: ctx.muted,
     },
   });
-  await inTime(addOutsideRatings(rows), OUTSIDE_MS, undefined);
+  await Promise.all([inTime(addOutsideRatings(rows), OUTSIDE_MS, undefined), wearRowCovers(supabase, rows, ctx.lang)]);
   return {
     rows: rows.map((r) => ({ ...r, items: r.items.map((s) => ({ ...s, clubId })) })),
     note: wishNote(rows, others),

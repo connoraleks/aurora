@@ -187,6 +187,8 @@ describe("book covers", () => {
          ('CU old, checked yesterday', null, now() - interval '1 day', now() - interval '90 days', null),
          ('CU old, checked last week', null, now() - interval '8 days', now() - interval '90 days', null),
          ('CU has a cover', '${ol(30)}', null, now(), null),
+         ('CU opened from a suggestion, never checked', '${ol(31)}', null, now() - interval '2 hours', null),
+         ('CU cover checked', '${ol(32)}', now() - interval '90 days', now() - interval '90 days', null),
          ('CU single issue', null, null, now(), 'issue')`,
     );
     await db.admin(
@@ -197,8 +199,20 @@ describe("book covers", () => {
       "CU never checked",
       "CU new, checked yesterday",
       "CU old, checked last week",
+      "CU opened from a suggestion, never checked",
     ]);
     await expect(db.as(reader, (q) => q("select * from public.cover_catch_up_batch(10)"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("keeps the covers picked for suggested books to the server", async () => {
+    const add = (work: string, cover: string | null) =>
+      db.asServer((q) => q("insert into public.work_covers (open_library_id, title, cover_url) values ($1, 'A Suggestion', $2)", [work, cover]));
+    await add("OL991W", ol(40));
+    await add("OL992W", null);
+    await expect(add("OL993W", "https://x.test/c.jpg")).rejects.toThrow(/check constraint/);
+    await expect(add("not a work", null)).rejects.toThrow(/check constraint/);
+    await expect(db.as(reader, (q) => q("select * from public.work_covers"))).rejects.toThrow(/permission denied/);
+    await expect(db.as(reader, (q) => q("insert into public.work_covers (open_library_id, title) values ('OL994W', 'Mine')"))).rejects.toThrow(/permission denied/);
   });
 
   it("lets readers choose cover art for their own copy only", async () => {
