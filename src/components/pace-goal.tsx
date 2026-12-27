@@ -1,12 +1,12 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
-import { removePaceGoalAction, savePaceGoalAction, type FinishState } from "@/app/(app)/goals/actions";
+import { useId, useState } from "react";
+import { removePaceGoalAction, savePaceGoalAction } from "@/app/(app)/goals/actions";
+import { GoalDayRow, GoalFormEnd, useGoalSave } from "@/components/goal-form";
 import { Button } from "@/components/ui/button";
-import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
 import { QuietButton } from "@/components/ui/quiet-button";
-import { latestFinishBy, planAmount, type DailyAverage } from "@/domain/finish-by";
+import { planAmount, type DailyAverage } from "@/domain/finish-by";
 import { PACE_MAX, paceProgress, startingUnit, suggestEnd, suggestTarget, weekLabel, type PaceGoal, type PaceUnit, type WeekAverage } from "@/domain/pace-goal";
 import { formatCount } from "@/domain/stats";
 import { cn } from "@/lib/cn";
@@ -120,22 +120,15 @@ function PaceForm({
   onDone: () => void;
 }) {
   const id = useId();
-  const [pending, run] = useTransition();
-  const [error, setError] = useState<string>();
+  const { pending, error, run } = useGoalSave(onDone);
   const [target, setTarget] = useState(String(fresh || !goal ? suggestTarget(start, unit) : goal.target));
   const [day, setDay] = useState(fresh || !goal ? suggestEnd(today) : goal.endsOn);
-  const act = (action: () => Promise<FinishState>) =>
-    run(async () => {
-      const result = await action();
-      if (result.ok) onDone();
-      else setError(result.error);
-    });
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        act(() => savePaceGoalAction({ unit, from: start, target: Number(target), endsOn: day }));
+        run(() => savePaceGoalAction({ unit, from: start, target: Number(target), endsOn: day }));
       }}
       className="flex flex-col gap-3"
     >
@@ -157,38 +150,14 @@ function PaceForm({
         />
         <span>{unit} a day</span>
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink">
-        <label htmlFor={`${id}-day`} className="font-medium">
-          By
-        </label>
-        <Input
-          id={`${id}-day`}
-          type="date"
-          required
-          min={today}
-          max={latestFinishBy(today)}
-          value={day}
-          onChange={(e) => setDay(e.target.value)}
-          style={{ width: "11rem" }}
-        />
-      </div>
+      <GoalDayRow label="By" id={`${id}-day`} day={day} onDay={setDay} today={today} required />
       {/* A first goal has just been told this, right above the form. */}
       {goal && (
         <p id={`${id}-now`} className="text-sm text-ink-muted">
           {fresh ? `You read about ${formatCount(start)} a day now.` : `You started at ${formatCount(start)} a day.`}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
-        {goal && (
-          <button type="button" disabled={pending} onClick={() => act(removePaceGoalAction)} className="tap-target text-sm text-ink-faint hover:text-ink">
-            Remove the goal
-          </button>
-        )}
-      </div>
-      {error && <ErrorText>{error}</ErrorText>}
+      <GoalFormEnd pending={pending} remove={goal && { onClick: () => run(removePaceGoalAction), children: "Remove the goal" }} error={error} />
     </form>
   );
 }
