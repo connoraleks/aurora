@@ -153,6 +153,8 @@ final class BookPageModel {
     /// "Get a copy" as the website sent it, and whether this reader's App Store allows links
     /// to shops (the US one does). Until the App Store answers, only free copies show.
     private var allCopies: GetACopy?
+    /// Friends' paper copies of it, for "Borrow Priya's copy"; none once you have one of them.
+    private(set) var borrowOffers: [FriendCopy] = []
     private var purchaseLinks = false
     private var loadedFor: UUID?
 
@@ -175,9 +177,16 @@ final class BookPageModel {
         async let ratings: Void = loadRatings(api, bookId)
         async let people: Void = loadPeople(api, bookId)
         async let copies: Void = loadCopies(api, bookId)
+        async let offers: Void = loadBorrowOffers(api: api, bookId: bookId)
         me = try? await api.currentUserId()
         if let profile = try? await api.editableProfile() { filterProfanity = profile.filterProfanity }
-        _ = await (details, ratings, people, copies)
+        _ = await (details, ratings, people, copies, offers)
+    }
+
+    /// Also after asking for one, or giving one back.
+    func loadBorrowOffers(api: AuroraAPI, bookId: UUID) async {
+        let copies = await api.friendsLending(bookId: bookId)
+        borrowOffers = copies.contains(where: \.withMe) ? [] : copies
     }
 
     private func loadCopies(_ api: AuroraAPI, _ bookId: UUID) async {

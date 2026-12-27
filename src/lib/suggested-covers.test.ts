@@ -62,6 +62,9 @@ const suggestion = (openLibraryId: string | null = OBH, coverId = GERMAN): BookC
   publishedYear: 2026, pageCount: 400, isbn13: null, openLibraryId, googleBooksId: null,
 });
 const asked: string[] = [];
+/** Ace's records on Open Library, and where each cover came from; a test can add to them. */
+let aceEditions: Row[] = [];
+let sources: Record<string, string> = {};
 
 async function wear(books: BookCandidate[], lang = "eng") {
   const { wearLibraryCovers } = await import("./suggested-covers");
@@ -77,6 +80,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout"], shouldAdvanceTime: true, advanceTimeDelta: 200 });
   for (const t of Object.keys(tables)) tables[t] = [];
   saved.length = asked.length = background.length = 0;
+  aceEditions = [{ key: "/books/OL2M", covers: [ACE] }];
+  sources = {};
   vi.stubGlobal("fetch", async (input: string) => {
     const url = new URL(String(input));
     asked.push(url.pathname);
@@ -85,10 +90,10 @@ beforeEach(() => {
         size: 2,
         entries: [
           { key: "/books/OL1M", title: "Operation Bounce House", languages: [{ key: "/languages/ger" }], covers: [GERMAN], publishers: ["TOR"] },
-          { key: "/books/OL2M", title: "Operation Bounce House", languages: [{ key: "/languages/eng" }], covers: [ACE], publishers: ["Ace"] },
+          ...aceEditions.map((e) => ({ title: "Operation Bounce House", languages: [{ key: "/languages/eng" }], publishers: ["Ace"], isbn_13: ["9780593956090"], ...e })),
         ],
       });
-    if (url.host === "covers.openlibrary.org") return Response.json({ width: 330, height: 500 });
+    if (url.host === "covers.openlibrary.org") return Response.json({ width: 330, height: 500, source_url: sources[/(\d+)\.json$/.exec(url.pathname)?.[1] ?? ""] });
     return Response.json({ title: "Operation Bounce House" });
   });
 });
@@ -124,6 +129,24 @@ describe("suggested covers", () => {
     // Another language has its own answer.
     expect(await wear([suggestion()], "ger")).toEqual([cover(GERMAN)]);
     expect(background).toHaveLength(1);
+  });
+
+  it("takes a clean picture over a library's scan of the same edition", async () => {
+    const scan = "https://archive.org/download/isbn_9780593956090/page/cover_w500_h500.jpg";
+    sources = { [ACE]: scan, 21: scan };
+    aceEditions = [{ key: "/books/OL2M", covers: [ACE] }, { key: "/books/OL3M", covers: [21, 22] }, { key: "/books/OL4M", covers: [23], isbn_13: ["9781399745123"] }];
+    await wear([suggestion()]);
+    await runBackground();
+    expect(await wear([suggestion()])).toEqual([cover(22)]);
+  });
+
+  it("keeps the library's scan when that edition has no other picture", async () => {
+    sources = { [ACE]: "https://archive.org/download/isbn_9780593956090/page/cover_w500_h500.jpg" };
+    // A clean cover of another edition is another cover: not ours to swap in.
+    aceEditions = [{ key: "/books/OL2M", covers: [ACE] }, { key: "/books/OL4M", covers: [23], isbn_13: ["9781399745123"] }];
+    await wear([suggestion()]);
+    await runBackground();
+    expect(await wear([suggestion()])).toEqual([cover(ACE)]);
   });
 
   it("keeps the cover when the book is added, without asking again", async () => {

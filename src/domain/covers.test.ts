@@ -8,7 +8,11 @@ import {
   pickEdition,
   publisherLine,
   isbn10to13,
+  isCleanCover,
+  isLibraryScan,
   isPortraitCover,
+  rankEditions,
+  sameEditionCovers,
   titleInLanguage,
   titleKey,
   localTitle,
@@ -102,7 +106,7 @@ describe("covers", () => {
         {
           key: "/books/OL62599817M",
           title: "The Gate of the Feral Gods",
-          covers: [-1, 15258911],
+          covers: [-1, 15258911, 15258912],
           languages: [{ key: "/languages/eng" }],
           publishers: ["Penguin Publishing Group"],
           publish_date: "03/11/2025",
@@ -121,6 +125,7 @@ describe("covers", () => {
       publishDate: "03/11/2025",
       format: "Hardcover",
       isbn13: "9780593955970",
+      otherCovers: [15258912],
     });
     expect(rest).toEqual([]);
     expect(parseEditions(null)).toEqual([]);
@@ -240,6 +245,55 @@ describe("covers", () => {
     expect(isbn10to13("0765350386")).toBe("9780765350381");
     expect(isbn10to13("076531178X")).toBe("9780765311788");
     expect(isbn10to13("123")).toBeNull();
+  });
+
+  it("tells a library's scanned copy from a clean picture", () => {
+    const facts = (source: string | null, width = 522, height = 784) => ({ width, height, source });
+    // The addresses Open Library notes for scans, old and new.
+    expect(isLibraryScan(facts("https://archive.org/download/isbn_9780756404734/page/cover_w500_h500.jpg"))).toBe(true);
+    expect(isLibraryScan(facts("http://www.archive.org/download/elantris00sand/page/elantris00sand_preview.jpg"))).toBe(true);
+    expect(isLibraryScan(facts("https://ia800804.us.archive.org/BookReader/BookReaderPreview.php?id=slaughterhousefi00vonn"))).toBe(true);
+    expect(isLibraryScan(facts("https://m.media-amazon.com/images/I/51x.jpg"))).toBe(false);
+    expect(isLibraryScan(facts("https://notarchive.org/a.jpg"))).toBe(false);
+    expect(isLibraryScan(facts("a picture of mine"))).toBe(false);
+    expect(isLibraryScan(facts(null))).toBe(false);
+    expect(isLibraryScan(null)).toBe(false);
+
+    expect(isCleanCover(facts(null))).toBe(true);
+    expect(isCleanCover(facts("https://archive.org/download/x/page/cover.jpg"))).toBe(false);
+    // Small, square, or nothing known: the scan is the better cover.
+    expect(isCleanCover(facts(null, 277, 419))).toBe(false);
+    expect(isCleanCover(facts(null, 500, 500))).toBe(false);
+    expect(isCleanCover(null)).toBe(false);
+  });
+
+  it("finds the other pictures of the same edition", () => {
+    // The Wise Man's Fear (OL8479869W): DAW's hardcover is on Open Library three times.
+    const isbn13 = "9780756404734";
+    const daw = (id: number, more: Partial<Edition> = {}) => ({ ...ed("The Wise Man's Fear", id, "eng", "DAW Books", "2011"), isbn13, ...more });
+    const editions = [
+      daw(8294024, { otherCovers: [77] }),
+      daw(12518396),
+      daw(11480375, { otherCovers: [8294024, 78] }),
+      daw(9, { isbn13: "9780756407124" }),
+      daw(10, { publisher: "Brilliance Audio" }),
+      daw(11, { languages: ["ger"] }),
+    ];
+    const ranked = rankEditions(editions, "The Wise Man's Fear", "eng", [8294024]);
+    expect(ranked[0].e.coverId).toBe(8294024);
+    expect(sameEditionCovers(ranked[0].e, ranked)).toEqual([12518396, 11480375, 77, 78]);
+    // Without an ISBN only its own pictures are sure to be the same edition.
+    expect(sameEditionCovers({ ...editions[0], isbn13: null }, ranked)).toEqual([77]);
+  });
+
+  it("lists the cover the app picked first, also when it's an edition's second picture", () => {
+    const picked = { ...feralGods[0], coverId: 999 };
+    const options = coverOptions(feralGods, "The Gate of the Feral Gods", "eng", null, picked);
+    expect(options).toHaveLength(7);
+    expect(options[0]).toMatchObject({ coverUrl: "https://covers.openlibrary.org/b/id/999-L.jpg", recommended: true });
+    expect(options.filter((o) => o.recommended)).toHaveLength(1);
+    // One that is on the list already moves up, and isn't there twice.
+    expect(coverOptions(feralGods, "The Gate of the Feral Gods", "eng", null, feralGods[1])).toHaveLength(6);
   });
 
   it("treats wraparound and square images as not book-shaped", () => {
