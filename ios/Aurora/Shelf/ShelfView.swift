@@ -40,7 +40,7 @@ struct ShelfView: View {
     /// Imported books matched by title, waiting for a check.
     @State private var checkCount = 0
     @State private var showsImporter = false
-    @State private var showsFolders = false
+    @State private var showsPlaces = false
     @State private var isImporting = false
     @State private var importError: String?
     @State private var openBook: LocalBook?
@@ -321,8 +321,8 @@ struct ShelfView: View {
         .sheet(isPresented: $importingBooks, onDismiss: { Task { await loadCheckCount() } }) {
             ImportBooksView(api: api) { await shelf.refresh() }
         }
-        .sheet(isPresented: $showsFolders) {
-            FoldersSheet(api: api)
+        .sheet(isPresented: $showsPlaces) {
+            PlacesSheet()
         }
         .sheet(isPresented: $newShelf) {
             ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
@@ -424,7 +424,7 @@ struct ShelfView: View {
             Button("Add a book", systemImage: "plus") { links.pending = .findBook }
             Divider()
             Button("Import a book, comic or audiobook", systemImage: "doc.badge.plus") { showsImporter = true }
-            Button("Read from a folder", systemImage: "folder") { showsFolders = true }
+            Button(PlacesView.title, systemImage: "externaldrive") { showsPlaces = true }
         } label: {
             Image(systemName: "plus")
                 .font(.body.weight(.semibold))
@@ -595,7 +595,7 @@ struct ShelfView: View {
                         .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
-                Text("EPUBs, comics and audiobooks \(CloudLibrary.shared.isOn ? "of yours" : "on this \(DeviceName.casual)"). Track one to log progress and share it with friends.")
+                Text("EPUBs, comics and audiobooks \(BookPlaces.shared.keepsBooksElsewhere ? "of yours" : "on this \(DeviceName.casual)"). Track one to log progress and share it with friends.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             PageRow {

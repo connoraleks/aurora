@@ -7,7 +7,7 @@ export default defineConfig({
   },
   test: {
     projects: [
-      { extends: true, test: { name: "unit", include: ["src/**/*.test.ts"] } },
+      { extends: true, test: { name: "unit", include: ["src/**/*.test.ts", ".github/scripts/*.test.mjs"] } },
       {
         extends: true,
         test: {

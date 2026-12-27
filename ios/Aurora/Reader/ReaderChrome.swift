@@ -482,9 +482,9 @@ struct ReaderPlaceNotice: View {
     }
 }
 
-/// The line under the scrubber: the time left, or while the scrubber is dragged the chapter it
-/// would land in. It keeps its room when there is nothing to say, so the scrubber never moves
-/// under the finger.
+/// The line under the scrubber: what is left (for a book, `ReaderPagesLeft`), or while the
+/// scrubber is dragged the chapter it would land in. It keeps its room when there is nothing to
+/// say, so the scrubber never moves under the finger.
 struct ReaderTimeLeftLine: View {
     let timeLeft: String?
     var isScrubbing = false

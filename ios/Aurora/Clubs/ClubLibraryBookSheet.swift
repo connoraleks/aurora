@@ -186,8 +186,9 @@ struct ClubLibraryBookSheet: View {
     }
 
     private func ownRow(_ file: LocalBook, primary: Bool) -> some View {
-        CopyRow(symbol: file.isAway ? "icloud" : file.isAudio ? "headphones" : "book", title: file.isAudio ? "Audiobook" : "Ebook",
-                detail: file.isAway ? "In your iCloud" : "On this \(DeviceName.casual)") {
+        let place = file.home?.kind ?? .iCloud
+        return CopyRow(symbol: file.isAway ? place.symbol : file.isAudio ? "headphones" : "book", title: file.isAudio ? "Audiobook" : "Ebook",
+                       detail: file.isAway ? place.within : "On this \(DeviceName.casual)") {
             Button(file.isAudio ? "Listen" : "Read") { openBook = file }.buttonStyle(.smallPill(selected: primary))
         }
     }

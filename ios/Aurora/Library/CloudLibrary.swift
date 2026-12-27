@@ -184,7 +184,7 @@ final class CloudLibrary {
     /// Whether to ask: there is something to keep, or something waiting, and no answer yet.
     var asks: Bool {
         guard availability == .ready, choice == nil, let listing, let library else { return false }
-        return !listing.books.isEmpty || library.books.contains { !$0.isAudio }
+        return !listing.books.isEmpty || library.books.contains { !$0.isAudio && $0.home == nil }
     }
 
     /// Yes keeps this device's books in iCloud and brings the others. No, later on, leaves every
@@ -394,7 +394,7 @@ final class CloudLibrary {
     }
 
     func mark(for book: LocalBook) -> Mark? {
-        guard isOn, !book.isAudio else { return nil }
+        guard isOn, !book.isAudio, book.home == nil else { return nil }
         if downloading.contains(book.id) { return .downloading(file(of: book)?.downloaded) }
         if book.isAway { return failed.contains(book.id) ? .failed : .inCloudOnly }
         guard availability == .ready, listing != nil else { return nil }
@@ -517,4 +517,38 @@ final class CloudLibrary {
     func takeBack(_ book: LocalBook, from library: LibraryStore) {
         remove(library.book(id: book.id) ?? book, from: library)
     }
+}
+
+/// iCloud as one of the reader's places (`BookPlaces`).
+extension CloudLibrary: BookPlace {
+    var key: PlaceKey { .iCloud }
+    var name: String { "iCloud" }
+
+    var reach: PlaceReach {
+        switch availability {
+        case .unknown: .unknown
+        case .signedOut: .away(.signedOut)
+        case .ready: listing == nil ? .unknown : .ready
+        }
+    }
+
+    var books: [PlaceBook] {
+        (listing?.books ?? []).map { file in
+            PlaceBook(id: PlaceKey.iCloud.ref(file.path), title: (file.name as NSString).deletingPathExtension,
+                      format: file.ext == "epub" ? .ebook : .comic, size: file.size, isAtHand: file.isDownloaded)
+        }
+    }
+
+    func refresh() async { await agree() }
+
+    func copy(of book: PlaceBook, in library: LibraryStore) -> LocalBook? {
+        library.books.first { $0.cloudPath == book.inside }
+    }
+
+    func bring(_ book: PlaceBook, into library: LibraryStore, progress: @escaping @MainActor (Double) -> Void) async throws -> LocalBook {
+        guard let known = copy(of: book, in: library) else { throw CloudFiles.Problem.notDownloaded }
+        return try await download(known.id)
+    }
+
+    func disconnect() { choose(false) }
 }

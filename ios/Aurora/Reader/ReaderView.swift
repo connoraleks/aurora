@@ -389,7 +389,7 @@ struct ReaderView: View {
                 }
             }
             scrubber
-            ReaderTimeLeftLine(timeLeft: timeLeftText, isScrubbing: scrubPercent != nil)
+            ReaderTimeLeftLine(timeLeft: leftText, isScrubbing: scrubPercent != nil)
         }
         .readerControlsText()
         .padding(.horizontal, 18)
@@ -681,7 +681,7 @@ struct ReaderView: View {
         .ignoresSafeArea()
     }
 
-    /// The scrubber, the page and the time left, under the text.
+    /// The scrubber, the page and what is left, under the text.
     private var sideRailProgress: some View {
         VStack(spacing: 4) {
             scrubber
@@ -690,7 +690,7 @@ struct ReaderView: View {
                 .foregroundStyle(Theme.quietInk)
                 .monospacedDigit()
                 .lineLimit(1)
-            ReaderTimeLeftLine(timeLeft: timeLeftText, isScrubbing: scrubPercent != nil,
+            ReaderTimeLeftLine(timeLeft: leftText, isScrubbing: scrubPercent != nil,
                                landing: scrubPercent.flatMap { model.scrubPreview(atPercent: $0).chapter })
         }
         .readerControlsText()
@@ -737,18 +737,8 @@ struct ReaderView: View {
         return Percent.text(model.percent)
     }
 
-    /// "12 min left in chapter · 4h 10m in book", or pages when the pace isn't known yet.
-    private var timeLeftText: String? {
-        var parts: [String] = []
-        if let chapter = model.chapterTimeLeft {
-            parts.append("\(PaceTracker.describe(chapter)) left in chapter")
-        } else if let pages = model.chapterPagesLeft {
-            parts.append("\(pages) \(pages == 1 ? "page" : "pages") left in chapter")
-        }
-        if let book = model.bookTimeLeft, book > 0 {
-            parts.append("\(PaceTracker.describe(book)) in book")
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    private var leftText: String? {
+        ReaderPagesLeft.line(chapterPages: model.chapterPagesLeft, bookTime: model.bookTimeLeft)
     }
 }
 

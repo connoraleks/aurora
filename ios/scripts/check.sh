@@ -9,6 +9,8 @@
 #   ios/scripts/check.sh click [...]  use the app by tapping and typing (AuroraUITests)
 #   ios/scripts/check.sh pictures     pictures of chosen screens on sample data, in $OUT/pictures
 #   ios/scripts/check.sh reader       the reading engine's own tests, on the Mac itself
+#   ios/scripts/check.sh prepare      only in a GitHub job, first: picks Xcode, and on Connor's Mac
+#                                     makes a simulator for this job alone
 #
 # Env: OUT (where everything is written, default ios/build/check),
 #      DEVICE (a simulator's name, default "iPhone Duo"), OS (its iOS, default the newest).
@@ -38,13 +40,21 @@ quietly() {
   return 1
 }
 
+# On Connor's Mac the whole job runs in a sandbox (mac-runner/sandbox.sb.in), and macOS won't start
+# Xcode's and Swift's own ones inside it.
+XCODE_INSIDE=() SWIFT_INSIDE=()
+if [ "${CHECK_IN_SANDBOX:-}" = 1 ]; then
+  XCODE_INSIDE=(-IDEPackageSupportDisableManifestSandbox=1 'OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox')
+  SWIFT_INSIDE=(--disable-sandbox)
+fi
+
 app() {
   local scheme="$1"; shift
   xcodebuild "$@" -project Aurora.xcodeproj -scheme "$scheme" -configuration Debug \
     -destination "$DESTINATION" -xcconfig Config/PhoneStack.xcconfig \
     -derivedDataPath "$OUT/DerivedData" -clonedSourcePackagesDirPath "$OUT/SourcePackages" \
     -onlyUsePackageVersionsFromResolvedFile -skipPackagePluginValidation -skipMacroValidation \
-    CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+    CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO ${XCODE_INSIDE[@]+"${XCODE_INSIDE[@]}"}
 }
 
 # Starts the simulator and waits until it has: a launch on one still starting up times out.
@@ -91,9 +101,11 @@ turn() {
   return 1
 }
 
-# The app's crashes since the simulator was made ready. The runner's own don't count.
+# The app's crashes since the simulator was made ready, on that simulator: a Mac can have others
+# running. The runner's own don't count.
 crash_reports() {
-  find ~/Library/Logs/DiagnosticReports -name "Aurora-*.ips" -newer "$OUT/simulator" 2>/dev/null || true
+  find ~/Library/Logs/DiagnosticReports -name "Aurora-*.ips" -newer "$OUT/simulator" \
+    -exec grep -l "$(cat "$OUT/simulator")" {} + 2>/dev/null || true
 }
 
 # What each failed test did last, with the screen it was on, and why the app closed if it crashed.
@@ -171,6 +183,16 @@ camera() {
 LIMIT=(-test-timeouts-enabled YES -default-test-execution-time-allowance 900)
 
 case "${1:-}" in
+  prepare)
+    if [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ]; then
+      echo "DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer" >>"$GITHUB_ENV"
+    else
+      # Other work uses the Mac's "iPhone Duo". mac-runner/job-completed.sh deletes this one.
+      own="GitHub check $GITHUB_RUN_ID"
+      xcrun simctl create "$own" "iPhone Duo"
+      echo "DEVICE=$own" >>"$GITHUB_ENV"
+    fi
+    ;;
   build)
     quietly build app Aurora build-for-testing
     quietly build-click app AuroraUITests build-for-testing
@@ -213,7 +235,7 @@ case "${1:-}" in
     exit $status
     ;;
   reader)
-    quietly reader swift test --package-path Packages/ReaderKit
+    quietly reader swift test --package-path Packages/ReaderKit ${SWIFT_INSIDE[@]+"${SWIFT_INSIDE[@]}"}
     grep -E "Executed [0-9]+ tests" "$OUT/reader.log" | tail -1
     ;;
   *) awk 'NR > 1 { if (!/^#/) exit; print }' scripts/check.sh; exit 2 ;;

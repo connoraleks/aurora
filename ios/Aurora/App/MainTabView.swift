@@ -169,7 +169,7 @@ struct MainTabView: View {
         .onChange(of: shelf.version) { _, _ in
             library.noteShelfProgress(shelf.entries)
             library.noteSeries(shelf.entries)
-            CloudLibrary.shared.shelfChanged(shelf.entries)
+            BookPlaces.shared.shelfChanged(shelf.entries)
         }
         // From the start too: a file can be what opened the app, and the Library, which adds it,
         // isn't there until its tab first shows.

@@ -89,8 +89,9 @@ cd ios/Packages/ReaderKit && swift test
 `ios/scripts/check.sh` is what GitHub runs on every pull request that touches `ios/`: `build`, `test`
 (the tests above), `click` (AuroraUITests: uses the app by tapping and typing, and opens every
 screen) and `reader`. It gives the app a phone's amount of stack, so a page that would only crash
-on a real phone fails there. When GitHub has no free Mac the check ends as failed after 15 minutes,
-and `iphone-retry.yml` starts it again by itself. A failed run prints each failed test's last steps
+on a real phone fails there. Connor's own Mac runs it when it's awake (`ios/scripts/mac-runner`), and
+GitHub's Macs when it isn't or has a long line. When no Mac takes a check, `iphone-retry.yml` starts it
+again by itself. A failed run prints each failed test's last steps
 and any crash report. A test is started once more only when the Mac couldn't start or close the app
 at all, and the log says so; a crash or anything else stays failed.
 
@@ -134,7 +135,7 @@ steps for a build uploaded from Xcode's Organizer. It needs an App Store Connect
 | `Aurora/App` | App entry, configuration, root navigation |
 | `Aurora/Auth` | Email-code sign-in (supabase-swift) |
 | `Aurora/Home`, `Aurora/Shelf`, `Aurora/Stats` | Home, book page with reviews, stats and the shelf model (Supabase + `/api/v1/stats`) |
-| `Aurora/Library` | On-device library, importing, linking a file to an Aurora book, and the reader's own iCloud (`CloudLibrary`) |
+| `Aurora/Library` | On-device library, importing, linking a file to an Aurora book, and the places the reader keeps books: iCloud, folders, a home server, Dropbox (`BookPlaces`) |
 | `Packages/ReaderKit` | The EPUB engine: zip/OPF/nav parsing, font de-obfuscation, CSS cascade, canonical text and positions, typesetting (Publisher/Aurora), TextKit pagination. No UI |
 | `Aurora/Reader` | `BookSession` (cached chapters and layouts), the paged controller and page views, reader UI and settings, progress syncing |
 | `Aurora/Audio` | The audiobook player: importing audio files, the app-wide `AudiobookPlayer` (AVPlayer, lock screen, sleep timer, saving and logging the place), its screen and the bar above the tabs |
@@ -145,10 +146,13 @@ steps for a build uploaded from Xcode's Organizer. It needs an App Store Connect
 ## Ground rules
 
 - Never upload, share or host book files. Only metadata and positions reach the server. The reader's
-  own iCloud is the one other place a file may go, and only after they say yes (`CloudLibrary`).
+  own iCloud is the one other place a file may go, and only after they say yes (`CloudLibrary`). From
+  a home server, Dropbox or a folder, files are only read.
 - iCloud needs `AURORA_ENTITLEMENTS` (a signed build). Without it, or signed out of iCloud, the app
   works as if the feature weren't there. To see it on a simulator, open the sample library with
   `-layoutHarness showcase-library -showcaseCloud ask` (or `on`), which puts a folder in its place.
+  `-showcaseServer on` (or `away`) does the same for a home server (`SampleHomeServer`), and
+  `-showcaseDropbox on` (or `none`, to connect it) for Dropbox (`SampleDropbox`).
 - Authorization is enforced by Postgres RLS, exactly as for the website; the app has no
   special access.
 

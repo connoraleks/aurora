@@ -1,18 +1,23 @@
 name: iPhone
 
 # Builds the iPhone app and runs its tests on every pull request that touches it, with an
-# iPhone's stack size (ios/Config/PhoneStack.xcconfig). The repository is public: this uses no
-# secrets, and its Macs are free.
+# iPhone's stack size (ios/Config/PhoneStack.xcconfig). Connor's own Mac runs it when it's awake,
+# one at a time, and GitHub's when it isn't or its line is long (.github/scripts/iphone-line.mjs).
+# The repository is public: this uses no secrets, and a fork's code never gets to Connor's Mac
+# (ios/scripts/mac-runner).
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
-# One at a time for each pull request and for main, the newest: there are few free Macs.
+# One at a time for each pull request and for main, the newest: there are few free Macs. Closing a
+# pull request starts a run that does nothing but take the place of the one still going.
 concurrency:
   group: iphone-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -20,10 +25,12 @@ concurrency:
 jobs:
   # A pull request that leaves the app alone skips the Mac, and a skipped job counts as passed.
   touched:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       ios: ${{ steps.diff.outputs.ios }}
+      mac: ${{ steps.pick.outputs.mac }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,20 +38,26 @@ jobs:
       - id: diff
         run: |
           # The checkout is the merge with main, so its first parent is what the change adds to.
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git diff --quiet HEAD^1 HEAD -- ios .github/workflows/ios.yml; then
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git diff --quiet HEAD^1 HEAD -- ios .github/workflows/ios.yml .github/scripts; then
             echo "ios=true" >>"$GITHUB_OUTPUT"
           fi
+      - id: pick
+        if: steps.diff.outputs.ios == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/iphone-line.mjs pick
 
   iphone:
     needs: touched
     if: needs.touched.outputs.ios == 'true'
-    runs-on: xcode-27
+    runs-on: ${{ needs.touched.outputs.mac || 'xcode-27' }}
     timeout-minutes: 120
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       OUT: ${{ github.workspace }}/ios/build/check
     steps:
       - uses: actions/checkout@v4
+      - name: Xcode, and a simulator of its own on Connor's Mac
+        run: ios/scripts/check.sh prepare
       - name: What this Mac has
         run: |
           xcodebuild -version
@@ -52,7 +65,9 @@ jobs:
           df -h / | tail -1
           xcrun simctl list devices available | grep -A3 "iOS 27"
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      # The saved packages hold paths of the Mac that saved them. Connor's keeps its own downloads.
       - uses: actions/cache@v4
+        if: runner.environment == 'github-hosted'
         with:
           path: ios/build/check/SourcePackages
           key: ios-packages-${{ hashFiles('ios/Aurora.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
