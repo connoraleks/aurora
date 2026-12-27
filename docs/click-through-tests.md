@@ -19,7 +19,7 @@ npx supabase stop                             # when done: the script leaves Sup
 | `club.spec.ts` | Comments that wait for a reader's place, a vote and its winner, a vote shared with a link that somebody new joins from, meetings and answers |
 | `friends.spec.ts` | Ask, accept, see each other |
 | `messages.spec.ts` | Write to a friend, see that a message waits, read it and answer |
-| `lending.spec.ts` | Lend a paper book: ask, say yes, see it with the friend, ask for it back, get it back |
+| `lending.spec.ts` | Lend a paper book: ask, say yes, see it with the friend, ask for it back, get it back; lend one from its menu in the Library, and Undo |
 | `club-library.spec.ts` | Add a free book to the club library, open it as another member, take it out |
 | `your-page.spec.ts` | Write a status line, change only the bookcase's look: the line stays, and a friend sees both |
 | `shared-link.spec.ts` | A shared quote takes its book's link along; someone without an account opens it, sees the book and how to join, and the chat's card is drawn |
