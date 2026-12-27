@@ -12,19 +12,20 @@ struct SectionCard<Trailing: View, Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             above
-            // At accessibility sizes the header action goes under the title ("Choose a book"
-            // was squeezed beside it and broke mid-word).
-            SectionHeaderRow {
-                VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 2) {
+                // At accessibility sizes the header action goes under the title ("Choose a book"
+                // was squeezed beside it and broke mid-word).
+                SectionHeaderRow {
                     Text(title).font(Theme.display(22)).foregroundStyle(Theme.ink)
                         // A one-word title shrinks to fit rather than breaking ("Leaderboa/rd").
                         .lineLimit(title.contains(" ") ? nil : 1)
                         .minimumScaleFactor(title.contains(" ") ? 1 : 0.6)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Theme.inkFaint) }
+                } trailing: {
+                    trailing()
                 }
-            } trailing: {
-                trailing()
+                // Under the row, not in it: a long one would push the action under the title.
+                if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Theme.inkFaint) }
             }
             content()
         }
