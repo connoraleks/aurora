@@ -15,6 +15,8 @@ export const MORE_ICON = {
   lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
   copy: "M6 8h12l1 12H5zM9 8V6a3 3 0 0 1 6 0v2",
   finish: "M6 21V4h12l-3 4.5 3 4.5H6",
+  // A book in an open hand: the lending shelf.
+  lend: "M9 3h9v9H9zM9 9.5h9M3 14.5h2.5v6H3zM5.5 15.5h3l3 1.5h2.5a1.5 1.5 0 0 1 0 3h-3M14.7 17.2l3.6-1.9a1.5 1.5 0 0 1 1.5 2.6L15 20.8H9l-3.5-1",
   log: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v4.5l3 2",
 } as const;
 
@@ -37,7 +39,7 @@ export function FoldArrow({ className }: { className?: string }) {
 
 /**
  * "More": everything about your copy that you reach for once in a while (quotes, your highlights, friends, shelves,
- * tags, chapters, the spoiler shield, where to get it, your reading log), one row each, so the page
+ * tags, chapters, lending your copy, the spoiler shield, where to get it, your reading log), one row each, so the page
  * stays short. Same as BookMoreCard in the iPhone app.
  */
 export function MoreList({ children }: { children: ReactNode }) {

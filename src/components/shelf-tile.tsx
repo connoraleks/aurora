@@ -37,7 +37,10 @@ export function ShelfTile({
   label,
   edge,
   glow = false,
+  faded = false,
   below,
+  overName = false,
+  title,
   current = false,
 }: {
   href: string;
@@ -46,7 +49,13 @@ export function ShelfTile({
   edge: ShelfEdge | null;
   /** What you're in the middle of lights up in its cover's own colors. */
   glow?: boolean;
+  /** Out with somebody: it stands back a little. */
+  faded?: boolean;
   below?: ReactNode;
+  /** `below` matters more than the name, so it shows on a thin edge with names too. */
+  overName?: boolean;
+  /** What a pointer resting on it says, in place of its title and author. */
+  title?: string;
   /** The book whose panel is open beside the shelf. */
   current?: boolean;
 }) {
@@ -54,18 +63,18 @@ export function ShelfTile({
     <Link
       href={href}
       className={cn("group flex flex-col", edge !== "labels" && "gap-2")}
-      title={`${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`}
+      title={title ?? `${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`}
       aria-current={current || undefined}
     >
       <span className="shelf-stand relative block">
         {glow && <BookGlow title={book.title} src={book.cover_url} />}
-        <LitBook className="transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1">
+        <LitBook className={cn("transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1", faded && "opacity-(--faded)")}>
           <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-full" />
         </LitBook>
         {edge && <CoverReflection title={book.title} src={book.cover_url} />}
         <span aria-hidden className="shelf-shadow absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
       </span>
-      {edge === "labels" ? <ShelfEdgeLabel label={label} named /> : edge === "names" ? <ThinName number={label.number} title={label.title} /> : below}
+      {edge === "labels" ? <ShelfEdgeLabel label={label} named /> : edge === "names" && !overName ? <ThinName number={label.number} title={label.title} /> : below}
     </Link>
   );
 }

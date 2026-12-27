@@ -36,6 +36,8 @@ struct ShelfView: View {
     /// Select mode: books picked to move, shelve or remove together.
     @State private var selecting: Set<UUID>?
     @State private var selected: UUID?
+    /// Lending or Borrowed, opened from the same menu as your own shelves.
+    @State private var openLoan: LoanShelf.Kind?
     @State private var importingBooks = false
     /// Imported books matched by title, waiting for a check.
     @State private var checkCount = 0
@@ -90,9 +92,14 @@ struct ShelfView: View {
 
     private var selectedShelf: ShelfCollection? { selected.flatMap { id in shelf.collections.first { $0.id == id } } }
 
+    /// The open Lending or Borrowed shelf. Once it's empty it's gone, and the whole Library shows.
+    private var loanShelf: LoanShelf? { openLoan.flatMap { kind in shelf.loanShelves.first { $0.id == kind } } }
+    /// Every book, not one shelf of them.
+    private var showsAll: Bool { selectedShelf == nil && loanShelf == nil }
+
     /// Folding applies to the whole Library; a search or one shelf shows every book.
     private var foldedSections: Binding<[String]>? {
-        guard Bookcase.sectionsFold(shelf: selectedShelf != nil, stack: false, searching: isSearching) else { return nil }
+        guard Bookcase.sectionsFold(shelf: !showsAll, stack: false, searching: isSearching) else { return nil }
         return Binding(get: { Bookcase.parseCollapsed(collapsedSections) },
                        set: { collapsedSections = Bookcase.serializeCollapsed($0) })
     }
@@ -115,6 +122,14 @@ struct ShelfView: View {
     }
 
     private var sections: [Bookcase.Section<ShelfEntry>] {
+        if let loanShelf {
+            // In the order they come: with friends first, then at home.
+            let byId = Dictionary(uniqueKeysWithValues: visibleEntries.map { ($0.id, $0) })
+            return loanShelf.groups.compactMap { group in
+                let entries = group.entryIds.compactMap { byId[$0] }
+                return entries.isEmpty ? nil : Bookcase.Section(id: group.id, title: group.title, entries: entries)
+            }
+        }
         if let c = selectedShelf {
             let byId = Dictionary(uniqueKeysWithValues: visibleEntries.map { ($0.id, $0) })
             let entries = Bookcase.sort(c.entryIds.compactMap { byId[$0] }, by: shelfSort)
@@ -128,7 +143,7 @@ struct ShelfView: View {
 
     /// The custom shelf a "My shelves" section shows.
     private func shelfShown(in section: Bookcase.Section<ShelfEntry>) -> ShelfCollection? {
-        guard selectedShelf == nil, arrangement.by == .shelves else { return nil }
+        guard showsAll, arrangement.by == .shelves else { return nil }
         return shelf.collections.first { Bookcase.shelfSectionId($0.id) == section.id }
     }
 
@@ -136,6 +151,7 @@ struct ShelfView: View {
     /// your Library in your own order (its status and year sections, or a shelf's section).
     private func rearranges(_ section: Bookcase.Section<ShelfEntry>) -> Bool {
         if selectedShelf != nil { return shelfSort == .custom }
+        guard showsAll else { return false }
         guard arrangement.normalized.order == .mine else { return false }
         return Bookcase.sectionTakesDrops(section.id) || shelfShown(in: section) != nil
     }
@@ -182,39 +198,40 @@ struct ShelfView: View {
                             }
                             if isSearching {
                                 if sections.isEmpty {
-                                    EmptyNote("Nothing \(selectedShelf == nil ? "in your library" : "on this shelf") matches.",
+                                    EmptyNote("Nothing \(showsAll ? "in your library" : "on this shelf") matches.",
                                               detail: filterName == nil ? nil : "Try clearing the filter.")
                                     searchEverything
                                 }
-                            } else if kindFilter != nil && selectedShelf == nil {
+                            } else if kindFilter != nil && showsAll {
                                 if sections.isEmpty { EmptyNote("No \(kindFilter == .comics ? "comics" : "books") here yet.") }
-                            } else if selectedShelf != nil {
-                                if sections.isEmpty {
+                            } else if !showsAll {
+                                if sections.isEmpty, selectedShelf != nil {
                                     EmptyNote("No books on this shelf yet.", detail: "Hold a book and choose Add to shelf, or drag it to the shelf names that show up top.")
                                 }
                             } else {
                                 CloudLibraryCard()
                                 if !untracked.isEmpty { notTracked }
                             }
-                            if selectedShelf == nil, arrangement.by == .genre, !isFiltering { genreNote }
+                            if showsAll, arrangement.by == .genre, !isFiltering { genreNote }
                             // Laid out up front (exact height) unless the library is very large.
                             BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, library: shelf.entries, localCover: localCover, inApp: isInApp,
                                                  eager: shelf.entries.count <= 200, ownEntry: { $0 },
                                                  // A search shows only part of a section, so its order can't be saved from there.
                                                  // A search shows only part of a section, so nothing is arranged or stacked there.
                                                  dropOnBook: isFiltering ? nil : bookDrop(onto:in:_:intent:),
-                                                 takesBookDrops: { selectedShelf == nil && Bookcase.sectionTakesDrops($0.id) || rearranges($0) },
-                                                 canStack: { selectedShelf == nil && Bookcase.sectionTakesDrops($0.id) },
+                                                 takesBookDrops: { showsAll && Bookcase.sectionTakesDrops($0.id) || rearranges($0) },
+                                                 canStack: { showsAll && Bookcase.sectionTakesDrops($0.id) },
                                                  stackLayout: stackLayout,
+                                                 label: { loanShelf?.labels[$0.id] },
                                                  dropOnStack: stacking ? addToStack(_:_:) : nil,
                                                  selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }),
-                                                 sectionDrops: true,
+                                                 sectionDrops: loanShelf == nil,
                                                  // One shelf has its name above, over its menu.
                                                  titled: selectedShelf == nil,
                                                  folded: foldedSections,
                                                  shelfLook: ShelfLook(stored: shelfLookStored),
                                                  // Keepsakes stand in the whole Library, not in a search or one shelf.
-                                                 keepsakes: selectedShelf == nil && !isFiltering,
+                                                 keepsakes: showsAll && !isFiltering,
                                                  keepsakeActions: KeepsakeActions(api: api) { update in
                                                      shelfLookStored = update(ShelfLook(stored: shelfLookStored)).stored
                                                  } said: { note in
@@ -294,7 +311,16 @@ struct ShelfView: View {
                     path = NavigationPath()
                     mode = .books
                     selected = nil
+                    openLoan = nil
                     tagFilter = tag
+                    topJump += 1
+                case .lendingShelf:
+                    links.pending = nil
+                    path = NavigationPath()
+                    mode = .books
+                    clearFilters()
+                    selected = nil
+                    openLoan = .lending
                     topJump += 1
                 default:
                     break
@@ -328,6 +354,7 @@ struct ShelfView: View {
             ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
                 let id = try await api.createCollection(name: name)
                 await shelf.reloadCollections()
+                openLoan = nil
                 selected = id
             }
         }
@@ -335,7 +362,7 @@ struct ShelfView: View {
             LibraryOptionsSheet(
                 filter: LibraryFilterOptions(status: $statusFilter, kind: kindBinding, tag: tagBinding, tags: shelf.tags.all),
                 view: LibraryViewOptions(layout: $layout,
-                                         arrangement: selectedShelf == nil ? $arrangement : nil,
+                                         arrangement: showsAll ? $arrangement : nil,
                                          sort: selectedShelf == nil ? nil : $shelfSort, ownOrder: true,
                                          shelfStyle: Binding(get: { ShelfLook(stored: shelfLookStored).shelf }, set: { pickShelfStyle($0) }),
                                          shelfStyleError: shelfStyleError,
@@ -444,7 +471,7 @@ struct ShelfView: View {
     private var shelfRow: some View {
         HStack(spacing: 8) {
             if showsSearch {
-                searchBox(prompt: selectedShelf.map { "Search \($0.name)" } ?? "Search your books")
+                searchBox(prompt: (selectedShelf?.name ?? loanShelf?.name).map { "Search \($0)" } ?? "Search your books")
                 Button(action: closeSearch) {
                     Image(systemName: "xmark").modifier(RoundToolLook())
                 }
@@ -452,7 +479,7 @@ struct ShelfView: View {
                 .accessibilityLabel("Close search")
             } else {
                 ShelfNameMenu(total: shelf.entries.count, collections: shelf.collections, present: Set(shelf.entries.map(\.id)),
-                              selected: $selected,
+                              selected: $selected, loans: shelf.loanShelves, openLoan: $openLoan,
                               actions: .init(new: { newShelf = true }, reorder: { arrangingShelves = true },
                                              rename: { editingShelf = $0 }, delete: { confirmDelete = true }))
                     // On the name, so the question points at the shelf it's about.
@@ -471,7 +498,7 @@ struct ShelfView: View {
                 .accessibilityLabel("Search your books")
             }
             OptionsButton(filter: filterName,
-                          value: selectedShelf == nil ? "\(layout.label), grouped by \(arrangement.summary.lowercased())" : "\(layout.label), \(shelfSort.label.lowercased())") {
+                          value: loanShelf != nil ? layout.label : selectedShelf == nil ? "\(layout.label), grouped by \(arrangement.summary.lowercased())" : "\(layout.label), \(shelfSort.label.lowercased())") {
                 searchFocused = false
                 showsOptions = true
             }
@@ -482,11 +509,10 @@ struct ShelfView: View {
     private var filterName: String? { LibraryOptions.filterName(status: statusFilter, kind: kindFilter, tag: activeTag) }
     /// How many books the open shelf (or the whole Library) holds, and how many of them show.
     private var openCount: Int {
-        guard let c = selectedShelf else { return shelf.entries.count }
-        let present = Set(shelf.entries.map(\.id))
-        return c.entryIds.filter(present.contains).count
+        guard let ids = selectedShelf.map({ Set($0.entryIds) }) ?? loanShelf?.entryIds else { return shelf.entries.count }
+        return shelf.entries.filter { ids.contains($0.id) }.count
     }
-    private var shownCount: Int { selectedShelf == nil ? visibleEntries.count : sections.first?.entries.count ?? 0 }
+    private var shownCount: Int { showsAll ? visibleEntries.count : sections.reduce(0) { $0 + $1.entries.count } }
 
     private func closeSearch() {
         searchText = ""
@@ -735,9 +761,9 @@ struct ShelfView: View {
     // MARK: Actions
 
     /// Your own stacks show on your whole Library's status sections, not on a shelf or in a search.
-    private var stacking: Bool { selectedShelf == nil && !isFiltering }
+    private var stacking: Bool { showsAll && !isFiltering }
     /// Stack series also works on only your books or only your comics; a search shows every match.
-    private var stackingSeries: Bool { selectedShelf == nil && arrangement.stackSeries && !isSearching }
+    private var stackingSeries: Bool { showsAll && arrangement.stackSeries && !isSearching }
 
     private var stackLayout: [String: Bookcase.SectionLayout<ShelfEntry>]? {
         guard stacking || stackingSeries else { return nil }

@@ -81,9 +81,14 @@ describe("download my data", () => {
       ),
       notes: await q("select id, kind, percent, body, created_at, reached_at, outcome, author_id, recipient_id from public.friend_notes where recipient_id = $1 or author_id = $1", [reader]),
       sent: await q<{ sent: unknown[] }>("select public.sent_friend_notes() as sent"),
+      lending: await q("select user_book_id, remind_days, note, kept_at, created_at from public.lendable_books where user_id = $1", [reader]),
+      loans: await q(
+        "select user_book_id, owner_id, borrower_id, status, message, asked_at, answered_at, due_on, asked_back_at, ask_back_note, returned_at from public.book_loans where owner_id = $1 or borrower_id = $1",
+        [reader],
+      ),
     }));
     expect(mine.tags.map((t) => t.tag)).toEqual(["cozy"]);
-    expect([mine.marks, mine.places, mine.timer, mine.buddies, mine.notes].map((rows) => rows.length)).toEqual([0, 0, 0, 0, 0]);
+    expect([mine.marks, mine.places, mine.timer, mine.buddies, mine.notes, mine.lending, mine.loans].map((rows) => rows.length)).toEqual([0, 0, 0, 0, 0, 0, 0]);
     expect(mine.sent[0].sent).toEqual([]);
 
     const others = await db.as(stranger, (q) => q("select tag from public.book_tags where user_id = $1", [reader]));

@@ -50,6 +50,13 @@ export const NOTIFICATION_KINDS = [
   "message",
   "club_message",
   "message_reply",
+  "loan_request",
+  "loan_lent",
+  "loan_asked_back",
+  "loan_due",
+  "loan_past_due",
+  "loan_more_time",
+  "loan_returned",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -73,7 +80,7 @@ export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: stri
   discussion: { label: "Club discussions", hint: "New posts you can read without spoilers. Several posts fold into one." },
   meetings: { label: "Meetings", hint: "New, moved and canceled meetings, and a reminder the day before." },
   clubs: { label: "Club news", hint: "Votes, polls, the next club read, finished quests, club goals, being made a club's owner, and new members (for admins)." },
-  friends: { label: "Friends and invites", hint: "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, and when someone accepts your request." },
+  friends: { label: "Friends and invites", hint: "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, books you lend and borrow, and when someone accepts your request." },
   cheers: { label: "Cheers", hint: "When friends cheer your reading." },
   goals: { label: "Your goals", hint: "When you fall behind on a book you want to finish by a date." },
 };
@@ -99,7 +106,7 @@ export function categoryOf(kind: string): NotifyCategory {
   if (kind === "discussion") return "discussion";
   if (kind.startsWith("meeting_")) return "meetings";
   if (kind === "friend_request" || kind === "friend_accepted" || kind === "club_invite" || kind === "guestbook" || kind.startsWith("duel_")) return "friends";
-  if (kind === "recommendation" || kind === "recommendation_added" || kind.startsWith("spot_note") || kind.startsWith("buddy_")) return "friends";
+  if (kind === "recommendation" || kind === "recommendation_added" || kind.startsWith("spot_note") || kind.startsWith("buddy_") || kind.startsWith("loan_")) return "friends";
   if (kind === "cheer") return "cheers";
   if (kind === "finish_behind") return "goals";
   return "clubs";
@@ -198,6 +205,9 @@ export interface NotificationData {
   goal_kind?: "books" | "pages";
   /** Cheers on an achievement carry its key instead of a book. */
   achievement_key?: string | null;
+  /** Lending: the day a book goes back, and who is next on its waitlist. */
+  due_on?: string | null;
+  next_name?: string | null;
 }
 
 export interface DescribeOptions {
@@ -233,6 +243,9 @@ function people(data: NotificationData): number {
   return Math.max(1, data.actor_ids?.length ?? 1);
 }
 
+/** "January 9" */
+const longDay = (date: string) => formatDay(date, { month: "long", day: "numeric" });
+
 function meetingWhen(data: NotificationData, opts: DescribeOptions): string | null {
   if (!data.starts_at) return null;
   const zone = opts.timeZone || data.timezone || "UTC";
@@ -251,6 +264,8 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
   const discussionPath = d.club_book_id ? `${clubPath}/books/${d.club_book_id}` : clubPath;
   // Notes and recommendations from friends live in the book page's "Friends" row in More.
   const bookPath = d.book_id ? `/books/${d.book_id}#friends` : "/friends";
+  const lendPath = d.book_id ? `/books/${d.book_id}#lend` : "/shelf?shelf=lending";
+  const borrowPath = d.book_id ? `/books/${d.book_id}` : "/friends/lending";
   const buddyPath = n.subject_id ? `/buddy-reads/${n.subject_id}` : "/friends";
   const commentPath = d.comment_id ? `${discussionPath}#comment-${d.comment_id}` : discussionPath;
 
@@ -302,7 +317,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       return { title: `${which} starts in your buddy read of ${book}`, body: body ? `${body}.` : null, href: buddyPath };
     }
     case "finish_behind": {
-      const by = d.finish_by ? new Date(`${d.finish_by.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : null;
+      const by = d.finish_by ? longDay(d.finish_by) : null;
       return {
         // "Behind" is wrong for a book that isn't started (a date on a Want to read book).
         title: d.started === false ? `Time to start ${book}` : `You're a little behind in ${book}`,
@@ -310,6 +325,21 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
         href: d.book_id ? `/books/${d.book_id}#finish` : "/goals",
       };
     }
+    // Lending: the owner's news opens the book's "Lend this copy" row, the borrower's its page.
+    case "loan_request":
+      return { title: `${actor} would like to borrow ${book}`, body: snippet ? `“${snippet}”` : "Say yes when you're ready to hand it over.", href: lendPath };
+    case "loan_lent":
+      return { title: `${actor} is lending you ${book}`, body: d.due_on ? `It goes back by ${longDay(d.due_on)}.` : "There's no return date.", href: borrowPath };
+    case "loan_asked_back":
+      return { title: `${actor} would like ${book} back`, body: snippet ? `“${snippet}”` : "Give it back when you next see each other.", href: borrowPath };
+    case "loan_due":
+      return { title: `${book} goes back to ${actor} soon`, body: d.due_on ? `By ${longDay(d.due_on)}. Still reading? You can keep it two more weeks.` : null, href: borrowPath };
+    case "loan_past_due":
+      return { title: `${actor} still has ${book}`, body: d.due_on ? `It was due back ${longDay(d.due_on)}.` : null, href: lendPath };
+    case "loan_more_time":
+      return { title: `${actor} is keeping ${book} a little longer`, body: d.due_on ? `Now due back ${longDay(d.due_on)}. You can still ask for it back.` : null, href: lendPath };
+    case "loan_returned":
+      return { title: `${actor} gave ${book} back`, body: d.next_name ? `${d.next_name} is next on the waitlist.` : null, href: lendPath };
     case "club_invite":
       return { title: `${actor} invited you to join ${club}`, body: "Accept or decline in Social.", href: "/clubs" };
     case "club_owner":
