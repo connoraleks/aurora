@@ -215,6 +215,7 @@ private struct SignedInRoot: View {
             Task { await PlaceSync.shared.sync() }
         }
         .onDisappear {
+            ListeningOn.shared.end()
             AnnotationSync.shared.disconnect(userId: userId)
             PlaceSync.shared.disconnect(userId: userId)
             CloudLibrary.shared.disconnect(reader: userId)
