@@ -3,6 +3,8 @@
 ; files. No keychain, App Store Connect key, sign-ins, documents or other projects. @HOME@ is
 ; filled in by install.sh. The last rule that matches counts.
 (allow default)
+; The runner finds what a stopped job left running with ps, which macOS doesn't start in a sandbox.
+(allow process-exec (literal "/bin/ps") (with no-sandbox))
 (deny file-read-data file-write* (subpath "@HOME@"))
 (allow file-read-data (literal "@HOME@") (literal "@HOME@/Library") (literal "@HOME@/Library/Caches"))
 (allow file-read-data file-write*
