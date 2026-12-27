@@ -136,6 +136,25 @@ enum PlaceRules {
         return book.lastLocatorJSON != nil && book.percent > 0 && abs(place.percent - book.percent) > 1
     }
 
+    /// The account answered after the book had opened: whether that place is worth offering. It
+    /// is one the book would have opened at, more than about a page from where it did open.
+    /// `book` is the book as it was just before opening, so a page turned since doesn't count.
+    static func offersLate(_ place: ReadingPlace, for book: LocalBook) -> Bool {
+        var known = book
+        known.otherPlace = place
+        guard opening(of: known) == .other(place) else { return false }
+        switch opening(of: book) {
+        case .other(let opened):
+            if let page = place.page, let there = opened.page { return abs(page - there) > 1 }
+            return abs(place.percent - opened.percent) > 1
+        case .shelf(let percent):
+            return abs(place.percent - percent) > 1
+        case .saved:
+            if let page = place.page { return abs(page - (book.comic?.page ?? 0)) > 1 }
+            return abs(place.percent - book.percent) > 1
+        }
+    }
+
     static func isNewer(_ place: ReadingPlace, than book: LocalBook) -> Bool {
         guard let own = book.placeChangedAt else { return true }
         return place.readAt > own
@@ -174,6 +193,15 @@ extension LocalBook {
     /// The reader turned a page here, so this is the place read last.
     mutating func placeMoved(now: Date = Date()) {
         placeChangedAt = AnnotationTime.stamp(after: placeChangedAt, now: now)
+    }
+
+    /// The reader chose `place`, offered while the book was open. That is later than both the
+    /// last page turned here and the other device's own time, even within the same second.
+    mutating func went(to place: ReadingPlace, now: Date = Date()) {
+        let last = [placeChangedAt, place.readAt].compactMap { $0 }.max()
+        percent = place.percent
+        opened(at: .other(place))
+        placeChangedAt = AnnotationTime.stamp(after: last, now: now)
     }
 
     /// The book has opened: what was waiting for that is used up. At another device's page,

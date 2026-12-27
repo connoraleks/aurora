@@ -69,8 +69,6 @@ const KNOWN_COLUMNS: Known[] = [
       "book_chapters.idx",
       "book_stacks.auto_name",
       "profile_pages.theme_book_id",
-      "user_settings.bookcase_keepsakes",
-      "user_settings.bookcase_shelf",
       "user_settings.pinned_achievements",
     ],
   },
@@ -152,17 +150,13 @@ const KNOWN_FUNCTIONS: Known[] = [
  * file and table. Each is different on purpose and says why. A new long read on the iPhone
  * belongs in ./reads.ts unless it has a reason here.
  */
-const ROLLOUT = "asks for the newest columns first and falls back while a migration is still rolling out, as the website's own helper does";
 const IPHONE_OWN_READS: { file: string; table: string; reads: number; why: string }[] = [
   { file: "ios/Aurora/Services/AuroraAPI.swift", table: "user_books", reads: 3, why: "Your library: the row and the book's fields are the shared lists (MY_SHELF_COLUMNS, SHELF_BOOK_COLUMNS); only the book under the row differs, the catalog's (books) where the website asks shown_book, so the catalog's cover and your pick stay apart (see shown-book.test.ts)" },
-  { file: "ios/Aurora/Services/ShelvesAPI.swift", table: "user_books", reads: 1, why: "A friend's bookcase read straight from the table, only for the moment before the profile_shelf function is live; both apps read it through that function" },
   { file: "ios/Aurora/Services/ShelvesAPI.swift", table: "progress_events", reads: 1, why: "A book's log history, with each entry's page, time and note; the website's book page reads the whole row" },
   { file: "ios/Aurora/Services/SocialAPI.swift", table: "user_books", reads: 1, why: "Your own row on a club's discussion page: where you are, your copy's pages and your spoiler shield; the website reads every member's row there at once" },
   { file: "ios/Aurora/Services/QuotesAPI.swift", table: "quotes", reads: 1, why: "Your own quotes: the website reads them through a database function" },
   { file: "ios/Aurora/Services/AccountAPI.swift", table: "profiles", reads: 1, why: "The profile editor: only the fields you can change" },
-  { file: "ios/Aurora/Services/ComicsAPI.swift", table: "books", reads: 1, why: `What a comic collects ${ROLLOUT}` },
-  { file: "ios/Aurora/Services/ProfileSpaceAPI.swift", table: "guestbook_entries", reads: 1, why: `The guestbook ${ROLLOUT}` },
-  { file: "ios/Aurora/Services/ProfileSpaceAPI.swift", table: "profile_pages", reads: 2, why: `Your page and your theme: each ${ROLLOUT}` },
+  { file: "ios/Aurora/Services/ProfileSpaceAPI.swift", table: "profile_pages", reads: 1, why: "Your page is the shared list (MY_PAGE_COLUMNS), with the theme book under it; the website finds that book in the library it already read" },
   { file: "ios/Aurora/Services/PlacesAPI.swift", table: "reading_places", reads: 2, why: "Your exact page in your own ebook and comic files: the reader is on the iPhone only" },
 ];
 

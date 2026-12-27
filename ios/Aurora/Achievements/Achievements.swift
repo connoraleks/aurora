@@ -28,18 +28,13 @@ struct AchievementCopy {
 }
 
 enum Achievements {
-    private static func n(_ v: Int) -> String { v.formatted(.number) }
-    private static func plural(_ v: Int, _ one: String, _ many: String? = nil) -> String {
-        "\(n(v)) \(v == 1 ? one : (many ?? one + "s"))"
-    }
-
     static let all: [String: AchievementCopy] = [
         "beginnings": .init(name: "Beginnings", symbol: "book.fill") { _ in "Start your first book" },
-        "bookworm": .init(name: "Bookworm", symbol: "books.vertical.fill") { $0 == 1 ? "Finish your first book" : "Finish \(Achievements.plural($0, "book"))" },
-        "page_turner": .init(name: "Page turner", symbol: "book.pages.fill") { "Read \(Achievements.n($0)) pages, in any format" },
-        "on_a_roll": .init(name: "On a roll", symbol: "flame.fill") { "Read \(Achievements.n($0)) days in a row" },
-        "ring_closer": .init(name: "Ring closer", symbol: "circle.circle.fill") { "Close your daily ring on \(Achievements.plural($0, "day"))" },
-        "regular": .init(name: "Regular", symbol: "calendar") { "Read on 5 days a week, \(Achievements.plural($0, "week"))" },
+        "bookworm": .init(name: "Bookworm", symbol: "books.vertical.fill") { $0 == 1 ? "Finish your first book" : "Finish \(Words.counted($0, "book"))" },
+        "page_turner": .init(name: "Page turner", symbol: "book.pages.fill") { "Read \(Words.formatCount($0)) pages, in any format" },
+        "on_a_roll": .init(name: "On a roll", symbol: "flame.fill") { "Read \(Words.formatCount($0)) days in a row" },
+        "ring_closer": .init(name: "Ring closer", symbol: "circle.circle.fill") { "Close your daily ring on \(Words.counted($0, "day"))" },
+        "regular": .init(name: "Regular", symbol: "calendar") { "Read on 5 days a week, \(Words.counted($0, "week"))" },
         "goal_getter": .init(name: "Goal getter", symbol: "star.fill") { _ in "Reach your yearly reading goal" },
         "overachiever": .init(name: "Overachiever", symbol: "star.circle.fill") { _ in "Beat your yearly goal by half again" },
         "every_which_way": .init(name: "Every which way", symbol: "square.stack.3d.up.fill") { _ in "Finish a book on paper, as an ebook and as an audiobook" },
@@ -49,12 +44,12 @@ enum Achievements {
         "time_traveller": .init(name: "Time traveler", symbol: "hourglass") { _ in "Finish a book first published before 1900" },
         "series_finisher": .init(name: "Series finisher", symbol: "list.number") { _ in "Finish every book in a series" },
         "back_for_more": .init(name: "Back for more", symbol: "arrow.counterclockwise") { _ in "Read a book again, start to finish" },
-        "explorer": .init(name: "Explorer", symbol: "safari.fill") { "Finish books in \(Achievements.n($0)) different genres" },
-        "cheerleader": .init(name: "Cheerleader", symbol: "hands.clap.fill") { "Cheer your friends on \(Achievements.plural($0, "time"))" },
-        "crowd_favourite": .init(name: "Crowd favorite", symbol: "heart.fill") { "Get \(Achievements.plural($0, "cheer")) from friends" },
+        "explorer": .init(name: "Explorer", symbol: "safari.fill") { "Finish books in \(Words.formatCount($0)) different genres" },
+        "cheerleader": .init(name: "Cheerleader", symbol: "hands.clap.fill") { "Cheer your friends on \(Words.counted($0, "time"))" },
+        "crowd_favourite": .init(name: "Crowd favorite", symbol: "heart.fill") { "Get \(Words.counted($0, "cheer")) from friends" },
         "ready_for_book_club": .init(name: "Ready for book club", symbol: "cup.and.saucer.fill") { _ in "Finish the club read before the meeting" },
-        "perfect_attendance": .init(name: "Perfect attendance", symbol: "checkmark.seal.fill") { "Say you're going and finish the club read for \(Achievements.plural($0, "meeting"))" },
-        "conversation_starter": .init(name: "Conversation starter", symbol: "bubble.left.and.bubble.right.fill") { "Start \(Achievements.plural($0, "discussion")) that get a reply" },
+        "perfect_attendance": .init(name: "Perfect attendance", symbol: "checkmark.seal.fill") { "Say you're going and finish the club read for \(Words.counted($0, "meeting"))" },
+        "conversation_starter": .init(name: "Conversation starter", symbol: "bubble.left.and.bubble.right.fill") { "Start \(Words.counted($0, "discussion")) that get a reply" },
         "matchmaker": .init(name: "Matchmaker", symbol: "link") { _ in "A book from your club's wishlist overlap wins the vote" },
         "kingmaker": .init(name: "Kingmaker", symbol: "crown.fill") { _ in "Nominate the book that wins a club vote" },
         "recruiter": .init(name: "Recruiter", symbol: "envelope.open.fill") { _ in "Invite someone who joins your club and shelves a book" },
@@ -62,14 +57,14 @@ enum Achievements {
         "founding_member": .init(name: "Founding member", symbol: "house.fill") { _ in "Join a club in its first month and stay a year" },
         "pace_setter": .init(name: "Pace setter", symbol: "figure.run") { _ in "Be furthest along in the club read when the meeting starts" },
         "photo_finish": .init(name: "Photo finish", symbol: "camera.fill") { _ in "Finish a club read within an hour of another member" },
-        "league_champion": .init(name: "League champion", symbol: "trophy.fill") { $0 == 1 ? "Finish a week on top of your friend league" : "Top your friend league for \(Achievements.plural($0, "week"))" },
-        "duelist": .init(name: "Duelist", symbol: "bolt.fill") { $0 == 1 ? "Win a duel" : "Win \(Achievements.plural($0, "duel"))" },
+        "league_champion": .init(name: "League champion", symbol: "trophy.fill") { $0 == 1 ? "Finish a week on top of your friend league" : "Top your friend league for \(Words.counted($0, "week"))" },
+        "duelist": .init(name: "Duelist", symbol: "bolt.fill") { $0 == 1 ? "Win a duel" : "Win \(Words.counted($0, "duel"))" },
         "good_sport": .init(name: "Good sport", symbol: "hand.thumbsup.fill") { _ in "Lose 5 duels and challenge someone again" },
-        "quest_party": .init(name: "Quest party", symbol: "flag.2.crossed.fill") { $0 == 1 ? "Help your club complete a quest" : "Help your club complete \(Achievements.plural($0, "quest"))" },
-        "critic": .init(name: "Critic", symbol: "pencil.line") { $0 == 1 ? "Write your first review" : "Write \(Achievements.plural($0, "review"))" },
+        "quest_party": .init(name: "Quest party", symbol: "flag.2.crossed.fill") { $0 == 1 ? "Help your club complete a quest" : "Help your club complete \(Words.counted($0, "quest"))" },
+        "critic": .init(name: "Critic", symbol: "pencil.line") { $0 == 1 ? "Write your first review" : "Write \(Words.counted($0, "review"))" },
         "night_owl": .init(name: "Night owl", symbol: "moon.stars.fill") { _ in "Read between midnight and 4 am" },
         "early_bird": .init(name: "Early bird", symbol: "sunrise.fill") { _ in "Read between 4 and 6 am" },
-        "weekend_binge": .init(name: "Weekend binge", symbol: "sparkles") { "Read \(Achievements.n($0)) pages over one weekend" },
+        "weekend_binge": .init(name: "Weekend binge", symbol: "sparkles") { "Read \(Words.formatCount($0)) pages over one weekend" },
         "comeback": .init(name: "Comeback", symbol: "arrow.uturn.backward") { _ in "Pick reading back up after a month away" },
         "know_when_to_fold": .init(name: "Know when to fold", symbol: "flag.fill") { _ in "Put down a book that wasn't for you" },
         "new_year": .init(name: "New year, new shelf", symbol: "party.popper.fill") { _ in "Read on the first day of the year" },
@@ -160,12 +155,7 @@ struct AchievementBoardEntry: Decodable, Identifiable, Hashable {
         return copy.goal(thresholds[level - 1])
     }
 
-    var earnedDate: Date? {
-        guard let earnedAt else { return nil }
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f.date(from: earnedAt) ?? ISO8601DateFormatter().date(from: earnedAt)
-    }
+    var earnedDate: Date? { earnedAt.flatMap(Timestamp.date) }
 
     private var rank: Int {
         switch tone {

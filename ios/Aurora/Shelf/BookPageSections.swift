@@ -222,7 +222,7 @@ struct BookPageHero: View {
         guard let details = model.details else { return nil }
         var parts: [String] = []
         if let year = details.publishedYear { parts.append(String(year)) }
-        if let pages = details.pageCount, pages > 0 { parts.append("\(pages.formatted()) pages") }
+        if let pages = details.pageCount, pages > 0 { parts.append(Words.formatCount(pages) + " pages") }
         if let chapters = details.chapterCount, chapters > 0 { parts.append(chapters == 1 ? "1 chapter" : "\(chapters) chapters") }
         if let audio = details.audioSeconds, audio > 0 { parts.append("\(LogProgressSheet.hmWords(audio)) audio") }
         return parts.isEmpty ? nil : BookPageHero.joinFacts(parts)
@@ -253,7 +253,7 @@ struct BookPageHero: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(String(format: "%.1f", top.average)) stars from \(top.count.formatted()) ratings on \(top.source)")
+                    .accessibilityLabel("\(String(format: "%.1f", top.average)) stars from \(Words.formatCount(top.count)) ratings on \(top.source)")
                 }
                 if let summary {
                     Button(action: onPeople) {
@@ -636,9 +636,7 @@ struct BookRaceLine: View {
     }
 
     private func name(_ id: UUID) -> String { id == me ? "You" : (faces[id]?.name ?? "A clubmate") }
-    private func firstName(_ id: UUID) -> String {
-        faces[id]?.name.split(separator: " ").first.map(String.init) ?? "Someone"
-    }
+    private func firstName(_ id: UUID) -> String { faces[id].map { Words.firstName($0.name) } ?? "Someone" }
 }
 
 // MARK: - About this book
@@ -823,7 +821,7 @@ struct BookReadersFold: View {
             if let ol = ratings.openLibrary {
                 if ol.count > 0 {
                     source(value: String(format: "%.1f", ol.average), name: "Open Library",
-                           note: "\(ol.count.formatted()) \(ol.count == 1 ? "rating" : "ratings")", link: URL(string: ol.url))
+                           note: Words.counted(ol.count, "rating"), link: URL(string: ol.url))
                 } else {
                     source(value: BookPageCopy.compactCount(ol.wantToRead ?? 0), star: false, name: "Open Library",
                            note: "want to read it", link: URL(string: ol.url))
@@ -831,7 +829,7 @@ struct BookReadersFold: View {
             }
             if let google = ratings.google {
                 source(value: String(format: "%.1f", google.average), name: "Google Books",
-                       note: "\(google.count.formatted()) \(google.count == 1 ? "rating" : "ratings")", link: google.url.flatMap(URL.init))
+                       note: Words.counted(google.count, "rating"), link: google.url.flatMap(URL.init))
             }
         }
     }
@@ -846,7 +844,7 @@ struct BookReadersFold: View {
     private var credits: String? {
         var parts: [String] = []
         if let ol = ratings.openLibrary, ol.count > 0, let want = ol.wantToRead, want > 0 {
-            parts.append("\(want.formatted()) want to read it on Open Library.")
+            parts.append("\(Words.formatCount(want)) want to read it on Open Library.")
         }
         if ratings.google != nil { parts.append("Google rating powered by Google.") }
         return parts.isEmpty ? nil : parts.joined(separator: " ")

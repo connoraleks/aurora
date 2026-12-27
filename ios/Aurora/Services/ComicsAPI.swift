@@ -68,24 +68,20 @@ extension AuroraAPI {
 
     /// A trade's single issues and how many the reader has read, for its book page, whether the
     /// trade came from comic search (Metron) or the Books tab (the website links those through
-    /// the Grand Comics Database). Nil for anything else (or before those migrations are live).
+    /// the Grand Comics Database). Nil for anything else.
     /// When Metron didn't know the issues there's only the label, and nothing to count.
     func comicCollects(bookId: UUID) async -> CollectsProgress? {
         struct Row: Decodable {
             let collects_metron_ids: [String]?
             let collects_label: String?
-            var gcd_id: String? = nil
+            let gcd_id: String?
         }
-        let query = { (columns: String) async throws -> Row in
-            try await self.client.from("books")
-                .select(columns)
-                .eq("id", value: bookId.uuidString)
-                .single()
-                .execute()
-                .value
-        }
-        var found = try? await query("collects_metron_ids, collects_label, gcd_id")
-        if found == nil { found = try? await query("collects_metron_ids, collects_label") }
+        let found: Row? = try? await client.from("books")
+            .select("collects_metron_ids, collects_label, gcd_id")
+            .eq("id", value: bookId.uuidString)
+            .single()
+            .execute()
+            .value
         guard let row = found, let label = row.collects_label, !label.isEmpty else { return nil }
         let ids = row.collects_metron_ids ?? []
         guard !ids.isEmpty, let me = try? await currentUserId() else {

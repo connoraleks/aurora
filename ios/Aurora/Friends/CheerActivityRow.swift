@@ -38,15 +38,7 @@ enum CheerHistory {
     }
 
     /// "Gavin", "Gavin and Ana", "Gavin, Ana and Leo", "Gavin, Ana and 2 others".
-    static func names(_ names: [String]) -> String {
-        switch names.count {
-        case 0: ""
-        case 1: names[0]
-        case 2: "\(names[0]) and \(names[1])"
-        case 3: "\(names[0]), \(names[1]) and \(names[2])"
-        default: "\(names[0]), \(names[1]) and \(names.count - 2) others"
-        }
-    }
+    static func names(_ names: [String]) -> String { Words.listedShort(names, rest: "others") }
 
     /// Where you were in the book when they cheered: "at 75%". Nothing for a finish (the line
     /// already says "your finish of") or a stamp. Mirrors cheerPlace() on the website.
@@ -70,7 +62,7 @@ enum CheerHistory {
     }
 
     static func firstName(_ person: Person) -> String {
-        person.displayName.split(separator: " ").first.map(String.init) ?? person.displayName
+        Words.firstName(person.displayName)
     }
 }
 

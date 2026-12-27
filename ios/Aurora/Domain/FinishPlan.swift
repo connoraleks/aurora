@@ -96,19 +96,13 @@ struct FinishPlan: Hashable {
     /// "14 pages", "1 minute", "3%".
     static func amount(_ count: Int, _ unit: Unit) -> String {
         if unit == .percent { return "\(count)%" }
-        let name = unit == .pages ? "page" : "minute"
-        return "\(GoalUnit.grouped(count)) \(name)\(count == 1 ? "" : "s")"
+        return Words.counted(count, unit == .pages ? "page" : "minute")
     }
 
     /// "January 10", with the year only when it is far enough off to wonder which one.
     static func date(_ day: String, today: String) -> String {
-        guard let date = BuddySchedule.date(day) else { return day }
         let far = abs(BuddySchedule.daysBetween(today, day) ?? 0) >= 300
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = far ? "MMMM d, yyyy" : "MMMM d"
-        return f.string(from: date)
+        return DateFormatting.text(day: day, far ? "MMMM d, yyyy" : "MMMM d") ?? day
     }
 
     /// The line under a book on the Goals page: "14 pages a day gets you there".

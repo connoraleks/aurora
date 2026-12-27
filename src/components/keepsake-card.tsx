@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { KEEPSAKE_INFO, KEEPSAKE_WIDTH, keepsakeGoal, keepsakeHeight, keepsakeStampName, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
@@ -47,7 +48,7 @@ export function KeepsakeButton({
   const opener = useRef<HTMLDivElement>(null);
   const drag = useKeepsakeDrag(keepsake, standsOn);
   const changes = useKeepsakeChanges();
-  const { open, menu, button, close, openAt, openUnderButton } = useFloatingMenu(MENU_WIDTH);
+  const { open, menu, button, layer, close, openAt, openUnderButton } = useFloatingMenu(MENU_WIDTH);
   const menuId = useId();
   const { name } = KEEPSAKE_INFO[keepsake];
 
@@ -117,61 +118,64 @@ export function KeepsakeButton({
           <span className="sr-only">More for {name}</span>
         </button>
       )}
-      {changes && open && (
-        <div
-          ref={menu}
-          id={menuId}
-          role="menu"
-          aria-label={name}
-          style={{ width: MENU_WIDTH }}
-          className="glass fixed z-50 flex bg-surface-raised max-h-[calc(100dvh-16px)] flex-col overflow-y-auto rounded-2xl p-1.5 shadow-xl animate-pop-in"
-        >
-          <p className="truncate px-3 pt-1.5 pb-1 font-display text-base font-semibold text-ink">{name}</p>
-          <p id={`${menuId}-move`} className={menuHeadingClass}>
-            Move to
-          </p>
-          {/* A bookcase by series or author has many shelves: they scroll, so what's under them stays in reach. */}
-          <div role="group" aria-labelledby={`${menuId}-move`} className="max-h-[min(20rem,45dvh)] flex-none overflow-y-auto">
-            {choices.map((c) => {
-              const on = (c.shelf?.key ?? null) === chosen;
-              return (
-                <button
-                  key={c.shelf?.key ?? "auto"}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={on}
-                  onClick={() => {
-                    close();
-                    if (!on) changes.move(keepsake, c.shelf);
-                  }}
-                  className={menuItemClass}
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate">{c.title}</span>
-                    {c.detail && <span className="truncate text-xs text-ink-faint">{c.detail}</span>}
-                  </span>
-                  {on && <span aria-hidden>✓</span>}
-                </button>
-              );
-            })}
-          </div>
-          <div className="my-1 border-t border-line" />
-          <button
-            role="menuitem"
-            type="button"
-            onClick={() => {
-              close();
-              changes.putAway(keepsake);
-            }}
-            className={menuItemClass}
+      {changes && open &&
+        layer &&
+        createPortal(
+          <div
+            ref={menu}
+            id={menuId}
+            role="menu"
+            aria-label={name}
+            style={{ width: MENU_WIDTH }}
+            className="glass fixed z-50 flex bg-surface-raised max-h-[calc(100dvh-16px)] flex-col overflow-y-auto rounded-2xl p-1.5 shadow-xl animate-pop-in"
           >
-            Put away
-          </button>
-          <Link role="menuitem" href="/profile/customize/bookcase" className={menuItemClass}>
-            Bookcase look
-          </Link>
-        </div>
-      )}
+            <p className="truncate px-3 pt-1.5 pb-1 font-display text-base font-semibold text-ink">{name}</p>
+            <p id={`${menuId}-move`} className={menuHeadingClass}>
+              Move to
+            </p>
+            {/* A bookcase by series or author has many shelves: they scroll, so what's under them stays in reach. */}
+            <div role="group" aria-labelledby={`${menuId}-move`} className="max-h-[min(20rem,45dvh)] flex-none overflow-y-auto">
+              {choices.map((c) => {
+                const on = (c.shelf?.key ?? null) === chosen;
+                return (
+                  <button
+                    key={c.shelf?.key ?? "auto"}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={on}
+                    onClick={() => {
+                      close();
+                      if (!on) changes.move(keepsake, c.shelf);
+                    }}
+                    className={menuItemClass}
+                  >
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate">{c.title}</span>
+                      {c.detail && <span className="truncate text-xs text-ink-faint">{c.detail}</span>}
+                    </span>
+                    {on && <span aria-hidden>✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="my-1 border-t border-line" />
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                close();
+                changes.putAway(keepsake);
+              }}
+              className={menuItemClass}
+            >
+              Put away
+            </button>
+            <Link role="menuitem" href="/profile/customize/bookcase" className={menuItemClass}>
+              Bookcase look
+            </Link>
+          </div>,
+          layer,
+        )}
       {looking && (
         <KeepsakeCard
           keepsake={keepsake}

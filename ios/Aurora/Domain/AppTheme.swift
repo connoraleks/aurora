@@ -99,67 +99,23 @@ enum AppTheme {
         return "#" + digits
     }
 
-    static func rgb(_ hex: String) -> [Double] {
-        let digits = Array(hex.dropFirst())
-        return [0, 2, 4].map { Double(Int(String(digits[$0 ..< $0 + 2]), radix: 16) ?? 0) }
-    }
+    /// A color known to be written "#rrggbb"; black if it isn't.
+    private static func rgb(_ hex: String) -> ColorMath.RGB { ColorMath.RGB(hex) ?? ColorMath.RGB(0, 0, 0) }
 
-    static func toHex(_ c: [Double]) -> String {
-        // JavaScript's Math.round: halves round up.
-        "#" + c.map { String(format: "%02x", Int(max(0, min(255, ($0 + 0.5).rounded(.down))))) }.joined()
-    }
+    /// Red, green and blue, 0 to 255, as "#rrggbb".
+    static func toHex(_ c: [Double]) -> String { ColorMath.RGB(c[0], c[1], c[2]).hex }
 
     /// `top` at `alpha` over `under`.
-    static func mix(_ under: String, _ top: String, _ alpha: Double) -> String {
-        let a = rgb(under)
-        let b = rgb(top)
-        return toHex((0 ..< 3).map { a[$0] + (b[$0] - a[$0]) * alpha })
-    }
+    static func mix(_ under: String, _ top: String, _ alpha: Double) -> String { rgb(under).mixed(rgb(top), alpha).hex }
 
-    static func luminance(_ hex: String) -> Double {
-        let c = rgb(hex).map { v -> Double in
-            let s = v / 255
-            return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
-        }
-        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-    }
+    static func luminance(_ hex: String) -> Double { rgb(hex).luminance }
 
-    static func contrast(_ a: String, _ b: String) -> Double {
-        let la = luminance(a)
-        let lb = luminance(b)
-        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
-    }
+    static func contrast(_ a: String, _ b: String) -> Double { rgb(a).contrast(rgb(b)) }
 
-    static func toHsl(_ hex: String) -> (h: Double, s: Double, l: Double) {
-        let c = rgb(hex).map { $0 / 255 }
-        let (r, g, b) = (c[0], c[1], c[2])
-        let hi = max(r, g, b)
-        let lo = min(r, g, b)
-        let l = (hi + lo) / 2
-        if hi == lo { return (0, 0, l) }
-        let d = hi - lo
-        let s = l > 0.5 ? d / (2 - hi - lo) : d / (hi + lo)
-        var h: Double
-        if hi == r { h = (g - b) / d + (g < b ? 6 : 0) } else if hi == g { h = (b - r) / d + 2 } else { h = (r - g) / d + 4 }
-        h /= 6
-        return (h, s, l)
-    }
+    /// Hue in degrees, saturation and lightness 0 to 1.
+    static func toHsl(_ hex: String) -> (h: Double, s: Double, l: Double) { rgb(hex).hsl }
 
-    static func fromHsl(_ h: Double, _ s: Double, _ l: Double) -> String {
-        if s == 0 { return toHex([l * 255, l * 255, l * 255]) }
-        func hue(_ p: Double, _ q: Double, _ t: Double) -> Double {
-            var x = t
-            if x < 0 { x += 1 }
-            if x > 1 { x -= 1 }
-            if x < 1.0 / 6 { return p + (q - p) * 6 * x }
-            if x < 1.0 / 2 { return q }
-            if x < 2.0 / 3 { return p + (q - p) * (2.0 / 3 - x) * 6 }
-            return p
-        }
-        let q = l < 0.5 ? l * (1 + s) : l + s - l * s
-        let p = 2 * l - q
-        return toHex([hue(p, q, h + 1.0 / 3) * 255, hue(p, q, h) * 255, hue(p, q, h - 1.0 / 3) * 255])
-    }
+    static func fromHsl(_ h: Double, _ s: Double, _ l: Double) -> String { ColorMath.RGB(hue: h, s, l).hex }
 
     // MARK: - The theme's colors
 
@@ -320,7 +276,8 @@ enum AppTheme {
 
     /// True when two colors are too alike to tell a panel of one from a page of the other.
     static func sameAtAGlance(_ a: String, _ b: String) -> Bool {
-        zip(rgb(a), rgb(b)).allSatisfy { abs($0 - $1) < sameAtAGlance }
+        let (one, two) = (rgb(a), rgb(b))
+        return max(abs(one.r - two.r), abs(one.g - two.g), abs(one.b - two.b)) < sameAtAGlance
     }
 
     /// The accent before it's made readable: the picked color, or the preset's tone in this mode.

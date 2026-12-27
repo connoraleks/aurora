@@ -342,27 +342,13 @@ extension AuroraAPI {
         let book = "book:shown_book!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind, subjects, page_count)"
         let columns = "id, status, progress_percent, rating, finished_on, updated_at, own_series_name, own_series_position, total_pages"
         struct Params: Encodable { let p_user: UUID }
-        let rows: [FriendShelfEntry]
-        do {
-            rows = try await client
-                .rpc("profile_shelf", params: Params(p_user: userId))
-                .select("\(columns), own_genre, stack_id, stack_position, \(book)")
-                .order("updated_at", ascending: false)
-                .limit(2000)
-                .execute()
-                .value
-        } catch let error as PostgrestError where error.code == "PGRST202" {
-            // Before the function is deployed: read the table as before. Any other failure
-            // shows no books rather than books with dates their owner may hide.
-            rows = try await client
-                .from("user_books")
-                .select("\(columns), \(book)")
-                .eq("user_id", value: userId.uuidString)
-                .order("updated_at", ascending: false)
-                .limit(2000)
-                .execute()
-                .value
-        }
+        let rows: [FriendShelfEntry] = try await client
+            .rpc("profile_shelf", params: Params(p_user: userId))
+            .select("\(columns), own_genre, stack_id, stack_position, \(book)")
+            .order("updated_at", ascending: false)
+            .limit(2000)
+            .execute()
+            .value
         return SeriesShelf.withTitleSeries(rows)
     }
 

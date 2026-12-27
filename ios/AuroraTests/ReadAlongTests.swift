@@ -279,6 +279,35 @@ final class ReadAlongTests: XCTestCase {
         XCTAssertEqual(pages.mark?.index, 1)
     }
 
+    /// Once Listening follows the narrator the page is only the page: the headphones among the
+    /// reader's controls are the way back to its panel.
+    func testNothingSitsOnThePageWhileListeningFollows() async {
+        let along = make(.listen)
+        XCTAssertFalse(along.hasPill)
+        along.start()
+        XCTAssertTrue(along.hasPill, "getting ready")
+        await settle()
+        ear.onEvent?(.started)
+        XCTAssertTrue(along.hasPill, "finding the place")
+        say(200 ..< 212)
+        XCTAssertEqual(along.phase, .running)
+        XCTAssertFalse(along.hasPill)
+        pages.readerGoes(to: 30)
+        XCTAssertTrue(along.hasPill, "the way back to the narration")
+        along.backToNarration()
+        XCTAssertFalse(along.hasPill)
+    }
+
+    /// Following by the clock, and at a set pace, there's a pause on the page.
+    func testThePauseStaysOnThePageWithoutListening() async {
+        let along = make(.follow)
+        along.start()
+        await settle()
+        _ = along.tapped(line: Position(index: 0, offset: 0))
+        XCTAssertEqual(along.phase, .running)
+        XCTAssertTrue(along.hasPill)
+    }
+
     /// Between one piece of news and the next the word moves on, then waits.
     func testTheWordMovesOnWhileListening() async throws {
         let along = make(.listen)

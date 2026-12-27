@@ -86,7 +86,7 @@ private struct FriendChip: View {
                                 .accessibilityHidden(true)
                         }
                     }
-                Text(person.displayName.split(separator: " ").first.map(String.init) ?? person.displayName)
+                Text(Words.firstName(person.displayName))
                     .font(.caption.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1)
                 Text(caption ?? " ")
                     .font(.caption2.weight(reading != nil ? .semibold : .regular)).monospacedDigit()
@@ -232,14 +232,7 @@ struct FriendsListSheet: View {
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .focused($searchFocused)
-            if !query.isEmpty {
-                Button {
-                    // Clearing is a step in typing a new search: the keyboard stays.
-                    KeyboardDismissal.keepOpen()
-                    query = ""
-                } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.inkFaint) }
-                    .accessibilityLabel("Clear search")
-            }
+            ClearSearchButton(text: $query)
         }
         .glassField()
     }

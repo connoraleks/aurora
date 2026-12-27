@@ -36,7 +36,7 @@ struct ClubSuperlatives: Equatable {
 
         /// Why someone holds the title: "12 comments", or "12 comments each" when two share it.
         var reason: String {
-            let n = amount.formatted(.number.locale(Locale(identifier: "en_US")))
+            let n = Words.formatCount(amount)
             let one = amount == 1
             let line = switch key {
             case .talker: "\(n) \(one ? "comment" : "comments")"

@@ -91,27 +91,17 @@ export interface ReadingStats {
   streakFix: StreakFix;
 }
 
-/**
- * The reader's goal for a year with how far along it is, in its own unit. Before the
- * own-goals migration is deployed the function doesn't exist: a books goal is read as before.
- */
+/** The reader's goal for a year with how far along it is, in its own unit. */
 export async function loadYearGoal(
   supabase: SupabaseClient,
   userId: string,
   year: number,
   timeZone: string,
-  booksFinished: () => number | PromiseLike<number>,
 ): Promise<{ unit: YearGoal["unit"]; target: number; done: number } | null> {
-  const res = await supabase
+  const { data: row } = await supabase
     .rpc("reader_goal", { p_user: userId, p_year: year, p_tz: timeZone })
     .maybeSingle<{ unit: string; target: number; done: number }>();
-  if (!res.error) {
-    const row = res.data;
-    return row && isGoalUnit(row.unit) ? { unit: row.unit, target: Number(row.target), done: Number(row.done) } : null;
-  }
-  const old = await supabase.from("reading_goals").select("books").eq("user_id", userId).eq("year", year).maybeSingle();
-  const books = (old.data as { books: number } | null)?.books;
-  return books ? { unit: "books", target: books, done: await booksFinished() } : null;
+  return row && isGoalUnit(row.unit) ? { unit: row.unit, target: Number(row.target), done: Number(row.done) } : null;
 }
 
 // Plenty for years of daily logging; the query is the reader's own rows only.
@@ -160,8 +150,8 @@ export function toStatEvents(rows: EventRow[]): StatEvent[] {
 
 /**
  * What was read each day, added up by the database (reading_days), so this reads one row
- * per active day instead of every event ever logged. Null if the function isn't deployed
- * yet or doesn't know the time zone; the caller then adds up the events itself.
+ * per active day instead of every event ever logged. Null if it fails or doesn't know the
+ * time zone; the caller then adds up the events itself.
  */
 async function loadDays(supabase: SupabaseClient, timeZone: string): Promise<Map<string, DayActivity> | null> {
   const { data, error } = await supabase.rpc("reading_days", { p_tz: timeZone });
@@ -204,7 +194,7 @@ export async function loadDayMap(supabase: SupabaseClient, userId: string, timeZ
 
 /**
  * The days the reader wants to finish books by, and the dates their clubs set for the books
- * they are reading now. Extras: empty when a lookup fails or the migration isn't deployed yet.
+ * they are reading now. Extras: empty when a lookup fails.
  */
 async function loadFinishDates(supabase: SupabaseClient, userId: string, today: string) {
   const [own, clubs] = await Promise.all([
@@ -217,13 +207,13 @@ async function loadFinishDates(supabase: SupabaseClient, userId: string, today: 
   };
 }
 
-/** The shelves the reader wants to read, with their days. Empty before the migration is deployed. */
+/** The shelves the reader wants to read, with their days. */
 async function loadShelfGoals(supabase: SupabaseClient, userId: string): Promise<ShelfGoal[]> {
   const { data } = await supabase.from("shelf_goals").select("collection_id, finish_by").eq("user_id", userId).order("created_at");
   return (data ?? []).map((g) => ({ shelfId: g.collection_id as string, finishBy: g.finish_by as string | null }));
 }
 
-/** The goal to read a little more a day. Null when there is none, or before the migration is deployed. */
+/** The goal to read a little more a day. Null when there is none. */
 async function loadPaceGoal(supabase: SupabaseClient, userId: string): Promise<PaceGoal | null> {
   const { data } = await supabase
     .from("pace_goals")
@@ -235,10 +225,7 @@ async function loadPaceGoal(supabase: SupabaseClient, userId: string): Promise<P
 
 type RingGoals = { dailyGoal: number; weekDaysGoal: number; dailyGoalUnit: DailyGoalUnit; dailyGoalMinutes: number };
 
-/**
- * Days the reader marked as read after the fact. Empty before the streak-fix migration is
- * deployed, or if the lookup fails: the streak then counts logged days only.
- */
+/** Days the reader marked as read after the fact. Empty if the lookup fails: the streak then counts logged days only. */
 export async function loadFixedDays(supabase: SupabaseClient, userId: string): Promise<Set<string>> {
   try {
     const { data, error } = await supabase.from("streak_fixes").select("day").eq("user_id", userId).order("day", { ascending: false }).limit(2000);
@@ -254,36 +241,18 @@ export function streakDays(days: ReadonlyMap<string, unknown>, fixed: ReadonlySe
   return new Set([...days.keys(), ...fixed]);
 }
 
-/**
- * The reader's daily target (pages or minutes) and reading days a week. Before the timer and
- * own-goals migrations are deployed their columns don't exist: what is there is read alone.
- */
+/** The reader's daily target (pages or minutes) and reading days a week. */
 export async function loadRingGoals(supabase: SupabaseClient, userId: string): Promise<RingGoals> {
-  const base = { dailyGoalUnit: "pages" as DailyGoalUnit, dailyGoalMinutes: DEFAULT_DAILY_MINUTES };
-  const res = await supabase
+  const { data: row } = await supabase
     .from("user_settings")
     .select("daily_goal_pages, week_days_goal, daily_goal_unit, daily_goal_minutes")
     .eq("user_id", userId)
-    .maybeSingle();
-  if (!res.error) {
-    const row = res.data as { daily_goal_pages: number; week_days_goal: number; daily_goal_unit: string; daily_goal_minutes: number } | null;
-    return {
-      dailyGoal: row?.daily_goal_pages ?? DEFAULT_DAILY_GOAL,
-      weekDaysGoal: row?.week_days_goal ?? DEFAULT_WEEK_DAYS_GOAL,
-      dailyGoalUnit: isDailyGoalUnit(row?.daily_goal_unit) ? row.daily_goal_unit : "pages",
-      dailyGoalMinutes: row?.daily_goal_minutes ?? DEFAULT_DAILY_MINUTES,
-    };
-  }
-  const mid = await supabase.from("user_settings").select("daily_goal_pages, week_days_goal").eq("user_id", userId).maybeSingle();
-  if (!mid.error) {
-    const row = mid.data as { daily_goal_pages: number; week_days_goal: number } | null;
-    return { ...base, dailyGoal: row?.daily_goal_pages ?? DEFAULT_DAILY_GOAL, weekDaysGoal: row?.week_days_goal ?? DEFAULT_WEEK_DAYS_GOAL };
-  }
-  const old = await supabase.from("user_settings").select("daily_goal_pages").eq("user_id", userId).maybeSingle();
+    .maybeSingle<{ daily_goal_pages: number; week_days_goal: number; daily_goal_unit: string; daily_goal_minutes: number }>();
   return {
-    ...base,
-    dailyGoal: (old.data as { daily_goal_pages: number } | null)?.daily_goal_pages ?? DEFAULT_DAILY_GOAL,
-    weekDaysGoal: DEFAULT_WEEK_DAYS_GOAL,
+    dailyGoal: row?.daily_goal_pages ?? DEFAULT_DAILY_GOAL,
+    weekDaysGoal: row?.week_days_goal ?? DEFAULT_WEEK_DAYS_GOAL,
+    dailyGoalUnit: isDailyGoalUnit(row?.daily_goal_unit) ? row.daily_goal_unit : "pages",
+    dailyGoalMinutes: row?.daily_goal_minutes ?? DEFAULT_DAILY_MINUTES,
   };
 }
 
@@ -308,10 +277,9 @@ export async function loadReadingStats(
         "id, book_id, status, format, total_pages, total_seconds, progress_percent, started_on, finished_on, book:books!inner(page_count, comic_kind)",
       )
       .eq("user_id", userId),
-    // A books goal's count comes from the shelf below, so the fallback's own count isn't needed.
-    loadYearGoal(supabase, userId, year, timeZone, () => 0),
+    loadYearGoal(supabase, userId, year, timeZone),
     // December only: next year's goal, to show or offer. Nothing counts toward it yet.
-    nextYear ? loadYearGoal(supabase, userId, nextYear, timeZone, () => 0) : null,
+    nextYear ? loadYearGoal(supabase, userId, nextYear, timeZone) : null,
     loadRingGoals(supabase, userId),
     // Daily totals, and the events of the books being read (for their finish estimates).
     loadDays(supabase, timeZone),

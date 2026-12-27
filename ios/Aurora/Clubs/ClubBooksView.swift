@@ -243,6 +243,7 @@ struct ClubBooksView: View {
                 Spacer(minLength: 0)
             }
         }
+        .bookMenu(bookId: cb.bookId, title: cb.book.title, author: cb.book.authors.first, coverURL: cb.book.coverURL)
     }
 
     // MARK: Up next

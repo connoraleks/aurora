@@ -72,21 +72,10 @@ struct FinishDateSheet: View {
     }
 
     /// YYYY-MM-DD in the reader's own zone, matching what the date picker shows.
-    static let localDay: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.calendar = Calendar(identifier: .gregorian)
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
+    static var localDay: DateFormatter { DateFormatting.localDay }
 
     /// "Finished Mar 3, 2019" or "Finished a while ago".
     static func describe(_ finishedOn: String?) -> String {
-        guard let finishedOn, let date = DateFormatting.day.date(from: finishedOn) else { return "Finished a while ago" }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = "MMM d, yyyy"
-        return "Finished \(f.string(from: date))"
+        finishedOn.flatMap { DateFormatting.text(day: $0, "MMM d, yyyy") }.map { "Finished \($0)" } ?? "Finished a while ago"
     }
 }

@@ -232,6 +232,16 @@ final class ReadAlong {
         }
     }
 
+    /// There's something to say or press on the page itself. Not while Listening just follows the
+    /// narrator: its panel is behind the headphones among the reader's controls.
+    var hasPill: Bool {
+        switch phase {
+        case .off: false
+        case .running where version == .listen: isLookingAway
+        default: true
+        }
+    }
+
     /// Taps on the text pick the line being heard, or the one to read from.
     var takesLineTaps: Bool { version != .listen && isActive }
 

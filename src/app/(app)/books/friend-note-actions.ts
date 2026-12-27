@@ -79,9 +79,7 @@ export async function deleteFriendNoteAction(noteId: string): Promise<{ error?: 
   const supabase = await createClient();
   // A sender can't read the row of a note to a friend whose shelf is hidden from them, so a
   // plain delete would quietly match nothing. The function removes it either way.
-  let { error } = await supabase.rpc("delete_friend_note", { p_note: id.data });
-  // Before the migration is live.
-  if (error) ({ error } = await supabase.from("friend_notes").delete().eq("id", id.data));
+  const { error } = await supabase.rpc("delete_friend_note", { p_note: id.data });
   if (error) return { error: "Couldn't remove that. Try again." };
   refresh();
   revalidatePath("/books/[bookId]", "page");

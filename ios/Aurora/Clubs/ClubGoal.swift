@@ -109,7 +109,7 @@ enum ClubGoal {
         kind == "books" ? (count == 1 ? "book" : "books") : (count == 1 ? "page" : "pages")
     }
 
-    private static func n(_ value: Int) -> String { Competition.n(value) }
+    private static func n(_ value: Int) -> String { Words.formatCount(value) }
 
     /// A starting point: a book a month each, or the monthly quest's 300 pages each.
     static func suggestedTarget(_ kind: String, members: Int) -> Int {
@@ -206,14 +206,7 @@ enum ClubGoal {
     }
 
     /// Today as YYYY-MM-DD in this phone's zone.
-    static func today(_ now: Date = Date()) -> String {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = .current
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: now)
-    }
+    static func today(_ now: Date = Date()) -> String { DateFormatting.today(now) }
 }
 
 extension AuroraAPI {
@@ -446,7 +439,7 @@ struct ClubGoalView: View {
                                     }
                                 }
                                 Spacer(minLength: 8)
-                                Text("\(Competition.n(leader.amount)) \(ClubGoal.unit(goal.kind, leader.amount))")
+                                Text("\(Words.formatCount(leader.amount)) \(ClubGoal.unit(goal.kind, leader.amount))")
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(Theme.inkMuted)
                             }
@@ -521,8 +514,8 @@ struct ClubGoalEditor: View {
                     )
                 } footer: {
                     Text(kind == "books"
-                        ? "About a book a month each is \(Competition.n(ClubGoal.suggestedTarget("books", members: members))) for \(members) \(members == 1 ? "member" : "members")."
-                        : "About 300 pages a month each is \(Competition.n(ClubGoal.suggestedTarget("pages", members: members))) for \(members) \(members == 1 ? "member" : "members").")
+                        ? "About a book a month each is \(Words.formatCount(ClubGoal.suggestedTarget("books", members: members))) for \(members) \(members == 1 ? "member" : "members")."
+                        : "About 300 pages a month each is \(Words.formatCount(ClubGoal.suggestedTarget("pages", members: members))) for \(members) \(members == 1 ? "member" : "members").")
                 }
                 if current != nil {
                     Section {

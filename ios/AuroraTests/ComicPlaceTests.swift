@@ -61,6 +61,23 @@ final class ComicPlaceTests: XCTestCase {
         XCTAssertEqual(comic.savedPage, 6)
     }
 
+    func testAPageTakenFromAnotherDeviceIsThePlace() {
+        let comic = OpenComic()
+        defer { comic.close() }
+        let model = comic.model
+
+        model.offer(ReadingPlace(page: 20, percent: 87, readAt: Date()), unopened: comic.book)
+        XCTAssertEqual(model.placeOffer.offerTitle, "Go to page 21")
+        model.takePlaceOffer()
+        XCTAssertNil(model.placeOffer.offerTitle)
+        XCTAssertEqual(model.page, 20)
+        XCTAssertEqual(comic.savedPage, 20)
+        XCTAssertEqual(model.jumpBack.title, "Back to page 6")
+        // Reading on from there, not peeking.
+        model.showing(page: 21)
+        XCTAssertEqual(comic.savedPage, 21)
+    }
+
     func testThreePagesOnTheReaderIsReadingThere() {
         let comic = OpenComic()
         defer { comic.close() }
