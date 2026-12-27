@@ -123,7 +123,7 @@ struct ClubLibraryView: View {
         section("To borrow", count: model.toBorrow.count) {
             if model.toBorrow.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    EmptyNote("Nothing here yet", detail: "Share a book you own from your computer. The club can borrow as many copies as you have.")
+                    EmptyNote("Nothing here yet", detail: "Share a book you own from your computer. As many clubmates can have it open as you have copies.")
                     Button("Share a book") { sharing = true }.buttonStyle(.smallPill(selected: true))
                 }
             } else {

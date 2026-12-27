@@ -8,8 +8,8 @@ import Observation
 /// download all, what a book's menu offers, joining the books they track) is done once for all of
 /// them by `BookPlaces`, so a new place is one more type that conforms to this and nothing more.
 ///
-/// All but one are the reader's own. `LoanPlace` has the books they borrowed from a club: those go
-/// back, so nothing keeps them (`LocalBook.isBorrowed`).
+/// All but one are the reader's own. `LoanPlace` has the clubmates' books they took offline: those
+/// go again when their days are over, so nothing keeps them (`LocalBook.isBorrowed`).
 @MainActor
 protocol BookPlace {
     var key: PlaceKey { get }

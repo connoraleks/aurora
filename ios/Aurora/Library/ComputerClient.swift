@@ -2,7 +2,7 @@ import Foundation
 
 enum ComputerProblem: LocalizedError, Equatable {
     case notAnswering(PlaceKind)
-    /// The computer was disconnected, or the loan is over.
+    /// The computer was disconnected, or the borrowed book isn't the reader's to open any more.
     case letGo(PlaceKind)
     case gone(PlaceKind)
     case troubled, cannotOpen
@@ -10,7 +10,7 @@ enum ComputerProblem: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .notAnswering(let kind): PlaceTrouble.notAnswering.explained(kind)
-        case .letGo(.loan): "This book went back to its owner."
+        case .letGo(.loan): "This book isn't yours to open right now. Open it again from your club's library."
         case .letGo(let kind): PlaceTrouble.signedOut.explained(kind)
         case .gone(.loan): "This book isn't on its owner's computer any more."
         case .gone: "Your computer doesn't have this book any more."
@@ -18,6 +18,9 @@ enum ComputerProblem: LocalizedError, Equatable {
         case .cannotOpen: "This book is in a format Book Worms can't open."
         }
     }
+
+    /// An answer from something in between, for a computer that is off.
+    static func isOff(_ status: Int) -> Bool { [502, 503, 504].contains(status) || (520 ... 530).contains(status) }
 
     /// What it says about the computer as a whole, if anything.
     var trouble: PlaceTrouble? {
@@ -37,7 +40,7 @@ final class ComputerClient {
     private let kind: PlaceKind
     private let transport: PlaceTransport
     private let ask: () async throws -> BookLending.Ticket?
-    private var pass: (base: URL, ticket: String)?
+    private let pass = ComputerPass()
     /// How much of a book goes at once: ways in from outside don't let a big one through whole.
     private static let part = 8_000_000
 
@@ -71,14 +74,7 @@ final class ComputerClient {
 
     /// A book's file or files, in order, into `folder`.
     func fetch(_ book: PlaceBook, key: String, into folder: URL, progress: @escaping @MainActor (Double) -> Void) async throws -> FetchedBook {
-        struct Files: Decodable, Sendable {
-            struct File: Decodable, Sendable { let number: Int, ext: String, size: Int64 }
-            let files: [File]
-        }
-        // Asked first: it answers at once when the computer is off, where a download would go on waiting.
-        let files = try await value(Files.self, "books/\(key)").files
-        guard !files.isEmpty else { throw ComputerProblem.gone(kind) }
-        let parts = try files.map { file -> PlaceFiles.Part in
+        let parts = try await files(key).map { file -> PlaceFiles.Part in
             let ext = file.ext.lowercased()
             let name: String
             if book.format == .audiobook {
@@ -125,7 +121,30 @@ final class ComputerClient {
         throw ComputerProblem.troubled
     }
 
+    /// The files of the borrowed book its ticket is for, to read from there as they are needed.
+    func borrowed() async throws -> [RemoteFile] {
+        let files = try await files("borrowed")
+        pass.renew = { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                if (try? await self.letIn(again: true)) == nil { self.pass.close() }
+            }
+        }
+        return files.map { RemoteFile(number: $0.number, ext: $0.ext.lowercased(), size: $0.size, pass: pass, transport: transport) }
+    }
+
     // MARK: - Asking
+
+    private struct Listed: Decodable, Sendable { let number: Int, ext: String, size: Int64 }
+
+    /// Asked before a file itself: it answers at once when the computer is off, where a download
+    /// would go on waiting.
+    private func files(_ key: String) async throws -> [Listed] {
+        struct Files: Decodable, Sendable { let files: [Listed] }
+        let files = try await value(Files.self, "books/\(key)").files
+        guard !files.isEmpty else { throw ComputerProblem.gone(kind) }
+        return files
+    }
 
     private func value<T: Decodable & Sendable>(_ type: T.Type, _ path: String) async throws -> T {
         let data = try await send(path) { try await self.transport.data(for: $0) } answer: { $0.1 }.0
@@ -158,8 +177,7 @@ final class ComputerClient {
             case 401 where !isLast: continue
             case 401: throw ComputerProblem.letGo(kind)
             case 404: throw ComputerProblem.gone(kind)
-            // Something in between answers for a computer that is off.
-            case 502, 503, 504, 520 ... 530: throw ComputerProblem.notAnswering(kind)
+            case let status where ComputerProblem.isOff(status): throw ComputerProblem.notAnswering(kind)
             default: throw ComputerProblem.troubled
             }
         }
@@ -167,12 +185,11 @@ final class ComputerClient {
     }
 
     private func letIn(again: Bool) async throws -> (base: URL, ticket: String) {
-        if let pass, !again { return pass }
+        if let known = pass.now, !again { return known }
         guard let given = try await ask() else { throw ComputerProblem.letGo(kind) }
         // Its owner's program says where it is: only over https, or inside a home.
         guard let base = given.address.flatMap({ try? ServerAddress.url(from: $0) }) else { throw ComputerProblem.notAnswering(kind) }
-        let new = (base, given.ticket)
-        pass = new
-        return new
+        pass.take(base, given.ticket)
+        return (base, given.ticket)
     }
 }

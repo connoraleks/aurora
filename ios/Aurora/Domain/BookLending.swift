@@ -2,8 +2,9 @@ import Foundation
 
 // Lending book files in a club, from a member's own computer. The database counts the copies and
 // says who may open what (supabase/migrations/20270405000200_book_file_lending.sql); this is what
-// the phone makes of it: the words, whether a book may be opened now, and which iCloud books the
-// computer is still missing. Pure logic, so it can be tested; `BookLendingStore` carries it out.
+// the phone makes of it: the words, whether a book may be opened with no connection, and which
+// iCloud books the computer is still missing. Pure logic, so it can be tested; `BookLendingStore`
+// and `OpenCopy` carry it out.
 //
 // The website says the same things (src/domain/book-lending.ts).
 
@@ -23,44 +24,51 @@ enum BookLending {
         }
     }
 
-    /// A book you borrowed.
-    struct Loan: Codable, Equatable, Identifiable {
-        let id: UUID
-        let bookId: UUID
-        let format: Format
-        let title: String
-        let authors: [String]
-        let ownerName: String
-        let dueAt: String
-        /// False once it was asked for back or returned, or the club stopped lending it.
-        var isOpen: Bool
+    /// Somebody who has a copy: open right now, or on their phone until a day.
+    struct Reader: Codable, Equatable, Hashable {
+        /// Neither when one of you blocked the other.
+        let userId: UUID?
+        let name: String?
+        let offlineUntil: String?
+        /// Its owner asked for it back.
+        let isWanted: Bool
 
         enum CodingKeys: String, CodingKey {
-            case id, format, title, authors
-            case bookId = "book_id"
-            case ownerName = "owner_name"
-            case dueAt = "due_at"
-            case isOpen = "open"
+            case name
+            case userId = "user_id"
+            case offlineUntil = "offline_until"
+            case isWanted = "wanted"
         }
-
-        func isOver(_ now: Date) -> Bool { !isOpen || (Timestamp.date(dueAt) ?? .distantPast) <= now }
     }
 
-    /// One of your books that a club may borrow.
+    /// A clubmate's book you have offline, on one of your devices.
+    struct Offline: Codable, Equatable {
+        let fileId: UUID
+        let phone: UUID
+        let until: String
+        /// False once it was asked for back, or the club stopped lending it.
+        var keep: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case phone, until, keep
+            case fileId = "file_id"
+        }
+
+        var end: Date { Timestamp.date(until) ?? .distantPast }
+    }
+
+    /// One of your books that a club may open.
     struct Lent: Codable, Equatable {
+        let fileId: UUID
         let bookId: UUID
         let format: Format
         let copies: Int
-        /// Copies that may be on somebody's phone.
-        let out: Int
-        /// When the first of them has to be back.
-        let backBy: String?
-        let loans: [Borrower]
+        let readers: [Reader]
 
         enum CodingKeys: String, CodingKey {
-            case format, copies, out, loans
+            case format, copies, readers
+            case fileId = "file_id"
             case bookId = "book_id"
-            case backBy = "back_by"
         }
     }
 
@@ -69,20 +77,49 @@ enum BookLending {
         /// One of your clubs lends books.
         var canLend = false
         var computers: [Computer] = []
-        var loans: [Loan] = []
+        var offline: [Offline] = []
         var lent: [Lent] = []
 
         enum CodingKeys: String, CodingKey {
-            case loans, lent
+            case offline, lent
             case canLend = "can_lend"
             case computers = "servers"
         }
     }
 
     /// Lets this phone in to one computer for an hour.
-    struct Ticket: Decodable, Equatable {
+    struct Ticket: Decodable, Equatable, Sendable {
         let ticket: String
         let address: String?
+    }
+
+    /// What the database says when a book is opened, or is still open: a copy is yours, or why not.
+    struct Answer: Decodable, Equatable {
+        enum Why: String, Decodable, Equatable {
+            /// Its owner opened it, or wants it back.
+            case owner
+            /// You have it on another of your devices.
+            case otherPhone = "other_phone"
+            /// Every copy is open or offline, for a clubmate.
+            case inUse = "in_use"
+            /// Every copy is on somebody's phone with your own yes.
+            case offline
+            case notShared = "not_shared"
+            /// The owner didn't say yes to taking it offline, or that was too long ago.
+            case notAllowed = "not_allowed"
+        }
+
+        let isOpen: Bool
+        /// Nil for a book of your own, which is here.
+        var wayIn: Ticket?
+        var why: Why?
+        var readers: [Reader]?
+
+        enum CodingKeys: String, CodingKey {
+            case why, readers
+            case isOpen = "open"
+            case wayIn = "way_in"
+        }
     }
 
     // MARK: - In a club's library
@@ -98,38 +135,27 @@ enum BookLending {
         }
     }
 
-    /// Somebody who has one of your copies.
-    struct Borrower: Codable, Equatable, Identifiable {
+    /// "Can I borrow this for 3 days?"
+    struct Request: Decodable, Equatable, Identifiable {
         let id: UUID
         let userId: UUID
         let name: String
-        let dueAt: String
-        let isRecalled: Bool
+        let days: Int
 
         enum CodingKeys: String, CodingKey {
-            case id, name
+            case id, name, days
             case userId = "user_id"
-            case dueAt = "due_at"
-            case isRecalled = "recalled"
         }
+    }
 
-        /// "Until Jan 17", "Asked back, by Jan 17".
-        var text: String { "\(isRecalled ? "Asked back, by" : "Until") \(Timestamp.short(dueAt))" }
+    /// What you asked a book's owner, and their answer.
+    struct MyRequest: Decodable, Equatable {
+        enum Status: String, Decodable { case asked, allowed, declined }
+        let days: Int
+        let status: Status
     }
 
     struct File: Decodable, Identifiable {
-        struct MyLoan: Decodable, Equatable {
-            let id: UUID
-            let dueAt: String
-            let isOpen: Bool
-
-            enum CodingKeys: String, CodingKey {
-                case id
-                case dueAt = "due_at"
-                case isOpen = "open"
-            }
-        }
-
         struct Book: Decodable {
             let id: UUID
             let title: String
@@ -151,25 +177,30 @@ enum BookLending {
         let copies: Int
         let free: Int
         let ownerId: UUID
-        let backBy: String?
-        let myLoan: MyLoan?
-        /// Who has one. Only its owner is told.
-        let loans: [Borrower]?
+        let readers: [Reader]
+        let myRequest: MyRequest?
+        /// Who is waiting for an answer. Only its owner is told.
+        let requests: [Request]?
         let book: Book
 
         enum CodingKeys: String, CodingKey {
-            case id, format, copies, free, loans, book
+            case id, format, copies, free, readers, requests, book
             case ownerId = "owner_id"
-            case backBy = "back_by"
-            case myLoan = "my_loan"
+            case myRequest = "my_request"
         }
     }
 
     static let maxCopies = 10
-    static let days = 21
+    /// How long a book can be asked for offline.
+    static let offlineDays = [1, 3, 7]
 
-    static let note = "Each copy goes to one person at a time, for up to three weeks. The file comes straight from its owner's computer. Book Worms never has it."
-    static let shareNote = "Only share books you're allowed to lend. Your club can borrow as many at once as you say here. While they're all out, yours waits too."
+    static let note = "One copy, one open book. It opens straight from its owner's computer and nothing is saved. If they open it themselves, yours closes."
+    static let myNote = "One copy, one open book. You always get in: opening yours closes a clubmate's. Your computer has to be on for them to read."
+    static let stopDetail = "Anyone reading it from you is closed, and saved copies go the next time that phone is online."
+    static let offlineNote = "To read with no connection, ask for some days. It's saved in the app until they're over."
+    static let shareNote = "Only share books you're allowed to lend. As many clubmates can have it open at once as you say here."
+
+    static let removeDetail = "If it's saved here, it goes back to its owner. What you logged in your library stays, and you can open it again from your club's library."
 
     static func name(_ format: Format) -> String {
         switch format {
@@ -179,35 +210,63 @@ enum BookLending {
         }
     }
 
-    /// "1 of 2 copies free", "Out until Jan 17".
-    static func copiesText(_ file: File) -> String { copiesText(copies: file.copies, free: file.free, backBy: file.backBy) }
+    static func daysText(_ days: Int) -> String { days == 1 ? "1 day" : "\(days) days" }
 
-    static func copiesText(copies: Int, free: Int, backBy: String?) -> String {
-        if free > 0 { return copies == 1 ? "1 copy, free now" : "\(free) of \(copies) copies free" }
-        if let backBy { return "\(copies == 1 ? "Out" : "All \(copies) out") until \(Timestamp.short(backBy))" }
-        // None is with a clubmate, so its owner is reading the last one. Said without saying so:
-        // they may keep what they read to themselves.
-        return "With its owner"
+    /// "Sage has this open", "You have it offline until Jan 3".
+    static func readerText(_ reader: Reader, me: UUID?) -> String {
+        let who = reader.userId != nil && reader.userId == me ? "You have" : "\(reader.name ?? "Someone") has"
+        guard let until = reader.offlineUntil else { return "\(who) this open" }
+        return "\(who) it offline until \(Timestamp.short(until))\(reader.isWanted ? ", asked back" : "")"
     }
 
-    /// The end of "Yours · …" on your own.
-    static func myCopiesText(copies: Int, free: Int, backBy: String?) -> String {
-        free == 0 && backBy == nil ? "with you while you read it" : copiesText(copies: copies, free: free, backBy: backBy)
+    /// The copy you have, if you have one.
+    static func hasIt(_ file: File, me: UUID?) -> Reader? { me.flatMap { me in file.readers.first { $0.userId == me } } }
+
+    /// How a copy stands: "Free to open", "1 of 2 copies free", "Sage has this open".
+    static func copiesText(_ file: File, me: UUID?) -> String {
+        if let mine = hasIt(file, me: me) { return readerText(mine, me: me) }
+        if file.free > 0 { return file.copies == 1 ? "Free to open" : "\(file.free) of \(file.copies) copies free" }
+        return file.readers.count == 1 ? readerText(file.readers[0], me: me) : "All \(file.copies) copies are in use"
+    }
+
+    /// The others who have one, when there are more copies than the line above can speak for.
+    static func otherReaders(_ file: File, me: UUID?) -> [Reader] {
+        file.ownerId == me || file.copies > 1 ? file.readers.filter { $0.userId == nil || $0.userId != me } : []
     }
 
     /// A clubmate has a copy of one of these that is free.
-    static func canBorrow(_ files: [File], me: UUID?) -> Bool { files.contains { $0.free > 0 && $0.ownerId != me && $0.myLoan == nil } }
+    static func canBorrow(_ files: [File], me: UUID?) -> Bool { files.contains { $0.free > 0 && $0.ownerId != me } }
 
-    /// On the shelf's edge: your loan, else whether you can have one.
+    /// On the shelf's edge: the copy you have, a question waiting for you, else whether you can open one.
     static func label(_ files: [File], me: UUID?) -> String {
-        if let loan = files.compactMap(\.myLoan).first(where: \.isOpen) { return "Yours until \(Timestamp.short(loan.dueAt))" }
+        if let until = files.compactMap({ hasIt($0, me: me)?.offlineUntil }).first { return "Yours until \(Timestamp.short(until))" }
+        let waiting = files.reduce(0) { $0 + ($1.requests?.count ?? 0) }
+        if waiting > 0 { return waiting == 1 ? "1 request" : "\(waiting) requests" }
         if canBorrow(files, me: me) { return "Borrow" }
-        if let mine = files.first(where: { $0.ownerId == me }) {
-            let out = mine.loans?.count ?? 0
-            return out > 0 ? "Yours, \(out) out" : "You share this"
+        if files.contains(where: { $0.ownerId == me }) { return "You share this" }
+        // Nobody has one just open, so none is free before the first of their days.
+        let ends = files.map { file in file.readers.allSatisfy { $0.offlineUntil != nil } ? file.readers.compactMap(\.offlineUntil).min() : nil }
+        if let first = ends.compactMap({ $0 }).min(), !ends.contains(nil) { return "Offline until \(Timestamp.short(first))" }
+        return "In use"
+    }
+
+    /// "Leo asks to borrow this for 3 days, offline."
+    static func requestText(_ name: String, days: Int) -> String { "\(name) asks to borrow this for \(daysText(days)), offline." }
+
+    /// What a yes costs its owner, said before they answer.
+    static func yesMeans(copies: Int, name: String) -> String {
+        copies == 1
+            ? "If you say yes, you can't open it yourself while \(name) has it."
+            : "If you say yes, that copy is out while \(name) has it. If the others are too, you can't open it yourself."
+    }
+
+    /// Where your own question stands. Here it can be saved, so there is no need to say where.
+    static func myRequestText(_ request: MyRequest, owner: String) -> String {
+        switch request.status {
+        case .asked: "You asked \(owner) for \(daysText(request.days)). Waiting for an answer."
+        case .allowed: "\(owner) said yes to \(daysText(request.days)). They start when you save it, within a week."
+        case .declined: "\(owner) said not this time. You can ask again tomorrow."
         }
-        if let back = files.compactMap(\.backBy).min() { return "Out until \(Timestamp.short(back))" }
-        return "With its owner"
     }
 
     /// The database's refusals, in words.
@@ -218,37 +277,57 @@ enum BookLending {
             ("not_in_library", "Add this book to your library first, then share it."),
             ("book_is_private", "You keep this book private, so it can't be shared. You can change that on its page."),
             ("not_shared", "This book isn't shared with the club any more."),
-            ("your_own", "This is your own copy."),
-            ("going_back", "You're still giving this one back. Open Book Worms on the other iPhone or iPad you read it on, then try again."),
-            ("too_many_loans", "You have five borrowed books, which is the most at once. Return one first."),
-            ("all_out", "Someone just took the last copy. Try again when one is back."),
+            ("said_no", "The answer was not this time. You can ask again tomorrow."),
             ("too_many_servers", "You have five computers connected, which is the most. Disconnect one first."),
         ]
         return known.first { code.contains($0.0) }?.1
     }
 
-    // MARK: - Whether a book may be opened
+    // MARK: - Opening one
 
-    enum Hold: Equatable {
-        /// A borrowed book whose time is up, or that was asked for back.
-        case returned
-        /// Your own, while every copy you share is with somebody else.
-        case lentOut([Borrower])
+    /// Why a book closed, or didn't open.
+    enum Closed: Equatable {
+        case why(Answer.Why, [Reader])
+        /// Its days offline are over.
+        case daysOver
+        /// We couldn't be reached for so long that the copy may be somebody else's by now.
+        case lost
+        /// The computer's own trouble, in words.
+        case trouble(String)
     }
 
-    /// Why this file stays closed, going by what the phone was last told. A loan's last day counts
-    /// with no connection too.
-    static func hold(_ book: LocalBook, _ mine: Mine, now: Date = Date()) -> Hold? {
-        if let id = book.loanId {
-            guard let loan = mine.loans.first(where: { $0.id == id }), !loan.isOver(now) else { return .returned }
-            return nil
+    /// What a closed book says.
+    static func closedText(_ closed: Closed, owner: String?, me: UUID? = nil) -> String {
+        let owner = owner ?? "Its owner"
+        switch closed {
+        case .why(.owner, _): return "\(owner) opened this one, so it closed here. Your place is saved."
+        case .why(.otherPhone, _): return "You have this open on another device, so it's closed here. Your place is saved."
+        case .why(.notShared, _), .why(.notAllowed, _): return "This book isn't shared with you any more. Your place and notes are saved."
+        case .why(.offline, let readers):
+            guard readers.count == 1, let who = readers.first, let until = who.offlineUntil else { return "Your copies are all out, so it's closed here until one is back." }
+            return "\(who.name ?? "Someone") has your copy offline until \(Timestamp.short(until)), so it's closed here until then."
+        case .why(.inUse, let readers):
+            return "\(readers.count == 1 ? readerText(readers[0], me: me) : "All the copies are in use"). Try again when it's free."
+        case .daysOver: return "Your days with this book are over. Your place and notes are saved."
+        case .lost: return "There was no connection for a while, so this closed. Your place is saved."
+        case .trouble(let words): return words
         }
-        guard let bookId = book.auroraBookId,
-              let lent = mine.lent.first(where: { $0.bookId == bookId && $0.format == book.format }),
-              lent.out > 0, lent.out >= lent.copies else { return nil }
-        // Told a while ago, and one has to be back by now.
-        if let day = lent.backBy.flatMap(Timestamp.date), day <= now { return nil }
-        return .lentOut(lent.loans)
+    }
+
+    /// Your own book, as your clubs have it. Nil when you don't share this one.
+    static func lent(_ book: LocalBook, _ mine: Mine) -> Lent? {
+        guard !book.isBorrowed, let bookId = book.auroraBookId else { return nil }
+        return mine.lent.first { $0.bookId == bookId && $0.format == book.format }
+    }
+
+    /// Every copy is on a clubmate's phone, going by what this one was last told: yours stays closed.
+    static func isOut(_ lent: Lent, now: Date = Date()) -> Bool {
+        lent.readers.filter { ($0.offlineUntil.flatMap(Timestamp.date) ?? .distantPast) > now }.count >= lent.copies
+    }
+
+    /// A borrowed book this device may open from its own copy, with a connection or without.
+    static func offline(_ book: LocalBook, _ mine: Mine, phone: UUID, now: Date = Date()) -> Offline? {
+        mine.offline.first { $0.fileId == book.borrowedFile && $0.phone == phone && $0.keep && $0.end > now }
     }
 
     // MARK: - Sharing one
@@ -286,11 +365,11 @@ enum BookLending {
 extension LocalBook {
     var format: PlaceBook.Format { isAudio ? .audiobook : isComic ? .comic : .ebook }
 
-    /// The loan this file came with, when it is somebody else's.
-    var loanId: UUID? {
+    /// The clubmate's file this is, when it isn't yours (`BookLending.File.id`).
+    var borrowedFile: UUID? {
         guard let (key, inside) = sourceKey.flatMap(PlaceKey.parse), key.kind == .loan else { return nil }
         return UUID(uuidString: inside)
     }
 
-    var isBorrowed: Bool { loanId != nil }
+    var isBorrowed: Bool { borrowedFile != nil }
 }

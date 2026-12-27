@@ -131,42 +131,44 @@ final class MyComputer: FetchingPlace {
     }
 }
 
-/// The books the reader borrowed from their clubs, as a place. Each comes from its owner's computer
-/// and leaves this device, file and all, when its time is up.
+/// The clubmates' books the reader took offline, as a place: each comes from its owner's computer
+/// and its file leaves this device when its days are over. The ones that are only open are read
+/// from there and never come here (`OpenCopy`).
 @MainActor
-@Observable
 final class LoanPlace: FetchingPlace {
-    fileprivate(set) var loans: [BookLending.Loan] = []
-    @ObservationIgnored private let transport: PlaceTransport
-    @ObservationIgnored fileprivate var ask: ((UUID) async throws -> BookLending.Ticket?)?
+    private let transport: PlaceTransport
+    fileprivate var ask: ((UUID) async throws -> BookLending.Ticket?)?
 
     fileprivate init(transport: PlaceTransport) { self.transport = transport }
 
     let key = PlaceKey.loans
     let name = "Borrowed books"
     let reach = PlaceReach.ready
-
-    var books: [PlaceBook] {
-        loans.filter { !$0.isOver(Date()) }.map(book)
-    }
-
-    func book(_ loan: BookLending.Loan) -> PlaceBook {
-        PlaceBook(id: key.ref(loan.id.uuidString), title: loan.title, authors: loan.authors, format: loan.format, isCataloged: true)
-    }
+    /// The library has a row for each, and that is enough to fetch one.
+    let books: [PlaceBook] = []
 
     func refresh() async {}
 
+    /// - Parameter ticket: the first one, when the database gave it already.
+    fileprivate func client(for file: UUID, ticket: BookLending.Ticket? = nil) -> ComputerClient {
+        var first = ticket
+        return ComputerClient(.loan, transport: transport) { [ask] in
+            defer { first = nil }
+            if let first { return first }
+            return try await ask?(file)
+        }
+    }
+
     func fetch(_ book: PlaceBook, into folder: URL, progress: @escaping @MainActor (Double) -> Void) async throws -> FetchedBook {
-        guard let id = UUID(uuidString: book.inside), let ask else { throw ComputerProblem.letGo(.loan) }
-        let client = ComputerClient(.loan, transport: transport) { try await ask(id) }
+        guard let id = UUID(uuidString: book.inside) else { throw ComputerProblem.letGo(.loan) }
         // Its ticket opens this one book, whatever it is called there.
-        return try await client.fetch(book, key: "borrowed", into: folder, progress: progress)
+        return try await client(for: id).fetch(book, key: "borrowed", into: folder, progress: progress)
     }
 
     func disconnect() {}
 }
 
-/// What the reader lends and borrows: their computers, the books that are out, and the ones they
+/// What the reader lends and borrows: their computers, who has their books, and the ones they
 /// have from others. The database decides; this keeps to it, and to the last thing it said when
 /// there is no connection.
 @MainActor
@@ -182,20 +184,24 @@ final class BookLendingStore {
     @ObservationIgnored private let transport: PlaceTransport
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var asking: Task<Void, Never>?
-    /// Books that are gone from this device, for the database to hear about.
+    @ObservationIgnored private let pace: OpenCopy.Pace
+    /// The books that are open, or were, by the file each is of.
+    @ObservationIgnored private var copies: [UUID: OpenCopy] = [:]
+    /// Books taken offline that are gone from this device, for the database to hear about.
     private var givingBack: Set<UUID> {
         get { Set((backKey.flatMap(defaults.stringArray) ?? []).compactMap { UUID(uuidString: $0) }) }
         set { if let backKey { defaults.set(newValue.map(\.uuidString).sorted(), forKey: backKey) } }
     }
     private var backKey: String? { reader.map { "lending.back.\($0.uuidString)" } }
 
-    init(transport: PlaceTransport = PlaceNetwork.shared, defaults: UserDefaults = .standard) {
+    init(transport: PlaceTransport = PlaceNetwork.shared, defaults: UserDefaults = .standard, pace: OpenCopy.Pace = .init()) {
         self.transport = transport
+        self.pace = pace
         self.defaults = defaults
         loans = LoanPlace(transport: transport)
-        loans.ask = { [weak self] loan in
+        loans.ask = { [weak self] file in
             guard let self, let desk = self.desk else { throw ComputerProblem.notAnswering(.loan) }
-            return try await desk.ticket(loan: loan, phone: self.phone)
+            return try await desk.ticket(file: file, phone: self.phone)
         }
     }
 
@@ -225,6 +231,8 @@ final class BookLendingStore {
     /// Signed out: what is borrowed belongs to the account, and stays closed until it is back.
     func disconnect() {
         asking?.cancel()
+        for copy in copies.values where copy.isHeld { copy.release(.reader); copy.release(.player) }
+        copies = [:]
         reader = nil
         desk = nil
         take(BookLending.Mine())
@@ -250,9 +258,8 @@ final class BookLendingStore {
         var new = new
         // Given back here a moment ago, with no connection to say so.
         let back = givingBack
-        for index in new.loans.indices where back.contains(new.loans[index].id) { new.loans[index].isOpen = false }
+        new.offline.removeAll { back.contains($0.fileId) && $0.phone == phone }
         if mine != new { mine = new }
-        if loans.loans != new.loans { loans.loans = new.loans }
         let known = Dictionary(uniqueKeysWithValues: computers.map { ($0.id, $0) })
         guard let desk else { return computers = [] }
         let now = new.computers.map { about -> MyComputer in
@@ -278,22 +285,60 @@ final class BookLendingStore {
         Task { try? await desk?.forget(computer: id) }
     }
 
-    // MARK: - Books that go back
+    // MARK: - Open books
 
-    func loan(_ book: LocalBook) -> BookLending.Loan? { book.loanId.flatMap { id in mine.loans.first { $0.id == id } } }
+    /// The copy a book needs while it is open. Nil for one nobody else has a part in.
+    func copy(for book: LocalBook) -> OpenCopy? {
+        let kind: OpenCopy.Kind, file: UUID
+        if let borrowed = book.borrowedFile {
+            file = borrowed
+            kind = book.isAway ? .borrowed : offline(book).map { .offline(until: $0.end) } ?? .borrowed
+        } else if let lent = BookLending.lent(book, mine), desk != nil {
+            file = lent.fileId
+            kind = .mine(isOut: BookLending.isOut(lent))
+        } else {
+            return nil
+        }
+        let owner = kind.isMine ? nil : book.lentBy
+        if let known = copies[file] {
+            known.update(kind, owner: owner)
+            return known
+        }
+        let copy = OpenCopy(file, kind, owner: owner, desk: desk, phone: phone, pace: pace) { [loans, weak library] ticket, progress in
+            try await BorrowedBook.load(book.id, from: loans.client(for: file, ticket: ticket), library: library, progress: progress)
+        }
+        copies[file] = copy
+        return copy
+    }
 
-    /// Why this file stays closed now, if it does.
-    func hold(_ book: LocalBook) -> BookLending.Hold? { BookLending.hold(book, mine) }
+    /// Where a borrowed book that is open is read from. Nil for a book that is here.
+    func remote(_ book: LocalBook) -> RemoteBook? { book.borrowedFile.flatMap { copies[$0]?.remote } }
 
-    /// Takes the books whose time is up off this device. One that is open waits until it is closed.
+    // MARK: - Books taken offline
+
+    /// The days this device has with a clubmate's book, if it has any.
+    func offline(_ book: LocalBook) -> BookLending.Offline? { BookLending.offline(book, mine, phone: phone) }
+    func offline(_ file: UUID) -> BookLending.Offline? { mine.offline.first { $0.fileId == file && $0.phone == phone && $0.keep && $0.end > Date() } }
+
+    /// With its owner's yes: its days start now, and the file may come here.
+    func takeOffline(_ file: UUID) async throws {
+        guard let desk else { throw ComputerProblem.notAnswering(.loan) }
+        let answer = try await desk.takeOffline(file, phone: phone)
+        guard answer.isOpen else { throw SocialError.message(BookLending.closedText(.why(answer.why ?? .notShared, answer.readers ?? []), owner: nil)) }
+        await changed()
+    }
+
+    /// Takes the files whose days are over off this device. The book stays listed, with its place
+    /// and notes. One that is open waits until it is closed.
     func tidy() {
         guard let library, reader != nil else { return }
-        for book in library.books where book.isBorrowed && BookLending.hold(book, mine) == .returned && CloudLibrary.shared.openBook != book.id {
-            library.remove(book)
+        for book in library.books where !book.isAway && offline(book) == nil {
+            guard let file = book.borrowedFile, copies[file]?.isHeld != true else { continue }
+            library.letGoOfFile(book.id)
         }
-        let here = Set(library.books.compactMap(\.loanId))
+        let here = Set(library.books.filter { !$0.isAway }.compactMap(\.borrowedFile))
         // Asked for back, and not on this device (any more): it may be free for somebody else.
-        givingBack.formUnion(mine.loans.filter { !$0.isOpen && !here.contains($0.id) }.map(\.id))
+        givingBack.formUnion(mine.offline.filter { !$0.keep && $0.phone == phone && !here.contains($0.fileId) }.map(\.fileId))
         // A computer that was disconnected somewhere else.
         let connected = Set(computers.map(\.key))
         for book in library.books {
@@ -302,11 +347,12 @@ final class BookLendingStore {
         }
     }
 
-    /// Returns a borrowed book: its file goes now, and its owner's copy is free when we could say so.
-    func giveBack(_ id: UUID) async {
-        givingBack.insert(id)
-        if let index = mine.loans.firstIndex(where: { $0.id == id }) { mine.loans[index].isOpen = false }
-        loans.loans = mine.loans
+    /// Gives a book back before its days are over: its file goes now, and its owner's copy is free
+    /// once we could say so.
+    func giveBack(_ file: UUID) async {
+        guard mine.offline.contains(where: { $0.fileId == file && $0.phone == phone }) else { return }
+        givingBack.insert(file)
+        mine.offline.removeAll { $0.fileId == file && $0.phone == phone }
         keep()
         tidy()
         await tellBack()
@@ -314,13 +360,13 @@ final class BookLendingStore {
 
     private func tellBack() async {
         guard let desk, let library else { return }
-        for id in givingBack where !library.books.contains(where: { $0.loanId == id }) {
-            guard (try? await desk.giveBack(loan: id, phone: phone)) != nil else { return }
-            givingBack.remove(id)
+        for file in givingBack where !library.books.contains(where: { $0.borrowedFile == file && !$0.isAway }) {
+            guard (try? await desk.giveBack(file, phone: phone)) != nil else { return }
+            givingBack.remove(file)
         }
     }
 
-    /// Asks again a moment after something was borrowed, shared or returned.
+    /// Asks again a moment after something was shared, answered or returned.
     func changed() async {
         asking?.cancel()
         await asking?.value

@@ -6,12 +6,14 @@ import ImageIO
 /// Pages come back as `CGImage`s decoded at the size they'll be drawn, so a 4,000-pixel
 /// scan doesn't sit in memory at full size. Safe to use from any thread.
 public final class ComicDocument: @unchecked Sendable {
-    public let url: URL
     public let format: ComicFormat
     /// Zip paths of the pages, in reading order (empty for a PDF).
     public let pagePaths: [String]
     public let pageCount: Int
     public let info: ComicInfo?
+    /// Its pages come from somewhere else as they're asked for, so looking at all of them ahead of
+    /// time would fetch the whole comic.
+    public let isRemote: Bool
 
     private let zip: ZipContainer?
     private let pdf: CGPDFDocument?
@@ -19,42 +21,76 @@ public final class ComicDocument: @unchecked Sendable {
     private var sizes: [Int: CGSize] = [:]
 
     public static func open(url: URL) throws -> ComicDocument {
-        switch ComicFormat.sniff(url) {
+        let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber
+        return try open(ComicFormat.sniff(url), size: size?.int64Value ?? 0, isRemote: false) { try ZipContainer(url: url) } pdf: { CGPDFDocument(url as CFURL) }
+    }
+
+    /// A comic that isn't a file on this device. Each page is read when it's asked for.
+    public static func open(source: any ByteSource) throws -> ComicDocument {
+        let head = try source.read(0 ..< min(8, source.size))
+        return try open(ComicFormat.sniff(head), size: source.size, isRemote: true) { try ZipContainer(source: source) } pdf: { pdf(source) }
+    }
+
+    private static func open(_ format: ComicFormat?, size: Int64, isRemote: Bool, zip: () throws -> ZipContainer, pdf: () -> CGPDFDocument?) throws -> ComicDocument {
+        switch format {
         case .zip:
-            let zip: ZipContainer
-            do { zip = try ZipContainer(url: url) } catch { throw ComicImportError.unreadable }
-            let pages = ComicPageOrder.pages(from: zip.paths)
+            let found: ZipContainer
+            do { found = try zip() } catch is ZipContainerError { throw ComicImportError.unreadable }
+            let pages = ComicPageOrder.pages(from: found.paths)
             guard !pages.isEmpty else { throw ComicImportError.noPages }
-            let infoPath = zip.paths.first { ($0 as NSString).lastPathComponent.lowercased() == "comicinfo.xml" }
-            let info = infoPath.flatMap { try? zip.data(at: $0) }.flatMap(ComicInfo.parse)
-            return ComicDocument(url: url, format: .zip, pagePaths: pages, pageCount: pages.count, info: info, zip: zip, pdf: nil)
+            let infoPath = found.paths.first { ($0 as NSString).lastPathComponent.lowercased() == "comicinfo.xml" }
+            let info = infoPath.flatMap { try? found.data(at: $0) }.flatMap(ComicInfo.parse)
+            return ComicDocument(format: .zip, pagePaths: pages, pageCount: pages.count, info: info, zip: found, pdf: nil, size: size, isRemote: isRemote)
         case .pdf:
-            guard let pdf = CGPDFDocument(url as CFURL) else { throw ComicImportError.unreadable }
-            if pdf.isEncrypted, !pdf.unlockWithPassword("") { throw ComicImportError.encrypted }
-            guard pdf.numberOfPages > 0 else { throw ComicImportError.noPages }
-            return ComicDocument(url: url, format: .pdf, pagePaths: [], pageCount: pdf.numberOfPages, info: nil, zip: nil, pdf: pdf)
+            guard let found = pdf() else { throw ComicImportError.unreadable }
+            if found.isEncrypted, !found.unlockWithPassword("") { throw ComicImportError.encrypted }
+            guard found.numberOfPages > 0 else { throw ComicImportError.noPages }
+            return ComicDocument(format: .pdf, pagePaths: [], pageCount: found.numberOfPages, info: nil, zip: nil, pdf: found, size: size, isRemote: isRemote)
         case .rar, nil:
             // RARs are converted to zips when they're imported.
             throw ComicImportError.unreadable
         }
     }
 
-    private init(url: URL, format: ComicFormat, pagePaths: [String], pageCount: Int, info: ComicInfo?, zip: ZipContainer?, pdf: CGPDFDocument?) {
-        self.url = url
+    /// A PDF is read here and there, wherever its own list of parts says.
+    private static func pdf(_ source: any ByteSource) -> CGPDFDocument? {
+        var calls = CGDataProviderDirectCallbacks(
+            version: 0, getBytePointer: nil, releaseBytePointer: nil,
+            getBytesAtPosition: { info, buffer, position, count in
+                guard let info else { return 0 }
+                let source = Unmanaged<SourceBox>.fromOpaque(info).takeUnretainedValue().source
+                let from = Int64(position), to = min(source.size, from + Int64(count))
+                guard from >= 0, from < to, let data = try? source.read(from ..< to) else { return 0 }
+                return data.copyBytes(to: UnsafeMutableRawBufferPointer(start: buffer, count: count))
+            },
+            releaseInfo: { info in if let info { Unmanaged<SourceBox>.fromOpaque(info).release() } }
+        )
+        let box = Unmanaged.passRetained(SourceBox(source: source))
+        guard let provider = CGDataProvider(directInfo: box.toOpaque(), size: off_t(source.size), callbacks: &calls) else {
+            box.release()
+            return nil
+        }
+        return CGPDFDocument(provider)
+    }
+
+    private final class SourceBox {
+        let source: any ByteSource
+        init(source: any ByteSource) { self.source = source }
+    }
+
+    private init(format: ComicFormat, pagePaths: [String], pageCount: Int, info: ComicInfo?, zip: ZipContainer?, pdf: CGPDFDocument?, size: Int64, isRemote: Bool) {
         self.format = format
         self.pagePaths = pagePaths
         self.pageCount = pageCount
         self.info = info
         self.zip = zip
         self.pdf = pdf
+        self.isRemote = isRemote
+        bookKey = "comic-\(pageCount)-\(size)"
     }
 
     /// A stable key for this file (for thumbnails and per-book settings).
-    public var bookKey: String {
-        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
-        let size = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
-        return "comic-\(pageCount)-\(size)"
-    }
+    public let bookKey: String
 
     /// The page, decoded so its longer side is at most `maxPixels`.
     public func image(at index: Int, maxPixels: Int) -> CGImage? {
@@ -86,6 +122,8 @@ public final class ComicDocument: @unchecked Sendable {
             let box = page.getBoxRect(.cropBox)
             let rotated = page.rotationAngle % 180 != 0
             size = rotated ? CGSize(width: box.height, height: box.width) : box.size
+        } else if let zip, let start = zip.start(of: pagePaths[index]), let told = Self.pixelSize(startingWith: start) {
+            size = told
         } else if let zip, let data = try? zip.data(at: pagePaths[index]),
                   let source = CGImageSourceCreateWithData(data as CFData, nil) {
             size = Self.pixelSize(source)
@@ -117,6 +155,12 @@ public final class ComicDocument: @unchecked Sendable {
         lock.lock()
         sizes[index] = size
         lock.unlock()
+    }
+
+    private static func pixelSize(startingWith start: Data) -> CGSize? {
+        let source = CGImageSourceCreateIncremental(nil)
+        CGImageSourceUpdateData(source, start as CFData, false)
+        return pixelSize(source)
     }
 
     private static func pixelSize(_ source: CGImageSource) -> CGSize? {

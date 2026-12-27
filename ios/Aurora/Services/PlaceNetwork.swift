@@ -7,6 +7,17 @@ protocol PlaceTransport: Sendable {
     /// Downloads to `file`, unless the server refuses: then nothing is written, and the answer says
     /// so. `progress` is 0 to 1.
     func download(_ request: URLRequest, to file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> HTTPURLResponse
+    /// The same as `data`, for a thread that waits for the answer (`RemoteFile`). It must not need
+    /// one of Swift's own threads for it: those may all be the ones that wait.
+    func send(_ request: URLRequest, done: @escaping @Sendable (Result<(Data, HTTPURLResponse), Error>) -> Void)
+}
+
+extension PlaceTransport {
+    func send(_ request: URLRequest, done: @escaping @Sendable (Result<(Data, HTTPURLResponse), Error>) -> Void) {
+        Task {
+            do { done(.success(try await data(for: request))) } catch { done(.failure(error)) }
+        }
+    }
 }
 
 /// Requests to the reader's own places. They have nothing to do with our servers, so they share
@@ -59,6 +70,12 @@ final class PlaceNetwork: NSObject, PlaceTransport, URLSessionDownloadDelegate, 
         let (data, response) = try await quick.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return (data, http)
+    }
+
+    func send(_ request: URLRequest, done: @escaping @Sendable (Result<(Data, HTTPURLResponse), Error>) -> Void) {
+        quick.dataTask(with: request) { data, response, error in
+            if let data, let http = response as? HTTPURLResponse { done(.success((data, http))) } else { done(.failure(error ?? URLError(.badServerResponse))) }
+        }.resume()
     }
 
     func download(_ request: URLRequest, to file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> HTTPURLResponse {

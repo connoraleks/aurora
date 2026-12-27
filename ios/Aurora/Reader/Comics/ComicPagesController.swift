@@ -53,9 +53,14 @@ final class ComicPageCache: @unchecked Sendable {
             return
         }
         queue.async { [self] in
-            let image = decode(page: page, maxPixels: maxPixels, crop: crop)
+            var image = decode(page: page, maxPixels: maxPixels, crop: crop)
+            // One read from somebody's computer may be a moment away: the page fills in when it comes.
+            for _ in 0 ..< 4 where image == nil && document.isRemote {
+                Thread.sleep(forTimeInterval: 2)
+                image = decode(page: page, maxPixels: maxPixels, crop: crop)
+            }
             if let image { cache.setObject(image, forKey: key, cost: Self.cost(of: image)) }
-            Task { @MainActor in completion(image) }
+            Task { @MainActor [image] in completion(image) }
         }
     }
 

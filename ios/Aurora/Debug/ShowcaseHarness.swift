@@ -99,7 +99,7 @@ enum Showcase {
     /// `-showcaseCloud ask|on`: an ordinary folder stands in for iCloud (FolderWatch.startSample).
     /// `-showcaseServer on|away`: a pretend home server is connected (SampleHomeServer).
     /// `-showcaseDropbox on|none`: the same for Dropbox, or offered (SampleDropbox).
-    /// `-showcaseComputer on|away|borrowed|lentout|off`: your computer is connected, and what the
+    /// `-showcaseComputer on|away|allowed|borrowed|lentout|off`: your computer is connected, and what the
     /// club lends (SampleComputer).
     /// `-showcaseSearch <words>`: what the Search tab searches for on `showcase-search`
     /// ("none" leaves the box empty, for the screen before typing).

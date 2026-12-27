@@ -5,10 +5,11 @@ import Foundation
 /// to go with it, for tests and the sample library. It is no stand-in for trying a real one before
 /// a release (docs/release-checks.md).
 ///
-///     -showcaseComputer on        yours is connected, and you share a book from it
+///     -showcaseComputer on        yours is connected, and you share a book from it that is asked for
 ///     -showcaseComputer away      the same, and it doesn't answer
-///     -showcaseComputer borrowed  you have a clubmate's book
-///     -showcaseComputer lentout   both copies of a book you share are out
+///     -showcaseComputer allowed   a clubmate said yes to taking their book offline
+///     -showcaseComputer borrowed  you have that book offline
+///     -showcaseComputer lentout   both copies of a book you share are offline, on clubmates' phones
 ///     -showcaseComputer off       the club doesn't lend books
 ///
 /// Without any of them the club lends books and you have no computer.
@@ -32,17 +33,25 @@ final class SampleComputer: PlaceTransport, LendingDesk, @unchecked Sendable {
         var isOnline = true
         var readsICloud = false
         var address = "http://192.168.1.20:13380"
-        /// The tickets that open something now: "computer", or the loan's id.
+        /// The tickets that open something now: "computer", or a clubmate's book by its id.
         var tickets: [String: String] = [:]
         var given = 0
-        /// The files behind the loans, by loan.
-        var lent: [UUID: [URL]] = [:]
+        /// The files of the clubmates' books, by the book's id.
+        var shared: [UUID: [URL]] = [:]
+        /// What the database says about a book instead of giving a copy of it, or letting it stay open.
+        var refuses: [UUID: BookLending.Answer] = [:]
+        /// The books that are open, as the database counts them.
+        var open: Set<UUID> = []
+        /// Until when a book may be taken offline, by its owner's yes.
+        var allowed: [UUID: String] = [:]
+        /// The books whose file is on a phone, as the database counts them.
+        var saved: Set<UUID> = []
+        /// How often it was told that a book is still open.
+        var beats = 0
         /// The iCloud books put on it, by name.
         var copies: [String: Data] = [:]
         /// How much of a book one request may carry before it stops, for tests.
         var takesAtOnce = Int.max
-        /// Which phones have each loan's file, as the database counts it.
-        var phones: [UUID: Set<UUID>] = [:]
         /// "GET /books", in the order they came.
         var asked: [String] = []
         var pace = Duration.zero
@@ -70,11 +79,40 @@ final class SampleComputer: PlaceTransport, LendingDesk, @unchecked Sendable {
         return now.mine.computers.contains { $0.id == computer } ? letIn(to: "computer") : nil
     }
 
-    func ticket(loan: UUID, phone: UUID) async throws -> BookLending.Ticket? {
+    /// A copy, with a way in to a clubmate's.
+    func openFile(_ file: UUID, phone: UUID) async throws -> BookLending.Answer {
         try online()
-        guard now.mine.loans.contains(where: { $0.id == loan && !$0.isOver(Date()) }) else { return nil }
-        now.phones[loan, default: []].insert(phone)
-        return letIn(to: loan.uuidString)
+        if let no = now.refuses[file] { return no }
+        lock.withLock { _ = state.open.insert(file) }
+        return BookLending.Answer(isOpen: true, wayIn: now.shared[file] == nil ? nil : letIn(to: file.uuidString))
+    }
+
+    func keepOpen(_ file: UUID, phone: UUID) async throws -> BookLending.Answer {
+        try online()
+        lock.withLock { state.beats += 1 }
+        guard let no = now.refuses[file] else { return BookLending.Answer(isOpen: true) }
+        lock.withLock { _ = state.open.remove(file) }
+        return no
+    }
+
+    func closeFile(_ file: UUID, phone: UUID) async throws {
+        try online()
+        lock.withLock { _ = state.open.remove(file) }
+    }
+
+    func ticket(file: UUID, phone: UUID) async throws -> BookLending.Ticket? {
+        try online()
+        return now.open.contains(file) || now.saved.contains(file) ? letIn(to: file.uuidString) : nil
+    }
+
+    func takeOffline(_ file: UUID, phone: UUID) async throws -> BookLending.Answer {
+        try online()
+        guard let until = now.allowed[file] else { return BookLending.Answer(isOpen: false, why: .notAllowed) }
+        lock.withLock {
+            state.saved.insert(file)
+            state.mine.offline = [BookLending.Offline(fileId: file, phone: phone, until: until, keep: true)]
+        }
+        return BookLending.Answer(isOpen: true, wayIn: letIn(to: file.uuidString))
     }
 
     private func letIn(to what: String) -> BookLending.Ticket {
@@ -85,11 +123,11 @@ final class SampleComputer: PlaceTransport, LendingDesk, @unchecked Sendable {
         }
     }
 
-    func giveBack(loan: UUID, phone: UUID) async throws {
+    func giveBack(_ file: UUID, phone: UUID) async throws {
         try online()
         lock.withLock {
-            state.phones[loan]?.remove(phone)
-            if let index = state.mine.loans.firstIndex(where: { $0.id == loan }) { state.mine.loans[index].isOpen = false }
+            state.saved.remove(file)
+            state.mine.offline.removeAll { $0.fileId == file && $0.phone == phone }
         }
     }
 
@@ -103,6 +141,11 @@ final class SampleComputer: PlaceTransport, LendingDesk, @unchecked Sendable {
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         try Task.checkCancellation()
         return try answer(request)
+    }
+
+    /// At once, for the thread that waits for it.
+    func send(_ request: URLRequest, done: @escaping @Sendable (Result<(Data, HTTPURLResponse), Error>) -> Void) {
+        done(Result { try answer(request) })
     }
 
     func download(_ request: URLRequest, to file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> HTTPURLResponse {
@@ -135,12 +178,16 @@ final class SampleComputer: PlaceTransport, LendingDesk, @unchecked Sendable {
               let opens = state.tickets[ticket] else { return try say(401) }
         let steps = url.pathComponents.filter { $0 != "/" }
 
-        // A borrower's ticket opens that one book.
-        if let loan = UUID(uuidString: opens) {
-            guard steps.count >= 2, steps[0] == "books", steps[1] == "borrowed", let files = state.lent[loan] else { return try say(404) }
+        // A borrower's ticket opens that one book, and what they ask of it.
+        if let book = UUID(uuidString: opens) {
+            guard steps.count >= 2, steps[0] == "books", steps[1] == "borrowed", let files = state.shared[book] else { return try say(404) }
             if steps.count == 2 { return try say(200, listed(files)) }
             guard let number = Int(steps[2]), files.indices.contains(number - 1) else { return try say(404) }
-            return try say(200, Data(contentsOf: files[number - 1]))
+            let data = try Data(contentsOf: files[number - 1])
+            guard let range = request.value(forHTTPHeaderField: "Range") else { return try say(200, data) }
+            let ends = range.replacingOccurrences(of: "bytes=", with: "").split(separator: "-").compactMap { Int($0) }
+            guard ends.count == 2, ends[0] <= ends[1], ends[1] < data.count else { return try say(416) }
+            return try say(206, data.subdata(in: ends[0] ..< ends[1] + 1))
         }
 
         if method == "GET", steps == ["books"] {
@@ -186,6 +233,7 @@ final class SampleComputer: PlaceTransport, LendingDesk, @unchecked Sendable {
     static func store() -> BookLendingStore? {
         guard let defaults = UserDefaults(suiteName: "showcase-lending") else { return nil }
         defaults.removePersistentDomain(forName: "showcase-lending")
+        defaults.set(phone.uuidString, forKey: "lending.phone")
         let sample = SampleComputer()
         sample.now.pace = .milliseconds(400)
         let book = try? ShowcaseBook.download()
@@ -197,78 +245,103 @@ final class SampleComputer: PlaceTransport, LendingDesk, @unchecked Sendable {
         ]
         sample.now.answers = wanted != "away"
         // The database here is `rpc`, so its tickets are known from the start.
-        sample.now.tickets = ["sample-computer": "computer", "sample-loan": loan.uuidString]
-        sample.now.lent = [loan: files]
+        sample.now.tickets = ["sample-computer": "computer", "sample-book": salt.uuidString]
+        sample.now.shared = [salt: files]
         return BookLendingStore(transport: sample, defaults: defaults)
     }
 
-    private static let loan = ShowcaseFixtures.id(986)
+    /// Ana's book, and this phone.
+    private static let salt = ShowcaseFixtures.id(982), phone = ShowcaseFixtures.id(986)
     private static let shelf = Mutable()
     /// What changes while the sample library is open.
     private final class Mutable: @unchecked Sendable {
         let lock = NSLock()
-        var hasLoan = SampleComputer.wanted == "borrowed"
+        var isOffline = SampleComputer.wanted == "borrowed"
+        /// What you asked Ana, and her answer.
+        var request: [String: Any]? = SampleComputer.wanted == "allowed" ? ["days": 3, "status": "allowed"] : nil
         var copies = 2
+        /// What Priya asks you.
+        var isAsked = SampleComputer.wanted != "lentout"
+        var priyaHasIt = false
     }
 
     /// The database's functions, with books of the sample club. Nil for one that isn't about this.
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
+        shelf.lock.withLock { answer(name, params: params, shelf) }
+    }
+
+    private static func answer(_ name: String, params: [String: Any], _ shelf: Mutable) -> Any? {
         typealias F = ShowcaseFixtures
         let isMine = ["on", "away", "lentout"].contains(wanted)
-        let (hasLoan, copies) = shelf.lock.withLock { (shelf.hasLoan, shelf.copies) }
+        let isSalt = (params["p_file"] as? String).flatMap { UUID(uuidString: $0) } == salt
+        let myDays = F.ahead(days: 2.5)
 
-        func person(_ n: Int, _ user: UUID, _ name: String, days: Double) -> [String: Any] {
-            ["id": F.s(F.id(n)), "user_id": F.s(user), "name": name, "due_at": F.ahead(days: days), "recalled": false]
+        func reader(_ user: UUID, _ name: String, offline days: Double? = nil) -> [String: Any] {
+            ["user_id": F.s(user), "name": name, "offline_until": days.map(F.ahead) ?? NSNull(), "wanted": false]
         }
-        let out = wanted == "lentout" ? [person(991, F.leo, "Leo Martins", days: 6), person(992, F.ana, "Ana Reyes", days: 12)] : [person(991, F.leo, "Leo Martins", days: 6)]
-        let free = max(0, copies - out.count)
+        var mine = wanted == "lentout" ? [reader(F.leo, "Leo Martins", offline: 2), reader(F.ana, "Ana Reyes", offline: 6)] : [reader(F.leo, "Leo Martins")]
+        if shelf.priyaHasIt { mine.append(reader(F.priya, "Priya Shah", offline: 3)) }
+
+        func open(_ wayIn: Bool) -> [String: Any] {
+            ["open": true, "way_in": wayIn ? ["ticket": "sample-book", "address": "http://192.168.1.20:13380"] as [String: Any] : NSNull()]
+        }
 
         switch name {
         case "my_book_lending":
-            var mine: [String: Any] = ["can_lend": wanted != "off", "servers": [Any](), "loans": [Any](), "lent": [Any]()]
+            var answer: [String: Any] = ["can_lend": wanted != "off", "servers": [Any](), "offline": [Any](), "lent": [Any]()]
             if isMine {
-                mine["servers"] = [["id": F.s(id), "name": "Study computer", "reaches_out": true] as [String: Any]]
-                mine["lent"] = [["book_id": F.s(F.ember), "format": "ebook", "copies": copies, "out": out.count, "back_by": F.ahead(days: 6), "loans": out] as [String: Any]]
-            }
-            if hasLoan {
-                mine["loans"] = [[
-                    "id": F.s(loan), "book_id": F.s(F.salt), "format": "ebook", "title": "Salt and Starlight", "authors": ["June Hartley"],
-                    "owner_name": "Ana Reyes", "due_at": F.ahead(days: 20.5), "open": true,
+                answer["servers"] = [["id": F.s(id), "name": "Study computer", "reaches_out": true] as [String: Any]]
+                answer["lent"] = [[
+                    "file_id": F.s(F.id(984)), "server_id": F.s(id), "file_key": "ember", "book_id": F.s(F.ember), "format": "ebook", "copies": shelf.copies, "readers": mine,
                 ] as [String: Any]]
             }
-            return mine
+            if shelf.isOffline { answer["offline"] = [["file_id": F.s(salt), "phone": F.s(phone), "until": myDays, "keep": true] as [String: Any]] }
+            return answer
         case "club_book_files":
             guard wanted != "off" else { return ["can_lend": false, "files": [Any]()] as [String: Any] }
-            func file(_ n: Int, _ book: UUID, _ format: String, by owner: UUID, copies: Int, free: Int, back: Double? = nil) -> [String: Any] {
+            func file(_ id: UUID, _ book: UUID, _ format: String, by owner: UUID, copies: Int, readers: [[String: Any]]) -> [String: Any] {
                 [
-                    "id": F.s(F.id(n)), "format": format, "copies": copies, "free": free, "owner_id": F.s(owner), "shared_at": F.ago(minutes: 600),
-                    "back_by": back.map(F.ahead) ?? NSNull(), "my_loan": NSNull(), "loans": NSNull(),
+                    "id": F.s(id), "format": format, "copies": copies, "free": max(0, copies - readers.count), "owner_id": F.s(owner), "shared_at": F.ago(minutes: 600),
+                    "readers": readers, "my_request": NSNull(), "requests": NSNull(),
                     "book": F.book(book).merging(["published_year": NSNull()] as [String: Any]) { _, new in new },
                 ]
             }
-            var salt = file(982, F.salt, "ebook", by: F.ana, copies: 1, free: hasLoan ? 0 : 1, back: hasLoan ? 20.5 : nil)
-            if hasLoan { salt["my_loan"] = ["id": F.s(loan), "due_at": F.ahead(days: 20.5), "open": true] as [String: Any] }
-            var files = [salt, file(983, F.tide, "audiobook", by: F.priya, copies: 2, free: 0, back: 6)]
+            var anas = file(salt, F.salt, "ebook", by: F.ana, copies: 1, readers: shelf.isOffline ? [reader(F.me, "You", offline: 2.5)] : [])
+            if let request = shelf.request { anas["my_request"] = request }
+            var files = [anas, file(F.id(983), F.tide, "audiobook", by: F.priya, copies: 2, readers: [reader(F.leo, "Leo Martins"), reader(F.ana, "Ana Reyes", offline: 3)])]
             if isMine {
-                var ember = file(984, F.ember, "ebook", by: F.me, copies: copies, free: free, back: 6)
-                ember["loans"] = out
+                var ember = file(F.id(984), F.ember, "ebook", by: F.me, copies: shelf.copies, readers: mine)
+                ember["requests"] = shelf.isAsked ? [["id": F.s(F.id(991)), "user_id": F.s(F.priya), "name": "Priya Shah", "days": 3] as [String: Any]] : [Any]()
                 files.append(ember)
             }
             return ["can_lend": true, "files": files] as [String: Any]
         case "start_book_server_code": return "K7MP3XWA"
         case "my_book_server_ticket": return ["ticket": "sample-computer", "address": "http://192.168.1.20:13380"]
-        case "loan_ticket": return ["ticket": "sample-loan", "address": "http://192.168.1.20:13380"]
-        case "borrow_book_file":
-            shelf.lock.withLock { shelf.hasLoan = true }
-            return F.s(loan)
+        case "book_file_ticket": return ["ticket": "sample-book", "address": "http://192.168.1.20:13380"]
+        case "open_book_file": return open(isSalt)
+        case "keep_book_open": return open(false)
+        case "take_book_offline":
+            shelf.isOffline = true
+            shelf.request = nil
+            return open(true)
         case "return_book_file":
-            shelf.lock.withLock { shelf.hasLoan = false }
+            shelf.isOffline = false
+            return NSNull()
+        case "ask_for_offline":
+            shelf.request = ["days": params["p_days"] as? Int ?? 3, "status": "asked"]
+            return NSNull()
+        case "cancel_offline_request":
+            shelf.request = nil
+            return NSNull()
+        case "answer_offline_request":
+            shelf.isAsked = false
+            shelf.priyaHasIt = params["p_yes"] as? Bool == true
             return NSNull()
         case "set_shared_copies":
-            if let new = params["p_copies"] as? Int { shelf.lock.withLock { shelf.copies = new } }
+            if let new = params["p_copies"] as? Int { shelf.copies = new }
             return NSNull()
         case "share_book_file": return F.s(F.id(985))
-        case "recall_book_file", "stop_sharing_file", "forget_book_server": return NSNull()
+        case "close_book_file", "ask_for_file_back", "stop_sharing_file", "forget_book_server": return NSNull()
         default: return nil
         }
     }

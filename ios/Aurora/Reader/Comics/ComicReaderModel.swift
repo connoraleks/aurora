@@ -194,7 +194,16 @@ final class ComicReaderModel {
         // The page read last on another device, asked for while the file opens.
         let place = PlaceSync.shared.ask(book)
         do {
-            let document = try await ComicOpener.open(library.fileURL(for: book))
+            let document = try await ComicOpener.open(book, in: library)
+            // A clubmate's comic was never imported here: what its file says of itself is new.
+            if document.isRemote, book.lastOpenedAt == nil {
+                rightToLeft = document.info?.isRightToLeft ?? false
+                let rtl = rightToLeft
+                library.update(bookId) {
+                    $0.comic?.format = document.format == .pdf ? "pdf" : "zip"
+                    $0.comic?.rightToLeft = rtl
+                }
+            }
             let isPlaceKnown = await place.answersInTime()
             book = library.book(id: bookId) ?? book
             let unopened = book
@@ -234,7 +243,12 @@ final class ComicReaderModel {
             if !isPlaceKnown {
                 Task { if let late = await place.place() { offer(late, unopened: unopened) } }
             }
-            // Find the wide (two-page) spreads without holding up the first page.
+            // Find the wide (two-page) spreads without holding up the first page. In one read from
+            // its owner's computer, only those it names itself: looking would fetch them all.
+            if document.isRemote {
+                widePages = document.info?.doublePages ?? []
+                return relayout()
+            }
             Task {
                 let wide = await Task.detached(priority: .utility) { document.widePages() }.value
                 widePages = wide

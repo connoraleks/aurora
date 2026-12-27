@@ -63,6 +63,10 @@ struct LocalBook: Codable, Identifiable, Hashable {
     /// knows it's already on the phone. For a home server it is also where to fetch it again.
     var sourceKey: String?
 
+    /// Whose it is, for a clubmate's book (`borrowedFile`). It has no file here unless it was taken
+    /// offline: it opens from their computer, and this keeps the reader's place in it.
+    var lentBy: String?
+
     // The file in the reader's iCloud (`CloudLibrary`, `CloudShelf`). Never set for audiobooks,
     // but for `awaitsDownload`, which every place uses.
 

@@ -436,7 +436,7 @@ struct PlaceView: View {
         case .folder: "No EPUBs or comics in this folder yet."
         case .homeServer: "No books on this server that Book Worms can open."
         case .computer: "No books on this computer yet. Choose its book folders in Book Worms at home."
-        case .loan: "You haven't borrowed a book."
+        case .loan: "You haven't opened a clubmate's book."
         case .dropbox: "Nothing here yet. In your Dropbox, open Apps, then Book Worms, and put ebooks, comics or audiobooks there. Give an audiobook with several files a folder of its own."
         }
     }
@@ -446,7 +446,7 @@ struct PlaceView: View {
         case .iCloud: "Tap a book to open it. One that isn't on this \(DeviceName.casual) downloads first."
         case .folder: "Tap a book to open it. Its file is copied to this \(DeviceName.casual), so it works offline and stays if you disconnect the folder."
         case .computer: "Tap a book to download and open it. To share one, open a club's library and choose Share one of your books."
-        case .loan: "They leave this \(DeviceName.casual) when their time is up."
+        case .loan: "Tap a book to open it from its owner's computer."
         case .homeServer: "Tap a book to download and open it. Downloaded books work without your server, so get them before you go out. Books you track here find their own file."
         case .dropbox: "Tap a book to download and open it. Add more in your Dropbox, in the Book Worms folder under Apps."
         }

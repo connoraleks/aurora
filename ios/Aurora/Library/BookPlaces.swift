@@ -20,7 +20,7 @@ final class BookPlaces {
     let folders: LinkedFolderStore
     let servers: HomeServerStore
     let dropbox: DropboxStore
-    /// The reader's own computers, and what they borrowed.
+    /// The reader's own computers, and what their clubs lend.
     let lending: BookLendingStore
 
     /// Books on their way here, by `PlaceBook.id`. Nil until it's known how far.
@@ -136,25 +136,30 @@ final class BookPlaces {
         }
     }
 
-    /// After something was borrowed, shared or returned.
+    /// After something was shared, answered or returned.
     func lendingChanged() async {
         await lending.changed()
         join()
     }
 
+    /// The library's row for a clubmate's book, which keeps the reader's place in it. It goes to the
+    /// very book the club shares it as.
+    func borrowed(_ file: BookLending.File, from owner: String) -> LocalBook? {
+        guard let library else { return nil }
+        let book = PlaceBook(id: PlaceKey.loans.ref(file.id.uuidString), title: file.book.title, authors: file.book.authors, format: file.format, isCataloged: true)
+        let row = library.books.first { $0.sourceKey == book.id } ?? {
+            let new = LocalBook(away: book)
+            library.add(new)
+            return new
+        }()
+        if row.lentBy != owner { library.update(row.id) { $0.lentBy = owner } }
+        if !row.isLinked, let entry = entries.first(where: { $0.book.id == file.book.id }) { library.link(row.id, to: entry, api: api) }
+        return library.book(id: row.id)
+    }
+
     /// Books in a place that surely are ones the reader tracks.
     private func join() {
         guard let library else { return }
-        // Borrowed books are told apart by the loan, and go to the very book it is for.
-        for loan in lending.loans.loans where !loan.isOver(Date()) {
-            let book = lending.loans.book(loan)
-            let row = library.books.first { $0.sourceKey == book.id } ?? {
-                let new = LocalBook(away: book)
-                library.add(new)
-                return new
-            }()
-            if !row.isLinked, let entry = entries.first(where: { $0.book.id == loan.bookId }) { library.link(row.id, to: entry, api: api) }
-        }
         guard !entries.isEmpty else { return }
         let books = all.filter { $0.key.kind.keepsItsBooks }.flatMap { $0.books }
         for join in PlaceShelf.joins(books, entries: entries, library: library.books, declined: declined) {
@@ -206,7 +211,7 @@ final class BookPlaces {
             }
             if file.coverFileName == nil, let cover = await place.cover(of: book, width: 800) { library.setCover(cover, for: file.id) }
             // They had this very book: they read their own, and the borrowed one goes back.
-            if place.key == .loans, !file.isBorrowed, let loan = UUID(uuidString: book.inside) { Task { await self.lending.giveBack(loan) } }
+            if place.key == .loans, !file.isBorrowed, let borrowed = UUID(uuidString: book.inside) { Task { await self.lending.giveBack(borrowed) } }
             return self.settle(file, library: library)
         }
         tasks[book.id] = task
@@ -309,10 +314,10 @@ final class BookPlaces {
     /// Takes a book out of the reader's files.
     func remove(_ book: LocalBook, from library: LibraryStore) {
         // Or it would join again the next time its place answers.
-        if let loan = book.loanId {
+        if let borrowed = book.borrowedFile {
             if let ref = book.sourceKey { stop(ref) }
             library.remove(book)
-            Task { await lending.giveBack(loan) }
+            Task { await lending.giveBack(borrowed) }
             return
         }
         if book.home != nil, let ref = book.sourceKey {
