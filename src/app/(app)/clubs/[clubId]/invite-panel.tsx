@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatInviteCode } from "@/domain/invites";
 import type { ClubInviteOption, PendingClubInvite } from "@/domain/club-invites";
+import { CLUB_SHARE } from "@/domain/club-showing";
 import { dayKey, shortDay } from "@/domain/days";
 import type { ClubDetail } from "@/lib/data";
 import { createInviteAction, revokeInviteAction, type FormState } from "../actions";
@@ -84,6 +85,7 @@ export function InvitePanel({
                 </div>
                 <div className="flex items-center justify-between gap-2 text-xs text-ink-faint">
                   <span>
+                    {invite.for_share && `${CLUB_SHARE.listed} · `}
                     {invite.use_count}/{invite.max_uses ?? "∞"} used · expires{" "}
                     {shortDay(dayKey(invite.expires_at, timeZone))}
                   </span>

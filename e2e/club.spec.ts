@@ -133,6 +133,70 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await expect(robin.getByRole("main").getByRole("link", { name: /The Salt Road/ }).first()).toBeVisible();
 });
 
+test("a club shares its vote, and somebody new sees the books, joins and lands on the ballot", async ({ reader, visitor }) => {
+  const [{ page: robin }, { page: sage }, { page: lee }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester"), reader("Lee Tester")]);
+  const club = await startClub(robin, "Early Birds");
+  await joinByLink(robin, club, sage);
+  await robin.goto(`${club}/vote`);
+  await robin.getByLabel("Round name").fill("Spring pick");
+  await robin.getByRole("button", { name: "Open nominations" }).click();
+  await expect(robin.getByRole("link", { name: "Nominate a book" })).toBeVisible();
+  // Nothing to show yet, so nothing to share.
+  await expect(robin.getByRole("button", { name: "Share", exact: true })).toHaveCount(0);
+  for (const [page, title] of [[robin, "The Lantern Keeper"], [sage, "The Salt Road"]] as const) {
+    await page.goto(`${club}/vote`);
+    await page.getByRole("link", { name: "Nominate a book" }).click();
+    await pickBook(page, title, "Nominate");
+    await page.waitForURL(`**${club}/vote**`);
+    await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
+  }
+
+  // Only the owner and admins, until Club settings says every member may.
+  await sage.goto(`${club}/vote`);
+  await expect(sage.getByRole("heading", { name: "Spring pick" })).toBeVisible();
+  await expect(sage.getByRole("button", { name: "Share", exact: true })).toHaveCount(0);
+  await robin.goto(`${club}/settings`);
+  await robin.getByRole("switch", { name: "Let every member share" }).click();
+  await expect(robin.getByText("Every member can share now.")).toBeVisible();
+
+  const share = async (page: Page) => {
+    await page.goto(`${club}/vote`);
+    await page.getByRole("button", { name: "Share", exact: true }).first().click();
+    await expect(page.getByRole("img", { name: "The books Early Birds is choosing from, on a picture to share" })).toBeVisible();
+  };
+  await share(sage);
+  await share(robin);
+  // Both links are with the club's others.
+  await robin.goto(`${club}/people`);
+  await expect(robin.locator("code")).toHaveCount(3);
+  const code = await robin.locator("code").first().innerText();
+
+  await visitor.goto(`/join/${code}`);
+  await expect(visitor.getByRole("heading", { level: 1, name: "Help choose our next book" })).toBeVisible();
+  await expect(visitor.getByRole("list", { name: "Books" }).getByRole("listitem")).toHaveCount(2);
+  await expect(visitor.getByRole("listitem").filter({ hasText: "The Salt Road" })).toBeVisible();
+  await expect(visitor.getByText(/Tester/)).toHaveCount(0);
+  // The preview's address is the real site's; ask this one for it.
+  const preview = new URL((await visitor.locator('meta[property="og:image"]').getAttribute("content"))!);
+  const picture = await visitor.request.get(preview.pathname + preview.search);
+  expect(picture.headers()["content-type"]).toBe("image/png");
+  // Joining while signed out goes by way of signing in.
+  await visitor.getByRole("button", { name: "Join and suggest a book" }).click();
+  await visitor.waitForURL("**/sign-in?next=**");
+
+  await robin.goto(`${club}/vote`);
+  await robin.getByRole("button", { name: "Open voting" }).click();
+  await expect(robin.getByRole("button", { name: "Cast my vote" })).toBeVisible();
+  await lee.goto(`/join/${code}`);
+  await expect(lee.getByRole("heading", { level: 1, name: "Vote on our next book" })).toBeVisible();
+  await lee.getByRole("button", { name: "Join and vote" }).click();
+  await lee.waitForURL(`**${club}/vote`);
+  await expect(lee.getByRole("button", { name: "Cast my vote" })).toBeVisible();
+  // Already in: the same link opens the vote.
+  await lee.goto(`/join/${code}`);
+  await expect(lee.getByRole("link", { name: "Go to the vote" })).toBeVisible();
+});
+
 test("a club that never meets sets a day to finish the book by", async ({ reader }) => {
   const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
   const club = await startClub(robin, "Early Birds");

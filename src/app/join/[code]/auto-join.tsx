@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
  * tapped Join before signing in). The button stays visible, spinning, and works on its own if
  * script hasn't loaded.
  */
-export function AutoJoin({ clubName }: { clubName: string }) {
+export function AutoJoin({ clubName, label = "Join club" }: { clubName: string; label?: string }) {
   const marker = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     marker.current?.closest("form")?.requestSubmit();
@@ -19,7 +19,7 @@ export function AutoJoin({ clubName }: { clubName: string }) {
         Joining {clubName}…
       </span>
       <Button type="submit" size="lg" className="w-full">
-        Join club
+        {label}
       </Button>
     </div>
   );

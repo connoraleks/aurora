@@ -28,6 +28,9 @@ struct ClubBooksView: View {
     @State private var datingBook: ClubBook?
     @State private var logging: ShelfEntry?
     @State private var picture: ShareCard.Request?
+    /// What the club shows people who aren't in it, to share from Up next while no round is open.
+    @State private var showing: ClubShowing?
+    @State private var sharing = false
 
     var body: some View {
         ScrollView {
@@ -251,6 +254,7 @@ struct ClubBooksView: View {
 
     private func upNext(_ club: AuroraAPI.ClubDetail) -> some View {
         SectionCard(title: "Up next") {
+            if let showing, showing.shares(on: .upNext) { ClubShareButton(busy: sharing) { share(showing, of: club) } }
             if club.myRole.isAdmin { CardAction("Add a book") { choose("upcoming") } }
         } content: {
             if club.upNext.isEmpty {
@@ -293,6 +297,15 @@ struct ClubBooksView: View {
 
     private func share(_ cb: ClubBook, in club: AuroraAPI.ClubDetail) {
         picture = ShareCard.Request(.clubPick(clubBookId: cb.id, bookId: cb.bookId, clubName: club.name, title: cb.book.title))
+    }
+
+    private func share(_ showing: ClubShowing, of club: AuroraAPI.ClubDetail) {
+        guard !sharing else { return }
+        sharing = true
+        Task {
+            await perform($error) { picture = try await api.shareClub(club.id, name: club.name, showing: showing) }
+            sharing = false
+        }
     }
 
     // MARK: Finished
@@ -350,6 +363,7 @@ struct ClubBooksView: View {
             async let readingTask: [ReadingNow] = api.readingNow(userIds: detail.members.map(\.userId))
             async let pastTask: [ClubBook] = api.finishedClubBooks(clubId: clubId, limit: 200)
             async let unreadTask: [UUID: Int] = api.clubDiscussionUnread(clubId: clubId)
+            async let showingTask = api.clubShowing(clubId)
             var newProgress: [MemberProgress] = []
             var newRace: [RaceRow] = []
             if let current = detail.current {
@@ -360,6 +374,7 @@ struct ClubBooksView: View {
             let newReading = Set(((try? await readingTask) ?? []).map(\.user.id))
             let newPast = (try? await pastTask) ?? []
             let newUnread = (try? await unreadTask) ?? [:]
+            let newShowing = await showingTask
             // Everything lands together. The club used to show first, alone, so the page said
             // "Nobody has logged progress yet." for a moment before the progress arrived.
             club = detail
@@ -369,6 +384,7 @@ struct ClubBooksView: View {
             readingIds = newReading
             pastBooks = newPast
             unread = newUnread
+            showing = newShowing
         } catch {
             if !loaded { self.error = "Couldn't load this club's books. Pull to try again." }
         }

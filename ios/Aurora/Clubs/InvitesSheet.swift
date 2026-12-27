@@ -95,6 +95,7 @@ struct InvitesSheet: View {
     private func detail(_ invite: ClubInvite) -> String {
         var parts = ["Expires \(Timestamp.short(invite.expiresAt))"]
         parts.append(invite.maxUses.map { "\(invite.useCount) of \($0) used" } ?? "\(invite.useCount) used")
+        if invite.forShare { parts.insert(ClubShowing.Share.listed, at: 0) }
         return parts.joined(separator: " · ")
     }
 

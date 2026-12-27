@@ -10,7 +10,9 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { ClubShareHeader } from "@/components/club-share";
 import { WishedBook } from "@/components/wished-book";
+import { sharesOn, type ClubShowing } from "@/domain/club-showing";
 import {
   BACK_QUESTION,
   backDetail,
@@ -34,6 +36,7 @@ import {
   type RoundDetail,
   type WishlistOverlap,
 } from "@/lib/data";
+import { getClubShowing } from "@/lib/club-showing";
 import { getViewer } from "@/lib/supabase/server";
 import { advanceRoundAction, cancelRoundAction, reopenNominationsAction, withdrawNominationAction } from "./actions";
 import { Ballot } from "./ballot";
@@ -133,6 +136,30 @@ function LastRound({ detail, club, isNew }: { detail: RoundDetail; club: ClubDet
   );
 }
 
+/** The open round: its step, its name and what to do now, with "Share" for whoever may show it to people outside the club. */
+function RoundHeader({ club, round, help, showing }: { club: ClubDetail; round: RoundDetail["round"]; help: string; showing: ClubShowing | null }) {
+  const title = (
+    <div className="flex min-w-0 flex-col gap-1">
+      <CardTitle>{round.title}</CardTitle>
+      <p className="text-sm text-ink-muted">{help}</p>
+    </div>
+  );
+  return (
+    <>
+      <div className="px-card pt-card">
+        <VoteSteps status={round.status} />
+      </div>
+      {showing && sharesOn("vote", showing) ? (
+        <ClubShareHeader clubId={club.id} clubName={club.name} showing={showing}>
+          {title}
+        </ClubShareHeader>
+      ) : (
+        <CardHeader>{title}</CardHeader>
+      )}
+    </>
+  );
+}
+
 /**
  * No round open: what the club wants to read, from the wishlists. An admin ticks books and
  * starts the round with them; everyone else sees what could be up next.
@@ -220,10 +247,11 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
   // Until voting opens there are books to choose, so the wishlists' books stay on the page.
   const choosing = open?.status !== "voting";
   // Together: these were up to four trips to the database, one after another.
-  const [openDetail, lastDetail, { books, lists }] = await Promise.all([
+  const [openDetail, lastDetail, { books, lists }, showing] = await Promise.all([
     open ? getRoundDetail(open) : null,
     lastClosed ? getRoundDetail(lastClosed) : null,
     choosing ? getVoteWishes(club) : { books: [], lists: [] },
+    open ? getClubShowing(clubId) : null,
   ]);
   const mine = lists.some((s) => s.user_id === viewer?.id);
   const myNominations =
@@ -246,17 +274,12 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
           <NoRound club={club} isAdmin={isAdmin} books={books} lists={lists.length} mine={mine} />
         ) : (
           <Card>
-            <CardHeader>
-              <div className="flex min-w-0 flex-1 flex-col gap-4">
-                <VoteSteps status={openDetail.round.status} />
-                <div className="flex flex-col gap-1">
-                  <CardTitle>{openDetail.round.title}</CardTitle>
-                  <p className="text-sm text-ink-muted">
-                    {openDetail.round.status === "voting" ? VOTING_HELP : nominatingHelp(perMember, people, viewer?.id)}
-                  </p>
-                </div>
-              </div>
-            </CardHeader>
+            <RoundHeader
+              club={club}
+              round={openDetail.round}
+              help={openDetail.round.status === "voting" ? VOTING_HELP : nominatingHelp(perMember, people, viewer?.id)}
+              showing={showing}
+            />
             <CardBody className="flex flex-col gap-6">
               {openDetail.round.status === "nominating" && (
                 <>

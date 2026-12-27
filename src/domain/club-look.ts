@@ -7,6 +7,7 @@ import {
   type Bookplate,
   type BookplateInk,
 } from "./bookplate";
+import { possessive } from "./words";
 
 /**
  * A club's look: an emblem and a motto. The emblem is a bookplate (the same frames, inks,
@@ -67,6 +68,6 @@ export function sampleEmblem(clubName: string): Bookplate {
 /** What a screen reader says for a club's emblem: "Tuesday Readers' emblem: bookworm, initials T R". */
 export function emblemLabel(emblem: Bookplate, clubName?: string): string {
   const parts = [emblem.motif ? MOTIF_LABELS[emblem.motif].toLowerCase() : null, emblem.initials ? `initials ${emblem.initials.split("").join(" ")}` : null].filter(Boolean);
-  const whose = clubName ? `${clubName}${clubName.endsWith("s") ? "'" : "'s"} emblem` : "Club emblem";
+  const whose = clubName ? `${possessive(clubName)} emblem` : "Club emblem";
   return `${whose}: ${parts.join(", ")}`;
 }

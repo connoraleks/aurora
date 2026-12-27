@@ -174,6 +174,16 @@ enum ShowcaseFixtures {
         ]
     }
 
+    /// What club_showing() and a shared invite answer.
+    static func showing(_ stage: String, _ books: [UUID]) -> [String: Any] {
+        [
+            "stage": stage, "title": stage == "up_next" ? NSNull() : "February pick" as Any, "total": books.count, "can_share": clubAdmin,
+            "books": zip(books, [("fantasy", 312), ("mystery", 288), ("historical-fiction", 405)]).map { b, facts in
+                book(b).merging(["subjects": [facts.0], "page_count": facts.1, "comic_kind": NSNull()]) { $1 }
+            },
+        ]
+    }
+
     static func entry(_ e: UUID, user: UUID = me, book b: UUID, status: String, format: String, percent: Double,
                       pages: Int? = nil, seconds: Int? = nil, rating: Int? = nil, finished: String? = nil,
                       started: String? = nil, review: String? = nil, moods: [String] = [], updated: Double) -> [String: Any] {
@@ -338,7 +348,7 @@ enum ShowcaseFixtures {
             // The club's look: a forest seal with the bookworm, and a motto in the same ink.
             "emblem": ["frame": "seal", "ink": "forest", "motif": "worm", "initials": "TR"], "motto": "One more chapter",
             // Superlatives are on (the switch in club settings turns them off).
-            "superlatives": true, "chat_on": true,
+            "superlatives": true, "chat_on": true, "members_share": false,
         ]
         // `-showcaseHome clubadmin`: Sam is an admin, to reach what only admins see in club settings.
         t["club_memberships"] = [(priya, "owner"), (me, clubAdmin ? "admin" : "member"), (leo, "member"), (ana, "member")].map { u, role in
@@ -709,6 +719,19 @@ enum ShowcaseFixtures {
                 }
             }
             return [["nomination_id": s(id(568)), "book_id": s(rivers), "points": 0, "first_place": 0, "ballots": 0]]
+        case "club_showing":
+            // What the club would show: the round's books, or Up next with `novote`. Only an admin
+            // (`clubadmin`) may share it.
+            if Showcase.homeState.contains("novote") { return showing("up_next", [rivers]) }
+            return Showcase.homeState.contains("nominating") ? showing("nominating", [tide, ember]) : showing("voting", [ember, salt, orchard])
+        case "share_club_link": return "NEXTBOOK27"
+        case "preview_club_invite":
+            // The invite `showcase-join` opens: a club Sam isn't in, sharing its vote.
+            return [[
+                "club_id": s(id(990)), "club_name": "The Night Owls", "member_count": 6, "role": "member",
+                "emblem": ["frame": "plate", "ink": "teal", "motif": "moon", "initials": "NO"], "motto": "Past our bedtime",
+                "showing": showing("voting", [ember, salt, orchard]),
+            ] as [String: Any]]
         case "club_vote_books":
             guard sociable else { return [Any]() }
             let nominated = Showcase.homeState.contains("nominating") ? [ember, tide] : []
@@ -1379,6 +1402,8 @@ enum ShowcaseFixtures {
         case "chat-friend": return .chat(.friend("anareyes"))
         case "you": return .you
         case "club": return .notification("clubs/\(s(club))")
+        // A link shared from another club's vote: the join sheet with its books.
+        case "join": return .join("NEXTBOOK27")
         case "discussion": return .notification("clubs/\(s(club))/books/\(s(cbLantern))")
         case "profile": return .notification("people/samlee")
         case "friend": return .notification("people/leomartins")

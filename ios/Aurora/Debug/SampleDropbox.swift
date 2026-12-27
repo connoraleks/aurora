@@ -19,6 +19,10 @@ final class SampleDropbox: PlaceTransport, @unchecked Sendable {
     struct State {
         var items: [Item]
         var answers = true
+        /// How often the connection drops at an address before it answers ("/oauth2/token").
+        var drops: [String: Int] = [:]
+        /// False when the app's folder isn't there: deleted, or not made yet.
+        var hasFolder = true
         /// False once the reader took the app out of their Dropbox settings.
         var isAllowed = true
         var access = "access-1"
@@ -70,6 +74,10 @@ final class SampleDropbox: PlaceTransport, @unchecked Sendable {
         lock.withLock { self.state.asked.append(url.path) }
         let state = now
         guard state.answers else { throw URLError(.notConnectedToInternet) }
+        if let left = state.drops[url.path], left > 0 {
+            lock.withLock { self.state.drops[url.path] = left - 1 }
+            throw URLError(.networkConnectionLost)
+        }
 
         func say(_ status: Int, _ body: Any) throws -> (Data, HTTPURLResponse) {
             let data = try body as? Data ?? JSONSerialization.data(withJSONObject: body)
@@ -111,7 +119,7 @@ final class SampleDropbox: PlaceTransport, @unchecked Sendable {
             let cursor = (asked?["cursor"] as? String)?.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
             let folder = cursor?.first ?? asked?["path"] as? String ?? ""
             let start = cursor?.last.flatMap(Int.init) ?? 0
-            guard folder.isEmpty || state.items.contains(where: { $0.id == folder }) else { return try say(409, gone) }
+            guard folder.isEmpty ? state.hasFolder : state.items.contains(where: { $0.id == folder }) else { return try say(409, gone) }
             let top = state.items.first { $0.id == folder }?.path ?? ""
             let inside = state.items.filter { $0.path == top || $0.path.hasPrefix(top + "/") }
             let page = inside.dropFirst(start).prefix(3)

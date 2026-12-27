@@ -93,9 +93,9 @@ struct ClubsView: View {
             }
         }
         .sheet(isPresented: $joining) {
-            JoinClubSheet(api: api, initialInput: inviteCode) { id in
+            JoinClubSheet(api: api, initialInput: inviteCode) { route in
                 await load()
-                path.append(ClubRoute.club(id))
+                for screen in route.withClubBehind { path.append(screen) }
             }
         }
         .errorAlert($error)
@@ -332,7 +332,8 @@ struct JoinClubSheet: View {
     let api: AuroraAPI
     /// A code from an invite link that opened the app.
     var initialInput = ""
-    var onJoined: (UUID) async -> Void
+    /// The club, or its open vote when the invite showed one.
+    var onJoined: (ClubRoute) async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var input = ""
     @State private var preview: AuroraAPI.InvitePreview?
@@ -379,11 +380,12 @@ struct JoinClubSheet: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .glassPanel()
+                        if let showing = preview.showing { ClubShowingCard(clubName: preview.clubName, showing: showing) }
                         if alreadyMember {
-                            Button("Open club") { open(preview.clubId) }
+                            Button(preview.showing?.openLabel ?? "Open club") { open(preview.clubId) }
                                 .buttonStyle(.pillWide)
                         } else {
-                            Button(joining ? "Joining…" : "Join club") { join() }
+                            Button(joining ? "Joining…" : preview.showing?.joinLabel ?? "Join club") { join() }
                                 .buttonStyle(.pillWide)
                                 .disabled(joining)
                         }
@@ -400,6 +402,8 @@ struct JoinClubSheet: View {
             .usageScreen("Join a club")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
+            // The books a shared link shows open here, over the invite.
+            .socialDestinations(api: api)
             .task(id: code) { await check() }
             .onAppear { if input.isEmpty { input = initialInput } }
         }
@@ -407,8 +411,9 @@ struct JoinClubSheet: View {
     }
 
     private func open(_ id: UUID) {
+        let route = ClubShowing.route(id, preview?.showing)
         dismiss()
-        Task { await onJoined(id) }
+        Task { await onJoined(route) }
     }
 
     private func check() async {
@@ -430,8 +435,9 @@ struct JoinClubSheet: View {
         Task {
             do {
                 let id = try await api.redeemInvite(code: code)
+                let route = ClubShowing.route(id, preview?.showing)
                 dismiss()
-                await onJoined(id)
+                await onJoined(route)
             } catch {
                 self.error = "Couldn't join with that invite. It may have just expired."
             }
