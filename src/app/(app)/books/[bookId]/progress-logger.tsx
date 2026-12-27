@@ -7,7 +7,7 @@ import { Input, Textarea } from "@/components/ui/field";
 import type { Chapter } from "@/domain/chapters";
 import { readPlayerText } from "@/domain/player-screenshot";
 import { formatDuration, toClock, type ProgressMode, type ReadingFormat, wholePercent } from "@/domain/progress";
-import { TIMER_WORDS, timerLogFill } from "@/domain/reading-timer";
+import { TIMER_WORDS, timerClock, timerLogFill } from "@/domain/reading-timer";
 import { preferredProgressMode, type UserSettings } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { ShelfEntry } from "@/lib/data";
@@ -76,14 +76,6 @@ interface Prefill {
   chapterIndex: number | null;
   chapterTimeKind: "in" | "left";
   summary: string;
-}
-
-function mss(seconds: number) {
-  const s = Math.max(0, Math.round(seconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = String(s % 60).padStart(2, "0");
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }
 
 export function ProgressLogger({
@@ -156,7 +148,7 @@ export function ProgressLogger({
       const r = readPlayerText(text, chapters);
       const parts = [
         r.chapterTitle,
-        r.chapterElapsed != null ? `${mss(r.chapterElapsed)} in` : null,
+        r.chapterElapsed != null ? `${timerClock(Math.round(r.chapterElapsed))} in` : null,
         r.bookLeft != null ? `${formatDuration(r.bookLeft)} left${r.speed && r.speed !== 1 ? ` at ${r.speed}×` : ""}` : null,
       ].filter(Boolean);
       const summary = `Read ${parts.join(" · ")}.`;
@@ -172,8 +164,8 @@ export function ProgressLogger({
         setChapterIndex(r.chapterIndex);
         setChapterTimeKind(kind);
         setPrefill({
-          position: r.chapterElapsed != null ? mss(r.chapterElapsed) : r.chapterLeft != null ? mss(r.chapterLeft) : "",
-          total: r.chapterElapsed != null && r.chapterLeft != null ? mss(r.chapterElapsed + r.chapterLeft) : "",
+          position: r.chapterElapsed != null ? timerClock(Math.round(r.chapterElapsed)) : r.chapterLeft != null ? timerClock(Math.round(r.chapterLeft)) : "",
+          total: r.chapterElapsed != null && r.chapterLeft != null ? timerClock(Math.round(r.chapterElapsed + r.chapterLeft)) : "",
           chapterIndex: r.chapterIndex,
           chapterTimeKind: kind,
           summary,

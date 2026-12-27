@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BookCandidate } from "@/domain/book-search";
 import {
+  socialNames,
   bayesianScore,
   capPerAuthor,
   dailyMix,
@@ -871,11 +872,6 @@ const ROW_ORDER: SuggestionRow["id"][] = [
   "clubs",
   "trending",
 ];
-
-function socialNames(list: { display_name: string }[]) {
-  const n = list.map((p) => p.display_name.split(/\s+/)[0]);
-  return n.length <= 2 ? n.join(" and ") : `${n[0]}, ${n[1]} and ${n.length - 2} more`;
-}
 
 /** "More like this": books about the same things, then the same author. */
 export async function loadMoreLike(

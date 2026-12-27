@@ -9,7 +9,8 @@
  * time zone, so an import never adds to them.
  */
 
-import { shortDay, type BookCover, type YearShelfRow } from "./share-card";
+import { shortDay } from "./days";
+import { type BookCover, type YearShelfRow } from "./share-card";
 import { addDays, formatCount, formatHours, type DayActivity } from "./stats";
 
 /** The numbers a wrap can show, in the order they are offered and drawn. */
