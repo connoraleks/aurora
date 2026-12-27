@@ -162,4 +162,16 @@ final class ReadingPlaceTests: XCTestCase {
         let waiting = PlaceRules.unsent(in: [newer, older])
         XCTAssertEqual(waiting.map(\.book), [newer.id])
     }
+
+    func testAnOfferTakenIsLaterThanEverythingElse() {
+        // In the same second as a page turned here, and with the other device's clock ahead.
+        for seconds in [-3600.0, 0, 90] {
+            var here = book(readAt: monday)
+            let other = ReadingPlace(chapterIndex: 6, offset: 10, percent: 55, readAt: monday.addingTimeInterval(seconds))
+            here.went(to: other, now: monday)
+            XCTAssertEqual(here.percent, 55)
+            XCTAssertEqual(here.placeChangedAt, monday.addingTimeInterval(max(seconds, 0) + 1))
+            XCTAssertEqual(PlaceRules.unsent(in: [here]).count, 1)
+        }
+    }
 }

@@ -336,10 +336,7 @@ final class ComicReaderModel {
         placeOffer.clear()
         library.update(bookId) {
             $0.comic?.page = page
-            $0.percent = place.percent
-            $0.opened(at: .other(place))
-            // Chosen just now, so later than any page turned since the comic opened.
-            $0.placeMoved()
+            $0.went(to: place)
         }
         PlaceSync.shared.changed()
         jump(toPage: page)

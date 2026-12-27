@@ -596,10 +596,7 @@ final class ReaderModel {
         guard let there = await position(of: place, session: session) else { return }
         library.update(bookId) {
             $0.lastLocatorJSON = PositionCodec.encode(there)
-            $0.percent = place.percent
-            $0.opened(at: .other(place))
-            // Chosen just now, so later than any page turned since the book opened.
-            $0.placeMoved()
+            $0.went(to: place)
         }
         PlaceSync.shared.changed()
         controller?.go(to: there, animated: false)

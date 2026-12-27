@@ -195,6 +195,15 @@ extension LocalBook {
         placeChangedAt = AnnotationTime.stamp(after: placeChangedAt, now: now)
     }
 
+    /// The reader chose `place`, offered while the book was open. That is later than both the
+    /// last page turned here and the other device's own time, even within the same second.
+    mutating func went(to place: ReadingPlace, now: Date = Date()) {
+        let last = [placeChangedAt, place.readAt].compactMap { $0 }.max()
+        percent = place.percent
+        opened(at: .other(place))
+        placeChangedAt = AnnotationTime.stamp(after: last, now: now)
+    }
+
     /// The book has opened: what was waiting for that is used up. At another device's page,
     /// this device is now there too, with nothing new to send.
     mutating func opened(at opening: PlaceRules.Opening) {
