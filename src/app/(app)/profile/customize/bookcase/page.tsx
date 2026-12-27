@@ -15,7 +15,6 @@ export const metadata: Metadata = { title: "Bookcase look" };
 export default async function BookcaseLookPage() {
   const [page, me] = await Promise.all([getMyPage(), getMyProfile()]);
   if (!page || !me) redirect("/sign-in");
-  if (!page.shelfLookReady) redirect("/profile/customize");
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <PageHeader back={{ href: "/shelf", label: "Library" }} title="Bookcase look" />

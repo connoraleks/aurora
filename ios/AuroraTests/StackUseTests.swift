@@ -121,12 +121,8 @@ final class StackUseTests: XCTestCase {
         let reader = try sampleReader()
         var settings = MyPageSettings()
         settings.look = AppearancePrefs.deviceLook
-        settings.showcaseReady = true
         settings.favoriteGenres = ["Fantasy", "Cozy mysteries"]
         settings.topBooks = Array(LayoutHarness.shelfBooks.prefix(5))
-        settings.shelfLookReady = true
-        settings.shelfBackReady = true
-        settings.shelfEdgeReady = true
         settings.shelfLook = ShelfLook(shelf: .oak, keepsakes: [.plant])
         settings.theme = PageTheme(backdrop: .custom, accent: .custom, accentColor: "#c1fffe", backdropColor: "#005871")
         let shelfBefore = UserDefaults.standard.string(forKey: ShelfLook.storageKey)
