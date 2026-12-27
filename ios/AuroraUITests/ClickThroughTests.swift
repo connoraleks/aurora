@@ -153,6 +153,28 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("reader-club-marks")
     }
 
+    /// The text size is at the top of the reader's settings, with an arrow either side for 10% at a time.
+    func testChangeTheTextSizeByTheArrows() {
+        open("reader")
+        let settings = app.buttons["Themes and settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 40))
+        settings.tap()
+        let size = app.sliders["Text size"].firstMatch
+        let larger = app.buttons["Larger text"].firstMatch, smaller = app.buttons["Smaller text"].firstMatch
+        XCTAssertTrue(size.waitForExistence(timeout: 20), "no text size in the settings")
+        XCTAssertTrue(larger.isHittable && smaller.isHittable, "the arrows need a scroll")
+        func percent() -> Int { Int((size.value as? String ?? "").filter(\.isNumber)) ?? 0 }
+        let before = percent()
+        XCTAssertGreaterThan(before, 0, "the slider says \(String(describing: size.value))")
+        larger.tap()
+        larger.tap()
+        XCTAssertEqual(percent(), before + 20)
+        keepPicture("reader-text-size")
+        smaller.tap()
+        smaller.tap()
+        XCTAssertEqual(percent(), before)
+    }
+
     /// Reply on the second comment about a passage answers that one, and says so until it's sent.
     func testReplyToTheSecondCommentWhileReading() {
         // The marks are put away while the controls are up.
@@ -208,28 +230,6 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["Post"].firstMatch.waitForExistence(timeout: 20))
         let quote = text("“").label
         XCTAssertGreaterThan(quote.split(separator: " ").count, 4, "only “\(quote)” was selected")
-    }
-
-    /// The text size is at the top of the reader's settings, with an arrow either side for 10% at a time.
-    func testChangeTheTextSizeByTheArrows() {
-        open("reader")
-        let settings = app.buttons["Themes and settings"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 40))
-        settings.tap()
-        let size = app.sliders["Text size"].firstMatch
-        let larger = app.buttons["Larger text"].firstMatch, smaller = app.buttons["Smaller text"].firstMatch
-        XCTAssertTrue(size.waitForExistence(timeout: 20), "no text size in the settings")
-        XCTAssertTrue(larger.isHittable && smaller.isHittable, "the arrows need a scroll")
-        func percent() -> Int { Int((size.value as? String ?? "").filter(\.isNumber)) ?? 0 }
-        let before = percent()
-        XCTAssertGreaterThan(before, 0, "the slider says \(String(describing: size.value))")
-        larger.tap()
-        larger.tap()
-        XCTAssertEqual(percent(), before + 20)
-        keepPicture("reader-text-size")
-        smaller.tap()
-        smaller.tap()
-        XCTAssertEqual(percent(), before)
     }
 
     /// Make it yours opens by itself for an account that hasn't had it, says why, and closes.
