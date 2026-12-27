@@ -67,9 +67,12 @@ struct LendingShelfView: View {
         async let copies = api.friendsLending()
         async let free = api.freeToShare()
         async let mine: Void = shelf.reloadLoans()
+        // Your shelf style, for a reader who opens this before their Library on this phone.
+        async let look = try? api.myShelfLook()
         self.copies = await copies
         self.free = await free
         await mine
+        if let look = await look { shelfLookStored = look.stored }
         loaded = true
     }
 
