@@ -51,7 +51,7 @@ final class WordDefinitionsTests: XCTestCase {
         XCTAssertEqual(try words("wear", in: "The tires showed a lot of wear.").first, "wear|n")
     }
 
-    /// A phone that hasn't downloaded iOS's English yet gets no answer from it.
+    /// What decides when iOS has no answer.
     func testTheWordBeforeTellsTheKindWhenIOSCannot() {
         func kind(_ word: String, _ sentence: String, _ kinds: Set<WordDefinitions.Kind> = [.noun, .verb]) -> WordDefinitions.Kind? {
             WordDefinitions.kindFromTheWordBefore(word, in: sentence, among: kinds)

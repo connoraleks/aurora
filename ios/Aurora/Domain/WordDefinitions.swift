@@ -189,8 +189,12 @@ struct WordDefinitions {
         return sentence.range(of: whole, options: [.regularExpression, .caseInsensitive]) ?? sentence.range(of: word, options: .caseInsensitive)
     }
 
+    /// Asked once before the first tagger: without this question iOS doesn't load its English, and
+    /// calls every word "other" (seen on iOS 27.2).
+    private static let iOSKnowsEnglish = NLTagger.availableTagSchemes(for: .word, language: .english).contains(.nameTypeOrLexicalClass)
+
     private static func kind(of word: String, in sentence: String) -> Kind? {
-        guard let range = Self.range(of: word, in: sentence) else { return nil }
+        guard iOSKnowsEnglish, let range = Self.range(of: word, in: sentence) else { return nil }
         let tagger = NLTagger(tagSchemes: [.nameTypeOrLexicalClass])
         tagger.string = sentence
         tagger.setLanguage(.english, range: sentence.startIndex..<sentence.endIndex)
@@ -216,8 +220,8 @@ struct WordDefinitions {
         "the", "a", "an", "of", "my", "your", "his", "its", "our", "their", "this", "these", "those", "every", "each", "some", "no",
     ]
 
-    /// iOS downloads what it knows about English by itself, and until then (a new phone) it can't say
-    /// what kind of word this is. The word before it often can: "to wear", "the wear".
+    /// For when iOS can't say what kind of word this is, such as when its English isn't on the phone.
+    /// The word before it often can: "to wear", "the wear".
     static func kindFromTheWordBefore(_ word: String, in sentence: String, among kinds: Set<Kind>) -> Kind? {
         guard let range = Self.range(of: word, in: sentence) else { return nil }
         let before = sentence[..<range.lowerBound]
