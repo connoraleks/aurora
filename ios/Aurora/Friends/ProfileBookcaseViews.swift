@@ -145,7 +145,7 @@ struct ProfileBookcaseSheet: View {
         let before = choice
         choice = next
         onSaved(next)
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptics.select()
         Task {
             await perform($error) { try await api.saveProfileBookcase(next) }
             if error != nil, choice == next {

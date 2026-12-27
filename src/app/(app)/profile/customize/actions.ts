@@ -29,13 +29,12 @@ const themeShape = {
   font: z.enum(HEADING_FONTS),
   accentColor: hex,
   backdropColor: hex,
-  /** Your cards; left out before that migration is live. */
-  cards: z.object({ style: z.enum(CARD_STYLES), color: hex }).optional(),
+  cards: z.object({ style: z.enum(CARD_STYLES), color: hex }),
   appWide: z.boolean(),
 };
 
-/** Shelf style, its back and edge, and keepsakes; left out before that migration is live (the back and the edge before their own are). */
-const shelfLookSchema = z.object({ shelf: z.enum(SHELF_STYLES), back: z.enum(SHELF_BACKS).optional(), edge: z.enum(SHELF_EDGES).optional(), keepsakes: z.array(z.enum(KEEPSAKES)).max(KEEPSAKES.length) });
+/** Shelf style, its back and edge, and keepsakes. */
+const shelfLookSchema = z.object({ shelf: z.enum(SHELF_STYLES), back: z.enum(SHELF_BACKS), edge: z.enum(SHELF_EDGES), keepsakes: z.array(z.enum(KEEPSAKES)).max(KEEPSAKES.length) });
 
 const topBooksSchema = z.array(z.uuid()).max(TOP_BOOKS_MAX, `Pick up to ${TOP_BOOKS_MAX} books.`);
 const genresSchema = z.array(z.string().max(100)).max(MAX_GENRES, `Pick up to ${MAX_GENRES} genres.`);
@@ -49,7 +48,7 @@ const pageSchema = z.object({
   themeBookId: z.union([z.literal(""), z.uuid()]),
   themeNote: z.string().max(1000),
   topBooks: topBooksSchema,
-  /** Your bookplate, or null for none; left out before that migration is live. */
+  /** Your bookplate, or null for none. */
   bookplate: z
     .object({
       frame: z.enum(BOOKPLATE_FRAMES),
@@ -57,24 +56,21 @@ const pageSchema = z.object({
       motif: z.enum(BOOKPLATE_MOTIFS as [string, ...string[]]).nullable(),
       initials: z.string().max(12),
     })
-    .nullable()
-    .optional(),
-  shelfLook: shelfLookSchema.optional(),
-  /** Showcases and favorites; left out before that migration is live. */
-  showcase: z
-    .object({
-      panelOrder: z.array(z.enum(PANELS)).max(PANELS.length),
-      panelsHidden: z.array(z.enum(PANELS)).max(PANELS.length),
-      favoriteAuthors: z.array(z.string().max(200)).max(FAVORITES_MAX, `Pick up to ${FAVORITES_MAX} authors.`),
-      favoriteSeries: z.array(z.string().max(200)).max(FAVORITES_MAX, `Pick up to ${FAVORITES_MAX} series.`),
-      favoriteGenres: genresSchema,
-      prompts: z
-        .array(z.object({ key: z.enum(PROMPTS.map((p) => p.key) as [string, ...string[]]), answer: z.string().max(1000) }))
-        .max(PROMPTS_MAX, `Answer up to ${PROMPTS_MAX} questions.`),
-      featuredReviewId: z.union([z.literal(""), z.uuid()]),
-      featuredShelfId: z.union([z.literal(""), z.uuid()]),
-    })
-    .optional(),
+    .nullable(),
+  shelfLook: shelfLookSchema,
+  /** Showcases and favorites. */
+  showcase: z.object({
+    panelOrder: z.array(z.enum(PANELS)).max(PANELS.length),
+    panelsHidden: z.array(z.enum(PANELS)).max(PANELS.length),
+    favoriteAuthors: z.array(z.string().max(200)).max(FAVORITES_MAX, `Pick up to ${FAVORITES_MAX} authors.`),
+    favoriteSeries: z.array(z.string().max(200)).max(FAVORITES_MAX, `Pick up to ${FAVORITES_MAX} series.`),
+    favoriteGenres: genresSchema,
+    prompts: z
+      .array(z.object({ key: z.enum(PROMPTS.map((p) => p.key) as [string, ...string[]]), answer: z.string().max(1000) }))
+      .max(PROMPTS_MAX, `Answer up to ${PROMPTS_MAX} questions.`),
+    featuredReviewId: z.union([z.literal(""), z.uuid()]),
+    featuredShelfId: z.union([z.literal(""), z.uuid()]),
+  }),
 });
 
 export type PageInput = z.input<typeof pageSchema>;
@@ -93,7 +89,7 @@ export type PicksInput = z.input<typeof picksSchema>;
 type ThemeInput = z.output<z.ZodObject<typeof themeShape>>;
 
 /** A color of your own was chosen but none was sent. */
-const lacksColor = (t: ThemeInput) => (t.accent === "custom" && !t.accentColor) || (t.backdrop === "custom" && !t.backdropColor) || (t.cards?.style === "custom" && !t.cards.color);
+const lacksColor = (t: ThemeInput) => (t.accent === "custom" && !t.accentColor) || (t.backdrop === "custom" && !t.backdropColor) || (t.cards.style === "custom" && !t.cards.color);
 
 /** Your theme as `profile_pages` keeps it: a color only while it's in use. */
 const themeRow = (t: ThemeInput) => ({
@@ -102,7 +98,8 @@ const themeRow = (t: ThemeInput) => ({
   heading_font: t.font,
   accent_color: t.accent === "custom" ? t.accentColor : null,
   backdrop_color: t.backdrop === "custom" ? t.backdropColor : null,
-  ...(t.cards ? { card_style: t.cards.style, card_color: t.cards.style === "custom" ? t.cards.color : null } : {}),
+  card_style: t.cards.style,
+  card_color: t.cards.style === "custom" ? t.cards.color : null,
   app_wide: t.appWide,
 });
 
@@ -123,16 +120,18 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Couldn't save your page." };
   const p = parsed.data;
   if (lacksColor(p)) return { error: "Pick a color." };
-  const bookplate = p.bookplate as Bookplate | null | undefined;
-  const problem = bookplateProblem(bookplate ?? null);
+  const bookplate = p.bookplate as Bookplate | null;
+  const problem = bookplateProblem(bookplate);
   if (problem) return { error: problem };
   const status = cleanLine(p.status, STATUS_MAX);
   const supabase = await createClient();
-  const shelfLook = p.shelfLook ? await shelfLookRow(supabase, viewer.id, p.shelfLook) : null;
-  if (shelfLook && "error" in shelfLook) return { error: shelfLook.error };
-  const panels = p.showcase ? panelsToStore(resolvePanels(p.showcase.panelOrder, p.showcase.panelsHidden)) : null;
-  const showcase = p.showcase && panels
-    ? {
+  const shelfLook = await shelfLookRow(supabase, viewer.id, p.shelfLook);
+  if ("error" in shelfLook) return { error: shelfLook.error };
+  const panels = panelsToStore(resolvePanels(p.showcase.panelOrder, p.showcase.panelsHidden));
+  const [page, top, mine, saved] = await Promise.all([
+    supabase.from("profile_pages").upsert(
+      {
+        user_id: viewer.id,
         panel_order: panels.order,
         panels_hidden: panels.hidden,
         favorite_authors: cleanNames(p.showcase.favoriteAuthors),
@@ -140,20 +139,6 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
         prompts: parsePrompts(p.showcase.prompts),
         featured_review_id: p.showcase.featuredReviewId || null,
         featured_collection_id: p.showcase.featuredShelfId || null,
-      }
-    : {};
-  // Favorite genres and the bookplate live on your profile (Settings edits the same genres).
-  const profile = {
-    ...(p.showcase ? { favorite_genres: parseGenres(p.showcase.favoriteGenres) } : {}),
-    ...(bookplate !== undefined ? { bookplate: bookplateToStore(bookplate) } : {}),
-  };
-  // One write: both live on your settings row.
-  const settings = { ...shelfLook, ...p.look };
-  const [page, top, mine, saved] = await Promise.all([
-    supabase.from("profile_pages").upsert(
-      {
-        user_id: viewer.id,
-        ...showcase,
         status_text: status || null,
         status_pinned: !!status && p.pinned,
         ...themeRow(p),
@@ -163,12 +148,14 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
       { onConflict: "user_id" },
     ),
     supabase.rpc("set_top_books", { p_books: p.topBooks }),
-    Object.keys(profile).length ? supabase.from("profiles").update(profile).eq("id", viewer.id) : null,
-    Object.keys(settings).length ? supabase.from("user_settings").upsert({ user_id: viewer.id, ...settings }, { onConflict: "user_id" }) : null,
+    // Favorite genres and the bookplate live on your profile (Settings edits the same genres).
+    supabase.from("profiles").update({ favorite_genres: parseGenres(p.showcase.favoriteGenres), bookplate: bookplateToStore(bookplate) }).eq("id", viewer.id),
+    // One write: both live on your settings row.
+    supabase.from("user_settings").upsert({ user_id: viewer.id, ...shelfLook, ...p.look }, { onConflict: "user_id" }),
   ]);
-  if (page.error || top.error || mine?.error || saved?.error) return { error: "Couldn't save your page. Try again." };
+  if (page.error || top.error || mine.error || saved.error) return { error: "Couldn't save your page. Try again." };
   // Your picture is a copy of the bookplate when you chose to use it: keep the two the same.
-  if (bookplate !== undefined) await refreshBookplatePicture(supabase, viewer.id);
+  await refreshBookplatePicture(supabase, viewer.id);
   // Your theme can color every screen of your app, so refresh them all.
   revalidatePath("/", "layout");
   return { saved: Date.now() };

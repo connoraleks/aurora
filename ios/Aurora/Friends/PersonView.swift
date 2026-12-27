@@ -289,7 +289,7 @@ struct PersonView: View {
     }
 
     private func content(_ page: PersonPage) -> some View {
-        let firstName = page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
+        let firstName = Words.firstName(page.person.displayName)
         // One column when flat, in the owner's order. Half open like a book: who they are and
         // the panels up to the first long one (bookcase, quotes, guestbook) on the left of the
         // crease, the rest on the right.
@@ -521,7 +521,7 @@ struct PersonView: View {
 
     @ViewBuilder
     private func bookcase(_ page: PersonPage) -> some View {
-        let first = page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
+        let first = Words.firstName(page.person.displayName)
         VStack(alignment: .leading, spacing: 14) {
             PageSectionTitle(text: page.isMe ? "Your bookcase" : "\(first)'s bookcase", theme: space.theme)
             if page.isMe {
@@ -610,7 +610,7 @@ struct PersonView: View {
     /// Who the books on this bookcase can be given to: its owner, when they're your friend.
     private func giftFriend(_ page: PersonPage) -> GiftFriend? {
         guard canBuyGifts, !page.isMe, page.friendship?.status == "accepted" else { return nil }
-        return GiftFriend(username: page.person.username, firstName: FriendNoteCopy.firstName(page.person.displayName))
+        return GiftFriend(username: page.person.username, firstName: Words.firstName(page.person.displayName))
     }
 
     /// Folding applies to the whole bookcase; one custom shelf shows every book.

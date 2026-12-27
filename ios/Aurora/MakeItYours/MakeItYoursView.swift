@@ -57,7 +57,7 @@ struct MakeItYoursView: View {
     }
 
     private var steps: [MakeItYoursStep] {
-        MakeItYoursStep.steps(genres: model.settings.showcaseReady, shelfLook: model.settings.shelfLookReady, icons: UIApplication.shared.supportsAlternateIcons)
+        MakeItYoursStep.steps(icons: UIApplication.shared.supportsAlternateIcons)
     }
 
     private var at: Int { steps.firstIndex(of: step) ?? 0 }
@@ -123,17 +123,10 @@ struct MakeItYoursView: View {
 
     @ViewBuilder private var waiting: some View {
         if let error = model.error {
-            VStack(spacing: 14) {
-                Text(error).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
-                Button("Try again") {
-                    Task {
-                        await model.start()
-                        begin()
-                    }
-                }
-                .buttonStyle(.pill)
+            TryAgainView(message: error) {
+                await model.start()
+                begin()
             }
-            .padding(24)
         } else {
             ProgressView()
         }
@@ -417,10 +410,8 @@ struct MakeItYoursView: View {
             shelfSample.boxed()
             VStack(alignment: .leading, spacing: 16) {
                 ShelfStyleChoices(look: shelfLook)
-                if model.settings.shelfEdgeReady, model.settings.shelfLook.shelf != .plain {
+                if model.settings.shelfLook.shelf != .plain {
                     ShelfEdgeChoices(look: shelfLook)
-                }
-                if model.settings.shelfBackReady, model.settings.shelfLook.shelf != .plain {
                     ShelfBackChoices(look: shelfLook)
                 }
                 ChoiceGroup(title: "Show books as") {
@@ -443,7 +434,7 @@ struct MakeItYoursView: View {
     /// your Library is still empty, the favorites you just picked stand there.
     private var shelfSample: some View {
         let look = model.settings.shelfLook
-        return ShelfSample(style: look.shelf, back: model.settings.shelfBackReady ? look.back : .plain, label: ShelfLabel.sample(look)) {
+        return ShelfSample(style: look.shelf, back: look.back, label: ShelfLabel.sample(look)) {
             if layout == .spines || (shelf.entries.isEmpty && model.settings.topBooks.isEmpty) {
                 ShelfSpines()
                 ShelfSpines()

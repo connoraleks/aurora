@@ -27,6 +27,10 @@ final class PageViewController: UIViewController {
     var titleInset: CGFloat? {
         didSet { if titleInset != oldValue, isViewLoaded { view.setNeedsLayout() } }
     }
+    /// The folded Duo's camera corner in this page's view, which the club's chips keep out of.
+    var camera: CGRect? {
+        didSet { if camera != oldValue, isViewLoaded { view.setNeedsLayout() } }
+    }
     var hidesFooter = false {
         didSet { footerLabel.isHidden = hidesFooter }
     }
@@ -247,7 +251,7 @@ final class PageViewController: UIViewController {
         if animated { UIView.animate(withDuration: 0.2, animations: show) } else { show() }
     }
 
-    /// Chips sit in the right margin, level with their words.
+    /// Chips sit in the right margin, level with their words and clear of the camera.
     private func placeClubChips() {
         guard let pageView, !clubChips.isEmpty, view.bounds.width > 0 else { return }
         let centers = clubChips.map { chip -> CGFloat in
@@ -258,7 +262,9 @@ final class PageViewController: UIViewController {
             guard let first = rects.first, let last = rects.last else { return pageView.frame.midY }
             return (first.minY + last.maxY) / 2
         }
-        let middles = ClubMarkLayout.spread(centers, height: ClubMarkChipView.height, within: pageView.frame.minY ... max(pageView.frame.minY, pageView.frame.maxY))
+        let widest = clubChips.map(\.bounds.width).max() ?? 0
+        let room = ClubMarkLayout.room(text: pageView.frame, width: view.bounds.width, chip: widest, camera: camera)
+        let middles = ClubMarkLayout.spread(centers, height: ClubMarkChipView.height, within: room)
         for (chip, middle) in zip(clubChips, middles) {
             chip.frame.origin = CGPoint(x: view.bounds.width - ClubMarkLayout.edge - chip.bounds.width, y: (middle - chip.bounds.height / 2).rounded())
         }
@@ -800,13 +806,6 @@ extension ReaderTheme {
 
     /// WCAG contrast ratio of two opaque colours, 1 (the same) to 21 (black on white).
     static func contrast(_ a: RGBA, _ b: RGBA) -> Double {
-        func channel(_ value: Double) -> Double {
-            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
-        }
-        func luminance(_ colour: RGBA) -> Double {
-            0.2126 * channel(colour.r) + 0.7152 * channel(colour.g) + 0.0722 * channel(colour.b)
-        }
-        let (first, second) = (luminance(a), luminance(b))
-        return (max(first, second) + 0.05) / (min(first, second) + 0.05)
+        ColorMath.contrast(ColorMath.luminance(a.r, a.g, a.b), ColorMath.luminance(b.r, b.g, b.b))
     }
 }

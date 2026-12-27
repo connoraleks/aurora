@@ -87,7 +87,7 @@ struct ReadingStats: Codable {
 
         /// Mirrors `describeGoalPace` on the web.
         var description: String {
-            let n = GoalUnit.grouped
+            let n = Words.formatCount
             switch status {
             case "done":
                 return finished > target ? "Goal smashed, \(n(finished - target)) over." : "Goal reached!"
@@ -108,7 +108,7 @@ struct ReadingStats: Codable {
         }
 
         private func formatted(_ value: Double) -> String {
-            value == value.rounded() ? GoalUnit.grouped(Int(value)) : String(format: "%.1f", value)
+            value == value.rounded() ? Words.formatCount(Int(value)) : String(format: "%.1f", value)
         }
     }
 
@@ -123,12 +123,7 @@ struct ReadingStats: Codable {
             guard let daysLeft, let finishDate else { return nil }
             if daysLeft <= 0 || finishDate == today { return "Could finish today" }
             if daysLeft == 1 { return "Could finish tomorrow" }
-            guard let date = DateFormatting.day.date(from: finishDate) else { return nil }
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US")
-            formatter.timeZone = TimeZone(identifier: "UTC")
-            formatter.dateFormat = daysLeft < 7 ? "EEEE" : "EEE, MMM d"
-            return "Done by \(formatter.string(from: date)) at your pace"
+            return DateFormatting.text(day: finishDate, daysLeft < 7 ? "EEEE" : "EEE, MMM d").map { "Done by \($0) at your pace" }
         }
     }
 
@@ -178,67 +173,4 @@ struct ReadingStats: Codable {
     func estimate(for shelfEntryId: UUID) -> FinishEstimate? {
         estimates[shelfEntryId.uuidString.lowercased()]
     }
-}
-
-enum DateFormatting {
-    /// YYYY-MM-DD, parsed as midnight UTC. Format the result in UTC (see monthDay), never in the
-    /// device zone, or the day shifts back one west of Greenwich.
-    static let day: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
-
-    /// "Jan 14" for a YYYY-MM-DD day. The day parses as midnight UTC, so it must be shown in UTC
-    /// too: the device's own zone would show the day before anywhere west of Greenwich.
-    static func monthDay(_ day: String) -> String? {
-        guard let date = DateFormatting.day.date(from: String(day.prefix(10))) else { return nil }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = "MMM d"
-        return f.string(from: date)
-    }
-
-    /// "Thursday", for the streak line and VoiceOver.
-    static func weekdayName(_ day: String) -> String {
-        guard let date = day.date else { return day }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = "EEEE"
-        return f.string(from: date)
-    }
-
-    static func weekdayLetter(_ day: String) -> String {
-        guard let date = day.date else { return "" }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = "EEEEE"
-        return f.string(from: date)
-    }
-
-    /// "40 pages · 1h 5m listened", mirroring `describeAmount`.
-    static func amount(pages: Int, seconds: Int) -> String {
-        var parts: [String] = []
-        if pages > 0 { parts.append("\(pages.formatted()) \(pages == 1 ? "page" : "pages")") }
-        if seconds > 0 { parts.append("\(hours(seconds)) listened") }
-        return parts.isEmpty ? "Nothing logged" : parts.joined(separator: " · ")
-    }
-
-    /// "12h", "3h 20m", "45m", mirroring `formatHours`.
-    static func hours(_ seconds: Int) -> String {
-        let m = Int((Double(seconds) / 60).rounded())
-        if m < 60 { return "\(m)m" }
-        let h = m / 60
-        let rest = m % 60
-        return h >= 10 || rest == 0 ? "\(h)h" : "\(h)h \(rest)m"
-    }
-}
-
-private extension String {
-    var date: Date? { DateFormatting.day.date(from: self) }
 }

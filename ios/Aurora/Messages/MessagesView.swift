@@ -282,14 +282,7 @@ struct ChatSearchField: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
-            if !text.isEmpty {
-                Button {
-                    // Clearing is a step in typing a new search: the keyboard stays.
-                    KeyboardDismissal.keepOpen()
-                    text = ""
-                } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.inkFaint) }
-                    .accessibilityLabel("Clear search")
-            }
+            ClearSearchButton(text: $text)
         }
         .glassField()
     }

@@ -259,7 +259,7 @@ describe("keepsakes", () => {
     expect(shelfLookToStore({ shelf: "oak", back: "brick", keepsakes: [] }, [])).toEqual({ error: "Choose a shelf back." });
     expect(shelfLookToStore({ shelf: "oak", back: "blur", edge: "thin", keepsakes: [] }, [])).toEqual({ bookcase_shelf: "oak", bookcase_back: "blur", bookcase_edge: "thin", bookcase_keepsakes: [] });
     expect(shelfLookToStore({ shelf: "oak", edge: "round", keepsakes: [] }, [])).toEqual({ error: "Choose a shelf edge." });
-    // Before the back's or the edge's migration is live the editor sends none, and the column is left alone.
+    // A back or an edge that isn't sent leaves its column alone.
     expect(shelfLookToStore({ shelf: "oak", keepsakes: [] }, [])).toEqual({ bookcase_shelf: "oak", bookcase_keepsakes: [] });
     expect(shelfLookToStore({ shelf: "oak", back: "blur", keepsakes: ["sword"] }, [])).toEqual({ error: "That keepsake isn't one we know." });
     expect(shelfLookToStore({ shelf: "oak", back: "blur", keepsakes: [...KEEPSAKES] }, [])).toEqual({ error: "You can set out 7 keepsakes." });

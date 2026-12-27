@@ -973,47 +973,6 @@ enum ReportReason: String, CaseIterable, Identifiable {
     }
 }
 
-/// Postgres timestamps ("2026-12-10T02:44:05.123456+00:00") to dates.
-enum Timestamp {
-    private static let withFraction: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f
-    }()
-
-    private static let plain: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime]
-        return f
-    }()
-
-    static func date(_ string: String) -> Date? {
-        if let d = plain.date(from: string) ?? withFraction.date(from: string) { return d }
-        // Trim microseconds to milliseconds, which every iOS version parses.
-        if let dot = string.firstIndex(of: "."), let zone = string[dot...].firstIndex(where: { $0 == "+" || $0 == "-" || $0 == "Z" }) {
-            let fraction = String(string[string.index(after: dot) ..< zone].prefix(3))
-            let head = String(string[..<dot])
-            let tail = String(string[zone...])
-            return withFraction.date(from: head + "." + fraction + tail)
-        }
-        return nil
-    }
-
-    static func string(_ date: Date) -> String { withFraction.string(from: date) }
-
-    /// "Dec 9"
-    static func short(_ string: String) -> String {
-        guard let d = date(string) else { return "" }
-        return d.formatted(.dateTime.month(.abbreviated).day())
-    }
-
-    /// "Dec 9, 7:30 PM"
-    static func dayTime(_ string: String) -> String {
-        guard let d = date(string) else { return "" }
-        return d.formatted(.dateTime.month(.abbreviated).day().hour().minute())
-    }
-}
-
 /// Mirrors src/domain/discussion.ts and spoilers.ts.
 enum DiscussionCopy {
     /// Why a comment wasn't posted. The database refuses it (42501) only when the writer isn't in

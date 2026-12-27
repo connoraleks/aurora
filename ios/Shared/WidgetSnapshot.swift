@@ -213,8 +213,7 @@ struct WidgetSnapshot: Codable, Equatable {
 
         /// "18 of 24 books this year", "8,840 of 10,000 pages this year", for VoiceOver.
         var spoken: String {
-            let n = { (value: Int) in value.formatted(.number.locale(Locale(identifier: "en_US"))) }
-            return "\(n(finished)) of \(n(target)) \(unitName(target)) this year"
+            "\(Words.formatCount(finished)) of \(Words.formatCount(target)) \(unitName(target)) this year"
         }
     }
 
@@ -242,14 +241,7 @@ struct WidgetSnapshot: Codable, Equatable {
             }
         }
 
-        static let dayFormatter: DateFormatter = {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.calendar = Calendar(identifier: .gregorian)
-            f.timeZone = .current
-            f.dateFormat = "yyyy-MM-dd"
-            return f
-        }()
+        static var dayFormatter: DateFormatter { DateFormatting.localDay }
     }
 
     /// Books being read, the most recently opened first.
@@ -355,14 +347,8 @@ struct WidgetSnapshot: Codable, Equatable {
         return best?.lines
     }
 
-    /// "12h", "3h 20m", "45m" (the app's `DateFormatting.hours`).
-    static func duration(_ seconds: Int) -> String {
-        let m = Int((Double(seconds) / 60).rounded())
-        if m < 60 { return "\(m)m" }
-        let h = m / 60
-        let rest = m % 60
-        return h >= 10 || rest == 0 ? "\(h)h" : "\(h)h \(rest)m"
-    }
+    /// "12h", "3h 20m", "45m".
+    static func duration(_ seconds: Int) -> String { DateFormatting.hours(seconds) }
 
     func book(id: UUID?) -> Book? {
         guard let id else { return reading.first }

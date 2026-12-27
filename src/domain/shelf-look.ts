@@ -380,7 +380,7 @@ export function keepsakeStand(keepsakes: readonly Keepsake[]): number {
   return Math.round(Math.min(1.5, Math.max(0.5, tallest * KEEPSAKE_WIDTH + 0.06)) * 100) / 100;
 }
 
-/** The editor's choice as the user_settings columns, or an error message. Without a back or an edge (its migration isn't live yet) that column is left as it is. */
+/** The editor's choice as the user_settings columns, or an error message. Without a back or an edge, that column is left as it is. */
 export function shelfLookToStore(
   input: { shelf: unknown; back?: unknown; edge?: unknown; keepsakes: readonly unknown[] },
   stamps: Iterable<string>,

@@ -1314,7 +1314,7 @@ enum ShowcaseFixtures {
             return
         }
         guard var row = store["reading_timers"]?.first else { return }
-        let paused = (row["paused_at"] as? String).flatMap(AuroraAPI.timestamp)
+        let paused = (row["paused_at"] as? String).flatMap(Timestamp.date)
         if name == "pause_reading_timer", paused == nil {
             row["paused_at"] = ago(minutes: 0)
         } else if name == "resume_reading_timer", let paused {

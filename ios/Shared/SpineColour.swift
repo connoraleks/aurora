@@ -26,10 +26,7 @@ enum SpineColour {
         }
 
         /// How light the colour is to the eye, 0 (black) to 1 (white): WCAG relative luminance.
-        var luminance: Double {
-            func linear(_ c: Double) -> Double { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
-            return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
-        }
+        var luminance: Double { ColorMath.luminance(r, g, b) }
 
         /// Hue 0 to 1, saturation and brightness 0 to 1.
         var hsb: (h: Double, s: Double, b: Double) {
@@ -68,10 +65,7 @@ enum SpineColour {
         }
 
         /// WCAG contrast against another colour, 1 (none) to 21.
-        func contrast(with other: RGB) -> Double {
-            let a = luminance, b = other.luminance
-            return (max(a, b) + 0.05) / (min(a, b) + 0.05)
-        }
+        func contrast(with other: RGB) -> Double { ColorMath.contrast(luminance, other.luminance) }
     }
 
     // MARK: The cover's colour

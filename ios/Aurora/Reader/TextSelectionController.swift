@@ -129,7 +129,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
                 drag = .words(anchor: hit.rendered)
                 lastTouch = point
                 edgeArmed = true
-                UISelectionFeedbackGenerator().selectionChanged()
+                Haptics.select()
                 refresh()
                 beginLoupe(at: point)
                 return
@@ -183,7 +183,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
             drag = .handle(fixed: fixed, movingEnd: movingEnd, offset: CGPoint(x: bar.midX - point.x, y: bar.midY - point.y))
             lastTouch = point
             edgeArmed = true
-            UISelectionFeedbackGenerator().selectionChanged()
+            Haptics.select()
             beginLoupe(at: CGPoint(x: bar.midX, y: bar.midY))
         case .changed:
             guard case .handle = drag else { return }
@@ -310,7 +310,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         edgeArmed = false
         isTurning = true
         overlay.isHidden = true
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Haptics.tap()
         if !host.turnForSelection(forward: edgeDirection > 0) {
             isTurning = false
             overlay.isHidden = false
@@ -352,7 +352,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         clear()
         layout = page.layout
         selection = Selection(chapter: page.ref.chapter, range: highlight.range, highlight: highlight.id)
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptics.select()
         refresh()
         presentMenu()
     }

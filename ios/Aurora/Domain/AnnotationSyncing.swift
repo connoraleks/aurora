@@ -47,29 +47,8 @@ enum AnnotationLimits {
 
 /// Times as they travel between this device and the account.
 enum AnnotationTime {
-    private static let withFraction: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f
-    }()
-
-    private static let plain: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime]
-        return f
-    }()
-
-    /// Reads a time from the account, whatever its fraction of a second (none, ".5", ".123456").
-    static func date(_ string: String) -> Date? {
-        guard let dot = string.firstIndex(of: ".") else { return plain.date(from: string) }
-        let afterDot = string.index(after: dot)
-        let zone = string[afterDot...].firstIndex { !$0.isNumber } ?? string.endIndex
-        let digits = string[afterDot ..< zone]
-        let millis = String((digits + "000").prefix(3))
-        return withFraction.date(from: String(string[..<dot]) + "." + millis + String(string[zone...]))
-    }
-
-    static func string(_ date: Date) -> String { withFraction.string(from: date) }
+    static func date(_ string: String) -> Date? { Timestamp.date(string) }
+    static func string(_ date: Date) -> String { Timestamp.string(date) }
 
     /// When a change made now says it happened: now, or just after the change it replaces
     /// when that is stamped later (another device's clock runs ahead), so it always wins
@@ -371,7 +350,7 @@ enum BookMarksCopy {
     /// The short answer on the row: "12" or "12 · 3 notes".
     static func summary(_ marks: [BookMark]) -> String {
         let notes = marks.filter { $0.note?.isEmpty == false }.count
-        let count = marks.count.formatted(.number.locale(Locale(identifier: "en_US")))
+        let count = Words.formatCount(marks.count)
         return notes == 0 ? count : "\(count) · \(notes) \(notes == 1 ? "note" : "notes")"
     }
 

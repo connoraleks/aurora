@@ -5,12 +5,8 @@ import SwiftUI
 /// "Tue, Dec 9, 7:30 PM EST" in the reader's own time zone.
 enum MeetingTime {
     static func text(_ date: Date, zone: TimeZone = .current) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.timeZone = zone
-        f.dateFormat = "EEE, MMM d, h:mm a zzz"
         // Keep "Jan 4" and "7:00 PM EST" whole when the line wraps ("7:00" / "PM EST" read badly).
-        return MeetingTime.keepTogether(f.string(from: date))
+        return MeetingTime.keepTogether(DateFormatting.text(date, "EEE, MMM d, h:mm a zzz", zone: zone))
     }
 
     /// No-break spaces inside the day ("Jan 4") and the time ("7:00 PM EST"); the line may
