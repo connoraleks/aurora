@@ -1,6 +1,6 @@
 /**
- * The club library: the books a club is reading, which each member opens from their own copy, and
- * free books anyone in it can read or listen to. This file holds what both apps say about a book
+ * The club library: the books a club is reading, which each member opens from their own copy, free
+ * books anyone in it can read or listen to, and the ones members lend each other (book-lending.ts). This file holds what both apps say about a book
  * there; ios/Aurora/Domain/ClubLibrary.swift says the same, and the tests on both sides use the
  * same cases. Pure TypeScript.
  *
@@ -59,11 +59,11 @@ const label = (title: string, second: ShelfLabel["second"]): ShelfLabel => ({ nu
 
 /**
  * A book the club is reading. `files` is what you have on this device (the iPhone app knows; the
- * website never does, and passes nothing).
+ * website never does, and passes nothing). `canBorrow` is whether a clubmate has a copy to lend.
  */
-export function clubReadLabel(title: string, mine: LibraryCopy | null, files: Editions = { ebook: false, audiobook: false }): ShelfLabel {
+export function clubReadLabel(title: string, mine: LibraryCopy | null, files: Editions = { ebook: false, audiobook: false }, canBorrow = false): ShelfLabel {
   const has = files.ebook || files.audiobook;
-  return label(title, yours(mine) ?? { kind: "text", text: has ? openText(files) : "Get a copy" });
+  return label(title, yours(mine) ?? { kind: "text", text: has ? openText(files) : canBorrow ? "Borrow" : "Get a copy" });
 }
 
 /** A free book: your place, else who in the club is reading it (by name), else how it opens. */

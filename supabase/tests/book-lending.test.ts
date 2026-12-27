@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "./harness";
 
-/** Lending book files in a club (20270404000200_book_lending.sql): the copies are counted right, and the switch turns it all off. */
+/** Lending book files in a club (20270404000300_book_file_lending.sql): the copies are counted right, and the switch turns it all off. */
 
 type SharedFile = {
   id: string;

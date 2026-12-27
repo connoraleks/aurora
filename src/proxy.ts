@@ -20,6 +20,8 @@ const PUBLIC_PREFIXES = [
   "/acknowledgements",
   // How to log Audible automatically: the link people send friends.
   "/audible",
+  // The program for a member's own computer, its download, and what it asks us.
+  "/at-home",
   "/third-party-notices.txt",
   // Installing the site on an Android home screen (src/app/manifest.ts).
   "/manifest.webmanifest",

@@ -46,6 +46,28 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-27h",
+    // Borrowing book files in a club: about when its pull request merges.
+    liveAt: "2026-12-27T21:30:00Z",
+    items: [
+      {
+        title: "Borrow books from your club",
+        headline: true,
+        how: "Your club's library has a To borrow shelf. Tap a book to read or listen to a clubmate's copy, one person at a time for each copy.",
+        icon: "people",
+        action: { label: "Open Clubs", to: "clubs" },
+        platforms: ["ios"],
+      },
+      {
+        title: "Share yours from your own computer",
+        how: "In Settings, open Where your books live and choose Add your computer. It copies your iCloud books there and hands them to your phone and your club.",
+        icon: "download",
+        action: { label: "Open Settings", to: "settings" },
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
     id: "2026-12-27g",
     // The lending shelf: about when its pull request merges.
     liveAt: "2026-12-27T18:45:00Z",

@@ -59,3 +59,23 @@ export async function markFeedbackAction(formData: FormData) {
   if (error) throw new Error("Couldn't update that note.");
   revalidatePath("/reports");
 }
+
+const yesNo = z.enum(["yes", "no"]).transform((v) => v === "yes");
+
+/** The switch for lending book files: everyone, every club, or chosen ones. The database checks the operator. */
+export async function switchLendingAction(formData: FormData) {
+  const { on, everyClub } = z.object({ on: yesNo, everyClub: yesNo }).parse(Object.fromEntries(formData));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("operator_set_book_lending", { p_on: on, p_every_club: everyClub });
+  if (error) throw new Error("Couldn't change that. Nothing was switched.");
+  revalidatePath("/reports");
+}
+
+/** One club of the chosen ones. */
+export async function switchClubLendingAction(formData: FormData) {
+  const { club, allowed } = z.object({ club: z.uuid(), allowed: yesNo }).parse(Object.fromEntries(formData));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("operator_set_club_lending", { p_club: club, p_allowed: allowed });
+  if (error) throw new Error("Couldn't change that. Nothing was switched.");
+  revalidatePath("/reports");
+}

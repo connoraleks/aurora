@@ -118,7 +118,6 @@ describe("lending", () => {
   });
 
   it("gives a borrower the one book they have, and nothing else", async () => {
-    const den = `/books/${titled("The Den & the Door").key}`;
     expect(await (await get("/books/borrowed", LOAN)).json()).toEqual({ files: [{ number: 1, ext: "epub", size: epub.length }] });
     expect(Buffer.from(await (await get("/books/borrowed/1", LOAN)).arrayBuffer()).equals(epub)).toBe(true);
     expect((await get("/books", LOAN)).status).toBe(404);

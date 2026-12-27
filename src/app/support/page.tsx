@@ -53,6 +53,13 @@ export default function SupportPage() {
             drive or another computer work through the Files app: choose A folder in Files. Your sign-in stays on your
             phone, and neither we nor your clubs see which books you have.
           </Faq>
+          <Faq id="at-home" q="Can my club borrow my ebooks and audiobooks?">
+            Yes, from your own computer, in the iPhone app from version 1.4. Set up{" "}
+            <Link href="/at-home" className="underline underline-offset-4">Book Worms at home</Link>, then share a book from your
+            club&rsquo;s library and say how many copies you own. Each copy goes to one person at a time, for up to three weeks,
+            and leaves their phone when they return it. The file goes straight from your computer to their phone. Only share
+            books you&rsquo;re allowed to lend.
+          </Faq>
           <Faq q="How do I free up space on my phone without losing a book?">
             Hold a book from your iCloud, your home server or Dropbox in your files and choose Remove download. It stays in your
             library and comes back the next time you open it. Remove from all devices deletes a book in your iCloud

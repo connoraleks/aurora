@@ -5,12 +5,14 @@ import { spawn } from "node:child_process";
 import { chmod, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir, hostname, networkInterfaces, platform } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { findBooks } from "./books.mjs";
 import { lendingDesk } from "./lend.mjs";
 import { setupPage, webAddress } from "./setup-page.mjs";
 
 const env = process.env;
+// cloudflared may sit in this folder, so nobody has to install it.
+env.PATH = [import.meta.dirname, env.PATH].filter(Boolean).join(delimiter);
 const SITE = (env.BOOKWORMS_SITE ?? "https://bookworms.live").replace(/\/$/, "");
 const PORT = Number(env.PORT ?? 13380);
 const SETUP_PORT = Number(env.SETUP_PORT ?? PORT + 1);
@@ -48,6 +50,8 @@ async function site(what, body) {
 }
 
 function addressAtHome() {
+  // A container only knows its own network's address.
+  if (env.HOME_ADDRESS) return env.HOME_ADDRESS.replace(/\/$/, "");
   const all = Object.values(networkInterfaces()).flat();
   const mine = all.find((a) => a?.family === "IPv4" && !a.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address));
   return mine ? `http://${mine.address}:${PORT}` : null;
@@ -110,7 +114,7 @@ function openTunnel() {
     void report();
     setTimeout(() => { if (!tunnel) openTunnel(); }, 60_000).unref();
   };
-  mine.on("error", () => ended("cloudflared isn't installed, so only phones on this Wi-Fi can reach your books. See README.md."));
+  mine.on("error", () => ended("cloudflared isn't here, so only phones on this Wi-Fi can reach your books. Put it in this folder (README.md says how)."));
   mine.on("exit", () => ended("The way in from outside closed. Trying again in a minute."));
 }
 

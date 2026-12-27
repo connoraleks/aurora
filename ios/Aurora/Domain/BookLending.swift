@@ -1,7 +1,7 @@
 import Foundation
 
 // Lending book files in a club, from a member's own computer. The database counts the copies and
-// says who may open what (supabase/migrations/20270404000200_book_file_lending.sql); this is what
+// says who may open what (supabase/migrations/20270404000300_book_file_lending.sql); this is what
 // the phone makes of it: the words, whether a book may be opened now, and which iCloud books the
 // computer is still missing. Pure logic, so it can be tested; `BookLendingStore` carries it out.
 //

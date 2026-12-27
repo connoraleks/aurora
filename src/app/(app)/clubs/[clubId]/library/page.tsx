@@ -9,32 +9,43 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ProgressBar } from "@/components/ui/progress";
+import { BOOK_LENDING_COPY, booksToBorrow, canBorrow, filesOf, lendingLabel } from "@/domain/book-lending";
 import { countLabel } from "@/domain/bookcase";
 import { clubReadLabel, editionsOf, freeBookLabel, LIBRARY_NOTE } from "@/domain/club-library";
 import type { ShelfLabel } from "@/domain/shelf-label";
 import { cn } from "@/lib/cn";
+import { getClubFiles } from "@/lib/book-lending";
 import { getClubLibrary, getLibraryCopies } from "@/lib/club-library";
 import { getClub } from "@/lib/data";
 import { getMyBookcaseLook } from "@/lib/profile-space";
 import { getViewer } from "@/lib/supabase/server";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import { LibraryPanel } from "./library-panel";
 
 export const metadata: Metadata = { title: "Club library" };
 
 /**
  * The club's books in one place (the iPhone app's ClubLibraryView matches): the ones it's reading,
- * which each member opens from their own copy, and free ones anyone in it can open. `?book=` opens
- * a book: beside the shelf on a laptop, in its place on a phone.
+ * which each member opens from their own copy, the ones members lend each other, and free ones anyone
+ * in it can open. `?book=` opens a book: beside the shelf on a laptop, in its place on a phone.
  */
 export default async function ClubLibraryPage({ params, searchParams }: PageProps<"/clubs/[clubId]/library">) {
   const { clubId } = await params;
   if (!z.uuid().safeParse(clubId).success) notFound();
-  const [club, viewer, free, myLook] = await Promise.all([getClub(clubId), getViewer(), getClubLibrary(clubId), getMyBookcaseLook()]);
+  const [club, viewer, free, lending, myLook, timeZone] = await Promise.all([
+    getClub(clubId),
+    getViewer(),
+    getClubLibrary(clubId),
+    getClubFiles(clubId),
+    getMyBookcaseLook(),
+    getViewerTimeZone(),
+  ]);
   if (!club || !viewer) notFound();
   // The club's current book first, then what's up next.
   const reads = club.currentBooks.filter((b) => b.status !== "finished").sort((a, b) => Number(b.status === "current") - Number(a.status === "current"));
   const members = club.members.map((m) => m.user_id);
-  const copies = await getLibraryCopies([...new Set([...reads.map((b) => b.book.id), ...free.map((f) => f.book.id)])], members);
+  const toBorrow = booksToBorrow(lending.files);
+  const copies = await getLibraryCopies([...new Set([...reads.map((b) => b.book.id), ...free.map((f) => f.book.id), ...toBorrow.map((b) => b.id)])], members);
   const mine = (bookId: string) => copies.find((c) => c.book_id === bookId && c.user_id === viewer.id) ?? null;
   const nameOf = (id: string) => club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member";
   const readersOf = (bookId: string) =>
@@ -43,7 +54,7 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
   const openId = z.uuid().safeParse((await searchParams).book).data ?? null;
   const read = reads.find((b) => b.book.id === openId) ?? null;
   const freeBook = free.find((f) => f.book.id === openId) ?? null;
-  const open = read || freeBook;
+  const open = read?.book ?? freeBook?.book ?? toBorrow.find((b) => b.id === openId) ?? null;
 
   // A library has shelves: walnut for someone whose own bookcase has none.
   const look = myLook.shelf === "none" ? { shelf: "walnut" as const, back: "none" as const, edge: "labels" as const } : myLook;
@@ -81,10 +92,25 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
               <EmptyState title="No book picked yet">The club&apos;s next read stands here once an admin chooses it.</EmptyState>
             ) : (
               <CoverShelf look={look} className={columns}>
-                {reads.map(({ book }) => tile(book, clubReadLabel(book.title, mine(book.id))))}
+                {reads.map(({ book }) => tile(book, clubReadLabel(book.title, mine(book.id), undefined, canBorrow(filesOf(lending.files, book.id), viewer.id))))}
               </CoverShelf>
             )}
           </Section>
+          {lending.canLend && (
+            <Section id="borrow" title="To borrow" count={toBorrow.length}>
+              {toBorrow.length === 0 ? (
+                <EmptyState title="Nothing here yet" action={<ButtonLink href="/at-home" variant="secondary" size="sm">How to share a book</ButtonLink>}>
+                  {BOOK_LENDING_COPY.empty}
+                </EmptyState>
+              ) : (
+                <CoverShelf look={look} className={columns}>
+                  {toBorrow.map((book) =>
+                    tile(book, { number: null, title: book.title, second: { kind: "text", text: lendingLabel(filesOf(lending.files, book.id), viewer.id, timeZone) }, end: null }),
+                  )}
+                </CoverShelf>
+              )}
+            </Section>
+          )}
           <Section id="free" title="Free for everyone" count={free.length}>
             {free.length === 0 ? (
               <EmptyState title="Nothing here yet" action={<ButtonLink href={`${library}/add`} variant="secondary" size="sm">Add a free book</ButtonLink>}>
@@ -96,18 +122,30 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
               </CoverShelf>
             )}
           </Section>
-          <p className="max-w-prose text-sm text-ink-muted">{LIBRARY_NOTE}</p>
+          <p className="max-w-prose text-sm text-ink-muted">
+            {lending.canLend ? BOOK_LENDING_COPY.libraryNote : LIBRARY_NOTE}
+            {toBorrow.length > 0 && (
+              <>
+                {" "}
+                <Link href="/at-home" className="underline underline-offset-4">
+                  How to share a book
+                </Link>
+              </>
+            )}
+          </p>
         </div>
         {open && (
-          <aside aria-label={open.book.title} className="flex flex-col gap-4 lg:sticky lg:top-24">
+          <aside aria-label={open.title} className="flex flex-col gap-4 lg:sticky lg:top-24">
             <Link href={library} className="tap-target inline-flex items-center gap-1.5 self-start text-sm font-medium text-ink-muted hover:text-ink lg:hidden">
               <span aria-hidden>←</span> Club library
             </Link>
             <LibraryPanel
               club={club}
               viewerId={viewer.id}
+              bookId={open.id}
               read={read}
               free={freeBook}
+              lent={lending.files}
               copies={copies}
               closeHref={library}
             />

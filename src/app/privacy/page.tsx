@@ -5,7 +5,7 @@ import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Privacy" };
 
-const updated = "December 26, 2026";
+const updated = "December 27, 2026";
 
 /** Plain-language privacy policy, linked from the landing page, the App Store and Google/Apple sign-in setup. */
 export default function PrivacyPage() {
@@ -62,6 +62,11 @@ export default function PrivacyPage() {
             Messages you write in a club&rsquo;s chat or to a friend, your reactions, the book and place a message is
             about, which chats you muted and when you last opened each one.
           </li>
+          <li>
+            If you connect your own computer with Book Worms at home: its name, its web address and its address on your home
+            network, when it was last on, which books you share with your clubs, and how many copies you have. When a book is
+            borrowed, who has it, from when until when, and a random code for each phone it is on.
+          </li>
           <li>Friends and cheers, plus anyone you block or report.</li>
           <li>Your settings, including your time zone (so meeting times read correctly).</li>
           <li>When you were last active in the app or on the website (one time, kept up to date), and the book you&rsquo;re reading right now.</li>
@@ -79,7 +84,10 @@ export default function PrivacyPage() {
         on, in your own iCloud. Apple keeps them there for you, with a small note of which book in your library each
         file is. If you connect a home server, Dropbox or a folder in the app, your phone talks to it directly: its address,
         your sign-in and the list of books on it stay on your phone and never reach us. We can&rsquo;t see your iCloud,
-        book files are never sent to us, and we never share them between people. Story
+        and book files are never sent to us. Book Worms at home is a program you can run on your own computer. It keeps
+        your books there, with a copy of the ones in your iCloud if you leave that on. We keep its address and the books you
+        choose to share (see above), so a clubmate&rsquo;s phone can fetch one straight from your computer. We never get the
+        files, or a list of the books you don&rsquo;t share. Story
         recaps and questions about a book run on your iPhone with Apple Intelligence; the book&rsquo;s text is not
         sent to us or to anyone else. Screenshots you use to log audiobook progress are read on your device and are
         not uploaded. (On the website, the tool that reads them is downloaded once from a public code host; your
@@ -110,6 +118,12 @@ export default function PrivacyPage() {
         quotes are hidden from members who haven&rsquo;t reached that point in the book. People you block
         can&rsquo;t see you. If someone reports something you posted, the people who run Book Worms can see it in
         order to review the report.
+        <p className="mt-2">
+          Books you share from your own computer are shown to the club you share them with, under your name. You see who has
+          one of your copies and until when. Other members see only that a copy is out. A clubmate who borrows a book gets
+          your computer&rsquo;s web address in the app, and your computer sees the internet address of their phone, or that of
+          the service your address goes through, such as Cloudflare.
+        </p>
         <p className="mt-2">
           Messages to a friend can be read by the two of you, and a club&rsquo;s chat by the club&rsquo;s members, including
           people who join later. We store them so you can read them on any device and look back at them, and they

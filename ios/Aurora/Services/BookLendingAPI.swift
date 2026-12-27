@@ -13,7 +13,7 @@ protocol LendingDesk {
     func forget(computer: UUID) async throws
 }
 
-private enum Lending {
+private enum LendingCalls {
     struct None: Encodable, Sendable {}
     struct Server: Encodable, Sendable { let p_server: UUID }
     struct Club: Encodable, Sendable { let p_club: UUID }
@@ -30,36 +30,36 @@ private enum Lending {
 
 extension AuroraAPI: LendingDesk {
     private func lend<T: Decodable>(_ function: String, _ params: some Encodable & Sendable) async throws -> T {
-        do { return try await client.rpc(function, params: params).execute().value } catch { throw Lending.inWords(error) }
+        do { return try await client.rpc(function, params: params).execute().value } catch { throw LendingCalls.inWords(error) }
     }
 
     private func tell(_ function: String, _ params: some Encodable & Sendable) async throws {
-        do { try await client.rpc(function, params: params).execute() } catch { throw Lending.inWords(error) }
+        do { try await client.rpc(function, params: params).execute() } catch { throw LendingCalls.inWords(error) }
     }
 
     // MARK: Yours
 
-    func myLending() async throws -> BookLending.Mine { try await lend("my_book_lending", Lending.None()) }
+    func myLending() async throws -> BookLending.Mine { try await lend("my_book_lending", LendingCalls.None()) }
 
     /// The code to type on the computer, good for 15 minutes.
-    func computerCode() async throws -> String { try await lend("start_book_server_code", Lending.None()) }
+    func computerCode() async throws -> String { try await lend("start_book_server_code", LendingCalls.None()) }
 
-    func ticket(computer: UUID) async throws -> BookLending.Ticket? { try await lend("my_book_server_ticket", Lending.Server(p_server: computer)) }
+    func ticket(computer: UUID) async throws -> BookLending.Ticket? { try await lend("my_book_server_ticket", LendingCalls.Server(p_server: computer)) }
 
-    func forget(computer: UUID) async throws { try await tell("forget_book_server", Lending.Server(p_server: computer)) }
+    func forget(computer: UUID) async throws { try await tell("forget_book_server", LendingCalls.Server(p_server: computer)) }
 
-    func ticket(loan: UUID, phone: UUID) async throws -> BookLending.Ticket? { try await lend("loan_ticket", Lending.LoanAndPhone(p_loan: loan, p_phone: phone)) }
+    func ticket(loan: UUID, phone: UUID) async throws -> BookLending.Ticket? { try await lend("loan_ticket", LendingCalls.LoanAndPhone(p_loan: loan, p_phone: phone)) }
 
-    func giveBack(loan: UUID, phone: UUID) async throws { try await tell("return_book_file", Lending.LoanAndPhone(p_loan: loan, p_phone: phone)) }
+    func giveBack(loan: UUID, phone: UUID) async throws { try await tell("return_book_file", LendingCalls.LoanAndPhone(p_loan: loan, p_phone: phone)) }
 
     // MARK: A club's
 
-    func clubFiles(clubId: UUID) async throws -> BookLending.ClubFiles { try await lend("club_book_files", Lending.Club(p_club: clubId)) }
+    func clubFiles(clubId: UUID) async throws -> BookLending.ClubFiles { try await lend("club_book_files", LendingCalls.Club(p_club: clubId)) }
 
     /// Returns the loan.
-    func borrow(file: UUID, clubId: UUID) async throws -> UUID { try await lend("borrow_book_file", Lending.FileAndClub(p_file: file, p_club: clubId)) }
+    func borrow(file: UUID, clubId: UUID) async throws -> UUID { try await lend("borrow_book_file", LendingCalls.FileAndClub(p_file: file, p_club: clubId)) }
 
-    func askBack(loan: UUID) async throws { try await tell("recall_book_file", Lending.LoanOnly(p_loan: loan)) }
+    func askBack(loan: UUID) async throws { try await tell("recall_book_file", LendingCalls.LoanOnly(p_loan: loan)) }
 
     /// - Parameter file: what the computer calls it (`PlaceBook.inside`).
     func shareFile(_ file: String, on computer: UUID, as bookId: UUID, format: BookLending.Format, copies: Int, clubId: UUID) async throws {
@@ -74,5 +74,5 @@ extension AuroraAPI: LendingDesk {
         try await tell("set_shared_copies", Params(p_file: file, p_copies: copies))
     }
 
-    func stopSharing(file: UUID, clubId: UUID) async throws { try await tell("stop_sharing_file", Lending.FileAndClub(p_file: file, p_club: clubId)) }
+    func stopSharing(file: UUID, clubId: UUID) async throws { try await tell("stop_sharing_file", LendingCalls.FileAndClub(p_file: file, p_club: clubId)) }
 }

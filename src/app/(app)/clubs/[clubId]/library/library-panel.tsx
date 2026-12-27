@@ -6,6 +6,8 @@ import { AskFirstButton } from "@/components/ui/ask-first";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { Cross } from "@/components/ui/menu-icons";
+import { filesOf } from "@/domain/book-lending";
+import type { ClubFile } from "@/domain/book-lending-answers";
 import { FREE_NOTE, placesIn, placeText, yourPlaceText, type LibraryCopy } from "@/domain/club-library";
 import { dayKey, shortDay } from "@/domain/days";
 import { librivoxPage, standardEbooksPage } from "@/domain/get-a-copy";
@@ -13,32 +15,40 @@ import type { ClubLibraryBook } from "@/lib/club-library";
 import type { ClubDetail } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { removeFreeBookAction } from "./actions";
+import { BorrowCard } from "./borrow-card";
 
-/** One book of the club's library: how you'd open it, and where everyone is. */
+/** One book of the club's library: how you'd open it, whose copy you can borrow, and where everyone is. */
 export async function LibraryPanel({
   club,
   viewerId,
+  bookId,
   read,
   free,
+  lent,
   copies,
   closeHref,
 }: {
   club: ClubDetail;
   viewerId: string;
+  bookId: string;
   /** The club is reading it, or it's up next. */
   read: ClubDetail["currentBooks"][number] | null;
   /** It's one of the free books. */
   free: ClubLibraryBook | null;
+  /** What members share with the club. */
+  lent: readonly ClubFile[];
   copies: readonly LibraryCopy[];
   closeHref: string;
 }) {
-  const book = read?.book ?? free?.book;
+  const book = read?.book ?? free?.book ?? lent.find((f) => f.book.id === bookId)?.book;
   if (!book) return null;
+  const files = filesOf(lent, book.id);
   const mine = copies.find((c) => c.book_id === book.id && c.user_id === viewerId) ?? null;
   const places = placesIn(book.id, copies);
   const person = (id: string) => club.members.find((m) => m.user_id === id)?.profile ?? null;
-  const eyebrow = read ? (read.status === "current" ? "The club is reading" : "Up next") : "Free for everyone";
-  const year = free?.book.published_year;
+  const eyebrow = read ? (read.status === "current" ? "The club is reading" : "Up next") : free ? "Free for everyone" : "To borrow";
+  const year = free?.book.published_year ?? files[0]?.book.published_year;
+  const timeZone = await getViewerTimeZone();
   const details = [book.authors.join(", "), read ? null : year, yourPlaceText(mine)].filter(Boolean).join(" · ");
 
   return (
@@ -60,6 +70,16 @@ export async function LibraryPanel({
         </Link>
       </div>
 
+      {files.length > 0 && (
+        <BorrowCard
+          clubId={club.id}
+          viewerId={viewerId}
+          isAdmin={club.myRole !== "member"}
+          files={files}
+          owners={Object.fromEntries(files.map((f) => [f.owner_id, person(f.owner_id)?.display_name ?? "A member"]))}
+          timeZone={timeZone}
+        />
+      )}
       {free ? <FreeEditions book={free.book} /> : <YourCopies bookId={book.id} mine={mine} />}
 
       {(places.length > 0 || free) && (
@@ -86,7 +106,7 @@ export async function LibraryPanel({
         </Card>
       )}
 
-      <p className="text-sm text-ink-muted">{free ? `${FREE_NOTE} In the iPhone app, the ebook opens right in Book Worms.` : "Everyone opens their own copy. The club only sees your progress."}</p>
+      <p className="text-sm text-ink-muted">{free ? `${FREE_NOTE} In the iPhone app, the ebook opens right in Book Worms.` : files.length > 0 ? "The club sees your progress, and never the books you don't share." : "Everyone opens their own copy. The club only sees your progress."}</p>
     </>
   );
 }
