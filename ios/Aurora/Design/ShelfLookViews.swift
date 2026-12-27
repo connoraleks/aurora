@@ -325,7 +325,7 @@ struct ShelfFace: Equatable {
     /// The board above a label (its lit edge included) and below it.
     static let above: CGFloat = 7
     static let below: CGFloat = 5
-    /// Labels grow with the text up to here; past it a cover's width holds no more than a few letters.
+    /// Labels and names grow with the text up to here; past it a cover's width holds no more than a few letters.
     static let largestType = DynamicTypeSize.accessibility1
 
     var height: CGFloat { edge == .labels ? Self.above + labelHeight + Self.below : ShelfLook.boardHeight }
@@ -358,16 +358,20 @@ struct ThinName: View {
     var number: Double?
     let title: String
     var count: Int?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // The largest text gets a second line, kept free under a short name too, so the row stays even.
+        let large = typeSize.isAccessibilitySize
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             if let number { Text("#\(seriesNumber(number))").font(.caption).foregroundStyle(Theme.inkFaint).fixedSize() }
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(large ? 2 : 1, reservesSpace: large)
             Spacer(minLength: 0)
             if let count { Text("\(count)").font(.caption2).foregroundStyle(Theme.inkFaint).fixedSize() }
         }
         // Never wider than its cover, or its tile would grow and stand on a board of its own.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .dynamicTypeSize(...ShelfFace.largestType)
     }
 }
 
