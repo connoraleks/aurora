@@ -28,11 +28,15 @@ final class SheetCloseTests: XCTestCase {
         XCTAssertFalse(SideColumnRoom.isEmpty(insets: duo, sheetHeight: 660, windowHeight: 678, idiom: .phone))
         XCTAssertFalse(SideColumnRoom.isEmpty(insets: duo, sheetHeight: 450, windowHeight: 466, idiom: .phone))
         XCTAssertFalse(SideColumnRoom.isEmpty(insets: duo, sheetHeight: 390, windowHeight: 0, idiom: .phone))
+        // Even margins at half height; the column's own width all the way up.
+        XCTAssertEqual(SideColumnRoom.trailingRoom(insets: duo, sheetHeight: 390, windowHeight: 678, idiom: .phone), 16)
+        XCTAssertEqual(SideColumnRoom.trailingRoom(insets: duo, sheetHeight: 660, windowHeight: 678, idiom: .phone), 76)
     }
 
     /// An ordinary iPhone's half-height sheet has no column to use.
     func testNoColumnToUseElsewhere() {
         let phone = EdgeInsets(top: 74, leading: 0, bottom: 34, trailing: 0)
         XCTAssertFalse(SideColumnRoom.isEmpty(insets: phone, sheetHeight: 430, windowHeight: 852, idiom: .phone))
+        XCTAssertNil(SideColumnRoom.trailingRoom(insets: phone, sheetHeight: 430, windowHeight: 852, idiom: .phone))
     }
 }

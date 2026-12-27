@@ -13,6 +13,8 @@ enum SideColumnRoom {
     /// The most of the window's height a sheet can take and still start below the status items,
     /// with a Live Activity above them too (they end 264 of 678pt down). Half height is 0.58.
     static let halfHeight: CGFloat = 0.6
+    /// The space a Form keeps before its cards. Beside the column it keeps none after them.
+    static let cardMargin: CGFloat = 16
 
     /// Whether the column beside this sheet is empty below its title. `insets` are the sheet's
     /// own; the heights are the whole sheet's and the window's.
@@ -21,6 +23,15 @@ enum SideColumnRoom {
         SheetCloseLayout.showsColumnButton(insets: insets, idiom: idiom)
             && windowHeight > 0 && sheetHeight > 0
             && sheetHeight <= windowHeight * halfHeight
+    }
+
+    /// The space to keep right of a sheet's rows: a card's margin where the column is empty, the
+    /// column's own width where it isn't, and nil where there is no column.
+    static func trailingRoom(insets: EdgeInsets, sheetHeight: CGFloat, windowHeight: CGFloat,
+                             idiom: UIUserInterfaceIdiom = UIDevice.current.userInterfaceIdiom) -> CGFloat? {
+        guard SheetCloseLayout.showsColumnButton(insets: insets, idiom: idiom) else { return nil }
+        return isEmpty(insets: insets, sheetHeight: sheetHeight, windowHeight: windowHeight, idiom: idiom)
+            ? cardMargin : insets.trailing
     }
 }
 
@@ -39,21 +50,25 @@ private struct FillsSideColumnAtHalfHeight: ViewModifier {
         var insets: EdgeInsets
     }
 
-    @State private var isEmpty = false
+    /// The space right of the rows, measured from the sheet's edge. nil: no column here.
+    @State private var room: CGFloat?
     @State private var hasRead = false
 
     func body(content: Content) -> some View {
         content
-            .ignoresSafeArea(.container, edges: isEmpty ? .trailing : [])
-            // Outside the line above, so what it reads doesn't change with it.
+            // One number changes as the rows glide, and it's a safe area: with a margin beside it,
+            // or instead of it, the cards moved before their words did.
+            .safeAreaPadding(.trailing, room ?? 0)
+            .ignoresSafeArea(.container, edges: room == nil ? [] : .trailing)
+            // Outside the lines above, so what it reads doesn't change with them.
             .onGeometryChange(for: Reading.self) { proxy in
                 Reading(height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom,
                         insets: proxy.safeAreaInsets)
             } action: { sheet in
-                let now = SideColumnRoom.isEmpty(insets: sheet.insets, sheetHeight: sheet.height,
-                                                 windowHeight: Self.windowHeight)
+                let now = SideColumnRoom.trailingRoom(insets: sheet.insets, sheetHeight: sheet.height,
+                                                      windowHeight: Self.windowHeight)
                 // At once as the sheet opens; as it's dragged between its heights, the rows glide.
-                if hasRead, now != isEmpty { Motion.run { isEmpty = now } } else { isEmpty = now }
+                if hasRead, now != room { Motion.run { room = now } } else { room = now }
                 hasRead = true
             }
     }
