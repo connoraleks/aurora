@@ -217,6 +217,7 @@ private struct SignedInRoot: View {
             if phase == .active { Task { await BookPlaces.shared.refreshIfStale() } }
         }
         .onDisappear {
+            ListeningOn.shared.end()
             AnnotationSync.shared.disconnect(userId: userId)
             PlaceSync.shared.disconnect(userId: userId)
             CloudLibrary.shared.disconnect(reader: userId)

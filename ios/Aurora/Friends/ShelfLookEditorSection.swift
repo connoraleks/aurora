@@ -9,10 +9,6 @@ struct ShelfLookEditorSection: View {
     let earned: [Keepsake]
     /// False where the screen's own title already says "Bookcase look" (a step of Customize your page).
     var showsTitle = true
-    /// False until the shelf back migration is live: the choice is left out.
-    var backReady = true
-    /// False until the shelf edge migration is live: the choice is left out.
-    var edgeReady = true
     /// Why the last tap did nothing (a keepsake not earned yet, or six already out).
     @State private var note: String?
 
@@ -23,8 +19,10 @@ struct ShelfLookEditorSection: View {
         Section {
             preview
             ShelfStyleChoices(look: $look)
-            if edgeReady, look.shelf != .plain { ShelfEdgeChoices(look: $look) }
-            if backReady, look.shelf != .plain { ShelfBackChoices(look: $look) }
+            if look.shelf != .plain {
+                ShelfEdgeChoices(look: $look)
+                ShelfBackChoices(look: $look)
+            }
             keepsakes
         } header: {
             if showsTitle { Text("Bookcase look") }
@@ -35,7 +33,7 @@ struct ShelfLookEditorSection: View {
 
     /// A run of shelf with what you've set out standing on it.
     private var preview: some View {
-        ShelfSample(style: look.shelf, back: backReady ? look.back : .plain) {
+        ShelfSample(style: look.shelf, back: look.back, label: ShelfLabel.sample(look), labelAlignment: .leading) {
             ShelfSpines()
             ForEach(look.keepsakes) { keepsake in
                 KeepsakeView(keepsake: keepsake).frame(width: 34, height: 51)

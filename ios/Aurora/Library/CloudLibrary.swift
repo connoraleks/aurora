@@ -93,7 +93,7 @@ final class CloudLibrary {
         if identityObserver == nil {
             // Signed in or out of iCloud, or switched it off for the app, while this was open.
             identityObserver = NotificationCenter.default.addObserver(forName: .NSUbiquityIdentityDidChange, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.restart() }
+                MainActor.assumeIsolated { self?.identityChanged() }
             }
         }
         restart()
@@ -125,6 +125,13 @@ final class CloudLibrary {
         recordsRead = false
         expected = [:]
         gone = []
+    }
+
+    /// A folder standing in for iCloud has nothing to do with who is signed in: a new simulator
+    /// says this a moment after it starts, which took the folder away in the middle of a test.
+    private func identityChanged() {
+        guard watch == nil || watch is CloudContainerWatch else { return }
+        restart()
     }
 
     private func restart() {

@@ -110,6 +110,12 @@ final class ReaderModel {
     /// Character counts of whole chapters, for `storySource()`.
     @ObservationIgnored private var storyLengths: [Int: Int] = [:]
 
+    /// Listening ended while the book was closed, with why when there's something to say.
+    @ObservationIgnored var onListeningEnded: ((String?) -> Void)?
+    /// How far into the book the narrator was, in characters, when that was last saved as the
+    /// reader's place with the book closed.
+    @ObservationIgnored private var narratedMark: Int?
+
     private static let paceKey = "reader.secondsPerPosition"
     /// A pause this long ends the sitting; the next page turn starts a new one.
     private static let sessionIdleGap: TimeInterval = 10 * 60
@@ -374,7 +380,12 @@ final class ReaderModel {
         let document = session.document
         readAlong.isBookClosed = { [weak self] in self?.isBookClosed ?? false }
         readAlong.isAudioPlaying = { AVAudioSession.sharedInstance().isOtherAudioPlaying }
-        readAlong.onActiveChange = { [weak self] _ in self?.keepAwakeIfNeeded() }
+        readAlong.onActiveChange = { [weak self] isActive in
+            guard let self else { return }
+            guard readAlong.isPageClosed else { return keepAwakeIfNeeded() }
+            if !isActive { listeningEnded() }
+        }
+        readAlong.onNarratedWithoutPage = { [weak self] in self?.narrated($0) }
         readAlong.book = ReadAlong.Book(
             key: library.book(id: bookId)?.bookKey ?? bookId.uuidString,
             progress: {
@@ -419,6 +430,99 @@ final class ReaderModel {
         _ = readAlong.tapped(line: position)
     }
 
+    // MARK: - Listening with the book closed (`ListeningOn`)
+
+    /// The book was closed. Listening goes on without its page, and then the sitting does too.
+    /// False when nothing goes on.
+    func pageClosed() -> Bool {
+        guard readAlong.pageClosed() else {
+            flush()
+            return false
+        }
+        controller = nil
+        narratedMark = nil
+        save()
+        recaps.pause()
+        endPresence()
+        UIApplication.shared.isIdleTimerDisabled = false
+        // Closed on its cover, the book kept no sitting: the narrator is being heard, so it does now.
+        isBookClosed = false
+        return true
+    }
+
+    /// The book is about to open again: at the narrator, not on the page it was closed on.
+    func prepareToReopen() {
+        guard readAlong.isPageClosed, let session else { return }
+        if let place = readAlong.narratedPlace {
+            initialPosition = withFile(place)
+        } else if let json = library.book(id: bookId)?.lastLocatorJSON,
+                  let place = PositionCodec.decode(json, in: session.document)
+        {
+            initialPosition = place
+        }
+    }
+
+    /// The book is open again.
+    func pageOpened() {
+        readAlong.pageOpened()
+        library.update(bookId) {
+            $0.lastOpenedAt = Date()
+            // It opened at the narrator, who is where the reader is.
+            $0.opened(at: .saved)
+        }
+        resume()
+    }
+
+    /// The narrator read on with the book closed. The reader's place goes with them about as
+    /// often as a page would turn, and a place far from it has to last a few of those first,
+    /// as it does on the page (`BrowsingGuard`).
+    private func narrated(_ place: Position) {
+        guard library.book(id: bookId) != nil else { return readAlong.stop() }
+        guard let progress = session?.progress else { return }
+        let here = progress.characters(at: place)
+        let step = narratedMark.map { abs(here - $0) }
+        if let step, step < Self.narratedPage { return }
+        narratedMark = here
+        let isJump = step.map { $0 > Self.narratedPage * 4 } ?? true
+        let now = Date()
+        let position = withFile(place)
+        percent = progress.percent(at: position)
+        chapter = chapterTitle(for: position) ?? chapter
+        touchSession(at: now)
+        guard browsing.record(percent: percent, readingPercent: readingPercent, isJump: isJump) else { return }
+        let percent = percent
+        let chapter = chapter
+        library.update(bookId) {
+            $0.lastLocatorJSON = PositionCodec.encode(position)
+            $0.percent = percent
+            $0.chapter = chapter
+            $0.placeMoved(now: now)
+        }
+        PlaceSync.shared.changed()
+        syncer?.positionChanged()
+    }
+
+    /// About a page of a phone, in characters.
+    private static let narratedPage = 800
+
+    private func listeningEnded() {
+        flush()
+        var reason: String?
+        if case .stopped(let why) = readAlong.phase { reason = why }
+        onListeningEnded?(reason)
+    }
+
+    private func withFile(_ place: Position) -> Position {
+        let order = session?.document.readingOrder ?? []
+        return Position(index: place.index, offset: place.offset, href: order.indices.contains(place.index) ? order[place.index].href : nil)
+    }
+
+    /// Sends the place and keeps the sitting so far, which goes on.
+    func save() {
+        sendPlace()
+        if let reading { sessions.upsert(reading) }
+    }
+
     #if DEBUG
     /// The chapter from the page on screen, for the rehearsal to read out.
     private func textAhead() async -> String {
@@ -437,15 +541,19 @@ final class ReaderModel {
     /// folding the phone in book mode). Returns the sitting it closed.
     @discardableResult
     func flush() -> ReadingSession? {
-        syncer?.positionChanged(force: true)
-        PlaceSync.shared.closing()
-        // The audiobook of this book on the phone picks up here next time.
-        library.handOver(from: bookId)
+        sendPlace()
         let sitting = endSession()
         endPresence()
         recaps.pause()
         UIApplication.shared.isIdleTimerDisabled = false
         return sitting
+    }
+
+    private func sendPlace() {
+        syncer?.positionChanged(force: true)
+        PlaceSync.shared.closing()
+        // The audiobook of this book on the phone picks up here next time.
+        library.handOver(from: bookId)
     }
 
     /// The screen stays on while the setting says so, or while reading along with an audiobook.

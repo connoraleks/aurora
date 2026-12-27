@@ -35,16 +35,9 @@ enum MakeItYoursStep: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The steps this account and device have.
-    static func steps(genres: Bool, shelfLook: Bool, icons: Bool) -> [MakeItYoursStep] {
-        allCases.filter { step in
-            switch step {
-            case .genres: genres
-            case .bookcase: shelfLook
-            case .icon: icons
-            default: true
-            }
-        }
+    /// The steps this device has.
+    static func steps(icons: Bool) -> [MakeItYoursStep] {
+        allCases.filter { $0 != .icon || icons }
     }
 }
 
@@ -170,6 +163,6 @@ final class MakeItYoursModel {
     private func show() {
         AppThemeStore.shared.update(theme: settings.theme, appWide: settings.appWide, books: ProfileSpaceRules.backdropBooks(settings))
         if let look = settings.look { AppearancePrefs.store(look) }
-        if settings.shelfLookReady { UserDefaults.standard.set(settings.shelfLook.stored, forKey: ShelfLook.storageKey) }
+        UserDefaults.standard.set(settings.shelfLook.stored, forKey: ShelfLook.storageKey)
     }
 }

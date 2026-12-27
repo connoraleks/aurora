@@ -49,6 +49,7 @@ describe("shelf look", () => {
     expect(parseShelfLook({ shelf: "oak", back: "wood" }).back).toBe("wood");
     expect(parseShelfLook({ shelf: "oak", edge: "thin" }).edge).toBe("thin");
     expect(parseShelfLook({ bookcase_shelf: "oak", bookcase_edge: "thin" }).edge).toBe("thin");
+    expect(parseShelfLook({ shelf: "oak", edge: "names" }).edge).toBe("names");
     expect(parseShelfLook({ shelf: "oak", edge: "round" }).edge).toBe("labels");
     expect(parseShelfLook({ bookcase_shelf: "glass", bookcase_back: "none", bookcase_keepsakes: ["tome"] })).toEqual({ shelf: "glass", back: "none", edge: "labels", keepsakes: ["tome"], spots: {} });
     expect(parseShelfLook({ shelf: "oak", keepsakes: ["plant"], keepsake_spots: { plant: { section: "finished-2025" } } }).spots).toEqual({ plant: { section: "finished-2025" } });
@@ -258,7 +259,7 @@ describe("keepsakes", () => {
     expect(shelfLookToStore({ shelf: "oak", back: "brick", keepsakes: [] }, [])).toEqual({ error: "Choose a shelf back." });
     expect(shelfLookToStore({ shelf: "oak", back: "blur", edge: "thin", keepsakes: [] }, [])).toEqual({ bookcase_shelf: "oak", bookcase_back: "blur", bookcase_edge: "thin", bookcase_keepsakes: [] });
     expect(shelfLookToStore({ shelf: "oak", edge: "round", keepsakes: [] }, [])).toEqual({ error: "Choose a shelf edge." });
-    // Before the back's or the edge's migration is live the editor sends none, and the column is left alone.
+    // A back or an edge that isn't sent leaves its column alone.
     expect(shelfLookToStore({ shelf: "oak", keepsakes: [] }, [])).toEqual({ bookcase_shelf: "oak", bookcase_keepsakes: [] });
     expect(shelfLookToStore({ shelf: "oak", back: "blur", keepsakes: ["sword"] }, [])).toEqual({ error: "That keepsake isn't one we know." });
     expect(shelfLookToStore({ shelf: "oak", back: "blur", keepsakes: [...KEEPSAKES] }, [])).toEqual({ error: "You can set out 7 keepsakes." });
@@ -341,7 +342,8 @@ describe("keepsakes", () => {
 
     // The shelf edge: the database's list and the iPhone app's.
     const edgeSql = read("supabase/migrations/20270330000100_shelf_edge.sql");
-    expect([...edgeSql.slice(edgeSql.indexOf("bookcase_edge in (")).split(")")[0].matchAll(/'([a-z]+)'/g)].map((m) => m[1])).toEqual([...SHELF_EDGES]);
+    const edgesSql = read("supabase/migrations/20270401000100_shelf_edge_names.sql");
+    expect([...edgesSql.slice(edgesSql.indexOf("bookcase_edge in (")).split(")")[0].matchAll(/'([a-z]+)'/g)].map((m) => m[1])).toEqual([...SHELF_EDGES]);
     expect(edgeSql).toContain(`bookcase_edge text not null default '${DEFAULT_SHELF_LOOK.edge}'`);
     expect(edgeSql).toContain(`coalesce(s.bookcase_edge, '${DEFAULT_SHELF_LOOK.edge}')`);
     expect(swift).toContain(`enum Edge: String, CaseIterable, Identifiable {\n        case ${SHELF_EDGES.join(", ")}\n`);

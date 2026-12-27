@@ -26,7 +26,7 @@ import { cn } from "@/lib/cn";
 import { savePicksAction, type PicksInput } from "../profile/customize/actions";
 import { FavoriteBookPicker, FavoriteCovers, GenreChips } from "../profile/customize/favorites-picker";
 import { ModePicker, useLookPreview } from "../profile/customize/look-editor";
-import { ShelfBackPicker, ShelfEdgePicker, ShelfStylePicker, Spines } from "../profile/customize/shelf-look-editor";
+import { ShelfBackPicker, sampleShelfLabel, ShelfEdgePicker, ShelfStylePicker, Spines } from "../profile/customize/shelf-look-editor";
 import { ColorField, PresetPicker, ThemeSample } from "../profile/customize/theme-picker";
 import { markMakeItYoursSeenAction } from "./actions";
 
@@ -42,6 +42,8 @@ const WORDS: Record<MakeItYoursStep, { title: string; detail: string }> = {
   bookcase: { title: "Set up your bookcase", detail: "Your Library stands on these shelves, and friends see them on your page." },
   more: { title: "More to make yours", detail: "Open any of these now. This walkthrough stays in Settings, under Appearance." },
 };
+
+const STEPS: MakeItYoursStep[] = ["genres", "books", "theme", "picture", "bookcase", "more"];
 
 const MORE: { title: string; detail: string; href: string }[] = [
   { title: "Your page", detail: "Your status line, bookplate, favorite authors and more", href: "/profile/customize" },
@@ -60,7 +62,6 @@ export function Walkthrough({
   appWide,
   look: savedLook,
   shelfLook: savedShelfLook,
-  ready,
   status,
   themeCover,
   library,
@@ -75,8 +76,6 @@ export function Walkthrough({
   appWide: boolean;
   look: AppLook;
   shelfLook: ShelfLook;
-  /** What can be saved yet: a step or choice waits for its migration. */
-  ready: { cards: boolean; shelf: boolean; back: boolean; edge: boolean };
   status: string;
   /** Your theme book's cover, which the Book cover theme glows with. Without one it's your first favorite's. */
   themeCover: string | null;
@@ -85,9 +84,8 @@ export function Walkthrough({
 }) {
   const router = useRouter();
   const back = useWayBack({ href: "/home", label: "Home" });
-  const steps: MakeItYoursStep[] = ["genres", "books", "theme", "picture", ...(ready.shelf ? (["bookcase"] as const) : []), "more"];
   const [at, setAt] = useState(0);
-  const step = steps[at];
+  const step = STEPS[at];
   const [genres, setGenres] = useState(savedGenres);
   const [topBooks, setTopBooks] = useState(savedTopBooks);
   const [theme, setTheme] = useState(savedTheme);
@@ -97,7 +95,7 @@ export function Walkthrough({
   const [accentColor, setAccentColor] = useState(savedTheme.accentColor ?? DEFAULT_CUSTOM_ACCENT);
   const [backdropColor, setBackdropColor] = useState(savedTheme.backdropColor ?? DEFAULT_CUSTOM_BACKDROP);
   const lookPreview = useLookPreview(savedLook);
-  const { save, flush, error } = useSaveAsPicked(ready, appWide);
+  const { save, flush, error } = useSaveAsPicked(appWide);
 
   // Opening it is enough: it won't open by itself again. The cookie counts at once, so ✕ gets you
   // to Home even when the account couldn't be told.
@@ -163,7 +161,7 @@ export function Walkthrough({
           <div className="flex min-w-0 flex-col gap-1.5">
             {byItself && at === 0 && <p className="pb-3 text-ink">{MAKE_IT_YOURS_INTRO}</p>}
             <p className="text-sm text-ink-muted">
-              Make it yours, step {at + 1} of {steps.length}
+              Make it yours, step {at + 1} of {STEPS.length}
             </p>
             <h1 id="make-it-yours-step" ref={title} tabIndex={-1} className="font-display text-3xl font-semibold tracking-tight text-balance text-ink sm:text-4xl">
               {WORDS[step].title}
@@ -212,7 +210,7 @@ export function Walkthrough({
 
         {step === "bookcase" && (
           <>
-            <ShelfSample shelf={shelfLook.shelf} back={ready.back ? shelfLook.back : "none"} className="min-h-32 self-stretch rounded-2xl border border-line px-4 pt-5">
+            <ShelfSample shelf={shelfLook.shelf} back={shelfLook.back} label={sampleShelfLabel(shelfLook)} className="min-h-32 self-stretch rounded-2xl border border-line px-4 pt-5">
               {books.length > 0 ? (
                 <span className="flex min-w-0 items-end gap-3">
                   {books.map((b) => (
@@ -229,8 +227,8 @@ export function Walkthrough({
               ))}
             </ShelfSample>
             <ShelfStylePicker value={shelfLook} onChange={pickShelf} />
-            {ready.edge && shelfLook.shelf !== "none" && <ShelfEdgePicker value={shelfLook} onChange={pickShelf} />}
-            {ready.back && shelfLook.shelf !== "none" && <ShelfBackPicker value={shelfLook} onChange={pickShelf} />}
+            {shelfLook.shelf !== "none" && <ShelfEdgePicker value={shelfLook} onChange={pickShelf} />}
+            {shelfLook.shelf !== "none" && <ShelfBackPicker value={shelfLook} onChange={pickShelf} />}
           </>
         )}
 
@@ -266,11 +264,11 @@ export function Walkthrough({
             Back
           </Button>
           <span aria-hidden className="flex gap-2">
-            {steps.map((s, i) => (
+            {STEPS.map((s, i) => (
               <span key={s} className={cn("h-2 rounded-full transition-[width]", i === at ? "w-5 bg-accent" : "w-2 bg-line-strong")} />
             ))}
           </span>
-          <Button onClick={() => (at === steps.length - 1 ? leave() : go(at + 1))}>{at === steps.length - 1 ? "Finish" : "Next"}</Button>
+          <Button onClick={() => (at === STEPS.length - 1 ? leave() : go(at + 1))}>{at === STEPS.length - 1 ? "Finish" : "Next"}</Button>
         </div>
       </div>
     </div>
@@ -331,7 +329,7 @@ const SETTLE_MS = 350;
  * (moving to another step, or leaving). A pick that didn't save stays waiting, and goes along with
  * the next one.
  */
-function useSaveAsPicked(ready: { cards: boolean; back: boolean; edge: boolean }, appWide: boolean) {
+function useSaveAsPicked(appWide: boolean) {
   const waiting = useRef<Partial<Picks>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -352,11 +350,11 @@ function useSaveAsPicked(ready: { cards: boolean; back: boolean; edge: boolean }
         font: theme.font,
         accentColor: theme.accentColor,
         backdropColor: theme.backdropColor,
-        cards: ready.cards ? { style: theme.cards, color: theme.cardColor } : undefined,
+        cards: { style: theme.cards, color: theme.cardColor },
         appWide,
       },
       look,
-      shelfLook: shelfLook && { ...shelfLook, back: ready.back ? shelfLook.back : undefined, edge: ready.edge ? shelfLook.edge : undefined },
+      shelfLook,
     };
     const result = await savePicksAction(input).catch(() => ({ error: "Couldn't save that. Check your connection and pick it again." }));
     // Anything picked meanwhile is newer than what failed.

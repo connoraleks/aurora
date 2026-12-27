@@ -308,6 +308,7 @@ public struct Typesetter {
             smallCaps: run.smallCaps
         )
         attrs[.font] = font
+        if case .heading = block.kind { attrs[.readerHeading] = true }
         switch run.verticalAlign {
         case .sup: attrs[.baselineOffset] = size * 0.33
         case .sub: attrs[.baselineOffset] = -size * 0.2

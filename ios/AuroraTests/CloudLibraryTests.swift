@@ -86,6 +86,13 @@ final class CloudLibraryTests: XCTestCase {
         XCTAssertFalse(cloud.asks)
     }
 
+    func testTheFolderStaysWhenTheSimulatorSaysWhoIsSignedIn() async throws {
+        NotificationCenter.default.post(name: .NSUbiquityIdentityDidChange, object: nil)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(cloud.availability, .ready)
+        _ = try await keepLantern()
+    }
+
     func testEachAccountIsAskedForItself() async throws {
         let book = try await keepLantern()
         // Someone else signs in on this device, with the same iCloud.

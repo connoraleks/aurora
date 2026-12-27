@@ -39,7 +39,10 @@ struct OpenBookView: View {
         }
         // A book finished on its last page: the finish moment lands once the reader is closed.
         .onDisappear { FinishMoment.shared.readerClosed() }
-        .onChange(of: book.id, initial: true) { _, id in CloudLibrary.shared.openBook = id }
+        .onChange(of: book.id, initial: true) { _, id in
+            CloudLibrary.shared.openBook = id
+            ListeningOn.shared.willOpen(id)
+        }
         .onDisappear { CloudLibrary.shared.openBook = nil }
         .closesForIncomingFile()
     }
