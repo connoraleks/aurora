@@ -3,17 +3,8 @@
 import Link from "next/link";
 import { SectionCard } from "@/components/ui/section-card";
 import { useCatalogSearch } from "@/components/use-catalog-search";
-import { type ComicSeries } from "@/domain/comics";
+import { comicSeriesLine } from "@/domain/comics";
 import { useTally } from "./tally";
-
-export const comicSeriesLine = (s: ComicSeries) =>
-  [
-    s.publisher,
-    s.yearBegan && (s.yearEnd === s.yearBegan ? `${s.yearBegan}` : s.yearEnd ? `${s.yearBegan}–${s.yearEnd}` : `${s.yearBegan}–`),
-    s.issueCount != null && `${s.issueCount} ${s.kind === "issue" ? "issue" : "volume"}${s.issueCount === 1 ? "" : "s"}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
 /**
  * Comic series in the All view: the first few that fit, once you've stopped typing (the comic

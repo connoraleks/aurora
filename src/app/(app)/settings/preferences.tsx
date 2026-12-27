@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { FinishMomentPlayer } from "@/components/finish-moment";
 import { PublicPageSwitch } from "@/components/public-page-switch";
+import { Forward } from "@/components/ui/menu-icons";
 import { localToday } from "@/domain/days";
 import { FINISH_MOMENTS, FINISH_MOMENT_HINTS, FINISH_MOMENT_LABELS, FINISH_MOMENT_SCOPE, stampDate, type FinishMoment } from "@/domain/finish-moment";
 import {
@@ -156,9 +157,7 @@ function PageLinkRow({ href, title, value, detail, action }: { href: string; tit
       </span>
       <span className="flex shrink-0 items-center gap-2 text-sm font-medium text-ink">
         {action}
-        <svg aria-hidden viewBox="0 0 20 20" className="size-4 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M7.5 4.5 13 10l-5.5 5.5" />
-        </svg>
+        <Forward />
       </span>
     </Link>
   );

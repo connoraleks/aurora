@@ -7,7 +7,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { useCatalogSearch } from "@/components/use-catalog-search";
-import { comicLabel, type ComicIssue, type ComicSeries } from "@/domain/comics";
+import { comicLabel, comicSeriesLine, type ComicIssue, type ComicSeries } from "@/domain/comics";
 import { localToday } from "@/domain/days";
 import { useNoResultsSignal } from "@/lib/usage-client";
 import { addBookAction, addComicSeriesAction, type FormState } from "../actions";
@@ -83,14 +83,7 @@ export function ComicSearch({ clubId, roundId, query: outside, openSeriesId }: {
                 >
                   <span className="font-display font-semibold">{s.name}</span>
                   <span className="text-sm text-ink-muted">
-                    {[
-                      s.publisher,
-                      s.yearBegan && (s.yearEnd ? `${s.yearBegan}–${s.yearEnd}` : `${s.yearBegan}–`),
-                      s.issueCount != null && `${s.issueCount} ${s.kind === "issue" ? "issue" : "volume"}${s.issueCount === 1 ? "" : "s"}`,
-                      s.seriesType,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    {[comicSeriesLine(s), s.seriesType].filter(Boolean).join(" · ")}
                   </span>
                 </button>
               </li>

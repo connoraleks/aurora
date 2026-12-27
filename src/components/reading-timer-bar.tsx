@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 import { discardTimerAction, pauseTimerAction, resumeTimerAction } from "@/app/(app)/books/timer-actions";
 import { AskFirst } from "@/components/ui/ask-first";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { TIMER_WORDS, timerClock, timerElapsedSeconds, type ReadingTimer } from "@/domain/reading-timer";
 
 function subscribeSeconds(callback: () => void) {
@@ -118,11 +119,7 @@ export function ReadingTimerBar({ timer }: { timer: ReadingTimer & { bookId: str
           onCancel={() => setDiscarding(false)}
         />
       )}
-      {error && (
-        <p role="alert" className="w-full text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText className="w-full">{error}</ErrorText>}
     </section>
   );
 }

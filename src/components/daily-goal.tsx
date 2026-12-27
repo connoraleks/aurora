@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { DailyGoalForm } from "@/components/daily-goal-form";
 import { GoalRing } from "@/components/reading-goal";
+import { QuietButton } from "@/components/ui/quiet-button";
 import { formatDay } from "@/domain/days";
 import { describeToday, describeWeek, type DailyGoalUnit, type Ring } from "@/domain/rings";
 import { readOnDay, type DayActivity } from "@/domain/stats";
@@ -63,14 +64,10 @@ export function DailyGoal({
       {editing ? (
         <div className="flex flex-col gap-3 border-t border-line pt-5">
           <DailyGoalForm current={pages} weekDays={weekDays} unit={unit} minutes={minutes} onDone={() => setEditing(false)} />
-          <button type="button" onClick={() => setEditing(false)} className="tap-target self-start text-sm text-ink-faint hover:text-ink">
-            Cancel
-          </button>
+          <QuietButton onClick={() => setEditing(false)}>Cancel</QuietButton>
         </div>
       ) : (
-        <button type="button" onClick={() => setEditing(true)} className="tap-target self-start text-sm text-ink-faint hover:text-ink">
-          Change goal
-        </button>
+        <QuietButton onClick={() => setEditing(true)}>Change goal</QuietButton>
       )}
     </div>
   );

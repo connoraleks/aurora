@@ -5,7 +5,7 @@
  */
 import { formatDay } from "./days";
 import type { ReadingFormat } from "./progress";
-import { addDays, dayEffort, daysBetween, formatCount, type DayActivity } from "./stats";
+import { addDays, dayEffort, daysBetween, type DayActivity } from "./stats";
 import { counted } from "./words";
 
 export type PlanUnit = "pages" | "minutes" | "percent";

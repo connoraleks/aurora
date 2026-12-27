@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
+import { Cross } from "@/components/ui/menu-icons";
 import { TAGS_PER_BOOK, TAG_MAX, type TagCount, tagSuggestions } from "@/domain/book-tags";
 import { addBookTagAction, removeBookTagAction, type TagFormState } from "../tag-actions";
 
@@ -41,9 +43,7 @@ export function TagsEditor({ entryId, bookId, tags, mine }: { entryId: string; b
                 {hidden}
                 <input type="hidden" name="tag" value={tag} />
                 <button type="submit" aria-label={`Remove tag ${tag}`} className="flex min-h-9 min-w-9 items-center justify-center rounded-r-full text-ink-muted hover:text-ink">
-                  <svg aria-hidden viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                    <path d="M7 7l10 10M17 7L7 17" />
-                  </svg>
+                  <Cross className="size-3.5" />
                 </button>
               </form>
             </li>
@@ -79,11 +79,7 @@ export function TagsEditor({ entryId, bookId, tags, mine }: { entryId: string; b
           </Button>
         </form>
       )}
-      {state.error && (
-        <p role="alert" className="text-sm text-danger">
-          {state.error}
-        </p>
-      )}
+      {state.error && <ErrorText>{state.error}</ErrorText>}
     </>
   );
 }

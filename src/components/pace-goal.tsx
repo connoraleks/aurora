@@ -3,13 +3,13 @@
 import { useId, useState, useTransition } from "react";
 import { removePaceGoalAction, savePaceGoalAction, type FinishState } from "@/app/(app)/goals/actions";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
+import { QuietButton } from "@/components/ui/quiet-button";
 import { latestFinishBy, planAmount, type DailyAverage } from "@/domain/finish-by";
 import { PACE_MAX, paceProgress, startingUnit, suggestEnd, suggestTarget, weekLabel, type PaceGoal, type PaceUnit, type WeekAverage } from "@/domain/pace-goal";
 import { formatCount } from "@/domain/stats";
 import { cn } from "@/lib/cn";
-
-const quietLink = "tap-target self-start text-sm text-ink-faint hover:text-ink";
 
 /** The Goals page's "Read a little more" card: an average day of each week, and the goal above it. */
 export function ReadMore({
@@ -54,14 +54,10 @@ export function ReadMore({
       {editing ? (
         <div className="flex animate-settle-in flex-col gap-3 border-t border-line pt-5">
           <PaceForm goal={goal} fresh={Boolean(fresh)} start={start} unit={unit} today={today} onDone={() => setEditing(false)} />
-          <button type="button" onClick={() => setEditing(false)} className={quietLink}>
-            Cancel
-          </button>
+          <QuietButton onClick={() => setEditing(false)}>Cancel</QuietButton>
         </div>
       ) : goal ? (
-        <button type="button" onClick={() => setEditing(true)} className={quietLink}>
-          {fresh ? "Set a new goal" : "Change goal"}
-        </button>
+        <QuietButton onClick={() => setEditing(true)}>{fresh ? "Set a new goal" : "Change goal"}</QuietButton>
       ) : (
         start > 0 && (
           <Button type="button" size="sm" variant="secondary" className="self-start" onClick={() => setEditing(true)}>
@@ -192,11 +188,7 @@ function PaceForm({
           </button>
         )}
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText>{error}</ErrorText>}
     </form>
   );
 }

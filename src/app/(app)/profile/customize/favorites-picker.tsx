@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { Cross } from "@/components/ui/menu-icons";
 import { useCatalogSearch } from "@/components/use-catalog-search";
 import type { BookCandidate } from "@/domain/book-search";
 import { TOP_BOOKS_MAX, type SpaceBook } from "@/domain/profile-space";
@@ -166,9 +167,7 @@ export function FavoriteCovers({ books, onRemove }: { books: SpaceBook[]; onRemo
           <button type="button" onClick={() => onRemove(b)} aria-label={`Remove ${b.title}`} className="relative block w-full rounded-lg">
             <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
             <span aria-hidden className="absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full border border-line bg-surface-raised text-ink shadow-md">
-              <svg viewBox="0 0 20 20" className="size-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-                <path d="M5 5l10 10M15 5 5 15" />
-              </svg>
+              <Cross className="size-3" />
             </span>
           </button>
         </li>

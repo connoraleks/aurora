@@ -14,6 +14,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { BookCover, LitBook } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorText } from "@/components/ui/error-text";
 import { menuItem } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import { SectionCard } from "@/components/ui/section-card";
@@ -257,9 +258,7 @@ function Actions({ name, openLibraryKey, favorite }: { name: string; openLibrary
   return (
     <>
       {error && (
-        <p role="alert" className="pb-3 text-sm text-danger sm:max-w-64">
-          {error}
-        </p>
+        <ErrorText className="pb-3 sm:max-w-64">{error}</ErrorText>
       )}
       <ProfileActionRow>
         <button type="button" aria-pressed={on} disabled={saving} onClick={toggle} className={profileActionClasses()}>

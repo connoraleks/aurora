@@ -2,6 +2,7 @@
 
 import { BookplateMark } from "@/components/bookplate";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
 import {
   BOOKPLATE_FRAMES,
@@ -101,11 +102,7 @@ export function BookplatePicker({
           <p className="text-sm text-ink-muted">How it prints at each size. Small ones show the drawing alone.</p>
         </div>
       </div>
-      {problem && (
-        <p className="text-sm text-danger" role="alert">
-          {problem}
-        </p>
-      )}
+      {problem && <ErrorText>{problem}</ErrorText>}
       <fieldset className="flex flex-col gap-2">
         <legend className="pb-2 text-sm font-medium text-ink">Shape</legend>
         <div className="flex flex-wrap gap-2">

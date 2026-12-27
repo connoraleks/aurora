@@ -72,6 +72,7 @@ import { ProgressLogger } from "./progress-logger";
 import { StartTimerButton } from "./start-timer";
 import { getMyReadingTimer } from "@/lib/reading-timer";
 import { timerElapsedSeconds, timerMinutes } from "@/domain/reading-timer";
+import { inTime } from "@/domain/wait";
 import { formatCount } from "@/domain/words";
 import { MORE_ICON, MoreControlRow, MoreList, MoreRow, MoreRowLoading } from "./more-list";
 import { AboutCard, HeroGenres, HeroPeople, HeroRating, HighlightsRow, PeopleCard, QuotesRow, ReadingLogRow, Section, preloadBookSections, type ClubContext } from "./sections";
@@ -549,7 +550,7 @@ async function sharperArt(coverUrl: string | null) {
   if (id === null) return null;
   const lookup = largeCoverArt(id).catch(() => null);
   after(() => lookup.then(() => undefined));
-  const art = await Promise.race([lookup, new Promise<null>((resolve) => setTimeout(() => resolve(null), 300))]);
+  const art = await inTime(lookup, 300, null);
   return art && art.width > 400 ? { url: art.url, width: art.width } : null;
 }
 
