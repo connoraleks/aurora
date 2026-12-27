@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { BorrowOffers, getBorrowOffers } from "@/components/lending-sections";
 import { StoreRow } from "@/components/store-row";
 import { StoreLink } from "@/components/usage-stats";
 import { Badge } from "@/components/ui/badge";
@@ -78,22 +80,26 @@ function Group({ group }: { group: CopyGroup }) {
 }
 
 /**
- * "Get a copy": a free public-domain ebook when there is one, then stores that sell ebooks
+ * "Get a copy": a friend's paper copy to borrow, a free public-domain ebook when there is one, then stores that sell ebooks
  * and audiobooks without DRM, with what we know about each, then Kindle, Audible and Apple
  * Books, marked as locked to their own apps. Loads after the page, since the
  * first visit asks Open Library. The same card as the iPhone app (GET /api/v1/books/:id/copies).
  *
  * `as="card"` is for a book the reader hasn't started: a short card under the summary with
  * the first two stores, the rest behind "All N stores". `as="row"` is for a book they're
- * already reading or have read: one row in "More" that unfolds to everything.
+ * already reading or have read: one row in "More" that unfolds to everything. `stores` is off for
+ * comics, which only have what friends would lend.
  */
-export async function GetACopyCard({ bookId, as }: { bookId: string; as: "card" | "row" }) {
-  const card = (await getBookCopies(bookId))?.card;
-  if (!card) return null;
-  if (as === "card") return <GetACopyView card={card} />;
+export async function GetACopyCard({ bookId, as, stores, today }: { bookId: string; as: "card" | "row"; stores: boolean; today: string }) {
+  const [copies, offers] = await Promise.all([stores ? getBookCopies(bookId) : null, getBorrowOffers(bookId)]);
+  const card = copies?.card ?? null;
+  if (!card && offers.length === 0) return null;
+  const borrow = offers.length > 0 ? <BorrowOffers copies={offers} today={today} /> : null;
+  if (as === "card") return <GetACopyView card={card} borrow={borrow} />;
   return (
-    <MoreRow id="copy" icon={MORE_ICON.copy} label="Get a copy" value={copyRowValue(card)}>
-      <GetACopyBody card={card} short={false} />
+    <MoreRow id="copy" icon={MORE_ICON.copy} label="Get a copy" value={borrow ? "A friend would lend it" : card && copyRowValue(card)}>
+      {borrow}
+      {card && <GetACopyBody card={card} short={false} />}
     </MoreRow>
   );
 }
@@ -110,15 +116,16 @@ function copyRowValue(card: GetACopy): string {
 /** How many store rows the short card shows before "All N stores". */
 const SHORT_STORES = 2;
 
-export function GetACopyView({ card }: { card: GetACopy }) {
-  const shopCount = card.groups.filter((g) => g.purchase).reduce((n, g) => n + g.links.length, 0);
+export function GetACopyView({ card, borrow = null }: { card: GetACopy | null; borrow?: ReactNode }) {
+  const shopCount = (card?.groups ?? []).filter((g) => g.purchase).reduce((n, g) => n + g.links.length, 0);
   return (
     <Section
       id="copy"
       title="Get a copy"
-      aside={!card.foldPurchases && shopCount > 0 ? <span className="text-xs text-ink-faint">Opens the store&apos;s site</span> : undefined}
+      aside={card && !card.foldPurchases && shopCount > 0 ? <span className="text-xs text-ink-faint">Opens the store&apos;s site</span> : undefined}
     >
-      <GetACopyBody card={card} short />
+      {borrow}
+      {card && <GetACopyBody card={card} short />}
     </Section>
   );
 }

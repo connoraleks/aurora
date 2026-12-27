@@ -23,12 +23,15 @@ import { useDialogFocus } from "@/components/ui/use-dialog-focus";
 export function ShelfMenu({
   all,
   shelves,
+  loans = [],
   openId,
   own = false,
 }: {
   /** The whole bookcase: "All books" and how many. */
   all: { name: string; count: number; href: string };
   shelves: { id: string; name: string; description: string | null; count: number; href: string }[];
+  /** Your Library's own shelves, under yours: Lending and Borrowed, while they hold something. Not yours to rename or order. */
+  loans?: { id: string; name: string; count: number; href: string }[];
   /** The shelf showing on its own; null = the whole bookcase. */
   openId: string | null;
   own?: boolean;
@@ -41,7 +44,7 @@ export function ShelfMenu({
     requestAnimationFrame(() => root.current?.querySelector("button")?.focus());
   }
   const open = shelves.find((s) => s.id === openId) ?? null;
-  const now = open ?? all;
+  const now = open ?? loans.find((s) => s.id === openId) ?? all;
   const name = (
     <>
       <span className="min-w-0 truncate">{now.name}</span>
@@ -50,6 +53,18 @@ export function ShelfMenu({
   );
   if (!own && shelves.length === 0)
     return <p className="flex min-w-0 items-center gap-2 text-lg font-semibold text-ink">{name}</p>;
+  const row = (s: { id: string | null; name: string; count: number; href: string }) => {
+    const on = s.id === ("id" in now ? now.id : null);
+    return (
+      <Link key={s.id ?? "all"} role="menuitemradio" aria-checked={on} href={s.href} className={menuItem}>
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="truncate">{s.name}</span>
+          <span className="text-ink-faint">{s.count}</span>
+        </span>
+        {on && <Check />}
+      </Link>
+    );
+  };
   return (
     <div ref={root} className="min-w-0">
       <Popover
@@ -68,18 +83,13 @@ export function ShelfMenu({
           </>
         }
       >
-        {[{ ...all, id: null }, ...shelves].map((s) => {
-          const on = s.id === (open?.id ?? null);
-          return (
-            <Link key={s.id ?? "all"} role="menuitemradio" aria-checked={on} href={s.href} className={menuItem}>
-              <span className="flex min-w-0 items-baseline gap-2">
-                <span className="truncate">{s.name}</span>
-                <span className="text-ink-faint">{s.count}</span>
-              </span>
-              {on && <Check />}
-            </Link>
-          );
-        })}
+        {[{ ...all, id: null }, ...shelves].map(row)}
+        {loans.length > 0 && (
+          <>
+            <MoreMenuDivider />
+            {loans.map(row)}
+          </>
+        )}
         {own && (
           <>
             <MoreMenuDivider />

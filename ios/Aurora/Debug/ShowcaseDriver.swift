@@ -17,6 +17,8 @@ enum ShowcaseDriver {
         case tapFirst([String])
         /// Waits until something with this label is on screen (up to so many seconds).
         case waitFor(String, Double)
+        /// Scrolls until the element with this label is near the top of the screen.
+        case reveal(String)
         /// Notes a moment, e.g. just before a press.
         case mark(String)
         /// Waits until the sheet on top starts closing, and notes it.
@@ -272,6 +274,9 @@ enum ShowcaseDriver {
         // The book page's "More" card with a row open: its shelves, and its reading log.
         case "book-shelves":
             return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Shelves…"), .wait(1), .scroll(4000, 0.6)]
+        // How a copy of yours is lent (with `-showcaseHome lending`: who has it and who waits).
+        case "book-lend":
+            return [.wait(2.5), .tap("Lend this copy…"), .wait(1), .reveal("Lend this copy…")]
         case "book-log":
             return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Reading log…"), .wait(1), .scroll(4000, 0.6)]
         // "Your highlights" open (the reader's marks kept on the account).
@@ -370,6 +375,9 @@ enum ShowcaseDriver {
                 }
             case .scroll(let dy, let duration):
                 scroll(by: dy, duration: duration)
+            case .reveal(let label):
+                await drawn([label])
+                if let y = top(of: label) { scroll(by: y - 120, duration: 0.6) }
             case .turnPage:
                 topController()?.descendants.compactMap { $0 as? PagedReaderController }.first?.goForward()
             case .tapFirst(let labels):
@@ -488,6 +496,12 @@ enum ShowcaseDriver {
         if let top = topController()?.view { roots.append(top) }
         roots += windows.reversed()
         return roots.contains { find(label, in: $0, depth: 0) != nil }
+    }
+
+    /// How far down the screen the element with this label starts.
+    private static func top(of label: String) -> CGFloat? {
+        guard let view = topController()?.view else { return nil }
+        return find(label, in: view, depth: 0)?.accessibilityFrame.minY
     }
 
     /// Waits up to eight seconds for any of these: a slow Mac may not have drawn it yet.

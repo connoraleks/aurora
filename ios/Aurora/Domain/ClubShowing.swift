@@ -4,7 +4,7 @@ import Foundation
 /// (every member, once Club settings says so) shares a picture and a link; the link is an invite,
 /// bookworms.live/join/CODE, that also shows the books, so someone sees what they'd vote on before
 /// they join. The database decides who may share and what a code shows
-/// (20270404000100_club_showing.sql); this reads what it sends and holds the words. Mirrors
+/// (20270404000400_club_showing.sql); this reads what it sends and holds the words. Mirrors
 /// src/domain/club-showing.ts, whose test checks the words match.
 ///
 /// Never on the link's page or the picture: members' names, who suggested what, or how the vote is going.

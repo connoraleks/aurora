@@ -23,6 +23,8 @@ import SwiftUI
     var cheers: [CheerReceived] = []
     /// Bumped to scroll to Friend activity (Home's cheers line, a cheer notification).
     var showCheers = 0
+    /// Paper books and comics friends would lend you, for the row that opens their shelf.
+    var friendsLending: [FriendCopy] = []
     /// Buddy reads, books friends recommended, and notes waiting or just reached.
     var inbox = FriendInbox()
     var filterProfanity = true
@@ -50,6 +52,7 @@ struct FriendsView: View {
     let data: FriendsData
     @Binding var section: SocialSection
     @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
+    @Environment(ShelfModel.self) private var shelf
     @Environment(\.scenePhase) private var scenePhase
     @State private var error: String?
     /// On screen now (not behind another tab or a pushed page), so coming back to the front
@@ -218,7 +221,8 @@ struct FriendsView: View {
         }
     }
 
-    /// What needs you, under the bar: everything waiting for an answer in one card, then the league.
+    /// What needs you, under the bar: everything waiting for an answer in one card, then your
+    /// friends' lending shelf and the league.
     @ViewBuilder private var sideCards: some View {
         ForYouCard(
             api: api, requests: overview.incoming, inbox: data.inbox, me: me, filterProfanity: data.filterProfanity,
@@ -229,7 +233,10 @@ struct FriendsView: View {
             },
             reload: { await loadInbox() }
         )
-        if loaded { LeagueRowLink(league: league, duels: duels, me: me) }
+        if loaded {
+            LendingRowLink(copies: data.friendsLending)
+            LeagueRowLink(league: league, duels: duels, me: me)
+        }
     }
 
     private var activityCard: some View {
@@ -354,6 +361,7 @@ struct FriendsView: View {
             async let inboxTask: Void = loadInbox()
             async let cheersTask = api.cheerHistory()
             async let suggestionsTask = api.friendSuggestions()
+            async let lendingTask = api.friendsLending()
             activity = (try? await a) ?? []
             readingNow = (try? await r) ?? []
             data.lastActive = (try? await seen) ?? [:]
@@ -363,6 +371,7 @@ struct FriendsView: View {
             if let mine = try? await duelsTask { duels = mine }
             data.cheers = (try? await cheersTask) ?? []
             data.suggestions = await suggestionsTask
+            data.friendsLending = await lendingTask
             await inboxTask
             data.lastLoaded = .now
         } catch {
@@ -373,8 +382,11 @@ struct FriendsView: View {
 
     private func loadInbox() async {
         async let profile = api.editableProfile()
+        // Who asked for a book of yours, and what should go back.
+        async let loans: Void = shelf.reloadLoans()
         data.inbox = await api.friendInbox()
         if let p = try? await profile { data.filterProfanity = p.filterProfanity }
+        await loans
     }
 
     /// Friends' progress, new achievements and saved quotes, and their cheers on yours, in one
@@ -596,6 +608,12 @@ extension View {
         }
         .navigationDestination(for: LeagueRoute.self) { route in
             LeagueView(api: api, startsOnLastWeek: route.lastWeek)
+        }
+        .navigationDestination(for: LendingRoute.self) { _ in
+            LendingShelfView(api: api)
+        }
+        .navigationDestination(for: BorrowRoute.self) { route in
+            BorrowCopyView(api: api, copyId: route.copyId)
         }
         .navigationDestination(for: ReadingRoute.self) { route in
             switch route {

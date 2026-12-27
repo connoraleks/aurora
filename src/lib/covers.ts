@@ -12,7 +12,11 @@ import {
   parseEditions,
   coverUrlForId,
   rankEditions,
+  isCleanCover,
+  isLibraryScan,
   isPortraitCover,
+  sameEditionCovers,
+  type CoverFacts,
   type Edition,
   type WorkCovers,
   preferredLanguage,
@@ -98,34 +102,45 @@ async function loadWork(workId: string) {
   return { title, workCover, workCovers, editions: list };
 }
 
-/** A cover's pixel size from Open Library, or null when it can't say. */
-async function coverSize(coverId: number): Promise<{ width: number; height: number } | null> {
+/** A cover's pixel size and where it came from, or null when Open Library can't say. */
+async function coverFacts(coverId: number): Promise<CoverFacts | null> {
   try {
     const res = await fetch(`https://covers.openlibrary.org/b/id/${coverId}.json`, {
       signal: AbortSignal.timeout(2500),
       headers: HEADERS,
-      // A cover's size never changes.
+      // Neither ever changes.
       next: { revalidate: 30 * 86_400 },
     });
     if (!res.ok) return null;
-    const json = (await res.json()) as { width?: unknown; height?: unknown };
-    return typeof json.width === "number" && typeof json.height === "number" ? { width: json.width, height: json.height } : null;
+    const json = (await res.json()) as { width?: unknown; height?: unknown; source_url?: unknown };
+    if (typeof json.width !== "number" || typeof json.height !== "number") return null;
+    return { width: json.width, height: json.height, source: typeof json.source_url === "string" ? json.source_url : null };
   } catch {
     return null;
   }
 }
 
+/** How many other pictures of an edition to look at before keeping its library scan. */
+const CLEAN_TRIES = 6;
+
 /**
- * pickEdition, skipping covers that aren't book-shaped: a wraparound scan (front, spine and
- * back in one wide image) looked broken on shelves (The Maze Runner). Checks the best few;
- * a cover whose size Open Library can't tell us is kept.
+ * pickEdition, looking at the pictures too. Covers that aren't book-shaped are skipped: a
+ * wraparound scan (front, spine and back in one wide image) looked broken on shelves (The
+ * Maze Runner). Checks the best few; a cover whose size Open Library can't tell us is kept.
+ * And a scan of a library's copy (The Wise Man's Fear had a "Withdrawn from collection"
+ * sticker) gives way to a clean picture of the same edition, when there is one.
  */
-async function pickPortraitEdition(editions: Edition[], title: string, lang: string, workCovers: WorkCovers): Promise<Edition | null> {
+async function pickEditionByPicture(editions: Edition[], title: string, lang: string, workCovers: WorkCovers): Promise<Edition | null> {
   for (const l of lang === "eng" ? ["eng"] : [lang, "eng"]) {
     const ranked = rankEditions(editions, title, l, workCovers).filter((r) => r.score >= 0);
     if (!ranked.length) continue;
     for (const { e } of ranked.slice(0, 5)) {
-      if (isPortraitCover(await coverSize(e.coverId))) return e;
+      const facts = await coverFacts(e.coverId);
+      if (!isPortraitCover(facts)) continue;
+      if (!isLibraryScan(facts)) return e;
+      const others = sameEditionCovers(e, ranked).slice(0, CLEAN_TRIES);
+      const clean = (await Promise.all(others.map(coverFacts))).findIndex(isCleanCover);
+      return clean < 0 ? e : { ...e, coverId: others[clean] };
     }
     return null;
   }
@@ -137,12 +152,13 @@ export async function workForReader(workId: string, lang: string, fallbackTitle:
   const work = await loadWork(workId);
   const localTitle = titleInLanguage(work.editions, work.title || fallbackTitle, lang);
   const title = localTitle ?? (work.title || fallbackTitle);
-  const edition = await pickPortraitEdition(work.editions, title, lang, work.workCovers);
+  const edition = await pickEditionByPicture(work.editions, title, lang, work.workCovers);
   return {
     work,
     title,
     /** Set only when the reader's title differs from the work's original title. */
     localTitle,
+    edition,
     coverUrl: edition ? coverUrlForId(edition.coverId) : null,
     isbn13: edition?.isbn13 ?? null,
   };
@@ -169,8 +185,8 @@ export async function autoCover(book: CoverBook, lang: string): Promise<AutoPick
 export async function listCoverOptions(book: CoverBook, lang: string): Promise<CoverOption[]> {
   const workId = await findWork(book, lang);
   if (!workId) return [];
-  const { work, title } = await workForReader(workId, lang, book.title);
-  const options = coverOptions(work.editions, title, lang, work.workCovers);
+  const { work, title, edition } = await workForReader(workId, lang, book.title);
+  const options = coverOptions(work.editions, title, lang, work.workCovers, edition);
   const current = coverIdFromUrl(book.cover_url);
   return options.map((o) => ({ ...o, current: current !== null && coverIdFromUrl(o.coverUrl) === current }));
 }

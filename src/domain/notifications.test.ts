@@ -34,6 +34,19 @@ describe("describeNotification", () => {
     for (const k of ["recommendation", "recommendation_added", "spot_note", "spot_note_reached", "buddy_invite", "buddy_joined", "buddy_week"]) expect(categoryOf(k)).toBe("friends");
   });
 
+  it("describes lending from both sides, and links each to their own part of the book", () => {
+    const say = (kind: string, data: object) => describeNotification({ club_id: null, subject_id: "l1", kind, data: { actor_name: "Priya", book_id: "b1", book_title: "Dune", ...data } });
+    expect(say("loan_request", { snippet: "For the train" })).toEqual({ title: "Priya would like to borrow Dune", body: "“For the train”", href: "/books/b1#lend" });
+    expect(say("loan_lent", { due_on: "2027-01-09" })).toEqual({ title: "Priya is lending you Dune", body: "It goes back by January 9.", href: "/books/b1" });
+    expect(say("loan_lent", {}).body).toBe("There's no return date.");
+    expect(say("loan_asked_back", {})).toEqual({ title: "Priya would like Dune back", body: "Give it back when you next see each other.", href: "/books/b1" });
+    expect(say("loan_due", { due_on: "2027-01-09" })).toEqual({ title: "Dune goes back to Priya soon", body: "By January 9. Still reading? You can keep it two more weeks.", href: "/books/b1" });
+    expect(say("loan_past_due", { due_on: "2027-01-09" })).toEqual({ title: "Priya still has Dune", body: "It was due back January 9.", href: "/books/b1#lend" });
+    expect(say("loan_more_time", { due_on: "2027-01-23" })).toEqual({ title: "Priya is keeping Dune a little longer", body: "Now due back January 23. You can still ask for it back.", href: "/books/b1#lend" });
+    expect(say("loan_returned", { next_name: "Leo" })).toEqual({ title: "Priya gave Dune back", body: "Leo is next on the waitlist.", href: "/books/b1#lend" });
+    for (const k of ["loan_request", "loan_lent", "loan_asked_back", "loan_due", "loan_past_due", "loan_more_time", "loan_returned"]) expect(categoryOf(k)).toBe("friends");
+  });
+
   it("links guestbook notes to your page and folds several signers", () => {
     const one = describeNotification({ club_id: null, subject_id: "g1", kind: "guestbook", data: { actor_name: "Sam", snippet: "Read Piranesi!", profile_username: "connor", count: 1, actor_ids: ["s"] } });
     expect(one).toEqual({ title: "Sam signed your guestbook", body: "Read Piranesi!", href: "/people/connor#guestbook" });

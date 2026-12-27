@@ -209,6 +209,10 @@ describe("every function that touches a cover is accounted for", () => {
     "public.conversation(p_conversation uuid)": ASKS,
     "public.waiting_notes(p_book uuid)": ASKS,
     "app.club_showing(p_club uuid)": ASKS,
+    "public.my_lending(p_book uuid)": ASKS,
+    "public.my_borrowing()": ASKS,
+    "public.friends_lending(p_book uuid)": ASKS,
+    "public.free_to_share(p_limit integer)": ASKS,
 
     "app.profile_book_json(p_user uuid, p_book uuid)": OWN_JOIN,
     "public.reader_quotes(p_user uuid, p_limit integer)": OWN_JOIN,

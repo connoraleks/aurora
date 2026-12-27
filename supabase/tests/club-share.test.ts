@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "./harness";
 
-/** Sharing a club's vote and Up next (migration 20270404000100). */
+/** Sharing a club's vote and Up next (migration 20270404000400). */
 
 let db: TestDb;
 let owner: string;

@@ -1,6 +1,7 @@
 import { cn } from "@/lib/cn";
 
-const sizes = { sm: "size-7 text-xs", md: "size-9 text-sm", lg: "size-14 text-lg" } as const;
+/** `xs` stands in a label's line on a shelf: one letter. */
+const sizes = { xs: "size-3.5 text-[0.5rem]", sm: "size-7 text-xs", md: "size-9 text-sm", lg: "size-14 text-lg" } as const;
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -40,7 +41,7 @@ export function Avatar({
       className={classes}
       style={{ backgroundColor: `oklch(0.86 0.06 ${hue(name)})`, color: `oklch(0.32 0.07 ${hue(name)})` }}
     >
-      {initials(name)}
+      {size === "xs" ? initials(name).slice(0, 1) : initials(name)}
     </span>
   );
 }

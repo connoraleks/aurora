@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { CheerButtons } from "@/components/cheer-buttons";
 import { CheerFeedRow } from "@/components/cheer-feed-row";
 import { CheerFocus } from "@/components/cheer-focus";
@@ -8,6 +9,7 @@ import { YourBooksBackdrop } from "@/components/your-books-backdrop";
 import { FriendsBar } from "@/components/friends-bar";
 import { distinctBooks } from "@/components/social-hero";
 import { ProgressBar } from "@/components/ui/progress";
+import { Forward } from "@/components/ui/menu-icons";
 import { SectionCard } from "@/components/ui/section-card";
 import { groupCheers } from "@/domain/social";
 import { BookCover } from "@/components/ui/book-cover";
@@ -20,6 +22,11 @@ import { gainLabel, quoteFeedVerb } from "@/domain/friend-feed";
 import { orderFriends } from "@/domain/friend-status";
 import { getLeague, getMyDuels } from "@/lib/competition";
 import { FriendInboxLists } from "@/components/friend-notes-sections";
+import { LendIcon, LoanInboxList } from "@/components/lending-sections";
+import { lendingRowText, loanInbox } from "@/domain/lending";
+import { dayKey } from "@/domain/stats";
+import { getFriendsLending, getMyBorrowing, getMyLending } from "@/lib/lending";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import {
   buildFriendStatuses,
   getAchievementFeed,
@@ -59,6 +66,22 @@ function FriendshipButton({ id, op, label, variant = "ghost" }: { id: string; op
   );
 }
 
+/** A slim row that opens a page under Friends: the lending shelf, the league. `answer`: something there waits on you. */
+function SocialRow({ href, title, detail, answer = false, icon }: { href: string; title: string; detail: string; answer?: boolean; icon: ReactNode }) {
+  return (
+    <Link href={href} className="glass flex items-center gap-3 rounded-2xl px-5 py-3.5 hover:border-line-strong">
+      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-semibold text-ink">{title}</span>
+        <span className={answer ? "truncate text-xs font-semibold text-accent" : "truncate text-xs text-ink-muted"}>{detail}</span>
+      </span>
+      <Forward />
+    </Link>
+  );
+}
+
 export default async function FriendsPage({ searchParams }: PageProps<"/friends">) {
   // Search moved to the full friends list; old links keep working.
   const { q } = await searchParams;
@@ -66,11 +89,11 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const seen = markSeen({ friends: true });
   // Two rounds to the database. Everything that doesn't depend on who your friends are
   // starts now, beside the friends list, and is collected with what does.
-  const own = Promise.all([getViewer(), getFriendInbox(), getMyProfile(), getCheerHistory(), getLeague(), getMyDuels()]);
+  const own = Promise.all([getViewer(), getFriendInbox(), getMyProfile(), getCheerHistory(), getLeague(), getMyDuels(), getMyLending(), getMyBorrowing(), getFriendsLending(), getViewerTimeZone()]);
   preload(own);
   const overview = await getFriendsOverview();
   const friendIds = overview.friends.map((f) => f.id);
-  const [[viewer, inbox, me, cheers, league, duels], activity, readingNow, lastActive, achievements, quotes] = await Promise.all([
+  const [[viewer, inbox, me, cheers, league, duels, lending, borrowing, friendsLending, timeZone], activity, readingNow, lastActive, achievements, quotes] = await Promise.all([
     own,
     getFriendActivity(friendIds),
     getReadingNow(friendIds),
@@ -91,7 +114,11 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   ].sort((x, y) => y.at.localeCompare(x.at));
   const statuses = buildFriendStatuses(readingNow, activity, lastActive);
   const friends = orderFriends(overview.friends, statuses);
-  const forYou = overview.incoming.length + inbox.buddyReads.length + inbox.recommendations.length + inbox.reached.length + inbox.waiting.length;
+  const today = dayKey(new Date(), timeZone);
+  // Requests for your paper books, and borrowed ones that should go back soon.
+  const loans = loanInbox(lending, borrowing, today);
+  const lendingRow = lendingRowText(friendsLending);
+  const forYou = overview.incoming.length + inbox.buddyReads.length + inbox.recommendations.length + inbox.reached.length + inbox.waiting.length + loans.length;
   const leagueRow = leagueRowText({ joined: league.joined, mine: myLeague ?? null, players: league.rows.length, duelInvites, duelsRunning });
 
   await seen;
@@ -183,7 +210,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-28 lg:w-[23.5rem] lg:shrink-0">
           <FriendsBar friends={friends} statuses={statuses} />
 
-          {/* Everything that waits on you, in one card: requests, buddy reads, recommendations, notes. */}
+          {/* Everything that waits on you, in one card: requests, paper books to lend or give back, buddy reads, recommendations, notes. */}
           {forYou > 0 && viewer && (
             <SectionCard title="For you" aside={<span className="text-sm text-ink-faint tabular-nums">{forYou}</span>}>
               <div className="-my-3 flex flex-col divide-y divide-line">
@@ -197,25 +224,24 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
                     ))}
                   </ul>
                 )}
+                <LoanInboxList items={loans} today={today} />
                 <FriendInboxLists inbox={inbox} viewerId={viewer.id} filterProfanity={me?.filter_profanity ?? true} />
               </div>
             </SectionCard>
           )}
 
-          <Link href="/friends/league" className="glass flex items-center gap-3 rounded-2xl px-5 py-3.5 hover:border-line-strong">
-            <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+          <SocialRow href="/friends/lending" title={lendingRow.title} detail={lendingRow.detail} icon={<LendIcon />} />
+          <SocialRow
+            href="/friends/league"
+            title={leagueRow.title}
+            detail={leagueRow.detail}
+            answer={leagueRow.answer}
+            icon={
               <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M6 3.5h8v4a4 4 0 0 1-8 0v-4ZM6 5H3.5v1A2.5 2.5 0 0 0 6 8.5M14 5h2.5v1A2.5 2.5 0 0 1 14 8.5M10 11.5v3M7 16.5h6" />
               </svg>
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-semibold text-ink">{leagueRow.title}</span>
-              <span className={leagueRow.answer ? "truncate text-xs font-semibold text-accent" : "truncate text-xs text-ink-muted"}>{leagueRow.detail}</span>
-            </span>
-            <svg viewBox="0 0 20 20" className="size-4 shrink-0 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="m7.5 4.5 5.5 5.5-5.5 5.5" />
-            </svg>
-          </Link>
+            }
+          />
         </div>
 
         <div className="min-w-0 flex-1">
