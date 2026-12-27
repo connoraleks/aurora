@@ -69,14 +69,18 @@ export function StartRoundForm({ clubId, books }: { clubId: string; books: VoteB
   );
 }
 
-export function AdvanceRoundButton({ clubId, roundId, label }: { clubId: string; roundId: string; label: string }) {
-  const [state, action, pending] = useActionState<ActivityFormState, FormData>(advanceRoundAction, {});
+export function OpenVotingButton({ clubId, roundId }: { clubId: string; roundId: string }) {
+  const [state, action, pending] = useActionState<ActivityFormState, FormData>(
+    (_before, form) => advanceRoundAction(form),
+    {},
+  );
   return (
     <form action={action} className="flex flex-col items-start gap-2">
       <input type="hidden" name="clubId" value={clubId} />
       <input type="hidden" name="roundId" value={roundId} />
+      <input type="hidden" name="from" value="nominating" />
       <Button type="submit" size="sm" disabled={pending}>
-        {pending ? "Working…" : label}
+        {pending ? "Opening…" : "Open voting"}
       </Button>
       {state.error && <Alert tone="danger">{state.error}</Alert>}
     </form>
