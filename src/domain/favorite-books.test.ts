@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BANNER_MAX, bannerBooks, favoriteStacks, headerNumbers, type ShelvedBook } from "./favorite-books";
+import { withTitleSeries } from "./series-shelf";
 
 // The same cases as ios/AuroraTests/FavoriteBooksTests.swift.
 const book = (id: string, over: Partial<Omit<ShelvedBook, "book">> & { author?: string; series?: [string, number]; cover?: string | null } = {}): ShelvedBook => ({
@@ -41,7 +42,7 @@ describe("favoriteStacks", () => {
     expect(authors[0].detail).toBe("2 books");
   });
 
-  it("shows a series in reading order with how much of it is read", () => {
+  it("shows a series in reading order with how much of it is in the library", () => {
     const shelf = [
       book("Death's End", { series: ["The Three-Body Problem", 3], status: "want_to_read" }),
       book("The Dark Forest", { series: ["The Three-Body Problem", 2] }),
@@ -49,7 +50,21 @@ describe("favoriteStacks", () => {
     ];
     const { series } = favoriteStacks({ authors: [], series: ["Three-Body Problem"] }, shelf);
     expect(ids(series[0].books)).toEqual(["The Three-Body Problem", "The Dark Forest", "Death's End"]);
-    expect(series[0].detail).toBe("2 of 3 read");
+    expect(series[0].detail).toBe("3 in library");
+  });
+
+  it("finds a series the catalog has two names for by either", () => {
+    const shelf = withTitleSeries([
+      book("The Dark Forest", { series: ["The Three-Body Problem", 2] }),
+      book("The Three-Body Problem", { series: ["Remembrance of Earth's Past", 1] }),
+      book("The Redemption of Time", { author: "Baoshu", series: ["Remembrance of Earth's Past", 4] }),
+    ]);
+    const { series } = favoriteStacks({ authors: [], series: ["The Three-Body Problem", "Remembrance of Earth's Past"] }, shelf);
+    expect(series.map((s) => [s.key, s.detail])).toEqual([
+      ["threebodyproblem", "3 in library"],
+      ["threebodyproblem", "3 in library"],
+    ]);
+    expect(ids(series[0].books)).toEqual(["The Three-Body Problem", "The Dark Forest", "The Redemption of Time"]);
   });
 
   it("keeps a favorite with no book on the shelf as a name", () => {

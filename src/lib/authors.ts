@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AUTHOR_WORK_FIELDS, authorBio, friendsLine, parseAuthorWorks, type AuthorBook, type FriendRead } from "@/domain/author-catalog";
-import { authorKey, isOpenLibraryAuthorKey, parseOpenLibraryAuthors, type Author } from "@/domain/author-search";
+import { authorKey, authorPortraitUrl, isOpenLibraryAuthorKey, parseOpenLibraryAuthors, type Author } from "@/domain/author-search";
 import { tagKnownBooks } from "@/domain/book-search";
 import { isoLanguage } from "@/domain/covers";
 import { FAVORITES_MAX, FAVORITE_NAME_MAX, cleanNames } from "@/domain/profile-showcase";
@@ -55,6 +55,26 @@ export async function findAuthor(name: string, openLibraryKey?: string | null): 
     console.warn("Author lookup failed", error);
     return null;
   }
+}
+
+/**
+ * Portraits for favorite authors, by the name asked for: null for an author the catalog has no
+ * photo of. An author it didn't answer about is left out, so nobody remembers "no photo" for one.
+ */
+export async function authorPortraits(names: readonly string[]): Promise<Record<string, string | null>> {
+  const found = await Promise.all(
+    names.slice(0, FAVORITES_MAX).map(async (name): Promise<[string, string | null] | null> => {
+      try {
+        const who = authorKey(name);
+        const key = (await searchAuthors(name, 25)).find((a) => authorKey(a.name) === who)?.openLibraryKey;
+        return [name, key ? authorPortraitUrl(await openLibraryJson(`https://openlibrary.org/authors/${key}.json`, { timeoutMs: 4000 })) : null];
+      } catch (error) {
+        console.warn("Author portrait failed", error);
+        return null;
+      }
+    }),
+  );
+  return Object.fromEntries(found.filter((f) => f !== null));
 }
 
 /** The author's bio as Open Library has it, or null (none, or no answer). */

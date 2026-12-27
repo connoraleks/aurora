@@ -13,11 +13,12 @@ private struct Shelved: BookcaseItem {
     var bookcaseAuthors = ["Stephen King"]
     var cover = true
     var series: (name: String, position: Double)?
+    var named: TitleSeries?
     let bookcaseBookId = UUID()
     var bookcaseIsComic: Bool { false }
     var bookcaseCoverURL: URL? { cover ? URL(string: "https://covers.test/\(bookcaseBookId).jpg") : nil }
     var bookcaseSeries: SeriesSource {
-        SeriesSource(ownName: nil, ownPosition: nil, named: nil, title: bookcaseTitle,
+        SeriesSource(ownName: nil, ownPosition: nil, named: named, title: bookcaseTitle,
                      catalogName: series?.name, catalogPosition: series?.position, catalogCount: nil)
     }
 
@@ -58,7 +59,7 @@ final class FavoriteBooksTests: XCTestCase {
         XCTAssertEqual(authors[0].detail, "2 books")
     }
 
-    func testShowsASeriesInReadingOrderWithHowMuchOfItIsRead() {
+    func testShowsASeriesInReadingOrderWithHowMuchOfItIsInTheLibrary() {
         let name = "The Three-Body Problem"
         let shelf = [
             Shelved("Death's End", status: "want_to_read", series: (name, 3)), Shelved("The Dark Forest", series: (name, 2)),
@@ -66,7 +67,19 @@ final class FavoriteBooksTests: XCTestCase {
         ]
         let series = picked(shelf, series: ["Three-Body Problem"]).series
         XCTAssertEqual(series[0].books.map(\.title), ["The Three-Body Problem", "The Dark Forest", "Death's End"])
-        XCTAssertEqual(series[0].detail, "2 of 3 read")
+        XCTAssertEqual(series[0].detail, "3 in library")
+    }
+
+    func testFindsASeriesTheCatalogHasTwoNamesForByEither() {
+        let own = "The Three-Body Problem", past = "Remembrance of Earth's Past"
+        var shelf = [Shelved("The Dark Forest", series: (own, 2)), Shelved(own, series: (past, 1)),
+                     Shelved("The Redemption of Time", author: "Baoshu", series: (past, 4))]
+        let named = SeriesShelf.titleSeries(shelf)
+        for i in shelf.indices { shelf[i].named = named[shelf[i].id] }
+        let series = picked(shelf, series: [own, past]).series
+        XCTAssertEqual(series.map(\.key), ["threebodyproblem", "threebodyproblem"])
+        XCTAssertEqual(series.map(\.detail), ["3 in library", "3 in library"])
+        XCTAssertEqual(series[0].books.map(\.title), [own, "The Dark Forest", "The Redemption of Time"])
     }
 
     func testKeepsAFavoriteWithNoBookOnTheShelfAsAName() {
