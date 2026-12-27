@@ -28,6 +28,18 @@ const SHOWN_BOOK = "book:shown_book(id, title, authors, cover_url)";
 /** One of someone's Top 8 books, wearing their cover. */
 export const TOP_BOOK_COLUMNS = `position, ${SHOWN_BOOK}`;
 
+/** Your page's theme, and whether it colors your whole app. */
+export const PAGE_THEME_COLUMNS = "backdrop, accent, heading_font, accent_color, backdrop_color, app_wide, card_style, card_color";
+
+/** Your page as you customize it: its status, theme, layout and favorites. Each app adds the theme book. */
+export const MY_PAGE_COLUMNS = `status_text, status_set_at, status_pinned, theme_note, ${PAGE_THEME_COLUMNS}, panel_order, panels_hidden, favorite_authors, favorite_series, prompts, featured_review_id, featured_collection_id`;
+
+/** Your bookcase's look: its shelves and the keepsakes set out on them. */
+export const SHELF_LOOK_COLUMNS = "bookcase_shelf, bookcase_back, bookcase_edge, bookcase_keepsakes, bookcase_keepsake_spots";
+
+/** A note on someone's page, with its writer and their bookplate. */
+export const GUESTBOOK_COLUMNS = `id, body, created_at, author:profiles!guestbook_entries_author_id_fkey(${PERSON}, bookplate)`;
+
 /** A book on its own, wearing your cover when you have it: a duel's book, a book to add to a stack. */
 export const BOOK_CARD_COLUMNS = `id, title, authors, ${SHOWN_COVER}`;
 
