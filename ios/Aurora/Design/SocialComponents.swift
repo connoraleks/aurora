@@ -437,7 +437,7 @@ struct ReadingNowStrip: View {
                                 HStack(spacing: 10) {
                                     PresenceAvatar(person: row.user, reading: true, size: 34)
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text(row.user.displayName.split(separator: " ").first.map(String.init) ?? row.user.displayName)
+                                        Text(Words.firstName(row.user.displayName))
                                             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                                         Text(row.book.title).font(.caption).foregroundStyle(Theme.inkMuted)
                                         Text(row.caption).font(.caption2).foregroundStyle(Theme.inkFaint)
@@ -469,7 +469,7 @@ struct CheerBar: View {
         HStack(spacing: 6) {
             ForEach(counts) { c in
                 Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    Haptics.tap()
                     onToggle(c.cheer, !c.mine)
                 } label: {
                     HStack(spacing: 3) {

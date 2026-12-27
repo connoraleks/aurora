@@ -186,7 +186,7 @@ extension AuroraAPI {
                 .update(Update(
                     username: username,
                     display_name: displayName,
-                    onboarded_at: ISO8601DateFormatter().string(from: Date())
+                    onboarded_at: Timestamp.string(Date())
                 ))
                 .eq("id", value: userId.uuidString)
                 .execute()
@@ -206,7 +206,7 @@ extension AuroraAPI {
         }
         try await client
             .from("signup_answers")
-            .upsert(Row(user_id: userId, heard_from: answer.rawValue, answered_at: ISO8601DateFormatter().string(from: Date())),
+            .upsert(Row(user_id: userId, heard_from: answer.rawValue, answered_at: Timestamp.string(Date())),
                     onConflict: "user_id")
             .execute()
     }
@@ -228,7 +228,7 @@ extension AuroraAPI {
         }
         try await client
             .from("signup_answers")
-            .upsert(Row(user_id: userId, invite_prompt_done_at: ISO8601DateFormatter().string(from: Date())), onConflict: "user_id")
+            .upsert(Row(user_id: userId, invite_prompt_done_at: Timestamp.string(Date())), onConflict: "user_id")
             .execute()
     }
 
@@ -254,7 +254,7 @@ extension AuroraAPI {
         }
         try await client
             .from("signup_answers")
-            .upsert(Row(user_id: userId, make_it_yours_seen_at: ISO8601DateFormatter().string(from: Date())), onConflict: "user_id")
+            .upsert(Row(user_id: userId, make_it_yours_seen_at: Timestamp.string(Date())), onConflict: "user_id")
             .execute()
     }
 
@@ -437,14 +437,8 @@ extension AuroraAPI {
     }
 
     private func download(_ path: String, name: String, ext: String) async throws -> URL {
-        let token = try await client.auth.session.accessToken
-        var request = URLRequest(url: AppConfig.webURL.appending(path: path))
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
-            throw URLError(.badServerResponse)
-        }
-        let day = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate])
+        let data = try await webRequest(path)
+        let day = DateFormatting.today()
         let file = FileManager.default.temporaryDirectory.appending(path: "\(name)-\(day).\(ext)")
         try data.write(to: file, options: .atomic)
         return file

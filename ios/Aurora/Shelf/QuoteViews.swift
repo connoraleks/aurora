@@ -255,7 +255,7 @@ struct QuoteEditorSheet: View {
                             Text("Reading on paper? Tap the box, then Scan Text, to capture a passage with the camera.")
                         }
                         Spacer(minLength: 8)
-                        Text("\(length.formatted()) / \(QuoteCopy.maxLength.formatted())")
+                        Text("\(Words.formatCount(length)) / \(Words.formatCount(QuoteCopy.maxLength))")
                             .monospacedDigit()
                             .foregroundStyle(isOver ? Theme.danger : Theme.secondaryText)
                     }
@@ -406,7 +406,7 @@ struct QuoteEditorSheet: View {
             defer { isSaving = false }
             do {
                 let saved = try await api.saveQuote(changed)
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                Haptics.success()
                 onSaved(saved)
                 dismiss()
             } catch {

@@ -709,3 +709,19 @@ struct GlassFieldStyle: ViewModifier {
 extension View {
     func glassField() -> some View { modifier(GlassFieldStyle()) }
 }
+
+/// The ✕ at the end of a search field, there once something is typed.
+struct ClearSearchButton: View {
+    @Binding var text: String
+
+    var body: some View {
+        if !text.isEmpty {
+            Button {
+                // Clearing is a step in typing a new search: the keyboard stays.
+                KeyboardDismissal.keepOpen()
+                text = ""
+            } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.inkFaint) }
+                .accessibilityLabel("Clear search")
+        }
+    }
+}

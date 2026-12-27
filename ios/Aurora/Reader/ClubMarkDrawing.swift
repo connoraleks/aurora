@@ -101,6 +101,16 @@ enum ClubMarkLayout {
     static let edge: CGFloat = 4
     static let between: CGFloat = 4
 
+    /// How far up and down a page `width` wide its chips can go: as far as its text, less the
+    /// folded Duo's camera. Text narrow enough to pass the camera starts beside it, but the
+    /// chips are at the very edge of the screen, under it.
+    static func room(text: CGRect, width: CGFloat, chip: CGFloat, camera: CGRect?) -> ClosedRange<CGFloat> {
+        let top = text.minY, foot = max(text.minY, text.maxY)
+        guard let camera, camera.minX < width, camera.maxX > width - edge - chip else { return top ... foot }
+        if camera.midY < text.midY { return min(foot, max(top, camera.maxY + between)) ... foot }
+        return top ... max(top, min(foot, camera.minY - between))
+    }
+
     /// Chips in the right margin, each centered on the lines it's about, moved apart where two
     /// would touch and kept between the top and bottom of the page's text. `centers` is where
     /// each wants to be; answers the same number of middles, in the same order.

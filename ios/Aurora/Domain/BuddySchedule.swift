@@ -175,11 +175,5 @@ enum BuddySchedule {
     }
 
     /// Today as YYYY-MM-DD in the phone's own time zone.
-    static func localToday(_ now: Date = Date()) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = .current
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: now)
-    }
+    static func localToday(_ now: Date = Date()) -> String { DateFormatting.today(now) }
 }

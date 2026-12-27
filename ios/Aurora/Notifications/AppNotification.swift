@@ -246,11 +246,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
 
     /// Meeting time in this phone's zone.
     private var meetingWhen: String? {
-        guard let raw = data.startsAt, let date = ISO8601.parse(raw) else { return nil }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.dateFormat = "EEE, MMM d, h:mm a"
-        return f.string(from: date)
+        data.startsAt.flatMap(Timestamp.date).map { DateFormatting.text($0, "EEE, MMM d, h:mm a") }
     }
 
     /// "now", "5m", "2h", "3d", "4w".
@@ -326,14 +322,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
     private var people: Int { max(1, data.actorIds?.count ?? 1) }
 
     /// "Mon, Jan 18" for a YYYY-MM-DD day, in UTC like every date-only value.
-    static func weekdayMonthDay(_ day: String) -> String? {
-        guard let date = DateFormatting.day.date(from: String(day.prefix(10))) else { return nil }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = "EEE, MMM d"
-        return f.string(from: date)
-    }
+    static func weekdayMonthDay(_ day: String) -> String? { DateFormatting.text(day: day, "EEE, MMM d") }
 
     enum Destination: Hashable {
         case club(ClubRoute)
@@ -404,18 +393,9 @@ struct AppNotification: Codable, Identifiable, Hashable {
     }
 }
 
-/// Postgres timestamps come with or without fractional seconds.
+/// The older name for `Timestamp.date`.
 enum ISO8601 {
-    private static let fractional: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f
-    }()
-    private static let plain = ISO8601DateFormatter()
-
-    static func parse(_ s: String) -> Date? {
-        fractional.date(from: s) ?? plain.date(from: s)
-    }
+    static func parse(_ s: String) -> Date? { Timestamp.date(s) }
 }
 
 /// Settings → Notifications: which groups go to push and email. Mirrors DEFAULT_NOTIFY_PREFS.

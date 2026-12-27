@@ -52,7 +52,7 @@ struct MarkNoteSheet: View {
                         Text("Only you see your highlights and notes.")
                         Spacer(minLength: 8)
                         if isOver {
-                            Text("\(length.formatted()) / \(BookMarksCopy.noteMax.formatted())")
+                            Text("\(Words.formatCount(length)) / \(Words.formatCount(BookMarksCopy.noteMax))")
                                 .monospacedDigit()
                                 .foregroundStyle(Theme.danger)
                         }

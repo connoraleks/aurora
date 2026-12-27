@@ -69,7 +69,7 @@ enum ClubLibrary {
     static func freeBookLabel(_ title: String, mine: Copy?, readers: [String], editions: Editions) -> ShelfLabel {
         let others = switch readers.count {
         case 0: editions.openText
-        case 1: "\(readers[0].split(separator: " ").first.map(String.init) ?? readers[0]) is reading"
+        case 1: "\(Words.firstName(readers[0])) is reading"
         default: "\(readers.count) reading it"
         }
         return ShelfLabel(title: title, second: yours(mine) ?? .text(others))

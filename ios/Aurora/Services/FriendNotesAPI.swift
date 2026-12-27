@@ -19,13 +19,13 @@ extension AuroraAPI {
 
     /// What the viewer sent about one book, newest first. The database says what became of a
     /// note ("reached", "in their library") only while that friend's reading is the viewer's
-    /// to see. Nil when the answer didn't come.
-    private func sentNotes(bookId: UUID) async -> [FriendNote]? {
+    /// to see.
+    private func sentNotes(bookId: UUID) async -> [FriendNote] {
         do {
             let rows: [FriendNote]? = try await client.rpc("sent_friend_notes", params: BookParam(p_book: bookId)).execute().value
-            return rows
+            return rows ?? []
         } catch {
-            return nil
+            return []
         }
     }
 
@@ -40,7 +40,7 @@ extension AuroraAPI {
     }
 
     /// What friends have sent the viewer about one book, what the viewer sent, and what's
-    /// still waiting. Empty before the migration is live.
+    /// still waiting.
     func bookFriendNotes(bookId: UUID) async -> BookFriendNotes {
         guard let me = try? await currentUserId() else { return BookFriendNotes() }
         async let rowsTask: [FriendNote] = client
@@ -55,11 +55,9 @@ extension AuroraAPI {
         async let waitingTask = waitingNotes(bookId: bookId)
         async let readsTask = myBuddyReads()
         guard let all = try? await rowsTask else { return BookFriendNotes() }
-        let sent = await sentTask
         return BookFriendNotes(
             received: all.filter { $0.recipient?.id == me && $0.outcome != "dismissed" },
-            // Before the migration is live: the rows the table still hands over.
-            sent: sent ?? all.filter { $0.author?.id == me },
+            sent: await sentTask,
             waiting: await waitingTask,
             buddyReads: await readsTask.filter { $0.book.id == bookId }
         )
@@ -136,14 +134,9 @@ extension AuroraAPI {
     /// Takes back a note you sent, or clears one you were sent. The database refuses the rest.
     func deleteFriendNote(_ id: UUID) async throws {
         struct NoteParam: Encodable { let p_note: UUID }
-        do {
-            // A sender can't read the row of a note to a friend whose shelf is hidden from
-            // them, so a plain delete would quietly match nothing.
-            try await client.rpc("delete_friend_note", params: NoteParam(p_note: id)).execute()
-        } catch {
-            // Before the migration is live.
-            try await client.from("friend_notes").delete().eq("id", value: id.uuidString).execute()
-        }
+        // A sender can't read the row of a note to a friend whose shelf is hidden from them, so a
+        // plain delete would quietly match nothing.
+        try await client.rpc("delete_friend_note", params: NoteParam(p_note: id)).execute()
     }
 
     /// "Not for me" on a recommendation.

@@ -32,10 +32,7 @@ enum ProfileSpaceRules {
     static func statusUntil(setAt: String?, now: Date = Date()) -> String {
         let start = setAt.flatMap(Timestamp.date) ?? now
         let end = start.addingTimeInterval(Double(statusDays) * 86_400)
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.dateFormat = "MMM d"
-        return "Shows until \(f.string(from: end))"
+        return "Shows until \(DateFormatting.text(end, "MMM d"))"
     }
 
     /// A guestbook note's time: "Just now", "5 min ago", "3 h ago", "Dec 12".
@@ -46,10 +43,8 @@ enum ProfileSpaceRules {
         if minutes < 60 { return "\(minutes) min ago" }
         if minutes < 24 * 60 { return "\(minutes / 60) h ago" }
         let calendar = Calendar(identifier: .gregorian)
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.dateFormat = calendar.component(.year, from: at) == calendar.component(.year, from: now) ? "MMM d" : "MMM d, yyyy"
-        return f.string(from: at)
+        let thisYear = calendar.component(.year, from: at) == calendar.component(.year, from: now)
+        return DateFormatting.text(at, thisYear ? "MMM d" : "MMM d, yyyy")
     }
 
     static func guestbookTitle(firstName: String, isMe: Bool) -> String {

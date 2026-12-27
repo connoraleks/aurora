@@ -224,7 +224,7 @@ function parseFeaturedShelf(raw: unknown): FeaturedShelf | null {
  * look, or when the viewer can't see this reader's books: then only the theme's color is left, or
  * the Aurora glow.
  */
-export function backdropBooks(space: ProfileSpace): SpaceBook[] {
+export function backdropBooks(space: Pick<ProfileSpace, "top_books"> & { theme: PageTheme; theme_book: ProfileSpace["theme_book"] | SpaceBook }): SpaceBook[] {
   if (space.theme.backdrop === "glow") return [];
   const lead = space.theme_book ?? space.top_books[0];
   if (!lead) return [];
