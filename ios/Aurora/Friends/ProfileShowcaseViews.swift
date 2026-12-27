@@ -193,22 +193,24 @@ private struct AuthorPortrait: View {
         }
     }
 
-    @ViewBuilder private func piece(cover: CGFloat, step: CGFloat) -> some View {
-        if showsBooks {
-            CoverStack(books: author.books, width: cover, step: step)
-        } else {
-            Color.clear
-                .frame(width: cover * 1.5, height: cover * 1.5)
-                .background { Circle().fill(Theme.accentSoft) }
-                // A tall photo is cut at the bottom: the face is near the top.
-                .overlay(alignment: .top) {
-                    if let photo { Image(uiImage: photo).resizable().scaledToFill() }
-                }
-                .pictureCircle()
-                // As wide as four books, so both choose the same size.
-                .frame(width: cover + 3 * step, alignment: .leading)
-                .accessibilityHidden(true)
+    private func piece(cover: CGFloat, step: CGFloat) -> some View {
+        Group {
+            if showsBooks {
+                CoverStack(books: author.books, width: cover, step: step)
+            } else {
+                Color.clear
+                    .frame(width: cover * 1.5, height: cover * 1.5)
+                    .background { Circle().fill(Theme.accentSoft) }
+                    // A tall photo is cut at the bottom: the face is near the top.
+                    .overlay(alignment: .top) {
+                        if let photo { Image(uiImage: photo).resizable().scaledToFill() }
+                    }
+                    .pictureCircle()
+                    .accessibilityHidden(true)
+            }
         }
+        // As wide as four books whatever it shows, so everyone in a row gets the same size.
+        .frame(width: cover + 3 * step, alignment: .leading)
     }
 }
 

@@ -743,7 +743,7 @@ enum ShowcaseFixtures {
             return [
                 "shows_books": true,
                 "favorites": [
-                    "authors": stacked ? ["Mara Lindqvist", "Tobias Reed", "Suri Venkat", "Mara Ellison", "Marguerite Vale"] : ["Mara Ellison", "Theo Vance", "Ines Calder"],
+                    "authors": stacked ? ["Mara Lindqvist", "Mara Ellison", "Tobias Reed", "Suri Venkat", "Marguerite Vale"] : ["Mara Ellison", "Theo Vance", "Ines Calder"],
                     "series": stacked ? [extraSeries] : [],
                 ],
                 // An eighth, made-up book only for the Top 8, so all eight places are filled.
