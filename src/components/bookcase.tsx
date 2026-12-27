@@ -52,11 +52,12 @@ import type { TagCount } from "@/domain/book-tags";
 import { DEFAULT_SHELF_LOOK, keepsakeGaps, keepsakeSpots, keepsakeStand, type Keepsake, type ShelfEdge, type ShelfLook } from "@/domain/shelf-look";
 import { seriesGenres, seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
+import type { LoanShelf } from "@/domain/lending";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { KeepsakeButton } from "./keepsake-card";
 import { KeepsakeDragProvider, KeepsakeSection } from "./keepsake-dnd";
-import { bookShelfLabel, keepsakeShelfLabel, missingShelfLabel, stackRating, stackShelfLabel } from "@/domain/shelf-label";
+import { bookShelfLabel, keepsakeShelfLabel, labelWords, missingShelfLabel, stackRating, stackShelfLabel, type ShelfLabel } from "@/domain/shelf-label";
 import { CoverReflection, ShelfEdgeLabel, ShelfPlank, ThinName } from "./shelf-look";
 import { CoverShelf, ShelfTile } from "./shelf-tile";
 import { MissingSpine, SpineFace, SpineLink, SpineShelf } from "./spine-shelf";
@@ -104,6 +105,7 @@ export function Bookcase({
   palettes,
   ownDates,
   giveTo,
+  loans = [],
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -165,16 +167,22 @@ export function Bookcase({
   ownDates?: Record<string, string | null>;
   /** A friend's profile: the books they want to read can be given to them, from the book menu. */
   giveTo?: GiftFriend;
+  /** Your own Library: the Lending and Borrowed shelves, which fill themselves. `shelfId` opens one like any shelf. */
+  loans?: LoanShelf[];
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
+  const loan = shelfId && !selected ? (loans.find((l) => l.id === shelfId) ?? null) : null;
+  // The one shelf that's open, yours or one that fills itself, as the address names it.
+  const openId = selected?.id ?? loan?.id ?? null;
   const byId = new Map(entries.map((e) => [e.id, e]));
   // The Spines view: how each book's spine is drawn. A series' books match, so they share a genre.
   const spineGenres = view === "spines" ? seriesGenres(entries, genreOf) : new Map<string, string>();
   const layoutOf = (entry: Entry) => spineOf(entry, spineGenres);
   // Your whole Library goes by its arrangement, so a shelf's sort doesn't follow you back to it.
-  const hrefSort = (shelf: string | null | undefined) => ((menus || arrangement) && !shelf ? undefined : sort);
+  // Lending and Borrowed have an order of their own.
+  const hrefSort = (shelf: string | null | undefined) => ((menus || arrangement) && (!shelf || loans.some((l) => l.id === shelf)) ? undefined : sort);
   const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null; kind?: BookcaseKind | null }) => {
-    const shelf = "shelf" in o ? o.shelf : (selected?.id ?? null);
+    const shelf = "shelf" in o ? o.shelf : openId;
     return bookcaseHref(base, { view, sort: hrefSort(shelf), query: search?.query, status: search?.status, tag: search?.tag, kind, own: menus, ...o, shelf });
   };
   const searching = !!search && (search.query !== "" || search.status != null || !!search.tag);
@@ -184,11 +192,11 @@ export function Bookcase({
   const filter: LibraryFilter = { status: search?.status ?? null, kind, tag: search?.tag ?? null };
   const openStack = stackId && stacks?.[stackId] != null ? { id: stackId, name: stacks[stackId] } : null;
   const openSeries =
-    seriesKey && !openStack && !selected ? (seriesShelves(entries, missing).series.find((s) => s.keys.includes(seriesKey)) ?? null) : null;
+    seriesKey && !openStack && !openId ? (seriesShelves(entries, missing).series.find((s) => s.keys.includes(seriesKey)) ?? null) : null;
   // The whole bookcase, arranged your way or the owner's (not one shelf, stack or series).
-  const arranged = !selected && !openStack && !openSeries ? (arrangement ?? null) : null;
+  const arranged = !openId && !openStack && !openSeries ? (arrangement ?? null) : null;
   // Fold sections on the whole Library; a search shows every match, folded or not.
-  const foldable = !!collapsed && sectionsFold({ shelf: !!selected, stack: !!openStack || !!openSeries, searching });
+  const foldable = !!collapsed && sectionsFold({ shelf: !!openId, stack: !!openStack || !!openSeries, searching });
   const folded = new Set(collapsed);
 
   /** The custom shelf a "My shelves" section shows. */
@@ -198,7 +206,7 @@ export function Bookcase({
   const arrangeFor = (section: { key: string; entries: Entry[] }): Arrange | null =>
     openStack && menus
       ? { ids: section.entries.map((e) => e.id), shelfId: null, stackId: openStack.id }
-      : !menus || filtering
+      : !menus || filtering || loan
       ? null
       : selected
         ? sort === "custom"
@@ -212,7 +220,7 @@ export function Bookcase({
               ? { ids: shelfOf(section.key)!.entryIds.filter((id) => byId.has(id)), shelfId: shelfOf(section.key)!.id }
               : null;
   // On a profile the owner's stacks show too (read-only).
-  const stacking = !!stacks && !selected && !openStack && !openSeries && !filtering;
+  const stacking = !!stacks && !openId && !openStack && !openSeries && !filtering;
   // Stack series also works on only your books or only your comics; a search shows every match.
   const seriesStacking = !!arranged?.stackSeries && !searching;
   const stackHref = (id: string) => `${base}?stack=${id}${view !== "covers" ? `&view=${view}` : ""}`;
@@ -298,6 +306,8 @@ export function Bookcase({
           series: { key: openSeries.key, summary: openSeries.summary, missing: openSeries.missing },
         },
       ]
+    : loan
+    ? loan.groups.map((g) => ({ key: g.key, title: g.title, entries: g.entryIds.map((id) => byId.get(id)).filter((e): e is Entry => !!e) })).filter((g) => g.entries.length > 0)
     : selected
     ? [
         {
@@ -374,18 +384,20 @@ export function Bookcase({
     number: numbered ? seriesNumber(entry) : null,
     year: dated && entry.status === "finished" && entry.finished_on ? entry.finished_on.slice(0, 4) : null,
   });
-  const captionOf = (entry: Entry): string | null => noteText(noteOf(entry));
+  const captionOf = (entry: Entry): string | null => (loan?.labels[entry.id] ? labelWords(loan.labels[entry.id]) : noteText(noteOf(entry)));
 
   // Your own keepsakes can be dragged wherever they show.
   const dragging = ownBookcase && keepsakesOf.size > 0 && !!shelfLook?.keepsakes.length;
 
   // The shelf's name at the top names it, so an open shelf has no heading of its own. Your
   // own counts are whole shelves, filtered or not; the line under the bar says what's showing.
-  const countOn = (c: ShelfCollection) => (search ? c.entryIds.length : c.entryIds.filter((id) => byId.has(id)).length);
-  const total = selected ? countOn(selected) : (search?.total ?? entries.length);
-  const showing = selected ? selected.entryIds.filter((id) => byId.has(id)).length : entries.length;
+  const countOn = (c: { entryIds: string[] }) => (search ? c.entryIds.length : c.entryIds.filter((id) => byId.has(id)).length);
+  const idsOf = (l: LoanShelf) => l.groups.flatMap((g) => g.entryIds);
+  const openIds = selected?.entryIds ?? (loan ? idsOf(loan) : null);
+  const total = openIds ? countOn({ entryIds: openIds }) : (search?.total ?? entries.length);
+  const showing = openIds ? openIds.filter((id) => byId.has(id)).length : entries.length;
   const names = filterNames(filter);
-  const clearHref = bookcaseHref(base, { view, sort: hrefSort(selected?.id ?? null), shelf: selected?.id ?? null, own: menus });
+  const clearHref = bookcaseHref(base, { view, sort: hrefSort(openId), shelf: openId, own: menus });
 
   const body = (
     <div className="flex flex-col gap-5">
@@ -407,7 +419,8 @@ export function Bookcase({
                 <ShelfMenu
                   all={{ name: kind === "comics" && !search ? "All comics" : "All books", count: search?.total ?? entries.length, href: href({ shelf: null }) }}
                   shelves={collections.map((c) => ({ id: c.id, name: c.name, description: c.description, count: countOn(c), href: href({ shelf: c.id }) }))}
-                  openId={selected?.id ?? null}
+                  loans={loans.map((l) => ({ id: l.id, name: l.name, count: countOn({ entryIds: idsOf(l) }), href: href({ shelf: l.id }) }))}
+                  openId={openId}
                   own={menus}
                 />
               )
@@ -417,17 +430,17 @@ export function Bookcase({
                 ? {
                     query: search.query,
                     action: base,
-                    placeholder: selected ? `Search ${selected.name}` : "Search your books",
+                    placeholder: openId ? `Search ${(selected ?? loan)!.name}` : "Search your books",
                     // What the page keeps while searching.
                     keep: {
-                      shelf: selected?.id,
+                      shelf: openId,
                       status: search.status,
                       tag: search.tag,
                       type: kind,
-                      sort: sort !== defaultSort(!!selected || menus) ? sort : null,
+                      sort: !loan && sort !== defaultSort(!!selected || menus) ? sort : null,
                       view: view !== "covers" ? view : null,
                     },
-                    closeHref: bookcaseHref(base, { view, sort: hrefSort(selected?.id ?? null), shelf: selected?.id ?? null, own: menus, ...filter }),
+                    closeHref: bookcaseHref(base, { view, sort: hrefSort(openId), shelf: openId, own: menus, ...filter }),
                   }
                 : undefined
             }
@@ -442,7 +455,7 @@ export function Bookcase({
                     statuses={!!search}
                     kinds={offerKinds}
                     tags={search?.tags}
-                    hrefFor={(f) => bookcaseHref(base, { view, sort: hrefSort(selected?.id ?? null), shelf: selected?.id ?? null, query: search?.query, own: menus, ...f })}
+                    hrefFor={(f) => bookcaseHref(base, { view, sort: hrefSort(openId), shelf: openId, query: search?.query, own: menus, ...f })}
                   />
                 )
               }
@@ -452,7 +465,7 @@ export function Bookcase({
                   viewHrefs={{ covers: href({ view: "covers" }), spines: href({ view: "spines" }), list: href({ view: "list" }) }}
                   arrangement={arranged && menus ? arranged : undefined}
                   sorts={
-                    selected || (!arranged && !openStack && !openSeries)
+                    selected || (!arranged && !openStack && !openSeries && !loan)
                       ? (selected || menus ? (["custom", ...GENERAL_SORTS] as const) : GENERAL_SORTS).map((s) => ({ label: SORT_LABELS[s], href: href({ sort: s }), on: s === sort }))
                       : undefined
                   }
@@ -496,8 +509,8 @@ export function Bookcase({
           <p className="rounded-2xl border border-dashed border-line px-5 py-10 text-center text-sm text-ink-muted">
           {searching
             ? search.query
-              ? `Nothing ${selected ? "on this shelf" : "in your library"} matches. Try fewer words${names.length ? ", or clear the filter" : ""}.`
-              : `Nothing ${selected ? "on this shelf" : "in your library"} matches that filter.`
+              ? `Nothing ${openId ? "on this shelf" : "in your library"} matches. Try fewer words${names.length ? ", or clear the filter" : ""}.`
+              : `Nothing ${openId ? "on this shelf" : "in your library"} matches that filter.`
             : selected
               ? `No ${kind === "comics" ? "comics" : "books"} on this shelf yet.${kind ? "" : " Add them from a book's page."}`
               : `No ${kind === "comics" ? "comics" : "books"} here yet.`}
@@ -547,7 +560,7 @@ export function Bookcase({
                           item.entry,
                           <SpineLink
                             href={`/books/${item.entry.book.id}`}
-                            label={spineLabel(item.entry, section.series ? seriesNumber(item.entry) : null)}
+                            label={spineLabel(item.entry, section.series ? seriesNumber(item.entry) : null, loan?.labels[item.entry.id])}
                             title={item.entry.book.title}
                             layout={layoutOf(item.entry)}
                             palette={item.entry.book.cover_url ? palettes?.[item.entry.book.cover_url] : null}
@@ -632,6 +645,7 @@ export function Bookcase({
                             entry={item.entry}
                             note={section.series ? { number: seriesNumber(item.entry), year: null } : noteOf(item.entry)}
                             edge={edge}
+                            label={loan?.labels[item.entry.id]}
                           />,
                           arrangeFor(section),
                         )}
@@ -699,11 +713,11 @@ function spineOf(entry: Entry, genres: ReadonlyMap<string, string>) {
 }
 
 /** What a spine says to a screen reader: the whole title, author, place in the series and rating. */
-function spineLabel(entry: Entry, number: number | null): string {
+function spineLabel(entry: Entry, number: number | null, label?: ShelfLabel): string {
   const { book } = entry;
   return [
     `${number != null ? `#${number} ` : ""}${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`,
-    entry.rating != null ? `rated ${entry.rating / 2} of 5` : null,
+    label ? labelWords(label) : entry.rating != null ? `rated ${entry.rating / 2} of 5` : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -750,22 +764,23 @@ function MissingTile({ book, edge }: { book: MissingBook; edge: ShelfEdge | null
 /**
  * One book standing on the shelf: its cover, then its label on the shelf's edge. On a thin edge its
  * progress or rating below it, or its name (ShelfEdge); with no shelf style (a soft shadow instead
- * of a board) its progress or rating.
+ * of a board) its progress or rating. A `label` of its own (a loan: who has it) shows on every edge.
  */
-function CoverTile({ entry, note, edge }: { entry: Entry; note: BookNote; edge: ShelfEdge | null }) {
+function CoverTile({ entry, note, edge, label }: { entry: Entry; note: BookNote; edge: ShelfEdge | null; label?: ShelfLabel }) {
   const { book } = entry;
-  const caption = noteText(note);
+  const caption = label ? labelWords(label) : noteText(note);
   return (
     <ShelfTile
       href={`/books/${book.id}`}
       book={book}
       glow={entry.status === "reading"}
       edge={edge}
-      label={bookShelfLabel({ title: book.title, author: book.authors[0], status: entry.status, percent: entry.progress_percent, rating: entry.rating, ...note })}
+      label={label ?? bookShelfLabel({ title: book.title, author: book.authors[0], status: entry.status, percent: entry.progress_percent, rating: entry.rating, ...note })}
+      overName={!!label}
       below={
         <>
           {caption && <span className="-mb-1 text-xs text-ink-faint">{caption}</span>}
-          {entry.status === "reading" ? (
+          {label ? null : entry.status === "reading" ? (
             <ProgressBar value={entry.progress_percent} label={`${book.title} progress`} className="h-1" />
           ) : entry.rating != null ? (
             <Stars rating={entry.rating} starClassName="size-3" />

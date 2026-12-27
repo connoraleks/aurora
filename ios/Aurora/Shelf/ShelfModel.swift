@@ -30,6 +30,12 @@ final class ShelfModel {
     private(set) var tags = BookTags.Index.empty
     /// Your copies only you see (none before the private-books migration is live).
     private(set) var privateCopies: Set<UUID> = []
+    /// Your paper copies on the lending shelf or out with a friend, and friends' books you have
+    /// or asked for (none before the lending migration is live).
+    private(set) var lending: [MyCopy] = []
+    private(set) var borrowing: [Borrowing] = []
+    /// The Library's Lending and Borrowed shelves, made from those two.
+    private(set) var loanShelves: [LoanShelf] = []
     private(set) var isLoading = false
     private(set) var error: String?
     private(set) var loadedAt: Date?
@@ -90,6 +96,8 @@ final class ShelfModel {
         async let names = api.stackNames()
         async let tags = api.myBookTags()
         async let privateCopies = api.privateCopies()
+        async let lending = api.myLending()
+        async let borrowing = api.myBorrowing()
 
         let loaded: (library: (entries: [ShelfEntry], placement: ShelfPlacement), me: ProfileSummary?)?
         var failure: String?
@@ -104,6 +112,7 @@ final class ShelfModel {
         let freshNames = try? await names
         let freshTags = try? await tags
         let freshPrivate = try? await privateCopies
+        let freshLoans = (lending: await lending, borrowing: await borrowing)
         // A newer load, or a change shown ahead of its save, is in charge now.
         guard generation == loadGeneration else {
             lateStats.cancel()
@@ -131,6 +140,7 @@ final class ShelfModel {
         stackNames = freshNames ?? stackNames
         self.tags = freshTags ?? self.tags
         self.privateCopies = freshPrivate ?? self.privateCopies
+        showLoans(freshLoans)
         isLoading = false
         version += 1
         Perf.mark("shelf.rows")
@@ -233,6 +243,22 @@ final class ShelfModel {
             }
         }
     }
+
+    /// Reloads only what you lend and borrow: a friend was answered, or a book went back.
+    func reloadLoans() async {
+        async let lending = api.myLending()
+        async let borrowing = api.myBorrowing()
+        showLoans((lending: await lending, borrowing: await borrowing))
+    }
+
+    private func showLoans(_ fresh: (lending: [MyCopy]?, borrowing: [Borrowing]?)) {
+        lending = fresh.lending ?? lending
+        borrowing = fresh.borrowing ?? borrowing
+        loanShelves = Lending.loanShelves(lending: lending, borrowing: borrowing, entries: entries.map { (id: $0.id, bookId: $0.bookId) }, today: Lending.today())
+    }
+
+    /// The friend's copy behind a book's page, while you have it.
+    func borrowed(bookId: UUID) -> Borrowing? { borrowing.first { $0.isHeld(bookId: bookId) } }
 
     /// Reloads your books (returns once they're in; stats follow).
     func refresh() async { await load(force: true) }

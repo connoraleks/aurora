@@ -39,6 +39,9 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     /// A book's number and year, on its shelf label, in a row, or as a small line under a cover
     /// with no shelf style ("#2 · 2025" inside a stack).
     var note: (Item) -> BookNote = { _ in BookNote() }
+    /// What a book's shelf label says instead of your stars or place: who has a copy you lent,
+    /// or when one you borrowed goes back. Nil for every other book.
+    var label: (Item) -> ShelfLabel? = { _ in nil }
     /// A book dropped on a stack tile: add it.
     var dropOnStack: ((_ stack: UUID, _ urls: [URL]) -> Bool)?
     /// Someone's profile: the page a stack of theirs opens (read-only). Nil in your own
@@ -156,7 +159,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                         ForEach(tiles) { tile in
                             switch tile {
                             case .book(let item):
-                                bookLink(item, in: section, swipe: ownEntry(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item), caption: note(item).text) }
+                                bookLink(item, in: section, swipe: ownEntry(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item), caption: label(item)?.words ?? note(item).text) }
                             case .stack(let ref, let name, let entries):
                                 stackLink(ref, name: name, count: entries.count) { StackRow(name: name, entries: entries, image: localCover) }
                             }
@@ -445,6 +448,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 let number = section.summary != nil ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil
                 let label = [
                     "\(number.map { "#\(seriesNumber($0)) " } ?? "")\(item.bookcaseTitle)\(item.bookcaseAuthors.first.map { " by \($0)" } ?? "")",
+                    self.label(item)?.words,
                     item.rating.map { "rated \(Double($0) / 2) of 5" },
                 ].compactMap { $0 }.joined(separator: ", ")
                 return SpinePiece(id: item.id.uuidString, width: shelf * layout.width, height: shelf * layout.height, content: AnyView(
@@ -518,7 +522,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
             case .item(.book(let item)):
                 bookLink(item, in: section, keepsakes: target) {
                     CoverTile(item: item, image: localCover(item), inApp: inApp(item),
-                              note: numbered ? BookNote(number: SeriesShelf.placement(item.bookcaseSeries)?.position) : note(item))
+                              note: numbered ? BookNote(number: SeriesShelf.placement(item.bookcaseSeries)?.position) : note(item), loan: label(item))
                 }
                 .shelfTile(glow: item.status == "reading" ? item.coverPicture(localCover(item)) : nil)
             case .item(.stack(let ref, let name, let entries)):
@@ -984,7 +988,12 @@ struct LabeledCover<Plain: View>: View {
     let label: ShelfLabel
     /// It opens in the app.
     var inApp = false
+    /// Out with somebody: it stands back a little.
+    var faded = false
+    /// `plain` matters more than the name, so it shows on a thin board with names too.
+    var overName = false
     @ViewBuilder var plain: Plain
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.shelfFace) private var face
 
     var body: some View {
@@ -992,11 +1001,12 @@ struct LabeledCover<Plain: View>: View {
         VStack(alignment: .leading, spacing: face?.edge == .labels ? 0 : 8) {
             BookCoverView(title: title, author: author, image: image, url: url, lit: true)
                 .overlay(alignment: .topTrailing) { if inApp { InAppBadge().padding(5) } }
+                .opacity(faded ? Theme.fadedOpacity(scheme) : 1)
                 .stands(on: face, mirroring: picture)
             if let face, face.edge == .labels {
                 ShelfEdgeLabel(label: label, face: face)
                     .mirrors(picture, in: face)
-            } else if face?.edge == .names {
+            } else if face?.edge == .names, !overName {
                 ThinName(number: label.number, title: label.title)
             } else {
                 plain
@@ -1008,27 +1018,44 @@ struct LabeledCover<Plain: View>: View {
     }
 }
 
+/// Who has a lent book, or whose it is, under its cover where there's no label on the shelf's edge.
+struct LoanWords: View {
+    let label: ShelfLabel
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Text(label.words).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            .dynamicTypeSize(...ShelfFace.largestType)
+    }
+}
+
 private struct CoverTile<Item: BookcaseItem>: View {
     let item: Item
     let image: UIImage?
     var inApp = false
     /// Its number in the series, when sorting by series or inside a stack, and there the year it was read.
     var note = BookNote()
+    /// A lent or borrowed copy's own label, instead of your stars or place in it.
+    var loan: ShelfLabel?
 
     var body: some View {
         LabeledCover(
             title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image, url: item.bookcaseCoverURL,
-            label: .book(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, status: item.status,
-                         percent: item.progressPercent, rating: item.rating, note: note),
-            inApp: inApp
+            label: loan ?? .book(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, status: item.status,
+                                 percent: item.progressPercent, rating: item.rating, note: note),
+            inApp: inApp, overName: loan != nil
         ) {
-            if let caption = note.text {
-                Text(caption).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)
-            }
-            if item.status == "reading" {
-                AuroraProgressBar(fraction: item.progressPercent / 100, height: 3)
-            } else if let rating = item.rating {
-                Stars(rating: rating, size: 10)
+            if let loan {
+                LoanWords(label: loan)
+            } else {
+                if let caption = note.text {
+                    Text(caption).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)
+                }
+                if item.status == "reading" {
+                    AuroraProgressBar(fraction: item.progressPercent / 100, height: 3)
+                } else if let rating = item.rating {
+                    Stars(rating: rating, size: 10)
+                }
             }
         }
         .accessibilityElement(children: .ignore)
@@ -1041,8 +1068,9 @@ private struct CoverTile<Item: BookcaseItem>: View {
         if let number = note.number { parts.append("book \(seriesNumber(number))") }
         if let year = note.year { parts.append("read in \(year)") }
         if let author = item.bookcaseAuthors.first { parts.append("by \(author)") }
-        if item.status == "reading" { parts.append("\(Percent.whole(item.progressPercent))% read") }
-        if let rating = item.rating { parts.append(Review.formatStars(rating)) }
+        if let loan { parts.append(loan.words) }
+        if loan == nil, item.status == "reading" { parts.append("\(Percent.whole(item.progressPercent))% read") }
+        if loan == nil, let rating = item.rating { parts.append(Review.formatStars(rating)) }
         if inApp { parts.append("readable in the app") }
         return parts.joined(separator: ", ")
     }

@@ -206,8 +206,8 @@ struct MainTabView: View {
             case .shelf:
                 showFirstScreen(.shelf)
                 links.pending = nil
-            case .discover, .importBooks, .importFile, .libraryTag:
-                // ShelfView switches to Discover, opens the sheet or narrows to the tag, and clears the link.
+            case .discover, .importBooks, .importFile, .libraryTag, .lendingShelf:
+                // ShelfView switches to Discover, opens the sheet or the shelf, or narrows to the tag, and clears the link.
                 selection = .shelf
             case .clubs:
                 showSocial(.clubs)
@@ -257,6 +257,8 @@ struct MainTabView: View {
                     links.pending = .league
                 } else if destination == .cheers {
                     links.pending = .cheers
+                } else if destination == .myLending {
+                    links.pending = .lendingShelf
                 } else if destination == .clubs {
                     showSocial(.clubs)
                     showFirstScreen(.social)

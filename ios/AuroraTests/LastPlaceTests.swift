@@ -61,6 +61,7 @@ final class LastPlaceTests: XCTestCase {
             SeriesStackRoute(key: "earthsea"),
             PhoneBooksRoute(),
             NotificationsRoute(),
+            LendingRoute(), BorrowRoute(copyId: otherId),
             ReadingRoute.stats, ReadingRoute.goals,
             HistoryRoute(), HistoryRoute(day: "2026-12-21"),
             HomeRoute.notifications, HomeRoute.audibleSetup,
