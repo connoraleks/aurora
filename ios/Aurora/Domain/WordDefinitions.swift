@@ -189,12 +189,14 @@ struct WordDefinitions {
         return sentence.range(of: whole, options: [.regularExpression, .caseInsensitive]) ?? sentence.range(of: word, options: .caseInsensitive)
     }
 
-    /// Asked once before the first tagger: without this question iOS doesn't load its English, and
-    /// calls every word "other" (seen on iOS 27.2).
-    private static let iOSKnowsEnglish = NLTagger.availableTagSchemes(for: .word, language: .english).contains(.nameTypeOrLexicalClass)
+    /// Done once before the first tagger: until something asks this, iOS doesn't load its English and
+    /// calls every word "other". The answer itself is no use, it leaves out kinds the tagger then
+    /// tells (both seen on iOS 27.2).
+    private static let loadIOSEnglish: Void = { _ = NLTagger.availableTagSchemes(for: .word, language: .english) }()
 
     private static func kind(of word: String, in sentence: String) -> Kind? {
-        guard iOSKnowsEnglish, let range = Self.range(of: word, in: sentence) else { return nil }
+        guard let range = Self.range(of: word, in: sentence) else { return nil }
+        _ = loadIOSEnglish
         let tagger = NLTagger(tagSchemes: [.nameTypeOrLexicalClass])
         tagger.string = sentence
         tagger.setLanguage(.english, range: sentence.startIndex..<sentence.endIndex)
