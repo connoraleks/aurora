@@ -380,7 +380,7 @@ struct PlaceView: View {
     @ViewBuilder
     private func everything(_ place: any BookPlace) -> some View {
         if places.emptying.contains(key) {
-            AccentButton("Stop downloading") { places.stopEmptying(key) }
+            AccentButton("Stop downloading") { places.stopEmptying(key) }.foregroundStyle(Theme.accent)
         } else if place.reach.trouble == nil, place.books.contains(where: { places.here($0) == nil }) {
             AccentButton("Download all") {
                 Task {
@@ -388,6 +388,8 @@ struct PlaceView: View {
                     if missed > 0 { problem = "\(missed == 1 ? "1 book" : "\(missed) books") couldn't be downloaded. Try again in a while." }
                 }
             }
+            // A heading on Paper gives its own ink to everything in it.
+            .foregroundStyle(Theme.accent)
         }
     }
 
@@ -459,28 +461,24 @@ private struct PlaceBookRow: View {
         let cover = copy.flatMap(library.coverImage) ?? art
         HStack(spacing: 8) {
             Button(action: onOpen) {
-                HStack(spacing: 14) {
-                    BookCoverView(title: copy?.title ?? book.title, author: book.authors.first, image: cover, width: 44)
-                        .opacity(isHere ? 1 : 0.7)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(copy?.title ?? book.title)
-                            .font(Theme.display(16))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(size.isAccessibilitySize ? nil : 2)
-                            .multilineTextAlignment(.leading)
-                        Text(detail(copy, arriving: arriving))
-                            .font(.caption)
-                            .foregroundStyle(Theme.inkMuted)
-                            .lineLimit(size.isAccessibilitySize ? nil : 2)
-                            .multilineTextAlignment(.leading)
-                        if let part = arriving.flatMap({ $0 }) { AuroraProgressBar(fraction: part) }
-                    }
-                    Spacer(minLength: 0)
-                    if arriving == nil, !isHere {
-                        Image(systemName: book.isAtHand ? "arrow.down.circle" : "icloud.and.arrow.down")
-                            .font(.title3)
-                            .foregroundStyle(Theme.accent)
-                            .accessibilityHidden(true)
+                Group {
+                    // In large text the words get the whole row, or they break inside a word.
+                    if size.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                picture(copy, cover, isHere: isHere)
+                                Spacer(minLength: 0)
+                                if arriving == nil, !isHere { arrow }
+                            }
+                            words(copy, arriving: arriving)
+                        }
+                    } else {
+                        HStack(spacing: 14) {
+                            picture(copy, cover, isHere: isHere)
+                            words(copy, arriving: arriving)
+                            Spacer(minLength: 0)
+                            if arriving == nil, !isHere { arrow }
+                        }
                     }
                 }
                 .contentShape(Rectangle())
@@ -510,6 +508,33 @@ private struct PlaceBookRow: View {
     }
 
     private var key: PlaceKey { place.key }
+
+    private func picture(_ copy: LocalBook?, _ cover: UIImage?, isHere: Bool) -> some View {
+        BookCoverView(title: copy?.title ?? book.title, author: book.authors.first, image: cover, width: 44)
+            .opacity(isHere ? 1 : 0.7)
+    }
+
+    private func words(_ copy: LocalBook?, arriving: Double??) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(copy?.title ?? book.title)
+                .font(Theme.display(16))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(size.isAccessibilitySize ? nil : 2)
+            Text(detail(copy, arriving: arriving))
+                .font(.caption)
+                .foregroundStyle(Theme.inkMuted)
+                .lineLimit(size.isAccessibilitySize ? nil : 2)
+            if let part = arriving.flatMap({ $0 }) { AuroraProgressBar(fraction: part) }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private var arrow: some View {
+        Image(systemName: book.isAtHand ? "arrow.down.circle" : "icloud.and.arrow.down")
+            .font(.title3)
+            .foregroundStyle(Theme.accent)
+            .accessibilityHidden(true)
+    }
 
     /// Nil when it isn't on its way, `.some(nil)` until it's known how far.
     private func progress(_ copy: LocalBook?) -> Double?? {
