@@ -972,6 +972,7 @@ private struct CoverTile<Item: BookcaseItem>: View {
     /// A lent or borrowed copy's own label, instead of your stars or place in it.
     var loan: ShelfLabel?
     @Environment(\.shelfFace) private var face
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: face?.edge == .labels ? 0 : 8) {
@@ -983,7 +984,7 @@ private struct CoverTile<Item: BookcaseItem>: View {
                                             percent: item.progressPercent, rating: item.rating, note: note), face: face)
                     .mirrors(item.coverPicture(image), in: face)
             } else if let loan {
-                Text(loan.words).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                Text(loan.words).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
             } else {
                 if let caption = note.text {
                     Text(caption).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)

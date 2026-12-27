@@ -18,6 +18,7 @@ struct LendingShelfView: View {
     @Environment(ShelfModel.self) private var shelf
     @Environment(DeepLinks.self) private var links
     @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(ShelfLook.storageKey) private var shelfLookStored = ""
     @State private var copies: [FriendCopy] = []
     @State private var free: [FreeBook] = []
@@ -138,13 +139,15 @@ struct LendingShelfView: View {
                 .fixedSize(horizontal: false, vertical: true)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 28, alignment: .top)], alignment: .leading, spacing: 0) {
                 ForEach(free) { item in
-                    HStack(spacing: 12) {
+                    // The largest text needs the whole width for the title.
+                    let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+                    row {
                         BookPageLink(bookId: item.book.id, fromCover: true) {
                             HStack(spacing: 12) {
                                 BookCoverView(title: item.book.title, author: item.book.authors.first, url: item.book.coverURL, width: 44)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                                    if let author = item.book.authors.first { Text(author).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1) }
+                                    Text(item.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                                    if let author = item.book.authors.first { Text(author).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? nil : 1) }
                                     Text(item.formats).font(.caption).foregroundStyle(Theme.inkFaint)
                                 }
                                 .multilineTextAlignment(.leading)
@@ -172,11 +175,12 @@ private struct FriendShelfSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
+                SectionHeaderRow {
                     Text(shelf.title).font(Theme.display(22)).foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 8)
+                } trailing: {
                     Text(Bookcase.countLabel(shelf.copies.count)).font(.footnote).foregroundStyle(Theme.inkFaint)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
                 RowDivider()
             }
@@ -196,6 +200,7 @@ private struct FriendCopyTile: View {
     let copy: FriendCopy
     let today: String
     @Environment(\.shelfFace) private var face
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -218,7 +223,7 @@ private struct FriendCopyTile: View {
                 ShelfEdgeLabel(label: label, face: face)
                     .mirrors(picture, in: face)
             } else {
-                Text(label.words).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                Text(label.words).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
             }
         }
         .hoverEffect(.lift)
