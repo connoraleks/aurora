@@ -163,7 +163,7 @@ private struct ConnectedPlaceRow: View {
     }
 }
 
-/// Symbol, name and a line about it, with a word at the end that goes under them in large text.
+/// Symbol, name and a line about it, with a word at the end. In large text they go under each other.
 private struct PlaceRowLabel<End: View>: View {
     let name: String
     let detail: String
@@ -172,27 +172,37 @@ private struct PlaceRowLabel<End: View>: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        let stacks = size >= .accessibility1
-        let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
-        layout {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.body)
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 28)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name).foregroundStyle(Theme.ink)
-                    Text(detail).font(.footnote).foregroundStyle(Theme.inkMuted)
+        Group {
+            if size.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    icon
+                    words
+                    end.font(.subheadline)
                 }
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(spacing: 12) {
+                    icon.frame(width: 28)
+                    words
+                    Spacer(minLength: 0)
+                    end.font(.subheadline)
+                }
             }
-            if !stacks { Spacer(minLength: 0) }
-            end.font(.subheadline)
         }
         .frame(minHeight: 44)
         .contentShape(Rectangle())
+    }
+
+    private var icon: some View {
+        Image(systemName: symbol).font(.body).foregroundStyle(Theme.accent).accessibilityHidden(true)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name).foregroundStyle(Theme.ink)
+            Text(detail).font(.footnote).foregroundStyle(Theme.inkMuted)
+        }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -432,6 +442,7 @@ private struct PlaceBookRow: View {
     let onOpen: () -> Void
 
     @Environment(LibraryStore.self) private var library
+    @Environment(\.dynamicTypeSize) private var size
     @State private var art: UIImage?
     private let places = BookPlaces.shared
 
@@ -455,12 +466,12 @@ private struct PlaceBookRow: View {
                         Text(copy?.title ?? book.title)
                             .font(Theme.display(16))
                             .foregroundStyle(Theme.ink)
-                            .lineLimit(2)
+                            .lineLimit(size.isAccessibilitySize ? nil : 2)
                             .multilineTextAlignment(.leading)
                         Text(detail(copy, arriving: arriving))
                             .font(.caption)
                             .foregroundStyle(Theme.inkMuted)
-                            .lineLimit(2)
+                            .lineLimit(size.isAccessibilitySize ? nil : 2)
                             .multilineTextAlignment(.leading)
                         if let part = arriving.flatMap({ $0 }) { AuroraProgressBar(fraction: part) }
                     }
