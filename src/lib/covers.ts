@@ -25,6 +25,7 @@ import { addEditionReaders } from "@/lib/cover-popularity";
 import { fallbackCover } from "@/lib/fallback-cover";
 import { catalogUserAgent, inBackground, openLibraryJson } from "@/lib/open-library";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isWorkId, keepWorkCover, keptWorkCovers, putOffWorkCover, wantedWorkCovers } from "@/lib/work-covers";
 
 const TIMEOUT_MS = 6000;
 const EDITIONS_PAGE = 200;
@@ -177,12 +178,23 @@ export async function listCoverOptions(book: CoverBook, lang: string): Promise<C
 // Covers that came from Hardcover are its default (usually the original) cover; keep them.
 const KEEP = /^https:\/\/assets\.hardcover\.app\//;
 
+/** The pick made while the book was only a suggestion, so adding it doesn't change its cover. */
+async function pickFromSuggestion(book: CoverBook, lang: string): Promise<AutoPick | null> {
+  if (!isWorkId(book.open_library_id)) return null;
+  const kept = (await keptWorkCovers([book.open_library_id], lang)).get(book.open_library_id);
+  if (!kept?.coverUrl) return null;
+  const rename = kept.localTitle && titleKey(book.title) === titleKey(kept.workTitle ?? "") ? kept.localTitle : null;
+  return { coverUrl: kept.coverUrl, workId: book.open_library_id, title: rename };
+}
+
 /**
- * What a cover check saves for one book: Open Library's pick, else (for a book with no cover
- * at all) Hardcover's or Google Books' picture of it. Throws when Open Library can't be
- * reached, so the book isn't marked as checked.
+ * What a cover check saves for one book: the pick its suggestion showed, else Open Library's
+ * pick, else (for a book with no cover at all) Hardcover's or Google Books' picture of it.
+ * Throws when Open Library can't be reached, so the book isn't marked as checked.
  */
 async function lookUpCover(book: CoverBook, lang: string): Promise<AutoPick> {
+  const suggested = await pickFromSuggestion(book, lang);
+  if (suggested) return KEEP.test(book.cover_url ?? "") ? { ...suggested, coverUrl: null } : suggested;
   // Nobody is watching this book's cover load: let readers' own requests go first.
   const pick = await inBackground(() => autoCover(book, lang)).catch((error: Error): AutoPick => {
     // A 404 means Open Library has nothing for it: record the check rather than retry forever.
@@ -251,13 +263,22 @@ export async function refreshShelfCovers(
   return { checked: results.length, updated: results.filter(Boolean).length, more };
 }
 
+/** The language of whoever is asking, as Open Library writes it; English outside a request. */
+export async function readerLanguage(): Promise<string> {
+  try {
+    return preferredLanguage((await headers()).get("accept-language"));
+  } catch {
+    return "eng";
+  }
+}
+
 /**
  * From a page: once the response is sent, fix a few unchecked covers on the viewer's
  * shelf, so existing books repair themselves and new ones are checked soon after adding.
  */
 export async function scheduleCoverRefresh(supabase: SupabaseClient, userId: string | null | undefined, limit = 30) {
   if (!userId) return;
-  const lang = preferredLanguage((await headers()).get("accept-language"));
+  const lang = await readerLanguage();
   // Cookies can't be read once the response is gone, so carry the access token over.
   // Postgres checks it, so RLS keeps the shelf query to this reader's own books.
   const token = (await supabase.auth.getSession()).data.session?.access_token;
@@ -278,16 +299,50 @@ export interface CoverCatchUp {
   /** Of those, the ones that got a cover. */
   found: number;
   failed: number;
+  /** Suggested books (on nobody's shelf yet) whose cover was picked. */
+  suggested: number;
 }
 
 /**
- * The hourly job: looks again for covers of books that have none (the database decides which
- * are due), until `budgetMs` runs out, nothing is left, or Open Library keeps failing (then
- * the next run picks up where this one stopped).
+ * Picks the covers suggestions are waiting for, the same way a book on a shelf gets its cover,
+ * and keeps them for everybody (src/lib/work-covers.ts). `works` are done first, in their order;
+ * without them, whichever waited longest. Stops after `budgetMs`, or when Open Library keeps
+ * failing: whatever is left stays wanted. Returns how many were picked.
+ */
+export async function pickWantedCovers({ works, lang, budgetMs }: { works?: string[]; lang?: string; budgetMs: number }): Promise<number> {
+  const started = Date.now();
+  let picked = 0;
+  let failuresInARow = 0;
+  for (const wanted of await wantedWorkCovers({ works, lang })) {
+    if (Date.now() - started >= budgetMs || failuresInARow >= 3) break;
+    try {
+      const r = await inBackground(() => workForReader(wanted.workId, wanted.lang, wanted.title)).catch((error: Error) => {
+        // Not there any more: nothing to pick, and nothing to try again soon.
+        if (/responded 404/.test(error.message)) return null;
+        throw error;
+      });
+      await keepWorkCover(wanted, { coverUrl: r?.coverUrl ?? null, workTitle: r?.work.title || null, localTitle: r?.localTitle ?? null });
+      picked += 1;
+      failuresInARow = 0;
+    } catch (error) {
+      failuresInARow += 1;
+      console.warn("Suggested cover: lookup failed", wanted.workId, error instanceof Error ? error.message : error);
+      // To the back of the line, so one work that always fails can't hold up the rest.
+      await putOffWorkCover(wanted);
+    }
+  }
+  return picked;
+}
+
+/**
+ * The job the database runs every ten minutes: looks for covers of books that have none or
+ * one nobody checked (the database decides which are due), then of suggested books, until
+ * `budgetMs` runs out, nothing is left, or Open Library keeps failing (then the next run picks
+ * up where this one stopped).
  */
 export async function catchUpCovers({ budgetMs = 40_000 } = {}): Promise<CoverCatchUp> {
   const admin = createAdminClient();
-  const report: CoverCatchUp = { configured: !!admin, checked: 0, found: 0, failed: 0 };
+  const report: CoverCatchUp = { configured: !!admin, checked: 0, found: 0, failed: 0, suggested: 0 };
   if (!admin) return report;
   const { data, error } = await admin.rpc("cover_catch_up_batch", { p_limit: 20 });
   if (error) {
@@ -317,5 +372,7 @@ export async function catchUpCovers({ budgetMs = 40_000 } = {}): Promise<CoverCa
       console.warn("Cover catch-up: lookup failed", book.id, e instanceof Error ? e.message : e);
     }
   }
+  const left = budgetMs - (Date.now() - started);
+  if (left > 0 && failuresInARow < 3) report.suggested = await pickWantedCovers({ budgetMs: left });
   return report;
 }

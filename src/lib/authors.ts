@@ -11,6 +11,7 @@ import { knownBooks } from "@/lib/book-search";
 import { seriesOfTitles } from "@/lib/book-series";
 import { openLibraryJson } from "@/lib/open-library";
 import { PERSON } from "@/lib/reads";
+import { wearLibraryCovers } from "@/lib/suggested-covers";
 
 /** Author search needs three letters: shorter words match half the catalog. */
 export const MIN_AUTHOR_QUERY = 3;
@@ -92,9 +93,10 @@ export async function worksByAuthor(name: string, openLibraryKey: string | null,
 /**
  * The books with what Book Worms knows about each: whether it's in your library (and which
  * book your copy is), who you know has it, and its series. A series comes from our own catalog
- * first, so it has the name your Library shows, then Open Library, then Hardcover.
+ * first, so it has the name your Library shows, then Open Library, then Hardcover. Each wears
+ * the cover it would have in your library.
  */
-export async function withWhatWeKnow(supabase: SupabaseClient, userId: string, author: string, books: AuthorBook[]): Promise<AuthorBook[]> {
+export async function withWhatWeKnow(supabase: SupabaseClient, userId: string, author: string, books: AuthorBook[], lang = "eng"): Promise<AuthorBook[]> {
   const ids = books.map((b) => b.openLibraryId).filter((id): id is string => !!id);
   const [first, rest, ours, asked] = await Promise.all([
     // A lookup takes 50 books.
@@ -102,6 +104,8 @@ export async function withWhatWeKnow(supabase: SupabaseClient, userId: string, a
     knownBooks(supabase, userId, books.slice(50, 100)),
     supabase.from("books").select("open_library_id, series_name, series_position").in("open_library_id", ids).not("series_name", "is", null),
     seriesOfTitles(author, books.filter((b) => !b.seriesName).map((b) => b.title)),
+    // In place: the cover each one has, or would have, in a library.
+    wearLibraryCovers(supabase, books, lang),
   ]);
   const known = new Map([...first, ...rest]);
   const series = new Map((ours.data ?? []).map((b) => [b.open_library_id as string, b]));
