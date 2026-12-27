@@ -91,13 +91,14 @@ export async function lendingAction(_prev: LendingState, form: FormData): Promis
   return {};
 }
 
-/** Takes a member's book out of this club's library: its owner, or an admin. */
+/** Takes a member's book out of a club's library: its owner, or an admin. With no club, one of your own out of all of them. */
 export async function stopSharingAction(form: FormData): Promise<{ error?: string }> {
-  const ids = z.object({ clubId: z.uuid(), file: z.uuid() }).safeParse({ clubId: form.get("clubId"), file: form.get("file") });
+  const ids = z.object({ clubId: z.uuid().optional(), file: z.uuid() }).safeParse(Object.fromEntries(form));
   if (!ids.success) return { error: LENDING_FAILED };
   const supabase = await createClient();
   const { error } = await supabase.rpc("stop_sharing_file", { p_file: ids.data.file, p_club: ids.data.clubId });
   if (error) return { error: explained(error.message) ?? LENDING_FAILED };
-  refresh(ids.data.clubId);
+  if (ids.data.clubId) refresh(ids.data.clubId);
+  else revalidatePath("/", "layout");
   return {};
 }

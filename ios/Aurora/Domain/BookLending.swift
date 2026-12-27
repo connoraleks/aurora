@@ -12,7 +12,7 @@ enum BookLending {
 
     /// Somebody who has a copy: open right now, or on their phone until a day.
     struct Reader: Codable, Equatable, Hashable {
-        /// Neither when one of you blocked the other.
+        /// Neither when you may not see what they read.
         let userId: UUID?
         let name: String?
         let offlineUntil: String?
@@ -72,6 +72,24 @@ enum BookLending {
             case offline, lent
             case canLend = "can_lend"
         }
+    }
+
+    /// `my_shared_books()`: a book of yours that a club may open, for Settings.
+    struct SharedBook: Decodable, Equatable, Identifiable {
+        /// Why no club can open it right now.
+        enum Pause: String, Decodable {
+            /// You keep it private.
+            case `private`
+            /// Lending is off.
+            case off
+        }
+
+        let id: UUID
+        let title: String
+        let format: Format
+        let copies: Int
+        let clubs: [String]
+        let paused: Pause?
     }
 
     /// What the database says when a book is opened, or is still open: a copy is yours, or why not.
@@ -260,6 +278,19 @@ enum BookLending {
             ("said_no", "The answer was not this time. You can ask again tomorrow."),
         ]
         return known.first { code.contains($0.0) }?.1
+    }
+
+    /// Under a book in "Books you share": "Ebook, 2 copies · Early Birds, Night Owls".
+    static func sharedText(_ book: SharedBook) -> String {
+        "\(name(book.format)), \(book.copies == 1 ? "1 copy" : "\(book.copies) copies") · \(book.clubs.joined(separator: ", "))"
+    }
+
+    /// Why nobody can open one of them right now.
+    static func pausedText(_ paused: SharedBook.Pause) -> String {
+        switch paused {
+        case .private: "Nobody can open it while you keep it private."
+        case .off: "Borrowing is off right now, so nobody can open it."
+        }
     }
 
     // MARK: - Opening one

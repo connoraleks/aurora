@@ -45,6 +45,8 @@ final class LoanPlace: FetchingPlace {
 @Observable
 final class BookLendingStore {
     private(set) var mine = BookLending.Mine()
+    /// The reader's books that clubs may open. Asked for by Settings.
+    private(set) var shared: [BookLending.SharedBook] = []
     /// Books on their way to the reader's iCloud for a club, in the order they were shared.
     private(set) var sharing: [BookLending.Sharing] = []
     /// How far each is.
@@ -118,7 +120,7 @@ final class BookLendingStore {
         asking?.cancel()
         sending?.task.cancel()
         sending = nil
-        (sharing, sent, stuck) = ([], [:], [:])
+        (shared, sharing, sent, stuck) = ([], [], [:], [:])
         (ended, hasLooked) = ([], false)
         for copy in copies.values where copy.isHeld { copy.release(.reader); copy.release(.player) }
         copies = [:]
@@ -306,6 +308,19 @@ final class BookLendingStore {
         sent[item.id] = nil
         stuck[item.id] = nil
         keepSharing()
+    }
+
+    func loadShared() async {
+        guard let desk, let reader, let found = try? await desk.sharedBooks(), self.reader == reader else { return }
+        shared = found
+    }
+
+    /// Takes a book back from every club. Its copy leaves the reader's iCloud with it.
+    func stopSharing(_ book: BookLending.SharedBook) async throws {
+        guard let desk else { throw CloudProblem.notAnswering }
+        try await desk.stopSharing(file: book.id, clubId: nil)
+        shared.removeAll { $0.id == book.id }
+        await changed()
     }
 
     /// The reader changed their mind before it was there.

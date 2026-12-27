@@ -47,7 +47,8 @@ On the development build, signed in to a real account, folded and then unfolded:
     ebook, a comic and an audiobook with a club from one. From the other, away from its Wi-Fi, open
     each: no invitation is asked for. Open your own: theirs closes within about ten seconds, with your
     name. Ask for one offline for a day, say yes, and save it: it opens in airplane mode, and yours
-    waits. Return it. Stop sharing, and see the copy go from Settings > your name > iCloud > Storage.
+    waits. Return it. Stop sharing in Settings > Where your books live, and see the copy go from Settings >
+    your name > iCloud > Storage. Share it again, take the book out of your library, and see it go again.
     Then turn borrowing off on `/reports` and see the open ones close. The tests have only a pretend
     iCloud (`SampleShares`).
 Anything that closes the app, or loses what somebody typed or logged, stops the release.

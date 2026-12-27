@@ -8,7 +8,7 @@
  * Paper books friends lend each other are another thing: src/domain/lending.ts.
  */
 
-import type { ClubFile, FileFormat, FileReader } from "./book-lending-answers";
+import type { ClubFile, FileFormat, FileReader, SharedBook } from "./book-lending-answers";
 import { dayKey, shortDay } from "./days";
 
 export const MAX_COPIES = 10;
@@ -98,6 +98,14 @@ export function booksToBorrow(files: readonly ClubFile[]): ClubFile["book"][] {
   for (const { book } of files) if (!books.has(book.id)) books.set(book.id, book);
   return [...books.values()];
 }
+
+/** Under a book in "Books you share": "Ebook, 2 copies · Early Birds, Night Owls". */
+export const sharedText = ({ format, copies, clubs }: Pick<SharedBook, "format" | "copies" | "clubs">): string =>
+  `${formatName(format)}, ${copies === 1 ? "1 copy" : `${copies} copies`} · ${clubs.join(", ")}`;
+
+/** Why nobody can open one of them right now. */
+export const pausedText = (paused: SharedBook["paused"]): string | null =>
+  paused && { private: "Nobody can open it while you keep it private.", off: "Borrowing is off right now, so nobody can open it." }[paused];
 
 const REFUSALS: readonly [string, string][] = [
   ["lending_is_off", "Borrowing books is off for this club right now."],

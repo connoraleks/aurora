@@ -107,6 +107,16 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
         }
     }
 
+    func sharedBooks() async throws -> [BookLending.SharedBook] {
+        try online()
+        return now.mine.lent.map { .init(id: $0.fileId, title: "Dune", format: $0.format, copies: $0.copies, clubs: ["The Night Owls"], paused: nil) }
+    }
+
+    func stopSharing(file: UUID, clubId: UUID?) async throws {
+        try online()
+        lock.withLock { state.mine.lent.removeAll { $0.fileId == file } }
+    }
+
     // MARK: - iCloud
 
     private static let front = "https://www.icloud.com/share/"
@@ -209,6 +219,7 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
         /// What Priya asks you.
         var isAsked = SampleShares.wanted != "lentout"
         var priyaHasIt = false
+        var hasStopped = false
     }
 
     /// The database's functions, with books of the sample club. Nil for one that isn't about this.
@@ -240,6 +251,12 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
             }
             if shelf.isOffline { answer["offline"] = [["file_id": F.s(salt), "phone": F.s(phone), "until": myDays, "keep": true] as [String: Any]] }
             return answer
+        case "my_shared_books":
+            guard isMine, !shelf.hasStopped else { return [Any]() }
+            return [
+                ["id": F.s(F.id(984)), "title": F.book(F.ember)["title"] ?? "", "format": "ebook", "copies": shelf.copies, "clubs": ["The Night Owls"], "paused": NSNull()] as [String: Any],
+                ["id": F.s(F.id(985)), "title": F.book(F.tide)["title"] ?? "", "format": "audiobook", "copies": 1, "clubs": ["Sunday Mysteries", "The Night Owls"], "paused": "private"] as [String: Any],
+            ]
         case "club_book_files":
             guard wanted != "off" else { return ["can_lend": false, "files": [Any]()] as [String: Any] }
             func file(_ id: UUID, _ book: UUID, _ format: String, by owner: UUID, copies: Int, readers: [[String: Any]]) -> [String: Any] {
@@ -281,7 +298,10 @@ final class SampleShares: BookCloud, LendingDesk, @unchecked Sendable {
             if let new = params["p_copies"] as? Int { shelf.copies = new }
             return NSNull()
         case "share_book_file": return F.s(F.id(985))
-        case "close_book_file", "ask_for_file_back", "stop_sharing_file": return NSNull()
+        case "stop_sharing_file":
+            shelf.hasStopped = true
+            return NSNull()
+        case "close_book_file", "ask_for_file_back": return NSNull()
         default: return nil
         }
     }

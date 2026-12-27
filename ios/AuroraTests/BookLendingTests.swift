@@ -28,7 +28,7 @@ final class BookLendingTests: XCTestCase {
         XCTAssertEqual(BookLending.copiesText(file(free: 0, readers: [reader(until: later)]), me: me), "Sage has it offline until \(day)")
         XCTAssertEqual(BookLending.copiesText(file(copies: 2, free: 0, readers: [reader(), reader()]), me: me), "All 2 copies are in use")
         XCTAssertEqual(BookLending.copiesText(file(copies: 2, free: 1, readers: [reader("Me", id: me)]), me: me), "You have this open")
-        // Somebody one of you blocked has no name here.
+        // Somebody whose reading you may not see has no name here.
         XCTAssertEqual(BookLending.copiesText(file(free: 0, readers: [reader(nil, id: nil)]), me: me), "Someone has this open")
         XCTAssertEqual(BookLending.readerText(reader(until: later, wanted: true), me: me), "Sage has it offline until \(day), asked back")
     }
@@ -65,6 +65,16 @@ final class BookLendingTests: XCTestCase {
         XCTAssertEqual(BookLending.myRequestText(.init(days: 3, status: .asked), owner: "Ana"), "You asked Ana for 3 days. Waiting for an answer.")
         XCTAssertEqual(BookLending.myRequestText(.init(days: 3, status: .allowed), owner: "Ana"), "Ana said yes to 3 days. They start when you save it, within a week.")
         XCTAssertEqual(BookLending.myRequestText(.init(days: 3, status: .declined), owner: "Ana"), "Ana said not this time. You can ask again tomorrow.")
+    }
+
+    func testWhatYouShare() {
+        func shared(_ format: BookLending.Format, copies: Int, clubs: [String]) -> String {
+            BookLending.sharedText(.init(id: UUID(), title: "Dune", format: format, copies: copies, clubs: clubs, paused: nil))
+        }
+        XCTAssertEqual(shared(.ebook, copies: 1, clubs: ["Early Birds"]), "Ebook, 1 copy · Early Birds")
+        XCTAssertEqual(shared(.audiobook, copies: 2, clubs: ["Early Birds", "Night Owls"]), "Audiobook, 2 copies · Early Birds, Night Owls")
+        XCTAssertEqual(BookLending.pausedText(.private), "Nobody can open it while you keep it private.")
+        XCTAssertEqual(BookLending.pausedText(.off), "Borrowing is off right now, so nobody can open it.")
     }
 
     func testRefusalsInWords() {

@@ -16,6 +16,10 @@ protocol LendingDesk {
     func giveBack(_ file: UUID, phone: UUID) async throws
     /// Lends a book that is in the reader's iCloud to a club.
     func shareFile(_ book: BookLending.Sharing, at address: URL) async throws
+    /// The reader's books that clubs may open, also those they can't right now.
+    func sharedBooks() async throws -> [BookLending.SharedBook]
+    /// Takes a book back from a club, or from every club.
+    func stopSharing(file: UUID, clubId: UUID?) async throws
 }
 
 private enum LendingCalls {
@@ -23,7 +27,7 @@ private enum LendingCalls {
     struct Club: Encodable, Sendable { let p_club: UUID }
     struct FileOnly: Encodable, Sendable { let p_file: UUID }
     struct FileAndPhone: Encodable, Sendable { let p_file: UUID, p_phone: UUID }
-    struct FileAndClub: Encodable, Sendable { let p_file: UUID, p_club: UUID }
+    struct FileAndClub: Encodable, Sendable { let p_file: UUID, p_club: UUID? }
 
     /// The database's refusals say what happened; any other failure stays what it is.
     static func inWords(_ error: Error) -> Error {
@@ -52,6 +56,10 @@ extension AuroraAPI: LendingDesk {
         let _: UUID = try await lend("share_book_file", Params(p_club: book.clubId, p_key: book.key, p_url: address.absoluteString, p_book: book.bookId,
                                                                p_format: book.format.rawValue, p_copies: book.copies))
     }
+
+    func sharedBooks() async throws -> [BookLending.SharedBook] { try await lend("my_shared_books", LendingCalls.None()) }
+
+    func stopSharing(file: UUID, clubId: UUID?) async throws { try await tell("stop_sharing_file", LendingCalls.FileAndClub(p_file: file, p_club: clubId)) }
 
     // MARK: Open books
 
@@ -92,6 +100,4 @@ extension AuroraAPI: LendingDesk {
         struct Params: Encodable, Sendable { let p_file: UUID, p_copies: Int }
         try await tell("set_shared_copies", Params(p_file: file, p_copies: copies))
     }
-
-    func stopSharing(file: UUID, clubId: UUID) async throws { try await tell("stop_sharing_file", LendingCalls.FileAndClub(p_file: file, p_club: clubId)) }
 }

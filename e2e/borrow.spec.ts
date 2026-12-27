@@ -23,7 +23,7 @@ const borrowed = (page: Page, says: RegExp | string) => page.getByRole("listitem
  * which only the iPhone app reaches, so the phones' part is what they ask the database.
  */
 test("one copy of a book file is one open book, and its owner comes first", async ({ reader }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const [owner, sage, ash] = await Promise.all([reader("Robin Tester"), reader("Sage Tester"), reader("Ash Tester")]);
   const club = await startClub(owner.page, "Early Birds");
   const clubId = club.split("/").pop()!;
@@ -78,4 +78,21 @@ test("one copy of a book file is one open book, and its owner comes first", asyn
   await sagesPhone("return_book_file", { p_file: file, p_phone: sagesDevice });
   await ash.page.reload();
   await expect(borrowed(ash.page, /Free to open/)).toBeVisible();
+
+  // Sage lets nobody see their reading: the club sees that it's open, and not who has it.
+  await sagesPhone("open_book_file", { p_file: file, p_phone: sagesDevice });
+  await sage.page.goto("/settings#privacy");
+  await sage.page.getByRole("radiogroup", { name: "Who can see my reading" }).getByRole("radio", { name: "Only me" }).click();
+  await expect(async () => {
+    await ash.page.reload();
+    await expect(borrowed(ash.page, "Someone has this open")).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+
+  // Robin ends it in Settings.
+  await owner.page.goto("/settings");
+  await expect(owner.page.getByText("Ebook, 1 copy · Early Birds")).toBeVisible();
+  await owner.page.getByRole("button", { name: "Stop sharing The Salt Road" }).click();
+  await owner.page.getByRole("alertdialog").getByRole("button", { name: "Stop sharing" }).click();
+  await expect(owner.page.getByText("Books you share")).toHaveCount(0);
+  expect(await sagesPhone<Opened>("keep_book_open", { p_file: file, p_phone: sagesDevice })).toMatchObject({ open: false, why: "not_shared" });
 });

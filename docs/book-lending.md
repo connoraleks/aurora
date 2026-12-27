@@ -13,6 +13,23 @@ Book files never pass through us. The rules are ours and the storage is the owne
 | The borrower's iPhone (`OpenCopy`, `RemoteFile`) | Asks for a copy, reads the book from there, says every ten seconds that it is still open, and closes when told to. |
 | The website | Shows and manages all of it. It has no reader, and sharing starts on the iPhone. |
 
+## How long a book is shared
+
+Until its owner stops, which they can do on the club's page for the book or in Settings under Where your
+books live, "Books you share" (on the website: Settings, Reading). It also ends by itself, for good, when
+the owner leaves the club or is removed, and when the book leaves their library: triggers on
+`club_memberships` and `user_books`. Coming back doesn't share it again. The owner's app takes the copy out
+of iCloud the next time it asks us.
+
+A book its owner makes private stays shared but nobody can open it, and Settings says so.
+
+## Who sees who has it
+
+A club always sees that a copy is out. It sees whose hands it is in only where that person's reading is
+open to the viewer (their library, "Reading now" for a book that is open, and a book they keep private).
+Everybody else reads "Someone". An owner also knows who has it offline, because they said yes to them.
+The rule is `app.who_has_it`.
+
 ## When a book closes
 
 - The owner opens theirs, a clubmate's days offline start on the last copy, or it isn't shared any
@@ -70,7 +87,8 @@ goes to nobody else.
 
 "Borrowing book files" on `/reports`: for everybody, or club by club. It works without an app update.
 Open books close, and nobody gets an address. The copies stay in their owners' iCloud meanwhile, so
-turning it on again brings everything back.
+turning it on again brings everything back. Until then a member can still take theirs out in Settings,
+under "Books you share".
 
 ## The home computer version
 

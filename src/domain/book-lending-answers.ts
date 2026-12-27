@@ -8,7 +8,7 @@ import { z } from "zod";
 export const FILE_FORMATS = ["ebook", "comic", "audiobook"] as const;
 export type FileFormat = (typeof FILE_FORMATS)[number];
 
-/** Somebody who has a copy: open right now, or on their phone until a day. No name when either of you blocked the other. */
+/** Somebody who has a copy: open right now, or on their phone until a day. No name when you may not see what they read. */
 const readerSchema = z.object({ user_id: z.string().nullable(), name: z.string().nullable(), offline_until: z.string().nullable(), wanted: z.boolean() });
 export type FileReader = z.infer<typeof readerSchema>;
 
@@ -51,6 +51,20 @@ export function parseClubFiles(data: unknown): ClubFiles {
   const found = clubFilesSchema.safeParse(data);
   return found.success ? { canLend: found.data.can_lend, files: found.data.files } : { canLend: false, files: [] };
 }
+
+const sharedBookSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  format: z.enum(FILE_FORMATS),
+  copies: z.number(),
+  clubs: z.array(z.string()),
+  /** Why no club can open it right now: you keep it private, or lending is off. */
+  paused: z.enum(["private", "off"]).nullable(),
+});
+/** A book of yours that a club may open. */
+export type SharedBook = z.infer<typeof sharedBookSchema>;
+/** `my_shared_books()`. */
+export const parseSharedBooks = (data: unknown): SharedBook[] => z.array(sharedBookSchema).safeParse(data).data ?? [];
 
 const operatorSchema = z.object({
   is_on: z.boolean(),

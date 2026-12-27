@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { booksToBorrow, canBorrow, copiesText, explained, filesOf, lendingLabel, myRequestText, otherReaders, readerText, requestText, yesMeans } from "./book-lending";
-import { parseClubFiles, parseOperatorLending, type ClubFile, type FileReader } from "./book-lending-answers";
+import { booksToBorrow, canBorrow, copiesText, explained, filesOf, lendingLabel, myRequestText, otherReaders, pausedText, readerText, requestText, sharedText, yesMeans } from "./book-lending";
+import { parseClubFiles, parseOperatorLending, parseSharedBooks, type ClubFile, type FileReader } from "./book-lending-answers";
 
 const later = "2027-01-03T12:00:00Z";
 const zone = "America/New_York";
@@ -18,7 +18,7 @@ describe("lending book files in a club", () => {
     expect(copiesText(file({ free: 0, readers: [reader({ offline_until: later })] }), "me", zone)).toBe("Sage has it offline until Jan 3");
     expect(copiesText(file({ copies: 2, free: 0, readers: [reader(), reader({ user_id: "leo" })] }), "me", zone)).toBe("All 2 copies are in use");
     expect(copiesText(file({ copies: 2, free: 1, readers: [me] }), "me", zone)).toBe("You have this open");
-    // Somebody one of you blocked has no name here.
+    // Somebody whose reading you may not see has no name here.
     expect(copiesText(file({ free: 0, readers: [reader({ user_id: null, name: null })] }), "me", zone)).toBe("Someone has this open");
     expect(readerText(reader({ offline_until: later, wanted: true }), "me", zone)).toBe("Sage has it offline until Jan 3, asked back");
   });
@@ -48,6 +48,15 @@ describe("lending book files in a club", () => {
     expect(myRequestText({ days: 3, status: "asked" }, "Ana")).toBe("You asked Ana for 3 days. Waiting for an answer.");
     expect(myRequestText({ days: 3, status: "allowed" }, "Ana")).toBe("Ana said yes to 3 days. They start when you save it in the iPhone app, within a week.");
     expect(myRequestText({ days: 3, status: "declined" }, "Ana")).toBe("Ana said not this time. You can ask again tomorrow.");
+  });
+
+  it("lists what you share, and why nobody can open it", () => {
+    expect(sharedText({ format: "ebook", copies: 1, clubs: ["Early Birds"] })).toBe("Ebook, 1 copy · Early Birds");
+    expect(sharedText({ format: "audiobook", copies: 2, clubs: ["Early Birds", "Night Owls"] })).toBe("Audiobook, 2 copies · Early Birds, Night Owls");
+    expect(pausedText(null)).toBeNull();
+    expect(pausedText("private")).toBe("Nobody can open it while you keep it private.");
+    expect(pausedText("off")).toBe("Borrowing is off right now, so nobody can open it.");
+    expect(parseSharedBooks(null)).toEqual([]);
   });
 
   it("puts the database's refusals in words", () => {

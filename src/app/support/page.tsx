@@ -58,8 +58,9 @@ export default function SupportPage() {
             how many copies you own. The app puts a copy in your own iCloud for your club to read from, which takes as much room
             there as the book. One copy is one open book: nothing is kept on a clubmate&rsquo;s phone when they close it, and when
             you open it yourself, theirs closes. They can ask to take it offline for 1, 3 or 7 days, and you say yes or no each
-            time. Everyone needs to be signed in to iCloud on their iPhone. Only share books you&rsquo;re allowed to lend. When you
-            stop sharing, the app deletes the copy from your iCloud.
+            time. Everyone needs to be signed in to iCloud on their iPhone. Only share books you&rsquo;re allowed to lend. You
+            can stop any time, in Settings under Books you share. It also ends when you leave the club or take the book out of
+            your library. The app then deletes the copy from your iCloud.
           </Faq>
           <Faq q="How do I free up space on my phone without losing a book?">
             Hold a book from your iCloud, your home server or Dropbox in your files and choose Remove download. It stays in your

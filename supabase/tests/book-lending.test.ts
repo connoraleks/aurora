@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "./harness";
 
 /** Lending book files in a club (20270405000200_book_file_lending.sql): the copies are counted right, and the switch turns it all off. */
@@ -166,6 +166,38 @@ describe("the copies", () => {
     await db.admin("delete from public.blocks");
   });
 
+  it("names nobody whose reading the club can't see, except to themselves", async () => {
+    const setting = (column: string, value: unknown) => db.admin(`insert into public.user_settings (user_id, ${column}) values ($1, $2) on conflict (user_id) do update set ${column} = excluded.${column}`, [ana, value]);
+    const seen = async (user: string) => (await files(user))[0].readers[0];
+    const nobody = { user_id: null, name: null };
+    await open(ana);
+    expect(await seen(ben)).toMatchObject({ user_id: ana });
+
+    await setting("shelf_visibility", "only_me");
+    for (const user of [ben, owner]) expect(await seen(user)).toMatchObject(nobody);
+    expect((await open(ben)).readers).toMatchObject([nobody]);
+    expect((await lending(owner)).lent[0].readers).toMatchObject([nobody]);
+    expect(await seen(ana)).toMatchObject({ user_id: ana });
+    await setting("shelf_visibility", "friends_and_clubs");
+
+    await setting("show_reading_now", false);
+    expect(await seen(ben)).toMatchObject(nobody);
+    await setting("show_reading_now", true);
+
+    await db.admin("insert into public.user_books (user_id, book_id, status, private) values ($1, $2, 'reading', true)", [ana, bookId]);
+    expect(await seen(ben)).toMatchObject(nobody);
+    await db.admin("delete from public.user_books where user_id = $1", [ana]);
+    expect(await seen(ben)).toMatchObject({ user_id: ana });
+  });
+
+  it("the owner knows who has it offline with their own yes, and nobody else does", async () => {
+    await db.admin("insert into public.user_settings (user_id, shelf_visibility) values ($1, 'only_me') on conflict (user_id) do update set shelf_visibility = 'only_me'", [ana]);
+    await goOffline(ana);
+    expect((await files(owner))[0].readers).toMatchObject([{ user_id: ana }]);
+    expect((await files(ben))[0].readers).toMatchObject([{ user_id: null, name: null }]);
+    await db.admin("delete from public.user_settings where user_id = $1", [ana]);
+  });
+
   it("nobody closes, or changes, what isn't theirs", async () => {
     await open(ana);
     await close(ben);
@@ -277,6 +309,76 @@ describe("taking one offline", () => {
     expect(await open(owner)).toMatchObject({ open: true });
     expect(await stillOpen(ben)).toMatchObject({ why: "owner" });
     expect(await stillOpen(ana)).toMatchObject({ open: true });
+  });
+});
+
+describe("a share ends", () => {
+  type Shared = { id: string; title: string; copies: number; clubs: string[]; paused: string | null };
+  const shared = (user = owner) => one<Shared[]>(user, "public.my_shared_books()");
+  const leave = () => db.as(ben, (q) => q("delete from public.club_memberships where club_id = $1 and user_id = $2", [otherClub, ben]));
+  const rejoin = () => db.admin("insert into public.club_memberships (club_id, user_id, role) values ($1, $2, 'member')", [otherClub, ben]);
+  const bens = async () => {
+    await db.admin("insert into public.user_books (user_id, book_id, status) values ($1, $2, 'finished')", [ben, bookId]);
+    return one<string>(ben, "public.share_book_file($1, $2, $3, $4, 'ebook', 1)", [clubId, "55555555-5555-4555-8555-555555555555", URL, bookId]);
+  };
+  beforeEach(() => db.admin("insert into app.book_lending_clubs (club_id) values ($1)", [otherClub]));
+  afterEach(async () => {
+    await db.admin("delete from app.book_lending_clubs where club_id = $1", [otherClub]);
+    await db.admin("delete from public.user_books where user_id = $1", [ben]);
+  });
+
+  it("when its owner leaves the club, and doesn't come back with them", async () => {
+    fileId = await bens();
+    await one(ben, "public.share_book_file($1, $2, $3, $4, 'ebook', 1)", [otherClub, "55555555-5555-4555-8555-555555555555", URL, bookId]);
+    expect(await shared(ben)).toMatchObject([{ clubs: ["Lenders", "Others"] }]);
+    await leave();
+    await rejoin();
+    expect(await files(owner, otherClub)).toEqual([]);
+    // The other club still has it.
+    expect(await shared(ben)).toMatchObject([{ clubs: ["Lenders"] }]);
+    expect(await open(ana)).toMatchObject({ open: true });
+  });
+
+  it("when the book leaves its owner's library, and their phone hears that nobody can open it", async () => {
+    fileId = await bens();
+    await open(ana);
+    await db.as(ben, (q) => q("delete from public.user_books where book_id = $1", [bookId]));
+    expect(await stillOpen(ana)).toMatchObject({ open: false, why: "not_shared" });
+    expect((await lending(ben)).lent).toEqual([]);
+    expect(await shared(ben)).toEqual([]);
+    // Its owner's own copy of the same book is another one.
+    expect(await shared()).toMatchObject([{ title: "Ours to Lend" }]);
+  });
+
+  it("with what was asked about it", async () => {
+    await ask(ana);
+    await ask(ben);
+    await answer(true);
+    await one(owner, "public.stop_sharing_file($1)", [fileId]);
+    expect(await told(owner)).toEqual([]);
+    await share();
+    expect((await files(owner))[0].requests).toEqual([]);
+    expect(await takeOffline(ana)).toMatchObject({ why: "not_allowed" });
+  });
+
+  it("in every club at once, for its owner only", async () => {
+    await share(1, otherClub);
+    await one(ana, "public.stop_sharing_file($1)", [fileId]);
+    expect(await shared()).toMatchObject([{ id: fileId, copies: 1, clubs: ["Lenders", "Others"], paused: null }]);
+    await one(owner, "public.stop_sharing_file($1)", [fileId]);
+    expect(await shared()).toEqual([]);
+    expect(await files(ana)).toEqual([]);
+  });
+
+  it("and its owner can still see and end one that nobody can open right now", async () => {
+    await db.admin("update public.user_books set private = true where user_id = $1", [owner]);
+    expect(await shared()).toMatchObject([{ paused: "private" }]);
+    await db.admin("update public.user_books set private = false where user_id = $1", [owner]);
+    await db.admin("update app.book_lending set is_on = false");
+    expect(await shared()).toMatchObject([{ paused: "off" }]);
+    await one(owner, "public.stop_sharing_file($1)", [fileId]);
+    expect(await shared()).toEqual([]);
+    expect((await lending(owner)).lent).toEqual([]);
   });
 });
 

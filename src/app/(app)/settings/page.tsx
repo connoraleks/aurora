@@ -8,6 +8,7 @@ import { hasPassword } from "@/domain/auth";
 import { notifyPrefs } from "@/domain/notifications";
 import { APP_STORE_URL, DATA_CREDITS, SUPPORT_EMAIL } from "@/domain/site";
 import { countOperatorOpenReports, getMyProfile, getMySettings, isOperator } from "@/lib/data";
+import { getSharedBooks } from "@/lib/book-lending";
 import { getLeagueJoined } from "@/lib/competition";
 import { loadFinishMoment } from "@/lib/finish-moment";
 import { getNotifySettings } from "@/lib/notifications";
@@ -23,6 +24,7 @@ import { AppearanceSettings, LeagueSetting, PrivacySettings, ReadingSettings } f
 import { NotificationSettings } from "./notification-settings";
 import { ProfileForm } from "./profile-form";
 import { SectionNav } from "./section-nav";
+import { SharedBooks } from "./shared-books";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -39,7 +41,7 @@ const SECTIONS = [
 ] as const;
 
 export default async function SettingsPage() {
-  const [profile, settings, viewer, notify, operator, openReports, leagueJoined, appTheme] = await Promise.all([
+  const [profile, settings, viewer, notify, operator, openReports, leagueJoined, appTheme, sharedBooks] = await Promise.all([
     getMyProfile(),
     getMySettings(),
     getViewer(),
@@ -48,6 +50,7 @@ export default async function SettingsPage() {
     countOperatorOpenReports(),
     getLeagueJoined(),
     getMyAppTheme(),
+    getSharedBooks(),
   ]);
   if (!profile || !viewer) return null;
 
@@ -112,6 +115,7 @@ export default async function SettingsPage() {
               </Link>
             </p>
           </div>
+          {sharedBooks.length > 0 && <SharedBooks books={sharedBooks} />}
         </CardBody>
       </Card>
 

@@ -412,6 +412,20 @@ final class BorrowedBookTests: XCTestCase {
         XCTAssertTrue(sample.now.mine.lent.isEmpty)
     }
 
+    func testStopSharingInSettings() async throws {
+        lending.share(try own(), as: UUID(), with: UUID(), copies: 1)
+        try await soon("It never got there.") { self.lending.sharing.isEmpty && !self.lending.mine.lent.isEmpty }
+        await lending.loadShared()
+        let book = try XCTUnwrap(lending.shared.first)
+        sample.now.isOnline = false
+        do { try await lending.stopSharing(book); XCTFail("It said it stopped.") } catch {}
+        XCTAssertEqual(lending.shared, [book])
+        sample.now.isOnline = true
+        try await lending.stopSharing(book)
+        XCTAssertTrue(lending.shared.isEmpty)
+        try await soon("It stayed in iCloud.") { self.sample.now.pieces.isEmpty }
+    }
+
     func testWhatIsNotSharedAnyMoreLeavesYourICloud() async throws {
         lending.share(try own(), as: UUID(), with: UUID(), copies: 1)
         try await soon("It never got there.") { self.lending.sharing.isEmpty && !self.lending.mine.lent.isEmpty }

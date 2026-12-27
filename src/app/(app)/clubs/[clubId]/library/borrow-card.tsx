@@ -48,6 +48,7 @@ export function BorrowCard({
     <Card>
       <CardBody className="flex flex-col gap-2">
         <h3 className="font-display text-lg font-semibold">{allMine ? "Shared with the club" : "Borrow it"}</h3>
+        {!allMine && <p className="text-sm text-ink">{BOOK_LENDING_COPY.openIt}</p>}
         <ul className="flex flex-col divide-y divide-line">
           {files.map((file) => (
             <li key={file.id} className="flex flex-col gap-3 py-3">
@@ -55,7 +56,7 @@ export function BorrowCard({
             </li>
           ))}
         </ul>
-        <p className="text-sm text-ink-muted">{allMine ? BOOK_LENDING_COPY.myNote : `${BOOK_LENDING_COPY.openIt} ${BOOK_LENDING_COPY.note}`}</p>
+        <p className="text-sm text-ink-muted">{allMine ? BOOK_LENDING_COPY.myNote : BOOK_LENDING_COPY.note}</p>
       </CardBody>
     </Card>
   );

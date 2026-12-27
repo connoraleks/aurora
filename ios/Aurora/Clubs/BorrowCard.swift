@@ -70,7 +70,8 @@ struct BorrowCard: View {
                     if isMine(file) || model.club?.myRole.isAdmin == true { more(file) }
                 }
             }
-            ForEach(readers, id: \.self) { reader in
+            // Two whose names you don't see are alike.
+            ForEach(Array(readers.enumerated()), id: \.offset) { _, reader in
                 FileReaderRow(reader: reader, me: model.me, askBack: isMine(file) ? { askBack(reader, for: file) } : nil)
             }
             ForEach(file.requests ?? []) { question($0, about: file) }

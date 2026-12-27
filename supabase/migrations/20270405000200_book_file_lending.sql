@@ -19,6 +19,7 @@
 --     out until its days are over or the phone says the file is gone, for its owner too, because a
 --     phone with no signal can't be told to close it. The phone locks and deletes it by itself.
 --   * One count for each member's file, however many clubs it is shared with.
+--   * It is shared for as long as its owner is in the club and has the book in their library.
 --
 -- The switches (app.book_lending, app.book_lending_clubs): off everywhere, on for chosen clubs, or
 -- on for every club, which is how it starts (Connor's choice, 2026-12-27). Turning it off closes
@@ -193,8 +194,9 @@ as $$
   from public.shared_files f where f.id = p_file;
 $$;
 
--- Who has a copy: a club sees that, like a book gone from a shelf. No name for somebody the caller
--- blocked, or who blocked them.
+-- Who has a copy: a club sees that one is out, like a book gone from a shelf. Whose hands it is in is
+-- told only to those who may see that person's reading, as everywhere else: their library, what they
+-- are reading now, and a book they keep private. Its owner also knows who has it with their own yes.
 create function app.who_has_it(p_file uuid)
 returns jsonb
 language sql
@@ -203,11 +205,17 @@ security definer
 set search_path = ''
 as $$
   select coalesce(jsonb_agg(jsonb_build_object(
-      'user_id', case when not x.hidden then x.reader_id end, 'name', case when not x.hidden then x.display_name end,
+      'user_id', case when x.named then x.reader_id end, 'name', case when x.named then x.display_name end,
       'offline_until', x.offline_until, 'wanted', x.wanted_at is not null) order by x.opened_at), '[]')
   from (
-    select r.*, p.display_name, app.is_blocked_pair(auth.uid(), r.reader_id) as hidden
-    from public.file_readers r join public.profiles p on p.id = r.reader_id
+    select r.*, p.display_name,
+      r.reader_id = auth.uid()
+        or (r.offline_until is not null and f.owner_id = auth.uid() and not app.is_blocked_pair(auth.uid(), r.reader_id))
+        or (app.can_see_reader(r.reader_id) and (r.offline_until is not null or app.shows_reading_now(r.reader_id))
+          and not app.keeps_private(r.reader_id, f.book_id)) as named
+    from public.file_readers r
+    join public.shared_files f on f.id = r.file_id
+    join public.profiles p on p.id = r.reader_id
     where r.file_id = p_file and app.has_copy(r)
   ) x;
 $$;
@@ -293,8 +301,9 @@ security definer
 set search_path = ''
 as $$ update public.shared_files set copies = p_copies where id = p_file and owner_id = auth.uid(); $$;
 
--- Anyone reading it through that club is closed. Whoever shares a book takes it back, and so may a club's admins.
-create function public.stop_sharing_file(p_file uuid, p_club uuid)
+-- Anyone reading it through that club is closed. Whoever shares a book takes it back, from one club or
+-- from all of them at once, and a club's admins may from theirs.
+create function public.stop_sharing_file(p_file uuid, p_club uuid default null)
 returns void
 language sql
 volatile
@@ -303,9 +312,84 @@ set search_path = ''
 as $$
   delete from public.shared_file_clubs fc
   using public.shared_files f
-  where fc.file_id = p_file and fc.club_id = p_club and f.id = fc.file_id
-    and (f.owner_id = auth.uid() or app.is_club_admin(p_club));
+  where fc.file_id = p_file and (p_club is null or fc.club_id = p_club) and f.id = fc.file_id
+    and (f.owner_id = auth.uid() or (fc.club_id = p_club and app.is_club_admin(p_club)));
 $$;
+
+-- What the caller shares, for Settings: also what a club can't open right now, which no club's page
+-- shows them. 'private' and 'off' say why.
+create function public.my_shared_books()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', f.id, 'title', b.title, 'format', f.format, 'copies', f.copies, 'clubs', c.clubs,
+      'paused', case when app.keeps_private(f.owner_id, f.book_id) then 'private' when not c.is_on then 'off' end)
+    order by b.title, f.format), '[]')
+  from public.shared_files f
+  join public.books b on b.id = f.book_id
+  cross join lateral (
+    select jsonb_agg(cl.name order by cl.name) as clubs, bool_or(app.club_may_lend(cl.id)) as is_on
+    from public.shared_file_clubs fc join public.clubs cl on cl.id = fc.club_id
+    where fc.file_id = f.id
+  ) c
+  where f.owner_id = auth.uid() and c.clubs is not null;
+$$;
+
+-- A share never outlives its owner's place in the club, however that ended, or the book's in their
+-- library. Coming back doesn't share it again.
+create function app.shares_end_with_membership()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.shared_file_clubs fc using public.shared_files f
+  where f.id = fc.file_id and f.owner_id = old.user_id and fc.club_id = old.club_id;
+  return null;
+end;
+$$;
+create trigger club_memberships_end_shares after delete on public.club_memberships
+  for each row execute function app.shares_end_with_membership();
+
+create function app.shares_end_with_book()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.shared_file_clubs fc using public.shared_files f
+  where f.id = fc.file_id and f.owner_id = old.user_id and f.book_id = old.book_id;
+  return null;
+end;
+$$;
+create trigger user_books_end_shares after delete on public.user_books
+  for each row execute function app.shares_end_with_book();
+
+-- What was asked, or said yes to, ends with it for whoever has no other club to borrow it through.
+create function app.requests_end_with_share()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  with gone as (
+    delete from public.file_requests q
+    where q.file_id = old.file_id
+      and not exists (select 1 from public.shared_file_clubs fc where fc.file_id = q.file_id and app.in_club(fc.club_id, q.reader_id))
+    returning id)
+  delete from public.notifications n using gone where n.subject_id = gone.id and n.kind = 'file_request' and n.read_at is null;
+  return null;
+end;
+$$;
+create trigger shared_file_clubs_end_requests after delete on public.shared_file_clubs
+  for each row execute function app.requests_end_with_share();
 
 -- ---------------------------------------------------------------------------
 -- Opening one
@@ -700,7 +784,7 @@ end;
 $$;
 
 revoke execute on function
-  public.share_book_file(uuid, uuid, text, uuid, text, int), public.set_shared_copies(uuid, int), public.stop_sharing_file(uuid, uuid),
+  public.share_book_file(uuid, uuid, text, uuid, text, int), public.set_shared_copies(uuid, int), public.stop_sharing_file(uuid, uuid), public.my_shared_books(),
   public.club_book_files(uuid), public.open_book_file(uuid, uuid), public.keep_book_open(uuid, uuid), public.close_book_file(uuid, uuid),
   public.ask_for_offline(uuid, int), public.cancel_offline_request(uuid),
   public.answer_offline_request(uuid, boolean), public.take_book_offline(uuid, uuid), public.return_book_file(uuid, uuid),
@@ -708,7 +792,7 @@ revoke execute on function
   public.operator_set_book_lending(boolean, boolean), public.operator_set_club_lending(uuid, boolean)
   from public, anon, authenticated;
 grant execute on function
-  public.share_book_file(uuid, uuid, text, uuid, text, int), public.set_shared_copies(uuid, int), public.stop_sharing_file(uuid, uuid),
+  public.share_book_file(uuid, uuid, text, uuid, text, int), public.set_shared_copies(uuid, int), public.stop_sharing_file(uuid, uuid), public.my_shared_books(),
   public.club_book_files(uuid), public.open_book_file(uuid, uuid), public.keep_book_open(uuid, uuid), public.close_book_file(uuid, uuid),
   public.ask_for_offline(uuid, int), public.cancel_offline_request(uuid),
   public.answer_offline_request(uuid, boolean), public.take_book_offline(uuid, uuid), public.return_book_file(uuid, uuid),
