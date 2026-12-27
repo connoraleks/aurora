@@ -67,14 +67,14 @@ enum ShowcaseDriver {
         case "places":
             return toPlaces + [.wait(3)]
         case "places-server":
-            return toPlaces + [.wait(2), .tap("Home server"), .wait(3)]
+            return toPlaces + [.wait(2), .tap("Home server…"), .wait(3)]
         case "places-connect":
-            return toPlaces + [.wait(2), .tap("Connect: Home server"), .wait(3)]
+            return toPlaces + [.wait(2), .tap("Connect: Home server…"), .wait(3)]
         // Dropbox's own page (with `-showcaseDropbox on`), and connecting it (`none`).
         case "places-dropbox":
-            return toPlaces + [.wait(2), .tap("Dropbox"), .wait(3)]
+            return toPlaces + [.wait(2), .tap("Dropbox…"), .wait(3)]
         case "places-dropbox-connect":
-            return toPlaces + [.wait(2), .tap("Connect: Dropbox"), .wait(3)]
+            return toPlaces + [.wait(2), .tap("Connect: Dropbox…"), .wait(3)]
         // Goals (`showcase-goals`): down the page, then the year's editor (both years in December).
         case "goals":
             return [.wait(2), .scroll(700, 1), .wait(1.5), .scroll(-700, 0.6), .wait(1), .tap("Change"), .wait(2)]
