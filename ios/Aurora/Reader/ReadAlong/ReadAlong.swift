@@ -34,8 +34,8 @@ protocol NarrationPages: AnyObject {
 @MainActor
 protocol NarrationEar: AnyObject {
     var onEvent: ((NarrationEarEvent) -> Void)? { get set }
-    /// Seconds of speech heard so far (`VoiceClock`), when it can tell.
-    var voiceSeconds: TimeInterval? { get }
+    /// The sound since the last time this was asked, or nil when there's only text to go by.
+    func newSound() -> [VoiceFrame]?
     /// How long after this the reader hears it: wireless headphones take a moment.
     var soundDelay: TimeInterval { get }
     func start()
@@ -43,7 +43,7 @@ protocol NarrationEar: AnyObject {
 }
 
 extension NarrationEar {
-    var voiceSeconds: TimeInterval? { nil }
+    func newSound() -> [VoiceFrame]? { nil }
     var soundDelay: TimeInterval { 0 }
 }
 
@@ -51,7 +51,7 @@ enum NarrationEarEvent: Equatable {
     /// Sound is coming in.
     case started
     /// Words heard: a guess at the sentence under way, or the settled text, and when the last
-    /// of them was said (on the clock of `voiceSeconds`), when that's known.
+    /// of them was said (in seconds of `newSound`), when that's known.
     case heard(String, isFinal: Bool, spokenAt: TimeInterval? = nil)
     /// It ended by itself, with why (nil when the reader called it off).
     case ended(String?)
@@ -162,7 +162,9 @@ final class ReadAlong {
     @ObservationIgnored private var ear: NarrationEar?
     @ObservationIgnored private var heard = HeardWords()
     @ObservationIgnored private var matcher: NarrationMatcher?
-    @ObservationIgnored private var glide = NarrationGlide()
+    @ObservationIgnored private var follower: NarrationFollower?
+    /// When the follower started, for an ear that gives no sound.
+    @ObservationIgnored private var followsSince = Date.distantPast
 
     // My pace
     @ObservationIgnored private var pacer: ReadingPacer?
@@ -252,10 +254,12 @@ final class ReadAlong {
         if isActive != wasActive { onActiveChange?(isActive) }
         guard ticksItself, isActive else { return }
         ticker = Task { [weak self] in
+            var count = 0
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(100))
+                try? await Task.sleep(for: .milliseconds(Self.listensEvery))
                 guard let self, !Task.isCancelled else { return }
-                tick()
+                count += 1
+                if count % 3 == 0 { tick() } else { followVoice() }
             }
         }
     }
@@ -325,7 +329,7 @@ final class ReadAlong {
         ear?.stop()
         ear = nil
         matcher = nil
-        glide = NarrationGlide()
+        follower = nil
         heard = HeardWords()
         mark(nil)
     }
@@ -580,6 +584,8 @@ final class ReadAlong {
             let words = await book.words()
             guard token == run else { return }
             matcher = NarrationMatcher(book: words)
+            follower = NarrationFollower(book: words)
+            followsSince = now()
             updateHint()
             find()
         }
@@ -608,12 +614,34 @@ final class ReadAlong {
         let phase: Phase = matcher.place == nil || matcher.isLost ? .finding : .running
         if phase != self.phase { self.phase = phase }
         guard moved, let newest = matcher.newest else { return }
-        glide.hear(letter: matcher.book.letters(before: newest + 1), at: spokenAt ?? voiceNow - Self.usualLateness)
+        hearSound()
+        let at = spokenAt ?? (follower?.seconds ?? 0) - Self.usualLateness
+        follower?.hear(word: newest, at: at)
         tick()
     }
 
-    /// The ear's own clock, or failing that the time of day.
-    private var voiceNow: TimeInterval { ear?.voiceSeconds ?? now().timeIntervalSinceReferenceDate }
+    /// Goes over what the ear heard since the last time.
+    private func hearSound() {
+        guard let ear, let heard = follower?.seconds else { return }
+        if let sound = ear.newSound() {
+            for frame in sound { follower?.hear(frame) }
+        } else {
+            let passed = now().timeIntervalSince(followsSince) - heard
+            for _ in 0 ..< max(0, Int(passed / VoiceFrame.seconds)) { follower?.hear(nil) }
+        }
+    }
+
+    /// Between ticks: the glow moves as soon as the next word starts.
+    private func followVoice() {
+        guard version == .listen, phase == .running, let before = follower?.shown else { return }
+        hearSound()
+        if wordSpoken() != before { tick() }
+    }
+
+    /// Milliseconds. A thirtieth of a second late can't be seen; a tenth can.
+    private static let listensEvery = 33
+    /// The glow takes a moment to slide to the next word, so it sets off a little early.
+    private static let slidesFor: TimeInterval = 0.03
     /// How long after a word is said speech-to-text says so, when it doesn't say.
     private static let usualLateness: TimeInterval = 0.6
 
@@ -632,7 +660,7 @@ final class ReadAlong {
             guard let clock, let progress, phase == .running || phase == .paused else { return nil }
             return progress.position(atCharacter: Int(clock.character(at: now)))
         case .listen:
-            guard phase == .running, let matcher, let word = wordSpoken(in: matcher.book) else { return nil }
+            guard phase == .running, let matcher, let word = wordSpoken() else { return nil }
             return matcher.book.place(of: word).map { Position(index: $0.chapter, offset: $0.offset) }
         case .pace:
             guard let pacer, phase == .running || phase == .paused else { return nil }
@@ -645,17 +673,14 @@ final class ReadAlong {
     }
 
     /// The word the reader is hearing now, while listening.
-    private func wordSpoken(in book: BookWords) -> Int? {
-        // By the voice's own clock a pause takes no time, so it's safe to carry on for longer.
-        let patience = ear?.voiceSeconds == nil ? 1.4 : 4
-        let time = voiceNow - (ear?.soundDelay ?? 0) - glowDelay
-        return glide.letter(at: time, patience: patience).flatMap(book.word(atLetter:))
+    private func wordSpoken() -> Int? {
+        follower?.word(ago: (ear?.soundDelay ?? 0) + glowDelay - Self.slidesFor)
     }
 
-    /// Moves the page and the mark to where the narration is now. Runs ten times a second,
-    /// so the glow keeps up with the words.
+    /// Moves the page and the mark to where the narration is now. Runs ten times a second.
     func tick() {
         guard isActive else { return }
+        if version == .listen { hearSound() }
         if version == .follow {
             watchPlayback()
             if let clock, let progress, phase == .running, clock.character(at: now()) >= Double(progress.total) {

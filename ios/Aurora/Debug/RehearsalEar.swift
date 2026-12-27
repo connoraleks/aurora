@@ -16,9 +16,9 @@ final class RehearsalEar: NarrationEar {
     private var task: Task<Void, Never>?
     private var transcriber: AnyObject?
 
-    var voiceSeconds: TimeInterval? {
+    func newSound() -> [VoiceFrame]? {
         guard #available(iOS 26.0, *) else { return nil }
-        return (transcriber as? NarrationTranscriber)?.voiceSeconds
+        return (transcriber as? NarrationTranscriber)?.newSound()
     }
 
     /// `text` is the book's, from the page on screen.
@@ -74,13 +74,13 @@ final class RehearsalEar: NarrationEar {
             return
         }
         onEvent?(.started)
-        let chunk = AVAudioFrameCount(file.processingFormat.sampleRate / 10)
+        let chunk = AVAudioFrameCount(file.processingFormat.sampleRate / 50)
         while !Task.isCancelled,
               let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: chunk),
               (try? file.read(into: buffer, frameCount: chunk)) != nil, buffer.frameLength > 0
         {
             transcriber.feed(buffer)
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: .milliseconds(20))
         }
         transcriber.stop()
     }
