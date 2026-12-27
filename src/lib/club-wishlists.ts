@@ -13,6 +13,7 @@ import {
 import { DEFAULT_SETTINGS } from "@/domain/settings";
 import { withinTaste, type SuggestionRow } from "@/domain/discovery";
 import type { SubjectProfile } from "@/domain/similar";
+import { inTime } from "@/domain/wait";
 import {
   addOutsideRatings,
   favouriteBooks,
@@ -35,12 +36,6 @@ const OUTSIDE_MS = 2500;
 /** Works asked about in one search: the address would get too long past this. */
 const LOOKUPS = 50;
 const LOVED = 12;
-
-function inTime<T>(work: Promise<T>, fallback: T): Promise<T> {
-  let timer: NodeJS.Timeout;
-  const late = new Promise<T>((resolve) => (timer = setTimeout(() => resolve(fallback), OUTSIDE_MS)));
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
-}
 
 interface WishRow {
   match_key: string;
@@ -137,6 +132,7 @@ export async function loadClubWishlistRows(
   const fresh = freshWishes(wishes, shelf, dismissed);
   const about = await inTime(
     subjectsByWork([...loved, ...fresh.map(seedOf)].slice(0, LOOKUPS)),
+    OUTSIDE_MS,
     new Map<string, SubjectProfile>(),
   );
   const catalogGenres = new Map(ctx.shelf.map((e) => [e.book.title, e.book.subjects ?? []]));
@@ -169,7 +165,7 @@ export async function loadClubWishlistRows(
       mutedAuthors: ctx.muted,
     },
   });
-  await inTime(addOutsideRatings(rows), undefined);
+  await inTime(addOutsideRatings(rows), OUTSIDE_MS, undefined);
   return {
     rows: rows.map((r) => ({ ...r, items: r.items.map((s) => ({ ...s, clubId })) })),
     note: wishNote(rows, others),

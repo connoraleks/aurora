@@ -2,12 +2,16 @@
 
 import { useState } from "react";
 import { KeepsakeMark, ShelfSample } from "@/components/shelf-look";
+import { Stars } from "@/components/star-rating";
+import { bookShelfLabel } from "@/domain/shelf-label";
 import {
   KEEPSAKES,
   KEEPSAKE_INFO,
   MAX_KEEPSAKES,
   SHELF_BACKS,
   SHELF_BACK_LABELS,
+  SHELF_EDGES,
+  SHELF_EDGE_LABELS,
   SHELF_LABELS,
   SHELF_STYLES,
   keepsakeGoal,
@@ -20,7 +24,7 @@ import { cn } from "@/lib/cn";
 import { Section } from "./editor-parts";
 
 const HINT =
-  "The boards your books stand on, what's behind them, and small keepsakes set out among them. They show on your profile and in your own Library. Each keepsake comes with a stamp.";
+  "The boards your books stand on, their front edge, what's behind them, and small keepsakes set out among them. They show on your profile and in your own Library. Each keepsake comes with a stamp.";
 
 /** Three book spines, to show a board with something on it. */
 export function Spines() {
@@ -91,17 +95,54 @@ export function ShelfBackPicker({ value, onChange }: { value: ShelfLook; onChang
   );
 }
 
+const SAMPLE_BOOK = { title: "Dune", status: "finished", percent: 100, rating: 9 };
+
+/** The front of each shelf: labels set into a tall board, or a thin board with the stars under it. Only offered with a shelf style. */
+export function ShelfEdgePicker({ value, onChange }: { value: ShelfLook; onChange: (next: ShelfLook) => void }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="pb-2 text-sm font-medium text-ink">Shelf edge</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {SHELF_EDGES.map((edge) => (
+          <button
+            key={edge}
+            type="button"
+            aria-pressed={value.edge === edge}
+            onClick={() => onChange({ ...value, edge })}
+            className={cn(
+              "flex min-h-11 flex-col items-center justify-between gap-2 rounded-xl border px-2 pb-2 pt-3 text-xs transition-colors",
+              value.edge === edge ? "border-ink bg-surface text-ink" : "border-line text-ink-muted hover:border-line-strong",
+            )}
+          >
+            <span aria-hidden className="flex w-full max-w-36 flex-col gap-2">
+              <ShelfSample shelf={value.shelf} label={edge === "labels" ? bookShelfLabel(SAMPLE_BOOK) : undefined} className="w-full px-2">
+                <Spines />
+              </ShelfSample>
+              {edge === "thin" && <Stars rating={SAMPLE_BOOK.rating} className="px-2" starClassName="size-3" />}
+            </span>
+            {SHELF_EDGE_LABELS[edge]}
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-ink-muted">Labels put each book&rsquo;s title and stars on the shelf. Thin keeps the shelf slim, with stars and progress below it.</p>
+    </fieldset>
+  );
+}
+
 /** Choose the shelf style and set keepsakes out. `earned` are the keepsakes your stamps came with. */
 export function ShelfLookSection({
   value,
   earned,
   backReady = true,
+  edgeReady = true,
   onChange,
 }: {
   value: ShelfLook;
   earned: readonly Keepsake[];
   /** False until the shelf back can be saved: the choice is left out. */
   backReady?: boolean;
+  /** False until the shelf edge can be saved: the choice is left out. */
+  edgeReady?: boolean;
   onChange: (next: ShelfLook) => void;
 }) {
   // Why the last tap did nothing (a keepsake not earned yet, or six already out).
@@ -129,6 +170,7 @@ export function ShelfLookSection({
       </ShelfSample>
 
       <ShelfStylePicker value={value} onChange={onChange} />
+      {edgeReady && value.shelf !== "none" && <ShelfEdgePicker value={value} onChange={onChange} />}
       {backReady && value.shelf !== "none" && <ShelfBackPicker value={value} onChange={onChange} />}
 
       <fieldset className="flex flex-col gap-2">

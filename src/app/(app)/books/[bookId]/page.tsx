@@ -72,6 +72,8 @@ import { ProgressLogger } from "./progress-logger";
 import { StartTimerButton } from "./start-timer";
 import { getMyReadingTimer } from "@/lib/reading-timer";
 import { timerElapsedSeconds, timerMinutes } from "@/domain/reading-timer";
+import { inTime } from "@/domain/wait";
+import { formatCount } from "@/domain/words";
 import { MORE_ICON, MoreControlRow, MoreList, MoreRow, MoreRowLoading } from "./more-list";
 import { AboutCard, HeroGenres, HeroPeople, HeroRating, HighlightsRow, PeopleCard, QuotesRow, ReadingLogRow, Section, preloadBookSections, type ClubContext } from "./sections";
 import { LogPanel, ReviewPanel } from "./state-panels";
@@ -177,7 +179,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   const chapters = chapterCount(chapterData.chapters.map((c) => c.title));
   const meta = [
     book.published_year,
-    book.page_count && `${book.page_count.toLocaleString()} pages`,
+    book.page_count && `${formatCount(book.page_count)} pages`,
     chapters && `${chapters} ${chapters === 1 ? "chapter" : "chapters"}`,
     audioSeconds && `${formatDuration(audioSeconds)} audio`,
   ].filter(Boolean);
@@ -548,7 +550,7 @@ async function sharperArt(coverUrl: string | null) {
   if (id === null) return null;
   const lookup = largeCoverArt(id).catch(() => null);
   after(() => lookup.then(() => undefined));
-  const art = await Promise.race([lookup, new Promise<null>((resolve) => setTimeout(() => resolve(null), 300))]);
+  const art = await inTime(lookup, 300, null);
   return art && art.width > 400 ? { url: art.url, width: art.width } : null;
 }
 

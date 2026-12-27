@@ -12,7 +12,8 @@
  * Logged days win over those, and a shorter book over a longer one it was read alongside.
  */
 
-import { chroma, contrast, mixColors, parseHex, toHex, type SpinePalette } from "./spines";
+import { chroma, contrast, mixColors, parseHex, toHex } from "./color";
+import type { SpinePalette } from "./spines";
 import { addDays, dayEffort, daysBetween, formatCount, type DayActivity } from "./stats";
 
 export interface ColorCopy {

@@ -6,6 +6,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { PendingButton } from "@/components/ui/pending-button";
 import { buttonClasses } from "@/components/ui/button";
 import type { OutsideRating, Suggestion, SuggestionRow } from "@/domain/discovery";
+import { formatCount } from "@/domain/words";
 import { cn } from "@/lib/cn";
 import type { OpenRound } from "@/lib/discovery";
 
@@ -15,11 +16,11 @@ export function RatingChip({ rating, className }: { rating: OutsideRating; class
   return (
     <span
       className={cn("inline-flex items-center gap-1 text-xs text-ink-muted", className)}
-      title={`${rating.average} out of 5 from ${rating.count.toLocaleString()} ratings on ${rating.source}`}
+      title={`${rating.average} out of 5 from ${formatCount(rating.count)} ratings on ${rating.source}`}
     >
       <span className="font-semibold text-ink">{rating.average.toFixed(1)}★</span>
       <span>
-        · {rating.count.toLocaleString()} {source === "friends" ? "friends" : `on ${source}`}
+        · {formatCount(rating.count)} {source === "friends" ? "friends" : `on ${source}`}
       </span>
     </span>
   );

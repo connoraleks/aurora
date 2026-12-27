@@ -46,6 +46,19 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-27a",
+    // Shelf edge: about when its pull request merges.
+    liveAt: "2026-12-27T19:00:00Z",
+    items: [
+      {
+        title: "Labels or a thin shelf, your pick",
+        how: "Under Shelf edge in Make it yours, keep the labels with titles and stars, or go back to slim shelves with the stars below. Your profile shows the one you pick.",
+        icon: "book",
+        action: { label: "Make it yours", to: "make-it-yours" },
+      },
+    ],
+  },
+  {
     id: "2026-12-26c",
     // The author page: about when its pull request merges.
     liveAt: "2026-12-27T18:00:00Z",

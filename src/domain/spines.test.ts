@@ -5,6 +5,7 @@ import { SPINE_SAMPLE } from "../app/design/spines/sample";
 import { GENRES } from "./genres";
 import { SPINE_ADVANCES } from "./spine-advances";
 import { GENRE_BINDINGS, PLAIN_BINDINGS, SPINE_BINDINGS, SPINE_LABEL_THIN, SPINE_MARKS, SPINE_RULE, spineBinding, spineFrame, type SpineRect } from "./spine-bindings";
+import { chroma, contrast, luminance, parseHex } from "./color";
 import {
   GENRE_SPINE_STYLE,
   SPINE_AUTHOR_COST,
@@ -29,13 +30,9 @@ import {
   SPINE_TITLE_SMALL,
   SPINE_TWO_LINE_GAIN,
   SPINE_TYPE,
-  chroma,
-  contrast,
   coverColors,
   fallbackPalette,
-  luminance,
   mainTitle,
-  parseHex,
   parsePalette,
   spineHeight,
   spineLayout,

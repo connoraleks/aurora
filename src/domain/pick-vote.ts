@@ -6,6 +6,7 @@
  */
 
 import { parseBook, type SpaceBook } from "./profile-space";
+import { counted } from "./words";
 
 export const PICK_VOTE_MIN = 2;
 export const PICK_VOTE_MAX = 4;
@@ -89,7 +90,7 @@ export function pickVoteLeaders<T extends { votes: number | null }>(books: reado
   return most > 0 ? books.filter((b) => b.votes === most) : [];
 }
 
-export const votesLabel = (n: number) => (n === 0 ? "No votes" : n === 1 ? "1 vote" : `${n.toLocaleString("en-US")} votes`);
+export const votesLabel = (n: number) => (n === 0 ? "No votes" : counted(n, "vote"));
 
 /** "Closes in 3 days", to the nearest day or hour, so a fresh three-day vote says three; "Voting has closed" after. */
 export function pickVoteTimeLeft(closesAt: string, now: Date = new Date()): string {

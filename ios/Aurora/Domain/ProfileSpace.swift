@@ -522,6 +522,8 @@ struct MyPageSettings: Equatable {
     /// False until the shelf back migration is live: the editor leaves that choice out, and a
     /// save doesn't write it.
     var shelfBackReady = false
+    /// False until the shelf edge migration is live: the editor leaves that choice out.
+    var shelfEdgeReady = false
     /// Your shelf style, its back and the keepsakes set out; saved with the page.
     var shelfLook = ShelfLook()
     /// The keepsakes your stamps have earned.

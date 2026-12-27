@@ -18,6 +18,7 @@
  * Mirrored on iPhone in ios/Aurora/Domain/AppTheme.swift; both are checked against the cases in
  * ios/AuroraTests/AppThemeTests.swift so the two always pick the same colors.
  */
+import { contrast as contrastOf, fromHsl, luminance as luminanceOf, mixColors, rgbOf, toHex, toHsl } from "./color";
 import { normalizeHex, type Backdrop, type PageTheme } from "./profile-space";
 import { LABELS, type ThemeSetting } from "./settings";
 
@@ -91,65 +92,12 @@ export const DEFAULT_CUSTOM_CARD = "#6b4a7a";
 // Colors
 // ---------------------------------------------------------------------------
 
-type Rgb = [number, number, number];
-
-function rgb(hex: string): Rgb {
-  const h = hex.replace("#", "");
-  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb;
-}
-
-function toHex(c: Rgb): string {
-  return `#${c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`;
-}
-
 /** `top` at `alpha` over `under`. */
-export function mix(under: string, top: string, alpha: number): string {
-  const a = rgb(under);
-  const b = rgb(top);
-  return toHex([0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * alpha) as Rgb);
-}
+export const mix = (under: string, top: string, alpha: number): string => toHex(mixColors(rgbOf(under), rgbOf(top), alpha));
 
-function luminance(hex: string): number {
-  const [r, g, b] = rgb(hex).map((v) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
+const luminance = (hex: string): number => luminanceOf(rgbOf(hex));
 
-export function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
-function toHsl(hex: string): [number, number, number] {
-  const [r, g, b] = rgb(hex).map((v) => v / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  if (max === min) return [0, 0, l];
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  let h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  h /= 6;
-  return [h, s, l];
-}
-
-function fromHsl(h: number, s: number, l: number): string {
-  if (s === 0) return toHex([l * 255, l * 255, l * 255]);
-  const hue = (p: number, q: number, t: number) => {
-    let x = t;
-    if (x < 0) x += 1;
-    if (x > 1) x -= 1;
-    if (x < 1 / 6) return p + (q - p) * 6 * x;
-    if (x < 1 / 2) return q;
-    if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6;
-    return p;
-  };
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
-  return toHex([hue(p, q, h + 1 / 3) * 255, hue(p, q, h) * 255, hue(p, q, h - 1 / 3) * 255]);
-}
+export const contrast = (a: string, b: string): number => contrastOf(rgbOf(a), rgbOf(b));
 
 // ---------------------------------------------------------------------------
 // The theme's colors
@@ -301,7 +249,7 @@ export function shelfColorBack(theme: ThemeColors, mode: Mode): string {
 
 /** True when two colors are too alike to tell a panel of one from a page of the other. */
 function sameAtAGlance(a: string, b: string): boolean {
-  const [x, y] = [rgb(a), rgb(b)];
+  const [x, y] = [rgbOf(a), rgbOf(b)];
   return x.every((v, i) => Math.abs(v - y[i]) < SAME_AT_A_GLANCE);
 }
 
@@ -415,12 +363,12 @@ export function accentSurfaces(theme: ThemeColors, mode: Mode): string[] {
  */
 export function fitAccent(color: string, mode: Mode, surfaces: string[], min = MIN_CONTRAST, soft: number | null = null): string {
   const worst = (c: string) => Math.min(...surfaces.flatMap((s) => [contrast(c, s), ...(soft === null ? [] : [contrast(c, softOn(s, c, mode, soft))])]));
-  const [h, s, start] = toHsl(color);
+  const [h, s, start] = toHsl(rgbOf(color));
   let l = start;
   let out = color;
   for (let i = 0; i < 100 && worst(out) < min; i++) {
     l = Math.max(0, Math.min(1, l + (mode === "night" ? 0.01 : -0.01)));
-    out = fromHsl(h, s, l);
+    out = toHex(fromHsl(h, s, l));
   }
   return out;
 }

@@ -3,7 +3,7 @@ import { SourceMap } from "node:module";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { REPORTS_PER_SERVER, envelope, parseStack, reportGate, reportSettings, serverReport, type Frame } from "@/domain/error-reports";
-import { USAGE_STATS_OPT_OUT, usageCookieOff } from "@/domain/usage-stats";
+import { usageOffIn } from "@/domain/usage-stats";
 import { SERVER_MAPS_DIR, mapFileName } from "../../scripts/server-source-maps.mjs";
 
 /**
@@ -13,8 +13,7 @@ import { SERVER_MAPS_DIR, mapFileName } from "../../scripts/server-source-maps.m
 const gate = reportGate(REPORTS_PER_SERVER);
 
 function switchedOff(cookie: string | string[] | undefined): boolean {
-  const all = (Array.isArray(cookie) ? cookie.join("; ") : (cookie ?? "")).split(/; */);
-  return all.some((part) => part.startsWith(`${USAGE_STATS_OPT_OUT}=`) && usageCookieOff(part.slice(USAGE_STATS_OPT_OUT.length + 1)));
+  return usageOffIn(Array.isArray(cookie) ? cookie.join("; ") : (cookie ?? ""));
 }
 
 const maps = new Map<string, Promise<SourceMap | null>>();

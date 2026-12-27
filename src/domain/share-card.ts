@@ -17,8 +17,10 @@
  */
 
 import type { ClubLook } from "./club-look";
+import { shortDay } from "./days";
 import { hasPortrait, portraitFacts, portraitHeadline, type ReaderPortrait } from "./reader-portrait";
 import { addDays, daysBetween, formatCount, formatHours, type DayActivity, type Streaks } from "./stats";
+import { counted } from "./words";
 
 export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "club_finish", "year", "month", "portrait", "library_card", "checkout_card", "bookmark", "stack", "top_shelf", "year_color", "reading_match", "pick_vote"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
@@ -30,12 +32,6 @@ export const YEAR_COVERS = { square: 12, tall: 10 } as const;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-const plural = (n: number, one: string, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
-
-/** "Jan 30" for a date-only value (finish by, finished on), read as a calendar day. */
-export function shortDay(date: string): string {
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-}
 
 // ---------------------------------------------------------------------------
 // Finished book
@@ -72,7 +68,7 @@ export function finishedFacts(d: FinishedCardData): string[] {
     facts.push(days === 1 ? "Read in a day" : `Read in ${formatCount(days)} days`);
   }
   if (d.format === "audiobook" && d.seconds) facts.push(`${formatHours(d.seconds)} listened`);
-  else if (d.pages) facts.push(plural(d.pages, "page"));
+  else if (d.pages) facts.push(counted(d.pages, "page"));
   if (d.bookOfYear && d.finishedOn && !d.isIssue) facts.push(`Book ${formatCount(d.bookOfYear)} of ${d.finishedOn.slice(0, 4)}`);
   return facts;
 }
@@ -125,9 +121,9 @@ export const STREAK_LABEL = "day reading streak";
 
 export function streakFacts(d: StreakCardData): string[] {
   const facts: string[] = [];
-  if (d.longest > d.current) facts.push(`Longest: ${plural(d.longest, "day")}`);
+  if (d.longest > d.current) facts.push(`Longest: ${counted(d.longest, "day")}`);
   else if (d.current > 1) facts.push("My longest yet");
-  if (d.pagesInStreak > 0) facts.push(`${plural(d.pagesInStreak, "page")} along the way`);
+  if (d.pagesInStreak > 0) facts.push(`${counted(d.pagesInStreak, "page")} along the way`);
   return facts;
 }
 
@@ -169,7 +165,7 @@ export function clubPickFacts(d: ClubPickCardData): string[] {
   const facts: string[] = [];
   if (d.status !== "finished" && d.finishBy) facts.push(`Finish by ${shortDay(d.finishBy)}`);
   if (d.meeting) facts.push(`Meeting ${meetingWhen(d.meeting.startsAt, d.meeting.timeZone)}`);
-  if (d.members > 1) facts.push(`${plural(d.members, "reader")} in the club`);
+  if (d.members > 1) facts.push(`${counted(d.members, "reader")} in the club`);
   return facts;
 }
 
@@ -260,10 +256,10 @@ export function yearLabel(d: YearCardData): string {
 
 export function yearFacts(d: YearCardData): string[] {
   const facts: string[] = [];
-  const amounts = [d.pages > 0 && plural(d.pages, "page"), d.seconds > 0 && `${formatHours(d.seconds)} listened`].filter(Boolean);
+  const amounts = [d.pages > 0 && counted(d.pages, "page"), d.seconds > 0 && `${formatHours(d.seconds)} listened`].filter(Boolean);
   if (amounts.length) facts.push(amounts.join(" · "));
-  if (d.issues > 0) facts.push(`and ${plural(d.issues, "comic issue")}`);
-  if (d.busiestMonth) facts.push(`Most in ${MONTHS[d.busiestMonth.month]}: ${plural(d.busiestMonth.books, "book")}`);
+  if (d.issues > 0) facts.push(`and ${counted(d.issues, "comic issue")}`);
+  if (d.busiestMonth) facts.push(`Most in ${MONTHS[d.busiestMonth.month]}: ${counted(d.busiestMonth.books, "book")}`);
   if (d.topRated) facts.push(`Top rated: ${d.topRated.title.length > 44 ? `${d.topRated.title.slice(0, 43).trimEnd()}…` : d.topRated.title}`);
   return facts;
 }
@@ -293,7 +289,7 @@ export function portraitCardData(portrait: ReaderPortrait | null): PortraitCardD
 
 /** Under the headline. */
 export function portraitCardLine(d: PortraitCardData): string {
-  return `From ${plural(d.books, "book")} read`;
+  return `From ${counted(d.books, "book")} read`;
 }
 
 // ---------------------------------------------------------------------------
@@ -336,7 +332,7 @@ export function libraryCardFacts(d: LibraryCardData, named: boolean): string[] {
   if (named) facts.push(`@${d.username}`);
   if (named && d.headline) facts.push(d.headline);
   facts.push(`Reader since ${d.since}`);
-  if (d.books > 0) facts.push(`${plural(d.books, "book")} read`);
+  if (d.books > 0) facts.push(`${counted(d.books, "book")} read`);
   return facts;
 }
 
