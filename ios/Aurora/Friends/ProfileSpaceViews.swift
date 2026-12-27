@@ -177,7 +177,7 @@ private struct BigNumberView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(rating) stars")
             } else {
-                Text(number.value.formatted()).pageHeading(24).monospacedDigit().foregroundStyle(Theme.ink)
+                Text(Words.formatCount(number.value)).pageHeading(24).monospacedDigit().foregroundStyle(Theme.ink)
             }
             Text(number.label).font(.caption).foregroundStyle(Theme.inkMuted)
         }
@@ -1097,9 +1097,8 @@ struct CustomizePageSheet: View {
             r.paper != picked ? "darker on Paper\(r.page == nil ? "" : " cards")" : nil,
             r.page.flatMap { $0 != picked ? "\(settings.theme.side == .dark ? "lighter" : "darker") on the page" : nil },
         ].compactMap { $0 }
-        guard let last = moved.last else { return nil }
-        let places = moved.count > 1 ? "\(moved.dropLast().joined(separator: ", ")) and \(last)" : last
-        return "We made your color a little \(places) so buttons and links stay easy to read. The hue stays yours."
+        guard !moved.isEmpty else { return nil }
+        return "We made your color a little \(Words.listed(moved)) so buttons and links stay easy to read. The hue stays yours."
     }
 
     private func choiceGrid<T: Identifiable & Equatable, Swatch: View>(

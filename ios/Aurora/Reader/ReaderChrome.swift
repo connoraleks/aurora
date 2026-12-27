@@ -152,7 +152,7 @@ struct ReaderTool: Identifiable {
     /// Makes the page on screen the reader's place, in a book or a comic.
     @MainActor static func setPlace(_ setPlaceHere: @escaping () -> Void) -> ReaderTool {
         ReaderTool(systemImage: "mappin.and.ellipse", label: "Set my place here") {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.tap()
             setPlaceHere()
         }
     }
