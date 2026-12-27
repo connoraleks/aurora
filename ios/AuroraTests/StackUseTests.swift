@@ -94,6 +94,15 @@ final class StackUseTests: XCTestCase {
         }
     }
 
+    /// An author's page with every card on it: a book up next, a series, friends and the rest.
+    func testAnAuthorsPageFitsAPhonesStack() throws {
+        let reader = try sampleReader()
+        for size in [CGSize(width: 466, height: 678), CGSize(width: 669, height: 951)] {
+            let page = NavigationStack { AuthorView(api: reader.api, route: AuthorRoute(name: "Ines Calder")) }
+            try check("Author, \(Int(size.width)) wide", page, reader, size: size, for: 1.5)
+        }
+    }
+
     /// Messages and a chat with every kind of message in it, and the club's page, which leads there.
     func testMessagesAndClubsFitAPhonesStack() throws {
         let reader = try sampleReader()

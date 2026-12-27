@@ -302,6 +302,9 @@ final class CloudLibrary {
                 guard old.isFor(reader) else { continue }
                 if case .follow = CloudShelf.linkChange(book, record: old, reader: reader) { continue }
             }
+            // Removed on another device, and the word of it came before the file went: writing a
+            // new record now would take that back, and the book would stay here.
+            if let old, old.isRemoval(of: book, reader: reader) { continue }
             // Not downloaded: this device knows no more about the file than the record does.
             if book.isAway, old == nil { continue }
             guard var new = CloudRecord(book, size: size, owner: reader) else { continue }
@@ -320,6 +323,11 @@ final class CloudLibrary {
             guard new != old else { continue }
             let record = new
             guard (try? await CloudFiles.away({ try files.write(record) })) != nil else { continue }
+            if let removal = records[key], removal.removedAt != nil, removal != old {
+                // Removed here while this was being written, which may have been over the word of it.
+                try? await CloudFiles.away { try files.write(removal) }
+                continue
+            }
             records[key] = record
             library.update(book.id) { $0.cloudEntryId = record.entryId }
         }

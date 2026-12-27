@@ -1,7 +1,8 @@
 import ReaderKit
 import SwiftUI
 
-/// Layout, appearance, typeface, size and spacing for the reader, and the setups saved by name.
+/// Size, layout, appearance, typeface and spacing for the reader, and the setups saved by name.
+/// The text size comes first: it's what gets changed in the middle of a book.
 struct ReaderSettingsSheet: View {
     @Bindable var model: ReaderModel
     @Environment(\.dismiss) private var dismiss
@@ -12,6 +13,7 @@ struct ReaderSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section { TextSizeRow(preferences: $model.preferences) }
                 ReaderPresetsSection(preferences: $model.preferences)
                 Section("Page color") {
                     AppearanceSwatches(selection: $model.preferences.appearance, systemIsDark: model.systemIsDark)
@@ -54,7 +56,6 @@ struct ReaderSettingsSheet: View {
                         ForEach(ReaderPreferences.Typeface.allCases) { Text($0.label).tag($0) }
                     }
                     .disabled(isPublisher)
-                    LabeledSlider(label: "Size", icon: "textformat.size", value: $model.preferences.fontSize, range: ReaderPreferences.fontSizeRange, step: 0.1, format: { "\(Int(($0 * 100).rounded()))%" })
                     LabeledSlider(label: "Line spacing", icon: "arrow.up.and.down.text.horizontal", value: $model.preferences.lineHeight, range: ReaderPreferences.lineHeightRange, step: 0.1, format: { String(format: "%.1f×", $0) })
                         .disabled(isPublisher)
                     Toggle("Justify text", isOn: $model.preferences.justify)
@@ -148,6 +149,66 @@ private struct AppearanceSwatches: View {
         var preferences = ReaderPreferences()
         preferences.appearance = appearance
         return preferences.theme(systemIsDark: systemIsDark)
+    }
+}
+
+/// The text size: a slider for a big change, and an arrow at each end for 10% at a time. Holding
+/// an arrow keeps going.
+private struct TextSizeRow: View {
+    @Binding var preferences: ReaderPreferences
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var percent: String { "\(Int((preferences.fontSize * 100).rounded()))%" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                // One line at every text size: the icon makes room at the largest ones.
+                Group {
+                    if typeSize.isAccessibilitySize { Text("Text size") } else { Label("Text size", systemImage: "textformat.size") }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                Spacer()
+                Text(percent).lineLimit(1).fixedSize().monospacedDigit().foregroundStyle(Theme.quietInk).rollsNumber(preferences.fontSize)
+            }
+            .font(.subheadline)
+            .themedInk()
+            .accessibilityHidden(true)
+            HStack(spacing: 8) {
+                arrow("chevron.down", label: "Smaller text", steps: -1)
+                Slider(value: $preferences.fontSize, in: ReaderPreferences.fontSizeRange, step: ReaderPreferences.fontSizeStep) {
+                    Text("Text size")
+                }
+                .accessibilityValue(percent)
+                arrow("chevron.up", label: "Larger text", steps: 1)
+            }
+        }
+    }
+
+    private func arrow(_ symbol: String, label: String, steps: Int) -> some View {
+        let next = ReaderPreferences.fontSize(preferences.fontSize, steppedBy: steps)
+        let isAtEnd = abs(next - preferences.fontSize) < ReaderPreferences.fontSizeStep / 2
+        return Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            preferences.fontSize = next
+        } label: {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                // The circle keeps its size, so the arrow stops growing before it spills out.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(Theme.accent)
+                .frame(width: 44, height: 44)
+                .background(Theme.surfaceSunken, in: Circle())
+                .opacity(isAtEnd ? Theme.fadedOpacity(scheme) : 1)
+                .contentShape(Circle())
+        }
+        // Not the form's own style, which makes the whole row one button.
+        .buttonStyle(.borderless)
+        .buttonRepeatBehavior(.enabled)
+        .disabled(isAtEnd)
+        .accessibilityLabel(label)
     }
 }
 

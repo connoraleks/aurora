@@ -80,7 +80,11 @@ export default async function WishlistsPage({ params }: PageProps<"/clubs/[clubI
           <Card>
             <CardHeader>
               <CardTitle>Wanted by more than one of you</CardTitle>
-              <span className="text-sm text-ink-faint">{overlaps.length}</span>
+              {overlaps.length > 0 && (
+                <span className="text-sm text-ink-faint">
+                  {overlaps.length} {overlaps.length === 1 ? "book" : "books"}
+                </span>
+              )}
             </CardHeader>
             <CardBody className="flex flex-col gap-5">
               {isAdmin && available > 0 && (!openRound || openRound.status === "nominating") && (

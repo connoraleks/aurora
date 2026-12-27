@@ -130,7 +130,7 @@ export function KeepsakeMark({ keepsake, className, title }: { keepsake: Keepsak
 export function ShelfSample({ shelf, back = "none", children, className }: { shelf: ShelfStyle; back?: ShelfBack; children?: React.ReactNode; className?: string }) {
   return (
     <span className={cn("shelf-sample relative flex items-end justify-center gap-1", className)} {...shelfProps({ shelf, back })}>
-      {children}
+      <span className="shelf-sample-things flex min-w-0 items-end justify-center gap-1">{children}</span>
       {shelf !== "none" && <span aria-hidden className="shelf-sample-board" />}
     </span>
   );

@@ -34,21 +34,19 @@ struct WishedBookRow: View {
         .bookMenu(bookId: book.bookId, title: book.title, author: book.authors.first, coverURL: book.coverURL)
     }
 
-    /// "3 of 3 · Sam Lee, Priya Shah": first names where that's too long, and only the count where
-    /// even those would be cut off (the faces beside it say who).
+    /// "3 of 3 · Sam, Priya": first names, so every row reads the same, and only the count where
+    /// they would be cut off (the faces beside it say who). VoiceOver reads the full names.
     private var whoWants: some View {
         let count = "\(book.wantedCount) of \(lists)"
         let names = book.wantedBy.map(name(of:))
-        let full = "\(count) · \(names.joined(separator: ", "))"
         let short = names.map { $0.split(separator: " ").first.map(String.init) ?? $0 }.joined(separator: ", ")
         return ViewThatFits(in: .horizontal) {
-            Text(full)
             Text("\(count) · \(short)")
             Text(count)
         }
         .font(.caption2).foregroundStyle(Theme.inkFaint).lineLimit(1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(full)
+        .accessibilityLabel("\(count) · \(names.joined(separator: ", "))")
     }
 
     private func name(of id: UUID) -> String { club?.name(of: id) ?? "Member" }

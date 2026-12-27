@@ -46,9 +46,9 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
-    id: "2026-12-26c",
+    id: "2026-12-27c",
     // Club shelf: about when its pull request merges.
-    liveAt: "2026-12-28T18:00:00Z",
+    liveAt: "2026-12-27T20:00:00Z",
     items: [
       {
         title: "A shelf for your club",
@@ -61,6 +61,24 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         title: "Add a free book",
         how: "Any member can put a book on the club shelf. Search for one with a free ebook or audiobook, or start with a classic we picked.",
         icon: "sparkles",
+      },
+    ],
+  },
+  {
+    id: "2026-12-26c",
+    // The author page: about when its pull request merges.
+    liveAt: "2026-12-27T18:00:00Z",
+    items: [
+      {
+        title: "See your place in an author's books",
+        how: "Tap an author's name on any book. Each series is in order with the ones you've read ticked off, and Up next is the book after the one you're on.",
+        icon: "book",
+        action: { label: "Find an author", to: "search" },
+      },
+      {
+        title: "Favorite an author from their page",
+        how: "Tap Favorite and they join the favorite authors on your profile. You can also see your average rating and which friends read them.",
+        icon: "star",
       },
     ],
   },
@@ -81,6 +99,12 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         title: "Pick up on the exact page",
         how: "Close a book on one device and it opens at the same page on the other, with a way back to where you were.",
         icon: "book",
+        platforms: ["ios"],
+      },
+      {
+        title: "Highlights in your theme's color",
+        how: "New highlights in a book match your theme. Tap one, or select its words again, to change its color or choose Unhighlight.",
+        icon: "sparkles",
         platforms: ["ios"],
       },
     ],

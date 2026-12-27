@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Rows with a thin line between them, for the cards in Search and on an author's page.
+/// Rows with a thin line between them, for the cards in Search.
 struct DividedRows<Item: Identifiable, Row: View>: View {
     let items: [Item]
     @ViewBuilder let row: (Item) -> Row
@@ -23,8 +23,6 @@ struct DividedRows<Item: Identifiable, Row: View>: View {
 /// One of your own books: opens its page.
 struct LibraryResultRow: View {
     let entry: ShelfEntry
-    /// Off on an author's page, where the name is already the title.
-    var showsAuthors = true
 
     var body: some View {
         NavigationLink(value: BookRoute(bookId: entry.bookId)) {
@@ -32,7 +30,7 @@ struct LibraryResultRow: View {
                 BookCoverView(title: entry.book.title, author: entry.book.authors.first, url: entry.coverUrl.flatMap(URL.init(string:)), width: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                    let facts = [showsAuthors ? entry.book.authors.joined(separator: ", ") : nil, SearchMatch.statusLabel(entry.status)].compactMap { $0 }.filter { !$0.isEmpty }
+                    let facts = [entry.book.authors.joined(separator: ", "), SearchMatch.statusLabel(entry.status)].compactMap { $0 }.filter { !$0.isEmpty }
                     Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
                 }
                 .multilineTextAlignment(.leading)
@@ -58,8 +56,6 @@ struct CatalogRows: View {
     /// Added from this screen (candidate ids): the row says so and its button goes away.
     @Binding var wanted: Set<String>
     @Binding var error: String?
-    /// Off on an author's page, where the name is already the title.
-    var showsAuthors = true
     let onOpen: (UUID) -> Void
     var onWant: () -> Void = {}
     /// The catalog id each added book got.
@@ -108,7 +104,7 @@ struct CatalogRows: View {
                 BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: Self.coverWidth)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                    let facts = [showsAuthors ? book.authors.joined(separator: ", ") : nil, book.publishedYear.map(String.init)].compactMap { $0 }.filter { !$0.isEmpty }
+                    let facts = [book.authors.joined(separator: ", "), book.publishedYear.map(String.init)].compactMap { $0 }.filter { !$0.isEmpty }
                     if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2) }
                     if let label = reading.contains(book.id) ? "Reading now" : added ? "Added to Want to read" : book.knownLabel {
                         Text(label).font(.caption.weight(.medium)).foregroundStyle(Theme.ink)

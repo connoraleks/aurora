@@ -1,16 +1,19 @@
 import ReaderKit
 import UIKit
 
-/// The colours a highlight can be.
+/// The colours a highlight can be: your theme's, which follows the theme when you change it, or
+/// one that stays what it is.
 enum HighlightColour: String, CaseIterable, Identifiable, Codable {
-    case yellow, green, blue, pink, purple
+    case theme, yellow, green, blue, pink, purple
 
     var id: String { rawValue }
     var label: String { rawValue.capitalized }
 
     /// The wash behind the text. Dark pages keep their light text, so the wash is deeper there.
-    func fill(dark: Bool) -> UIColor {
-        switch (self, dark) {
+    @MainActor
+    func fill(on page: ReaderTheme) -> UIColor {
+        switch (self, page.isDark) {
+        case (.theme, _): ReaderAccent.highlight(on: page)
         case (.yellow, false): .hex(0xFFD84D, 0.55)
         case (.yellow, true): .hex(0xC9A227, 0.5)
         case (.green, false): .hex(0x8EDB8E, 0.55)
@@ -27,19 +30,24 @@ enum HighlightColour: String, CaseIterable, Identifiable, Codable {
     /// A solid dot for menus and lists.
     var swatch: UIColor {
         switch self {
-        case .yellow: .hex(0xF2C230)
-        case .green: .hex(0x5CBF6A)
-        case .blue: .hex(0x4E9BEA)
-        case .pink: .hex(0xF06C9B)
-        case .purple: .hex(0x9B7AD8)
+        case .theme:
+            guard let accent = AppThemeStore.shared.theme?.resolvedAccent else { return Theme.UI.accent }
+            return Theme.dynamicColor(light: UIColor(hex: accent.paper), dark: UIColor(hex: accent.night))
+        case .yellow: return .hex(0xF2C230)
+        case .green: return .hex(0x5CBF6A)
+        case .blue: return .hex(0x4E9BEA)
+        case .pink: return .hex(0xF06C9B)
+        case .purple: return .hex(0x9B7AD8)
         }
     }
 
-    private static let lastUsedKey = "reader.highlightColour"
+    /// Not the key used before highlights could follow the theme ("reader.highlightColour"), so
+    /// everyone starts on their theme's.
+    static let lastUsedKey = "reader.highlightPick"
 
-    /// The colour the reader picked last; a new highlight uses it.
+    /// The colour the reader picked last, or the theme's; a new highlight uses it.
     static var lastUsed: HighlightColour {
-        get { UserDefaults.standard.string(forKey: lastUsedKey).flatMap(HighlightColour.init) ?? .yellow }
+        get { UserDefaults.standard.string(forKey: lastUsedKey).flatMap(HighlightColour.init) ?? .theme }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: lastUsedKey) }
     }
 }
@@ -70,13 +78,26 @@ struct SelectedText: Equatable {
     var text: String
 }
 
+/// The highlights a selection is in, when every word of it is highlighted: what the menu offers
+/// Unhighlight, colors and a note for.
+struct HighlightedWords: Equatable {
+    var ids: [UUID]
+    /// Nil when they are not all one color.
+    var colour: HighlightColour?
+    var hasNote: Bool
+
+    /// A note belongs to one highlight.
+    var noteTarget: UUID? { ids.count == 1 ? ids[0] : nil }
+}
+
 /// What the reader asked for from the selection menu, for the model to carry out.
 enum SelectionAction: Equatable {
     case highlight(SelectedText, HighlightColour)
-    /// Move an existing highlight's ends to the new selection.
+    /// Take the highlight off these words, leaving the rest of a longer highlight.
+    case unhighlight(SelectedText)
+    /// Move an existing highlight's ends to the selection.
     case resize(UUID, SelectedText)
-    case recolour(UUID, HighlightColour)
-    case removeHighlight(UUID)
+    case recolour([UUID], HighlightColour)
     /// Write or change the reader's own note on a highlight.
     case note(UUID)
     /// Keep the passage as a saved quote (synced, shown on the book's page and the profile).

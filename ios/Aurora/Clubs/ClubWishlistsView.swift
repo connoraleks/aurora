@@ -113,7 +113,7 @@ struct ClubWishlistsView: View {
     // MARK: Overlap
 
     private var overlapCard: some View {
-        SectionCard(title: "Wanted by more than one of you", subtitle: overlaps.isEmpty ? nil : "\(overlaps.count)") {
+        SectionCard(title: "Wanted by more than one of you", subtitle: overlaps.isEmpty ? nil : "\(overlaps.count) \(overlaps.count == 1 ? "book" : "books")") {
             VStack(alignment: .leading, spacing: 14) {
                 if isAdmin, available > 0, openRound == nil || openRound?.status == "nominating" {
                     HStack(spacing: 10) {
