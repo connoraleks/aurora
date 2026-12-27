@@ -28,7 +28,8 @@ final class FolderWatch: CloudWatch {
             let url = folder.appendingPathComponent(path)
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), !isFolder.boolValue else { return nil }
             return CloudFile(path: path, size: CloudFiles.size(of: url), isDownloaded: !away.contains(path),
-                             isUploaded: !uploading.contains(path) && !turnedAway.contains(path), isTurnedAway: turnedAway.contains(path))
+                             isUploaded: !uploading.contains(path) && !turnedAway.contains(path), isTurnedAway: turnedAway.contains(path),
+                             changedAt: (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date)
         }
     }
 
