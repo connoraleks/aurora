@@ -1,20 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { themeRoot } from "./theme-root";
 import { useMenuKeys } from "./use-menu-keys";
 
 /**
  * A menu floating over the page where you right-clicked, or under its ⋯ button: kept on
  * screen, with the arrow keys moving between its items. It closes on Escape (focus goes back
  * to the button), a click outside, scrolling the page or resizing the window.
+ *
+ * Draw it with a portal on `layer`, not where it opens from: a frosted card (`glass`) holds a
+ * `position: fixed` menu to its own corner, and the next card paints over it.
  */
 export function useFloatingMenu(width: number) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [layer, setLayer] = useState<HTMLElement | null>(null);
   const menu = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const open = at !== null;
   useMenuKeys(menu, open);
   const close = useCallback(() => setAt(null), []);
+  const openAt = (x: number, y: number) => {
+    setLayer(themeRoot(button.current));
+    setAt({ x, y });
+  };
 
   // Measured once it's drawn, then moved so all of it is on screen. Again whenever it grows:
   // a book's menu fills in after it opens, and "Remove" or "Unstack all" ask first in place.
@@ -62,11 +71,13 @@ export function useFloatingMenu(width: number) {
     open,
     menu,
     button,
+    /** Where the menu is drawn: over the page, on the themed layer it opened from. */
+    layer,
     close,
-    openAt: (x: number, y: number) => setAt({ x, y }),
+    openAt,
     openUnderButton: () => {
       const r = button.current?.getBoundingClientRect();
-      if (r) setAt({ x: r.right - width, y: r.bottom + 6 });
+      if (r) openAt(r.right - width, r.bottom + 6);
     },
   };
 }

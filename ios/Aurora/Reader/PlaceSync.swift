@@ -74,22 +74,18 @@ final class PlaceSync {
         }
     }
 
-    /// Just before a book opens: the account's place for it, unless that takes too long (the
-    /// place fetched last is used then).
-    func freshen(_ bookId: UUID) async {
-        guard AnnotationSync.isEnabled, let api, let library, let userId, let key = library.book(id: bookId)?.bookKey else { return }
-        let row: PlaceRow? = await withTaskGroup(of: PlaceRow?.self) { group in
-            group.addTask { try? await api.readingPlace(bookKey: key) }
-            group.addTask {
-                try? await Task.sleep(for: .seconds(2))
-                return nil
-            }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
+    /// Just before a book opens: asks the account for its place. An answer in time is where the
+    /// book opens (it is with the library by then); see `PlaceLookup` for a late one.
+    func ask(_ book: LocalBook) -> PlaceLookup {
+        #if DEBUG
+        if let late = PlaceLookup.rehearsal(for: book) { return late }
+        #endif
+        return PlaceLookup { [self] in
+            guard AnnotationSync.isEnabled, let api, let library, let userId, let key = book.bookKey,
+                  let row = try? await api.readingPlace(bookKey: key), self.userId == userId else { return nil }
+            take([row], in: library)
+            return row.place
         }
-        guard let row, self.userId == userId else { return }
-        take([row], in: library)
     }
 
     /// A page turned: send in a moment, so a run of turns goes as one.
