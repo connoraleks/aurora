@@ -46,30 +46,13 @@ export async function setGoalAction(_prev: GoalState, form: FormData): Promise<G
   if (target !== "" && target > GOAL_LIMITS[unit].max) return { error: TOO_MANY[unit] };
 
   const supabase = await createClient();
-  let { error } = await supabase.rpc("set_reading_goal", { p_year: year, p_unit: unit, p_target: target === "" ? null : target });
-  if (error && isMissingFunction(error) && (unit === "books" || target === "")) {
-    // Before the own-goals migration is deployed: the books goal, written as it used to be.
-    ({ error } =
-      target === ""
-        ? await supabase.from("reading_goals").delete().eq("user_id", viewer.id).eq("year", year)
-        : await supabase.from("reading_goals").upsert({ user_id: viewer.id, year, books: target }, { onConflict: "user_id,year" }));
-  }
+  const { error } = await supabase.rpc("set_reading_goal", { p_year: year, p_unit: unit, p_target: target === "" ? null : target });
   if (error) return { error: "Couldn't save your goal. Try again." };
 
   revalidatePath("/home");
   revalidatePath("/stats");
   revalidatePath("/goals");
   return { ok: true };
-}
-
-/** PostgREST's "no such column" (the migration that adds it isn't deployed yet). */
-function isMissingColumn(error: { code?: string }) {
-  return error.code === "PGRST204" || error.code === "42703";
-}
-
-/** PostgREST's "no such function" (the migration that adds it isn't deployed yet). */
-function isMissingFunction(error: { code?: string }) {
-  return error.code === "PGRST202" || error.code === "42883";
 }
 
 const dailyGoalSchema = z.coerce
@@ -104,24 +87,16 @@ export async function setDailyGoalAction(_prev: GoalState, form: FormData): Prom
   if (days && !days.success) return { error: days.error.issues[0]?.message ?? "Pick a number of days from 1 to 7." };
 
   const supabase = await createClient();
-  const save = (values: Record<string, number | string>) =>
-    supabase.from("user_settings").upsert({ user_id: viewer.id, ...values }, { onConflict: "user_id" });
-  const values: Record<string, number | string> = {
-    ...(parsed.success ? { daily_goal_pages: parsed.data } : {}),
-    ...(days ? { week_days_goal: days.data } : {}),
-    ...(unit ? { daily_goal_unit: unit } : {}),
-    ...(unit && minutes?.success ? { daily_goal_minutes: minutes.data } : {}),
-  };
-  let { error } = await save(values);
-  if (error && unit && isMissingColumn(error)) {
-    // Before the timer migration is deployed there is no minutes goal.
-    if (unit === "minutes") return { error: "Minutes goals aren't ready yet. Try again in a few minutes." };
-    delete values.daily_goal_unit;
-    delete values.daily_goal_minutes;
-    ({ error } = await save(values));
-  }
-  // Before the own-goals migration is deployed there is no week column: save the pages alone.
-  if (error && days && parsed.success && isMissingColumn(error)) ({ error } = await save({ daily_goal_pages: parsed.data }));
+  const { error } = await supabase.from("user_settings").upsert(
+    {
+      user_id: viewer.id,
+      ...(parsed.success ? { daily_goal_pages: parsed.data } : {}),
+      ...(days ? { week_days_goal: days.data } : {}),
+      ...(unit ? { daily_goal_unit: unit } : {}),
+      ...(unit && minutes?.success ? { daily_goal_minutes: minutes.data } : {}),
+    },
+    { onConflict: "user_id" },
+  );
   if (error) return { error: "Couldn't save your daily goal. Try again." };
 
   revalidatePath("/home");
