@@ -87,7 +87,13 @@ final class ComicReaderModel {
     private(set) var nextUp: LocalBook?
     /// After a jump (slider, thumbnails): the page the reader left, for "Back to page 12".
     /// Forgotten after a few page turns, as in the book reader.
-    private(set) var jumpBackPage: Int?
+    private(set) var jumpBack = JumpBack<Int>()
+    /// A short confirmation after "Set my place here" ("Your place is now page 12").
+    var placeNotice: String? { placeSender.notice }
+    /// The place before the last "Set my place here", to undo it.
+    private(set) var placeUndo = JumpBack<Int>()
+    /// A page read later on another device, when the account said so after the comic had opened.
+    private(set) var placeOffer = JumpBack<ReadingPlace>()
     /// Time left in this issue at the reader's pace, once it's known.
     private(set) var timeLeft: TimeInterval?
     /// Bookmarked pages, in order.
@@ -119,7 +125,10 @@ final class ComicReaderModel {
     @ObservationIgnored private var reading: ReadingSession?
     @ObservationIgnored private var pace: PaceTracker
     @ObservationIgnored private var landingJump = false
-    @ObservationIgnored private var turnsSinceJump = 0
+    /// The page that is saved and shared. `page` is what's on screen, which can be a peek.
+    @ObservationIgnored private var readingPage: Int
+    @ObservationIgnored private var browsing = BrowsingGuard()
+    @ObservationIgnored private let placeSender = PlaceSender()
     private static let paceKey = "comicReader.secondsPerPage"
     @ObservationIgnored private var lastActivity = Date()
     private static let sessionIdleGap: TimeInterval = 10 * 60
@@ -128,6 +137,7 @@ final class ComicReaderModel {
         bookId = book.id
         title = book.title
         page = book.comic?.page ?? 0
+        readingPage = book.comic?.page ?? 0
         pageCount = book.comic?.pageCount ?? 0
         rightToLeft = book.comic?.rightToLeft ?? false
         vertical = book.comic?.vertical ?? false
@@ -136,6 +146,7 @@ final class ComicReaderModel {
         self.sessions = sessions
         self.api = api
         syncer = api.map { ProgressSyncer(api: $0, library: library, bookId: book.id) }
+        browsing = .comic(pageCount: book.comic?.pageCount ?? 0)
         let saved = UserDefaults.standard.double(forKey: Self.paceKey)
         var pace = PaceTracker(secondsPerPosition: saved > 0 ? saved : nil)
         // A comic page can take a few seconds; quicker than that is flipping.
@@ -181,11 +192,12 @@ final class ComicReaderModel {
     func load() async {
         guard case .loading = loadState, var book = library.book(id: bookId) else { return }
         // The page read last on another device, asked for while the file opens.
-        let place = Task { [bookId] in await PlaceSync.shared.freshen(bookId) }
+        let place = PlaceSync.shared.ask(book)
         do {
             let document = try await ComicOpener.open(library.fileURL(for: book))
-            await place.value
+            let isPlaceKnown = await place.answersInTime()
             book = library.book(id: bookId) ?? book
+            let unopened = book
             self.document = document
             // Long strips open in vertical scroll unless the reader has chosen otherwise.
             if book.comic?.vertical == nil {
@@ -197,12 +209,19 @@ final class ComicReaderModel {
             let opening = PlaceRules.opening(of: book)
             page = min(max(0, startPage(book, opening: opening)), document.pageCount - 1)
             let start = page
+            readingPage = start
+            browsing = .comic(pageCount: pageCount)
             library.update(bookId) {
                 $0.lastOpenedAt = Date()
                 $0.comic?.pageCount = document.pageCount
                 $0.opened(at: opening)
                 // This device's place from now on, even if the reader closes the comic right away.
-                if case .other(let place) = opening {
+                switch opening {
+                case .saved: break
+                case .shelf(let percent):
+                    $0.comic?.page = start
+                    $0.percent = percent
+                case .other(let place):
                     $0.comic?.page = start
                     $0.percent = place.percent
                 }
@@ -212,6 +231,9 @@ final class ComicReaderModel {
             loadState = .ready(document)
             updateTimeLeft()
             UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
+            if !isPlaceKnown {
+                Task { if let late = await place.place() { offer(late, unopened: unopened) } }
+            }
             // Find the wide (two-page) spreads without holding up the first page.
             Task {
                 let wide = await Task.detached(priority: .utility) { document.widePages() }.value
@@ -236,8 +258,7 @@ final class ComicReaderModel {
         case .other(let place):
             guard let page = place.page else { return saved }
             if PlaceRules.offersWayBack(from: book, to: place) {
-                jumpBackPage = saved
-                turnsSinceJump = 0
+                jumpBack.willJump(from: spot(saved))
             }
             return page
         }
@@ -271,11 +292,13 @@ final class ComicReaderModel {
         guard pageCount > 0 else { return }
         let target = min(max(0, target), pageCount - 1)
         if !isShowing(target), abs(target - shownPage) > 1 {
-            jumpBackPage = shownPage
-            turnsSinceJump = 0
+            jumpBack.willJump(from: spot(shownPage))
         }
         land(on: target)
     }
+
+    /// A page the pills can go back to: "page 12".
+    private func spot(_ page: Int) -> JumpBack<Int>.Place { .init(position: page, label: "page \(page + 1)") }
 
     // MARK: - Bookmarks
 
@@ -303,20 +326,82 @@ final class ComicReaderModel {
         library.update(bookId) { $0.comic?.bookmarks = marks.isEmpty ? nil : marks }
     }
 
-    /// "Back to page 12".
-    var jumpBackTitle: String? { jumpBackPage.map { "Back to page \($0 + 1)" } }
+    // MARK: - Going back, and moving the place
 
     /// Goes back to where the reader jumped from, and offers the jump's target instead.
     func goBack() {
-        guard let back = jumpBackPage else { return }
-        jumpBackPage = shownPage
-        turnsSinceJump = 0
-        land(on: back)
+        guard let back = jumpBack.place else { return }
+        jumpBack.willJump(from: spot(shownPage))
+        land(on: back.position)
     }
 
-    func dismissJumpBack() {
-        jumpBackPage = nil
+    func dismissJumpBack() { jumpBack.clear() }
+
+    /// Makes the page on screen the reader's place, even when it's behind where they were, as
+    /// in the book reader: saved here, and sent to their shelf, spoiler gate and clubs.
+    func setPlaceHere() {
+        guard pageCount > 0 else { return }
+        let old = readingPage
+        makePlace(page)
+        // One tap moves the place, so a stray one needs a way back.
+        placeUndo.placeMoved(from: spot(old), percent: ComicLayout.percent(page: old, pageCount: pageCount), to: percent)
     }
+
+    /// Takes back "Set my place here": the old page is the reader's place again, here and on
+    /// their shelf, and the comic turns to it.
+    func undoSetPlace() {
+        guard let old = placeUndo.place else { return }
+        placeUndo.clear()
+        land(on: old.position)
+        makePlace(old.position)
+    }
+
+    func dismissPlaceUndo() { placeUndo.clear() }
+
+    private func makePlace(_ place: Int) {
+        page = place
+        browsing = .comic(pageCount: pageCount)
+        jumpBack.clear()
+        updateTimeLeft()
+        savePlace(at: Date())
+        placeSender.send("page \(place + 1)", with: syncer)
+    }
+
+    /// The page on screen is the reader's place from now on.
+    private func savePlace(at now: Date) {
+        let place = page
+        let percent = percent
+        readingPage = place
+        library.update(bookId) {
+            $0.comic?.page = place
+            $0.percent = percent
+            $0.chapter = nil
+            $0.placeMoved(now: now)
+        }
+        PlaceSync.shared.changed()
+    }
+
+    /// Offers the page read on another device, over the page the comic opened on.
+    func offer(_ place: ReadingPlace, unopened: LocalBook) {
+        guard let page = place.page, PlaceRules.offersLate(place, for: unopened) else { return }
+        placeOffer.willJump(from: .init(position: place, label: "page \(page + 1)"))
+    }
+
+    /// Turns to the page read on another device, as in the book reader.
+    func takePlaceOffer() {
+        guard let place = placeOffer.place?.position, let page = place.page else { return }
+        placeOffer.clear()
+        library.update(bookId) {
+            $0.comic?.page = page
+            $0.went(to: place)
+        }
+        PlaceSync.shared.changed()
+        // First, or the jump would count as a peek away from the old page.
+        readingPage = page
+        jump(toPage: page)
+    }
+
+    func dismissPlaceOffer() { placeOffer.clear() }
 
     private func land(on target: Int) {
         landingJump = true
@@ -333,28 +418,29 @@ final class ComicReaderModel {
     /// The vertical strip scrolled onto a page (or the pager settled on one).
     func showing(page shown: Int) {
         guard shown != page, shown >= 0, shown < max(1, pageCount) else { return }
-        let last = shown
-        page = last
+        page = shown
         let now = Date()
         if !isBookClosed { touchSession(at: now) }
+        // A peek elsewhere in the comic isn't saved or synced until the reader settles in
+        // there, as in the book reader; closing the comic returns them to their place.
+        let isReading = browsing.record(
+            percent: percent,
+            readingPercent: ComicLayout.percent(page: readingPage, pageCount: pageCount),
+            isJump: landingJump
+        )
         if !landingJump {
-            pace.record(position: last, at: now)
-            if let spp = pace.secondsPerPosition { UserDefaults.standard.set(spp, forKey: Self.paceKey) }
-            if jumpBackPage != nil {
-                turnsSinceJump += 1
-                if turnsSinceJump >= 3 { jumpBackPage = nil }
+            jumpBack.didTurnPage()
+            placeUndo.didTurnPage()
+            if isReading {
+                pace.record(position: shown, at: now)
+                if let spp = pace.secondsPerPosition { UserDefaults.standard.set(spp, forKey: Self.paceKey) }
             }
+            placeOffer.didTurnPage()
         }
         updateTimeLeft()
-        let percent = percent
-        library.update(bookId) {
-            $0.comic?.page = last
-            $0.percent = percent
-            $0.chapter = nil
-            $0.placeMoved(now: now)
-        }
+        guard isReading else { return }
+        savePlace(at: now)
         syncer?.positionChanged()
-        PlaceSync.shared.changed()
     }
 
     private func updateTimeLeft() {

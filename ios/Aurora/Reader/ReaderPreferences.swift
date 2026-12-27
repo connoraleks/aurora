@@ -66,8 +66,18 @@ struct ReaderPreferences: Codable, Equatable {
     var bookMode = true
 
     static let fontSizeRange = 0.7 ... 2.5
+    /// 10%: one notch of the size slider, and one tap of the arrows beside it.
+    static let fontSizeStep = 0.1
     static let lineHeightRange = 1.0 ... 2.0
     static let marginsRange = 0.5 ... 2.0
+
+    /// The size that many steps up (or down, below zero), on a whole step and never past an end.
+    static func fontSize(_ size: Double, steppedBy steps: Int) -> Double {
+        // Counted in whole steps, so taps don't add up to 1.2000000000000002.
+        let perWhole = (1 / fontSizeStep).rounded()
+        let stepped = ((size * perWhole).rounded() + Double(steps)) / perWhole
+        return min(max(stepped, fontSizeRange.lowerBound), fontSizeRange.upperBound)
+    }
 
     private static let key = "reader.preferences"
 

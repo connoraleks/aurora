@@ -11,16 +11,19 @@ struct ShelfLookEditorSection: View {
     var showsTitle = true
     /// False until the shelf back migration is live: the choice is left out.
     var backReady = true
+    /// False until the shelf edge migration is live: the choice is left out.
+    var edgeReady = true
     /// Why the last tap did nothing (a keepsake not earned yet, or six already out).
     @State private var note: String?
 
-    private static let hint = "The boards your books stand on, what's behind them, and small keepsakes set out among them. They show on your profile and in your own Library. Each keepsake comes with a stamp."
+    private static let hint = "The boards your books stand on, their front edge, what's behind them, and small keepsakes set out among them. They show on your profile and in your own Library. Each keepsake comes with a stamp."
     private static let how = "Tap a keepsake to set it out, and again to put it away. Each finds a shelf of its own at the end of a section; tap one on your bookcase to see it up close or move it to another shelf."
 
     var body: some View {
         Section {
             preview
             ShelfStyleChoices(look: $look)
+            if edgeReady, look.shelf != .plain { ShelfEdgeChoices(look: $look) }
             if backReady, look.shelf != .plain { ShelfBackChoices(look: $look) }
             keepsakes
         } header: {

@@ -215,5 +215,7 @@ describe("the rows on a club's Wishlists page", () => {
     expect(listPrivacy("friends_and_clubs")).toBe(listPrivacy("everyone"));
     expect(listPrivacy("friends")).toMatch(/^Friends in the club see/);
     expect(listPrivacy("only_me")).toMatch(/hidden from everyone/);
+    // A shared book shows its readers' names, theirs too.
+    for (const hidden of ["friends", "only_me"]) expect(listPrivacy(hidden)).toMatch(/your name on books several of you want/);
   });
 });

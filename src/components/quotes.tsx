@@ -28,6 +28,7 @@ import { POST_OFFLINE } from "@/domain/discussion";
 import { NOTE_MAX, QUOTE_MAX, cleanQuote, placeText, quoteShareText, type Quote, type QuoteClub } from "@/domain/quotes";
 import { cn } from "@/lib/cn";
 import { reachPercent } from "@/domain/progress";
+import { formatCount } from "@/domain/words";
 
 /** What the form needs to know about the book to place a quote in it. */
 export interface QuoteBook {
@@ -129,7 +130,7 @@ export function QuoteForm({ book, quote, onDone }: { book: QuoteBook; quote?: Ed
           className="min-h-28 font-display text-base"
         />
         <p className={cn("self-end text-xs tabular-nums", over ? "text-danger" : "text-ink-faint")}>
-          {length.toLocaleString("en")} / {QUOTE_MAX.toLocaleString("en")}
+          {formatCount(length)} / {formatCount(QUOTE_MAX)}
         </p>
       </div>
 

@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { removeShelfGoalAction, saveShelfGoalAction, type FinishState } from "@/app/(app)/goals/actions";
+import { BookMenu } from "@/components/book-menu";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
+import { QuietButton } from "@/components/ui/quiet-button";
 import { latestFinishBy } from "@/domain/finish-by";
 import { countFinished, goalOrder, shelfGoalLine, shelfGoalPace, type ShelfGoal } from "@/domain/shelf-goals";
 import { cn } from "@/lib/cn";
@@ -26,7 +29,6 @@ interface Shelf {
   entryIds: string[];
 }
 
-const quietLink = "tap-target self-start text-sm text-ink-faint hover:text-ink";
 const labelClass = "flex flex-col gap-1.5 text-sm font-medium text-ink";
 /** Covers in a goal's row before the rest become "+4". */
 const COVERS_SHOWN = 8;
@@ -84,16 +86,18 @@ export function ShelfGoals({
                   <ul className="flex flex-wrap items-center gap-2.5">
                     {onShelf.slice(0, COVERS_SHOWN).map((book) => (
                       <li key={book.id}>
-                        <Link href={`/books/${book.bookId}`} aria-label={book.status === "finished" ? `${book.title}, finished` : book.title} className="relative block">
-                          <BookCover title={book.title} authors={book.authors} src={book.cover} className="w-12" />
-                          {book.status === "finished" && (
-                            <span aria-hidden className="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full bg-success text-bg">
-                              <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M5 12.5 10 17.5 19 7" />
-                              </svg>
-                            </span>
-                          )}
-                        </Link>
+                        <BookMenu bookId={book.bookId} title={book.title} compact>
+                          <Link href={`/books/${book.bookId}`} aria-label={book.status === "finished" ? `${book.title}, finished` : book.title} className="relative block">
+                            <BookCover title={book.title} authors={book.authors} src={book.cover} className="w-12" />
+                            {book.status === "finished" && (
+                              <span aria-hidden className="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full bg-success text-bg">
+                                <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M5 12.5 10 17.5 19 7" />
+                                </svg>
+                              </span>
+                            )}
+                          </Link>
+                        </BookMenu>
                       </li>
                     ))}
                     {onShelf.length > COVERS_SHOWN && <li className="text-sm text-ink-muted">+{onShelf.length - COVERS_SHOWN}</li>}
@@ -103,14 +107,10 @@ export function ShelfGoals({
                 {open === shelf.id ? (
                   <div className="flex animate-settle-in flex-col gap-3 border-t border-line pt-4">
                     <ShelfGoalForm {...form} goal={goal} shelf={shelf} />
-                    <button type="button" onClick={close} className={quietLink}>
-                      Cancel
-                    </button>
+                    <QuietButton onClick={close}>Cancel</QuietButton>
                   </div>
                 ) : (
-                  <button type="button" onClick={() => setOpen(shelf.id)} aria-label={`Change ${shelf.name}`} className={quietLink}>
-                    Change
-                  </button>
+                  <QuietButton onClick={() => setOpen(shelf.id)} aria-label={`Change ${shelf.name}`}>Change</QuietButton>
                 )}
               </li>
             );
@@ -120,9 +120,7 @@ export function ShelfGoals({
       {open === "new" ? (
         <div className={cn("flex animate-settle-in flex-col gap-3", shown.length > 0 && "border-t border-line pt-5")}>
           <ShelfGoalForm {...form} shelves={shelves.filter((s) => s.entryIds.length > 0 && !goals.some((g) => g.shelfId === s.id))} />
-          <button type="button" onClick={close} className={quietLink}>
-            Cancel
-          </button>
+          <QuietButton onClick={close}>Cancel</QuietButton>
         </div>
       ) : (
         books.length > 0 && (
@@ -277,11 +275,7 @@ function ShelfGoalForm({
           </button>
         )}
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText>{error}</ErrorText>}
     </form>
   );
 }

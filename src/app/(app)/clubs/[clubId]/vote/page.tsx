@@ -12,10 +12,11 @@ import { WishedBook } from "@/components/wished-book";
 import {
   getClub,
   getClubWishlists,
-  getRound,
+  getRoundDetail,
   getRounds,
   getVoteBooks,
   type ClubDetail,
+  type ClubWishlistShare,
   type RoundDetail,
   type WishlistOverlap,
 } from "@/lib/data";
@@ -76,8 +77,19 @@ function Results({ detail }: { detail: RoundDetail }) {
  * No round open: what the club wants to read, from the wishlists. An admin ticks books and
  * starts the round with them; everyone else sees what could be up next.
  */
-async function NoRound({ club, isAdmin, viewerId }: { club: ClubDetail; isAdmin: boolean; viewerId: string | null }) {
-  const [books, shares] = await Promise.all([getVoteBooks(club.id), getClubWishlists(club.id)]);
+function NoRound({
+  club,
+  isAdmin,
+  viewerId,
+  books,
+  shares,
+}: {
+  club: ClubDetail;
+  isAdmin: boolean;
+  viewerId: string | null;
+  books: WishlistOverlap[];
+  shares: ClubWishlistShare[];
+}) {
   // Shares from people who left don't count.
   const lists = shares.filter((s) => club.members.some((m) => m.user_id === s.user_id));
   const mine = lists.some((s) => s.user_id === viewerId);
@@ -131,9 +143,14 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
   if (!club) notFound();
   const isAdmin = club.myRole !== "member";
   const open = rounds.find((r) => r.status !== "closed");
-  const openDetail = open ? await getRound(open.id) : null;
   const lastClosed = rounds.find((r) => r.status === "closed");
-  const lastDetail = lastClosed ? await getRound(lastClosed.id) : null;
+  // Together: these were up to four trips to the database, one after another.
+  const [openDetail, lastDetail, books, shares] = await Promise.all([
+    open ? getRoundDetail(open) : null,
+    lastClosed ? getRoundDetail(lastClosed) : null,
+    open ? [] : getVoteBooks(clubId),
+    open ? [] : getClubWishlists(clubId),
+  ]);
   const myNominations = openDetail?.nominations.filter((n) => n.nominated_by === viewer?.id && !n.from_overlap).length ?? 0;
 
   return (
@@ -141,7 +158,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
       <PageHeader back={{ href: `/clubs/${club.id}`, label: club.name }} title="Pick the next book" description="Nominate, rank, and let the count decide." />
       <div className="flex flex-col gap-6">
         {!openDetail ? (
-          <NoRound club={club} isAdmin={isAdmin} viewerId={viewer?.id ?? null} />
+          <NoRound club={club} isAdmin={isAdmin} viewerId={viewer?.id ?? null} books={books} shares={shares} />
         ) : (
           <Card>
             <CardHeader>

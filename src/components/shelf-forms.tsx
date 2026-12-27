@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { createShelfAction, renameShelfAction, type ShelfFormState } from "@/app/(app)/shelf/actions";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { Input, Textarea } from "@/components/ui/field";
 
 /**
@@ -24,11 +25,7 @@ export function NewShelfForm({ entryId, bookId }: { entryId?: string; bookId?: s
         {entryId && <input type="hidden" name="entryId" value={entryId} />}
         {bookId && <input type="hidden" name="bookId" value={bookId} />}
         <Input name="name" placeholder="Favorites, Cozy fantasy…" maxLength={60} required aria-label="Shelf name" className="h-10" />
-        {state.error && (
-          <p role="alert" className="text-sm text-danger">
-            {state.error}
-          </p>
-        )}
+        {state.error && <ErrorText>{state.error}</ErrorText>}
         {state.ok && <p className="text-sm text-success">{state.ok}</p>}
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Making…" : "Make shelf"}
@@ -48,11 +45,7 @@ export function MakeShelfForm({ onSaved, onCancel }: { onSaved: () => void; onCa
   return (
     <form action={action} className="flex flex-col gap-2">
       <Input name="name" placeholder="Favorites, Cozy fantasy…" maxLength={60} required aria-label="Shelf name" data-autofocus className="h-10" />
-      {state.error && (
-        <p role="alert" className="text-sm text-danger">
-          {state.error}
-        </p>
-      )}
+      {state.error && <ErrorText>{state.error}</ErrorText>}
       <div className="mt-2 flex justify-end gap-2">
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           Cancel
@@ -95,11 +88,7 @@ export function RenameShelfForm({
         Description <span className="font-normal text-ink-faint">(optional, friends see it)</span>
         <Textarea name="description" defaultValue={description ?? ""} maxLength={300} className="min-h-16" />
       </label>
-      {state.error && (
-        <p role="alert" className="text-sm text-danger">
-          {state.error}
-        </p>
-      )}
+      {state.error && <ErrorText>{state.error}</ErrorText>}
       <div className="mt-2 flex justify-end gap-2">
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           Cancel

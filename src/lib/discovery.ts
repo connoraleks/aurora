@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BookCandidate } from "@/domain/book-search";
 import {
+  socialNames,
   bayesianScore,
   capPerAuthor,
   dailyMix,
@@ -28,6 +29,7 @@ import {
   type GoogleRating,
   type OpenLibraryWork,
   type OutsideRating,
+  type SeriesHint,
   type Suggestion,
   type SuggestionRow,
 } from "@/domain/discovery";
@@ -47,6 +49,17 @@ import {
   titleList,
   type SubjectProfile,
 } from "@/domain/similar";
+import {
+  lovedSeriesReason,
+  lovesSeries,
+  nextPosition,
+  seriesReached,
+  stepFor,
+  stepKey,
+  swapSkips,
+  type SeriesStep,
+} from "@/domain/series-next";
+import { seriesOfTitles } from "@/lib/book-series";
 import { saveToCatalog } from "@/lib/catalog-writes";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
 import { loadPicks, schedulePicks, weeklyPicksOn } from "@/lib/picks";
@@ -154,6 +167,9 @@ export interface ShelfRow {
   moods: string[] | null;
   reviewed_at: string | null;
   updated_at: string;
+  /** The reader's own series for their copy: null follows the catalog, '' means none. */
+  own_series_name: string | null;
+  own_series_position: number | string | null;
   book: CatalogBook;
 }
 
@@ -276,36 +292,101 @@ async function genresFor(
   return subjects;
 }
 
-/** The next book in a series, from the catalog first, then Open Library by title. */
-async function nextInSeries(
+/** "Liu Cixin", "Cixin Liu" and "Liu, Cixin" are one person. */
+const personKey = (name: string) => (name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).sort().join(" ");
+const byThem = (authors: string[], author: string | null) =>
+  !author || authors.some((a) => personKey(a) === personKey(author));
+
+/** Finds the book at one place in a series. `outside` also asks other catalogs when ours doesn't have it. */
+type SeriesFinder = (
+  step: Pick<SeriesStep, "name" | "position">,
+  author: string | null,
+  outside: boolean,
+) => Promise<Suggestion | null>;
+
+/** Looks each place up once, however many rows ask for it. */
+function seriesFinder(supabase: SupabaseClient, thorough: boolean): SeriesFinder {
+  const inCatalog = new Map<string, Promise<Suggestion | null>>();
+  const elsewhere = new Map<string, Promise<Suggestion | null>>();
+  const once = (kept: typeof inCatalog, key: string, look: () => Promise<Suggestion | null>) => {
+    if (!kept.has(key)) kept.set(key, quietly(look(), null, `series ${key}`));
+    return kept.get(key)!;
+  };
+  return async (step, author, outside) => {
+    if (!step.name) return null;
+    const key = `${stepKey(step)}|${author ? personKey(author) : ""}`;
+    const ours = await once(inCatalog, key, () => seriesBookInCatalog(supabase, step.name, step.position, author));
+    if (ours || !outside) return ours;
+    return once(elsewhere, key, () => seriesBookElsewhere(step.name, step.position, author, thorough));
+  };
+}
+
+/** The book at this place in a series that Book Worms already has, never a box set of the first few. */
+async function seriesBookInCatalog(
   supabase: SupabaseClient,
   name: string,
   position: number,
   author: string | null,
 ): Promise<Suggestion | null> {
-  const { data } = await supabase
+  // Catalogs write one series several ways ("Red Rising", "Red Rising Saga", either apostrophe),
+  // so ask loosely and let seriesKey decide.
+  const core = name
+    .replace(/^(the|a|an)\s+/i, "")
+    .replace(/\s+(series|saga|trilogy|cycle|chronicles?|sequence|duology|quartet)$/i, "")
+    .replace(/[%_\\]/g, "")
+    .replace(/['’‘ʼ]/g, "_");
+  const { data, error } = await supabase
     .from("books")
-    .select(CATALOG_COLUMNS)
-    .ilike("series_name", name.replace(/[%_]/g, ""))
-    .eq("series_position", position)
-    .order("cover_url", { ascending: true, nullsFirst: false })
-    .limit(1);
-  const row = (data as CatalogBook[] | null)?.[0];
-  if (row) {
-    return {
-      key: matchKey(row.open_library_id, row.title, row.authors),
-      bookId: row.id,
-      candidate: catalogCandidate(row),
-      reason: `Book ${position} of ${name}`,
-      people: [],
-      rating: null,
-      pages: row.page_count,
-      moods: [],
-      genres: row.subjects ?? [],
-      social: null,
-    };
-  }
-  // Open Library titles sometimes carry the number ("… (Series, #2)"); trust only a match.
+    .select(`${CATALOG_COLUMNS}, comic_kind`)
+    .ilike("series_name", `%${core}%`)
+    // Split editions sit between numbers ("Oathbringer", 3.1).
+    .gte("series_position", position)
+    .lt("series_position", position + 1)
+    .order("series_position", { ascending: true })
+    .limit(30);
+  if (error) throw error;
+  const row = ((data ?? []) as unknown as (CatalogBook & { comic_kind: string | null })[])
+    .filter(
+      (b) =>
+        seriesKey(b.series_name ?? "") === seriesKey(name) &&
+        byThem(b.authors, author) &&
+        !isOddEdition(b.title, null, b.subjects ?? [], b.comic_kind !== null),
+    )
+    .sort((a, b) => Number(a.series_position) - Number(b.series_position) || Number(!a.cover_url) - Number(!b.cover_url))[0];
+  if (!row) return null;
+  return {
+    key: matchKey(row.open_library_id, row.title, row.authors),
+    bookId: row.id,
+    candidate: catalogCandidate(row),
+    reason: `Book ${position} of ${name}`,
+    people: [],
+    rating: null,
+    pages: row.page_count,
+    moods: [],
+    genres: row.subjects ?? [],
+    social: null,
+  };
+}
+
+/**
+ * The same from Open Library, when the title gives the number ("… (Series, #2)") or, for a first
+ * book, when the series carries its name ("The Hunger Games"). `thorough` then goes through the
+ * author's books, asking Hardcover where each one sits.
+ */
+async function seriesBookElsewhere(
+  name: string,
+  position: number,
+  author: string | null,
+  thorough: boolean,
+): Promise<Suggestion | null> {
+  const key = seriesKey(name);
+  const reason = `Book ${position} of ${name}`;
+  const fits = (w: OpenLibraryWork) => {
+    if (!byThem(w.candidate.authors, author)) return false;
+    const h = seriesHint(w.candidate.title, w.candidate.subtitle);
+    if (h) return h.position === position && (!h.name || seriesKey(h.name) === key);
+    return position === 1 && !!author && seriesKey(w.candidate.title) === key;
+  };
   const works = await quietly(
     getJson(
       searchUrl(`"${name.replace(/"/g, "")}"${author ? ` author:"${author.replace(/"/g, "")}"` : ""}`, { limit: 20 }),
@@ -313,11 +394,47 @@ async function nextInSeries(
     [] as OpenLibraryWork[],
     "series search",
   );
-  const hit = works.find((w) => {
-    const h = seriesHint(w.candidate.title, w.candidate.subtitle);
-    return h && h.position === position && (!h.name || seriesKey(h.name) === seriesKey(name));
+  const hit = works.find(fits);
+  if (hit) return fromWork(hit, reason);
+  if (!thorough || !author) return null;
+  const theirs = await quietly(byAuthor(author), [] as OpenLibraryWork[], "author");
+  const places = await seriesOfTitles(author, theirs.map((w) => w.candidate.title));
+  const placed = theirs.find((w) => {
+    const p = places[w.candidate.title];
+    return p && p.position === position && seriesKey(p.name) === key;
   });
-  return hit ? { ...fromWork(hit, `Book ${position} of ${name}`) } : null;
+  return placed ? fromWork(placed, reason) : null;
+}
+
+/**
+ * Where these books sit in their series: the catalog's answer, by book or Open Library work,
+ * else what the title says ("Mistborn #3"). Most titles say nothing ("This Inevitable Ruin" is
+ * book 7), which is how later books used to slip through.
+ */
+async function seriesPlaces(
+  supabase: SupabaseClient,
+  items: Suggestion[],
+): Promise<(s: Suggestion) => SeriesHint | null> {
+  const ids = [...new Set(items.flatMap((s) => (s.bookId ? [s.bookId] : [])))];
+  const works = [
+    ...new Set(items.flatMap((s) => (!s.bookId && WORK_ID.test(s.candidate.openLibraryId ?? "") ? [s.candidate.openLibraryId!] : []))),
+  ];
+  const places = new Map<string, SeriesHint>();
+  const ask = async (column: "id" | "open_library_id", values: string[]) => {
+    if (values.length === 0) return;
+    const { data, error } = await supabase
+      .from("books")
+      .select("id, open_library_id, series_name, series_position")
+      .in(column, values)
+      .not("series_name", "is", null)
+      .not("series_position", "is", null);
+    if (error) throw error;
+    for (const b of data ?? [])
+      places.set(b[column] as string, { name: b.series_name as string, position: Number(b.series_position) });
+  };
+  await quietly(Promise.all([ask("id", ids), ask("open_library_id", works)]).then(() => true), false, "series places");
+  return (s) =>
+    places.get(s.bookId ?? s.candidate.openLibraryId ?? "") ?? seriesHint(s.candidate.title, s.candidate.subtitle);
 }
 
 export interface DiscoverOptions {
@@ -341,7 +458,7 @@ export async function readerContext(supabase: SupabaseClient, userId: string) {
     ),
     supabase
       .from("user_books")
-      .select(`id, rating, status, moods, reviewed_at, updated_at, book:shown_book!inner(${CATALOG_COLUMNS})`)
+      .select(`id, rating, status, moods, reviewed_at, updated_at, own_series_name, own_series_position, book:shown_book!inner(${CATALOG_COLUMNS})`)
       .eq("user_id", userId)
       .then(({ data }) => (data ?? []) as unknown as ShelfRow[]),
     supabase
@@ -378,25 +495,9 @@ export async function readerContext(supabase: SupabaseClient, userId: string) {
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 
   // How far the reader has got in each series (finished or reading).
-  const seriesProgress = new Map<string, number>();
-  const seriesInfo = new Map<string, { name: string; author: string | null; count: number | null; reading: boolean }>();
-  for (const e of shelf) {
-    if (e.status !== "finished" && e.status !== "reading") continue;
-    const b = e.book;
-    const pos = b.series_position == null ? null : Number(b.series_position);
-    const hint = b.series_name && pos ? { name: b.series_name, position: pos } : seriesHint(b.title);
-    if (!hint?.name) continue;
-    const k = seriesKey(hint.name);
-    if ((seriesProgress.get(k) ?? 0) < hint.position) {
-      seriesProgress.set(k, hint.position);
-      seriesInfo.set(k, {
-        name: hint.name,
-        author: b.authors[0] ?? null,
-        count: b.series_count,
-        reading: e.status === "reading",
-      });
-    }
-  }
+  const { progress: seriesProgress, info: seriesInfo } = seriesReached(
+    shelf.map((e) => ({ ...e, series_name: e.own_series_name, series_position: e.own_series_position })),
+  );
 
   // Friends and clubmates on every card.
   const signalByKey = new Map<string, PeopleSignal>();
@@ -477,6 +578,9 @@ async function editionSeries(workId: string) {
 
 /** How many of the best matches get their series checked (one Open Library call each, cached). */
 const SERIES_CHECKS = 12;
+
+/** How many series a row may look up outside our catalog (a few cached calls each). */
+const SERIES_LOOKUPS = 6;
 
 /** A seed book with what it's about. */
 interface ProfiledSeed {
@@ -669,7 +773,6 @@ export async function loadDiscover(
     const allowed = items.filter(
       (s) =>
         withinTaste(s, outside ? outsideAvoid : taste.avoidGenres, maxPages) &&
-        !skipsAhead(seriesHint(s.candidate.title, s.candidate.subtitle), seriesProgress) &&
         (!opts.filters || matchesFilters(s, opts.filters)),
     );
     const fresh = filterSuggestions(
@@ -683,23 +786,78 @@ export async function loadDiscover(
 
   const rows: SuggestionRow[] = [];
 
-  // 1. Continue your series.
+  const findInSeries = seriesFinder(supabase, !opts.quick);
+  /**
+   * Books that skip ahead become the one this reader would read next (src/domain/series-next.ts).
+   * Rows from people look further for it, except on Home, which shouldn't wait; the rest make do
+   * with our own catalog. Every row's books go through here before tidy, but the series row's.
+   */
+  const inOrder = async (
+    items: Suggestion[],
+    from: "people" | "outside",
+    reasonFor?: Parameters<typeof swapSkips>[4],
+  ): Promise<Suggestion[]> => {
+    const seriesFor = await seriesPlaces(supabase, items);
+    const steps = new Map<string, { step: SeriesStep; author: string | null }>();
+    for (const s of items) {
+      const step = stepFor(seriesFor(s), seriesProgress);
+      if (step && !steps.has(stepKey(step))) steps.set(stepKey(step), { step, author: s.candidate.authors[0] ?? null });
+    }
+    const found = new Map(
+      await Promise.all(
+        [...steps].map(
+          async ([key, { step, author }], i) =>
+            [key, await findInSeries(step, author, from === "people" && !opts.quick && i < SERIES_LOOKUPS)] as const,
+        ),
+      ),
+    );
+    return swapSkips(items, seriesFor, seriesProgress, found, reasonFor);
+  };
+
+  // Looked up together with the first row, since each may ask another catalog. Neither can fail.
+  const friendItems: Suggestion[] = loved.map((r) => {
+    const people = r.lovers
+      .slice(0, 5)
+      .map((p) => ({ username: p.username, displayName: p.display_name, avatarUrl: p.avatar_url, rating: p.rating }));
+    const average = r.average_rating === null ? null : Number(r.average_rating);
+    return {
+      key: r.match_key,
+      bookId: r.book_id,
+      candidate: catalogCandidate(r),
+      reason: friendsReason(people),
+      people,
+      rating:
+        average !== null && r.lovers.length >= 2 ? { average, count: r.lovers.length, source: "Book Worms" } : null,
+      pages: r.page_count,
+      moods: r.moods ?? [],
+      genres: r.subjects ?? [],
+      social: null,
+    };
+  });
+  const friendsInOrder = inOrder(friendItems, "people", (step, _, people) => lovedSeriesReason(people, step));
+  const clubItems: Suggestion[] = clubs.map((c) => ({
+    key: c.match_key,
+    bookId: c.book_id,
+    candidate: catalogCandidate(c),
+    reason: `${c.wanted_count} people in ${c.club_name} want this`,
+    people: [],
+    rating: null,
+    pages: c.page_count,
+    moods: [],
+    genres: [],
+    social: null,
+  }));
+  const clubsInOrder = inOrder(clubItems, "people");
+
+  // 1. Continue your series, the ones they were in most recently first.
   if (!opts.quick || seriesInfo.size > 0) {
     const nexts = await Promise.all(
-      [...seriesInfo.values()]
-        .filter((s) => !s.reading)
-        .filter((s) => {
-          const reached = seriesProgress.get(seriesKey(s.name)) ?? 0;
-          return s.count === null || reached < s.count;
-        })
-        .slice(0, 6)
-        .map((s) =>
-          quietly(
-            nextInSeries(supabase, s.name, (seriesProgress.get(seriesKey(s.name)) ?? 0) + 1, s.author),
-            null,
-            `series ${s.name}`,
-          ),
-        ),
+      [...seriesInfo]
+        .map(([key, s]) => ({ ...s, reached: seriesProgress.get(key) ?? 0 }))
+        .filter((s) => !s.reading && (s.count === null || s.reached < s.count))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, 2 * SERIES_LOOKUPS)
+        .map((s, i) => findInSeries({ name: s.name, position: nextPosition(s.reached) }, s.author, i < SERIES_LOOKUPS)),
     );
     pushRow(
       rows,
@@ -716,7 +874,7 @@ export async function loadDiscover(
     quietly(loadPicks(supabase, userId), null, "picks"),
     quietly(weeklyPicksOn(supabase, userId), true, "picks setting"),
   ]);
-  if (picked && picksOn) pushRow(rows, "picked", picked.title, picked.note, tidy(picked.items));
+  if (picked && picksOn) pushRow(rows, "picked", picked.title, picked.note, tidy(await inOrder(picked.items, "outside")));
   if (picksOn && !opts.quick) schedulePicks(userId);
 
   // 2. Read it together: books you want to read that friends want too. Already on your shelf.
@@ -751,31 +909,19 @@ export async function loadDiscover(
     });
 
   // 3. From your people.
-  const friendItems: Suggestion[] = loved.map((r) => {
-    const people = r.lovers
-      .slice(0, 5)
-      .map((p) => ({ username: p.username, displayName: p.display_name, avatarUrl: p.avatar_url, rating: p.rating }));
-    const average = r.average_rating === null ? null : Number(r.average_rating);
-    return {
-      key: r.match_key,
-      bookId: r.book_id,
-      candidate: catalogCandidate(r),
-      reason: friendsReason(people),
-      people,
-      rating:
-        average !== null && r.lovers.length >= 2 ? { average, count: r.lovers.length, source: "Book Worms" } : null,
-      pages: r.page_count,
-      moods: r.moods ?? [],
-      genres: r.subjects ?? [],
-      social: null,
-    };
-  });
+  const fromFriends = await friendsInOrder;
+  // Their next book may already be under "Continue your series": say there who loves the series.
+  const continued = new Map(rows.find((r) => r.id === "series")?.items.map((s) => [s.key, s]));
+  for (const s of fromFriends) {
+    const card = continued.get(s.key);
+    if (card && !card.social) card.social = lovesSeries(s.people);
+  }
   pushRow(
     rows,
     "friends",
     "From your people",
     "Rated 4★ or more by friends and clubmates",
-    tidy(friendItems, false, false),
+    tidy(fromFriends, false, false),
   );
 
   // 4. Based on your favourites: what several loved books have in common (Open Library's
@@ -793,7 +939,7 @@ export async function loadDiscover(
         blend.seeds.length > 1
           ? `What ${titleList(blend.seeds.slice(0, 4))} have in common`
           : `More like ${titleList(blend.seeds)}`,
-        tidy(blend.items),
+        tidy(await inOrder(blend.items, "outside")),
       );
     }
   }
@@ -821,25 +967,15 @@ export async function loadDiscover(
       return works.map((w) => fromWork(w, `Well-loved ${label.toLowerCase()}`));
     }),
   );
+  const genreOrdered = await Promise.all(genreRows.map((items) => inOrder(items, "outside")));
   genreSlugs.forEach((g, i) => {
     const label = genre(g)?.label ?? g;
-    pushRow(rows, "genre", `More ${label.toLowerCase()} for you`, null, tidy(genreRows[i], true));
+    pushRow(rows, "genre", `More ${label.toLowerCase()} for you`, null, tidy(genreOrdered[i], true));
   });
 
   // 6. Your clubs want these.
-  const clubItems: Suggestion[] = clubs.map((c) => ({
-    key: c.match_key,
-    bookId: c.book_id,
-    candidate: catalogCandidate(c),
-    reason: `${c.wanted_count} people in ${c.club_name} want this`,
-    people: [],
-    rating: null,
-    pages: c.page_count,
-    moods: [],
-    genres: [],
-    social: null,
-  }));
-  pushRow(rows, "clubs", "Your clubs want these", "On 2 or more members' wishlists", tidy(clubItems, false, false));
+  const clubOrdered = await clubsInOrder;
+  pushRow(rows, "clubs", "Your clubs want these", "On 2 or more members' wishlists", tidy(clubOrdered, false, false));
 
   // 7. Trending.
   const trend = await quietly(trending(), [], "trending");
@@ -849,7 +985,10 @@ export async function loadDiscover(
     "Popular this week",
     "What readers are adding to their lists",
     tidy(
-      trend.map((w) => fromWork(w, "Trending on Open Library")),
+      await inOrder(
+        trend.map((w) => fromWork(w, "Trending on Open Library")),
+        "outside",
+      ),
       true,
     ),
   );
@@ -871,11 +1010,6 @@ const ROW_ORDER: SuggestionRow["id"][] = [
   "clubs",
   "trending",
 ];
-
-function socialNames(list: { display_name: string }[]) {
-  const n = list.map((p) => p.display_name.split(/\s+/)[0]);
-  return n.length <= 2 ? n.join(" and ") : `${n[0]}, ${n[1]} and ${n.length - 2} more`;
-}
 
 /** "More like this": books about the same things, then the same author. */
 export async function loadMoreLike(

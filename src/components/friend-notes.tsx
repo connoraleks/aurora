@@ -13,6 +13,7 @@ import {
   type FriendNoteState,
 } from "@/app/(app)/books/friend-note-actions";
 import { shelveBookAction } from "@/app/(app)/books/actions";
+import { BookMenu } from "@/components/book-menu";
 import { ReportForm } from "@/components/report-button";
 import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
 import { openOwnMenu } from "@/components/ui/right-click-menu";
@@ -42,8 +43,8 @@ import { stars } from "@/domain/discovery";
 import { displayText } from "@/domain/moderation";
 import { noteTime } from "@/domain/profile-space";
 import { percentText, wholePercent } from "@/domain/progress";
+import { firstName } from "@/domain/words";
 
-const first = (name: string) => name.split(" ")[0];
 
 /** Tick the friends something goes to. */
 function FriendPicker({ friends, chosen, onChange, max }: { friends: NotePerson[]; chosen: Set<string>; onChange: (next: Set<string>) => void; max?: number }) {
@@ -334,7 +335,7 @@ export function FriendNoteItem({ note, viewerId, filterProfanity, showBook = fal
           </time>
         </p>
         {note.body && <p className="whitespace-pre-line break-words text-ink">{displayText(note.body, filterProfanity)}</p>}
-        {mine && other && <p className="text-xs text-ink-faint">{sentStatus(note, first(other.display_name))}</p>}
+        {mine && other && <p className="text-xs text-ink-faint">{sentStatus(note, firstName(other.display_name))}</p>}
         {error && <p className="text-sm text-danger">{error}</p>}
         {!mine && note.kind === "recommend" && note.outcome == null && (
           <div className="flex">
@@ -347,7 +348,7 @@ export function FriendNoteItem({ note, viewerId, filterProfanity, showBook = fal
         {removing && (
           <AskFirst
             question={mine ? "Take this back?" : "Remove this?"}
-            detail={mine ? `It's deleted, and ${other ? first(other.display_name) : "they"} won't see it anymore.` : "It's deleted for both of you."}
+            detail={mine ? `It's deleted, and ${other ? firstName(other.display_name) : "they"} won't see it anymore.` : "It's deleted for both of you."}
             confirmLabel={mine ? "Take back" : "Remove"}
             danger
             action={() => run(() => deleteFriendNoteAction(note.id))}
@@ -383,9 +384,11 @@ export function RecommendationCard({ note, filterProfanity }: { note: FriendNote
   if (gone || !note.book) return null;
   return (
     <li className="flex gap-3 py-3">
-      <Link href={`/books/${note.book.id}#friends`} className="shrink-0">
-        <BookCover title={note.book.title} authors={note.book.authors} src={note.book.cover_url} className="w-14" />
-      </Link>
+      <BookMenu bookId={note.book.id} title={note.book.title} compact className="shrink-0">
+        <Link href={`/books/${note.book.id}#friends`} className="block">
+          <BookCover title={note.book.title} authors={note.book.authors} src={note.book.cover_url} className="w-14" />
+        </Link>
+      </BookMenu>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Link href={`/books/${note.book.id}#friends`} className="font-medium text-ink hover:underline">
           {note.book.title}
@@ -501,7 +504,7 @@ export function BuddyStandings({ read, viewerId }: { read: BuddyRead; viewerId: 
                   </span>
                   <span className="shrink-0 text-ink-muted tabular-nums">{standing(m)}</span>
                 </div>
-                {m.percent != null && <ProgressBar value={m.percent} label={`${mine ? "Your" : `${first(m.display_name)}'s`} progress`} />}
+                {m.percent != null && <ProgressBar value={m.percent} label={`${mine ? "Your" : `${firstName(m.display_name)}'s`} progress`} />}
                 {m.rated && m.rating == null && <p className="text-xs text-ink-faint">Their rating shows when you finish.</p>}
               </div>
               {host && !mine && m.role !== "host" && (

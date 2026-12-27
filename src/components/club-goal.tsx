@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { setClubGoalAction, type ClubGoalState } from "@/app/(app)/clubs/[clubId]/goal/actions";
 import { GoalRing } from "@/components/reading-goal";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
 import { ProgressBar } from "@/components/ui/progress";
 import {
@@ -21,6 +22,7 @@ import {
 } from "@/domain/club-goals";
 import { cn } from "@/lib/cn";
 import { percentText } from "@/domain/progress";
+import { formatCount } from "@/domain/words";
 
 /** Set or change a club's goal: books or pages, and how many. */
 export function ClubGoalForm({
@@ -94,14 +96,10 @@ export function ClubGoalForm({
       </div>
       <p className="text-xs text-ink-faint">
         {kind === "books"
-          ? `About a book a month each is ${suggestedClubTarget("books", members).toLocaleString("en-US")} for ${members} ${members === 1 ? "member" : "members"}.`
-          : `About 300 pages a month each is ${suggestedClubTarget("pages", members).toLocaleString("en-US")} for ${members} ${members === 1 ? "member" : "members"}.`}
+          ? `About a book a month each is ${formatCount(suggestedClubTarget("books", members))} for ${members} ${members === 1 ? "member" : "members"}.`
+          : `About 300 pages a month each is ${formatCount(suggestedClubTarget("pages", members))} for ${members} ${members === 1 ? "member" : "members"}.`}
       </p>
-      {state.error && (
-        <p role="alert" className="text-sm text-danger">
-          {state.error}
-        </p>
-      )}
+      {state.error && <ErrorText>{state.error}</ErrorText>}
     </form>
   );
 }

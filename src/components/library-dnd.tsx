@@ -13,6 +13,7 @@ import {
   toggleShelfBookAction,
 } from "@/app/(app)/shelf/actions";
 import { dropIntent, sectionDrop, type BookcaseStatus, type DropIntent, type SectionDrop } from "@/domain/bookcase";
+import { localToday } from "@/domain/days";
 import { cn } from "@/lib/cn";
 import { sectionOutline, useKeepsakeDrop } from "./keepsake-dnd";
 import { useDialogFocus } from "./ui/use-dialog-focus";
@@ -515,12 +516,6 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
       </button>
     </div>
   );
-}
-
-/** The reader's own calendar day, YYYY-MM-DD. */
-function localToday(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 const SECTION_LABEL: Record<string, string> = {

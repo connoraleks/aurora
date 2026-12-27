@@ -93,6 +93,36 @@ final class CloudLibraryTests: XCTestCase {
         _ = try await keepLantern()
     }
 
+    func testEachAccountIsAskedForItself() async throws {
+        let book = try await keepLantern()
+        // Someone else signs in on this device, with the same iCloud.
+        cloud.disconnect(reader: me)
+        XCTAssertFalse(cloud.isOn)
+        let other = UUID()
+        cloud.connect(library: library, reader: other, api: nil)
+        cloud.start(files: files, watch: watch)
+        await wait("they are asked too") { cloud.asks }
+        library.update(book.id) { $0.cloudPath = nil }
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertNil(library.book(id: book.id)?.cloudPath, "Nothing goes up before their yes.")
+        cloud.choose(false)
+        cloud.disconnect(reader: other)
+
+        cloud.connect(library: library, reader: me, api: nil)
+        XCTAssertTrue(cloud.isOn, "The first reader's yes still stands.")
+    }
+
+    func testAnAnswerFromBeforeAccountsGoesToTheOneSignedIn() {
+        defaults.set(false, forKey: "cloud.books")
+        startAgain()
+        XCTAssertEqual(cloud.choice, false)
+        cloud.disconnect(reader: me)
+        let other = UUID()
+        cloud.connect(library: library, reader: other, api: nil)
+        XCTAssertNil(cloud.choice)
+        cloud.disconnect(reader: other)
+    }
+
     func testABookGoesUpAndComesBackDown() async throws {
         let book = try await keepLantern()
         XCTAssertEqual(inFolder.count, 1)

@@ -18,7 +18,8 @@ final class CloudLibrary {
 
     /// Info.plist's NSUbiquitousContainers and Aurora.entitlements name the same one.
     static let container = "iCloud.com.connoraleks.aurora"
-    private static let choiceKey = "cloud.books"
+    /// Where the answer was kept when it was the device's, not the account's.
+    private static let deviceChoiceKey = "cloud.books"
     private static let doublesKey = "cloud.doubles"
 
     enum Availability { case unknown, signedOut, ready }
@@ -31,7 +32,8 @@ final class CloudLibrary {
     }
 
     private(set) var availability = Availability.unknown
-    /// Yes or no, on this device. Nil until asked.
+    /// This reader's yes or no, on this device. Nil until asked: one account's yes never puts
+    /// another's books in iCloud.
     private(set) var choice: Bool?
     /// What is in the folder. Nil until iCloud has said.
     private(set) var listing: CloudListing?
@@ -64,7 +66,17 @@ final class CloudLibrary {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        choice = defaults.object(forKey: Self.choiceKey) as? Bool
+    }
+
+    private static func choiceKey(_ reader: UUID) -> String { "cloud.books.\(reader.uuidString)" }
+
+    private func savedChoice(of reader: UUID) -> Bool? {
+        // An answer from before it was kept per account belongs to whoever is signed in now.
+        if let old = defaults.object(forKey: Self.deviceChoiceKey) as? Bool {
+            defaults.removeObject(forKey: Self.deviceChoiceKey)
+            if defaults.object(forKey: Self.choiceKey(reader)) == nil { defaults.set(old, forKey: Self.choiceKey(reader)) }
+        }
+        return defaults.object(forKey: Self.choiceKey(reader)) as? Bool
     }
 
     // MARK: - Starting
@@ -73,8 +85,11 @@ final class CloudLibrary {
         self.library = library
         self.reader = reader
         self.api = api
+        choice = savedChoice(of: reader)
         library.filesChanged = { [weak self] in self?.agreeSoon() }
         noteMissingFiles(library)
+        // Another account here may have said yes: what it only had in iCloud isn't for this one.
+        if choice == false { letGoOfFolder() }
         if identityObserver == nil {
             // Signed in or out of iCloud, or switched it off for the app, while this was open.
             identityObserver = NotificationCenter.default.addObserver(forName: .NSUbiquityIdentityDidChange, object: nil, queue: .main) { [weak self] _ in
@@ -88,6 +103,7 @@ final class CloudLibrary {
         guard self.reader == reader else { return }
         stopWatching()
         self.reader = nil
+        choice = nil
         api = nil
         entries = []
     }
@@ -174,33 +190,38 @@ final class CloudLibrary {
     /// Yes keeps this device's books in iCloud and brings the others. No, later on, leaves every
     /// file where it is: here if it was downloaded, and in iCloud.
     func choose(_ on: Bool) {
+        guard let reader else { return }
         choice = on
-        defaults.set(on, forKey: Self.choiceKey)
+        defaults.set(on, forKey: Self.choiceKey(reader))
         if on {
             if watch == nil { restart() } else { agreeSoon(after: .zero) }
         } else {
             for task in downloads.values { task.cancel() }
             stopWatching()
-            guard let library else { return }
-            for book in library.books where book.cloudPath != nil {
-                if book.isAway {
-                    library.remove(book)
-                } else {
-                    leaveBackup(book, out: false, in: library)
-                    library.update(book.id) {
-                        $0.cloudPath = nil
-                        $0.cloudEntryId = nil
-                    }
+            letGoOfFolder()
+        }
+    }
+
+    /// The books that are here stay, as this device's own. The ones only in iCloud go.
+    private func letGoOfFolder() {
+        guard let library else { return }
+        for book in library.books where book.cloudPath != nil {
+            if book.isAway {
+                library.remove(book)
+            } else {
+                leaveBackup(book, out: false, in: library)
+                library.update(book.id) {
+                    $0.cloudPath = nil
+                    $0.cloudEntryId = nil
                 }
             }
         }
     }
 
     #if DEBUG
-    /// As on a device that was never asked (tests, the sample library).
-    func forgetChoice() {
-        choice = nil
-        defaults.removeObject(forKey: Self.choiceKey)
+    /// As for a reader who was never asked (the sample library), before they connect.
+    func forgetChoice(of reader: UUID) {
+        defaults.removeObject(forKey: Self.choiceKey(reader))
         defaults.removeObject(forKey: Self.doublesKey)
     }
     #endif

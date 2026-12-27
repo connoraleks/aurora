@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { localToday } from "@/domain/days";
 import {
   TELEMETRYDECK_URL,
   USAGE_OFF_ON_ACCOUNT,
@@ -136,7 +137,7 @@ let screensSeen: string | null = null;
 /** Count this screen, the first time it is opened in this visit (and again on a new day). */
 export function trackScreen(name: ScreenName) {
   if (!config) return;
-  const day = new Date().toLocaleDateString("en-CA");
+  const day = localToday();
   const { send, next } = countScreenOnce(screensSeen, name, day, config.clientUser.slice(0, 12));
   if (!send) return;
   screensSeen = next;
