@@ -528,7 +528,9 @@ struct ReaderView: View {
         readAlongPill(onShowControls: { withAnimation(.easeInOut(duration: 0.2)) { showsChrome = true } })
             .padding(.leading, max(20, insets.leading + 8))
             .padding(.trailing, max(20, insets.trailing + 8))
-            .padding(.bottom, max(2, (margin - ReadAlongPill.height) / 2))
+            // As high as it goes without touching the page's last line: further down it crowds the
+            // screen's edge and its rounded corner.
+            .padding(.bottom, max(4, margin - ReadAlongPill.height - 4))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             // Fading from one message to the next would show both at once.
             .animation(.easeInOut(duration: 0.2), value: model.readAlong.phase == .off)
