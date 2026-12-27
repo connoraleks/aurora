@@ -4,7 +4,7 @@
  * OCR gives lines of text, top to bottom. The player shows the chapter title, time into the
  * chapter ("14:03"), time left in the chapter ("-22:41") and, under the bar, the time left in
  * the whole book ("8h 3m left"), sometimes with a speed ("1.5x"). Everything here is a guess
- * the reader confirms before saving. Mirrored in the iPhone app's Domain/PlayerScreenshot.swift.
+ * the reader confirms before saving. Mirrored in the iPhone app's ios/Shared/PlayerScreenshot.swift.
  */
 
 import { chapterKey, type Chapter } from "./chapters";
@@ -30,8 +30,9 @@ function clockSeconds(text: string): number | null {
   return c == null ? a * 60 + b : a * 3600 + b * 60 + c;
 }
 
+// Audible leaves out a part that is zero, and shows seconds when the minutes are: "6h 5s left".
 const BOOK_LEFT =
-  /(?:(\d+)\s*(?:h|hr|hrs|hours?)\b\.?\s*)?(?:(\d+)\s*(?:m|min|mins|minutes?)\b\.?\s*)?left/gi;
+  /(?:(\d+)\s*(?:h|hr|hrs|hours?)\b\.?\s*)?(?:(\d+)\s*(?:m|min|mins|minutes?)\b\.?\s*)?(?:(\d+)\s*(?:s|sec|secs|seconds?)\b\.?\s*)?left/gi;
 
 const CHAPTERISH = /^(?:\S{1,2}\s+)?[^\p{L}\p{N}]*((?:chapter|ch\.?|part|book|prologue|epilogue|introduction|preface|interlude|afterword|opening credits|end credits)\b.*)$/iu;
 
@@ -40,18 +41,47 @@ function chapterText(line: string): string | null {
   return CHAPTERISH.exec(line)?.[1] ?? null;
 }
 
+function firstOf<T, R>(items: T[], find: (item: T) => R | null | undefined): R | undefined {
+  for (const item of items) {
+    const found = find(item);
+    if (found != null) return found;
+  }
+  return undefined;
+}
+
+/** One text row, with a tab wherever two words stand well apart (more than twice their height). */
+export function rowText(words: { text: string; x0: number; x1: number; height: number }[]): string {
+  return words
+    .map((w, i) => {
+      const before = words[i - 1];
+      if (!before) return w.text;
+      return (w.x0 - before.x1 > 2 * Math.max(w.height, before.height) ? "\t" : " ") + w.text;
+    })
+    .join("");
+}
+
+function tidy(text: string): string {
+  return (
+    text
+      .replace(/[—–−]/g, "-")
+      .replace(/\s+/g, " ")
+      .trim()
+      // Audible draws the chapter's time left as "- 22:09".
+      .replace(/(^|\s)-\s+(?=\d)/g, "$1-")
+  );
+}
+
+/**
+ * The text is one row per line, with tabs between things that stand apart on the same row. In
+ * Audible's wide layout (an unfolded or sideways phone) the cover's words share a row with the
+ * chapter: `"This novel leaves\tChapter XVI`.
+ */
 export function readPlayerText(text: string, chapters: Chapter[] = []): PlayerReading {
-  const lines = text
+  const rows = text
     .split(/\r?\n/)
-    .map((l) =>
-      l
-        .replace(/[—–−]/g, "-")
-        .replace(/\s+/g, " ")
-        .trim()
-        // Audible draws the chapter's time left as "- 22:09".
-        .replace(/(^|\s)-\s+(?=\d)/g, "$1-"),
-    )
-    .filter(Boolean);
+    .map((l) => ({ line: tidy(l), pieces: l.split("\t").map(tidy).filter(Boolean) }))
+    .filter((r) => r.line);
+  const lines = rows.map((r) => r.line);
 
   let bookLeft: number | null = null;
   let speed: number | null = null;
@@ -61,8 +91,8 @@ export function readPlayerText(text: string, chapters: Chapter[] = []): PlayerRe
 
   lines.forEach((line, i) => {
     for (const left of line.matchAll(BOOK_LEFT)) {
-      if ((left[1] || left[2]) && bookLeft == null) {
-        bookLeft = Number(left[1] ?? 0) * 3600 + Number(left[2] ?? 0) * 60;
+      if ((left[1] || left[2] || left[3]) && bookLeft == null) {
+        bookLeft = Number(left[1] ?? 0) * 3600 + Number(left[2] ?? 0) * 60 + Number(left[3] ?? 0);
         bookLeftLine = i;
       }
     }
@@ -106,11 +136,16 @@ export function readPlayerText(text: string, chapters: Chapter[] = []): PlayerRe
   if (chapters.length) {
     const byKey = new Map<string, Chapter>();
     for (const c of chapters) if (!byKey.has(chapterKey(c.title))) byKey.set(chapterKey(c.title), c);
-    // A bare number ("50") is usually the status bar's battery or a time, never trusted.
-    for (const line of lines.filter((l) => !/^[\d:%]+$/.test(l))) {
-      const exact = chapters.find((c) => c.title.toLowerCase() === line.toLowerCase());
-      const text = chapterText(line);
-      const hit = exact ?? (text ? byKey.get(chapterKey(text)) : undefined);
+    const known = (piece: string, whole: boolean): Chapter | undefined => {
+      // A bare number ("50") is usually the status bar's battery or a time, never trusted.
+      if (/^[\d:%]+$/.test(piece)) return undefined;
+      // Part of a row has to hold a word: a lone "II" there is the pause button, not a chapter.
+      const exact = whole || /\p{L}{4}/u.test(piece) ? chapters.find((c) => c.title.toLowerCase() === piece.toLowerCase()) : undefined;
+      const text = chapterText(piece);
+      return exact ?? (text ? byKey.get(chapterKey(text)) : undefined);
+    };
+    for (const { line, pieces } of rows) {
+      const hit = known(line, true) ?? firstOf(pieces, (p) => known(p, false));
       if (hit) {
         chapterIndex = hit.index;
         chapterTitle = hit.title;
@@ -118,15 +153,7 @@ export function readPlayerText(text: string, chapters: Chapter[] = []): PlayerRe
       }
     }
   }
-  if (chapterTitle == null) {
-    for (const l of lines) {
-      const text = chapterText(l);
-      if (text) {
-        chapterTitle = text.slice(0, 200);
-        break;
-      }
-    }
-  }
+  chapterTitle ??= firstOf(rows, ({ line, pieces }) => firstOf(pieces, chapterText) ?? chapterText(line))?.slice(0, 200) ?? null;
 
   return { chapterTitle, chapterIndex, chapterElapsed, chapterLeft, bookLeft, speed };
 }
