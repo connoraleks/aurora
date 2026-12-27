@@ -391,17 +391,19 @@ struct ReaderJumpBackPill: View {
                 Label(title, systemImage: "arrow.uturn.backward")
                     .font(.subheadline.weight(.semibold))
                     .padding(.leading, 16)
-                    .padding(.trailing, 6)
                     .padding(.vertical, 11)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
             Button {
-                withAnimation { onDismiss() }
+                Motion.run { onDismiss() }
             } label: {
+                // A full 44 pt to aim at, with the mark at the pill's end.
                 Image(systemName: "xmark")
                     .font(.caption.weight(.bold))
                     .padding(.trailing, 14)
-                    .padding(.leading, 4)
-                    .padding(.vertical, 11)
+                    .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("Dismiss")
         }
@@ -410,6 +412,72 @@ struct ReaderJumpBackPill: View {
         .background(Theme.primary, in: Capsule())
         .shadow(color: .black.opacity(0.2), radius: 10, y: 3)
         .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
+    }
+}
+
+/// The line under the scrubber: the time left, or while the scrubber is dragged the chapter it
+/// would land in. It keeps its room when there is nothing to say, so the scrubber never moves
+/// under the finger.
+struct ReaderTimeLeftLine: View {
+    let timeLeft: String?
+    var isScrubbing = false
+    /// Where letting go lands, when nothing else on the card says it.
+    var landing: String?
+
+    private var text: String? { isScrubbing ? landing : timeLeft }
+
+    var body: some View {
+        Text(text ?? " ")
+            .font(.caption)
+            .foregroundStyle(Theme.quietInk)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .accessibilityHidden(text == nil)
+    }
+}
+
+/// Whether the place in this book or comic goes to Book Worms.
+struct ReaderSyncIcon: View {
+    let isLinked: Bool
+
+    var body: some View {
+        Image(systemName: isLinked ? "checkmark.icloud" : "icloud.slash")
+            .font(.caption)
+            .foregroundStyle(.tertiary)
+            .accessibilityLabel(isLinked ? "Syncing to Book Worms" : "Not linked to Book Worms")
+    }
+}
+
+/// The ribbon in the corner of a bookmarked page, like a real one: pinned to the screen's top
+/// corner, above a book's top margin and over a comic's art.
+struct ReaderBookmarkRibbon: View {
+    /// Pass the reader's own, so the ribbon finds its place again when the phone folds.
+    let fold: FoldState
+    /// Over a comic's art, a shadow to stand out from it.
+    var isOverArt = false
+
+    /// 28pt from the edge, or beside the camera on the folded Duo, whose camera is in that
+    /// corner (see DuoFrontCamera).
+    private var trailing: CGFloat {
+        guard fold == .folded, let camera = DuoFrontCamera.current() else { return 28 }
+        return DuoFrontCamera.topTrailingInset(28, bounds: camera.window, camera: camera.corner)
+    }
+
+    var body: some View {
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "bookmark.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Theme.accent)
+                    .shadow(color: .black.opacity(isOverArt ? 0.4 : 0), radius: 2)
+                    .padding(.top, 10)
+                    .padding(.trailing, trailing)
+                    .accessibilityLabel("Bookmarked page")
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .transition(.opacity)
     }
 }
 
@@ -442,6 +510,9 @@ struct ReaderContentsSheet: View {
     @State private var quoteCard: QuoteCard.Request?
     /// A highlight whose note is being written.
     @State private var noteTarget: Annotation?
+    /// The highlight or quote being asked about before it goes.
+    @State private var removing: Annotation?
+    @State private var deleting: SavedQuote?
 
     var body: some View {
         NavigationStack {
@@ -454,6 +525,10 @@ struct ReaderContentsSheet: View {
                 }
             }
             .themedForm()
+            // The questions a highlight and a quote ask on the book's page.
+            .asksFirst("Remove this highlight?", about: $removing, confirm: "Remove",
+                       message: "It goes from all your devices.") { model.remove([$0]) }
+            .asksFirst("Delete this quote?", about: $deleting, confirm: "Delete") { model.delete($0) }
             .navigationTitle(model.title)
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .top) {
@@ -519,9 +594,7 @@ struct ReaderContentsSheet: View {
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
                 if isCurrent {
-                    Text("You're here")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
+                    ReaderHereLabel()
                 }
             }
             if fraction > 0 {
@@ -540,12 +613,7 @@ struct ReaderContentsSheet: View {
     private var bookmarks: some View {
         let marks = model.bookmarks
         if marks.isEmpty {
-            ContentUnavailableView(
-                "No bookmarks yet",
-                systemImage: "bookmark",
-                description: Text("Tap the bookmark button while reading to save a page.")
-            )
-            .themedInk()
+            ReaderNoBookmarks()
         } else {
             List {
                 ForEach(marks) { mark in
@@ -576,9 +644,7 @@ struct ReaderContentsSheet: View {
                         .padding(.vertical, 2)
                     }
                     .themedRows(edgeToEdge: true)
-                }
-                .onDelete { offsets in
-                    model.remove(offsets.map { marks[$0] })
+                    .removesFromList { model.remove([mark]) }
                 }
             }
             .themedList()
@@ -611,30 +677,17 @@ extension ReaderContentsSheet {
                             } label: {
                                 SavedQuoteRow(quote: quote)
                             }
-                            .contextMenu {
-                                Button {
-                                    UIPasteboard.general.string = quote.body
-                                } label: {
-                                    Label("Copy", systemImage: "doc.on.doc")
-                                }
+                            .themedRows(edgeToEdge: true)
+                            // The same choices, in the same order, as the quote's ⋯ on the book's page.
+                            .removesFromList("Delete", asks: true) { deleting = quote } menu: {
                                 ShareLink(item: QuoteText.quote(quote.body, title: model.title, author: model.author)) {
-                                    Label("Share quote", systemImage: "square.and.arrow.up")
+                                    Label("Share", systemImage: "square.and.arrow.up")
                                 }
-                                Button {
+                                Button("Share as picture", systemImage: "photo") {
                                     quoteCard = QuoteCard.Request(body: quote.body, title: model.title, author: model.author)
-                                } label: {
-                                    Label("Share as picture", systemImage: "photo")
                                 }
-                                Button {
-                                    quoteDraft = model.makeQuoteDraft(editing: quote)
-                                } label: {
-                                    Label("Edit", systemImage: "pencil")
-                                }
-                                Button(role: .destructive) {
-                                    model.delete(quote)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
+                                Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = quote.body }
+                                Button("Edit", systemImage: "pencil") { quoteDraft = model.makeQuoteDraft(editing: quote) }
                             }
                         }
                     }
@@ -660,26 +713,19 @@ extension ReaderContentsSheet {
             } label: {
                 HighlightRow(mark: mark)
             }
-            .contextMenu {
-                Button {
-                    noteTarget = mark
-                } label: {
-                    Label(mark.note?.isEmpty == false ? "Edit note" : "Add a note", systemImage: "note.text")
-                }
-                Button {
-                    UIPasteboard.general.string = mark.excerpt
-                } label: {
-                    Label("Copy", systemImage: "doc.on.doc")
-                }
+            .themedRows(edgeToEdge: true)
+            // As the highlight's ⋯ on the book's page, with what only the reader can do.
+            .removesFromList("Remove", asks: true) { removing = mark } menu: {
+                Button(mark.note?.isEmpty == false ? "Edit note" : "Add a note", systemImage: "note.text") { noteTarget = mark }
+                Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = mark.excerpt }
                 if model.canSaveQuotes {
-                    Button {
-                        quoteDraft = model.makeQuoteDraft(for: mark)
-                    } label: {
-                        Label("Save as quote", systemImage: "quote.opening")
-                    }
+                    Button("Save quote", systemImage: "quote.opening") { quoteDraft = model.makeQuoteDraft(for: mark) }
                 }
-                ShareLink(item: model.quote(mark)) {
-                    Label("Share quote", systemImage: "square.and.arrow.up")
+                ShareLink(item: model.quote(mark)) { Label("Share", systemImage: "square.and.arrow.up") }
+                if model.quoteAPI != nil {
+                    Button("Share as picture", systemImage: "photo") {
+                        quoteCard = QuoteCard.Request(body: mark.excerpt, title: model.title, author: model.author)
+                    }
                 }
             }
             // The note is also one swipe away, for readers who never press and hold.
@@ -691,10 +737,6 @@ extension ReaderContentsSheet {
                 }
                 .tint(Theme.accent)
             }
-            .themedRows(edgeToEdge: true)
-        }
-        .onDelete { offsets in
-            model.remove(offsets.map { marks[$0] })
         }
     }
 
@@ -718,12 +760,48 @@ extension ReaderContentsSheet {
                         SavedWordRow(word: word)
                     }
                     .themedRows(edgeToEdge: true)
-                }
-                .onDelete { offsets in
-                    model.remove(offsets.map { saved[$0] })
+                    .removesFromList { model.remove([word]) }
                 }
             }
             .themedList()
+        }
+    }
+}
+
+/// "You're here", beside the chapter or the bookmarked page on screen.
+struct ReaderHereLabel: View {
+    var body: some View {
+        Text("You're here")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Theme.accent)
+    }
+}
+
+/// The Bookmarks list of a book or comic with none.
+struct ReaderNoBookmarks: View {
+    var body: some View {
+        ContentUnavailableView(
+            "No bookmarks yet",
+            systemImage: "bookmark",
+            description: Text("Tap the bookmark button while reading to save a page.")
+        )
+        .themedInk()
+    }
+}
+
+extension View {
+    /// How a row in a reader's lists goes away, the same in all of them: swipe it left, or hold it
+    /// for a menu that ends in the same word. `asks` for what can't be made again with a tap (a
+    /// highlight, a quote): `action` then asks first, so the row stays until the answer.
+    func removesFromList<Items: View>(_ word: String = "Remove", asks: Bool = false, action: @escaping () -> Void,
+                                      @ViewBuilder menu items: @escaping () -> Items = { EmptyView() }) -> some View {
+        swipeActions(edge: .trailing) {
+            Button(word, systemImage: "trash", role: asks ? nil : .destructive, action: action)
+                .tint(.red)
+        }
+        .contextMenu {
+            items()
+            Button(word, systemImage: "trash", role: .destructive, action: action)
         }
     }
 }

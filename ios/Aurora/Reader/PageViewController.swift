@@ -3,11 +3,7 @@ import UIKit
 
 /// What VoiceOver can ask of the reader from a page.
 @MainActor
-protocol PageAccessibilityHost: AnyObject {
-    /// Turns the page. False when there is no page that way.
-    func accessibilityTurnPage(forward: Bool) -> Bool
-    /// Shows or hides the reader's controls, like a tap in the middle of the page.
-    func accessibilityShowControls()
+protocol PageAccessibilityHost: ReaderPageTurning {
     /// Opens what clubmates said at a spot on the page.
     func accessibilityOpenClubMark(_ id: UUID)
 }
@@ -437,20 +433,7 @@ final class PageTextView: UIView {
     /// The same turns in VoiceOver's Actions rotor, for anyone who finds the three-finger swipe hard.
     override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
         get {
-            guard accessibilityHost != nil else { return nil }
-            return [
-                UIAccessibilityCustomAction(name: "Next page") { [weak self] _ in
-                    self?.accessibilityHost?.accessibilityTurnPage(forward: true) ?? false
-                },
-                UIAccessibilityCustomAction(name: "Previous page") { [weak self] _ in
-                    self?.accessibilityHost?.accessibilityTurnPage(forward: false) ?? false
-                },
-                UIAccessibilityCustomAction(name: "Show reader controls") { [weak self] _ in
-                    guard let host = self?.accessibilityHost else { return false }
-                    host.accessibilityShowControls()
-                    return true
-                },
-            ]
+            accessibilityHost.map { ReaderPageInput.accessibilityActions($0) }
         }
         set {}
     }

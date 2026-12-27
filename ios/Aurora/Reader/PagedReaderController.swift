@@ -446,19 +446,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     }
 
     override var keyCommands: [UIKeyCommand]? {
-        let commands = [
-            UIKeyCommand(title: "Next Page", action: #selector(keyForward), input: UIKeyCommand.inputRightArrow),
-            UIKeyCommand(title: "Previous Page", action: #selector(keyBackward), input: UIKeyCommand.inputLeftArrow),
-            UIKeyCommand(input: UIKeyCommand.inputDownArrow, modifierFlags: [], action: #selector(keyForward)),
-            UIKeyCommand(input: UIKeyCommand.inputUpArrow, modifierFlags: [], action: #selector(keyBackward)),
-            UIKeyCommand(input: UIKeyCommand.inputPageDown, modifierFlags: [], action: #selector(keyForward)),
-            UIKeyCommand(input: UIKeyCommand.inputPageUp, modifierFlags: [], action: #selector(keyBackward)),
-            UIKeyCommand(input: " ", modifierFlags: [], action: #selector(keyForward)),
-            UIKeyCommand(input: " ", modifierFlags: .shift, action: #selector(keyBackward)),
-        ]
-        // The arrow keys would otherwise be taken by the system for focus movement first.
-        commands.forEach { $0.wantsPriorityOverSystemBehavior = true }
-        return commands
+        ReaderPageInput.keyCommands(forward: #selector(keyForward), backward: #selector(keyBackward))
     }
 
     @objc private func keyForward() { goForward() }
