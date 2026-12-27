@@ -139,7 +139,6 @@ const KNOWN_FUNCTIONS: Known[] = [
   },
   { why: "Link previews are pages only the website serves", website: ["book_link_preview"] },
   { why: "Friends vote on a Help me pick page of the website, from a link, signed in or not", website: ["cast_pick_vote"] },
-  { why: "A member's own computer asks the website, which asks the database for it", website: ["book_server_is_on", "check_book_ticket", "connect_book_server"] },
   { why: "Switching the lending of book files off is on the website's Reports page only", website: ["operator_book_lending", "operator_set_book_lending", "operator_set_club_lending"] },
   {
     why: "The reader and push notifications are on the iPhone only",

@@ -1,13 +1,14 @@
--- Lending book files inside a club, from a member's own computer.
+-- Lending book files inside a club, from a member's own iCloud.
 --
--- A member runs a small program at home (home-server/) that holds their books. They say which
--- book a club may borrow and how many copies they own. A clubmate who opens one reads it straight
--- from that computer: nothing is saved on their phone.
+-- A member shares a book from the iPhone app, which puts a copy of it in their iCloud, in pieces, and
+-- makes Apple's own share of it (a CKShare). They say which club may borrow it and how many copies
+-- they own. A clubmate who opens one reads it straight from there, a few pieces at a time: nothing
+-- is kept on their phone.
 --
--- What is here: who shares which book with which club, how many copies, who has one open, and
--- where that member's computer answers. What is never here: a book file, a file's name, or
--- anything about a member's books they haven't shared. The address is told only to its owner and,
--- one ticket at a time, to somebody who has a book from it open.
+-- What is here: who shares which book with which club, how many copies, who has one open, and the
+-- address of Apple's share. What is never here: a book file, a file's name, or anything about a
+-- member's books they haven't shared. The address is told only to somebody who gets a copy. It opens
+-- nothing without this app, and it stops working when the owner stops sharing.
 --
 -- The copies (Connor's rules, 2026-12-27):
 --   * A copy is in use while somebody has the book open, and free the moment they close it. An open
@@ -56,41 +57,15 @@ $$;
 revoke execute on function app.club_may_lend(uuid) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- The computers
-
-create table public.book_servers (
-  id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references public.profiles (id) on delete cascade,
-  name text not null constraint book_servers_name check (char_length(name) between 1 and 60),
-  -- What the program proves itself with. Only its fingerprint is kept.
-  secret_hash bytea not null,
-  -- Where it answers: from anywhere, and on its own network.
-  address text constraint book_servers_address check (address ~ '^https://[a-z0-9.-]{1,253}(:[0-9]{1,5})?$'),
-  home_address text constraint book_servers_home_address
-    check (home_address ~ '^http://(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]{3,11}:[0-9]{1,5}$'),
-  last_seen_at timestamptz,
-  created_at timestamptz not null default now()
-);
-create index book_servers_owner_idx on public.book_servers (owner_id);
-comment on table public.book_servers is 'Computers members lend book files from. The address of each, never what is on it.';
-
-create table app.book_server_codes (
-  owner_id uuid primary key references public.profiles (id) on delete cascade,
-  code_hash bytea not null unique,
-  expires_at timestamptz not null
-);
-revoke all on app.book_server_codes from public, anon, authenticated;
-
--- ---------------------------------------------------------------------------
 -- What is shared, and who has it
 
 create table public.shared_files (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references public.profiles (id) on delete cascade,
-  -- Gone when its computer was disconnected; the row stays so copies still out are still counted.
-  server_id uuid references public.book_servers (id) on delete set null,
-  -- The computer's own word for the file. It says nothing about its name.
-  file_key text not null constraint shared_files_key check (file_key ~ '^[a-f0-9]{32}$'),
+  -- What the owner's app calls it in their iCloud. It says nothing about the book.
+  cloud_key uuid not null unique,
+  -- Apple's address for the share.
+  cloud_url text not null constraint shared_files_cloud_url check (cloud_url ~ '^https://([a-z0-9-]+\.)*icloud\.com(\.cn)?/[^[:space:]]{8,}$' and char_length(cloud_url) <= 500),
   book_id uuid not null references public.books (id) on delete cascade,
   format text not null constraint shared_files_format check (format in ('ebook', 'comic', 'audiobook')),
   copies smallint not null default 1 constraint shared_files_copies check (copies between 1 and 10),
@@ -98,7 +73,6 @@ create table public.shared_files (
   -- One count for each book, so nobody lends the same copy twice under two files.
   unique (owner_id, book_id, format)
 );
-create index shared_files_server_idx on public.shared_files (server_id);
 create index shared_files_book_idx on public.shared_files (book_id);
 
 create table public.shared_file_clubs (
@@ -139,56 +113,22 @@ create table public.file_requests (
 );
 create index file_requests_reader_idx on public.file_requests (reader_id);
 
--- A ticket lets one device in to one computer for an hour.
-create table app.book_tickets (
-  token_hash bytea primary key,
-  server_id uuid not null references public.book_servers (id) on delete cascade,
-  -- Null for the owner's own.
-  file_id uuid references public.shared_files (id) on delete cascade,
-  reader_id uuid references public.profiles (id) on delete cascade,
-  phone uuid,
-  expires_at timestamptz not null
-);
-create index book_tickets_server_idx on app.book_tickets (server_id);
-create index book_tickets_file_idx on app.book_tickets (file_id);
-create index book_tickets_reader_idx on app.book_tickets (reader_id);
-create index book_tickets_expires_idx on app.book_tickets (expires_at);
-revoke all on app.book_tickets from public, anon, authenticated;
-
 -- Everything is read and written through the functions below. The policies are for "Download my
 -- data": each side sees its own.
-alter table public.book_servers enable row level security;
 alter table public.shared_files enable row level security;
 alter table public.shared_file_clubs enable row level security;
 alter table public.file_readers enable row level security;
 alter table public.file_requests enable row level security;
-revoke all on public.book_servers, public.shared_files, public.shared_file_clubs, public.file_readers, public.file_requests from anon, authenticated;
-grant all on public.book_servers, public.shared_files, public.shared_file_clubs, public.file_readers, public.file_requests to service_role;
-grant select (id, owner_id, name, address, home_address, last_seen_at, created_at) on public.book_servers to authenticated;
-grant select (id, owner_id, server_id, book_id, format, copies, created_at) on public.shared_files to authenticated;
+revoke all on public.shared_files, public.shared_file_clubs, public.file_readers, public.file_requests from anon, authenticated;
+grant all on public.shared_files, public.shared_file_clubs, public.file_readers, public.file_requests to service_role;
+grant select (id, owner_id, cloud_key, book_id, format, copies, created_at) on public.shared_files to authenticated;
 grant select on public.file_readers, public.file_requests to authenticated;
-create policy book_servers_select on public.book_servers for select to authenticated using (owner_id = (select auth.uid()));
 create policy shared_files_select on public.shared_files for select to authenticated using (owner_id = (select auth.uid()));
 create policy file_readers_select on public.file_readers for select to authenticated using (reader_id = (select auth.uid()));
 create policy file_requests_select on public.file_requests for select to authenticated using (reader_id = (select auth.uid()));
 
 -- ---------------------------------------------------------------------------
 -- Rules used by the rest
-
-create function app.fingerprint(p_text text)
-returns bytea
-language sql
-immutable
-set search_path = ''
-as $$ select pg_catalog.sha256(pg_catalog.convert_to(p_text, 'UTF8')); $$;
-
--- 244 random bits.
-create function app.random_token()
-returns text
-language sql
-volatile
-set search_path = ''
-as $$ select replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''); $$;
 
 create function app.in_club(p_club uuid, p_user uuid)
 returns boolean
@@ -212,7 +152,6 @@ as $$
     from public.shared_files f
     join public.shared_file_clubs fc on fc.file_id = f.id and fc.club_id = p_club
     where f.id = p_file
-      and f.server_id is not null
       and app.club_may_lend(p_club)
       and app.in_club(p_club, f.owner_id)
       and app.in_club(p_club, p_viewer)
@@ -306,162 +245,17 @@ as $$
   where q.file_id = p_file and q.status = 'asked' and app.file_offered(q.file_id, q.reader_id);
 $$;
 
-revoke execute on function app.fingerprint(text), app.random_token(), app.in_club(uuid, uuid), app.file_offered(uuid, uuid, uuid),
+revoke execute on function app.in_club(uuid, uuid), app.file_offered(uuid, uuid, uuid),
   app.file_offered(uuid, uuid), app.has_copy(public.file_readers), app.copies_free(uuid), app.who_has_it(uuid), app.may_keep(public.file_readers),
   app.still_stands(public.file_requests), app.who_asked(uuid)
   from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- Connecting a computer
-
--- The code a member types on their computer: 8 letters and numbers, good once, for 15 minutes.
-create function public.start_book_server_code()
-returns text
-language plpgsql
-volatile
-security definer
-set search_path = ''
-as $$
-declare
-  -- No 0, O, 1, I or L, which look alike.
-  letters constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  bytes bytea := pg_catalog.sha256(pg_catalog.convert_to(app.random_token(), 'UTF8'));
-  code text := '';
-begin
-  if not exists (select 1 from public.club_memberships m where m.user_id = auth.uid() and app.club_may_lend(m.club_id)) then
-    raise exception 'lending_is_off' using errcode = '42501';
-  end if;
-  for i in 0..7 loop
-    code := code || substr(letters, 1 + (get_byte(bytes, 2 * i) * 256 + get_byte(bytes, 2 * i + 1)) % char_length(letters), 1);
-  end loop;
-  insert into app.book_server_codes (owner_id, code_hash, expires_at)
-  values (auth.uid(), app.fingerprint(code), now() + interval '15 minutes')
-  on conflict (owner_id) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at;
-  return code;
-end;
-$$;
-
--- Asked by the program itself, which isn't signed in: a code for a name of its own.
-create function public.connect_book_server(p_code text, p_name text)
-returns jsonb
-language plpgsql
-volatile
-security definer
-set search_path = ''
-as $$
-declare
-  v_owner uuid;
-  v_id uuid;
-  v_secret text := app.random_token();
-begin
-  delete from app.book_server_codes c
-  where c.code_hash = app.fingerprint(upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'))) and c.expires_at > now()
-  returning c.owner_id into v_owner;
-  if v_owner is null then return null; end if;
-  if (select count(*) from public.book_servers s where s.owner_id = v_owner) >= 5 then
-    raise exception 'too_many_servers' using errcode = 'P0001';
-  end if;
-  insert into public.book_servers (owner_id, name, secret_hash)
-  values (v_owner, coalesce(nullif(left(trim(p_name), 60), ''), 'Home computer'), app.fingerprint(v_secret))
-  returning id into v_id;
-  return jsonb_build_object('id', v_id, 'secret', v_secret);
-end;
-$$;
-
-create function app.server_is(p_server uuid, p_secret text)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$ select exists (select 1 from public.book_servers s where s.id = p_server and s.secret_hash = app.fingerprint(coalesce(p_secret, ''))); $$;
-revoke execute on function app.server_is(uuid, text) from public, anon, authenticated;
-
--- "I'm on, and this is where I answer." False once its owner disconnected it.
-create function public.book_server_is_on(p_server uuid, p_secret text, p_address text, p_home_address text)
-returns boolean
-language plpgsql
-volatile
-security definer
-set search_path = ''
-as $$
-begin
-  if not app.server_is(p_server, p_secret) then return false; end if;
-  update public.book_servers set address = p_address, home_address = p_home_address, last_seen_at = now() where id = p_server;
-  return true;
-end;
-$$;
-
--- "Somebody showed me this ticket." What it is good for, or null.
-create function public.check_book_ticket(p_server uuid, p_secret text, p_ticket text)
-returns jsonb
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select case
-      when t.file_id is null then jsonb_build_object('for', 'owner')
-      else jsonb_build_object('for', 'reader', 'file', f.file_key)
-    end
-  from app.book_tickets t
-  left join public.shared_files f on f.id = t.file_id
-  left join public.file_readers r on r.file_id = t.file_id and r.reader_id = t.reader_id and r.phone = t.phone
-  where app.server_is(p_server, p_secret)
-    and t.server_id = p_server
-    and t.token_hash = app.fingerprint(coalesce(p_ticket, ''))
-    and t.expires_at > now()
-    and (t.file_id is null or (f.server_id = p_server and app.may_keep(r)));
-$$;
-
-create function public.forget_book_server(p_server uuid)
-returns void
-language sql
-volatile
-security definer
-set search_path = ''
-as $$
-  delete from public.book_servers where id = p_server and owner_id = auth.uid();
-$$;
-
-create function app.new_ticket(p_server uuid, p_file uuid default null, p_reader uuid default null, p_phone uuid default null)
-returns text
-language plpgsql
-volatile
-security definer
-set search_path = ''
-as $$
-declare v_token text := app.random_token();
-begin
-  delete from app.book_tickets where expires_at < now();
-  insert into app.book_tickets (token_hash, server_id, file_id, reader_id, phone, expires_at)
-  values (app.fingerprint(v_token), p_server, p_file, p_reader, p_phone, now() + interval '1 hour');
-  return v_token;
-end;
-$$;
-revoke execute on function app.new_ticket(uuid, uuid, uuid, uuid) from public, anon, authenticated;
-
--- A way in to your own computer. Its address at home is only given out when it has no other: a
--- ticket sent to 192.168.1.20 on somebody else's Wi-Fi could reach another machine.
-create function public.my_book_server_ticket(p_server uuid)
-returns jsonb
-language plpgsql
-volatile
-security definer
-set search_path = ''
-as $$
-declare s public.book_servers;
-begin
-  select * into s from public.book_servers where id = p_server and owner_id = auth.uid();
-  if not found then return null; end if;
-  return jsonb_build_object('ticket', app.new_ticket(s.id), 'address', coalesce(s.address, s.home_address));
-end;
-$$;
-
--- ---------------------------------------------------------------------------
 -- Sharing
 
-create function public.share_book_file(p_club uuid, p_server uuid, p_file text, p_book uuid, p_format text, p_copies int)
+-- Once the copy is in the owner's iCloud. Shared again, the newer copy is the one that counts, and their
+-- app deletes the older one.
+create function public.share_book_file(p_club uuid, p_key uuid, p_url text, p_book uuid, p_format text, p_copies int)
 returns uuid
 language plpgsql
 volatile
@@ -475,19 +269,16 @@ begin
   if not (app.club_may_lend(p_club) and app.in_club(p_club, auth.uid())) then
     raise exception 'lending_is_off' using errcode = '42501';
   end if;
-  if not exists (select 1 from public.book_servers s where s.id = p_server and s.owner_id = auth.uid()) then
-    raise exception 'not_your_server' using errcode = '42501';
-  end if;
   if not exists (select 1 from public.user_books ub where ub.user_id = auth.uid() and ub.book_id = v_book) then
     raise exception 'not_in_library' using errcode = 'P0001';
   end if;
   if app.keeps_private(auth.uid(), v_book) then
     raise exception 'book_is_private' using errcode = 'P0001';
   end if;
-  insert into public.shared_files (owner_id, server_id, file_key, book_id, format, copies)
-  values (auth.uid(), p_server, p_file, v_book, p_format, p_copies)
+  insert into public.shared_files (owner_id, cloud_key, cloud_url, book_id, format, copies)
+  values (auth.uid(), p_key, p_url, v_book, p_format, p_copies)
   on conflict (owner_id, book_id, format) do update
-    set server_id = excluded.server_id, file_key = excluded.file_key, copies = excluded.copies
+    set cloud_key = excluded.cloud_key, cloud_url = excluded.cloud_url, copies = excluded.copies
   returning id into v_id;
   insert into public.shared_file_clubs (file_id, club_id) values (v_id, p_club) on conflict do nothing;
   return v_id;
@@ -555,18 +346,6 @@ as $$
   );
 $$;
 
-create function app.way_in(p_file uuid, p_reader uuid, p_phone uuid)
-returns jsonb
-language sql
-volatile
-security definer
-set search_path = ''
-as $$
-  select jsonb_build_object('ticket', app.new_ticket(s.id, f.id, p_reader, p_phone), 'address', coalesce(s.address, s.home_address))
-  from public.shared_files f join public.book_servers s on s.id = f.server_id
-  where f.id = p_file;
-$$;
-
 -- Takes a copy for one device, or says why not:
 --   not_shared   it isn't lent to them (any more)
 --   other_phone  they have it offline on another device
@@ -615,8 +394,8 @@ begin
 end;
 $$;
 
--- Opening a book, a clubmate's or your own that you share. A clubmate gets a way in to the computer
--- that has it.
+-- Opening a book, a clubmate's or your own that you share. A clubmate is
+-- told where in its owner's iCloud it is. Asked again for one they have offline, it says that and changes nothing.
 create function public.open_book_file(p_file uuid, p_phone uuid)
 returns jsonb
 language plpgsql
@@ -629,8 +408,8 @@ begin
   if v_why is not null then
     return jsonb_build_object('open', false, 'why', v_why, 'readers', case when v_why = 'not_shared' then '[]' else app.who_has_it(p_file) end);
   end if;
-  return jsonb_build_object('open', true, 'way_in', case when not exists (
-    select 1 from public.shared_files f where f.id = p_file and f.owner_id = auth.uid()) then app.way_in(p_file, auth.uid(), p_phone) end);
+  return jsonb_build_object('open', true, 'url', (
+    select f.cloud_url from public.shared_files f where f.id = p_file and f.owner_id <> auth.uid()));
 end;
 $$;
 
@@ -680,19 +459,6 @@ security definer
 set search_path = ''
 as $$
   delete from public.file_readers where file_id = p_file and reader_id = auth.uid() and phone = p_phone and offline_until is null;
-$$;
-
--- Another way in, when the hour is over and the book still open. Null when it isn't.
-create function public.book_file_ticket(p_file uuid, p_phone uuid)
-returns jsonb
-language sql
-volatile
-security definer
-set search_path = ''
-as $$
-  select app.way_in(r.file_id, r.reader_id, r.phone)
-  from public.file_readers r
-  where r.file_id = p_file and r.reader_id = auth.uid() and r.phone = p_phone and app.may_keep(r);
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -834,9 +600,10 @@ begin
 end;
 $$;
 
-revoke execute on function app.way_in(uuid, uuid, uuid), app.take_copy(uuid, uuid, uuid), app.file_notify(uuid, uuid, text, uuid, jsonb) from public, anon, authenticated;
+revoke execute on function app.take_copy(uuid, uuid, uuid), app.file_notify(uuid, uuid, text, uuid, jsonb) from public, anon, authenticated;
 
--- What a phone keeps to: the books it has offline from others, and who has which of yours.
+-- What a phone keeps to: the books it has offline from others, and who has which of yours. A copy in the
+-- owner's iCloud that isn't among those is no longer shared, and their app deletes it.
 create function public.my_book_lending()
 returns jsonb
 language sql
@@ -846,14 +613,11 @@ set search_path = ''
 as $$
   select jsonb_build_object(
     'can_lend', exists (select 1 from public.club_memberships m where m.user_id = auth.uid() and app.club_may_lend(m.club_id)),
-    'servers', coalesce((
-      select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'last_seen_at', s.last_seen_at, 'reaches_out', s.address is not null) order by s.created_at)
-      from public.book_servers s where s.owner_id = auth.uid()), '[]'),
     'offline', coalesce((
       select jsonb_agg(jsonb_build_object('file_id', r.file_id, 'phone', r.phone, 'until', r.offline_until, 'keep', app.may_keep(r)) order by r.opened_at)
       from public.file_readers r where r.reader_id = auth.uid() and r.offline_until > now()), '[]'),
     'lent', coalesce((
-      select jsonb_agg(jsonb_build_object('file_id', f.id, 'server_id', f.server_id, 'file_key', f.file_key, 'book_id', f.book_id, 'format', f.format,
+      select jsonb_agg(jsonb_build_object('file_id', f.id, 'cloud_key', f.cloud_key, 'book_id', f.book_id, 'format', f.format,
         'copies', f.copies, 'readers', app.who_has_it(f.id)) order by f.created_at)
       from public.shared_files f
       where f.owner_id = auth.uid()
@@ -936,30 +700,21 @@ end;
 $$;
 
 revoke execute on function
-  public.start_book_server_code(), public.connect_book_server(text, text), public.book_server_is_on(uuid, text, text, text),
-  public.check_book_ticket(uuid, text, text), public.forget_book_server(uuid), public.my_book_server_ticket(uuid),
   public.share_book_file(uuid, uuid, text, uuid, text, int), public.set_shared_copies(uuid, int), public.stop_sharing_file(uuid, uuid),
   public.club_book_files(uuid), public.open_book_file(uuid, uuid), public.keep_book_open(uuid, uuid), public.close_book_file(uuid, uuid),
-  public.book_file_ticket(uuid, uuid), public.ask_for_offline(uuid, int), public.cancel_offline_request(uuid),
+  public.ask_for_offline(uuid, int), public.cancel_offline_request(uuid),
   public.answer_offline_request(uuid, boolean), public.take_book_offline(uuid, uuid), public.return_book_file(uuid, uuid),
   public.ask_for_file_back(uuid, uuid), public.my_book_lending(), public.operator_book_lending(),
   public.operator_set_book_lending(boolean, boolean), public.operator_set_club_lending(uuid, boolean)
   from public, anon, authenticated;
 grant execute on function
-  public.start_book_server_code(), public.forget_book_server(uuid), public.my_book_server_ticket(uuid),
   public.share_book_file(uuid, uuid, text, uuid, text, int), public.set_shared_copies(uuid, int), public.stop_sharing_file(uuid, uuid),
   public.club_book_files(uuid), public.open_book_file(uuid, uuid), public.keep_book_open(uuid, uuid), public.close_book_file(uuid, uuid),
-  public.book_file_ticket(uuid, uuid), public.ask_for_offline(uuid, int), public.cancel_offline_request(uuid),
+  public.ask_for_offline(uuid, int), public.cancel_offline_request(uuid),
   public.answer_offline_request(uuid, boolean), public.take_book_offline(uuid, uuid), public.return_book_file(uuid, uuid),
   public.ask_for_file_back(uuid, uuid), public.my_book_lending(), public.operator_book_lending(),
   public.operator_set_book_lending(boolean, boolean), public.operator_set_club_lending(uuid, boolean)
   to authenticated;
--- The program at home has no account: these three check its secret (or a code) themselves, and are
--- asked for it by the website (src/app/api/v1/home-server).
-grant execute on function
-  public.connect_book_server(text, text), public.book_server_is_on(uuid, text, text, text), public.check_book_ticket(uuid, text, text)
-  to service_role;
-
 -- ---------------------------------------------------------------------------
 -- Notifications: three new kinds, in the "Friends and invites" settings group beside paper loans
 

@@ -53,7 +53,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
       {
         title: "Read your clubmates' books",
         headline: true,
-        how: "Your club's library has a To borrow shelf. Tap a book to read or listen to it straight from its owner's computer, whenever a copy is free.",
+        how: "Your club's library has a To borrow shelf. Tap a book to read or listen to it straight from its owner's iCloud, whenever a copy is free.",
         icon: "people",
         action: { label: "Open Clubs", to: "clubs" },
         platforms: ["ios"],
@@ -66,10 +66,10 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         platforms: ["ios"],
       },
       {
-        title: "Share yours from your own computer",
-        how: "In Settings, open Where your books live and choose Add your computer. It copies your iCloud books there. You always come first with your own.",
-        icon: "download",
-        action: { label: "Open Settings", to: "settings" },
+        title: "Share yours",
+        how: "Tap Add in your club's library and choose Share one of your books. It's read from your own iCloud, and you always come first.",
+        icon: "people",
+        action: { label: "Open Clubs", to: "clubs" },
         platforms: ["ios"],
       },
     ],

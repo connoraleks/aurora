@@ -99,7 +99,7 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
           {lending.canLend && (
             <Section id="borrow" title="To borrow" count={toBorrow.length}>
               {toBorrow.length === 0 ? (
-                <EmptyState title="Nothing here yet" action={<ButtonLink href="/at-home" variant="secondary" size="sm">How to share a book</ButtonLink>}>
+                <EmptyState title="Nothing here yet" action={<ButtonLink href="/support#borrowing" variant="secondary" size="sm">How to share a book</ButtonLink>}>
                   {BOOK_LENDING_COPY.empty}
                 </EmptyState>
               ) : (
@@ -127,7 +127,7 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
             {toBorrow.length > 0 && (
               <>
                 {" "}
-                <Link href="/at-home" className="underline underline-offset-4">
+                <Link href="/support#borrowing" className="underline underline-offset-4">
                   How to share a book
                 </Link>
               </>

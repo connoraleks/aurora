@@ -63,10 +63,9 @@ export default function PrivacyPage() {
             about, which chats you muted and when you last opened each one.
           </li>
           <li>
-            If you connect your own computer with Book Worms at home: its name, its web address and its address on your home
-            network, when it was last on, which books you share with your clubs, and how many copies you have. While
-            somebody has one open, or saved to read offline: who, since when, until when, and a random code for their phone. When
-            somebody asks to take one offline, that and your answer.
+            If you share a book with a club: which book, with which clubs, how many copies you have, and the address of the
+            copy Apple keeps in your iCloud. While somebody has one open, or saved to read offline: who, since when, until
+            when, and a random code for their phone. When somebody asks to take one offline, that and your answer.
           </li>
           <li>Friends and cheers, plus anyone you block or report.</li>
           <li>Your settings, including your time zone (so meeting times read correctly).</li>
@@ -85,10 +84,10 @@ export default function PrivacyPage() {
         on, in your own iCloud. Apple keeps them there for you, with a small note of which book in your library each
         file is. If you connect a home server, Dropbox or a folder in the app, your phone talks to it directly: its address,
         your sign-in and the list of books on it stay on your phone and never reach us. We can&rsquo;t see your iCloud,
-        and book files are never sent to us. Book Worms at home is a program you can run on your own computer. It keeps
-        your books there, with a copy of the ones in your iCloud if you leave that on. We keep its address and the books you
-        choose to share (see above), so a clubmate&rsquo;s phone can open one straight from your computer. We never get the
-        files, or a list of the books you don&rsquo;t share. Story
+        and book files are never sent to us. When you share a book with a club, the app puts a copy of it in your own
+        iCloud, and a clubmate&rsquo;s phone reads it from there while the book is open. Apple stores it, and it counts toward
+        your iCloud space. We keep only its address, which we give to a clubmate when they open the book. When you stop
+        sharing it, the app deletes that copy the next time it is open. Story
         recaps and questions about a book run on your iPhone with Apple Intelligence; the book&rsquo;s text is not
         sent to us or to anyone else. Screenshots you use to log audiobook progress are read on your device and are
         not uploaded. (On the website, the tool that reads them is downloaded once from a public code host; your
@@ -120,11 +119,11 @@ export default function PrivacyPage() {
         can&rsquo;t see you. If someone reports something you posted, the people who run Book Worms can see it in
         order to review the report.
         <p className="mt-2">
-          Books you share from your own computer are shown to the club you share them with, under your name. The
+          Books you share with a club are shown to the club you share them with, under your name. The
           club sees who has one of the copies open right now, or offline and until when, and that includes you with your own.
-          Closing the book removes that. Only you see who asks to take one offline. A clubmate who opens a book gets your
-          computer&rsquo;s web address in the app, and your computer sees the internet address of their phone, or that of
-          the service your address goes through, such as Cloudflare.
+          Closing the book removes that. Only you see who asks to take one offline. To open a
+          book in someone&rsquo;s iCloud, Apple links your Apple Account to that book. We don&rsquo;t ask Apple for your name or
+          email and don&rsquo;t show them to anyone.
         </p>
         <p className="mt-2">
           Messages to a friend can be read by the two of you, and a club&rsquo;s chat by the club&rsquo;s members, including

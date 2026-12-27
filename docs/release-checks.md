@@ -40,14 +40,14 @@ On the development build, signed in to a real account, folded and then unfolded:
     connect a real Dropbox, put an EPUB and a folder of MP3s in Apps > Book Worms on a computer, and
     open both. Then take the app out at dropbox.com/account/connected_apps: the place says "Sign in
     again" and does. The tests have only a pretend Dropbox (`SampleDropbox`).
-12. If borrowing changed (`home-server/`, `BookLending*.swift`, `MyComputer.swift`,
-    `ComputerClient.swift`): run Book Worms at home on a real computer from the download at
-    `/at-home` and connect it. See the iCloud books arrive on it and share an ebook, a comic and an
-    audiobook with a club. From a second account on another phone, away from home, open each: it
-    reads from that computer. Open your own: theirs closes within about ten seconds, with your name.
-    Turn the computer off while they read, and see what they are told. Ask for one offline for a
-    day, say yes, and save it: it opens in airplane mode, and yours waits. Return it, then turn
-    borrowing off on `/reports` and see the open ones close. The tests have only a pretend computer
-    (`SampleComputer`).
-
+12. If borrowing changed (`BookLending*.swift`, `OpenCopy.swift`, `CloudShares.swift`): it takes two
+    phones with two Apple Accounts, both on the same kind of build. A build from Xcode uses CloudKit's
+    development side and TestFlight and the App Store its production side, and they don't see each
+    other. After a change to what is stored, deploy the schema first (docs/book-lending.md). Share an
+    ebook, a comic and an audiobook with a club from one. From the other, away from its Wi-Fi, open
+    each: no invitation is asked for. Open your own: theirs closes within about ten seconds, with your
+    name. Ask for one offline for a day, say yes, and save it: it opens in airplane mode, and yours
+    waits. Return it. Stop sharing, and see the copy go from Settings > your name > iCloud > Storage.
+    Then turn borrowing off on `/reports` and see the open ones close. The tests have only a pretend
+    iCloud (`SampleShares`).
 Anything that closes the app, or loses what somebody typed or logged, stops the release.

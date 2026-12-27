@@ -196,7 +196,7 @@ function LendingSwitch({ lending }: { lending: OperatorLending }) {
       <div>
         <h2 className="font-display text-2xl text-ink">Borrowing book files</h2>
         <p className="text-sm text-ink-muted">
-          {now} Members read each other&rsquo;s files straight from the owner&rsquo;s computer. {lending.open === 1 ? "1 copy is" : `${lending.open} copies are`} in
+          {now} Members read each other&rsquo;s files straight from the owner&rsquo;s iCloud. {lending.open === 1 ? "1 copy is" : `${lending.open} copies are`} in
           use right now. Turning it off hides the books at once, closes the open ones within seconds, and removes the ones saved
           offline the next time each phone is online.
         </p>

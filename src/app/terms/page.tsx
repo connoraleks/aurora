@@ -56,7 +56,7 @@ export default function TermsPage() {
         server, your Dropbox or a folder you choose. Book Worms never gets them. Only open files you have the right to use. Book details and covers come from public catalogs and belong to their
         owners.
         <p className="mt-2">
-          If you run Book Worms at home on your own computer, you can choose to share a book with a club, and its members can read it from your computer. You decide what to share, and you&rsquo;re responsible for it: share only books you have
+          You can choose to share a book with a club. The app then keeps a copy in your own iCloud, and the club&rsquo;s members can read it from there. You decide what to share, and you&rsquo;re responsible for it: share only books you have
           the right to lend, and no more copies at once than you own. If you borrow a book, use the app to read it, and don&rsquo;t copy it or pass it on. We can turn sharing off for a book, a club or everyone at any time, and
           we close the accounts of people who repeatedly share what they have no right to.
         </p>

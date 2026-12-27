@@ -133,9 +133,8 @@ beforeAll(async () => {
   await db.admin("insert into public.lendable_books (user_book_id, user_id) select id, user_id from public.user_books where user_id in ($1, $2)", [priv, hid]);
   // And Priv shared the files of all their books with the club, before keeping them private.
   await db.admin(
-    `with server as (insert into public.book_servers (owner_id, name, secret_hash) values ($1, 'Study', '\\x00') returning id),
-          files as (insert into public.shared_files (owner_id, book_id, format, server_id, file_key)
-                    select $1, ub.book_id, 'ebook', server.id, replace(ub.id::text, '-', '') from public.user_books ub, server where ub.user_id = $1 returning id)
+    `with files as (insert into public.shared_files (owner_id, book_id, format, cloud_key, cloud_url)
+                    select $1, ub.book_id, 'ebook', ub.id, 'https://www.icloud.com/share/0abCdEfGhIjK' from public.user_books ub where ub.user_id = $1 returning id)
      insert into public.shared_file_clubs (file_id, club_id) select id, $2 from files`,
     [priv, club],
   );
@@ -292,7 +291,7 @@ describe("every function that reads past the tables' rules", () => {
       "set_my_book_cover",
       "set_reading_now",
       "set_shared_copies", // only its name matches: how many copies of the caller's own shared file
-      "share_book_file", // the caller's own book, on their own computer; never a private copy
+      "share_book_file", // the caller's own book, in their own iCloud; never a private copy
       "start_pick_vote", // refuses a private copy; pick_vote leaves off one made private later
       "start_reading_timer",
       "undo_import",
