@@ -269,6 +269,25 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("listening-again")
     }
 
+    /// Sharing ended by itself: the message over the page starts Listening again in one tap.
+    func testListenAgainWhenSharingEnds() {
+        open("reader", ["-readAlongEar", "words", "-readAlongRate", "3", "-readAlongEndsAfter", "3", "-readAlong.version", "listen", "-readAlong.knowsAboutSharing", "YES"])
+        let headphones = app.buttons["Read along, or at a set pace"].firstMatch
+        XCTAssertTrue(headphones.waitForExistence(timeout: 40))
+        headphones.tap()
+        let start = app.buttons["Start listening"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        let again = app.buttons["Listen again"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["Follow along"].exists)
+        keepPicture("listen-again")
+        again.tap()
+        XCTAssertTrue(again.waitForNonExistence(timeout: 5), "it didn't start again")
+        // The stand-in ends each time, so the message coming back means it listened in between.
+        XCTAssertTrue(again.waitForExistence(timeout: 30))
+    }
+
     private func percent(_ slider: XCUIElement) -> Int {
         XCTAssertTrue(slider.waitForExistence(timeout: 10))
         return Int((slider.value as? String ?? "").prefix { $0.isNumber }) ?? 0
