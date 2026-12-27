@@ -405,8 +405,10 @@ export async function knownBooks(supabase: SupabaseClient, userId: string, candi
   const byBook = new Map<string, KnownBook>();
   for (const row of (shelves ?? []) as { book_id: string; user_id: string; status: string }[]) {
     const k = byBook.get(row.book_id) ?? { shelf: null, readers: 0 };
-    if (row.user_id === userId) k.shelf = row.status;
-    else k.readers += 1;
+    if (row.user_id === userId) {
+      k.shelf = row.status;
+      k.bookId = row.book_id;
+    } else k.readers += 1;
     byBook.set(row.book_id, k);
   }
   // Only books someone the reader can see has: a record nobody visible shelved earns no tag.

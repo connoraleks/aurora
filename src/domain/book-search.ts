@@ -200,6 +200,8 @@ export interface KnownBook {
   shelf: string | null;
   /** Other readers they can see (friends, club members) who have it. */
   readers: number;
+  /** The book their own copy is of, when they have one. */
+  bookId?: string;
 }
 
 /** The tag a search result shows when it's already in Book Worms, or null. Mirrored in BookCandidate.knownLabel (iOS). */

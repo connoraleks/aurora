@@ -1,8 +1,16 @@
 import "server-only";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { AUTHOR_WORK_FIELDS, authorBio, friendsLine, parseAuthorWorks, type AuthorBook, type FriendRead } from "@/domain/author-catalog";
 import { authorKey, isOpenLibraryAuthorKey, parseOpenLibraryAuthors, type Author } from "@/domain/author-search";
+import { tagKnownBooks } from "@/domain/book-search";
+import { isoLanguage } from "@/domain/covers";
+import { FAVORITES_MAX, FAVORITE_NAME_MAX, cleanNames } from "@/domain/profile-showcase";
 import { searchWords } from "@/domain/search";
+import { knownBooks } from "@/lib/book-search";
+import { seriesOfTitles } from "@/lib/book-series";
 import { openLibraryJson } from "@/lib/open-library";
+import { PERSON } from "@/lib/reads";
 
 /** Author search needs three letters: shorter words match half the catalog. */
 export const MIN_AUTHOR_QUERY = 3;
@@ -46,5 +54,129 @@ export async function findAuthor(name: string, openLibraryKey?: string | null): 
   } catch (error) {
     console.warn("Author lookup failed", error);
     return null;
+  }
+}
+
+/** The author's bio as Open Library has it, or null (none, or no answer). */
+export async function bioOf(openLibraryKey: string | null | undefined): Promise<string | null> {
+  if (!isOpenLibraryAuthorKey(openLibraryKey)) return null;
+  try {
+    const json = (await openLibraryJson(`https://openlibrary.org/authors/${openLibraryKey}.json`, { timeoutMs: 4000 })) as { bio?: unknown } | null;
+    return authorBio(json?.bio);
+  } catch (error) {
+    console.warn("Author bio failed", error);
+    return null;
+  }
+}
+
+/**
+ * An author's books for their page, most read first, in the reader's language. With the
+ * catalog's id for the author the list is exactly theirs; by name alone, books where they are a
+ * minor name are left out. Books with a cover come first. Throws when Open Library doesn't answer.
+ */
+export async function worksByAuthor(name: string, openLibraryKey: string | null, { limit = 40, lang = "eng" } = {}): Promise<AuthorBook[]> {
+  const byKey = isOpenLibraryAuthorKey(openLibraryKey);
+  const params = new URLSearchParams({
+    q: byKey ? `author_key:${openLibraryKey}` : `author:"${name.replace(/"/g, "")}"`,
+    fields: AUTHOR_WORK_FIELDS,
+    sort: "readinglog",
+    limit: "100",
+    lang: isoLanguage(lang),
+  });
+  const works = parseAuthorWorks(await openLibraryJson(`https://openlibrary.org/search.json?${params}`), lang);
+  const who = authorKey(name);
+  const theirs = works.filter((c) => c.authors.length <= 3 && (byKey || c.authors.slice(0, 2).some((a) => authorKey(a) === who)));
+  return [...theirs.filter((c) => c.coverUrl), ...theirs.filter((c) => !c.coverUrl)].slice(0, limit);
+}
+
+/**
+ * The books with what Book Worms knows about each: whether it's in your library (and which
+ * book your copy is), who you know has it, and its series. A series comes from our own catalog
+ * first, so it has the name your Library shows, then Open Library, then Hardcover.
+ */
+export async function withWhatWeKnow(supabase: SupabaseClient, userId: string, author: string, books: AuthorBook[]): Promise<AuthorBook[]> {
+  const ids = books.map((b) => b.openLibraryId).filter((id): id is string => !!id);
+  const [first, rest, ours, asked] = await Promise.all([
+    // A lookup takes 50 books.
+    knownBooks(supabase, userId, books.slice(0, 50)),
+    knownBooks(supabase, userId, books.slice(50, 100)),
+    supabase.from("books").select("open_library_id, series_name, series_position").in("open_library_id", ids).not("series_name", "is", null),
+    seriesOfTitles(author, books.filter((b) => !b.seriesName).map((b) => b.title)),
+  ]);
+  const known = new Map([...first, ...rest]);
+  const series = new Map((ours.data ?? []).map((b) => [b.open_library_id as string, b]));
+  return tagKnownBooks(books, known).map((b, i) => {
+    const row = b.openLibraryId ? series.get(b.openLibraryId) : undefined;
+    const { seriesName, seriesPosition } = books[i];
+    const found = row
+      ? { name: row.series_name as string, position: row.series_position == null ? null : Number(row.series_position) }
+      : seriesName
+        ? { name: seriesName, position: seriesPosition ?? null }
+        : asked[b.title];
+    const mine = [b.openLibraryId && `ol:${b.openLibraryId}`, b.isbn13 && `isbn:${b.isbn13}`].flatMap((k) => (k ? [known.get(k)?.bookId] : [])).find(Boolean);
+    return { ...b, seriesName: found?.name ?? null, seriesPosition: found?.position ?? null, bookId: mine ?? null };
+  });
+}
+
+export interface AuthorFriends {
+  /** Up to four faces. */
+  people: { id: string; username: string; display_name: string; avatar_url: string | null }[];
+  /** "3 friends read Stephen King. They rate Misery highest." */
+  line: string;
+}
+
+/**
+ * Your friends who finished a book by this author, from the shelves you may see (the select rule
+ * on user_books leaves out private books and shelves that aren't shared with you). Null for nobody.
+ */
+export async function friendsOfAuthor(supabase: SupabaseClient, userId: string, name: string, spellings: readonly string[]): Promise<AuthorFriends | null> {
+  const { data: ties } = await supabase.from("friendships").select("requester_id, addressee_id").eq("status", "accepted").limit(500);
+  const friends = (ties ?? []).map((t) => (t.requester_id === userId ? t.addressee_id : t.requester_id) as string);
+  if (!friends.length) return null;
+  const names = [...new Set([name, ...spellings])].map((n) => `"${n.replace(/["\\]/g, "")}"`);
+  const { data } = await supabase
+    .from("user_books")
+    .select(`user_id, book_id, rating, book:books!inner(title, authors), user:profiles!user_books_user_id_fkey(${PERSON})`)
+    .in("user_id", friends)
+    .eq("status", "finished")
+    .filter("book.authors", "ov", `{${names.join(",")}}`)
+    .limit(500);
+  const rows = (data ?? []) as unknown as { user_id: string; book_id: string; rating: number | null; book: { title: string }; user: AuthorFriends["people"][number] }[];
+  const people = new Map(rows.map((r) => [r.user_id, r.user]));
+  const reads: FriendRead[] = rows.map((r) => ({ friendId: r.user_id, bookId: r.book_id, title: r.book.title, rating: r.rating }));
+  const line = friendsLine(name, reads, (id) => people.get(id)?.display_name ?? "A friend");
+  return line ? { people: [...people.values()].slice(0, 4), line } : null;
+}
+
+/** Whether this author is one of your favorites (the ones on your profile). */
+export async function isFavoriteAuthor(supabase: SupabaseClient, userId: string, name: string): Promise<boolean> {
+  const who = authorKey(name);
+  return (await favoriteAuthors(supabase, userId)).some((a) => authorKey(a) === who);
+}
+
+async function favoriteAuthors(supabase: SupabaseClient, userId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("profile_pages").select("favorite_authors").eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return (data?.favorite_authors as string[] | null) ?? [];
+}
+
+/** Adds an author to the favorites on your profile, or takes them off. Answers with what's true now, or why not. */
+export async function setFavoriteAuthor(supabase: SupabaseClient, userId: string, name: string, favorite: boolean): Promise<{ favorite: boolean } | { error: string }> {
+  const who = authorKey(name);
+  if (!who || name.trim().length > FAVORITE_NAME_MAX) return { error: "This author can't be a favorite." };
+  try {
+    const now = await favoriteAuthors(supabase, userId);
+    const has = now.some((a) => authorKey(a) === who);
+    if (has === favorite) return { favorite };
+    if (favorite && now.length >= FAVORITES_MAX) {
+      return { error: `You have ${FAVORITES_MAX} favorite authors already. Take one off with Customize on your profile.` };
+    }
+    const next = favorite ? cleanNames([...now, name]) : now.filter((a) => authorKey(a) !== who);
+    const { error } = await supabase.from("profile_pages").upsert({ user_id: userId, favorite_authors: next }, { onConflict: "user_id" });
+    if (error) throw error;
+    return { favorite };
+  } catch (error) {
+    console.warn("Saving a favorite author failed", error);
+    return { error: "Couldn't save that. Try again." };
   }
 }
