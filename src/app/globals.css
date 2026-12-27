@@ -983,9 +983,10 @@ html .washed.true-color[class*="page-accent-"]:not(.page-accent-cream) {
   --grain-opacity: 0;
 }
 /* A page in its own color fills the window, so the app's bar at the top, clear until you scroll,
-   is read on that color. Its boxes (the tabs, Search) keep a card's text. */
-html:has(.page-themed.page-ink-light) header[data-scrolled="false"] { --ink: #f4efe4; --ink-muted: rgb(244 239 228 / 0.84); --ink-faint: rgb(244 239 228 / 0.76); color: var(--ink); }
-html:has(.page-themed.page-ink-dark) header[data-scrolled="false"] { --ink: #211d18; --ink-muted: #453d35; --ink-faint: #514940; color: var(--ink); }
+   is read on that color, in white or black, one of which reads on any color. Its boxes (the tabs,
+   Search) keep a card's text. */
+html:has(.page-themed.page-ink-light) header[data-scrolled="false"] { --ink: #fff; --ink-muted: #fff; --ink-faint: #fff; color: var(--ink); }
+html:has(.page-themed.page-ink-dark) header[data-scrolled="false"] { --ink: #000; --ink-muted: #000; --ink-faint: #000; color: var(--ink); }
 html:has(.page-themed.true-color) header[data-scrolled="false"] .glass { --ink: var(--base-ink); --ink-muted: var(--base-ink-muted); --ink-faint: var(--base-ink-faint); color: var(--ink); }
 @media (prefers-contrast: more) {
   .true-color { --on-line: 50%; --on-line-strong: 70%; }

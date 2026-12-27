@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { cancelDuelAction, respondDuelAction, setLeagueJoinedAction } from "@/app/(app)/friends/league/actions";
-import { AchievementStamp } from "@/components/achievement-stamp";
 import { PersonLink, PersonPhotoLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -15,8 +14,6 @@ import {
   questFraction,
   questProgress,
   questTitle,
-  sealGlyph,
-  sealLabel,
   weekLabel,
   type QuestRow,
 } from "@/domain/competition";
@@ -244,23 +241,5 @@ export function ClubQuestBars({ quests }: { quests: QuestRow[] }) {
         ))}
       </ul>
     </div>
-  );
-}
-
-/** Seals for the quests a club has completed, newest first. */
-export function ClubSeals({ quests }: { quests: QuestRow[] }) {
-  const seals = quests.filter((q) => q.completed_at);
-  if (seals.length === 0) return null;
-  return (
-    <ul aria-label="Club seals" className="-mt-4 flex flex-wrap items-center gap-2">
-      {seals.slice(0, 8).map((q) => (
-        <li key={q.id} title={sealLabel(q)}>
-          <AchievementStamp glyph={sealGlyph(q.kind)} tone="gold" size={36} label={sealLabel(q)} />
-        </li>
-      ))}
-      <li className="text-sm text-ink-muted">
-        {seals.length === 1 ? sealLabel(seals[0]) : `${seals.length} quests completed, latest: ${sealLabel(seals[0])}`}
-      </li>
-    </ul>
   );
 }
