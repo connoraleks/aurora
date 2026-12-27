@@ -722,23 +722,7 @@ final class ReaderModel {
     // MARK: - Saved words
 
     /// The word being looked up, for the word sheet.
-    var pickedWord: PickedWord? {
-        didSet {
-            // "Select text" on the word sheet: once the sheet is closing, the word is
-            // selected on the page with handles to stretch it.
-            guard pickedWord == nil, let word = wordToSelect else { return }
-            wordToSelect = nil
-            controller?.select(word)
-        }
-    }
-
-    @ObservationIgnored private var wordToSelect: PickedWord?
-
-    /// Closes the word sheet and selects its word on the page instead.
-    func selectText(from picked: PickedWord) {
-        wordToSelect = picked
-        pickedWord = nil
-    }
+    var pickedWord: PickedWord?
 
     var savedWords: [Annotation] { annotations?.words ?? [] }
 

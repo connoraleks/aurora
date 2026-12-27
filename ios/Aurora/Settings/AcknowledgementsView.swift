@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The open-source libraries, fonts and drawings inside the app, each with its license notice.
+/// The open-source libraries, fonts, drawings and definitions inside the app, each with its license notice.
 /// Read from Resources/Acknowledgements.json, which `npm run notices` writes from Xcode's
 /// Package.resolved; the website shows the same list at bookworms.live/acknowledgements.
 struct Acknowledgements: Decodable, Equatable {
@@ -39,7 +39,7 @@ struct AcknowledgementsView: View {
                         Text("Book Worms is built with open-source software that other people made and shared. Tap one to read its license.")
                     }
                     if !notices.fonts.isEmpty {
-                        Section("Fonts and drawings") {
+                        Section("Fonts, drawings and definitions") {
                             ForEach(notices.fonts) { row($0) }
                         }
                     }

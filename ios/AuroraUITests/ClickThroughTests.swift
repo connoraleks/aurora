@@ -191,6 +191,10 @@ final class ClickThroughTests: XCTestCase {
 
         lookUp.tap()
         XCTAssertTrue(saveWord.waitForExistence(timeout: 20), "Look Up on a word doesn't open the word sheet")
+        // What it means is there without another tap, whichever word is under the finger.
+        let answer = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'word-meaning', 'word-not-found'}")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 10), "the card doesn't look the word up")
+        keepPicture("reader-word-card")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(saveWord.waitForNonExistence(timeout: 20))
 

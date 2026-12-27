@@ -78,6 +78,9 @@ enum ShowcaseDriver {
         // first result, which closes the sheet, jumps there and selects the words.
         case "reader-search":
             return [.wait(7), .tap("Page…"), .wait(2.5)]
+        // One word's card, with what it means (`-readerSearch <word>`).
+        case "reader-word":
+            return [.wait(7), .tap("Page…"), .wait(2.5), .tap("Look Up"), .wait(3)]
         // Reading along with an audiobook: its button (with `-readerChrome 1`), the panel, follow
         // along waiting for a line, a line tapped, and pages turning by themselves (at 3.5×).
         // Listening needs `-readAlongEar words`, which reads the book out loud, in a way.
