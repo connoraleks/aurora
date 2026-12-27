@@ -455,13 +455,13 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, Data("null".utf8), [:])
             }
-            // Books the club lends (SampleShares).
-            if let value = SampleShares.rpc(name, params: params) {
+            // Comments and emoji on the book's own words, kept as they're left.
+            if let value = lock.withLock({ ShowcasePassages.rpc(name, params: params, store: &store) }) {
                 log("RPC \(name) ok")
                 return (200, value is NSNull ? Data("null".utf8) : json(value), [:])
             }
-            // Comments and emoji on the book's own words, kept as they're left.
-            if let value = lock.withLock({ ShowcasePassages.rpc(name, params: params, store: &store) }) {
+            // Books the club lends (SampleShares).
+            if let value = SampleShares.rpc(name, params: params) {
                 log("RPC \(name) ok")
                 return (200, value is NSNull ? Data("null".utf8) : json(value), [:])
             }
