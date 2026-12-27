@@ -148,7 +148,10 @@ the catalog gets another book of it (`series_to_count()`, `save_series_counts()`
 
 Covers come from an Open Library edition, chosen in `src/domain/covers.ts`: the reader's
 language (Accept-Language), no audiobook tiles, large print or study guides, the work's own
-cover when it passes, else the earliest edition (the original art). Books start with
+cover when it passes, else the earliest edition (the original art). When that picture is the
+Internet Archive's scan of a library's copy (dark, often with a barcode or a "Withdrawn" sticker;
+Open Library notes where each picture came from), a clean picture of the same edition takes its
+place if there is one: same ISBN or same record, book-shaped and not tiny. Books start with
 `cover_checked_at` null; after the home or shelf page renders (and when the iPhone app calls
 `POST /api/v1/books/refresh-covers`), a few unchecked books on the reader's shelf get their
 cover re-picked through `refresh_book_cover()`. A book Open Library has no picture of gets
