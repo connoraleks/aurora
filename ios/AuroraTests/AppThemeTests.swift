@@ -401,7 +401,7 @@ final class AppThemeTests: XCTestCase {
         var environment = EnvironmentValues()
         environment.colorScheme = scheme
         environment.isOnPage = onPage
-        environment.isOnReaderPage = inReader
+        environment.readerTone = inReader ? 2 : 0
         let c = color.resolve(in: environment)
         let top = AppTheme.toHex([c.red, c.green, c.blue].map { Double($0) * 255 })
         return AppTheme.mix(under, top, Double(c.opacity))

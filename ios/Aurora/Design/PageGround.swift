@@ -45,16 +45,19 @@ private struct OnCardKey: UITraitBridgedEnvironmentKey {
 
 /// Over a book's page, or in a sheet over one. A trait, so your theme's Paper colors can show its
 /// own hue beside a light page, where the app's warm cream leaves only beige (AppTheme.readerPaper).
-/// Set by `onReaderPage` and, because a trait doesn't pass into a sheet, by `sheetClose`.
+/// Set by `onReaderPage` and, because a trait doesn't pass into a sheet, by `sheetClose`: how deep
+/// it is there (the page 1, a sheet over it 2, a sheet over that 3), 0 outside a reader. A number,
+/// because SwiftUI skips setting what the environment above already says, though the sheet's
+/// colors never got it: `true` again left the club's comment sheets cream.
 struct ReaderPageTrait: UITraitDefinition {
-    static let defaultValue = false
+    static let defaultValue = 0
     static let affectsColorAppearance = true
 }
 
 private struct ReaderPageKey: UITraitBridgedEnvironmentKey {
-    static let defaultValue = false
-    static func read(from traits: UITraitCollection) -> Bool { traits[ReaderPageTrait.self] }
-    static func write(to traits: inout UIMutableTraits, value: Bool) { traits[ReaderPageTrait.self] = value }
+    static let defaultValue = 0
+    static func read(from traits: UITraitCollection) -> Int { traits[ReaderPageTrait.self] }
+    static func write(to traits: inout UIMutableTraits, value: Int) { traits[ReaderPageTrait.self] = value }
 }
 
 private struct PageSideKey: EnvironmentKey {
@@ -73,7 +76,7 @@ extension EnvironmentValues {
     }
 
     /// `ReaderPageTrait`: which colors to draw with. `insideReader` is the one to ask in a view.
-    var isOnReaderPage: Bool {
+    var readerTone: Int {
         get { self[ReaderPageKey.self] }
         set { self[ReaderPageKey.self] = newValue }
     }
@@ -112,7 +115,7 @@ struct SchemeOnCard: DynamicProperty {
         here.colorScheme = value
         here.isOnPage = false
         here.isOnCard = true
-        here.isOnReaderPage = insideReader
+        here.readerTone = insideReader ? 1 : 0
         return Color(color.resolve(in: here))
     }
 }
@@ -200,19 +203,23 @@ extension View {
     func onReaderPage(isDark: Bool) -> some View {
         let scheme: ColorScheme = isDark ? .dark : .light
         return onCard().environment(\.cardScheme, scheme).environment(\.colorScheme, scheme)
-            .environment(\.insideReader, true).environment(\.isOnReaderPage, true)
+            .environment(\.readerDepth, 1).environment(\.readerTone, 1)
     }
 }
 
-private struct InsideReaderKey: EnvironmentKey {
-    static let defaultValue = false
+private struct ReaderDepthKey: EnvironmentKey {
+    static let defaultValue = 0
 }
 
 extension EnvironmentValues {
     /// In a reader or a sheet over one, whose window is light or dark like the book's page.
-    var insideReader: Bool {
-        get { self[InsideReaderKey.self] }
-        set { self[InsideReaderKey.self] = newValue }
+    var insideReader: Bool { readerDepth > 0 }
+
+    /// 1 on a reader's page, one more in each sheet over it, 0 elsewhere. It passes into sheets,
+    /// which `readerTone` doesn't.
+    var readerDepth: Int {
+        get { self[ReaderDepthKey.self] }
+        set { self[ReaderDepthKey.self] = newValue }
     }
 }
 
@@ -265,7 +272,7 @@ extension Theme {
     static func inReader(_ color: UIColor, reader: UIColor?) -> Color {
         guard let reader else { return Color(color) }
         return Color(UIColor { traits in
-            traits[ReaderPageTrait.self] && traits.userInterfaceStyle != .dark ? reader : color.resolvedColor(with: traits)
+            traits[ReaderPageTrait.self] > 0 && traits.userInterfaceStyle != .dark ? reader : color.resolvedColor(with: traits)
         })
     }
 }
