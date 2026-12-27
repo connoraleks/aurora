@@ -491,12 +491,15 @@ struct ClubBook: Decodable, Identifiable, Hashable {
     let id: UUID
     let status: String
     let bookId: UUID
+    /// When the club made it the current book; nil until then, and where it isn't asked for.
+    var startedAt: String?
     let finishBy: String?
     let book: BookSummary
 
     enum CodingKeys: String, CodingKey {
         case id, status, book
         case bookId = "book_id"
+        case startedAt = "started_at"
         case finishBy = "finish_by"
     }
 }
@@ -1790,8 +1793,9 @@ extension AuroraAPI {
     func chooseClubBook(clubId: UUID, bookId: UUID, status: String) async throws {
         struct Status: Encodable { let status: String }
         if status == "current" {
+            // Picking the current book again leaves it be, or its "Reading since" would start over.
             try await client.from("club_books").update(Status(status: "finished"), returning: .minimal)
-                .eq("club_id", value: clubId.uuidString).eq("status", value: "current").execute()
+                .eq("club_id", value: clubId.uuidString).eq("status", value: "current").neq("book_id", value: bookId.uuidString).execute()
         }
         struct Row: Encodable {
             let club_id: UUID
@@ -2183,13 +2187,21 @@ extension AuroraAPI {
         }
     }
 
-    /// Nominating → voting → closed (picks the winner).
-    func advanceRound(_ id: UUID) async throws {
-        struct Params: Encodable { let p_round: UUID }
+    /// Nominating → voting → closed (picks the winner). `from` is the step the page showed, so a
+    /// repeat tap can't skip one.
+    func advanceRound(_ id: UUID, from status: String) async throws {
+        struct Params: Encodable {
+            let p_round: UUID
+            let p_from: String
+        }
         do {
-            try await client.rpc("advance_round", params: Params(p_round: id)).execute()
+            try await client.rpc("advance_round", params: Params(p_round: id, p_from: status)).execute()
         } catch let error as PostgrestError {
-            throw SocialError.message(error.message.contains("at least one") ? "Nominate at least one book first." : "Couldn't move the round on.")
+            // The website says the same (advanceRoundError in the vote page's actions.ts).
+            throw SocialError.message(
+                error.message.contains("at least one") ? "Nominate at least one book first."
+                    : error.message.contains("nobody has voted") ? "Nobody has voted yet, so there's no winner to pick."
+                    : "Couldn't move the round on.")
         }
     }
 

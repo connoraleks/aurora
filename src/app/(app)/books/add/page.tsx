@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { z } from "zod";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
-import { getClub } from "@/lib/data";
+import { getClub, getVoteWishes, type ClubDetail } from "@/lib/data";
+import { getViewer } from "@/lib/supabase/server";
+import { ChooseFromWishlists } from "../../clubs/[clubId]/vote/from-wishlists";
 import { BookSearch, ClubPlacementProvider } from "./book-search";
 import { ComicSearch } from "./comic-search";
 
@@ -15,6 +18,22 @@ const tabClass = (active: boolean) =>
     "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
     active ? "bg-primary text-primary-ink" : "glass text-ink-muted hover:text-ink",
   );
+
+/** Nominating: what the club wants to read, to choose from before searching. */
+async function Suggestions({ club, roundId }: { club: ClubDetail; roundId: string }) {
+  const [{ books, lists }, viewer] = await Promise.all([getVoteWishes(club), getViewer()]);
+  return (
+    <ChooseFromWishlists
+      club={club}
+      roundId={roundId}
+      books={books}
+      lists={lists.length}
+      mine={lists.some((l) => l.user_id === viewer?.id)}
+      canNominate
+      returns
+    />
+  );
+}
 
 export default async function AddBookPage({ searchParams }: PageProps<"/books/add">) {
   const { club, round, type, as, from, title } = await searchParams;
@@ -51,7 +70,9 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
       <PageHeader
         back={
           clubDetail
-            ? { href: `/clubs/${clubDetail.id}`, label: clubDetail.name }
+            ? roundId
+              ? { href: `/clubs/${clubDetail.id}/vote`, label: "Vote" }
+              : { href: `/clubs/${clubDetail.id}`, label: clubDetail.name }
             : fromSearch
               ? { href: typed ? `/search?q=${encodeURIComponent(typed)}&type=books` : "/search?type=books", label: "Search" }
               : { href: "/shelf", label: "Library" }
@@ -83,7 +104,20 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
         {comics ? (
           <ComicSearch clubId={clubDetail?.id} roundId={roundId} />
         ) : (
-          <BookSearch clubId={clubDetail?.id} roundId={roundId} byHand={fromSearch} byHandTitle={typed} />
+          <BookSearch
+            clubId={clubDetail?.id}
+            roundId={roundId}
+            byHand={fromSearch}
+            byHandTitle={typed}
+            suggestions={
+              clubDetail &&
+              roundId && (
+                <Suspense>
+                  <Suggestions club={clubDetail} roundId={roundId} />
+                </Suspense>
+              )
+            }
+          />
         )}
       </ClubPlacementProvider>
     </div>

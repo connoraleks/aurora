@@ -56,20 +56,50 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   const club = await startClub(robin, "Early Birds");
   await joinByLink(robin, club, sage);
 
+  // Sage brings a wishlist with a book on it.
+  await sage.goto("/books/add");
+  await sage.getByLabel(/Search by title/).fill("The Salt Road");
+  const found = sage.getByRole("listitem").filter({ hasText: "The Salt Road" });
+  await found.getByLabel("Shelf").selectOption("want_to_read");
+  await found.getByRole("button", { name: "Add" }).click();
+  await expect(sage.getByRole("heading", { level: 1, name: "The Salt Road" })).toBeVisible();
+  await sage.goto(`${club}/wishlists`);
+  await sage.getByRole("button", { name: "Bring my wishlist" }).click();
+  await expect(sage.getByRole("button", { name: "Switch list" })).toBeVisible();
+
   await robin.goto(`${club}/vote`);
   await robin.getByLabel("Round name").fill("Spring pick");
   await robin.getByRole("button", { name: "Open nominations" }).click();
   // Leaving before the page answers can cancel the save.
   await expect(robin.getByRole("link", { name: "Nominate a book" })).toBeVisible();
-  for (const [page, title] of [[robin, "The Lantern Keeper"], [sage, "The Salt Road"]] as const) {
-    await page.goto(`${club}/vote`);
-    await page.getByRole("link", { name: "Nominate a book" }).click();
-    await pickBook(page, title, "Nominate");
-    await page.waitForURL(`**${club}/vote**`);
-    await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
-  }
+  await robin.getByRole("link", { name: "Nominate a book" }).click();
+  await pickBook(robin, "The Lantern Keeper", "Nominate");
+  await robin.waitForURL(`**${club}/vote**`);
+  await expect(robin.getByRole("link", { name: "The Lantern Keeper", exact: true })).toBeVisible();
+  // The search has the club's wishlists to choose from until you type.
+  await sage.goto(`${club}/vote`);
+  await sage.getByRole("link", { name: "Nominate a book" }).click();
+  await expect(sage.getByRole("heading", { level: 1, name: "Nominate a book" })).toBeVisible();
+  const wished = sage.getByRole("button", { name: "Nominate The Salt Road" });
+  await expect(wished).toBeVisible();
+  await sage.getByLabel(/Search by title/).fill("The Lantern Keeper");
+  await expect(wished).toHaveCount(0);
+  await sage.getByLabel(/Search by title/).fill("");
+  await wished.click();
+  await sage.waitForURL(`**${club}/vote**`);
+  await expect(sage.getByRole("listitem").filter({ hasText: "The Salt Road" })).toContainText("nominated by Sage Tester");
+  // Taking out someone else's book asks first, and says whose it is.
+  await robin.goto(`${club}/vote`);
+  await robin.getByRole("button", { name: "Remove The Salt Road" }).click();
+  await expect(robin.getByRole("alertdialog", { name: "Remove The Salt Road?" })).toContainText("Sage Tester nominated it.");
+  await robin.getByRole("button", { name: "Cancel", exact: true }).click();
+
   await robin.getByRole("button", { name: "Open voting" }).click();
   await expect(robin.getByRole("button", { name: "Cast my vote" })).toBeVisible();
+  // Two books and no votes: nothing to pick a winner from.
+  await robin.getByRole("button", { name: "Close and pick the winner" }).click();
+  await robin.getByRole("button", { name: "Close voting" }).click();
+  await expect(robin.getByText("Nobody has voted yet")).toBeVisible();
 
   // Both put The Salt Road first, by leaving the other one out.
   for (const page of [robin, sage]) {
@@ -78,7 +108,9 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
     await page.getByRole("button", { name: "Cast my vote" }).click();
     await expect(page.getByText("Vote saved.")).toBeVisible();
   }
+  // It asks first: the button sits where "Open voting" was.
   await robin.getByRole("button", { name: "Close and pick the winner" }).click();
+  await robin.getByRole("button", { name: "Close voting" }).click();
   await expect(robin.getByRole("button", { name: "Close and pick the winner" })).toHaveCount(0);
   await expect(robin.getByRole("heading", { name: "Last round: Spring pick" })).toBeVisible();
   await expect(robin.getByRole("listitem").filter({ hasText: "The Salt Road" }).getByText("Winner")).toBeVisible();
@@ -161,6 +193,8 @@ test("a club that never meets sets a day to finish the book by", async ({ reader
   await sage.goto(club);
   await expect(sage.getByText("Nothing scheduled yet.")).toBeVisible();
   await expect(sage.getByText("Finish by")).toHaveCount(0);
+  // Everyone sees when the club started the book.
+  await expect(sage.getByText("Started today")).toBeVisible();
 
   await robin.goto(club);
   await robin.getByRole("button", { name: "Set a date to finish The Lantern Keeper by" }).click();
@@ -180,6 +214,7 @@ test("a club that never meets sets a day to finish the book by", async ({ reader
 
   // The Books page has the same row, and the date can go again.
   await robin.goto(`${club}/books`);
+  await expect(robin.getByText("Started today")).toBeVisible();
   await robin.getByRole("button", { name: "Change the finish date for The Lantern Keeper" }).click();
   await robin.getByRole("button", { name: "Remove the date" }).click();
   await expect(robin.getByText("No date set")).toBeVisible();

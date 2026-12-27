@@ -1,3 +1,4 @@
+import NaturalLanguage
 import XCTest
 @testable import Aurora
 
@@ -46,7 +47,24 @@ final class WordDefinitionsTests: XCTestCase {
         XCTAssertFalse(try words("March").contains("MArch|n"))
     }
 
-    func testTheKindOfWordInTheSentenceComesFirst() throws {
+    /// A simulator made a moment ago can't read English yet: iOS calls every word "other" for up to a
+    /// minute or so. Waits until it knows "The", so the test below is about the app and not about that.
+    private func waitForIOSToReadEnglish() async throws {
+        let sentence = "The soldiers wear blue coats."
+        let giveUp = Date.now.addingTimeInterval(120)
+        while Date.now < giveUp {
+            _ = NLTagger.availableTagSchemes(for: .word, language: .english)
+            let tagger = NLTagger(tagSchemes: [.nameTypeOrLexicalClass])
+            tagger.string = sentence
+            tagger.setLanguage(.english, range: sentence.startIndex..<sentence.endIndex)
+            if tagger.tag(at: sentence.startIndex, unit: .word, scheme: .nameTypeOrLexicalClass).0 == .determiner { return }
+            try await Task.sleep(for: .seconds(1))
+        }
+        XCTFail("iOS still can't read English after two minutes")
+    }
+
+    func testTheKindOfWordInTheSentenceComesFirst() async throws {
+        try await waitForIOSToReadEnglish()
         XCTAssertEqual(try words("wear", in: "She wanted to wear the blue coat.").first, "wear|v")
         XCTAssertEqual(try words("wear", in: "The tires showed a lot of wear.").first, "wear|n")
         // Only iOS can tell here: the word before says nothing.

@@ -18,6 +18,12 @@ enum AppConfig {
     /// Where the web app lives, for links out (e.g. a book's discussion).
     static let webURL = URL(string: "https://bookworms.live")!
 
+    /// A book's page on the website: in the app for whoever has it, and the book with a way to join
+    /// for everyone else. Chats show it as a Book Worms card.
+    static func bookURL(_ bookId: UUID) -> URL {
+        webURL.appending(path: "books/\(bookId.uuidString.lowercased())")
+    }
+
     /// Book Worms on the App Store (the "update available" card falls back to it).
     static let appStoreURL = URL(string: "https://apps.apple.com/app/id6845326440")!
 

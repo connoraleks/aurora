@@ -91,6 +91,46 @@ describe("book rounds", () => {
   });
 });
 
+describe("moving a round on", () => {
+  const start = async (titles: string[]) => {
+    const [round] = await db.as(owner, (q) =>
+      q<{ id: string }>("insert into public.book_rounds (club_id, title, nominations_per_member) values ($1, 'Next', 3) returning id", [clubId]),
+    );
+    for (const t of titles) {
+      await db.as(owner, (q) => q("insert into public.round_nominations (round_id, book_id) values ($1, $2)", [round.id, books[t]]));
+    }
+    return round.id;
+  };
+  const advance = async (round: string, from?: string) =>
+    (await db.as(owner, (q) => q<{ s: string }>("select public.advance_round($1, $2) as s", [round, from ?? null])))[0].s;
+  const cancel = (round: string) => db.admin("delete from public.book_rounds where id = $1", [round]);
+
+  it("does nothing the second time Open voting is tapped", async () => {
+    const round = await start(["Alpha"]);
+    expect(await advance(round, "nominating")).toBe("voting");
+    expect(await advance(round, "nominating")).toBe("voting");
+    await cancel(round);
+  });
+
+  it("won't close a vote between several books before anyone has voted, from any app", async () => {
+    const round = await start(["Alpha", "Gamma"]);
+    await advance(round);
+    await expect(advance(round)).rejects.toThrow(/nobody has voted/);
+    await expect(advance(round, "voting")).rejects.toThrow(/nobody has voted/);
+    const [still] = await db.admin("select status, winner_book_id from public.book_rounds where id = $1", [round]);
+    expect(still).toEqual({ status: "voting", winner_book_id: null });
+    await cancel(round);
+  });
+
+  it("closes on one book with no votes: an admin choosing it", async () => {
+    const round = await start(["Gamma"]);
+    await advance(round, "nominating");
+    expect(await advance(round, "voting")).toBe("closed");
+    const [closed] = await db.admin("select winner_book_id from public.book_rounds where id = $1", [round]);
+    expect(closed.winner_book_id).toBe(books.Gamma);
+  });
+});
+
 describe("polls", () => {
   it("lets members create and vote, single choice replacing the old vote", async () => {
     const [poll] = await db.as(alice, (q) =>

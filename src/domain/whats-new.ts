@@ -46,6 +46,18 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-27h",
+    // Links with shared quotes: about when its pull request merges.
+    liveAt: "2026-12-27T19:30:00Z",
+    items: [
+      {
+        title: "Quotes that invite your friends",
+        how: "Share a quote and a Book Worms card goes with it. Friends who tap it see the book and can join. If they already have the app, the book opens in it.",
+        icon: "sparkles",
+      },
+    ],
+  },
+  {
     id: "2026-12-27g",
     // The lending shelf: about when its pull request merges.
     liveAt: "2026-12-27T18:45:00Z",

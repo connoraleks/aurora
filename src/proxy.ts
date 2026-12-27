@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { usernameFromPath } from "@/domain/public-page";
+import { bookIdFromPath } from "@/lib/link-preview";
 import { updateSession } from "@/lib/supabase/proxy";
 
 // Reachable without signing in. API routes authenticate themselves (cookie or bearer token).
@@ -9,6 +10,8 @@ const PUBLIC_PREFIXES = [
   "/join/",
   // A reader's public page and its picture (src/app/card).
   "/card/",
+  // A shared book link, and the app card chats show for it (src/app/book-card).
+  "/book-card/",
   // "Help me pick": friends vote from a link, account or not (src/app/pick).
   "/pick/",
   "/design",
@@ -33,12 +36,14 @@ export async function proxy(request: NextRequest) {
   const { response, userId } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
 
-  // Signed out, a reader's address shows their public page, or says it isn't open. The address
-  // bar keeps /people/<name>, the one printed on their library card.
+  // Signed out, a reader's address shows their public page, or says it isn't open, and a book's
+  // address shows the book and how to join. The address bar keeps /people/<name>, the one printed
+  // on their library card, and /books/<id>, the one sent with a shared quote.
   const person = usernameFromPath(pathname);
-  if (!userId && person && (request.method === "GET" || request.method === "HEAD")) {
+  const book = bookIdFromPath(pathname);
+  if (!userId && (person || book) && (request.method === "GET" || request.method === "HEAD")) {
     const url = request.nextUrl.clone();
-    url.pathname = `/card/${person}`;
+    url.pathname = person ? `/card/${person}` : `/book-card/${book}`;
     const page = NextResponse.rewrite(url, { request });
     response.cookies.getAll().forEach((cookie) => page.cookies.set(cookie));
     return page;

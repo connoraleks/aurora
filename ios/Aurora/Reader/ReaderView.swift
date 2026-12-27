@@ -785,7 +785,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.clubMarksProvider = { [weak model] chapter in model?.clubMarks.spans(inChapter: chapter) ?? [] }
         controller.onOpenClubMark = { [weak model] id in model?.clubMarks.open(id) }
         controller.offersClubPanel = { [weak model] in model?.clubMarks.isOn ?? false }
-        controller.quoteSource = { [weak model] in (model?.title ?? "", model?.author) }
+        controller.quoteSource = { [weak model] in (model?.title ?? "", model?.author, model?.auroraBookId) }
         controller.runningTitleProvider = { [weak model] start, before in
             model?.runningTitle(at: start, before: before) ?? ""
         }

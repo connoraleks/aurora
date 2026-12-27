@@ -49,8 +49,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     /// The line over a page that starts at the first place; the second is where the page
     /// before it starts (nil for a chapter's first page). See `RunningTitle`.
     var runningTitleProvider: ((Position, Position?) -> String)?
-    /// The book's title and author, for sharing a passage as a quote.
-    var quoteSource: (() -> (title: String, author: String?))?
+    /// The book's title, author and id on Book Worms, for sharing a passage as a quote.
+    var quoteSource: (() -> (title: String, author: String?, bookId: UUID?))?
     /// Whether a selection can be shared as a picture (needs the website, so a signed-in reader).
     var canShareCard: (() -> Bool)?
     /// Reading along with an audiobook: a tap on a line of text goes here first. Answers

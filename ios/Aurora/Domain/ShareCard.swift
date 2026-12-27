@@ -113,7 +113,7 @@ enum ShareCard {
         var link: URL {
             switch moment {
             case .finished(let bookId, _), .clubPick(_, let bookId, _, _), .clubFinish(_, let bookId, _):
-                AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")
+                AppConfig.bookURL(bookId)
             case .libraryCard(let username, true), .checkoutCard(let username, true):
                 ShareCard.profileLink(username: username)
             case .pickVote(let code):

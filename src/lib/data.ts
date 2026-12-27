@@ -208,6 +208,8 @@ export interface ClubDetail {
     id: string;
     status: "upcoming" | "current" | "finished";
     book_id: string;
+    /** When the club made it the current book; null until then. */
+    started_at: string | null;
     finish_by: string | null;
     book: { id: string; title: string; authors: string[]; cover_url: string | null };
   }[];
@@ -1564,6 +1566,12 @@ export async function getVoteBooks(clubId: string): Promise<WishlistOverlap[]> {
   const { data, error } = await supabase.rpc("club_vote_books", { p_club: clubId });
   if (error) return [];
   return ((data ?? []) as WishlistOverlap[]).map((r) => ({ ...r, wanted_count: Number(r.wanted_count) }));
+}
+
+/** What to choose from for the next vote, and the lists it comes from. People who left don't count. */
+export async function getVoteWishes(club: ClubDetail): Promise<{ books: WishlistOverlap[]; lists: ClubWishlistShare[] }> {
+  const [books, shares] = await Promise.all([getVoteBooks(club.id), getClubWishlists(club.id)]);
+  return { books, lists: shares.filter((s) => club.members.some((m) => m.user_id === s.user_id)) };
 }
 
 /** Books at least two members brought, most wanted first. Editions are matched in the database. */

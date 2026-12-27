@@ -14,6 +14,11 @@ struct VoteView: View {
     @State private var nominating = false
     @State private var startingRound = false
     @State private var confirmCancel = false
+    @State private var confirmClose = false
+    /// Someone else's nomination an admin is about to take out.
+    @State private var removing: Nomination?
+    /// A round is moving on, so its button waits: it changes what it does once it has.
+    @State private var advancing = false
     @State private var ranking: [UUID] = []
     @State private var ballotMessage: String?
     /// Until voting opens: what the club wants to read, and who brought a list.
@@ -47,8 +52,8 @@ struct VoteView: View {
                         if last.results.isEmpty {
                             Text("No votes were cast.").font(.footnote).foregroundStyle(Theme.inkMuted)
                         } else if last.results.allSatisfy({ $0.ballots == 0 }), let chosen = last.nominations.first(where: { $0.bookId == last.round.winnerBookId }) {
-                            // Closed with no votes: an admin chose it, so there are no points to show.
-                            ChosenBook(nomination: chosen)
+                            // Closed with no votes, so there are no points to show. On its own, an admin chose it.
+                            ChosenBook(nomination: chosen, how: last.nominations.count == 1 ? "Chosen without a vote" : "Closed before anyone voted")
                         } else {
                             RoundResults(detail: last)
                         }
@@ -69,7 +74,12 @@ struct VoteView: View {
         .task { await load() }
         .refreshable { await load() }
         .sheet(isPresented: $nominating) {
-            if let open { BookSearchSheet(api: api, purpose: .nominate(roundId: open.round.id)) { await load() } }
+            if let open {
+                BookSearchSheet(
+                    api: api, purpose: .nominate(roundId: open.round.id),
+                    wished: .init(books: wanted, club: club, lists: brought.count)
+                ) { await load() }
+            }
         }
         .sheet(isPresented: $startingRound) {
             StartRoundSheet(api: api, clubId: clubId, books: startWith) {
@@ -77,12 +87,16 @@ struct VoteView: View {
                 await load()
             }
         }
-        .confirmationDialog("Cancel this round?", isPresented: $confirmCancel, titleVisibility: .visible) {
-            Button("Cancel round", role: .destructive) {
-                if let open { act { try await api.cancelRound(open.round.id, clubId: clubId) } }
-            }
+        .asksFirst("Cancel this round?", isPresented: $confirmCancel, confirm: "Cancel round", message: "Its nominations and votes are deleted.") {
+            if let open { act { try await api.cancelRound(open.round.id, clubId: clubId) } }
+        }
+        .screenConfirmation("Close voting and pick the winner?", isPresented: $confirmClose) {
+            Button("Close voting") { if let open { advance(open.round) } }
         } message: {
-            Text("Its nominations and votes are deleted.")
+            Text("Nobody can vote after this, and the winner becomes one of the club's books.")
+        }
+        .asksFirst("Remove \(removing?.book.title ?? "this book")?", about: $removing, confirm: "Remove", message: removing.map(whoseNomination)) { n in
+            act { try await api.withdrawNomination(n.id) }
         }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .errorAlert($error)
@@ -210,9 +224,13 @@ struct VoteView: View {
                     ForEach(d.nominations) { n in
                         HStack(spacing: 12) {
                             NominationLabel(nomination: n)
-                            if n.nominatedBy == me || isAdmin {
-                                Button(n.nominatedBy == me && n.fromOverlap != true ? "Withdraw" : "Remove") { act { try await api.withdrawNomination(n.id) } }
+                            if n.nominatedBy == me && n.fromOverlap != true {
+                                Button("Withdraw") { act { try await api.withdrawNomination(n.id) } }
                                     .buttonStyle(.smallPill)
+                            } else if isAdmin {
+                                Button("Remove") { removing = n }
+                                    .buttonStyle(.smallPill)
+                                    .accessibilityLabel("Remove \(n.book.title)")
                             }
                         }
                         if n.id != d.nominations.last?.id { RowDivider() }
@@ -232,10 +250,12 @@ struct VoteView: View {
                 if isAdmin {
                     RowDivider()
                     HStack(spacing: 10) {
+                        // Closing asks first: its button sits where "Open voting" was.
                         Button(d.round.status == "nominating" ? "Open voting" : "Close and pick the winner") {
-                            act { try await api.advanceRound(d.round.id) }
+                            if d.round.status == "nominating" { advance(d.round) } else { confirmClose = true }
                         }
                         .buttonStyle(.smallPill(selected: true))
+                        .disabled(advancing)
                         Button("Cancel round") { confirmCancel = true }.buttonStyle(.smallPill(destructive: true))
                     }
                 }
@@ -341,6 +361,21 @@ struct VoteView: View {
             await load()
         }
     }
+
+    /// Opens voting, or closes it, from the step the page shows.
+    private func advance(_ round: BookRound) {
+        guard !advancing else { return }
+        advancing = true
+        Task {
+            await perform($error) { try await api.advanceRound(round.id, from: round.status) }
+            await load()
+            advancing = false
+        }
+    }
+
+    private func whoseNomination(_ n: Nomination) -> String {
+        n.fromOverlap == true ? "It's here from the club's wishlists." : "\(n.nominator?.displayName ?? "Another member") nominated it."
+    }
 }
 
 /// A suggested book: tap it to read about it before you vote.
@@ -386,6 +421,7 @@ private struct NominationLabel: View {
 /// The book of a round that closed with no votes.
 private struct ChosenBook: View {
     let nomination: Nomination
+    let how: String
 
     var body: some View {
         HStack(spacing: 12) {
@@ -394,7 +430,7 @@ private struct ChosenBook: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(nomination.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                         .lineLimit(2).multilineTextAlignment(.leading)
-                    Text("Chosen without a vote").font(.caption).foregroundStyle(Theme.inkMuted)
+                    Text(how).font(.caption).foregroundStyle(Theme.inkMuted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

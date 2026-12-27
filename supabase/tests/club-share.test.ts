@@ -167,6 +167,7 @@ describe("what the link shows", () => {
     expect((await preview(null, code)).showing).toMatchObject({ stage: "nominating", total: 2 });
     await db.as(owner, (q) => q("select public.advance_round($1)", [round]));
     expect((await preview(outsider, code)).showing).toMatchObject({ stage: "voting", total: 2 });
+    await db.as(member, (q) => q("insert into public.round_ballots (round_id, ranking) select $1, array_agg(id) from public.round_nominations where round_id = $1", [round]));
     await db.as(owner, (q) => q("select public.advance_round($1)", [round]));
     expect((await preview(null, code)).showing?.stage).toBe("up_next");
   });

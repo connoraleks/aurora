@@ -201,6 +201,7 @@ struct ClubView: View {
             VStack(alignment: .leading, spacing: 4) {
                 BookTitleLink(bookId: current.bookId, title: current.book.title, size: 20)
                 AuthorLinks(authors: current.book.authors, font: .footnote)
+                ClubReadingSince(book: current)
                 // A full 44 pt row with a chevron, so it reads as something to tap.
                 NavigationLink(value: ClubRoute.books(club.id)) {
                     HStack(spacing: 4) {
