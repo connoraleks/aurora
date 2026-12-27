@@ -189,10 +189,13 @@ enum BookLending {
         return "Its owner is reading it"
     }
 
+    /// A clubmate has a copy of one of these that is free.
+    static func canBorrow(_ files: [File], me: UUID?) -> Bool { files.contains { $0.free > 0 && $0.ownerId != me && $0.myLoan == nil } }
+
     /// On the shelf's edge: your loan, else whether you can have one.
     static func label(_ files: [File], me: UUID?) -> String {
         if let loan = files.compactMap(\.myLoan).first(where: \.isOpen) { return "Yours until \(Timestamp.short(loan.dueAt))" }
-        if files.contains(where: { $0.free > 0 && $0.ownerId != me }) { return "Borrow" }
+        if canBorrow(files, me: me) { return "Borrow" }
         if let mine = files.first(where: { $0.ownerId == me }) {
             let out = mine.loans?.count ?? 0
             return out > 0 ? "Yours, \(out) out" : "You share this"
@@ -240,6 +243,16 @@ enum BookLending {
         // Told a while ago, and one has to be back by now.
         if let day = lent.backBy.flatMap(Timestamp.date), day <= now { return nil }
         return .lentOut(lent.loans)
+    }
+
+    // MARK: - Sharing one
+
+    /// The book in the reader's library that a file on their computer is: the one it is joined to
+    /// already, there or in iCloud, or else the one it surely is. Nil to let them pick.
+    static func entry(for book: PlaceBook, cloudName: String?, entries: [ShelfEntry], library: [LocalBook]) -> ShelfEntry? {
+        let joined = library.first { $0.sourceKey == book.id && $0.isLinked }
+            ?? cloudName.flatMap { name in library.first { $0.isLinked && $0.cloudPath.map(copyName) == name } }
+        return joined.flatMap { file in entries.first { $0.id == file.shelfEntryId } } ?? FileMatch.entry(for: LocalBook(away: book), in: entries, taken: [])
     }
 
     // MARK: - iCloud books for the computer

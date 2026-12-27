@@ -119,8 +119,10 @@ enum ShowcaseSheets {
         case "places": PlacesSheet()
         case "place-server": place(.homeServer)
         case "place-dropbox": place(.dropbox)
+        case "place-computer": place(.computer)
         case "connect-server": HomeServerSheet()
         case "connect-dropbox": DropboxSheet()
+        case "connect-computer": AddComputerSheet(api: api)
         default: Text("No sheet named \(name)")
         }
     }

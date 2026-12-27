@@ -12,6 +12,8 @@ final class MyComputer: FetchingPlace {
     fileprivate(set) var about: BookLending.Computer
     /// The iCloud books it has, by the name they have there.
     private(set) var copies: [String: Int64] = [:]
+    /// Those of its books that are in the reader's iCloud too: their names there, by `PlaceBook.id`.
+    private(set) var cloudNames: [String: String] = [:]
     /// It gets them from iCloud by itself.
     private(set) var readsICloud = false
     private var takesCopies = false
@@ -45,6 +47,7 @@ final class MyComputer: FetchingPlace {
                 takesCopies = found.takesCopies
                 copies = Dictionary(found.books.compactMap { book in book.copy.map { ($0, book.size) } }, uniquingKeysWith: { first, _ in first })
                 let key = key
+                cloudNames = Dictionary(found.books.compactMap { book in book.copy.map { (key.ref(book.key), $0) } }, uniquingKeysWith: { first, _ in first })
                 books = found.books.map { book in
                     // One that is in the reader's iCloud too is in their files already.
                     PlaceBook(id: key.ref(book.key), title: book.title, authors: book.authors, isbn13: ISBN.isbn13(from: book.isbn), format: book.format,

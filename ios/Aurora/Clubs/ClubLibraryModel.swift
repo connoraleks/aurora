@@ -9,6 +9,8 @@ final class ClubLibraryModel {
     private(set) var club: AuroraAPI.ClubDetail?
     private(set) var free: [ClubLibraryBook] = []
     private(set) var copies: [ClubLibrary.Copy] = []
+    /// The books members lend each other, and whether this club does that at all.
+    private(set) var lending = BookLending.ClubFiles()
     private(set) var me: UUID?
     private(set) var loaded = false
     var error: String?
@@ -25,11 +27,14 @@ final class ClubLibraryModel {
         do {
             async let clubTask = api.club(clubId)
             async let freeTask = api.clubLibrary(clubId: clubId)
+            async let lendingTask = api.clubFiles(clubId: clubId)
             me = try? await api.currentUserId()
             let found = try await clubTask
             free = try await freeTask
             club = found
-            let books = Set(reads.map(\.bookId)).union(free.map(\.id))
+            // The rest of the page doesn't wait on it, or go without it.
+            lending = (try? await lendingTask) ?? lending
+            let books = Set(reads.map(\.bookId)).union(free.map(\.id)).union(lending.files.map(\.book.id))
             copies = (try? await api.libraryCopies(bookIds: Array(books), userIds: found?.members.map(\.userId) ?? [])) ?? copies
         } catch {
             if Task.isCancelled { return }
@@ -41,6 +46,18 @@ final class ClubLibraryModel {
     /// Your own place in a book.
     func mine(_ bookId: UUID) -> ClubLibrary.Copy? {
         copies.first { $0.bookId == bookId && $0.userId == me }
+    }
+
+    /// The files of a book that can be borrowed, yours to open first.
+    func files(of bookId: UUID) -> [BookLending.File] {
+        let found = lending.files.filter { $0.book.id == bookId }
+        return found.filter { $0.myLoan?.isOpen == true } + found.filter { $0.myLoan?.isOpen != true }
+    }
+
+    /// The books to borrow, each once, newest first.
+    var toBorrow: [BookLending.File.Book] {
+        var seen = Set<UUID>()
+        return lending.files.map(\.book).filter { seen.insert($0.id).inserted }
     }
 
     /// The other members reading it now, by name.
