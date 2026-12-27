@@ -100,10 +100,12 @@ struct FavoriteBooks: Equatable {
 }
 
 /// A number a profile sets big over a word or two: "57" books read. In the header and in the
-/// reader portrait (ReaderPortrait.numbers).
+/// reader portrait (ReaderPortrait.numbers), and on an author's page.
 struct BigNumber: Equatable, Identifiable {
     let value: Int
     let label: String
+    /// Set for a rating, which shows in place of `value`: "4.2" and a star.
+    var stars: Double? = nil
     var id: String { label }
 
     /// The header's: books read, read this year, and being read now. `summary` is

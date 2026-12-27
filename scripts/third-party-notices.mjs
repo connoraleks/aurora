@@ -135,7 +135,7 @@ async function iphoneLibraries() {
 }
 
 // ---------------------------------------------------------------------------
-// Fonts and drawings.
+// Fonts, drawings and definitions.
 
 const FONTS = [
   { name: "Fraunces", where: "web", url: "https://github.com/undercasetype/Fraunces", file: "src/assets/fonts/OFL.txt" },
@@ -161,6 +161,14 @@ const FONTS = [
     url: "https://lucide.dev",
     file: "src/assets/licenses/LICENSE-Lucide.txt",
     license: "ISC, and MIT for the drawings that come from Feather",
+  },
+  // Nor this: what words mean, on the word card in the iPhone reader (scripts/word-definitions.py).
+  {
+    name: "Open English WordNet 2026 (word definitions, shortened)",
+    where: "iphone",
+    url: "https://github.com/globalwordnet/english-wordnet",
+    file: "src/assets/licenses/LICENSE-Open-English-WordNet.txt",
+    license: "CC BY 4.0, and the WordNet license",
   },
 ].map((font) => ({ license: "SIL Open Font License 1.1", ...font, text: tidy(read(font.file)) }));
 
@@ -197,16 +205,16 @@ writeFileSync(
   [
     "Book Worms: open-source notices",
     "",
-    "Book Worms is built with open-source software, fonts and drawings. This file holds the license",
-    "notice of each one. The short list is at https://bookworms.live/acknowledgements.",
+    "Book Worms is built with open-source software, fonts, drawings and definitions. This file holds",
+    "the license notice of each one. The short list is at https://bookworms.live/acknowledgements.",
     "",
     section("iPhone app", iphone),
     "",
     section("Website", web),
     "",
-    section("Fonts and drawings", FONTS),
+    section("Fonts, drawings and definitions", FONTS),
     "",
   ].join("\n"),
 );
 
-console.log(`Notices written: ${iphone.length} iPhone libraries, ${web.length} website libraries, ${FONTS.length} fonts and drawings.`);
+console.log(`Notices written: ${iphone.length} iPhone libraries, ${web.length} website libraries, ${FONTS.length} fonts, drawings and definitions.`);

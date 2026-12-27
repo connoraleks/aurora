@@ -16,19 +16,22 @@ final class NarrationTranscriber: @unchecked Sendable {
     private var format: AVAudioFormat?
     private var analyzer: SpeechAnalyzer?
     private var results: Task<Void, Never>?
-    private var clock = VoiceClock()
+    private var meter: VoiceMeter?
+    private var sound: [VoiceFrame] = []
 
-    /// How far past its last word a guess's time runs, on average (measured).
-    private static let guessRunsOn: TimeInterval = 0.17
-
-    /// Seconds of speech so far (see `VoiceClock`).
-    var voiceSeconds: TimeInterval { queue.sync { clock.voiced } }
+    /// How loud the sound was, since the last time this was asked (see `VoiceFrame`).
+    func newSound() -> [VoiceFrame] {
+        queue.sync {
+            defer { sound = [] }
+            return sound
+        }
+    }
 
     static var isAvailable: Bool { SpeechTranscriber.isAvailable }
 
     /// Gets ready to hear `language` (the book's, as its file says it), downloading Apple's
     /// speech model the first time. Words then arrive in `onText` (with whether they're
-    /// settled, and when the last was said, in `voiceSeconds`), in order, on the main queue; `onFailure` says why it gave up.
+    /// settled, and how many seconds of sound they cover), in order, on the main queue; `onFailure` says why it gave up.
     func start(
         language: String?,
         onText: @escaping @MainActor (String, Bool, TimeInterval?) -> Void,
@@ -51,16 +54,15 @@ final class NarrationTranscriber: @unchecked Sendable {
         let analyzer = SpeechAnalyzer(modules: [module])
         try await analyzer.prepareToAnalyze(in: format)
         try await analyzer.start(inputSequence: stream)
-        let results = Task { [weak self] in
+        let results = Task {
             do {
                 for try await result in module.results {
                     let text = String(result.text.characters)
                     let isFinal = result.isFinal
                     // Settled text has a time for each word; a guess has one for all of it, which
-                    // runs on past its last word to the newest sound.
-                    let end = (result.text.runs.last { $0.audioTimeRange != nil }?.audioTimeRange?.end.seconds)
-                        .map { isFinal ? $0 : $0 - Self.guessRunsOn }
-                    let spokenAt = end.flatMap { end in end.isFinite ? self?.queue.sync { self?.clock.voiced(atSound: end) } : nil }
+                    // runs on past its last word to the newest sound (`NarrationFollower` knows).
+                    let end = result.text.runs.last { $0.audioTimeRange != nil }?.audioTimeRange?.end.seconds
+                    let spokenAt = end.flatMap { $0.isFinite ? $0 : nil }
                     DispatchQueue.main.async { MainActor.assumeIsolated { onText(text, isFinal, spokenAt) } }
                 }
             } catch is CancellationError {
@@ -102,21 +104,19 @@ final class NarrationTranscriber: @unchecked Sendable {
                 return buffer
             }
             guard error == nil, out.frameLength > 0 else { return }
-            clock.add(seconds: Double(out.frameLength) / format.sampleRate, loudness: Self.loudness(of: buffer))
+            if meter == nil { meter = VoiceMeter(sampleRate: format.sampleRate) }
+            sound += meter?.add(Self.samples(of: out)) ?? []
             continuation.yield(AnalyzerInput(buffer: out))
         }
     }
 
-    /// How loud a piece of sound is (RMS), from every fourth sample.
-    private static func loudness(of buffer: AVAudioPCMBuffer) -> Float {
-        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
-        var sum: Float = 0
-        var count: Float = 0
-        for i in stride(from: 0, to: Int(buffer.frameLength) * buffer.stride, by: 4 * buffer.stride) {
-            sum += samples[i] * samples[i]
-            count += 1
-        }
-        return (sum / count).squareRoot()
+    /// The first channel's samples, -1 to 1.
+    private static func samples(of buffer: AVAudioPCMBuffer) -> [Float] {
+        let places = stride(from: 0, to: Int(buffer.frameLength) * buffer.stride, by: buffer.stride)
+        if let samples = buffer.floatChannelData?[0] { return places.map { samples[$0] } }
+        if let samples = buffer.int16ChannelData?[0] { return places.map { Float(samples[$0]) / 32768 } }
+        // Silence, so the time still counts.
+        return Array(repeating: 0, count: Int(buffer.frameLength))
     }
 
     func stop() {

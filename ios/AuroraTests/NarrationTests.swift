@@ -51,93 +51,235 @@ final class NarrationTests: XCTestCase {
 
     // MARK: The word being spoken
 
-    /// News in bursts and up to a second and a half late, but dated: the letter shown stays
-    /// with the voice at any speed, and never steps back.
-    func testTheGlideStaysWithTheVoice() throws {
-        for pace in [10.0, 14.6, 25, 45] {
-            var glide = NarrationGlide()
-            var last = 0.0
-            for tenth in 0 ..< 400 {
-                let time = Double(tenth) / 10
-                let lateness = 0.4 + Double((tenth / 7) % 5) * 0.25
-                if tenth % 7 == 0, time > 2 { glide.hear(letter: Int((time - lateness) * pace), at: time - lateness) }
-                guard let letter = glide.letter(at: time, patience: 4) else { continue }
-                XCTAssertGreaterThanOrEqual(letter, last)
-                last = letter
-                if time > 6 { XCTAssertEqual(letter, time * pace, accuracy: 0.2 * pace, "at \(time) s, pace \(pace)") }
-            }
-            XCTAssertEqual(glide.rate, pace, accuracy: pace * 0.06)
-        }
-    }
+    /// The follower against a made-up narrator, whose words have the sounds they're spelled
+    /// with: hums for vowels, hiss for an "s", next to nothing for a "t".
+    private struct Narrator {
+        static let rate = 16_000.0
+        let book: BookWords
+        var samples: [Float] = []
+        /// When each word starts and ends, in seconds of sound.
+        var times: [ClosedRange<Double>] = []
+        private var random = Steady(state: 11)
 
-    /// Speech-to-text sends a second's words one after another, all with the same time.
-    func testTheGlideKeepsPaceWhenWordsComeInBursts() throws {
-        for pace in [14.0, 24] {
-            var glide = NarrationGlide()
-            for tenth in 0 ..< 300 {
-                let time = Double(tenth) / 10
-                if tenth % 10 == 0, time > 2 {
-                    for word in (0 ..< 4).reversed() { glide.hear(letter: Int(time * pace) - word * 5, at: time) }
-                    XCTAssertEqual(glide.rate, time > 5 ? pace : 14.6, accuracy: time > 5 ? 0.6 : 10)
+        init(book: BookWords) { self.book = book }
+
+        mutating func pause(_ seconds: Double) {
+            samples += (0 ..< Int(seconds * Self.rate)).map { _ in Float.random(in: -0.0005 ... 0.0005, using: &random) }
+        }
+
+        /// Reads these words at a pace (1 is ordinary), pausing where the text does.
+        mutating func read(_ words: Range<Int>, pace: Double) {
+            for word in words {
+                let start = Double(samples.count) / Self.rate
+                for (sound, seconds) in SpokenSound.sounds(of: book.key(of: word)) {
+                    // No two people say it quite alike.
+                    let length = seconds * 0.8 / pace * Double.random(in: 0.7 ... 1.3, using: &random)
+                    let (hums, hiss): ([(Double, Double)], Double) = switch sound {
+                    case .open, .round, .front, .other: ([(200, 0.1), (700, 0.07), (1300, 0.05), (2600, 0.04)], 0.02)
+                    case .nasal, .liquid: ([(200, 0.05), (700, 0.02), (1300, 0.01)], 0.005)
+                    case .hiss: ([], 0.12)
+                    case .breath: ([], 0.03)
+                    case .stop, .voicedStop: ([(200, 0.004)], 0.004)
+                    case .silence: ([], 0)
+                    }
+                    for _ in 0 ..< Int(length * Self.rate) {
+                        let time = Double(samples.count) / Self.rate
+                        let hum = hums.reduce(0) { $0 + sin(2 * .pi * $1.0 * time) * $1.1 }
+                        samples.append(Float(hum + Double.random(in: -1 ... 1, using: &random) * hiss))
+                    }
                 }
-                guard let letter = glide.letter(at: time, patience: 4), time > 6 else { continue }
-                XCTAssertEqual(letter, time * pace, accuracy: 0.1 * pace, "at \(time) s, pace \(pace)")
+                times.append(start ... Double(samples.count) / Self.rate)
+                if book.isBeforePause(word) { pause(Double.random(in: 0.2 ... 0.9, using: &random)) }
+            }
+        }
+
+        /// Plays it to a follower the way it arrives on a phone: speech-to-text sends the last
+        /// second's words together, dated by their end and leaving out the newest. Says which
+        /// word was shown at each hundredth of a second.
+        func play(to follower: inout NarrationFollower, from first: Int = 0, speechToText: Bool = true) -> [Int?] {
+            var meter = VoiceMeter(sampleRate: Self.rate)
+            var said = 0
+            return meter.add(samples).enumerated().map { i, frame in
+                follower.hear(frame)
+                let now = Double(i + 1) / 100
+                if speechToText, (i + 1) % 96 == 0 {
+                    while said < times.count, times[said].upperBound < now - 0.25 {
+                        follower.hear(word: first + said, at: now)
+                        said += 1
+                    }
+                }
+                return follower.word()
+            }
+        }
+
+        /// How far off the glow was when it got to each word after the first few seconds.
+        func errors(_ shown: [Int?], from first: Int = 0) -> [Double] {
+            times.indices.filter { times[$0].lowerBound > 5 }.map { n in
+                let reached = shown.firstIndex { ($0 ?? -1) >= first + n } ?? shown.count
+                return abs(Double(reached + 1) / 100 - times[n].lowerBound)
+            }.sorted()
+        }
+    }
+
+    private func novel(_ words: Int = 200) -> BookWords {
+        let text = """
+        It is a rule with me, that a person who can write a long letter with ease, cannot write ill. \
+        My style of writing is very different from yours. Oh! cried Miss Bingley, Charles writes in \
+        the most careless way imaginable; he leaves out half his words, and blots the rest. My ideas \
+        flow so rapidly that I have not time to express them, by which means my letters sometimes \
+        convey no ideas at all to my correspondents. Your humility, Mr. Bingley, must disarm reproof.\n
+        """
+        let once = SpokenText.words(in: text).count
+        return BookWords(chapters: [(index: 0, words: SpokenText.words(in: String(repeating: text, count: words / once + 1)))])
+    }
+
+    /// Slow, ordinary and at double speed: the glow is on the word as it starts.
+    func testTheGlowJumpsWithTheVoice() {
+        for pace in [0.7, 1, 1.5, 2] {
+            var narrator = Narrator(book: novel())
+            narrator.pause(1)
+            narrator.read(0 ..< 160, pace: pace)
+            var follower = NarrationFollower(book: narrator.book)
+            let shown = narrator.play(to: &follower)
+            let errors = narrator.errors(shown)
+            XCTAssertLessThan(errors[errors.count / 2], 0.05, "half the words, pace \(pace)")
+            XCTAssertLessThan(errors[errors.count * 9 / 10], 0.2, "nine in ten, pace \(pace)")
+            var last = 0
+            for word in shown.compactMap({ $0 }) {
+                XCTAssertGreaterThanOrEqual(word, last)
+                last = word
             }
         }
     }
 
-    /// The narrator changes voice and speeds up: it's with them again in a few seconds.
-    func testTheGlideKeepsUpWithAFasterVoice() throws {
-        func spoken(_ time: Double) -> Double { time < 15 ? time * 13 : 195 + (time - 15) * 22 }
-        var glide = NarrationGlide()
-        for tenth in 0 ..< 300 {
-            let time = Double(tenth) / 10
-            if tenth % 5 == 0, time > 2 { glide.hear(letter: Int(spoken(time - 0.8)), at: time - 0.8) }
-            guard let letter = glide.letter(at: time, patience: 4), time > 6 else { continue }
-            XCTAssertEqual(letter, spoken(time), accuracy: time > 15 && time < 18.5 ? 11 : 5, "at \(time) s")
+    /// It holds in a pause however long, and sets off when the voice does.
+    func testTheGlowWaitsForThePauseToEnd() throws {
+        var narrator = Narrator(book: novel())
+        // Up to "ill.", then nothing for five seconds.
+        narrator.read(0 ..< 20, pace: 1)
+        narrator.pause(5)
+        let end = narrator.times[19].upperBound
+        narrator.read(20 ..< 40, pace: 1)
+        var follower = NarrationFollower(book: narrator.book)
+        let shown = narrator.play(to: &follower)
+        for time in stride(from: end + 0.3, to: narrator.times[20].lowerBound - 0.05, by: 0.1) {
+            XCTAssertEqual(shown[Int(time * 100)], 19, "at \(time) s")
         }
+        XCTAssertEqual(try XCTUnwrap(shown[Int(narrator.times[20].lowerBound * 100) + 15]), 20)
     }
 
-    func testTheGlideWaitsAndFollowsSkips() throws {
-        var glide = NarrationGlide()
-        XCTAssertNil(glide.letter(at: 0, patience: 4))
-        glide.hear(letter: 500, at: 10)
-        XCTAssertEqual(try XCTUnwrap(glide.letter(at: 10, patience: 4)), 500, accuracy: 0.01)
-        // The clock stands still: so does it.
-        for _ in 0 ..< 50 { XCTAssertEqual(try XCTUnwrap(glide.letter(at: 10, patience: 4)), 500, accuracy: 0.01) }
-        // Nothing more is heard: on for as long as asked, and no further.
-        for tenth in 0 ..< 200 { _ = glide.letter(at: 10 + Double(tenth) / 10, patience: 2) }
-        XCTAssertEqual(try XCTUnwrap(glide.letter(at: 30, patience: 2)), 500 + 2 * 14.6, accuracy: 8)
-        // Words settled late aren't a step back; a skip is.
-        glide.hear(letter: 420, at: 8)
-        XCTAssertGreaterThan(try XCTUnwrap(glide.letter(at: 30, patience: 2)), 500)
-        glide.hear(letter: 100, at: 31)
-        XCTAssertEqual(try XCTUnwrap(glide.letter(at: 31, patience: 2)), 100, accuracy: 0.01)
-        glide.hear(letter: 5000, at: 32)
-        XCTAssertEqual(try XCTUnwrap(glide.letter(at: 32, patience: 2)), 5000, accuracy: 0.01)
+    /// Skips either way are followed at once; a changed mind is no step back.
+    func testTheGlowFollowsSkips() throws {
+        var follower = NarrationFollower(book: novel(3000))
+        XCTAssertNil(follower.word())
+        for _ in 0 ..< 100 { follower.hear(VoiceFrame(levels: .zero, floor: SIMD8(repeating: -9))) }
+        for word in [500, 2000, 2700, 40, 0] {
+            follower.hear(word: word, at: follower.seconds)
+            XCTAssertEqual(try XCTUnwrap(follower.word()), word, accuracy: 2)
+        }
+        follower.hear(word: 100, at: follower.seconds)
+        let shown = try XCTUnwrap(follower.word())
+        follower.hear(word: 98, at: follower.seconds)
+        XCTAssertEqual(follower.word(), shown)
+        follower.hear(word: 90_000, at: follower.seconds)
+        follower.hear(word: -1, at: follower.seconds)
+        XCTAssertEqual(follower.word(), shown)
     }
 
-    func testTheVoiceClockStopsForPauses() {
-        var clock = VoiceClock()
-        func play(_ seconds: Double, _ loudness: Float) {
-            for _ in 0 ..< Int((seconds * 50).rounded()) { clock.add(seconds: 0.02, loudness: loudness) }
+    /// A long listen, further than the text it lays out at a time.
+    func testTheGlowKeepsGoingThroughALongBook() throws {
+        var narrator = Narrator(book: novel(1400))
+        narrator.read(300 ..< 1300, pace: 2)
+        var follower = NarrationFollower(book: narrator.book)
+        let errors = narrator.errors(narrator.play(to: &follower, from: 300), from: 300)
+        XCTAssertLessThan(errors[errors.count / 2], 0.05)
+        XCTAssertLessThan(try XCTUnwrap(errors.last), 1.5)
+    }
+
+    /// With no sound to go by it carries on at the pace so far, and not for long. With sound
+    /// but no news it stops after a few seconds: the narrator could be reading anything.
+    func testTheGlowOnlyGuessesForAMoment() throws {
+        var follower = NarrationFollower(book: novel())
+        for _ in 0 ..< 100 { follower.hear(nil) }
+        follower.hear(word: 60, at: 1)
+        for _ in 0 ..< 100 { follower.hear(nil) }
+        XCTAssertGreaterThan(try XCTUnwrap(follower.word()), 60)
+        for _ in 0 ..< 2000 { follower.hear(nil) }
+        XCTAssertLessThan(try XCTUnwrap(follower.word()), 68)
+
+        let hum = VoiceFrame(levels: .zero, floor: SIMD8(repeating: -9))
+        follower.hear(word: 100, at: follower.seconds)
+        for _ in 0 ..< 2000 { follower.hear(hum) }
+        XCTAssertLessThan(try XCTUnwrap(follower.word()), 125)
+    }
+
+    /// Wireless headphones and the reader's own setting: a moment ago, or a moment on.
+    func testTheGlowCanRunLateOrEarly() throws {
+        var narrator = Narrator(book: novel())
+        narrator.read(0 ..< 60, pace: 1)
+        func shown(ago: Double) -> [Int?] {
+            var follower = NarrationFollower(book: narrator.book)
+            var meter = VoiceMeter(sampleRate: Narrator.rate)
+            var said = 0
+            return meter.add(narrator.samples).enumerated().map { i, frame in
+                follower.hear(frame)
+                while said < 60, narrator.times[said].upperBound < Double(i) / 100 - 0.25 {
+                    follower.hear(word: said, at: Double(i + 1) / 100)
+                    said += 1
+                }
+                return follower.word(ago: ago)
+            }
         }
-        play(1, 0)
-        XCTAssertEqual(clock.voiced, 0)
-        // Words with short gaps between them, one much quieter.
-        for word in 0 ..< 10 {
-            play(0.3, word == 5 ? 0.008 : 0.1)
-            play(0.1, 0.0005)
+        func lateness(_ shown: [Int?]) -> Double {
+            let all = (15 ..< 55).map { n in Double(shown.firstIndex { ($0 ?? -1) >= n } ?? 0) / 100 - narrator.times[n].lowerBound }
+            return all.sorted()[all.count / 2]
         }
-        XCTAssertEqual(clock.voiced, 4, accuracy: 0.05)
-        play(60, 0.0005)
-        XCTAssertEqual(clock.voiced, 4.1, accuracy: 0.1)
-        play(2, 0.1)
-        XCTAssertEqual(clock.voiced, 6.1, accuracy: 0.1)
-        // Halfway through those last two seconds, and in the pause before them.
-        XCTAssertEqual(clock.voiced(atSound: 66), 5.1, accuracy: 0.1)
-        XCTAssertEqual(clock.voiced(atSound: 50), 4.1, accuracy: 0.1)
-        XCTAssertEqual(clock.voiced(atSound: 500), clock.voiced)
+        XCTAssertEqual(lateness(shown(ago: 0)), 0, accuracy: 0.05)
+        XCTAssertEqual(lateness(shown(ago: 0.4)), 0.4, accuracy: 0.05)
+        XCTAssertEqual(lateness(shown(ago: -0.1)), -0.1, accuracy: 0.06)
+    }
+
+    func testTheMeterHearsLowAndHighOverHiss() throws {
+        var random = Steady(state: 3)
+        var meter = VoiceMeter(sampleRate: 48_000)
+        func play(_ hertz: Double, _ loudness: Double, seconds: Double) -> [VoiceFrame] {
+            meter.add((0 ..< Int(seconds * 48_000)).map { n in
+                Float(sin(2 * .pi * hertz * Double(n) / 48_000) * loudness + Double.random(in: -0.001 ... 0.001, using: &random))
+            })
+        }
+        let silence = play(0, 0, seconds: 1)
+        XCTAssertEqual(silence.count, 100)
+        XCTAssertTrue(silence.allSatisfy(\.isQuiet))
+        _ = play(250, 0.1, seconds: 1)
+        let high = try XCTUnwrap(play(5000, 0.1, seconds: 1).last)
+        XCTAssertGreaterThan(high.levels[4], high.levels[0] + 2)
+        XCTAssertFalse(high.isQuiet)
+        let low = try XCTUnwrap(play(250, 0.1, seconds: 1).last)
+        XCTAssertGreaterThan(low.levels[0], low.levels[4] + 2)
+        XCTAssertTrue(try XCTUnwrap(play(0, 0, seconds: 1).last).isQuiet)
+        // A pause this long doesn't pass for the voice.
+        XCTAssertTrue(try XCTUnwrap(play(0, 0, seconds: 40).last).isQuiet)
+    }
+
+    func testTheSoundsOfAWord() {
+        func sounds(_ word: String) -> [SpokenSound] { SpokenSound.sounds(of: word).map(\.sound) }
+        XCTAssertEqual(sounds("syllables"), [.hiss, .front, .liquid, .open, .voicedStop, .liquid, .hiss])
+        XCTAssertEqual(sounds("night"), [.nasal, .front, .stop])
+        XCTAssertEqual(sounds("looked"), [.liquid, .round, .stop, .voicedStop])
+        XCTAssertEqual(sounds("the"), [.breath, .front])
+        XCTAssertEqual(sounds("queen"), [.stop, .liquid, .front, .nasal])
+        XCTAssertEqual(sounds("2500"), [.other, .other, .other])
+        XCTAssertEqual(sounds("я"), [.other])
+    }
+
+    func testWhereANarratorPauses() {
+        let text = "One fish, two"
+        let book = BookWords(chapters: [
+            (index: 0, words: SpokenText.words(in: "Chapter OneIt was", paragraphs: [NSRange(location: 0, length: 11), NSRange(location: 11, length: 6)])),
+            (index: 1, words: SpokenText.words(in: text)),
+        ])
+        XCTAssertEqual((0 ..< 7).map(book.isBeforePause), [false, true, false, true, false, true, true])
+        XCTAssertEqual((0 ..< 7).map(book.key(of:)), ["chapter", "one", "it", "was", "one", "fish", "two"])
     }
 
     func testLettersOfNarration() {
@@ -146,8 +288,6 @@ final class NarrationTests: XCTestCase {
             (index: 1, words: SpokenText.words(in: "enormous fish")),
         ])
         XCTAssertEqual((0 ... 5).map(book.letters(before:)), [0, 4, 9, 13, 22, 27])
-        XCTAssertEqual([-3, 0, 3.9, 4, 8, 21, 22, 900].map(book.word(atLetter:)), [0, 0, 0, 1, 1, 3, 4, 4])
-        XCTAssertNil(BookWords(chapters: []).word(atLetter: 4))
     }
 
     func testABookKnowsWhereItsWordsAre() {

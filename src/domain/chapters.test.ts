@@ -12,7 +12,7 @@ import {
   sameAudioEdition,
   type ChapterLists,
 } from "./chapters";
-import { audioPositionFromReading, readPlayerText } from "./player-screenshot";
+import { audioPositionFromReading, readPlayerText, rowText } from "./player-screenshot";
 
 describe("chapterKey", () => {
   it("gives the same key to the usual spellings of a numbered chapter", () => {
@@ -215,6 +215,47 @@ describe("readPlayerText", () => {
     for (const text of [landscape, portrait]) {
       expect(readPlayerText(text, numbered)).toMatchObject({ chapterIndex: 51, chapterElapsed: 124, chapterLeft: 1330, bookLeft: 29220, speed: 1 });
     }
+  });
+  it("reads the wide layout with the cover beside the chapter and no minutes left", () => {
+    const roman = mergeChapters({
+      text: [],
+      audio: [
+        { title: "Chapter XV", startSeconds: 8329 },
+        { title: "The Gaff", startSeconds: 8767 },
+        { title: "Chapter XVI", startSeconds: 8770 },
+        { title: "Chapter XVII", startSeconds: 9613 },
+      ],
+      audioSeconds: 30525,
+    });
+    // As the iPhone's OCR returned it, then as the website's did.
+    const phone = '6:10\nAngel Down\t85\nDOWN\tPulitzer\tWENNER\n"This novel leaves\tPrize\tChapter XVI\nyou breathless."\n02:29\t6h 5s left\t- 11:34\nK\t30\t30\n1.0×\nSpeed\tCar Mode\tTimer\t+ Clip';
+    const web = "@\ti.\t6:10\n85\nAngel Down\t(=)\ndy\tChapter XVI\n02:29\t6h 5s left\t- 11:34\n1.0x\t=\tOS)";
+    for (const text of [phone, web]) {
+      const r = readPlayerText(text, roman);
+      expect(r).toEqual({ chapterTitle: "Chapter XVI", chapterIndex: 2, chapterElapsed: 149, chapterLeft: 694, bookLeft: 21605, speed: 1 });
+      expect(audioPositionFromReading(r, roman, 30525)).toBe(8920);
+      expect(readPlayerText(text).chapterTitle).toBe("Chapter XVI");
+    }
+    // A chapter that is only a name is found beside the cover too.
+    expect(readPlayerText('"This novel leaves\tThe Gaff\n00:01\t6h 5s left\t- 00:02', roman).chapterIndex).toBe(1);
+  });
+  it("reads every way Audible writes the book's time left", () => {
+    const left = (text: string) => readPlayerText(text).bookLeft;
+    expect(left("6h 4m left")).toBe(21840);
+    expect(left("6h 5s left")).toBe(21605);
+    expect(left("6h left")).toBe(21600);
+    expect(left("4m 5s left")).toBe(245);
+    expect(left("45s left")).toBe(45);
+    expect(left("nothing left")).toBeNull();
+  });
+  it("never takes a pause button or a skip number on a shared row for a chapter", () => {
+    const bare = mergeChapters({ text: ["I", "II", "30"].map((title, i) => ({ title, startPercent: i * 30 })), audio: [], audioSeconds: null });
+    expect(readPlayerText("K\t30\tII\t30", bare).chapterIndex).toBeNull();
+  });
+  it("keeps words that stand apart on a row apart", () => {
+    const word = (text: string, x0: number, x1: number) => ({ text, x0, x1, height: 20 });
+    expect(rowText([word("dy", 10, 40), word("Chapter", 600, 700), word("XVI", 710, 750)])).toBe("dy\tChapter XVI");
+    expect(rowText([])).toBe("");
   });
   it("copes with nothing useful", () => {
     const reading = readPlayerText("Library\nHome", chapters);

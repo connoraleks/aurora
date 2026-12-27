@@ -424,6 +424,12 @@
       "license": "ISC, and MIT for the drawings that come from Feather",
       "url": "https://lucide.dev",
       "where": "both"
+    },
+    {
+      "name": "Open English WordNet 2026 (word definitions, shortened)",
+      "license": "CC BY 4.0, and the WordNet license",
+      "url": "https://github.com/globalwordnet/english-wordnet",
+      "where": "iphone"
     }
   ]
 }

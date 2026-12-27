@@ -134,9 +134,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
         return ForEach(sections) { section in
             let isFolded = folded?.wrappedValue.contains(section.id) == true
             VStack(alignment: .leading, spacing: 14) {
-                if titled { sectionHeader(section, isFolded: isFolded) }
+                // Over the shelf: the glow and soft shade behind its first row reach up to here.
+                if titled { sectionHeader(section, isFolded: isFolded).zIndex(1) }
                 if let summary = section.summary {
-                    Text(summary).font(.footnote).foregroundStyle(Theme.inkMuted).padding(.top, -8)
+                    Text(summary).font(.footnote).foregroundStyle(Theme.inkMuted).padding(.top, -8).zIndex(1)
                 }
                 if isFolded {
                     // Folded: the title and count stand on an empty shelf.
@@ -452,7 +453,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                     self.label(item)?.words,
                     item.rating.map { "rated \(Double($0) / 2) of 5" },
                 ].compactMap { $0 }.joined(separator: ", ")
-                return SpinePiece(id: item.id.uuidString, width: shelf * layout.width, content: AnyView(
+                return SpinePiece(id: item.id.uuidString, width: shelf * layout.width, height: shelf * layout.height, content: AnyView(
                     bookLink(item, in: section, keepsakes: target) {
                         SpineView(layout: layout, palette: spineColors.palette(for: item), shelf: shelf)
                             .coverZoomSource()
@@ -465,7 +466,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 let shown = Array(entries.prefix(12))
                 let layouts = shown.map(layoutOf)
                 let width = layouts.reduce(0) { $0 + shelf * $1.width } + CGFloat(max(0, shown.count - 1))
-                return SpinePiece(id: "stack-\(piece.id)", width: width, content: AnyView(
+                return SpinePiece(id: "stack-\(piece.id)", width: width, height: shelf * (layouts.map(\.height).max() ?? 0), content: AnyView(
                     stackLink(ref, name: name, count: entries.count, tile: piece.tile, keepsakes: target) {
                         HStack(alignment: .bottom, spacing: 1) {
                             ForEach(shown.indices, id: \.self) { i in
@@ -479,7 +480,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 ))
             case .missing(let book):
                 let layout = Spines.layout(title: book.title, author: nil, pages: Spines.defaultPages, genre: nil, series: section.seriesKey)
-                return SpinePiece(id: piece.id, width: shelf * max(layout.width, 0.16), content: AnyView(
+                return SpinePiece(id: piece.id, width: shelf * max(layout.width, 0.16), height: shelf * layout.height, content: AnyView(
                     NavigationLink(value: BookRoute(bookId: book.id)) {
                         MissingSpineView(title: book.title, layout: layout, shelf: shelf)
                             .contentShape(Rectangle())
@@ -495,10 +496,11 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 // Between two books a keepsake has a width of its own. After the last one it squeezes
                 // into what's left of the row (down to 15% of the shelf's height, drawn smaller), so it
                 // rarely drops onto a board of its own. Same rule as `.spine-keepsake` on the web.
-                return SpinePiece(id: piece.id, width: shelf * (last ? 0.15 : 0.4), content: AnyView(
+                return SpinePiece(id: piece.id, width: shelf * (last ? 0.15 : 0.4), height: 0, content: AnyView(
                     KeepsakeView(keepsake: keepsake, decorative: true)
                         .frame(minWidth: shelf * (last ? 0.15 : 0.4), maxWidth: shelf * (last ? 0.5 : 0.4))
                         .frame(height: shelf * 0.75)
+                        .shelfShade()
                         .frame(height: shelf, alignment: .bottom)
                         .contentShape(ReachRight())
                         .keepsakeTap(keepsake, onTap: selection == nil ? { inspecting = keepsake } : nil)
@@ -527,7 +529,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 .shelfTile(glow: item.status == "reading" ? item.coverPicture(localCover(item)) : nil)
             case .item(.stack(let ref, let name, let entries)):
                 stackLink(ref, name: name, count: entries.count, tile: tile.tile, keepsakes: target) { StackTile(name: name, entries: entries, image: localCover) }
-                    .shelfTile()
+                    .shelfTile(shade: Bookcase.stackOutline)
             case .missing(let book):
                 NavigationLink(value: BookRoute(bookId: book.id)) { MissingSeriesTile(book: book) }
                     .buttonStyle(.plain)

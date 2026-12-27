@@ -88,7 +88,7 @@ final class ChaptersTests: XCTestCase {
             box("Speed", 0.067, 0.078, 0.136, 0.095),
         ]
         let text = PlayerScreenshot.lines(from: boxes)
-        XCTAssertTrue(text.contains("02:06 8h 7m left - 22:0ął"), text)
+        XCTAssertTrue(text.contains("02:06\t8h 7m left\t- 22:0ął"), text)
         let r = PlayerScreenshot.read(text, chapters: numbered)
         XCTAssertEqual(r.chapterIndex, 51)
         XCTAssertEqual(r.chapterElapsed, 126)
@@ -132,6 +132,54 @@ final class ChaptersTests: XCTestCase {
             XCTAssertEqual(r.bookLeft, 8 * 3600 + 7 * 60)
             XCTAssertEqual(r.speed, 1)
         }
+    }
+
+    // Audible's wide layout as Vision's boxes come back: the cover's words share the chapter's
+    // row, and with no minutes left in the hour Audible writes "6h 5s left".
+    private let romanChapters = Chapters.merge(.init(
+        audio: [
+            .init(title: "Chapter XV", startSeconds: 8329), .init(title: "The Gaff", startSeconds: 8767),
+            .init(title: "Chapter XVI", startSeconds: 8770), .init(title: "Chapter XVII", startSeconds: 9613),
+        ],
+        audioSeconds: 30525
+    ))
+    private var wideLayout: String {
+        func box(_ t: String, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> (box: CGRect, text: String) {
+            (CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0), t)
+        }
+        return PlayerScreenshot.lines(from: [
+            box("6:10", 0.930, 0.928, 0.969, 0.950), box("85", 0.940, 0.899, 0.958, 0.915),
+            box("Angel Down", 0.535, 0.852, 0.773, 0.916), box("Prize", 0.324, 0.700, 0.344, 0.713),
+            box("Chapter XVI", 0.602, 0.679, 0.708, 0.709), box("\"This novel leaves", 0.105, 0.679, 0.147, 0.691),
+            box("you breathless.\"", 0.106, 0.667, 0.145, 0.680), box("02:29", 0.032, 0.362, 0.064, 0.378),
+            box("6h 5s left", 0.435, 0.361, 0.486, 0.378), box("- 11:34", 0.850, 0.362, 0.888, 0.380),
+            box("30", 0.339, 0.246, 0.365, 0.273), box("30", 0.555, 0.252, 0.577, 0.275),
+            box("1.0×", 0.097, 0.110, 0.134, 0.136),
+        ])
+    }
+
+    func testReadsTheWideLayoutWithTheCoverBesideTheChapter() {
+        let r = PlayerScreenshot.read(wideLayout, chapters: romanChapters)
+        XCTAssertEqual(r, .init(chapterTitle: "Chapter XVI", chapterIndex: 2, chapterElapsed: 149, chapterLeft: 694,
+                                bookLeft: 21605, speed: 1), wideLayout)
+        XCTAssertEqual(PlayerScreenshot.audioPosition(r, chapters: romanChapters, totalSeconds: 30525), 8920)
+        // The share extension asks this first, before it knows the book.
+        XCTAssertTrue(AudibleLog.isPlayer(PlayerScreenshot.read(wideLayout)))
+        // A chapter that is only a name is found beside the cover too.
+        let named = "\"This novel leaves\tThe Gaff\n00:01\t6h 5s left\t- 00:02"
+        XCTAssertEqual(PlayerScreenshot.read(named, chapters: romanChapters).chapterIndex, 1)
+    }
+
+    func testReadsEveryWayAudibleWritesTheTimeLeft() {
+        for (text, seconds) in [("6h 4m left", 21840), ("6h 5s left", 21605), ("6h left", 21600), ("4m 5s left", 245), ("45s left", 45)] {
+            XCTAssertEqual(PlayerScreenshot.read(text).bookLeft, seconds, text)
+        }
+        XCTAssertNil(PlayerScreenshot.read("nothing left").bookLeft)
+    }
+
+    func testAPauseButtonIsNotAChapter() {
+        let bare = Chapters.merge(.init(text: ["I", "II", "30"].enumerated().map { .init(title: $1, startPercent: Double($0) * 30) }))
+        XCTAssertNil(PlayerScreenshot.read("K\t30\tII\t30", chapters: bare).chapterIndex)
     }
 
     func testDurations() {

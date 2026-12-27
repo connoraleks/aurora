@@ -80,10 +80,65 @@ final class SelectionMathTests: XCTestCase {
         XCTAssertNil(QuoteText.singleWord(""))
     }
 
+    @MainActor
     func testHighlightColoursRoundTrip() {
         for colour in HighlightColour.allCases {
             XCTAssertEqual(HighlightColour(rawValue: colour.rawValue), colour)
-            XCTAssertNotEqual(colour.fill(dark: true), colour.fill(dark: false))
+            XCTAssertNotEqual(colour.fill(on: .night), colour.fill(on: .paper))
+        }
+    }
+
+    func testANewHighlightIsYourThemesUntilYouPickAnother() {
+        let kept = UserDefaults.standard.string(forKey: HighlightColour.lastUsedKey)
+        defer { UserDefaults.standard.set(kept, forKey: HighlightColour.lastUsedKey) }
+        UserDefaults.standard.removeObject(forKey: HighlightColour.lastUsedKey)
+        XCTAssertEqual(HighlightColour.lastUsed, .theme)
+        HighlightColour.lastUsed = .pink
+        XCTAssertEqual(HighlightColour.lastUsed, .pink)
+    }
+}
+
+/// Your theme's accent on the book's page: highlights, selected text and the marks for a place.
+@MainActor
+final class ReaderAccentTests: XCTestCase {
+    private let pages: [(name: String, page: ReaderTheme)] = [("Paper", .paper), ("Sepia", .sepia), ("Night", .night)]
+
+    /// The app's own look, every ready-made theme, and accents that are hard to read on something.
+    private var themes: [PageTheme?] {
+        [nil] + AppTheme.presets.map { PageTheme(backdrop: $0.backdrop, accent: $0.accent, font: $0.font) }
+            + ["#000000", "#ffffff", "#808080", "#ffff00", "#0000ff", "#ff0000", "#c1fffe", "#005871", "#e8b86b"].map {
+                PageTheme(backdrop: .custom, accent: .custom, accentColor: $0, backdropColor: "#2f6f73")
+            }
+    }
+
+    func testWordsStayReadableOnEveryThemesHighlight() {
+        for theme in themes {
+            for (name, page) in pages {
+                let what = "\(theme?.accentColor ?? theme?.accent.rawValue ?? "own look") on \(name)"
+                let paper = ReaderAccent.hex(page.background), ink = ReaderAccent.hex(page.text)
+                let wash = ReaderAccent.highlightWash(on: page, theme: theme)
+                let behind = AppTheme.mix(paper, wash.color, wash.alpha)
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(ink, behind), 4.5, "text, \(what)")
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(paper, behind), ReaderAccent.standsOut(page), "the highlight itself, \(what)")
+                // Selected words: the same color, solid at the ends and thin over the text (SelectionOverlayView).
+                let mark = ReaderAccent.markHex(on: page, theme: theme)
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(mark, paper), 4.5, "the mark, \(what)")
+                let selected = AppTheme.mix(paper, mark, page.isDark ? 0.3 : 0.22)
+                XCTAssertGreaterThanOrEqual(AppTheme.contrast(AppTheme.mix(ink, mark, page.isDark ? 0.3 : 0.22), selected), 4.5, "selected text, \(what)")
+            }
+        }
+    }
+
+    func testTheHighlightKeepsTheAccentsHue() {
+        let sky = PageTheme(backdrop: .rain, accent: .sky, font: .sans)
+        let rose = PageTheme(backdrop: .sunset, accent: .rose, font: .serif)
+        for (name, page) in pages {
+            for theme in [sky, rose] {
+                let accent = AppTheme.toHsl(AppTheme.accentTone(theme, .night)).h
+                XCTAssertEqual(AppTheme.toHsl(ReaderAccent.highlightWash(on: page, theme: theme).color).h, accent, accuracy: 0.03, name)
+            }
+            XCTAssertNotEqual(ReaderAccent.highlight(on: page, theme: sky), ReaderAccent.highlight(on: page, theme: rose), name)
+            XCTAssertNotEqual(ReaderAccent.mark(on: page, theme: sky), ReaderAccent.mark(on: page, theme: nil), name)
         }
     }
 }
@@ -271,5 +326,90 @@ final class HighlightStoreTests: XCTestCase {
         let reopened = AnnotationStore(bookKey: "k", directory: directory)
         XCTAssertEqual(reopened.highlights.map(\.id), [whole.id])
         XCTAssertEqual(reopened.highlights.first?.length, 30)
+    }
+
+    // MARK: - Highlight as a toggle
+
+    private let text = "over the angel, a devotion he\u{2019}s only ever heard" as NSString
+
+    private func marked(_ words: String, note: String? = nil, colour: HighlightColour = .yellow) -> Annotation {
+        let range = text.range(of: words)
+        var mark = highlight(1, range.location, range.length, colour: colour)
+        mark.excerpt = words
+        mark.note = note
+        return mark
+    }
+
+    private func covers(_ words: String, _ marks: [Annotation]) -> Bool {
+        HighlightEdit.covers(text.range(of: words), with: marks.map(HighlightEdit.range(of:)), in: text)
+    }
+
+    func testOnlyWordsThatAreAllHighlightedCountAsHighlighted() {
+        XCTAssertFalse(covers("the angel", []))
+        XCTAssertFalse(covers("the angel", [marked("devotion")]))
+        XCTAssertFalse(covers("the angel", [marked("angel")]), "a mix is highlighted, not cleared")
+        XCTAssertTrue(covers("the angel", [marked("the angel")]))
+        XCTAssertTrue(covers("angel", [marked("over the angel, a devotion")]), "part of a longer one")
+        XCTAssertTrue(covers("the angel, a", [marked("the angel"), marked("a devotion")]), "two side by side")
+        XCTAssertTrue(covers("angel, ", [marked("angel")]), "a comma and a space are not words")
+        XCTAssertFalse(covers(", ", [marked("angel")]))
+    }
+
+    func testClearingAWholeHighlightRemovesIt() {
+        let mark = marked("the angel")
+        let change = HighlightEdit.clear(text.range(of: "the angel,"), from: [mark, marked("devotion")], in: text)
+        XCTAssertEqual(change, HighlightEdit.Change(removed: [mark]))
+        XCTAssertFalse(change.losesNote)
+        XCTAssertTrue(HighlightEdit.clear(text.range(of: "the angel"), from: [marked("angel", note: "Who?")], in: text).losesNote)
+    }
+
+    func testClearingPartOfAHighlightKeepsTheRestAndItsNote() {
+        let mark = marked("over the angel, a devotion", note: "Who?", colour: .pink)
+        let store = AnnotationStore(bookKey: "k", directory: directory)
+        store.add(mark)
+        let change = HighlightEdit.clear(text.range(of: "angel"), from: store.highlights, in: text)
+        XCTAssertFalse(change.losesNote)
+        store.apply(change)
+
+        let left = AnnotationStore(bookKey: "k", directory: directory).highlights
+        XCTAssertEqual(left.map(\.excerpt), ["over the", "a devotion"])
+        XCTAssertEqual(left.map { text.substring(with: HighlightEdit.range(of: $0)) }, ["over the", "a devotion"])
+        XCTAssertEqual(left.map(\.note), ["Who?", nil])
+        XCTAssertEqual(left.map(\.colour), ["pink", "pink"])
+        XCTAssertEqual(left.first?.id, mark.id)
+
+        // The start taken off: the rest is the same highlight, note and all.
+        let end = HighlightEdit.clear(text.range(of: "over the angel"), from: [mark], in: text)
+        XCTAssertEqual(end.changed.map(\.excerpt), ["a devotion"])
+        XCTAssertEqual(end.changed.map(\.note), ["Who?"])
+        XCTAssertTrue(end.added.isEmpty && end.removed.isEmpty)
+    }
+
+    func testClearingAcrossTwoHighlightsTrimsBoth() {
+        let change = HighlightEdit.clear(text.range(of: "angel, a"), from: [marked("the angel"), marked("a devotion")], in: text)
+        XCTAssertEqual(change.changed.map(\.excerpt), ["the", "devotion"])
+    }
+
+    func testHighlightsThatBecomeOneKeepTheirNotes() {
+        XCTAssertEqual(HighlightEdit.note(joining: [marked("devotion", note: "Two"), marked("the angel", note: "One"), marked("over")]), "One\n\nTwo")
+        XCTAssertNil(HighlightEdit.note(joining: [marked("over")]))
+    }
+
+    func testDraggingAHighlightsEndsMovesIt() {
+        let mark = marked("the angel", note: "Who?", colour: .pink)
+        let next = marked("devotion", note: "Two")
+        let shorter = HighlightEdit.resize(mark, to: text.range(of: "angel"), words: "angel", among: [mark, next], in: text)
+        XCTAssertEqual(shorter.changed.map(\.excerpt), ["angel"])
+        XCTAssertEqual(shorter.changed.first?.note, "Who?")
+        XCTAssertTrue(shorter.removed.isEmpty)
+
+        // Dragged into another highlight, it takes that one in.
+        let longer = HighlightEdit.resize(mark, to: text.range(of: "the angel, a dev"), words: "the angel, a dev", among: [mark, next], in: text)
+        XCTAssertEqual(longer.changed.map(\.excerpt), ["the angel, a devotion"])
+        XCTAssertEqual(longer.changed.map(HighlightEdit.range(of:)), [text.range(of: "the angel, a devotion")])
+        XCTAssertEqual(longer.changed.first?.note, "Who?\n\nTwo")
+        XCTAssertEqual(longer.changed.first?.colour, "pink")
+        XCTAssertEqual(longer.changed.first?.id, mark.id)
+        XCTAssertEqual(longer.removed, [next])
     }
 }

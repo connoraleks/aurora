@@ -81,10 +81,10 @@ final class PageViewController: UIViewController {
             size: layout.pageSize,
             storageStart: layout.storageStart(ofPage: ref.page)
         )
-        pageView.highlightsOnDark = theme.isDark
+        pageView.paper = theme
         pageView.highlights = highlights
         pageView.clubMarks = clubMarks.map(\.range)
-        pageView.clubMarkColour = PagedReaderController.placeMarkerColour(dark: theme.isDark)
+        pageView.clubMarkColour = ReaderAccent.mark(on: theme)
         pageView.accessibilityHost = accessibilityHost
         root.addSubview(pageView)
         self.pageView = pageView
@@ -168,6 +168,12 @@ final class PageViewController: UIViewController {
     }
 
     // MARK: - Selection and highlights
+
+    /// Your theme changed: what is drawn in its accent is drawn again.
+    func accentChanged() {
+        pageView?.clubMarkColour = ReaderAccent.mark(on: theme)
+        pageView?.setNeedsDisplay()
+    }
 
     /// The rendered offsets of the chapter's text this page shows.
     var renderedRange: NSRange { layout.range(ofPage: ref.page) }
@@ -373,7 +379,8 @@ final class PageTextView: UIView {
     var highlights: [PageHighlight] = [] {
         didSet { if highlights != oldValue { setNeedsDisplay() } }
     }
-    var highlightsOnDark = false
+    /// The page's colours, which decide how strong a highlight is.
+    var paper = ReaderTheme.paper
     /// Words clubmates commented on or reacted to (rendered offsets), underlined with dots.
     var clubMarks: [NSRange] = [] {
         didSet { if clubMarks != oldValue { setNeedsDisplay() } }
@@ -413,7 +420,7 @@ final class PageTextView: UIView {
     /// Highlights are part of the page (under the text), so page-curl pictures show them.
     private func drawHighlights() {
         for highlight in highlights {
-            highlight.colour.fill(dark: highlightsOnDark).setFill()
+            highlight.colour.fill(on: paper).setFill()
             for box in textRects(forRendered: highlight.range) {
                 UIBezierPath(roundedRect: box.insetBy(dx: -2, dy: -1), cornerRadius: 3).fill()
             }

@@ -22,7 +22,9 @@ struct ReadAlongPill: View {
             .transition(.opacity)
     }
 
-    static let height: CGFloat = 36
+    static let height: CGFloat = 32
+    /// 44 pt to touch, however slim it looks.
+    private static let reach = (height - 44) / 2
 
     @ViewBuilder private var content: some View {
         if readAlong.isLookingAway {
@@ -44,7 +46,7 @@ struct ReadAlongPill: View {
                 iconButton("xmark", label: isPacing ? "Stop" : "Stop listening") { readAlong.stop() }
             case .finding:
                 textButton(readAlong.hasHeardWords ? "Finding your place…" : "Play your audiobook", systemImage: "waveform", action: onOpen)
-                    .accessibilityHint("Opens Read Along")
+                    .accessibilityHint("Opens Read along")
             case .running where readAlong.version == .listen:
                 iconButton("waveform", label: "Listening along", tint: Theme.accent, action: onOpen)
             case .running where isPacing:
@@ -85,10 +87,10 @@ struct ReadAlongPill: View {
                 .fixedSize()
                 .padding(.trailing, onShowControls != nil && readAlong.phase == .running ? 14 : 0)
                 .frame(minWidth: 62, minHeight: Self.height)
-                .contentShape(Rectangle().inset(by: -4))
+                .contentShape(Rectangle().inset(by: Self.reach))
         }
         .accessibilityLabel("\(readAlong.wordsPerMinute) words a minute")
-        .accessibilityHint(onShowControls == nil ? "Opens Read Along" : "Shows reader controls")
+        .accessibilityHint(onShowControls == nil ? "Opens Read along" : "Shows reader controls")
     }
 
     private var slower: some View {
@@ -111,16 +113,16 @@ struct ReadAlongPill: View {
         Label(text, systemImage: systemImage)
             .padding(.leading, 14)
             .padding(.trailing, onShowControls == nil ? 14 : 4)
-            .padding(.vertical, 8)
+            .padding(.vertical, 6)
     }
 
     private func textButton(_ text: String, systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(text, systemImage: systemImage)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                .padding(.vertical, 6)
                 .frame(minHeight: Self.height)
-                .contentShape(Rectangle().inset(by: -4))
+                .contentShape(Rectangle().inset(by: Self.reach))
         }
     }
 
@@ -130,8 +132,7 @@ struct ReadAlongPill: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 44, height: Self.height)
-                // 44 pt to touch, however slim it looks.
-                .contentShape(Rectangle().inset(by: -4))
+                .contentShape(Rectangle().inset(by: Self.reach))
         }
         .accessibilityLabel(label)
     }
@@ -141,7 +142,7 @@ struct ReadAlongPill: View {
             Text(reason)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 14)
-                .padding(.vertical, 8)
+                .padding(.vertical, 6)
             if !isPacing {
                 Button { readAlong.followInstead() } label: {
                     Text("Follow along")
@@ -149,7 +150,7 @@ struct ReadAlongPill: View {
                         .foregroundStyle(Theme.accent)
                         .padding(.horizontal, 10)
                         .frame(minHeight: Self.height)
-                        .contentShape(Rectangle().inset(by: -4))
+                        .contentShape(Rectangle().inset(by: Self.reach))
                 }
                 .fixedSize()
                 .accessibilityHint("Carries on by the audiobook's times instead of listening")

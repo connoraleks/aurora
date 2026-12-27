@@ -14,11 +14,15 @@ struct CloudFile: Hashable, Sendable {
     var path: String
     var size: Int64
     var isDownloaded = true
+    /// False while an older version is here and the newest is on its way.
+    var isCurrent = true
     var isUploaded = true
     /// 0 to 1, while it is coming down.
     var downloaded: Double?
     /// iCloud turned it away because the reader's storage is full.
     var isTurnedAway = false
+    /// When its content last changed: a record can say something new at the same size.
+    var changedAt: Date?
 
     var name: String { (path as NSString).lastPathComponent }
     var ext: String { (path as NSString).pathExtension.lowercased() }
@@ -72,6 +76,13 @@ struct CloudRecord: Codable, Equatable {
     }
 
     func isFor(_ reader: UUID) -> Bool { owner == nil || owner == reader }
+
+    /// Whether this says to let go of `book`: removed from all devices after it was added here.
+    /// Added again since, the book stays, and its record starts over.
+    func isRemoval(of book: LocalBook, reader: UUID) -> Bool {
+        guard let removedAt else { return false }
+        return isFor(reader) && removedAt > book.addedAt
+    }
 }
 
 extension LocalBook {
@@ -160,7 +171,7 @@ enum CloudShelf {
         for book in mine {
             guard let path = book.cloudPath, listed[path] == nil else { continue }
             let record = book.cloudKey.flatMap { records[$0] }
-            if let record, record.isFor(reader), let removed = record.removedAt, removed > book.addedAt {
+            if let record, record.isRemoval(of: book, reader: reader) {
                 plan.remove.append(book.id)
             } else if let record, let found = renamed(record, in: files, claimed: claimed, records: records) {
                 plan.settle[book.id] = found

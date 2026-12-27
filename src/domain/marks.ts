@@ -9,8 +9,8 @@
 /** The longest note the database keeps on a highlight. */
 export const MARK_NOTE_MAX = 2000;
 
-/** The reader's five highlight colors. */
-export const MARK_COLORS = ["yellow", "green", "blue", "pink", "purple"] as const;
+/** The reader's highlight colors: your theme's accent, which follows your theme, and five that stay the same. */
+export const MARK_COLORS = ["theme", "yellow", "green", "blue", "pink", "purple"] as const;
 export type MarkColor = (typeof MARK_COLORS)[number];
 
 /** One highlight on a book page. */

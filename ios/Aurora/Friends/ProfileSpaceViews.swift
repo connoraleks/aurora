@@ -6,17 +6,18 @@ import SwiftUI
 /// `banner` books (FavoriteBooks) their covers run in a band behind the top of the card and fade
 /// out above the name; without, a line in the accent.
 struct ThemedHeaderBackground: View {
-    let theme: PageTheme
+    /// The page's accent (`PageTheme.tint`), or the app's own on an author's page.
+    let tint: Color
     var banner: [SpaceBook] = []
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         GlassFill(shape: shape)
             .overlay(alignment: .top) {
-                if banner.isEmpty { theme.tint.frame(height: 4) } else { CoverBanner(books: banner) }
+                if banner.isEmpty { tint.frame(height: 4) } else { CoverBanner(books: banner) }
             }
             .clipShape(shape)
-            .overlay(shape.stroke(theme.tint.opacity(0.45), lineWidth: 1))
+            .overlay(shape.stroke(tint.opacity(0.45), lineWidth: 1))
             .accessibilityHidden(true)
     }
 }
@@ -77,11 +78,7 @@ struct HeaderPicture: View {
     let theme: PageTheme
     let overBanner: Bool
 
-    static let sizeOverBanner: CGFloat = 88
-    private static let ring: CGFloat = 3
-
     var body: some View {
-        let size = overBanner ? Self.sizeOverBanner : 76
         // One picture, never two: a bookplate shows here only while it is your picture or you
         // have none.
         Group {
@@ -89,16 +86,47 @@ struct HeaderPicture: View {
                 // A seal or a stamp has an edge of its own, not a circle's.
                 BookplateView(plate: plate, owner: page.person.displayName)
             } else {
-                AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
-                    // An initial's circle is see-through at Night, and the covers are behind it.
-                    .background { if overBanner { Circle().fill(Theme.bg) } }
-                    .overlay {
-                        if overBanner { Circle().stroke(theme.tint.opacity(0.55), lineWidth: Self.ring).padding(-Self.ring / 2) }
-                    }
+                HeaderPhoto(url: page.person.avatarUrl, name: page.person.displayName, tint: theme.tint, overBanner: overBanner)
             }
         }
-        .frame(width: size, height: size)
-        .shadow(color: .black.opacity(overBanner ? 0.4 : 0), radius: 8, y: 6)
+        .modifier(HeaderPictureFrame(overBanner: overBanner))
+    }
+}
+
+/// The round photo of a header: a reader's, or an author's on their page. Needs `HeaderPictureFrame`.
+struct HeaderPhoto: View {
+    let url: String?
+    let name: String
+    let tint: Color
+    let overBanner: Bool
+    private static let ring: CGFloat = 3
+
+    var body: some View {
+        AvatarImage(url: url, name: name)
+            // An initial's circle is see-through at Night, and the covers are behind it.
+            .background { if overBanner { Circle().fill(Theme.bg) } }
+            .overlay {
+                if overBanner { Circle().stroke(tint.opacity(0.55), lineWidth: Self.ring).padding(-Self.ring / 2) }
+            }
+    }
+}
+
+/// How large a header's picture is, and the shadow it casts on the covers.
+struct HeaderPictureFrame: ViewModifier {
+    let overBanner: Bool
+    static let sizeOverBanner: CGFloat = 88
+
+    /// How far below a banner's top the picture starts, for a card padded by `inset`: a little
+    /// over half of it is on the covers, and the name starts below them.
+    static func top(overBanner: Bool, inset: CGFloat) -> CGFloat {
+        overBanner ? CoverBanner.height - sizeOverBanner * 0.55 - inset : 0
+    }
+
+    func body(content: Content) -> some View {
+        let size = overBanner ? Self.sizeOverBanner : 76
+        content
+            .frame(width: size, height: size)
+            .shadow(color: .black.opacity(overBanner ? 0.4 : 0), radius: 8, y: 6)
     }
 }
 
@@ -140,7 +168,17 @@ private struct BigNumberView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(number.value.formatted()).pageHeading(24).monospacedDigit().foregroundStyle(Theme.ink)
+            if let stars = number.stars {
+                let rating = stars.formatted(.number.precision(.fractionLength(1)))
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(rating).pageHeading(24).monospacedDigit().foregroundStyle(Theme.ink)
+                    Image(systemName: "star.fill").font(.footnote).foregroundStyle(.pageAccent)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(rating) stars")
+            } else {
+                Text(number.value.formatted()).pageHeading(24).monospacedDigit().foregroundStyle(Theme.ink)
+            }
             Text(number.label).font(.caption).foregroundStyle(Theme.inkMuted)
         }
         .accessibilityElement(children: .combine)
@@ -166,6 +204,8 @@ struct ProfileAction: Identifiable {
     enum Tap {
         case run(() -> Void)
         case open(ChatRoute)
+        /// Opens iOS's share sheet on a link.
+        case share(URL)
     }
 
     let title: String
@@ -173,15 +213,28 @@ struct ProfileAction: Identifiable {
     /// What VoiceOver says, where the word alone is too short. Voice Control takes either.
     let spoken: String?
     let enabled: Bool
+    /// Switched on (a favorite): its icon is in the page's accent, and VoiceOver says so. Nil for
+    /// a button that isn't a switch.
+    let isOn: Bool?
     let tap: Tap
     var id: String { title }
 
-    init(_ title: String, symbol: String, spoken: String? = nil, enabled: Bool = true, run: @escaping () -> Void) {
+    init(_ title: String, symbol: String, spoken: String? = nil, enabled: Bool = true, isOn: Bool? = nil, run: @escaping () -> Void) {
         self.title = title
         self.symbol = symbol
         self.spoken = spoken
         self.enabled = enabled
+        self.isOn = isOn
         tap = .run(run)
+    }
+
+    init(_ title: String, symbol: String, shares url: URL) {
+        self.title = title
+        self.symbol = symbol
+        spoken = nil
+        enabled = true
+        isOn = nil
+        tap = .share(url)
     }
 
     init(_ title: String, symbol: String, opens route: ChatRoute) {
@@ -189,6 +242,7 @@ struct ProfileAction: Identifiable {
         self.symbol = symbol
         spoken = nil
         enabled = true
+        isOn = nil
         tap = .open(route)
     }
 }
@@ -228,15 +282,17 @@ struct ProfileActionRow: View {
     }
 
     private func button(_ action: ProfileAction, iconAbove: Bool) -> some View {
-        let label = ProfileActionLabel(title: action.title, symbol: action.symbol, iconAbove: iconAbove)
+        let label = ProfileActionLabel(title: action.title, symbol: action.symbol, isOn: action.isOn == true, iconAbove: iconAbove)
         return Group {
             switch action.tap {
             case .run(let run): Button(action: run) { label }
             case .open(let route): NavigationLink(value: route) { label }
+            case .share(let url): ShareLink(item: url) { label }
             }
         }
         .buttonStyle(ProfileActionStyle())
         .disabled(!action.enabled)
+        .accessibilityAddTraits(action.isOn == true ? .isSelected : [])
         .accessibilityLabel(action.spoken ?? action.title)
         .accessibilityInputLabels([action.title, action.spoken ?? action.title])
     }
@@ -256,6 +312,7 @@ struct ProfileActionRow: View {
 private struct ProfileActionLabel: View {
     let title: String
     let symbol: String
+    var isOn = false
     let iconAbove: Bool
     /// Taller than any of the symbols, and grows with the text.
     @ScaledMetric(relativeTo: .subheadline) private var iconBox: CGFloat = 22
@@ -265,6 +322,8 @@ private struct ProfileActionLabel: View {
         layout {
             Image(systemName: symbol)
                 .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isOn ? AnyShapeStyle(.pageAccent) : AnyShapeStyle(Theme.ink))
+                .swapsSymbol(symbol)
                 .frame(width: iconBox, height: iconBox)
                 .accessibilityHidden(true)
             Text(title)

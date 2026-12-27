@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { unstable_cache } from "next/cache";
 import { pickSeries, titleSpellings, type HardcoverSeriesLink } from "@/domain/hardcover";
 import { audibleProductOrThrow } from "@/lib/audible";
 import { call } from "@/lib/hardcover";
@@ -193,6 +194,47 @@ export async function fillBookSeries(bookIds: readonly string[]): Promise<number
     return 0;
   }
 }
+
+const BY_TITLES = BY_TITLE.replace("SeriesByTitle", "SeriesByTitles").replace("limit: 5) {", "limit: 100) { title");
+
+/**
+ * Where these books by one author sit in their series, by title as asked, from Hardcover: for
+ * the author's page, where most of the books are nobody's yet. One question for the lot, kept
+ * for a week. Empty without a key or an answer: the page then shows the series it knows.
+ */
+export async function seriesOfTitles(author: string, titles: readonly string[]): Promise<Record<string, { name: string; position: number | null }>> {
+  if (!titles.length || !process.env.HARDCOVER_API_TOKEN?.trim()) return {};
+  try {
+    return await askSeriesOfTitles(author, [...titles].sort());
+  } catch (error) {
+    console.warn("Series lookup failed", error instanceof Error ? error.message : error);
+    return {};
+  }
+}
+
+const askSeriesOfTitles = unstable_cache(
+  async (author: string, titles: string[]) => {
+    const spellings = new Map(titles.flatMap((t) => titleSpellings(t).map((s) => [s, t] as const)));
+    const data = await withTimeout(
+      call<{ books: { title: string; contributions: { author: { name: string } | null }[] | null; book_series: HardcoverSeriesLink[] | null }[] }>(
+        process.env.HARDCOVER_API_TOKEN!.trim(),
+        BY_TITLES,
+        { titles: [...spellings.keys()] },
+      ),
+      TIMEOUT_MS,
+    );
+    const out: Record<string, { name: string; position: number | null }> = {};
+    for (const book of data.books ?? []) {
+      const title = spellings.get(book.title);
+      if (!title || out[title] || !(book.contributions ?? []).some((c) => c.author?.name && norm(c.author.name) === norm(author))) continue;
+      const series = fromHardcover(pickSeries(book.book_series));
+      if (series) out[title] = { name: series.series_name, position: series.series_position };
+    }
+    return out;
+  },
+  ["series-of-titles-v1"],
+  { revalidate: 7 * 86_400 },
+);
 
 export interface SeriesCatchUp extends Looked {
   configured: boolean;

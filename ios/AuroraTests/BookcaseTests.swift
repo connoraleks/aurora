@@ -276,6 +276,7 @@ final class BookcaseTests: XCTestCase {
     /// reaching past the tile.
     func testStackFanKeepsCoversOnTheShelf() {
         let front = Bookcase.stackFan(back: 0)
+        XCTAssertEqual(Double(Bookcase.stackOutline.height), front.scale, accuracy: 0.0001)
         XCTAssertEqual(front.scale, 0.84, accuracy: 0.0001)
         XCTAssertEqual(front.shift, 0)
         XCTAssertEqual(front.tilt, 0)
