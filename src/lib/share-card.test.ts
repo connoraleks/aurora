@@ -172,21 +172,24 @@ const cards: ShareCardInput[] = [
 ];
 
 describe("renderShareCard", () => {
-  it("draws a PNG of the right size for every picture, shape and look", async () => {
-    for (const card of cards) {
+  // One test for each picture: all of them in one ran out of its minute on a busy machine.
+  it.each(cards.map((card, i) => [`${card.kind} (${i + 1})`, card] as const))(
+    "draws a PNG of the right size in every shape and look: %s",
+    async (_, card) => {
       for (const shape of QUOTE_CARD_SHAPES) {
         for (const theme of QUOTE_CARD_THEMES) {
           const res = await renderShareCard(card, shape, theme);
           const bytes = new Uint8Array(await res.arrayBuffer());
-          expect([...bytes.slice(0, 4)], `${card.kind} ${shape} ${theme}`).toEqual(PNG);
+          expect([...bytes.slice(0, 4)], `${shape} ${theme}`).toEqual(PNG);
           const view = new DataView(bytes.buffer);
           // The bookmark is as long as what's on it, whatever shape is asked for.
           if (card.kind === "bookmark") continue;
           expect([view.getUint32(16), view.getUint32(20)]).toEqual([QUOTE_CARD_SIZES[shape].width, QUOTE_CARD_SIZES[shape].height]);
         }
       }
-    }
-  }, 60_000);
+    },
+    30_000,
+  );
 
   it("cuts the bookmark out of its background", async () => {
     const [bookmark] = readingPictures;

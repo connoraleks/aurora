@@ -19,18 +19,22 @@ npx supabase stop                             # when done: the script leaves Sup
 | `club.spec.ts` | Comments that wait for a reader's place, a vote and its winner, a vote shared with a link that somebody new joins from, meetings and answers |
 | `borrow.spec.ts` | One copy of a book file and two clubmates (the phones' part is asked of the database, since the files are in iCloud): open, in use for the other, the owner opens it and the borrower is closed, ask for it offline, yes, return |
 | `friends.spec.ts` | Ask, accept, see each other |
+| `messages.spec.ts` | Write to a friend, see that a message waits, read it and answer |
+| `lending.spec.ts` | Lend a paper book: ask, say yes, see it with the friend, ask for it back, get it back |
+| `club-library.spec.ts` | Add a free book to the club library, open it as another member, take it out |
+| `your-page.spec.ts` | Write a status line, change only the bookcase's look: the line stays, and a friend sees both |
 | `shared-link.spec.ts` | A shared quote takes its book's link along; someone without an account opens it, sees the book and how to join, and the chat's card is drawn |
 | `picture.spec.ts` | Pick a ready-made profile picture, come back to it, remove it; pick one in Make it yours |
 | `bookcase-look.spec.ts` | Change the shelf style in the Library's options, and the bookcase's look in Theme and colors |
 | `library-card.spec.ts` | Save a theme of your own colors, and the library card is drawn in them |
-| `pages.spec.ts` | Every main page opens, with a heading, no error and no sideways scroll |
+| `pages.spec.ts` | Every main page, and the pages one step further in, open with a heading, no error and no sideways scroll |
 
 Every test also fails when a page throws, is drawn twice (a hydration error) or gets a 5xx
 answer. A problem that is known and not fixed yet goes in `KNOWN` in `e2e/readers.ts` with its
 date and reason, and comes out with the fix.
 
 - Tests make their own readers and clubs, so they run side by side and in any order.
-- `e2e/outside-world.mjs` answers for the services the website asks (book search gets two made-up
+- `e2e/outside-world.mjs` answers for the services the website asks (book search gets three made-up
   books, everything else a 404), and the browser may only talk to this machine.
 - Sizes: 466 x 678 with touch, and 1280 x 800. The browser is in New York and the server is not.
 - On GitHub this is the "Click-through" workflow. A failed run keeps pictures of the pages.
