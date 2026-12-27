@@ -5,7 +5,8 @@ name: iPhone pictures
 # also, smaller, at refs/pictures/<branch> in this repository: a place that clones and the branch
 # list leave out, for a computer that can reach the repository but not where GitHub keeps files.
 # Each run replaces its branch's last ones there. How to fetch them: ios/README.md.
-# No secrets, and nothing real is in the pictures: the repository is public.
+# Folded ones are taken on Connor's Mac when it's free (.github/scripts/iphone-line.mjs); unfolding
+# presses buttons with the pointer, so that is for GitHub's. No secrets, and nothing real is in the pictures: the repository is public.
 on:
   workflow_dispatch:
     inputs:
@@ -34,14 +35,32 @@ concurrency:
   group: iphone-pictures-${{ github.ref }}
 
 jobs:
+  where:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mac: ${{ steps.pick.outputs.mac }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOLD: ${{ inputs.fold }}
+        run: node .github/scripts/iphone-line.mjs pick
+
   pictures:
-    runs-on: xcode-27
+    needs: where
+    runs-on: ${{ needs.where.outputs.mac || 'xcode-27' }}
     timeout-minutes: 90
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       OUT: ${{ github.workspace }}/ios/build/check
     steps:
       - uses: actions/checkout@v4
+      - name: Xcode, and a simulator of its own on Connor's Mac
+        run: ios/scripts/check.sh prepare
       - uses: actions/cache@v4
         with:
           path: ios/build/check/SourcePackages

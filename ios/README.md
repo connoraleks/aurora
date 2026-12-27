@@ -89,8 +89,9 @@ cd ios/Packages/ReaderKit && swift test
 `ios/scripts/check.sh` is what GitHub runs on every pull request that touches `ios/`: `build`, `test`
 (the tests above), `click` (AuroraUITests: uses the app by tapping and typing, and opens every
 screen) and `reader`. It gives the app a phone's amount of stack, so a page that would only crash
-on a real phone fails there. When GitHub has no free Mac the check ends as failed after 15 minutes,
-and `iphone-retry.yml` starts it again by itself. A failed run prints each failed test's last steps
+on a real phone fails there. Connor's own Mac runs it when it's awake (`ios/scripts/mac-runner`), and
+GitHub's Macs when it isn't or has a long line. When no Mac takes a check, `iphone-retry.yml` starts it
+again by itself. A failed run prints each failed test's last steps
 and any crash report. A test is started once more only when the Mac couldn't start or close the app
 at all, and the log says so; a crash or anything else stays failed.
 

@@ -1,0 +1,20 @@
+(version 1)
+; What a check on the Mac can reach: everything it needs to build and test, but not the person's
+; files. No keychain, App Store Connect key, sign-ins, documents or other projects. @HOME@ is
+; filled in by install.sh. The last rule that matches counts.
+(allow default)
+(deny file-read-data file-write* (subpath "@HOME@"))
+(allow file-read-data (literal "@HOME@") (literal "@HOME@/Library"))
+(allow file-read-data file-write*
+  (subpath "@HOME@/Library/Developer")
+  (subpath "@HOME@/Library/Caches")
+  (subpath "@HOME@/Library/Logs")
+  (subpath "@HOME@/Library/Preferences")
+  (subpath "@HOME@/Library/Saved Application State")
+  (subpath "@HOME@/Library/HTTPStorages")
+  (subpath "@HOME@/Library/org.swift.swiftpm")
+  (subpath "@HOME@/.swiftpm")
+  (subpath "@HOME@/.cache"))
+(deny file-read-data file-write*
+  (subpath "@HOME@/Library/Developer/Xcode/Archives")
+  (subpath "@HOME@/Library/Developer/Xcode/UserData/Provisioning Profiles"))
