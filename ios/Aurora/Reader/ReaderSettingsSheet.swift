@@ -119,7 +119,7 @@ private struct PageColorRow: View {
     }
 
     private var swatches: some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .top, spacing: 0) {
             ForEach(ReaderPreferences.Appearance.allCases) { option in
                 let theme = Self.theme(option, systemIsDark: systemIsDark)
                 let selected = option == selection
@@ -148,6 +148,9 @@ private struct PageColorRow: View {
                         .overlay(Circle().strokeBorder(Theme.accent, lineWidth: selected ? 2.5 : 0).padding(-4))
                         Text(option.label)
                             .font(.caption.weight(selected ? .semibold : .regular))
+                            // A name gets smaller before it breaks in the middle, at the largest text.
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                             .foregroundStyle(selected ? AnyShapeStyle(.primary) : Theme.quietInk)
                             .themedInk()
                     }
