@@ -1,6 +1,13 @@
 import type { Page } from "@playwright/test";
 import { addToLibrary, chooseBook, expect, joinByLink, logPage, pickBook, startClub, test } from "./readers";
 
+/** With two books nominated: opening voting asks first. */
+async function openVoting(admin: Page) {
+  await admin.getByRole("button", { name: "Open voting" }).click();
+  await admin.getByRole("alertdialog", { name: "Open voting on these 2 books?" }).getByRole("button", { name: "Open voting" }).click();
+  await expect(admin.getByRole("button", { name: "Cast my vote" })).toBeVisible();
+}
+
 test("a club comment stays hidden until you reach its place", async ({ reader }) => {
   const [{ page: robin }, { page: sage }] = await Promise.all([reader("Robin Tester"), reader("Sage Tester")]);
   const club = await startClub(robin, "Early Birds");
@@ -96,17 +103,12 @@ test("a club nominates, votes and gets its next book", async ({ reader }) => {
   await expect(robin.getByText("Everyone has nominated.")).toBeVisible();
 
   // Opening voting asks first, and can be undone: the books stay.
-  const openVoting = async () => {
-    await robin.getByRole("button", { name: "Open voting" }).click();
-    await robin.getByRole("alertdialog", { name: "Open voting on these 2 books?" }).getByRole("button", { name: "Open voting" }).click();
-    await expect(robin.getByRole("button", { name: "Cast my vote" })).toBeVisible();
-  };
-  await openVoting();
+  await openVoting(robin);
   await robin.getByRole("button", { name: "Back to nominations" }).click();
   await robin.getByRole("button", { name: "Go back" }).click();
   await expect(robin.getByRole("button", { name: "Open voting" })).toBeVisible();
   await expect(robin.getByRole("link", { name: "The Salt Road", exact: true })).toBeVisible();
-  await openVoting();
+  await openVoting(robin);
 
   // Two books and no votes: nothing to pick a winner from.
   const closeVoting = async () => {
@@ -185,8 +187,7 @@ test("a club shares its vote, and somebody new sees the books, joins and lands o
   await visitor.waitForURL("**/sign-in?next=**");
 
   await robin.goto(`${club}/vote`);
-  await robin.getByRole("button", { name: "Open voting" }).click();
-  await expect(robin.getByRole("button", { name: "Cast my vote" })).toBeVisible();
+  await openVoting(robin);
   await lee.goto(`/join/${code}`);
   await expect(lee.getByRole("heading", { level: 1, name: "Vote on our next book" })).toBeVisible();
   await lee.getByRole("button", { name: "Join and vote" }).click();
