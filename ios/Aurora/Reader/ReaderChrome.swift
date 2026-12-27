@@ -387,6 +387,12 @@ struct ReaderRailFades: View {
     }
 }
 
+extension View {
+    /// The words among the controls over a page (title, page, time left, the pills) follow the
+    /// phone's text size up to here: larger, they were cut off and lay over the page's text.
+    func readerControlsText() -> some View { dynamicTypeSize(...DynamicTypeSize.xxLarge) }
+}
+
 /// "Back to page 212", after a jump: tap to go back, or the x to dismiss it.
 struct ReaderJumpBackPill: View {
     let title: String
@@ -415,6 +421,7 @@ struct ReaderJumpBackPill: View {
             }
             .accessibilityLabel("Dismiss")
         }
+        .readerControlsText()
         .buttonStyle(.plain)
         .foregroundStyle(Theme.primaryInk)
         .background(Theme.primary, in: Capsule())
@@ -432,6 +439,7 @@ struct ReaderPlaceNotice: View {
             Label(text, systemImage: "mappin.and.ellipse")
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(2)
+                .readerControlsText()
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
                 .readerGlass(in: Capsule())

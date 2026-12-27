@@ -295,6 +295,7 @@ struct ReaderView: View {
                             .lineLimit(1)
                     }
                 }
+                .readerControlsText()
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
                 .readerGlass(in: Capsule())
@@ -378,6 +379,7 @@ struct ReaderView: View {
             scrubber
             ReaderTimeLeftLine(timeLeft: timeLeftText, isScrubbing: scrubPercent != nil)
         }
+        .readerControlsText()
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
@@ -582,6 +584,7 @@ struct ReaderView: View {
                                 .lineLimit(1)
                         }
                     }
+                    .readerControlsText()
                     .accessibilityElement(children: .combine)
                     .frame(height: button)
                     .padding(.leading, 20 + corner + 12)
@@ -668,6 +671,7 @@ struct ReaderView: View {
             ReaderTimeLeftLine(timeLeft: timeLeftText, isScrubbing: scrubPercent != nil,
                                landing: scrubPercent.flatMap { model.scrubPreview(atPercent: $0).chapter })
         }
+        .readerControlsText()
     }
 
     // MARK: - Reading tools

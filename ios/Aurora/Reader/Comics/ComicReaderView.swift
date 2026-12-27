@@ -262,6 +262,7 @@ struct ComicReaderView: View {
         Text(model.title)
             .font(Theme.display(14))
             .lineLimit(1)
+            .readerControlsText()
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
             .readerGlass(in: Capsule())
@@ -337,6 +338,7 @@ struct ComicReaderView: View {
             scrubber
             ReaderTimeLeftLine(timeLeft: model.timeLeftText, isScrubbing: scrubPage != nil)
         }
+        .readerControlsText()
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
@@ -478,6 +480,7 @@ struct ComicReaderView: View {
                     Text(model.title)
                         .font(Theme.display(15))
                         .lineLimit(1)
+                        .readerControlsText()
                         .frame(height: button)
                         .padding(.leading, 20 + button + 12)
                         .padding(.trailing, rail.spread ? 20 + button + 12 : rail.column + 12)
@@ -558,6 +561,7 @@ struct ComicReaderView: View {
                 .lineLimit(1)
             ReaderTimeLeftLine(timeLeft: model.timeLeftText, isScrubbing: scrubPage != nil)
         }
+        .readerControlsText()
     }
 }
 
