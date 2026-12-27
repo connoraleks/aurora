@@ -11,7 +11,7 @@ import Observation
 final class BookPlaces {
     static let shared: BookPlaces = {
         #if DEBUG
-        if let sample = SampleHomeServer.store() { return BookPlaces(cloud: .shared, servers: sample, dropbox: SampleDropbox.store()) }
+        if let sample = SampleHomeServer.store() { return BookPlaces(cloud: .shared, servers: sample, dropbox: SampleDropbox.store(), lending: SampleComputer.store()) }
         #endif
         return BookPlaces(cloud: .shared)
     }()
@@ -20,6 +20,8 @@ final class BookPlaces {
     let folders: LinkedFolderStore
     let servers: HomeServerStore
     let dropbox: DropboxStore
+    /// The reader's own computers, and what they borrowed.
+    let lending: BookLendingStore
 
     /// Books on their way here, by `PlaceBook.id`. Nil until it's known how far.
     private(set) var arriving: [String: Double?] = [:]
@@ -36,12 +38,14 @@ final class BookPlaces {
     @ObservationIgnored private var askedAt: Date?
     @ObservationIgnored private let defaults: UserDefaults
     private static let declinedKey = "places.declined"
+    private static let keepsCopiesKey = "computer.copies.off"
 
-    init(cloud: CloudLibrary, folders: LinkedFolderStore? = nil, servers: HomeServerStore? = nil, dropbox: DropboxStore? = nil, defaults: UserDefaults = .standard) {
+    init(cloud: CloudLibrary, folders: LinkedFolderStore? = nil, servers: HomeServerStore? = nil, dropbox: DropboxStore? = nil, lending: BookLendingStore? = nil, defaults: UserDefaults = .standard) {
         self.cloud = cloud
         self.folders = folders ?? LinkedFolderStore()
         self.servers = servers ?? HomeServerStore()
         self.dropbox = dropbox ?? DropboxStore()
+        self.lending = lending ?? BookLendingStore(defaults: defaults)
         self.defaults = defaults
     }
 
@@ -51,12 +55,12 @@ final class BookPlaces {
     var all: [any BookPlace] {
         let cloud: [any BookPlace] = cloud.isOn ? [cloud] : []
         let dropbox: [any BookPlace] = dropbox.place.map { [$0] } ?? []
-        return cloud + servers.servers + dropbox + folders.places
+        return cloud + lending.computers + servers.servers + dropbox + folders.places
     }
 
     var keys: [PlaceKey] { all.map { $0.key } }
 
-    func place(_ key: PlaceKey) -> (any BookPlace)? { all.first { $0.key == key } }
+    func place(_ key: PlaceKey) -> (any BookPlace)? { key == .loans ? lending.loans : all.first { $0.key == key } }
 
     /// Under a list of the reader's files: where they are.
     var whereabouts: String {
@@ -72,6 +76,7 @@ final class BookPlaces {
         self.library = library
         self.reader = reader
         self.api = api
+        lending.connect(library: library, reader: reader, desk: api)
         Task { await refreshIfStale() }
     }
 
@@ -80,6 +85,7 @@ final class BookPlaces {
         guard self.reader == reader else { return }
         self.reader = nil
         for task in tasks.values { task.cancel() }
+        lending.disconnect()
         api = nil
         entries = []
         askedAt = nil
@@ -95,8 +101,12 @@ final class BookPlaces {
     /// Asks the places that keep their books what they have, when it has been a while. Folders wait
     /// until their page is opened: reading one can wake a drive.
     func refreshIfStale() async {
+        // A borrowed book's last day may have passed, with a connection or without.
+        lending.tidy()
         guard askedAt.map({ Date().timeIntervalSince($0) > 15 * 60 }) ?? true else { return }
         askedAt = Date()
+        await lending.refresh()
+        join()
         await refresh(keys.filter(\.kind.keepsItsBooks))
     }
 
@@ -114,11 +124,38 @@ final class BookPlaces {
             if let book = library.book(id: id) { library.remove(book) }
         }
         join()
+        if let computer = place as? MyComputer, copiesToComputer { computer.copyBooks(from: cloud) }
+    }
+
+    /// Whether the reader's computer gets a copy of what is in their iCloud. Yes, until they say no.
+    var copiesToComputer: Bool {
+        get { access(keyPath: \.copiesToComputer); return !defaults.bool(forKey: Self.keepsCopiesKey) }
+        set {
+            withMutation(keyPath: \.copiesToComputer) { defaults.set(!newValue, forKey: Self.keepsCopiesKey) }
+            for computer in lending.computers { if newValue { computer.copyBooks(from: cloud) } else { computer.stopCopying() } }
+        }
+    }
+
+    /// After something was borrowed, shared or returned.
+    func lendingChanged() async {
+        await lending.changed()
+        join()
     }
 
     /// Books in a place that surely are ones the reader tracks.
     private func join() {
-        guard let library, !entries.isEmpty else { return }
+        guard let library else { return }
+        // Borrowed books are told apart by the loan, and go to the very book it is for.
+        for loan in lending.loans.loans where !loan.isOver(Date()) {
+            let book = lending.loans.book(loan)
+            let row = library.books.first { $0.sourceKey == book.id } ?? {
+                let new = LocalBook(away: book)
+                library.add(new)
+                return new
+            }()
+            if !row.isLinked, let entry = entries.first(where: { $0.book.id == loan.bookId }) { library.link(row.id, to: entry, api: api) }
+        }
+        guard !entries.isEmpty else { return }
         let books = all.filter { $0.key.kind.keepsItsBooks }.flatMap { $0.books }
         for join in PlaceShelf.joins(books, entries: entries, library: library.books, declined: declined) {
             guard let entry = entries.first(where: { $0.id == join.entryId }) else { continue }
@@ -168,6 +205,8 @@ final class BookPlaces {
                 if self?.arriving[book.id] != nil { self?.arriving[book.id] = .some(part) }
             }
             if file.coverFileName == nil, let cover = await place.cover(of: book, width: 800) { library.setCover(cover, for: file.id) }
+            // They had this very book: they read their own, and the borrowed one goes back.
+            if place.key == .loans, !file.isBorrowed, let loan = UUID(uuidString: book.inside) { Task { await self.lending.giveBack(loan) } }
             return self.settle(file, library: library)
         }
         tasks[book.id] = task
@@ -270,6 +309,12 @@ final class BookPlaces {
     /// Takes a book out of the reader's files.
     func remove(_ book: LocalBook, from library: LibraryStore) {
         // Or it would join again the next time its place answers.
+        if let loan = book.loanId {
+            if let ref = book.sourceKey { stop(ref) }
+            library.remove(book)
+            Task { await lending.giveBack(loan) }
+            return
+        }
         if book.home != nil, let ref = book.sourceKey {
             declined.insert(ref)
             stop(ref)

@@ -1,23 +1,30 @@
 import Foundation
 
 // The places a reader's own book files can be: their iCloud, a folder in Files, their home
-// server, their Dropbox. Whatever the place, the app treats a book in it the same way, so the rules are here once
+// server, their Dropbox, their own computer with Book Worms at home on it. And one that isn't
+// theirs: the books they borrowed from a club. Whatever the place, the app treats a book in it the same way, so the rules are here once
 // and `BookPlace` (Library) is all a new place has to be. Pure logic, so it can be tested;
 // `BookPlaces` carries it out.
 //
 // What a place holds, its address and its sign-in stay on this device. Nothing here is ever sent
 // to our servers, and a book's page only says "you have this one" because the phone worked it out.
+// The exception is a computer that lends to a club (`BookLending`): the database knows its address
+// and the books its owner chose to share, and still never a file.
 
 enum PlaceKind: String, Codable, CaseIterable, Sendable {
     case iCloud = "icloud"
     case folder
     case homeServer = "server"
     case dropbox
+    /// The reader's own, with Book Worms at home on it (`MyComputer`).
+    case computer
+    /// Books borrowed from a club (`LoanPlace`). They go back.
+    case loan
 
     /// Whether what comes from here belongs here: its download can be taken off the device and
     /// fetched again, books you track join them by themselves, and it isn't copied to iCloud. A
     /// folder's books are copied in for good, because the drive they came from may never be back.
-    var keepsItsBooks: Bool { self == .homeServer || self == .dropbox }
+    var keepsItsBooks: Bool { self != .iCloud && self != .folder }
 
     var symbol: String {
         switch self {
@@ -25,11 +32,19 @@ enum PlaceKind: String, Codable, CaseIterable, Sendable {
         case .folder: "folder"
         case .homeServer: "server.rack"
         case .dropbox: "shippingbox"
+        case .computer: "desktopcomputer"
+        case .loan: "person.2"
         }
     }
 
     /// "In your iCloud", "On your home server": where a book is, on its row.
-    var within: String { self == .homeServer ? "On \(yours)" : "In \(yours)" }
+    var within: String {
+        switch self {
+        case .homeServer, .computer: "On \(yours)"
+        case .loan: "Borrowed"
+        case .iCloud, .folder, .dropbox: "In \(yours)"
+        }
+    }
 
     /// "Downloading from your home server…"
     var yours: String {
@@ -38,6 +53,8 @@ enum PlaceKind: String, Codable, CaseIterable, Sendable {
         case .folder: "your folder"
         case .homeServer: "your home server"
         case .dropbox: "your Dropbox"
+        case .computer: "your computer"
+        case .loan: "its owner's computer"
         }
     }
 }
@@ -49,6 +66,9 @@ struct PlaceKey: Hashable, Identifiable, Sendable {
 
     /// There is one iCloud.
     static let iCloud = PlaceKey(kind: .iCloud, id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)))
+
+    /// Everything borrowed is in one: `inside` is the loan.
+    static let loans = PlaceKey(kind: .loan, id: iCloud.id)
 
     /// Where a book is, as `LocalBook.sourceKey` keeps it: "server:<id>/<book>". A folder's has no
     /// word in front, as they were written before there were other places.
@@ -128,8 +148,11 @@ enum PlaceTrouble: Equatable, Sendable {
         switch (self, kind) {
         case (.notAnswering, .homeServer): "Your home server isn't answering. Is the computer on, and are you on the same Wi-Fi?"
         case (.notAnswering, .dropbox): "Dropbox isn't answering. Check your connection and try again."
+        case (.notAnswering, .computer): "Your computer isn't answering. Is it on, and is Book Worms at home running?"
+        case (.notAnswering, .loan): "The computer this book is on isn't answering. It has to be on for the book to come. Try again later."
         case (.notAnswering, _): "It isn't answering. Check your connection and try again."
         case (.signedOut, .iCloud): "iCloud isn't available right now. In the Settings app, sign in to iCloud and turn on iCloud Drive for Book Worms."
+        case (.signedOut, .computer): "This computer was disconnected. Add it again to use the books on it."
         case (.signedOut, _): "Your sign-in to \(kind.yours) ran out. Sign in again to download from it."
         case (.missing, _): "Book Worms can't open this folder. If it's on a drive or another computer, connect that first. If it was moved, disconnect it and choose it again."
         }
@@ -266,5 +289,5 @@ extension LocalBook {
 
     /// A place has it and it joined the book it is by itself; it was never downloaded or opened.
     /// A real file may take its spot.
-    var isOffer: Bool { isAway && home != nil && lastOpenedAt == nil }
+    var isOffer: Bool { isAway && home != nil && !isBorrowed && lastOpenedAt == nil }
 }

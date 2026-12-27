@@ -30,8 +30,11 @@ const one = async <T>(user: string | null, sql: string, params: unknown[] = []) 
 const share = (copies = 1, club = clubId, book = bookId) => one<string>(owner, "public.share_book_file($1, $2, $3, $4, 'ebook', $5)", [club, server.id, KEY, book, copies]);
 const files = async (user: string, club = clubId) => (await one<{ can_lend: boolean; files: SharedFile[] }>(user, "public.club_book_files($1)", [club])).files;
 const borrow = (user: string, club = clubId) => one<string>(user, "public.borrow_book_file($1, $2)", [fileId, club]);
-const giveBack = (user: string, loan: string, deleted: boolean) => one(user, "public.return_book_file($1, $2)", [loan, deleted]);
-const ticket = (user: string, loan: string) => one<{ ticket: string; address: string } | null>(user, "public.loan_ticket($1)", [loan]);
+const PHONE = "11111111-1111-4111-8111-111111111111";
+const IPAD = "22222222-2222-4222-8222-222222222222";
+/** From a phone or iPad whose file is gone, or from the website (`null`). */
+const giveBack = (user: string, loan: string, phone: string | null) => one(user, "public.return_book_file($1, $2)", [loan, phone]);
+const ticket = (user: string, loan: string, phone = PHONE) => one<{ ticket: string; address: string } | null>(user, "public.loan_ticket($1, $2)", [loan, phone]);
 const check = (t: string, secret = server.secret) =>
   db.asServer(async (q) => (await q<{ v: unknown }>("select public.check_book_ticket($1, $2, $3) as v", [server.id, secret, t]))[0].v);
 const lending = (user: string) => one<Lending>(user, "public.my_book_lending()");
@@ -51,6 +54,7 @@ beforeAll(async () => {
   clubId = await club("Lenders");
   otherClub = await club("Others");
   await db.admin("insert into public.club_memberships (club_id, user_id, role) values ($1, $2, 'member'), ($1, $3, 'member'), ($4, $3, 'member')", [clubId, ana, ben, otherClub]);
+  atFirst = await db.admin("select is_on, every_club from app.book_lending");
   await db.admin("insert into app.book_lending_clubs (club_id) values ($1)", [clubId]);
   bookId = (await db.admin<{ id: string }>("insert into public.books (title, authors) values ('Ours to Lend', '{A Writer}') returning id"))[0].id;
   await db.admin("insert into public.user_books (user_id, book_id, status) values ($1, $2, 'want_to_read')", [owner, bookId]);
@@ -65,6 +69,8 @@ beforeEach(async () => {
   await db.admin("update public.user_books set status = 'want_to_read', private = false where user_id = $1", [owner]);
   fileId = await share();
 });
+
+let atFirst: unknown;
 
 describe("connecting a computer", () => {
   it("takes a code once, and only while it is fresh", async () => {
@@ -108,7 +114,7 @@ describe("the copies", () => {
     await expect(borrow(ben)).rejects.toThrow(/all_out/);
     expect(await files(ben)).toMatchObject([{ free: 0, back_by: expect.any(String), my_loan: null, loans: null }]);
     expect(await files(owner)).toMatchObject([{ loans: [{ user_id: ana, recalled: false }] }]);
-    await giveBack(ana, loan, true);
+    await giveBack(ana, loan, PHONE);
     await borrow(ben);
   });
 
@@ -140,7 +146,7 @@ describe("the copies", () => {
     await ticket(ana, loan);
     await one(owner, "public.recall_book_file($1)", [loan]);
     expect((await lending(ana)).loans).toMatchObject([{ id: loan, open: false }]);
-    expect((await lending(owner)).lent).toMatchObject([{ out: 1, copies: 1 }]);
+    expect((await lending(owner)).lent).toMatchObject([{ out: 1, copies: 1, loans: [{ id: loan, user_id: ana, recalled: true }] }]);
     expect(await ticket(ana, loan)).toBeNull();
     await expect(borrow(ben)).rejects.toThrow(/all_out/);
     await expect(borrow(ana)).rejects.toThrow(/going_back/);
@@ -150,8 +156,27 @@ describe("the copies", () => {
 
   it("a loan nobody's phone fetched is over at once", async () => {
     const loan = await borrow(ana);
-    await giveBack(ana, loan, false);
+    await giveBack(ana, loan, null);
     await borrow(ben);
+  });
+
+  it("a book on two of a reader's devices is back when it is gone from both", async () => {
+    const loan = await borrow(ana);
+    await ticket(ana, loan);
+    await ticket(ana, loan, IPAD);
+    await giveBack(ana, loan, PHONE);
+    await giveBack(ana, loan, null);
+    expect((await lending(ana)).loans).toMatchObject([{ id: loan, open: false }]);
+    await expect(borrow(ben)).rejects.toThrow(/all_out/);
+    await giveBack(ana, loan, IPAD);
+    await borrow(ben);
+  });
+
+  it("lets no more than five of them in", async () => {
+    const loan = await borrow(ana);
+    for (const n of [1, 2, 3, 4, 5]) expect(await ticket(ana, loan, `${n}`.repeat(8) + "-0000-4000-8000-000000000000")).not.toBeNull();
+    expect(await ticket(ana, loan, IPAD)).toBeNull();
+    expect(await ticket(ana, loan, "11111111-0000-4000-8000-000000000000")).not.toBeNull();
   });
 
   it("still counts them when the computer is disconnected, and when the book is shared again", async () => {
@@ -168,7 +193,7 @@ describe("the copies", () => {
 
   it("nobody returns, recalls or changes what isn't theirs", async () => {
     const loan = await borrow(ana);
-    await giveBack(ben, loan, true);
+    await giveBack(ben, loan, PHONE);
     await one(ben, "public.recall_book_file($1)", [loan]);
     await one(ana, "public.set_shared_copies($1, 9)", [fileId]);
     await one(ana, "public.stop_sharing_file($1, $2)", [fileId, clubId]);
@@ -226,6 +251,8 @@ describe("who gets in", () => {
 });
 
 describe("the switch", () => {
+  it("starts on, for every club", () => expect(atFirst).toEqual([{ is_on: true, every_club: true }]));
+
   it("ends every loan at once and hides it all, and only operators turn it", async () => {
     const loan = await borrow(ana);
     const t = (await ticket(ana, loan))!;

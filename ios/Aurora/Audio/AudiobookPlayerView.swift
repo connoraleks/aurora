@@ -105,13 +105,13 @@ struct AudiobookPlayerView: View {
         .sheet(item: $linkingBook) { book in
             if let api { LinkBookSheet(book: book, api: api, library: library) }
         }
-        .confirmationDialog("Remove this audiobook from this \(DeviceName.casual)?", isPresented: $confirmsRemove, titleVisibility: .visible) {
-            Button("Remove", role: .destructive) {
+        .confirmationDialog(current.isBorrowed ? "Return this audiobook?" : "Remove this audiobook from this \(DeviceName.casual)?", isPresented: $confirmsRemove, titleVisibility: .visible) {
+            Button(current.isBorrowed ? "Return" : "Remove", role: .destructive) {
                 BookPlaces.shared.remove(current, from: library)
                 dismiss()
             }
         } message: {
-            Text("Its files are deleted from this \(DeviceName.casual).\(current.home.map { " The copy in \($0.kind.yours) stays." } ?? "") Your progress stays in your library.")
+            Text("Its files are deleted from this \(DeviceName.casual).\(current.isBorrowed ? "" : current.home.map { " The copy in \($0.kind.yours) stays." } ?? "") Your progress stays in your library.")
         }
     }
 

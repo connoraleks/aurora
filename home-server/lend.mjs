@@ -5,7 +5,7 @@ import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, rename, rm, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { READING } from "./books.mjs";
 
 const TICKET = /^[a-f0-9]{64}$/;
@@ -19,6 +19,7 @@ const BIGGEST_COPY = 2_000_000_000;
 export function lendingDesk({ ask, shelf, copiesTo, copied = () => {}, now = Date.now }) {
   const answers = new Map();
   let asked = [];
+  const arriving = new Set();
 
   async function pass(request) {
     const ticket = /^Bearer (\S+)$/.exec(request.headers.authorization ?? "")?.[1] ?? "";
@@ -43,13 +44,14 @@ export function lendingDesk({ ask, shelf, copiesTo, copied = () => {}, now = Dat
     if (!who) throw new Refusal(401);
     const isOwner = who.for === "owner";
 
-    if (request.method === "PUT" && steps[0] === "copies" && steps.length === 2 && isOwner) return takeCopy(request, response, decodeURIComponent(steps[1]));
+    if (request.method === "PUT" && steps[0] === "copies" && steps.length === 2 && isOwner) return takeCopy(request, response, decodeURIComponent(steps[1]), url.searchParams);
     if (request.method !== "GET" || steps[0] !== "books") throw new Refusal(404);
     const { books, readsICloud } = shelf();
     if (steps.length === 1 && isOwner) {
       return json(response, 200, { books: [...books.values()].map(({ files, ...book }) => ({ ...book, parts: files.length })), readsICloud, takesCopies: !!copiesTo() });
     }
-    const book = isOwner || who.file === steps[1] ? books.get(steps[1]) : null;
+    // A borrower's ticket says which book it is for, so they needn't know what it is called here.
+    const book = books.get(isOwner ? steps[1] : steps[1] === "borrowed" ? who.file : "");
     if (!book) throw new Refusal(404);
     if (steps.length === 2) {
       return json(response, 200, { files: book.files.map((f, i) => ({ number: i + 1, ext: extname(f.path).slice(1).toLowerCase(), size: f.size })) });
@@ -59,32 +61,50 @@ export function lendingDesk({ ask, shelf, copiesTo, copied = () => {}, now = Dat
     return send(request, response, file.path);
   }
 
-  async function takeCopy(request, response, name) {
+  /**
+   * One of the owner's iCloud books, a part at a time: a way in from outside (Cloudflare's, say) may
+   * not let a whole comic through at once, and a phone that lost its connection goes on from there.
+   * `?size=` is the whole file's, `?from=` where this part begins. Says how much is here.
+   */
+  async function takeCopy(request, response, name, query) {
     const folder = copiesTo();
     if (!folder) throw new Refusal(409);
     const ext = extname(name).toLowerCase();
     const plain = name.replace(/[/\\:*?"<>|\p{Cc}]/gu, " ").replace(/^[.\s]+|[.\s]+$/g, "").slice(-180);
     if (!READING[ext] || !plain.toLowerCase().endsWith(ext) || plain.length <= ext.length) throw new Refusal(415);
-    const length = Number(request.headers["content-length"]);
-    if (!(length > 0)) throw new Refusal(411);
-    if (length > BIGGEST_COPY) throw new Refusal(413);
+    const [size, from, length] = [query.get("size"), query.get("from"), request.headers["content-length"]].map((n) => (/^\d+$/.test(n ?? "") ? Number(n) : NaN));
+    if (!(size > 0 && from >= 0 && length > 0) || from + length > size) throw new Refusal(400);
+    if (size > BIGGEST_COPY) throw new Refusal(413);
     const target = join(folder, plain);
-    if ((await stat(target).catch(() => null))?.size === length) {
+    if ((await stat(target).catch(() => null))?.size === size) {
       request.resume();
-      return json(response, 200, { ok: true });
+      return json(response, 200, { have: size });
     }
-    await mkdir(folder, { recursive: true });
-    const partial = join(folder, `.${randomUUID()}.part`);
+    // A name of its own for this file at this size, so the next part finds it.
+    const partial = join(folder, `.${createHash("sha256").update(`${plain}\n${size}`).digest("hex").slice(0, 32)}.part`);
+    if (arriving.has(partial)) throw new Refusal(423);
+    arriving.add(partial);
     try {
-      await pipeline(request, createWriteStream(partial, { flags: "wx" }));
-      if ((await stat(partial)).size !== length) throw new Refusal(400);
-      await rename(partial, target);
-    } catch (error) {
-      await rm(partial, { force: true });
-      throw error;
+      await mkdir(folder, { recursive: true });
+      const here = (await stat(partial).catch(() => null))?.size ?? 0;
+      if (here !== from) {
+        request.resume();
+        return json(response, 200, { have: here });
+      }
+      await pipeline(request, createWriteStream(partial, { flags: "a" }));
+      const have = (await stat(partial)).size;
+      if (have > size) {
+        await rm(partial, { force: true });
+        throw new Refusal(400);
+      }
+      if (have === size) {
+        await rename(partial, target);
+        copied();
+      }
+      return json(response, 200, { have });
+    } finally {
+      arriving.delete(partial);
     }
-    copied();
-    return json(response, 201, { ok: true });
   }
 
   return async (request, response) => {

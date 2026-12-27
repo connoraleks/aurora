@@ -479,6 +479,26 @@ final class CloudLibrary {
         }
     }
 
+    /// Lends one of the folder's files to `use`, for the reader's own computer to have a copy. One
+    /// that wasn't on this device comes down for it, and doesn't stay.
+    func withCopy(of file: CloudFile, _ use: (URL) async throws -> Void) async throws {
+        guard let files else { throw CloudFiles.Problem.notDownloaded }
+        try PlaceFiles.makeRoom(for: file.size)
+        let holding = FileManager.default.temporaryDirectory.appendingPathComponent("copy-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: holding, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: holding) }
+        let copy = holding.appendingPathComponent(file.name)
+        let coordinator = NSFileCoordinator()
+        try await withTaskCancellationHandler {
+            try await CloudFiles.away { try files.take(file.path, to: copy, with: coordinator) }
+        } onCancel: {
+            coordinator.cancel()
+        }
+        if !file.isDownloaded { try? await CloudFiles.away { files.evict(file.path) } }
+        try Task.checkCancellation()
+        try await use(copy)
+    }
+
     /// Frees the space a book takes here. It stays in iCloud and in your library.
     func removeDownload(_ book: LocalBook) {
         guard let library, mark(for: book) == .inCloud, let path = book.cloudPath else { return }

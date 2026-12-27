@@ -119,13 +119,12 @@ describe("lending", () => {
 
   it("gives a borrower the one book they have, and nothing else", async () => {
     const den = `/books/${titled("The Den & the Door").key}`;
-    expect(await (await get(den, LOAN)).json()).toEqual({ files: [{ number: 1, ext: "epub", size: epub.length }] });
-    expect(Buffer.from(await (await get(`${den}/1`, LOAN)).arrayBuffer()).equals(epub)).toBe(true);
+    expect(await (await get("/books/borrowed", LOAN)).json()).toEqual({ files: [{ number: 1, ext: "epub", size: epub.length }] });
+    expect(Buffer.from(await (await get("/books/borrowed/1", LOAN)).arrayBuffer()).equals(epub)).toBe(true);
     expect((await get("/books", LOAN)).status).toBe(404);
     expect((await get(`/books/${titled("Loud").key}/1`, LOAN)).status).toBe(404);
-    expect((await get(`${den}/2`, LOAN)).status).toBe(404);
-    expect((await get(`${den}/..%2f..%2fsecret.pdf`, LOAN)).status).toBe(404);
-    expect((await fetch(`${base}/copies/x.epub`, { method: "PUT", body: "x", headers: { Authorization: `Bearer ${LOAN}` } })).status).toBe(404);
+    expect((await get("/books/borrowed/2", LOAN)).status).toBe(404);
+    expect((await get("/books/borrowed/..%2f..%2fsecret.pdf", LOAN)).status).toBe(404);
   });
 
   it("goes on with a download that stopped", async () => {
@@ -141,15 +140,33 @@ describe("lending", () => {
     expect(asked).toBe(before);
   });
 
+  const put = async (name, body, { size = body.length, from = 0, who = OWNER } = {}) => {
+    const answer = await fetch(`${base}/copies/${encodeURIComponent(name)}?size=${size}&from=${from}`, { method: "PUT", body, headers: { Authorization: `Bearer ${who}` } });
+    return answer.ok ? (await answer.json()).have : answer.status;
+  };
+  const kept = async () => (await readdir(join(root, "copies"))).filter((n) => !n.startsWith(".")).sort();
+
   it("keeps an iCloud book its owner's phone sends, inside its folder", async () => {
-    const put = (name, body = "book") => fetch(`${base}/copies/${encodeURIComponent(name)}`, { method: "PUT", body, headers: { Authorization: `Bearer ${OWNER}` } });
-    expect((await put("A Book.epub")).status).toBe(201);
-    expect((await put("A Book.epub")).status).toBe(200);
-    expect((await put("../../up.epub")).status).toBe(201);
-    expect((await put("run.sh")).status).toBe(415);
-    expect((await put(".epub")).status).toBe(415);
-    expect((await readdir(join(root, "copies"))).sort()).toEqual(["A Book.epub", "up.epub"]);
+    expect(await put("A Book.epub", "book")).toBe(4);
+    expect(await put("A Book.epub", "book")).toBe(4);
+    expect(await put("../../up.epub", "book")).toBe(4);
+    expect(await put("run.sh", "book")).toBe(415);
+    expect(await put(".epub", "book")).toBe(415);
+    expect(await put("A Book.epub", "book", { size: 3 })).toBe(400);
+    expect(await put("A Book.epub", "book", { who: LOAN })).toBe(404);
+    expect(await kept()).toEqual(["A Book.epub", "up.epub"]);
     expect(await readFile(join(root, "copies/A Book.epub"), "utf8")).toBe("book");
+  });
+
+  it("takes a big one in parts, and goes on from where it stopped", async () => {
+    expect(await put("Big.cbz", "abc", { size: 9 })).toBe(3);
+    // The phone started again, or lost count.
+    expect(await put("Big.cbz", "abc", { size: 9 })).toBe(3);
+    expect(await put("Big.cbz", "ghi", { size: 9, from: 6 })).toBe(3);
+    expect(await kept()).not.toContain("Big.cbz");
+    expect(await put("Big.cbz", "def", { size: 9, from: 3 })).toBe(6);
+    expect(await put("Big.cbz", "ghi", { size: 9, from: 6 })).toBe(9);
+    expect(await readFile(join(root, "copies/Big.cbz"), "utf8")).toBe("abcdefghi");
   });
 });
 

@@ -77,7 +77,7 @@ struct PhoneBookMenu: View {
             linkingBook = book
         }
         BookFileMenuItems(book: book)
-        Button(book.home != nil ? "Remove from your files" : BookPlaces.shared.removesEverywhere(book) ? "Remove from all devices" : "Remove from this device", systemImage: "trash", role: .destructive) {
+        Button(book.isBorrowed ? "Return this book" : book.home != nil ? "Remove from your files" : BookPlaces.shared.removesEverywhere(book) ? "Remove from all devices" : "Remove from this device", systemImage: "trash", role: .destructive) {
             removing = book
         }
     }
@@ -89,6 +89,12 @@ extension View {
         let everywhere = removing.wrappedValue.map { BookPlaces.shared.removesEverywhere($0) } ?? false
         let home = removing.wrappedValue?.home?.kind
         let from = home != nil ? "your files" : everywhere ? "all your devices" : "this device"
+        if removing.wrappedValue?.isBorrowed == true {
+            return asksFirst("Return “\(removing.wrappedValue?.title ?? "this book")”?", about: removing, confirm: "Return",
+                             message: "It leaves this \(DeviceName.casual), so someone else in the club can have it. Your place and notes stay.") { book in
+                BookPlaces.shared.remove(book, from: library)
+            }
+        }
         let files = home.map { "The copy in \($0.yours) stays." } ?? "The file is deleted from \(everywhere ? "your iCloud and every device" : "this \(DeviceName.casual)")."
         return asksFirst("Remove “\(removing.wrappedValue?.title ?? "this book")” from \(from)?", about: removing, confirm: "Remove",
                          message: "\(files) What you logged in your library stays.") { book in

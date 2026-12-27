@@ -55,12 +55,18 @@ final class LibraryStore {
 
     /// The EPUB or comic on this phone for a shelf entry (a book can also have an audiobook).
     func readable(for entryId: UUID) -> LocalBook? {
-        books.first { $0.shelfEntryId == entryId && !$0.isAudio }
+        file(for: entryId) { !$0.isAudio }
     }
 
     /// The audiobook on this phone for a shelf entry.
     func audiobook(for entryId: UUID) -> LocalBook? {
-        books.first { $0.shelfEntryId == entryId && $0.isAudio }
+        file(for: entryId) { $0.isAudio }
+    }
+
+    /// Your own before a borrowed one, which goes back.
+    private func file(for entryId: UUID, _ isKind: (LocalBook) -> Bool) -> LocalBook? {
+        let files = books.filter { $0.shelfEntryId == entryId && isKind($0) }
+        return files.first { !$0.isBorrowed } ?? files.first
     }
 
     /// Every file on this phone for a shelf entry: the one to read first, then the audiobook.
@@ -283,7 +289,8 @@ final class LibraryStore {
     /// Comics match by file only: "Saga #12" and "Saga #13" look alike by title.
     /// - Parameter waiting: the book whose file this is, when it was awaited from its place.
     func existing(identifier: String?, title: String, matchTitle: Bool = true, besides waiting: UUID? = nil) -> LocalBook? {
-        let books = books.filter { $0.id != waiting }
+        // A borrowed copy is no reason to turn the reader's own away.
+        let books = books.filter { $0.id != waiting && !$0.isBorrowed }
         if let identifier, !identifier.isEmpty, let match = books.first(where: { $0.identifier == identifier }) {
             return match
         }
@@ -330,9 +337,9 @@ final class LibraryStore {
     }
 
     /// Entries that already have a file like this one: the EPUB (or comic), or the audiobook. One
-    /// a place only offers doesn't count, and makes way (`link`).
+    /// a place only offers doesn't count, and makes way (`link`); nor does one that is borrowed.
     func taken(like file: LocalBook) -> Set<UUID> {
-        Set(books.filter { $0.id != file.id && $0.isAudio == file.isAudio && !$0.isOffer }.compactMap(\.shelfEntryId))
+        Set(books.filter { $0.id != file.id && $0.isAudio == file.isAudio && !$0.isOffer && !$0.isBorrowed }.compactMap(\.shelfEntryId))
     }
 
     private func load() {

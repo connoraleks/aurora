@@ -18,8 +18,9 @@
 --   * One count for each member's file, however many clubs it is shared with.
 --
 -- The switches (app.book_lending, app.book_lending_clubs): off everywhere, on for chosen clubs, or
--- on for every club. Turning it off ends every loan: no more files are handed out, and phones
--- delete what they have the next time they are online. No app update is needed.
+-- on for every club, which is how it starts (Connor's choice, 2026-12-27). Turning it off ends
+-- every loan: no more files are handed out, and phones delete what they have the next time they
+-- are online. No app update is needed.
 
 -- ---------------------------------------------------------------------------
 -- The switches
@@ -27,7 +28,7 @@
 create table app.book_lending (
   only_row boolean primary key default true check (only_row),
   is_on boolean not null default true,
-  every_club boolean not null default false,
+  every_club boolean not null default true,
   changed_at timestamptz not null default now()
 );
 insert into app.book_lending default values;
@@ -113,11 +114,12 @@ create table public.file_loans (
   borrower_id uuid not null references public.profiles (id) on delete cascade,
   borrowed_at timestamptz not null default now(),
   due_at timestamptz not null,
-  -- The borrower's phone was let in to get the file, so it may have it.
-  fetched_at timestamptz,
-  -- Its owner asked for it back, or the borrower returned it away from the phone it is on.
+  -- The borrower's phones and iPads that were let in to get the file, so they may have it: an id
+  -- the app makes up, which says nothing about the device.
+  phones uuid[] not null default '{}' check (cardinality(phones) <= 5),
+  -- Its owner asked for it back, or the borrower returned it on one of them.
   recalled_at timestamptz,
-  -- The file is gone from the borrower's phone.
+  -- The file is gone from all of them.
   returned_at timestamptz
 );
 create unique index file_loans_one_each_idx on public.file_loans (file_id, borrower_id) where returned_at is null;
@@ -252,8 +254,22 @@ as $$
   );
 $$;
 
+-- Who has a copy, for its owner.
+create function app.who_has_it(p_file uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'user_id', l.borrower_id, 'name', p.display_name, 'due_at', l.due_at,
+    'recalled', not app.loan_is_open(l.id)) order by l.due_at), '[]')
+  from public.file_loans l join public.profiles p on p.id = l.borrower_id
+  where l.file_id = p_file and l.returned_at is null and l.due_at > now();
+$$;
+
 revoke execute on function app.fingerprint(text), app.random_token(), app.in_club(uuid, uuid), app.file_offered(uuid, uuid, uuid),
-  app.copies_out(uuid), app.owner_is_reading(uuid), app.copies_free(uuid), app.loan_is_open(uuid)
+  app.copies_out(uuid), app.owner_is_reading(uuid), app.copies_free(uuid), app.loan_is_open(uuid), app.who_has_it(uuid)
   from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
@@ -487,10 +503,7 @@ as $$
         'my_loan', (select jsonb_build_object('id', l.id, 'due_at', l.due_at, 'open', app.loan_is_open(l.id))
                     from public.file_loans l
                     where l.file_id = f.id and l.borrower_id = auth.uid() and l.returned_at is null and l.due_at > now()),
-        'loans', case when f.owner_id = auth.uid() then coalesce((
-            select jsonb_agg(jsonb_build_object('id', l.id, 'user_id', l.borrower_id, 'name', p.display_name, 'due_at', l.due_at, 'recalled', not app.loan_is_open(l.id)) order by l.due_at)
-            from public.file_loans l join public.profiles p on p.id = l.borrower_id
-            where l.file_id = f.id and l.returned_at is null and l.due_at > now()), '[]') end,
+        'loans', case when f.owner_id = auth.uid() then app.who_has_it(f.id) end,
         'book', jsonb_build_object('id', b.id, 'title', b.title, 'authors', b.authors, 'published_year', b.published_year,
           'cover_url', coalesce(cb.cover_url, case when cb.id is null then ub.cover_url end, b.cover_url))
       ) order by fc.created_at desc)
@@ -542,7 +555,7 @@ end;
 $$;
 
 -- A way in to the computer that has a book you borrowed. From here on the file may be on a phone.
-create function public.loan_ticket(p_loan uuid)
+create function public.loan_ticket(p_loan uuid, p_phone uuid)
 returns jsonb
 language plpgsql
 volatile
@@ -555,16 +568,19 @@ begin
   from public.file_loans l
   join public.shared_files f on f.id = l.file_id
   join public.book_servers s2 on s2.id = f.server_id
-  where l.id = p_loan and l.borrower_id = auth.uid() and app.loan_is_open(l.id);
+  where p_phone is not null and l.id = p_loan and l.borrower_id = auth.uid() and app.loan_is_open(l.id)
+    and (p_phone = any (l.phones) or cardinality(l.phones) < 5)
+  for update of l;
   if not found then return null; end if;
-  update public.file_loans set fetched_at = coalesce(fetched_at, now()) where id = p_loan;
+  update public.file_loans set phones = phones || p_phone where id = p_loan and not p_phone = any (phones);
   return jsonb_build_object('ticket', app.new_ticket(s.id, p_loan), 'address', coalesce(s.address, s.home_address));
 end;
 $$;
 
--- Giving a book back. `p_deleted` is said only by the phone it was on, once the file is gone.
--- From anywhere else it is asked back, unless no phone ever got it.
-create function public.return_book_file(p_loan uuid, p_deleted boolean default false)
+-- Giving a book back. A phone or iPad says so once the file is gone from it (`p_phone`); the copy is
+-- free when it is gone from all of them. From the website, or while another still has it, the book
+-- is asked back from the rest.
+create function public.return_book_file(p_loan uuid, p_phone uuid default null)
 returns void
 language sql
 volatile
@@ -572,7 +588,8 @@ security definer
 set search_path = ''
 as $$
   update public.file_loans
-  set returned_at = case when p_deleted or fetched_at is null then now() end,
+  set phones = array_remove(phones, p_phone),
+      returned_at = case when cardinality(array_remove(phones, p_phone)) = 0 then now() end,
       recalled_at = coalesce(recalled_at, now())
   where id = p_loan and borrower_id = auth.uid() and returned_at is null;
 $$;
@@ -586,7 +603,7 @@ security definer
 set search_path = ''
 as $$
   update public.file_loans l
-  set returned_at = case when l.fetched_at is null then now() end,
+  set returned_at = case when cardinality(l.phones) = 0 then now() end,
       recalled_at = coalesce(l.recalled_at, now())
   from public.shared_files f
   where l.id = p_loan and f.id = l.file_id and f.owner_id = auth.uid() and l.returned_at is null;
@@ -618,7 +635,8 @@ as $$
     'lent', coalesce((
       select jsonb_agg(jsonb_build_object('file_id', f.id, 'server_id', f.server_id, 'file_key', f.file_key, 'book_id', f.book_id, 'format', f.format,
         'copies', f.copies, 'out', app.copies_out(f.id),
-        'back_by', (select min(l.due_at) from public.file_loans l where l.file_id = f.id and l.returned_at is null and l.due_at > now())))
+        'back_by', (select min(l.due_at) from public.file_loans l where l.file_id = f.id and l.returned_at is null and l.due_at > now()),
+        'loans', app.who_has_it(f.id)))
       from public.shared_files f
       where f.owner_id = auth.uid()
         and (exists (select 1 from public.shared_file_clubs fc where fc.file_id = f.id) or app.copies_out(f.id) > 0)), '[]')
@@ -703,14 +721,14 @@ revoke execute on function
   public.start_book_server_code(), public.connect_book_server(text, text), public.book_server_is_on(uuid, text, text, text),
   public.check_book_ticket(uuid, text, text), public.forget_book_server(uuid), public.my_book_server_ticket(uuid),
   public.share_book_file(uuid, uuid, text, uuid, text, int), public.set_shared_copies(uuid, int), public.stop_sharing_file(uuid, uuid),
-  public.club_book_files(uuid), public.borrow_book_file(uuid, uuid), public.loan_ticket(uuid), public.return_book_file(uuid, boolean),
+  public.club_book_files(uuid), public.borrow_book_file(uuid, uuid), public.loan_ticket(uuid, uuid), public.return_book_file(uuid, uuid),
   public.recall_book_file(uuid), public.my_book_lending(), public.operator_book_lending(),
   public.operator_set_book_lending(boolean, boolean), public.operator_set_club_lending(uuid, boolean)
   from public, anon, authenticated;
 grant execute on function
   public.start_book_server_code(), public.forget_book_server(uuid), public.my_book_server_ticket(uuid),
   public.share_book_file(uuid, uuid, text, uuid, text, int), public.set_shared_copies(uuid, int), public.stop_sharing_file(uuid, uuid),
-  public.club_book_files(uuid), public.borrow_book_file(uuid, uuid), public.loan_ticket(uuid), public.return_book_file(uuid, boolean),
+  public.club_book_files(uuid), public.borrow_book_file(uuid, uuid), public.loan_ticket(uuid, uuid), public.return_book_file(uuid, uuid),
   public.recall_book_file(uuid), public.my_book_lending(), public.operator_book_lending(),
   public.operator_set_book_lending(boolean, boolean), public.operator_set_club_lending(uuid, boolean)
   to authenticated;

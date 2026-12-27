@@ -19,7 +19,10 @@ struct OpenBookView: View {
 
     var body: some View {
         Group {
-            if book.isAway {
+            if let hold = BookPlaces.shared.lending.hold(book) {
+                // Borrowed and its time is up, or the reader's own while their copies are all out.
+                HeldBookView(book: book, hold: hold, cover: library.coverImage(for: book), api: api)
+            } else if book.isAway {
                 // Its file is in the reader's iCloud, or another of their places. Every way to open a
                 // book comes through here.
                 BookDownloadView(book: book, cover: library.coverImage(for: book)) { book = $0 }
@@ -43,7 +46,10 @@ struct OpenBookView: View {
             CloudLibrary.shared.openBook = id
             ListeningOn.shared.willOpen(id)
         }
-        .onDisappear { CloudLibrary.shared.openBook = nil }
+        .onDisappear {
+            CloudLibrary.shared.openBook = nil
+            BookPlaces.shared.lending.tidy()
+        }
         .closesForIncomingFile()
     }
 }
