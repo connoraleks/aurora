@@ -59,7 +59,8 @@ final class DropboxClient {
 
     /// Ends a visit to Dropbox's page: the code it gave becomes a sign-in.
     static func signIn(with code: String, of visit: Dropbox.Visit, transport: PlaceTransport) async throws -> DropboxSignIn {
-        let (data, answer) = try await reach { try await transport.data(for: Dropbox.exchange(code, of: visit)) }
+        // If only the answer was lost the code is used up, and it says so the second time.
+        let (data, answer) = try await reach { try await send(Dropbox.exchange(code, of: visit), by: transport, connecting: true) }
         guard answer.statusCode < 500 else { throw DropboxProblem.troubled }
         guard answer.statusCode == 200, let tokens = try? JSONDecoder().decode(Dropbox.Tokens.self, from: data),
               let refresh = tokens.refresh else { throw DropboxProblem.refused }
@@ -73,19 +74,40 @@ final class DropboxClient {
         do { return try await work() } catch { throw DropboxProblem.from(error) }
     }
 
+    /// Sends a request, and again when the connection drops, as it can right after the reader comes
+    /// back from Dropbox's page or changes networks. iOS repeats only plain GETs by itself, and
+    /// everything here is a POST; none of it changes anything there. `connecting`: also when there
+    /// seems to be no connection at all, which otherwise is said at once.
+    private static func send(_ request: URLRequest, by transport: PlaceTransport, connecting: Bool = false) async throws -> (Data, HTTPURLResponse) {
+        for pause in [0.4, 1.2] {
+            do {
+                return try await transport.data(for: request)
+            } catch let error as URLError where passing.contains(error.code) || (connecting && error.code == .notConnectedToInternet) {
+                try await Task.sleep(for: .seconds(pause))
+            }
+        }
+        return try await transport.data(for: request)
+    }
+
+    private static let passing: Set<URLError.Code> = [.networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed]
+
     // MARK: - Asking
 
     func ask<T: Decodable & Sendable>(_ type: T.Type, _ request: URLRequest) async throws -> T {
-        let (data, _) = try await signedIn(request) { try await self.transport.data(for: $0) } answer: { ($0.1, $0.0) }
+        let (data, _) = try await signedIn(request) { try await Self.send($0, by: self.transport) } answer: { ($0.1, $0.0) }
         return try await Task.detached(priority: .userInitiated) {
             guard let value = try? JSONDecoder().decode(T.self, from: data) else { throw DropboxProblem.troubled }
             return value
         }.value
     }
 
-    /// Everything in a folder and the folders in it.
+    /// Everything in a folder and the folders in it. `""` is the app's own, which is empty when it
+    /// isn't there: the reader deleted it, or Dropbox hasn't made it yet.
     func entries(in folder: String = "") async throws -> [Dropbox.Entry] {
-        var listing = try await ask(Dropbox.Listing.self, Dropbox.list(folder))
+        var listing: Dropbox.Listing
+        do {
+            listing = try await ask(Dropbox.Listing.self, Dropbox.list(folder))
+        } catch DropboxProblem.gone where folder.isEmpty { return [] }
         var found = listing.entries.compactMap(\.value)
         // More pages than any reader has, so an answer that repeats itself can't keep this going.
         for _ in 0 ..< 100 {
@@ -124,7 +146,7 @@ final class DropboxClient {
     private func renew(after token: String) async throws {
         // Renewed while this request was on its way.
         guard token == signIn.accessToken else { return }
-        let (data, answer) = try await Self.reach { try await transport.data(for: Dropbox.renew(signIn.refreshToken, key: key)) }
+        let (data, answer) = try await Self.reach { try await Self.send(Dropbox.renew(signIn.refreshToken, key: key), by: transport) }
         // The reader took the app out of their Dropbox settings, say.
         if answer.statusCode == 400 || answer.statusCode == 401 { throw DropboxProblem.signedOut }
         guard answer.statusCode == 200, let tokens = try? JSONDecoder().decode(Dropbox.Tokens.self, from: data) else { throw DropboxProblem.troubled }
