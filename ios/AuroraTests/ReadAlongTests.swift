@@ -418,6 +418,92 @@ final class ReadAlongTests: XCTestCase {
         XCTAssertEqual(along.phase, .needsLine)
     }
 
+    // MARK: Listening with the book closed
+
+    /// Connor, 2026-12-26: going to see what a friend is up to ended Listening, and coming back
+    /// meant starting it again.
+    func testListeningGoesOnWithTheBookClosed() async {
+        var places: [Position] = []
+        let along = make(.listen)
+        along.onNarratedWithoutPage = { places.append($0) }
+        along.start()
+        await settle()
+        ear.onEvent?(.started)
+        say(200 ..< 212)
+        XCTAssertTrue(places.isEmpty)
+        // They had wandered off in the book first.
+        pages.readerGoes(to: 2)
+        XCTAssertTrue(along.isLookingAway)
+
+        XCTAssertTrue(along.pageClosed())
+        let left = (pages.page, pages.turns, pages.jumps)
+        say(212 ..< 300)
+        XCTAssertTrue(ear.isOn)
+        XCTAssertEqual(along.phase, .running)
+        XCTAssertEqual(places.last?.index, 1)
+        XCTAssertEqual(places.last?.offset ?? 0, 299 * 6 - 1000, accuracy: 12)
+        XCTAssertEqual(along.narratedPlace, places.last)
+        XCTAssertTrue(left == (pages.page, pages.turns, pages.jumps), "the old page is left alone")
+
+        // Back in the book, on a page that opens at the narrator.
+        let again = Pages()
+        again.page = 17
+        again.readAlong = along
+        along.pages = again
+        along.pageOpened()
+        XCTAssertFalse(along.isLookingAway)
+        let count = places.count
+        say(300 ..< 306)
+        XCTAssertEqual(places.count, count)
+        XCTAssertEqual(again.page, 18)
+        XCTAssertNotNil(again.mark)
+        XCTAssertFalse(along.hasPill, "nothing to start again")
+    }
+
+    /// Nobody is looking at the page the other two move, and nothing is being heard yet while
+    /// iOS is still asking.
+    func testOnlyListeningThatIsOnOutlivesThePage() async {
+        for version in [ReadAlong.Version.follow, .pace] {
+            let along = make(version)
+            along.start()
+            await settle()
+            _ = along.tapped(line: Position(index: 0, offset: 0))
+            XCTAssertEqual(along.phase, .running)
+            XCTAssertFalse(along.pageClosed())
+            XCTAssertEqual(along.phase, .off)
+        }
+        let along = make(.listen)
+        XCTAssertFalse(along.pageClosed(), "never started")
+        along.start()
+        XCTAssertEqual(along.phase, .starting)
+        XCTAssertFalse(along.pageClosed())
+        XCTAssertFalse(ear.isOn)
+    }
+
+    /// An audiobook that was put away mustn't leave the phone sharing for hours.
+    func testListeningEndsWhenTheAudiobookIsGoneAndTheBookIsClosed() async {
+        var active: [Bool] = []
+        let along = make(.listen)
+        along.onActiveChange = { active.append($0) }
+        along.start()
+        await settle()
+        ear.onEvent?(.started)
+        say(200 ..< 212)
+        pass(ReadAlong.quietLimit + 60, along)
+        XCTAssertTrue(along.isActive, "with the page open it waits as long as it takes")
+
+        XCTAssertTrue(along.pageClosed())
+        pass(ReadAlong.quietLimit - 60, along)
+        XCTAssertTrue(along.isActive)
+        say(212 ..< 216)
+        pass(ReadAlong.quietLimit - 60, along)
+        XCTAssertTrue(along.isActive, "heard again in between")
+        pass(120, along)
+        XCTAssertFalse(ear.isOn)
+        guard case .stopped = along.phase else { return XCTFail("\(along.phase)") }
+        XCTAssertEqual(active, [true, false])
+    }
+
     // MARK: My pace
 
     /// 240 words a minute here is 24 characters a second: a page takes about 4.2 seconds.

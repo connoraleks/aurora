@@ -1331,6 +1331,8 @@ body:has([data-chat]) [data-tab-bar] { display: none; }
 .shelf-sample { --label-h: 2rem; --shelf-face: 11px; padding-bottom: var(--shelf-face); }
 .shelf-sample[data-edge="labels"] { --shelf-face: calc(var(--label-h) + 12px); }
 .shelf-sample-board { inset-inline: 0; bottom: 0; height: var(--shelf-face); padding-inline: 0.5rem; }
+/* About as wide as a cover, however wide the sample is. */
+.shelf-sample-board > .shelf-label { max-width: 8rem; margin-inline: auto; }
 [data-shelf="glass"] .shelf-plank > span,
 [data-shelf="glass"] > .shelf-sample-board {
   -webkit-backdrop-filter: blur(6px);

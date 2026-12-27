@@ -73,7 +73,9 @@ export function ProfileArrangeMenu({
       <p className="px-3 pt-2 text-sm font-semibold text-ink">How others see your bookcase</p>
       <p className="px-3 pb-1 text-xs text-ink-muted">Your own Library keeps its own arrangement.</p>
       {/* Near the top: the long menu scrolls, and the look is what people notice first. */}
-      <BookcaseLookLink />
+      <div className="mt-1 border-t border-line pt-1">
+        <BookcaseLookLink />
+      </div>
       <div role="group" aria-label="Group by" className="border-t border-line pt-1">
         <p className={menuHeading}>Group by</p>
         {ARRANGEMENTS.map((by) => {

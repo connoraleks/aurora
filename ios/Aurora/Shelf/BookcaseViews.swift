@@ -850,6 +850,11 @@ private struct StackTile<Item: BookcaseItem>: View {
             if let face, face.edge == .labels {
                 ShelfEdgeLabel(label: .stack(name, count: entries.count, years: years), face: face)
                     .mirrors(entries.first.map { $0.coverPicture(image($0)) }, in: face)
+            } else if face?.edge == .names {
+                ThinName(title: name, count: entries.count)
+            } else if face != nil {
+                // Thin, with ratings: their average, so its row says one kind of thing.
+                if let rating = ShelfLabel.stackRating(entries.map(\.rating)) { Stars(rating: rating, size: 10) }
             } else {
                 HStack(alignment: .firstTextBaseline) {
                     Text(name).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
@@ -984,7 +989,10 @@ private struct CoverTile<Item: BookcaseItem>: View {
                                             percent: item.progressPercent, rating: item.rating, note: note), face: face)
                     .mirrors(item.coverPicture(image), in: face)
             } else if let loan {
+                // Who has it matters more than its name, whatever the edge.
                 Text(loan.words).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            } else if face?.edge == .names {
+                ThinName(number: note.number, title: item.bookcaseTitle)
             } else {
                 if let caption = note.text {
                     Text(caption).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)

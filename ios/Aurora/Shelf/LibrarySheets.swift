@@ -6,8 +6,8 @@ import SwiftUI
 ///
 /// - Which books show: a status, only books or only comics, one of your tags. While something
 ///   is on, the button turns cream and a line under it names what.
-/// - How they look: covers, spines or a list, Group by, Sort by, Stack series and the
-///   bookcase's look, and Select books last.
+/// - How they look: covers, spines or a list, the shelf style and the way to the rest of the
+///   bookcase's look, Group by, Sort by, Stack series, and Select books last.
 ///
 /// Matches the website's options panel (src/components/library-options.tsx, with
 /// library-filter-panel.tsx and library-view-panel.tsx). Shelves are in the menu under the open
@@ -391,7 +391,11 @@ struct LibraryViewOptions: View {
     var sort: Binding<BookcaseSort>? = nil
     /// One of your own shelves: offer My order (drag covers to move them).
     var ownOrder = false
-    /// Opens Bookcase look (shelf style and keepsakes) once this sheet is away.
+    /// Your own Library: the boards your books stand on, changed at once behind this sheet.
+    var shelfStyle: Binding<ShelfLook.Style>? = nil
+    /// Why the shelf style went back to what it was.
+    var shelfStyleError: String? = nil
+    /// Opens Bookcase look (the shelf style, what's behind it and keepsakes) once this sheet is away.
     var bookcaseLook: (() -> Void)? = nil
     /// Starts picking several books once this sheet is away.
     var selectBooks: (() -> Void)? = nil
@@ -410,14 +414,33 @@ struct LibraryViewOptions: View {
                 .labelsHidden()
                 .frame(maxWidth: 480)
             }
+            if shelfStyle != nil || bookcaseLook != nil { look }
             if let arrangement { groupAndSort(arrangement) }
             if let sort {
                 ChipGroup("Sort by") {
                     ForEach(LibraryOptions.sorts(ownOrder: ownOrder)) { ChoiceChip($0.label, value: $0, selection: sort) }
                 }
             }
-            if arrangement != nil || bookcaseLook != nil || selectBooks != nil { rows }
+            if arrangement != nil || selectBooks != nil { rows }
             if let note { Text(note).font(.footnote).foregroundStyle(Theme.inkMuted) }
+        }
+    }
+
+    /// How your bookcase is built: a tap on a shelf style changes it at once, and the row under them
+    /// opens the rest. A list has no boards to change.
+    private var look: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let shelfStyle, layout != .list {
+                ChipGroup("Shelf style", wraps: false) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ShelfStyleTiles(style: shelfStyle, across: 5).frame(maxWidth: 480)
+                        if let shelfStyleError { Text(shelfStyleError).font(.footnote).foregroundStyle(Theme.danger) }
+                    }
+                }
+            }
+            if let bookcaseLook {
+                linkRow("Bookcase look", detail: shelfStyle == nil || layout == .list ? "Shelf style and keepsakes" : "Shelf edge, back and keepsakes", action: bookcaseLook)
+            }
         }
     }
 
@@ -451,18 +474,10 @@ struct LibraryViewOptions: View {
                 }
                 .padding(.vertical, 10)
                 .frame(minHeight: 44)
-                if bookcaseLook != nil || selectBooks != nil { RowDivider() }
+                if selectBooks != nil { RowDivider() }
             }
-            // Side by side where there's room.
-            let links = wide ? AnyLayout(HStackLayout(spacing: 24)) : AnyLayout(VStackLayout(spacing: 0))
-            links {
-                if let bookcaseLook {
-                    linkRow("Bookcase look", detail: "Shelf style and keepsakes", action: bookcaseLook)
-                }
-                if bookcaseLook != nil, selectBooks != nil, !wide { RowDivider() }
-                if let selectBooks {
-                    linkRow("Select books", detail: "Move, shelve or stack several at once", action: selectBooks)
-                }
+            if let selectBooks {
+                linkRow("Select books", detail: "Move, shelve or stack several at once", action: selectBooks)
             }
         }
     }

@@ -61,6 +61,15 @@ export function stackShelfLabel(name: string, count: number, years: string | nul
   return { number: null, title: name, second: { kind: "text", text: countLabel(count) }, end: years };
 }
 
+/**
+ * The stars under a stack on a thin edge (1 to 10 halves): the average of the ratings its books
+ * have, to the nearest half star. Null when none is rated.
+ */
+export function stackRating(ratings: readonly (number | null | undefined)[]): number | null {
+  const rated = ratings.filter((r) => r != null);
+  return rated.length > 0 ? Math.round(rated.reduce((sum, r) => sum + r, 0) / rated.length) : null;
+}
+
 /** A book of a series that isn't in the library. */
 export function missingShelfLabel(title: string, position: number | null = null): ShelfLabel {
   return { number: position != null ? `#${position}` : null, title, second: { kind: "text", text: "Not in your library" }, end: null };

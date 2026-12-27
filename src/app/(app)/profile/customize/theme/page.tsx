@@ -8,8 +8,9 @@ import { PageEditor } from "../page-editor";
 export const metadata: Metadata = { title: "Theme" };
 
 /**
- * The Theme step of Customize your page on its own, for Settings and Search: back and Save
- * lead to where you opened it. The iPhone app opens the same single step as a sheet.
+ * Theme and colors, for Settings and Search: the Theme step of Customize your page with Bookcase
+ * look over it, and nothing else. Back and Save lead to where you opened it. The iPhone app opens
+ * the same as a sheet.
  */
 export default async function ThemePage() {
   const [page, me] = await Promise.all([getMyPage(), getMyProfile()]);

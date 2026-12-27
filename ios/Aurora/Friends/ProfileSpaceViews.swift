@@ -690,7 +690,8 @@ struct CustomizePageSheet: View {
     /// Debug layout harness only: show these settings and choices instead of loading yours.
     var preview: Preview? = nil
     /// Show this one step and nothing else: Bookcase look, from the Library's options, "How
-    /// others see your bookcase" or a keepsake, Theme, from Settings and Search, or the step a
+    /// others see your bookcase" or a keepsake, Theme, from Settings and Search (with a row to Bookcase
+    /// look, so everything about how the app looks is there), or the step a
     /// panel's Change on your page is about. The sheet is then that step's page, so closing it goes back to where it was
     /// opened, never to the list of steps (which you didn't come from).
     var startStep: Step? = nil
@@ -776,6 +777,7 @@ struct CustomizePageSheet: View {
             Group {
                 if let startStep { stepPage(startStep) } else { stepList }
             }
+            .navigationDestination(for: Step.self) { stepPage($0) }
             .sheetCloseToolbarItem()
         }
         // On the stack, not the list: the list comes back into view each time a step is
@@ -822,13 +824,7 @@ struct CustomizePageSheet: View {
         Form {
             if loaded {
                 Section {
-                    ForEach(Step.allCases, id: \.self) { step in
-                        NavigationLink(value: step) {
-                            LabeledContent(step.title) {
-                                Text(summary(step)).lineLimit(1)
-                            }
-                        }
-                    }
+                    ForEach(Step.allCases, id: \.self) { stepRow($0) }
                 } footer: {
                     Text("Everything is saved together when you tap Save.")
                 }
@@ -842,7 +838,15 @@ struct CustomizePageSheet: View {
         .navigationTitle("Customize your page")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { saveToolbarItem }
-        .navigationDestination(for: Step.self) { stepPage($0) }
+    }
+
+    /// A step's row, with what's chosen now; it opens the step's page.
+    private func stepRow(_ step: Step) -> some View {
+        NavigationLink(value: step) {
+            LabeledContent(step.title) {
+                Text(summary(step)).lineLimit(1)
+            }
+        }
     }
 
     /// Before your page is here. Nothing can be changed without it: a page that didn't load would
@@ -915,6 +919,8 @@ struct CustomizePageSheet: View {
         case .status: statusSection
         case .bookplate: BookplateEditorSection(plate: $settings.bookplate, name: settings.displayName, title: "")
         case .theme:
+            // Opened on its own there's no list to find it in.
+            if startStep == .theme { Section { stepRow(.shelfLook) } }
             themeSection
             themeBookSection
         case .shelfLook: ShelfLookEditorSection(look: $settings.shelfLook, earned: settings.keepsakesEarned, showsTitle: false)

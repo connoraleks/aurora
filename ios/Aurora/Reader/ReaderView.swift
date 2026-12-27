@@ -37,7 +37,8 @@ struct ReaderView: View {
     @Environment(\.foldPosture) private var foldPosture
 
     init(book: LocalBook, library: LibraryStore, sessions: SessionLog, api: AuroraAPI?) {
-        let model = ReaderModel(book: book, library: library, sessions: sessions, api: api)
+        // The same one when Listening went on with this book closed.
+        let model = ListeningOn.shared.model(for: book.id) ?? ReaderModel(book: book, library: library, sessions: sessions, api: api)
         // Known before the first page is drawn, so an Auto page doesn't open light and flip.
         model.setSystemAppearance(isDark: AppearancePrefs.appIsDark())
         _model = State(initialValue: model)
@@ -172,10 +173,7 @@ struct ReaderView: View {
                 model.flush()
             }
         }
-        .onDisappear {
-            model.readAlong.stop()
-            model.flush()
-        }
+        .onDisappear { ListeningOn.shared.pageClosed(model) }
         .sheet(isPresented: $showsContents) { ReaderContentsSheet(model: model, isPresented: $showsContents) }
         .sheet(isPresented: $showsSettings) { ReaderSettingsSheet(model: model) }
         .sheet(isPresented: $showsSearch) { ReaderSearchSheet(model: model, search: search, isPresented: $showsSearch) }
@@ -184,10 +182,13 @@ struct ReaderView: View {
         .sheet(item: Binding(get: { model.pickedWord }, set: { model.pickedWord = $0 })) { picked in
             WordSheet(model: model, picked: picked)
         }
+        // Again out here: `onReaderPage` above is inside the sheets' reach, so they never heard it.
+        .environment(\.readerDepth, 1)
     }
 
     private func appeared() {
         followApp()
+        ListeningOn.shared.pageOpened(model)
         if let words = ReaderSearchHarness.query {
             search.query = words
             showsSearch = true
@@ -407,7 +408,7 @@ struct ReaderView: View {
 
     private func closeButton(size: CGFloat) -> some View {
         ReaderBarButton(systemImage: "xmark", label: "Close book", size: size) {
-            model.flush()
+            model.save()
             dismiss()
         }
     }

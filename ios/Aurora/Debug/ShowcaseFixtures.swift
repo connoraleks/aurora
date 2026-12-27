@@ -420,6 +420,24 @@ enum ShowcaseFixtures {
                 "nominator": ["username": people.first { $0.0 == n.1 }!.1, "display_name": people.first { $0.0 == n.1 }!.2],
             ]
         }
+        // `-showcaseHome sociable,nominating`: a round taking nominations, one of them yours and one
+        // from two wishlists, and a last round that closed with one book and no votes.
+        if Showcase.homeState.contains("nominating") {
+            let last = id(565)
+            t["book_rounds"] = [(round, "February pick", "nominating"), (last, "January pick", "closed")].enumerated().map { i, r in
+                [
+                    "id": s(r.0), "club_id": s(club), "title": r.1, "status": r.2, "nominations_per_member": 2,
+                    "winner_book_id": i == 1 ? s(rivers) as Any : NSNull(), "created_at": ago(minutes: Double(60 * 24 * (4 + i * 30))), "closed_at": NSNull(),
+                ] as [String: Any]
+            }
+            t["round_nominations"] = [(round, tide, me, false), (round, ember, me, true), (last, rivers, me, false)].enumerated().map { i, n in
+                [
+                    "id": s(id(566 + i)), "round_id": s(n.0), "book_id": s(n.1), "nominated_by": s(n.2), "from_overlap": n.3,
+                    "pitch": n.3 ? "On 2 wishlists" as Any : NSNull(), "created_at": ago(minutes: Double(5000 - i * 100)), "book": book(n.1),
+                    "nominator": ["username": people.first { $0.0 == n.2 }!.1, "display_name": people.first { $0.0 == n.2 }!.2],
+                ] as [String: Any]
+            }
+        }
         t["round_ballots"] = []
         t["polls"] = [[
             "id": s(id(571)), "club_id": s(club), "question": "Snack theme for Thursday?", "allow_multiple": false,
@@ -556,7 +574,7 @@ enum ShowcaseFixtures {
             guard let look = Showcase.shelfLook else { return nil }
             return [[
                 "arrange": "status", "stack_series": false, "show_dates": true, "pinned": [String](),
-                "shelf": look.shelf.rawValue, "back": look.back.rawValue, "keepsakes": look.keepsakes.map(\.rawValue),
+                "shelf": look.shelf.rawValue, "back": look.back.rawValue, "edge": look.edge.rawValue, "keepsakes": look.keepsakes.map(\.rawValue),
                 "keepsake_spots": Dictionary(uniqueKeysWithValues: look.spots.map { keepsake, spot in
                     var fields: [String: Any] = ["section": spot.section]
                     fields["before"] = spot.before
@@ -651,9 +669,12 @@ enum ShowcaseFixtures {
                     "wanted_by": wanted.map(s), "wanted_count": wanted.count, "in_club": inClub, "nominated": !inClub,
                 ] as [String: Any]
             }
+        case "round_results":
+            return [["nomination_id": s(id(568)), "book_id": s(rivers), "points": 0, "first_place": 0, "ballots": 0]]
         case "club_vote_books":
             guard sociable else { return [Any]() }
-            return [(ember, [me, leo]), (orchard, [priya, leo]), (salt, [priya]), (tide, [me])].map { b, wanted in
+            let nominated = Showcase.homeState.contains("nominating") ? [ember, tide] : []
+            return [(ember, [me, leo]), (orchard, [priya, leo]), (salt, [priya]), (tide, [me])].filter { !nominated.contains($0.0) }.map { b, wanted in
                 let row = book(b)
                 return [
                     "match_key": s(b), "book_id": s(b), "title": row["title"] ?? "", "authors": row["authors"] ?? [String](), "cover_url": NSNull(),

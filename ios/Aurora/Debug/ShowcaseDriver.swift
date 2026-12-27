@@ -57,6 +57,14 @@ enum ShowcaseDriver {
         // Settings > Reading.
         case "settings-reading":
             return [.wait(2), .tap("Settings"), .wait(2), .scroll(900, 0.8), .wait(2)]
+        // Settings > Theme and colors.
+        case "settings-theme":
+            return [.wait(2), .tap("Settings"), .wait(2), .tap("Theme and colors…"), .wait(2.5)]
+        // The Library's options (`showcase-library`), and a shelf style picked in them.
+        case "library-options":
+            return [.wait(4), .tap("Filter and view"), .wait(2)]
+        case "library-shelf-style":
+            return [.wait(4), .tap("Filter and view"), .wait(2), .tap("Oak"), .wait(2)]
         // Your files, from the Library (with `-showcaseCloud on`), and a book that has to download.
         case "library-files":
             return [.wait(4), .tap("See all"), .wait(2)]

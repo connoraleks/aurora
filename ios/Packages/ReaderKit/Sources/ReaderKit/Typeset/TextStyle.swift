@@ -49,6 +49,8 @@ public struct ReaderTheme: Hashable {
 public extension NSAttributedString.Key {
     /// On a footnote reference: the footnote's element id.
     static let readerNoteRef = NSAttributedString.Key("aurora.reader.noteRef")
+    /// On a heading's text: it opens what follows, so a page never squeezes it in at its foot.
+    static let readerHeading = NSAttributedString.Key("aurora.reader.heading")
 }
 
 /// Supplies the book's images to the typesetter.
