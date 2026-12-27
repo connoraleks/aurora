@@ -856,6 +856,11 @@ private struct StackTile<Item: BookcaseItem>: View {
             if let face, face.edge == .labels {
                 ShelfEdgeLabel(label: .stack(name, count: entries.count, years: years), face: face)
                     .mirrors(entries.first.map { $0.coverPicture(image($0)) }, in: face)
+            } else if face?.edge == .names {
+                ThinName(title: name, count: entries.count)
+            } else if face != nil {
+                // Thin, with ratings: their average, so its row says one kind of thing.
+                if let rating = ShelfLabel.stackRating(entries.map(\.rating)) { Stars(rating: rating, size: 10) }
             } else {
                 HStack(alignment: .firstTextBaseline) {
                     Text(name).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
@@ -970,7 +975,7 @@ private extension BookcaseItem {
 }
 
 /// A book standing on a shelf: its cover, with a label set into the board under it. `plain` is what
-/// goes under the cover instead, on a thin board or with none.
+/// goes under the cover instead, on a thin board without names or with no board.
 struct LabeledCover<Plain: View>: View {
     let title: String
     let author: String?
@@ -991,6 +996,8 @@ struct LabeledCover<Plain: View>: View {
             if let face, face.edge == .labels {
                 ShelfEdgeLabel(label: label, face: face)
                     .mirrors(picture, in: face)
+            } else if face?.edge == .names {
+                ThinName(number: label.number, title: label.title)
             } else {
                 plain
             }

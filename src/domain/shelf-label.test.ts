@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { contrast, mix } from "./app-theme";
-import { bookShelfLabel, keepsakeShelfLabel, missingShelfLabel, stackShelfLabel } from "./shelf-label";
+import { bookShelfLabel, keepsakeShelfLabel, missingShelfLabel, stackRating, stackShelfLabel } from "./shelf-label";
 import { KEEPSAKES, SHELF_LABEL_COLORS, SHELF_STYLES } from "./shelf-look";
 
 /** A label's fill as a color and how solid it is: glass lets some of the reflection through. */
@@ -54,5 +54,14 @@ describe("shelf labels", () => {
       expect(contrast(c.star, fill), style).toBeGreaterThanOrEqual(3);
       expect(swift, style).toContain(`case .${style}: LabelColors(fill: Tint("${hex}"${alpha < 1 ? `, ${alpha}` : ""}), ink: Tint("${c.ink}"), quiet: Tint("${c.quiet}"), star: Tint("${c.star}"))`);
     }
+  });
+
+  it("gives a stack on a thin shelf the average of its ratings, to the nearest half star", () => {
+    // The same cases as ShelfLabelTests.swift.
+    expect(stackRating([9, 8])).toBe(9);
+    expect(stackRating([10, null, 7])).toBe(9);
+    expect(stackRating([6, 7, 6])).toBe(6);
+    expect(stackRating([null, undefined])).toBeNull();
+    expect(stackRating([])).toBeNull();
   });
 });

@@ -5,7 +5,7 @@ import { LitBook } from "@/components/ui/book-cover";
 import type { ShelfLabel } from "@/domain/shelf-label";
 import type { ShelfEdge, ShelfLook } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
-import { BookGlow, CoverReflection, ShelfEdgeLabel, shelfProps } from "./shelf-look";
+import { BookGlow, CoverReflection, ShelfEdgeLabel, shelfProps, ThinName } from "./shelf-look";
 
 /**
  * Covers standing on boards, as many to a row as fit: your bookcase and a club's library. Each
@@ -27,8 +27,9 @@ export function CoverShelf({ look, className, ...props }: { look?: Pick<ShelfLoo
 }
 
 /**
- * One book standing on the shelf: its cover, then its label on the shelf's edge. On a thin edge,
- * or with no shelf style (`edge` null), `below` stands under the cover instead.
+ * One book standing on the shelf: its cover, then its label on the shelf's edge. On a thin edge its
+ * name or `below` stands under the cover instead (ShelfEdge), and with no shelf style (`edge` null)
+ * `below`.
  */
 export function ShelfTile({
   href,
@@ -64,7 +65,7 @@ export function ShelfTile({
         {edge && <CoverReflection title={book.title} src={book.cover_url} />}
         <span aria-hidden className="shelf-shadow absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
       </span>
-      {edge === "labels" ? <ShelfEdgeLabel label={label} named /> : below}
+      {edge === "labels" ? <ShelfEdgeLabel label={label} named /> : edge === "names" ? <ThinName number={label.number} title={label.title} /> : below}
     </Link>
   );
 }

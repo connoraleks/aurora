@@ -140,6 +140,8 @@ final class ReadAlong {
     @ObservationIgnored var onActiveChange: ((Bool) -> Void)?
     /// Whether another app is playing sound (the only thing iOS says about it).
     @ObservationIgnored var isAudioPlaying: () -> Bool = { false }
+    /// Where the narration is while there's no page to turn (`pageClosed`).
+    @ObservationIgnored var onNarratedWithoutPage: ((Position) -> Void)?
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
@@ -178,6 +180,13 @@ final class ReadAlong {
 
     /// Where the narration was last known to be, and when: switching versions carries on from it.
     @ObservationIgnored private var narrated: (position: Position, at: Date)?
+    /// The reader left the book, and Listening went on without it.
+    @ObservationIgnored private(set) var isPageClosed = false
+    /// When the narrator was last followed, or the page closed.
+    @ObservationIgnored private var lastFollowed = Date.distantPast
+    /// With the book closed there's nothing on screen to say Listening is on, so an audiobook
+    /// that was put away mustn't leave the phone sharing for hours.
+    static let quietLimit: TimeInterval = 15 * 60
     /// Known longer ago than this, the narration could be anywhere: ask for the line again.
     private static let carryOver: TimeInterval = 30
 
@@ -342,6 +351,39 @@ final class ReadAlong {
         follower = nil
         heard = HeardWords()
         mark(nil)
+    }
+
+    // MARK: - Without the page
+
+    /// The reader left the book for another screen of the app. Listening goes on, since the
+    /// narrator does; the other versions end, because nobody is looking at the page they move.
+    /// False when nothing goes on.
+    func pageClosed() -> Bool {
+        pages = nil
+        // Still asking iOS about sharing: there's nothing to go on with yet.
+        guard version == .listen, phase == .finding || phase == .running else {
+            stop()
+            return false
+        }
+        isPageClosed = true
+        isLookingAway = false
+        lastFollowed = now()
+        return true
+    }
+
+    /// Back on the page, which opens where the narration is.
+    func pageOpened() {
+        isPageClosed = false
+        isLookingAway = false
+    }
+
+    /// Where the narration was last known to be.
+    var narratedPlace: Position? { narrated?.position }
+
+    /// Listening ended while the book was closed: its page says why.
+    func endedWithoutPage(_ reason: String) {
+        guard phase == .off else { return }
+        phase = .stopped(reason)
     }
 
     // MARK: - Follow along
@@ -624,6 +666,7 @@ final class ReadAlong {
         let phase: Phase = matcher.place == nil || matcher.isLost ? .finding : .running
         if phase != self.phase { self.phase = phase }
         guard moved, let newest = matcher.newest else { return }
+        lastFollowed = now()
         hearSound()
         let at = spokenAt ?? (follower?.seconds ?? 0) - Self.usualLateness
         follower?.hear(word: newest, at: at)
@@ -691,6 +734,12 @@ final class ReadAlong {
     func tick() {
         guard isActive else { return }
         if version == .listen { hearSound() }
+        if isPageClosed, now().timeIntervalSince(lastFollowed) > Self.quietLimit {
+            endWork()
+            phase = .stopped("Listening ended after \(Int(Self.quietLimit / 60)) minutes without your audiobook.")
+            onActiveChange?(false)
+            return
+        }
         if version == .follow {
             watchPlayback()
             if let clock, let progress, phase == .running, clock.character(at: now()) >= Double(progress.total) {
@@ -710,6 +759,10 @@ final class ReadAlong {
             return
         }
         narrated = (position, now())
+        if isPageClosed {
+            onNarratedWithoutPage?(position)
+            return
+        }
         guard let pages, !isBookClosed(), pages.canMoveForNarration else { return }
         let distance = pages.narrationDistance(to: position)
         if distance == .onScreen {

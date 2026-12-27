@@ -1,7 +1,7 @@
 import SwiftUI
 
 // The parts of the Bookcase look step (Customize your page) that the Make it yours walkthrough
-// shows too.
+// shows too, and the shelf styles in the Library's options.
 
 /// A titled group of choices in one row of a form or on a card.
 struct ChoiceGroup<Content: View>: View {
@@ -49,32 +49,56 @@ struct ShelfStyleChoices: View {
     @Binding var look: ShelfLook
 
     var body: some View {
-        ChoiceGroup(title: "Shelf style") {
-            // Three across and then two: five would squeeze the names on a phone.
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                ForEach(ShelfLook.Style.allCases) { style in
-                    OutlinedChoice(label: style.label, selected: look.shelf == style, action: { look.shelf = style }) {
-                        VStack(spacing: 6) {
-                            ShelfSample(style: style) { ShelfSpines() }.padding(.horizontal, 8)
-                            Text(style.label).font(.caption).foregroundStyle(look.shelf == style ? Theme.ink : Theme.inkMuted)
-                        }
-                        .padding(.top, 4)
+        // Three across and then two: beside a form's margins five would squeeze the names on a phone.
+        ChoiceGroup(title: "Shelf style") { ShelfStyleTiles(style: $look.shelf, across: 3) }
+    }
+}
+
+/// The boards your books can stand on, each drawn with a few books on it. The website's are in
+/// src/components/shelf-style-tiles.tsx.
+struct ShelfStyleTiles: View {
+    @Binding var style: ShelfLook.Style
+    let across: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Larger text needs the room for the names.
+        let columns = typeSize > .xLarge ? min(across, 3) : across
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
+            ForEach(ShelfLook.Style.allCases) { choice in
+                OutlinedChoice(label: choice.label, selected: style == choice, action: { style = choice }) {
+                    VStack(spacing: 6) {
+                        ShelfSample(style: choice) { ShelfSpines() }.padding(.horizontal, across > 3 ? 0 : 8)
+                        Text(choice.label).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundStyle(style == choice ? Theme.ink : Theme.inkMuted)
                     }
+                    .padding(.top, 4)
                 }
             }
         }
     }
 }
 
-/// The front of each shelf: labels set into a tall board, or a thin board with the stars under it.
+extension ShelfLabel {
+    /// What the big sample shelf's label says when that edge is picked: what goes there, as it
+    /// stands for every book on it. Nil on a thin edge.
+    static func sample(_ look: ShelfLook) -> ShelfLabel? {
+        look.edge == .labels ? .book(title: "Book title", author: nil, status: "finished", percent: 100, rating: 9) : nil
+    }
+}
+
+/// The front of each shelf: labels set into a tall board, or a thin board with the stars or the name under it.
 /// Only offered with a shelf style.
 struct ShelfEdgeChoices: View {
     @Binding var look: ShelfLook
+    @Environment(\.dynamicTypeSize) private var typeSize
     private static let rating = 9
 
     var body: some View {
+        // The largest text needs a choice's whole width, or its words break in the middle.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
         ChoiceGroup(title: "Shelf edge") {
-            HStack(alignment: .top, spacing: 8) {
+            layout {
                 ForEach(ShelfLook.Edge.allCases) { edge in
                     OutlinedChoice(label: edge.label, selected: look.edge == edge, action: { look.edge = edge }) {
                         VStack(spacing: 6) {
@@ -82,19 +106,23 @@ struct ShelfEdgeChoices: View {
                                 ShelfSample(style: look.shelf, label: edge == .labels ? .book(title: "Dune", author: nil, status: "finished", percent: 100, rating: Self.rating) : nil) {
                                     ShelfSpines().frame(maxWidth: .infinity)
                                 }
-                                if edge == .thin { Stars(rating: Self.rating, size: 10).padding(.leading, 6) }
+                                switch edge {
+                                case .labels: EmptyView()
+                                case .thin: Stars(rating: Self.rating, size: 10).padding(.leading, 6)
+                                case .names: ThinName(title: "Dune").padding(.leading, 6)
+                                }
                             }
                             .frame(maxWidth: 140)
                             .accessibilityHidden(true)
                             Spacer(minLength: 0)
-                            Text(edge.label).font(.caption).foregroundStyle(look.edge == edge ? Theme.ink : Theme.inkMuted)
+                            Text(edge.label).font(.caption).multilineTextAlignment(.center).foregroundStyle(look.edge == edge ? Theme.ink : Theme.inkMuted)
                         }
                         .padding(.top, 4)
                     }
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            Text("Labels put each book's title and stars on the shelf. Thin keeps the shelf slim, with stars and progress below it.")
+            Text("Labels put each book’s title and stars on the shelf. Thin shelves show one thing below every book: its rating, with progress for what you’re reading, or its name.")
                 .font(.footnote)
                 .foregroundStyle(Theme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)

@@ -48,7 +48,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-27c",
     // Club library: about when its pull request merges.
-    liveAt: "2026-12-27T20:00:00Z",
+    liveAt: "2026-12-27T21:00:00Z",
     items: [
       {
         title: "A library for your club",
@@ -65,13 +65,26 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     ],
   },
   {
+    id: "2026-12-27b",
+    // Shelf style in the Library's options: about when its pull request merges.
+    liveAt: "2026-12-27T20:00:00Z",
+    items: [
+      {
+        title: "Change your shelves from the Library",
+        how: "Open the options button beside search and tap a shelf style to change your shelves at once. Bookcase look is in Settings, under Theme and colors, too.",
+        icon: "book",
+        action: { label: "Open your Library", to: "library" },
+      },
+    ],
+  },
+  {
     id: "2026-12-27a",
     // Shelf edge: about when its pull request merges.
     liveAt: "2026-12-27T19:00:00Z",
     items: [
       {
-        title: "Labels or a thin shelf, your pick",
-        how: "Under Shelf edge in Make it yours, keep the labels with titles and stars, or go back to slim shelves with the stars below. Your profile shows the one you pick.",
+        title: "Labels or thin shelves, your pick",
+        how: "Under Shelf edge in Make it yours, keep the labels with titles and stars, or go back to slim shelves with the rating or the name below every book. Your profile shows the one you pick.",
         icon: "book",
         action: { label: "Make it yours", to: "make-it-yours" },
       },

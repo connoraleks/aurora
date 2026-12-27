@@ -75,6 +75,52 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Your files"].waitForExistence(timeout: 20))
     }
 
+    // MARK: Your bookcase
+
+    func testChangeTheShelvesFromTheLibrary() {
+        open("library", ["-showcaseShelf", "walnut|plant,cat"])
+        let options = app.buttons["Filter and view"].firstMatch
+        XCTAssertTrue(options.waitForExistence(timeout: 40))
+        options.tap()
+        let oak = app.buttons["Oak"].firstMatch
+        reach(oak)
+        XCTAssertTrue(app.buttons["Walnut"].firstMatch.isSelected, "it doesn't open on your shelves")
+        oak.tap()
+        XCTAssertTrue(oak.isSelected, "picking Oak did nothing")
+        keepPicture("library-shelf-style")
+        // The way to the rest: it opens once the options are away.
+        let rest = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bookcase look")).firstMatch
+        reach(rest)
+        rest.tap()
+        XCTAssertTrue(app.navigationBars["Bookcase look"].waitForExistence(timeout: 20))
+    }
+
+    func testBookcaseLookFromThemeAndColors() {
+        open("you", ["-showcaseShelf", "walnut|plant,cat"])
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 40))
+        settings.tap()
+        let theme = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Theme and colors")).firstMatch
+        reach(theme)
+        theme.tap()
+        XCTAssertTrue(app.navigationBars["Theme"].waitForExistence(timeout: 20))
+        let look = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bookcase look")).firstMatch
+        reach(look)
+        keepPicture("theme-bookcase-row")
+        look.tap()
+        XCTAssertTrue(app.navigationBars["Bookcase look"].waitForExistence(timeout: 20))
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertFalse(save.isEnabled, "nothing has changed yet")
+        let glass = app.buttons["Glass"].firstMatch
+        reach(glass)
+        glass.tap()
+        XCTAssertTrue(save.isEnabled, "a new shelf style can't be saved from here")
+        // Back to the colors, with the pick kept for the one Save.
+        app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == 'Back' OR label == 'Theme'")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Theme"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Save"].firstMatch.isEnabled, "going back lost the pick")
+    }
+
     // MARK: You
 
     func testPickAReadyMadePicture() {
@@ -151,6 +197,44 @@ final class ClickThroughTests: XCTestCase {
         foot.tap()
         XCTAssertTrue(marked.element(boundBy: before).waitForExistence(timeout: 20), "the comment isn't marked on the page")
         keepPicture("reader-club-marks")
+    }
+
+    /// Listening goes on while the reader is elsewhere in the app, and the book opens at the
+    /// narrator, still listening. The narrator is the sample's own (`RehearsalEar`).
+    func testListeningGoesOnWithTheBookClosed() {
+        open("reader", ["-readAlongEar", "words", "-readAlongRate", "3", "-readAlong.version", "listen", "-readAlong.knowsAboutSharing", "YES"])
+        let headphones = app.buttons["Read along, or at a set pace"].firstMatch
+        XCTAssertTrue(headphones.waitForExistence(timeout: 40))
+        headphones.tap()
+        let start = app.buttons["Start listening"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        XCTAssertTrue(start.waitForNonExistence(timeout: 10))
+        // The narrator needs a few words before their place is found.
+        Thread.sleep(forTimeInterval: 8)
+        let foot = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93))
+        if !headphones.exists { foot.tap() }
+        XCTAssertTrue(headphones.waitForExistence(timeout: 10))
+        XCTAssertTrue(headphones.isSelected, "it isn't listening")
+        let slider = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Position in book'")).firstMatch
+        let before = percent(slider)
+        app.buttons["Close book"].firstMatch.tap()
+
+        let again = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Continue'")).firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 20))
+        keepPicture("listening-elsewhere")
+        Thread.sleep(forTimeInterval: 25)
+        reach(again)
+        again.tap()
+        XCTAssertTrue(headphones.waitForExistence(timeout: 20))
+        XCTAssertTrue(headphones.isSelected, "Listening ended with the book closed")
+        XCTAssertGreaterThan(percent(slider), before, "the place didn't move with the narrator")
+        keepPicture("listening-again")
+    }
+
+    private func percent(_ slider: XCUIElement) -> Int {
+        XCTAssertTrue(slider.waitForExistence(timeout: 10))
+        return Int((slider.value as? String ?? "").prefix { $0.isNumber }) ?? 0
     }
 
     /// The text size is at the top of the reader's settings, with an arrow either side for 10% at a time.

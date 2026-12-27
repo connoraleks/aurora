@@ -118,7 +118,7 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
   );
 }
 
-/** On a thin shelf edge the label's second line stands on the page, under the board. */
+/** On a thin shelf edge without names the label's second line stands on the page, under the board. */
 function UnderTheBoard({ title, second }: ShelfLabel) {
   if (second.kind === "progress") return <ProgressBar value={second.percent} label={`${title} progress`} className="h-1" />;
   if (second.kind === "stars") return <Stars rating={second.rating} starClassName="size-3" />;

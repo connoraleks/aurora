@@ -8,6 +8,7 @@ import { rememberMakeItYours } from "@/components/make-it-yours-seen";
 import { PicturePicker } from "@/components/picture-picker";
 import { ProfilePictureMark } from "@/components/profile-picture";
 import { KeepsakeMark, ShelfSample } from "@/components/shelf-look";
+import { Spines } from "@/components/shelf-style-tiles";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { BookCover } from "@/components/ui/book-cover";
@@ -26,7 +27,7 @@ import { cn } from "@/lib/cn";
 import { savePicksAction, type PicksInput } from "../profile/customize/actions";
 import { FavoriteBookPicker, FavoriteCovers, GenreChips } from "../profile/customize/favorites-picker";
 import { ModePicker, useLookPreview } from "../profile/customize/look-editor";
-import { ShelfBackPicker, ShelfEdgePicker, ShelfStylePicker, Spines } from "../profile/customize/shelf-look-editor";
+import { ShelfBackPicker, sampleShelfLabel, ShelfEdgePicker, ShelfStylePicker } from "../profile/customize/shelf-look-editor";
 import { ColorField, PresetPicker, ThemeSample } from "../profile/customize/theme-picker";
 import { markMakeItYoursSeenAction } from "./actions";
 
@@ -210,7 +211,7 @@ export function Walkthrough({
 
         {step === "bookcase" && (
           <>
-            <ShelfSample shelf={shelfLook.shelf} back={shelfLook.back} className="min-h-32 self-stretch rounded-2xl border border-line px-4 pt-5">
+            <ShelfSample shelf={shelfLook.shelf} back={shelfLook.back} label={sampleShelfLabel(shelfLook)} className="min-h-32 self-stretch rounded-2xl border border-line px-4 pt-5">
               {books.length > 0 ? (
                 <span className="flex min-w-0 items-end gap-3">
                   {books.map((b) => (

@@ -125,7 +125,7 @@ struct ClubLibraryView: View {
         .shelfTile(glow: model.mine(book.id)?.status == "reading" ? CoverPicture(title: book.title, image: nil, url: book.coverURL) : nil)
     }
 
-    /// On a thin shelf edge the label's second line stands on the page, under the board.
+    /// On a thin shelf edge without names the label's second line stands on the page, under the board.
     @ViewBuilder
     private func under(_ second: ShelfLabel.Second) -> some View {
         switch second {
