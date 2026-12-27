@@ -271,6 +271,21 @@ final class ShelfLookTests: XCTestCase {
         XCTAssertEqual(ShelfLook(stored: "glass:none"), ShelfLook(shelf: .glass, back: .plain))
     }
 
+    func testReadsAndRemembersTheShelfEdge() throws {
+        // Labels until the thin one is picked, and for anything it can't read.
+        XCTAssertEqual(try decode(#"{"shelf":"oak"}"#).edge, .labels)
+        XCTAssertEqual(try decode(#"{"shelf":"oak","edge":"round"}"#).edge, .labels)
+        XCTAssertEqual(try decode(#"{"shelf":"oak","edge":"thin"}"#), ShelfLook(shelf: .oak, edge: .thin))
+        XCTAssertEqual(try decode(#"{"bookcase_shelf":"glass","bookcase_edge":"thin"}"#), ShelfLook(shelf: .glass, edge: .thin))
+        XCTAssertEqual(ShelfLook.Edge.allCases.map(\.label), ["Labels", "Thin"])
+        for back in ShelfLook.Back.allCases {
+            let look = ShelfLook(shelf: .walnut, back: back, edge: .thin, keepsakes: [.plant], spots: [.plant: .init(section: "a:b|c")])
+            XCTAssertEqual(ShelfLook(stored: look.stored), look, back.rawValue)
+        }
+        XCTAssertEqual(ShelfLook(shelf: .oak, edge: .thin, keepsakes: [.plant]).stored, "oak:blur:thin|plant")
+        XCTAssertEqual(ShelfLook(stored: "oak:wood:round|plant"), ShelfLook(shelf: .oak, back: .wood, keepsakes: [.plant]))
+    }
+
     func testABackNeedsAShelfAndAChoice() {
         let teal = PageTheme(rawBackdrop: "custom", rawAccent: "custom", rawFont: "serif", accentColor: "#e8b86b", backdropColor: "#4f787c", rawCards: "custom", cardColor: "#6b4a7a")
         for style in ShelfLook.Style.allCases {
@@ -300,6 +315,8 @@ final class ShelfLookTests: XCTestCase {
         // The first from above its tallest tile, the next from the bottom of the board above it.
         XCTAssertEqual(ShelfBoards.backs(tiles, rise: 12, board: 44), [.init(top: -2, line: 150), .init(top: 194, line: 322)])
         XCTAssertEqual(ShelfBoards.backs([], rise: 12, board: 44), [])
+        // On thin boards each row has a back of its own, above its own tallest tile.
+        XCTAssertEqual(ShelfBoards.backs(tiles, rise: 12, board: 11, joined: false), [.init(top: -2, line: 150), .init(top: 188, line: 322)])
         // A book and a keepsake a hair apart, on either side of a rounding: one shelf, not two.
         let split: [ShelfBoards.Standing] = [.init(top: 10, line: 150.6), .init(top: 30, line: 150.4)]
         XCTAssertEqual(ShelfBoards.backs(split, rise: 12, board: 44), [.init(top: -2, line: 150)])
