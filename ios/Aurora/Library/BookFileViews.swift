@@ -51,7 +51,7 @@ struct BookFileMenuItems: View {
         case .iCloud(.inCloudOnly), .iCloud(.failed), .away, .failed:
             Button("Download", systemImage: "arrow.down.circle") { Task { _ = try? await places.ready(book.id) } }
         case .arriving:
-            Button("Stop downloading", systemImage: "stop.circle") { book.sourceKey.map(places.stop) }
+            Button("Stop downloading", systemImage: "stop.circle") { if let ref = book.sourceKey { places.stop(ref) } }
         case .iCloud(.inCloud), .here:
             Button("Remove download", systemImage: "arrow.down.circle.dotted") { places.removeDownload(book) }
         case .iCloud(.onlyHere):
