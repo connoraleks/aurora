@@ -302,7 +302,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       return { title: `${which} starts in your buddy read of ${book}`, body: body ? `${body}.` : null, href: buddyPath };
     }
     case "finish_behind": {
-      const by = d.finish_by ? formatDay(d.finish_by, { month: "long", day: "numeric" }) : null;
+      const by = d.finish_by ? new Date(`${d.finish_by.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : null;
       return {
         // "Behind" is wrong for a book that isn't started (a date on a Want to read book).
         title: d.started === false ? `Time to start ${book}` : `You're a little behind in ${book}`,

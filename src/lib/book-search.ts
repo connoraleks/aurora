@@ -2,6 +2,7 @@ import "server-only";
 
 import { after } from "next/server";
 import { isoLanguage } from "@/domain/covers";
+import { inTime, pause } from "@/domain/wait";
 import { workForReader } from "@/lib/covers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -25,7 +26,6 @@ import {
   type KnownBook,
   type Popularity,
 } from "@/domain/book-search";
-import { inTime, pause } from "@/domain/wait";
 import { hardcoverBookSearch } from "@/lib/hardcover-search";
 import { catalogUserAgent, inBackground, openLibraryJson } from "@/lib/open-library";
 import { createAdminClient } from "@/lib/supabase/admin";
