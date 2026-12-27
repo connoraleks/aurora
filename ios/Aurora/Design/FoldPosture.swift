@@ -306,8 +306,9 @@ private struct ReadableColumn: ViewModifier {
 
 extension View {
     /// For a column beside another in an HStack. The stack offers both the height of the taller
-    /// one, and anything that can grow takes it (a Spacer in an `AnyLayout` row grows downward
-    /// as well as sideways): opening a long summary on the right stretched the card on the left.
+    /// one, and anything that can grow takes it, from the cards below too (a Spacer in a row made
+    /// with `AnyLayout` can grow downward as well as sideways): opening a long summary on the
+    /// right stretched the card on the left.
     func keepsOwnHeight() -> some View { fixedSize(horizontal: false, vertical: true) }
 
     /// Caps the content at a readable width and centers it in a wider window. Phones are

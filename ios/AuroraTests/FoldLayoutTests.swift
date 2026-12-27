@@ -32,8 +32,9 @@ final class FoldLayoutTests: XCTestCase {
     func testATallSecondColumnLeavesTheFirstAtItsOwnHeight() throws {
         func cardHeight(beside tall: CGFloat) throws -> CGFloat {
             var height: CGFloat = 0
-            // The card's title and status, with the Spacer that grew: in an AnyLayout it stretches both ways.
-            let card = AnyLayout(HStackLayout(alignment: .top)) {
+            // The card's title and status, laid out as the book page does it. The Spacer is what grew:
+            // in an AnyLayout inside an AnyLayout it no longer knows it's in a row.
+            let card = AnyLayout(AnyLayout(HStackLayout(alignment: .top))) {
                 Text("On your list")
                 Spacer(minLength: 0)
                 Text("Want to read")

@@ -804,7 +804,7 @@ enum ShowcaseFixtures {
              [("nature", "Nature"), ("memoir", "Memoir")], 2023, 248, nil),
             (orchard, "Three sisters, one failing orchard and a glasshouse nobody remembers building.",
              [("literary-fiction", "Literary fiction")], 2022, 412, 11 * 3600 + 20 * 60),
-            // Long enough that the whole of it runs well past the cards beside it.
+            // Several paragraphs, for the whole of it opened (`book-summary`).
             (ember, "Every autumn the hills above Carrow burn, and every autumn the same nine people climb up to meet the fire.\n\nThis year there are eight. Wren Aldous has led the crew for two decades and has never lost anyone to the smoke, until the morning her oldest friend walks into it and does not come back. The county calls it an accident. His notebook, left open on her kitchen table, calls it something else.\n\nWith three weeks left in the season and the wind turning, Wren has to hold together a crew that no longer trusts her, train the newcomer nobody asked for, and follow a trail of small fires that somebody has been setting for years.\n\nTold in short, bright chapters, one for each day of the burn, this is a story about work that is never finished, the towns that depend on it, and what people owe the ones who stand between them and the hill.\n\nIt is also, in the end, a love story, though nobody in it would thank you for saying so.",
              [("literary-fiction", "Literary fiction")], 2024, 318, nil),
         ]
