@@ -38,13 +38,13 @@ final class ReaderModel {
     /// This book's bookmarks (and later highlights), once the book is open.
     private(set) var annotations: AnnotationStore?
     /// "Back to page 212" after a jump.
-    private(set) var jumpBack = JumpBack()
+    private(set) var jumpBack = JumpBack<Position>()
     /// A short confirmation after "Set my place here" ("Your place is now Chapter 51").
-    private(set) var placeNotice: String?
+    var placeNotice: String? { placeSender.notice }
     /// The place before the last "Set my place here", to undo it.
-    private(set) var placeUndo = JumpBack()
+    private(set) var placeUndo = JumpBack<Position>()
     /// Places are sent one at a time, so an undo always lands after the place it takes back.
-    @ObservationIgnored private var placeSend: Task<Void, Never>?
+    @ObservationIgnored private let placeSender = PlaceSender()
 
     struct VisibleText: Equatable {
         var chapter: Int
@@ -195,12 +195,12 @@ final class ReaderModel {
         case .shelf(let target):
             await session.prepare()
             guard let progress = session.progress, abs(target - progress.percent(at: saved)) > 1 else { return saved }
-            jumpBack.willJump(from: JumpBack.Place(position: saved, label: "your last page"))
+            jumpBack.willJump(from: .init(position: saved, label: "your last page"))
             return progress.position(atPercent: target)
         case .other(let place):
             guard let there = await position(of: place, session: session) else { return saved }
             if PlaceRules.offersWayBack(from: book, to: place) {
-                jumpBack.willJump(from: JumpBack.Place(position: saved, label: "your last page here"))
+                jumpBack.willJump(from: .init(position: saved, label: "your last page here"))
             }
             // This device's place from now on, even if the reader closes the book right away.
             library.update(bookId) {
@@ -564,7 +564,7 @@ final class ReaderModel {
     func willJump() {
         guard let position = lastPosition else { return }
         let label = bookPage.map { "page \($0 + 1)" } ?? chapter ?? "where you were"
-        jumpBack.willJump(from: JumpBack.Place(position: position, label: label))
+        jumpBack.willJump(from: .init(position: position, label: label))
     }
 
     /// Returns to the place before the last jump (which then offers the way back again).
@@ -574,9 +574,6 @@ final class ReaderModel {
     }
 
     func dismissJumpBack() { jumpBack.clear() }
-
-    /// Whether "Set my place here" can share the place (the file is linked to the shelf).
-    var canSetPlace: Bool { syncer != nil && library.book(id: bookId)?.shelfEntryId != nil }
 
     /// Makes the page on screen the reader's place, even when it's behind where they were:
     /// saved here, and sent to their shelf, spoiler gate and clubs. Progress otherwise only
@@ -589,7 +586,7 @@ final class ReaderModel {
         // One tap moves the place, so a stray one needs a way back.
         guard let old, let json = old.lastLocatorJSON, let session,
               let was = PositionCodec.decode(json, in: session.document) else { return placeUndo.clear() }
-        placeUndo.placeMoved(from: JumpBack.Place(position: was, label: Percent.text(old.percent)),
+        placeUndo.placeMoved(from: .init(position: was, label: Percent.text(old.percent)),
                              percent: old.percent, to: percent)
     }
 
@@ -620,25 +617,7 @@ final class ReaderModel {
         PlaceSync.shared.changed()
         // The place may have moved back: recaps must stop at the new place too.
         prepareRecaps()
-        let place = chapter ?? Percent.text(percent)
-        let earlier = placeSend
-        placeSend = Task {
-            await earlier?.value
-            do {
-                try await syncer?.setPlace()
-                showPlaceNotice("Your place is now \(place)")
-            } catch {
-                showPlaceNotice("Couldn't update your place. Try again when you're online.")
-            }
-        }
-    }
-
-    private func showPlaceNotice(_ text: String) {
-        placeNotice = text
-        Task {
-            try? await Task.sleep(for: .seconds(3))
-            if placeNotice == text { placeNotice = nil }
-        }
+        placeSender.send(chapter ?? Percent.text(percent), with: syncer)
     }
 
     /// Where `percent` of the way through the book is, once every chapter is measured.

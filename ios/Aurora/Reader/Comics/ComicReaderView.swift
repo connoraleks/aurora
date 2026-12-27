@@ -298,6 +298,8 @@ struct ComicReaderView: View {
     private func bottomBar(width: CGFloat) -> some View {
         let sideBySide = width >= Self.sideBySideWidth
         return VStack(alignment: .leading, spacing: 10) {
+            ReaderPlaceNotice(text: model.placeNotice)
+            placeUndoPill
             jumpBackPill
             if sideBySide {
                 HStack(alignment: .center, spacing: 10) {
@@ -313,7 +315,9 @@ struct ComicReaderView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 14)
         .padding(.bottom, 6)
-        .animation(.easeInOut(duration: 0.2), value: model.jumpBackTitle)
+        .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
+        .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
+        .animation(.easeInOut(duration: 0.2), value: model.placeUndo)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
@@ -395,8 +399,15 @@ struct ComicReaderView: View {
 
     /// "Back to page 12", after a jump.
     @ViewBuilder private var jumpBackPill: some View {
-        if let back = model.jumpBackTitle {
+        if let back = model.jumpBack.title {
             ReaderJumpBackPill(title: back, onBack: { model.goBack() }, onDismiss: { model.dismissJumpBack() })
+        }
+    }
+
+    /// "Undo, back to page 12", after "Set my place here" moved the place.
+    @ViewBuilder private var placeUndoPill: some View {
+        if let undo = model.placeUndo.undoTitle {
+            ReaderJumpBackPill(title: undo, onBack: { model.undoSetPlace() }, onDismiss: { model.dismissPlaceUndo() })
         }
     }
 
@@ -419,6 +430,7 @@ struct ComicReaderView: View {
             })
         }
         tools.append(ReaderTool(systemImage: "slider.horizontal.3", label: "Comic settings") { showsSettings = true })
+        tools.append(.setPlace { model.setPlaceHere() })
         return tools
     }
 
@@ -508,6 +520,8 @@ struct ComicReaderView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Spacer(minLength: 0)
                     scrubPreview(maxHeight: size.height)
+                    ReaderPlaceNotice(text: model.placeNotice)
+                    placeUndoPill
                     jumpBackPill
                     VStack(spacing: 8) {
                         if showsStrip { thumbnailStrip }
@@ -522,7 +536,9 @@ struct ComicReaderView: View {
                 .padding(.leading, 20)
                 .padding(.trailing, rail.spread ? 20 : rail.column + 12)
                 .padding(.bottom, bottomInset)
-                .animation(.easeInOut(duration: 0.2), value: model.jumpBackTitle)
+                .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
+                .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
+                .animation(.easeInOut(duration: 0.2), value: model.placeUndo)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }

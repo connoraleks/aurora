@@ -320,7 +320,7 @@ struct ReaderView: View {
         let sideBySide = width >= Self.sideBySideWidth
         return VStack(alignment: .leading, spacing: 10) {
             readAlongPill(onShowControls: nil)
-            placeNoticeView
+            ReaderPlaceNotice(text: model.placeNotice)
             placeUndoPill
             if model.jumpBack.title != nil { jumpBackPill }
             if sideBySide {
@@ -430,21 +430,6 @@ struct ReaderView: View {
         ) {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             withAnimation(.easeInOut(duration: 0.25)) { model.toggleDarkPages() }
-        }
-    }
-
-    /// "Your place is now Chapter 51", after Set My Place Here.
-    @ViewBuilder
-    private var placeNoticeView: some View {
-        if let notice = model.placeNotice {
-            Label(notice, systemImage: "mappin.and.ellipse")
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 11)
-                .readerGlass(in: Capsule())
-                .transition(.opacity)
-                .accessibilityAddTraits(.updatesFrequently)
         }
     }
 
@@ -650,7 +635,7 @@ struct ReaderView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Spacer(minLength: 0)
                     readAlongPill(onShowControls: nil)
-                    placeNoticeView
+                    ReaderPlaceNotice(text: model.placeNotice)
                     placeUndoPill
                     if model.jumpBack.title != nil { jumpBackPill }
                     sideRailProgress
@@ -707,12 +692,7 @@ struct ReaderView: View {
         tools.append(ReaderTool(systemImage: "list.bullet", label: "Contents, bookmarks, highlights, quotes and words") { showsContents = true })
         tools.append(ReaderTool(systemImage: "magnifyingglass", label: "Search this book") { showsSearch = true })
         tools.append(ReaderTool(systemImage: "textformat.size", label: Self.themesLabel) { showsSettings = true })
-        if model.canSetPlace {
-            tools.append(ReaderTool(systemImage: "mappin.and.ellipse", label: "Set my place here") {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                model.setPlaceHere()
-            })
-        }
+        tools.append(.setPlace { model.setPlaceHere() })
         return tools
     }
 

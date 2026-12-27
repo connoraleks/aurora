@@ -148,6 +148,14 @@ struct ReaderTool: Identifiable {
     let action: () -> Void
 
     var id: String { label }
+
+    /// Makes the page on screen the reader's place, in a book or a comic.
+    @MainActor static func setPlace(_ setPlaceHere: @escaping () -> Void) -> ReaderTool {
+        ReaderTool(systemImage: "mappin.and.ellipse", label: "Set my place here") {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            setPlaceHere()
+        }
+    }
 }
 
 /// The reading tools in one glass capsule: down the iPhone Duo's side column, or across the
@@ -412,6 +420,24 @@ struct ReaderJumpBackPill: View {
         .background(Theme.primary, in: Capsule())
         .shadow(color: .black.opacity(0.2), radius: 10, y: 3)
         .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
+    }
+}
+
+/// "Your place is now Chapter 51", after "Set my place here".
+struct ReaderPlaceNotice: View {
+    let text: String?
+
+    var body: some View {
+        if let text {
+            Label(text, systemImage: "mappin.and.ellipse")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(2)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .readerGlass(in: Capsule())
+                .transition(.opacity)
+                .accessibilityAddTraits(.updatesFrequently)
+        }
     }
 }
 
