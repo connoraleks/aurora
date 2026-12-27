@@ -21,12 +21,9 @@ final class ReaderModel {
     private(set) var chapter: String?
     private(set) var percent: Double
     private(set) var tableOfContents: [ReaderTOCItem] = []
-    /// "Page 12 of 40 in chapter", plus the book page once it can be estimated.
-    private(set) var pageLabel: String?
-    /// Time left in the current chapter and in the whole book, at the reader's pace.
-    private(set) var chapterTimeLeft: TimeInterval?
+    /// Time left in the whole book, at the reader's pace.
     private(set) var bookTimeLeft: TimeInterval?
-    /// Pages left in the current chapter.
+    /// Page turns left in the chapter named over the page.
     private(set) var chapterPagesLeft: Int?
     /// Where the book opens: the saved position, or the synced percent for a new device.
     private(set) var initialPosition: Position?
@@ -271,7 +268,7 @@ final class ReaderModel {
         selectSearchHit(on: info)
         if let progress = session?.progress { percent = progress.percent(at: position) }
         chapter = chapterTitle(for: position) ?? chapter
-        updatePages(info)
+        updatePages(info, at: position)
         if !isBookClosed { touchSession(at: now) }
 
         // A peek elsewhere in the book (contents, a link) isn't saved or synced until the
@@ -1172,23 +1169,31 @@ final class ReaderModel {
         return RunningTitle.text(book: title, chapter: chapter, opensChapter: opens)
     }
 
-    private func updatePages(_ info: PageInfo) {
-        let lastShown = info.pageInChapter + info.visiblePages - 1
-        let chapterLeft = max(0, info.chapterPageCount - 1 - lastShown)
-        chapterPagesLeft = chapterLeft
-        chapterTimeLeft = pace.timeLeft(positions: chapterLeft)
-        var label = info.visiblePages > 1 && lastShown > info.pageInChapter
-            ? "Pages \(info.pageInChapter + 1)–\(lastShown + 1) of \(info.chapterPageCount) in chapter"
-            : "Page \(info.pageInChapter + 1) of \(info.chapterPageCount) in chapter"
+    private func updatePages(_ info: PageInfo, at position: Position) {
+        chapterPagesLeft = ReaderPagesLeft.inChapter(
+            lastShown: info.pageInChapter + info.visiblePages - 1,
+            pageCount: info.chapterPageCount,
+            nextChapterStart: nextChapterStart(after: position),
+            page: info.layout.map { layout in { layout.page(containingCanonical: $0) } }
+        )
         bookPage = info.bookPage
         bookPageCount = info.bookPageCount
         if let page = info.bookPage, let count = info.bookPageCount {
             bookTimeLeft = pace.timeLeft(positions: max(0, count - 1 - page))
-            label += " · about \(page + 1) of \(count)"
         } else {
             bookTimeLeft = nil
         }
-        pageLabel = label
+    }
+
+    /// Where the next contents entry starts in the file being read, for a file that holds
+    /// several chapters. Nil when this chapter runs to the end of its file.
+    private func nextChapterStart(after position: Position) -> Int? {
+        guard let anchors = session?.cachedContent(at: position.index)?.anchors else { return nil }
+        return tableOfContents
+            .filter { $0.chapterIndex == position.index }
+            .compactMap { $0.fragment.flatMap { anchors[$0] } }
+            .filter { $0 > position.offset }
+            .min()
     }
 
     // MARK: - Sessions

@@ -9,7 +9,7 @@ struct PageRef: Hashable {
     var page: Int
 }
 
-/// Where the reader is, in pages, for labels and time-left estimates.
+/// Where the reader is, in pages, for labels and what is left.
 struct PageInfo {
     var pageInChapter: Int
     var chapterPageCount: Int
@@ -24,6 +24,8 @@ struct PageInfo {
     /// The chapter shown and the canonical text the visible pages cover (end exclusive).
     var chapter = 0
     var visibleText: Range<Int> = 0 ..< 0
+    /// The file's pages, to find which one a place in it is on.
+    var layout: ChapterLayout?
 }
 
 /// One open book: the parsed EPUB, chapter contents and their page layouts, cached.
