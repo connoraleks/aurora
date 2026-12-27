@@ -7,6 +7,8 @@ import Speech
 final class NarrationTranscriber: @unchecked Sendable {
     struct Unavailable: LocalizedError {
         var errorDescription: String?
+        /// Trying again wouldn't help.
+        var isForGood = false
     }
 
     /// Everything below is touched on this queue only.
@@ -38,10 +40,10 @@ final class NarrationTranscriber: @unchecked Sendable {
         onFailure: @escaping @MainActor (String) -> Void
     ) async throws {
         guard SpeechTranscriber.isAvailable else {
-            throw Unavailable(errorDescription: "Listening needs Apple's speech-to-text, which this device doesn't have.")
+            throw Unavailable(errorDescription: "Listening needs Apple's speech-to-text, which this device doesn't have.", isForGood: true)
         }
         guard let locale = await Self.locale(for: language) else {
-            throw Unavailable(errorDescription: "Listening doesn't know this book's language yet.")
+            throw Unavailable(errorDescription: "Listening doesn't know this book's language yet.", isForGood: true)
         }
         let module = SpeechTranscriber(locale: locale, preset: .timeIndexedProgressiveTranscription)
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {

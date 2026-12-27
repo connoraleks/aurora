@@ -317,7 +317,7 @@ export interface SimilarWork extends OpenLibraryWork {
 }
 
 /** Open Library search results, keeping each work's raw subjects for the overlap. */
-export function parseSimilarWorks(json: unknown): SimilarWork[] {
+export function parseSimilarWorks(json: unknown, lang = "eng"): SimilarWork[] {
   const docs = (json as { docs?: { key?: unknown; subject?: unknown }[] } | null)?.docs;
   const subjects = new Map<string, string[]>();
   for (const d of Array.isArray(docs) ? docs : []) {
@@ -325,7 +325,7 @@ export function parseSimilarWorks(json: unknown): SimilarWork[] {
     const list = Array.isArray(d.subject) ? d.subject.filter((x): x is string => typeof x === "string") : [];
     subjects.set(d.key.replace(/^\/works\//, ""), list.slice(0, 80));
   }
-  return parseOpenLibraryWorks(json).map((w) => ({
+  return parseOpenLibraryWorks(json, lang).map((w) => ({
     ...w,
     subjects: subjects.get(w.candidate.openLibraryId ?? "") ?? [],
   }));

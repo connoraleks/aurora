@@ -95,6 +95,8 @@ const KNOWN_FUNCTIONS: Known[] = [
       "genre_catch_up_batch",
       "genre_catch_up_save",
       "series_catch_up_batch",
+      "series_to_count",
+      "save_series_counts",
       "is_catalog_cover",
       "is_job_secret",
       "prune_notifications",

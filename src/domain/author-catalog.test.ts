@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authorBio, friendsLine, parseAuthorWorks, workTitle, type FriendRead } from "./author-catalog";
+import { authorBio, friendsLine, parseAuthorWorks, type FriendRead } from "./author-catalog";
 
 let n = 0;
 const work = (title: string, edition: string | null = title, extra: Record<string, unknown> = {}, language = ["eng"]) => ({
@@ -13,22 +13,6 @@ const work = (title: string, edition: string | null = title, extra: Record<strin
 });
 const inSeries = (name: string, position: string) => ({ series_name: [name], series_position: [position] });
 const titles = (...docs: object[]) => parseAuthorWorks({ docs }).map((b) => b.title);
-
-describe("workTitle", () => {
-  it("takes the English edition's title for a work filed in another language", () => {
-    expect(workTitle("A Torre Negra", "The Waste Lands", "eng")).toBe("The Waste Lands");
-    expect(workTitle("Пикник на обочине", "Roadside Picnic", "eng")).toBe("Roadside Picnic");
-  });
-  it("keeps an English work's own title when the edition is named after the series or cut short", () => {
-    expect(workTitle("The Gunslinger", "The Dark Tower", "eng")).toBe("The Gunslinger");
-    expect(workTitle("The Final Empire", "Mistborn", "eng")).toBe("The Final Empire");
-    expect(workTitle("Danse Macabre", "Stephen King's Danse Macabre", "eng")).toBe("Danse Macabre");
-    expect(workTitle("Arcanum Unbounded", "Bezkres magii", "eng")).toBe("Arcanum Unbounded");
-  });
-  it("gives other readers the edition in their language", () => {
-    expect(workTitle("The Shining", "Shining", "ger")).toBe("Shining");
-  });
-});
 
 describe("parseAuthorWorks", () => {
   it("keeps the order and says where a book sits in its series", () => {

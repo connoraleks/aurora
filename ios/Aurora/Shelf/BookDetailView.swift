@@ -345,12 +345,14 @@ struct BookDetailView: View {
                 if copyCard { card(.copy, book) } else { card(.more, book) }
             }
             .frame(maxWidth: .infinity)
+            .keepsOwnHeight()
             VStack(spacing: 16) {
                 card(.people, book)
                 card(.comic, book)
                 if copyCard { card(.more, book) }
             }
             .frame(maxWidth: .infinity)
+            .keepsOwnHeight()
         }
     }
 

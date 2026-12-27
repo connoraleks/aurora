@@ -5,7 +5,7 @@
  * same cases. Pure TypeScript.
  *
  * "Free for everyone" means a Standard Ebooks or LibriVox edition: both only take books that are
- * out of copyright in the US (see 20270401000300_club_library.sql). The club never learns which
+ * out of copyright in the US (see 20270403000200_club_library.sql). The club never learns which
  * books or files a member has. A book's label about your copy is worked out for you alone.
  */
 
