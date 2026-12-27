@@ -123,6 +123,7 @@ enum ShowcaseSheets {
         case "connect-server": HomeServerSheet()
         case "connect-dropbox": DropboxSheet()
         case "connect-computer": AddComputerSheet(api: api)
+        case "share-book": ShareBookSheet(model: ClubLibraryModel(api: api, clubId: ShowcaseFixtures.club))
         default: Text("No sheet named \(name)")
         }
     }

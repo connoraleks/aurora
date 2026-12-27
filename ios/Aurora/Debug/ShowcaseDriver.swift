@@ -183,17 +183,14 @@ enum ShowcaseDriver {
         case "club-library-add":
             return [.wait(2.5), .tap("Add a free book"), .wait(2.5)]
         // Books to borrow there: one with a copy free, one whose copies are all out, your own
-        // (`-showcaseComputer on`), and "Share a book" with and without a computer.
+        // (`-showcaseComputer on`). "Share a book" is `-showcaseSheet share-book`: a script can't
+        // press a row of the menu it is in.
         case "club-library-borrow":
             return [.wait(2.5), .tap("Salt and Starlight…"), .wait(2.5)]
         case "club-library-out":
             return [.wait(2.5), .tap("The Tidewater Almanac…"), .wait(2.5)]
         case "club-library-lent":
             return [.wait(2.5), .tap("Ember Season…"), .wait(2.5)]
-        case "club-library-share":
-            return [.wait(2.5), .tap("Add a book"), .wait(1), .tap("Share one of your books"), .wait(2.5)]
-        case "club-library-share-book":
-            return [.wait(2.5), .tap("Add a book"), .wait(1), .tap("Share one of your books"), .wait(2.5), .tap("The Lantern Keeper…"), .wait(1.5)]
         case "club-chat":
             return [.wait(2), .tap("Chat…"), .wait(2.5)]
         case "club-people":

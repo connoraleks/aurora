@@ -9,6 +9,8 @@ struct AddComputerSheet: View {
     @State private var error: String?
     /// The computers there were when this opened.
     @State private var before: Set<UUID>?
+    /// Goes up with each new code asked for.
+    @State private var tries = 0
     private let places = BookPlaces.shared
 
     /// Where the program and its steps are, for the computer.
@@ -44,7 +46,7 @@ struct AddComputerSheet: View {
                             }
                         } else if let error {
                             Text(error).foregroundStyle(Theme.inkMuted)
-                            AccentButton("Try again") { Task { await newCode() } }
+                            AccentButton("Try again") { tries += 1 }
                         } else {
                             ProgressView().frame(maxWidth: .infinity)
                         }
@@ -63,10 +65,10 @@ struct AddComputerSheet: View {
         }
         .sheetClose()
         .followsAppTheme()
-        .task {
-            before = Set(places.lending.computers.map(\.id))
+        .task(id: tries) {
+            if before == nil { before = Set(places.lending.computers.map(\.id)) }
             await newCode()
-            await wait()
+            if code != nil { await wait() }
         }
     }
 
