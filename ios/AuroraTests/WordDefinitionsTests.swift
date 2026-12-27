@@ -26,7 +26,10 @@ final class WordDefinitionsTests: XCTestCase {
             "wore": "wear|v", "wagged": "wag|v", "went": "go|v", "does": "do|v", "going": "go|v", "leaves": "leaf|n", "mice": "mouse|n",
             "firemen": "fireman|n", "heavier": "heavy|a", "largest": "large|a", "lookin": "looking|n", "hath": "have|v",
         ]
-        for (form, word) in forms { XCTAssertTrue(try words(form).contains(word), "\(form): \(try words(form))") }
+        for (form, word) in forms {
+            let found = try words(form)
+            XCTAssertTrue(found.contains(word), "\(form): \(found)")
+        }
     }
 
     func testShortWordsAreNotTakenForForms() throws {
