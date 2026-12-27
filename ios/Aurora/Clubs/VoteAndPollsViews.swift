@@ -16,7 +16,7 @@ struct VoteView: View {
     @State private var confirmCancel = false
     @State private var ranking: [UUID] = []
     @State private var ballotMessage: String?
-    /// With no round open: what the club wants to read, and who brought a list.
+    /// Until voting opens: what the club wants to read, and who brought a list.
     @State private var wanted: [WishlistOverlap] = []
     @State private var lists: [ClubWishlistShare] = []
     /// The books an admin picked to start the round with; nil until they're loaded, when the ones
@@ -32,6 +32,7 @@ struct VoteView: View {
                 Text("Nominate, rank, and let the count decide.").font(.subheadline).foregroundStyle(Theme.inkMuted)
                 if let open {
                     openRound(open)
+                    if open.round.status == "nominating" { choose(for: open) }
                 } else if loaded {
                     noRound
                 } else {
@@ -41,6 +42,9 @@ struct VoteView: View {
                     SectionCard(title: "Last round: \(last.round.title)") {
                         if last.results.isEmpty {
                             Text("No votes were cast.").font(.footnote).foregroundStyle(Theme.inkMuted)
+                        } else if last.results.allSatisfy({ $0.ballots == 0 }), let chosen = last.nominations.first(where: { $0.bookId == last.round.winnerBookId }) {
+                            // Closed with no votes: an admin chose it, so there are no points to show.
+                            ChosenBook(nomination: chosen)
                         } else {
                             RoundResults(detail: last)
                         }
@@ -87,10 +91,7 @@ struct VoteView: View {
     /// What the club wants to read, from the wishlists. An admin picks books and starts the round
     /// with them; everyone else sees what could be up next.
     private var noRound: some View {
-        // Lists from people who left don't count.
-        let members = Set(club?.members.map(\.userId) ?? [])
-        let brought = lists.filter { members.contains($0.userId) }
-        return SectionCard(
+        SectionCard(
             title: isAdmin ? "Start a round" : "No round open",
             subtitle: isAdmin
                 ? (wanted.isEmpty ? "Members suggest books, then you open voting." : "Pick what to vote on, from your wishlists. Everyone can add more before voting opens.")
@@ -108,13 +109,62 @@ struct VoteView: View {
                     Button(startWith.isEmpty ? "Start a round" : "Start with \(startWith.count) \(startWith.count == 1 ? "book" : "books")") { startingRound = true }
                         .buttonStyle(.pill)
                 }
-                NavigationLink(value: ClubRoute.wishlists(clubId)) {
-                    Text(brought.contains { $0.userId == me } ? "See everyone's wishlists" : "Bring your wishlist, and its books show here")
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                VStack(alignment: .leading, spacing: 0) {
+                    wishlistsLink
+                    if isAdmin { cardLink("Choose a book without a vote", to: .books(clubId)) }
                 }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.accent)
+            }
+        }
+    }
+
+    /// Lists from people who left don't count.
+    private var brought: [ClubWishlistShare] {
+        let members = Set(club?.members.map(\.userId) ?? [])
+        return lists.filter { members.contains($0.userId) }
+    }
+
+    private var wishlistsLink: some View {
+        cardLink(brought.contains { $0.userId == me } ? "See everyone's wishlists" : "Bring your wishlist, and its books show here", to: .wishlists(clubId))
+    }
+
+    private func cardLink(_ title: String, to route: ClubRoute) -> some View {
+        NavigationLink(value: route) {
+            Text(title)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(Theme.accent)
+    }
+
+    // MARK: While nominations are open
+
+    /// Your own nominations. The club's, put in from the wishlists, are nobody's.
+    private func myNominations(_ d: RoundDetail) -> Int {
+        d.nominations.filter { $0.nominatedBy == me && $0.fromOverlap != true }.count
+    }
+
+    /// The wishlists' books stay to choose from until voting opens.
+    private func choose(for d: RoundDetail) -> some View {
+        let canNominate = myNominations(d) < d.round.nominationsPerMember
+        return SectionCard(title: canNominate && !wanted.isEmpty ? "Choose from your wishlists" : "On your wishlists") {
+            VStack(alignment: .leading, spacing: 14) {
+                if wanted.isEmpty {
+                    Text(brought.isEmpty ? "When members bring a list, its books show here." : "Every book on them is already here or a club book.")
+                        .font(.footnote).foregroundStyle(Theme.inkMuted)
+                }
+                ForEach(wanted) { book in
+                    HStack(spacing: 12) {
+                        WishedBookRow(book: book, club: club, lists: brought.count)
+                        if canNominate {
+                            Button("Nominate") { act { try await api.nominateWished(roundId: d.round.id, book: book) } }
+                                .buttonStyle(.smallPill)
+                                .accessibilityLabel("Nominate \(book.title)")
+                        }
+                    }
+                    RowDivider()
+                }
+                wishlistsLink
             }
         }
     }
@@ -137,8 +187,7 @@ struct VoteView: View {
     }
 
     private func openRound(_ d: RoundDetail) -> some View {
-        // Books put in from the wishlists don't use up your own.
-        let mine = d.nominations.filter { $0.nominatedBy == me && $0.fromOverlap != true }.count
+        let mine = myNominations(d)
         return SectionCard(
             title: d.round.title,
             subtitle: d.round.status == "nominating"
@@ -151,14 +200,12 @@ struct VoteView: View {
                 if d.round.status == "nominating" {
                     if d.nominations.isEmpty {
                         EmptyNote("No nominations yet", detail: "Be the first to suggest something.")
-                        NavigationLink("See what everyone wants to read", value: ClubRoute.wishlists(clubId))
-                            .buttonStyle(.smallPill)
                     }
                     ForEach(d.nominations) { n in
                         HStack(spacing: 12) {
                             NominationLabel(nomination: n)
                             if n.nominatedBy == me || isAdmin {
-                                Button(n.nominatedBy == me ? "Withdraw" : "Remove") { act { try await api.withdrawNomination(n.id) } }
+                                Button(n.nominatedBy == me && n.fromOverlap != true ? "Withdraw" : "Remove") { act { try await api.withdrawNomination(n.id) } }
                                     .buttonStyle(.smallPill)
                             }
                         }
@@ -168,10 +215,10 @@ struct VoteView: View {
                         if mine < d.round.nominationsPerMember {
                             Button("Nominate a book") { nominating = true }.buttonStyle(.smallPill(selected: true))
                         } else {
-                            Text("You've used your nominations.").font(.footnote).foregroundStyle(Theme.inkMuted)
+                            Text("You've used your nominations. Withdraw one to choose another.").font(.footnote).foregroundStyle(Theme.inkMuted)
                         }
                         Spacer()
-                        Text("\(mine)/\(d.round.nominationsPerMember) used").font(.caption).foregroundStyle(Theme.inkFaint)
+                        Text("\(mine) of \(d.round.nominationsPerMember) used").font(.caption).foregroundStyle(Theme.inkFaint)
                     }
                 } else {
                     ballot(d)
@@ -244,8 +291,8 @@ struct VoteView: View {
             let running = rounds.first { $0.status != "closed" }
             async let currentTask = api.roundDetail(running)
             async let previousTask = api.roundDetail(rounds.first { $0.status == "closed" })
-            // With no round open, the books to start one with, loaded beside the last result.
-            if running == nil { await loadWishlists() }
+            // Until voting opens there are books to choose, loaded beside the last result.
+            if running?.status != "voting" { await loadWishlists() }
             let (current, previous) = try await (currentTask, previousTask)
             open = current
             last = previous
@@ -296,17 +343,44 @@ private struct NominationLabel: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                PersonLink(username: nomination.nominator?.username, reachBelow: 16) {
-                    Text("Nominated by \(nomination.nominator?.displayName ?? "a member")")
+                if nomination.fromOverlap == true {
+                    // Nobody's own nomination: the lists it's on put it here.
+                    Text(nomination.pitch ?? "From the wishlists")
                         .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
                         .padding(.top, 8)
                         .padding(.bottom, 4)
+                } else {
+                    PersonLink(username: nomination.nominator?.username, reachBelow: 16) {
+                        Text("Nominated by \(nomination.nominator?.displayName ?? "a member")")
+                            .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                            .padding(.top, 8)
+                            .padding(.bottom, 4)
+                    }
                 }
-                if !compact, let pitch = nomination.pitch, !pitch.isEmpty {
+                if !compact, nomination.fromOverlap != true, let pitch = nomination.pitch, !pitch.isEmpty {
                     Text("“\(pitch)”").font(.caption).italic().foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
                 }
             }
             Spacer(minLength: 0)
+        }
+    }
+}
+
+/// The book of a round that closed with no votes.
+private struct ChosenBook: View {
+    let nomination: Nomination
+
+    var body: some View {
+        HStack(spacing: 12) {
+            BookCoverLink(bookId: nomination.bookId, book: nomination.book, width: 40)
+            BookPageLink(bookId: nomination.bookId) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(nomination.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                        .lineLimit(2).multilineTextAlignment(.leading)
+                    Text("Chosen without a vote").font(.caption).foregroundStyle(Theme.inkMuted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 }

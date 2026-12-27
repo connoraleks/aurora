@@ -609,7 +609,7 @@ struct Nomination: Decodable, Identifiable, Hashable {
     let id: UUID
     let bookId: UUID
     let nominatedBy: UUID?
-    /// Put in from the wishlists, which doesn't use up the admin's own nominations.
+    /// The club's, from the wishlists: nobody's own nomination. `pitch` says how many lists it's on.
     var fromOverlap: Bool?
     let pitch: String?
     let book: BookSummary

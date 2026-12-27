@@ -54,11 +54,13 @@ export function NominateOverlapButton({
   clubId,
   roundId,
   bookId,
+  title,
   count,
 }: {
   clubId: string;
   roundId: string;
   bookId: string;
+  title: string;
   count: number;
 }) {
   const [state, action] = useActionState<WishlistFormState, FormData>(nominateOverlapAction, {});
@@ -68,7 +70,7 @@ export function NominateOverlapButton({
       <input type="hidden" name="roundId" value={roundId} />
       <input type="hidden" name="bookId" value={bookId} />
       <input type="hidden" name="count" value={count} />
-      <Button type="submit" size="sm" variant="secondary">
+      <Button type="submit" size="sm" variant="secondary" aria-label={`Nominate ${title}`}>
         Nominate
       </Button>
       {state.error && <span className="text-xs text-danger">{state.error}</span>}
