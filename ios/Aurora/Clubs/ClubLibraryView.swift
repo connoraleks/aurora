@@ -89,6 +89,11 @@ struct ClubLibraryView: View {
             await shelf.load()
             await model.load()
         }
+        // Your bookcase's look, which only the Library asks for otherwise: this page may be the
+        // first one opened on a new phone, or since a change made on the website.
+        .task {
+            if let look = try? await model.api.myShelfLook() { shelfLookStored = look.stored }
+        }
         .refreshable { await model.load() }
         .sheet(item: $opened) { ClubLibraryBookSheet(model: model, bookId: $0.id) }
         .sheet(isPresented: $adding) { AddFreeBookSheet(model: model) }
