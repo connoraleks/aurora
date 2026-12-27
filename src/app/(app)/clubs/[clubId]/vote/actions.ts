@@ -70,6 +70,17 @@ export async function advanceRoundAction(formData: FormData): Promise<ActivityFo
   return {};
 }
 
+/** From voting back to nominations: the books stay, the votes so far don't. */
+export async function reopenNominationsAction(formData: FormData): Promise<ActivityFormState> {
+  const { clubId, roundId } = roundRef.parse({ clubId: formData.get("clubId"), roundId: formData.get("roundId") });
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reopen_nominations", { p_round: roundId });
+  if (error) return { error: "Couldn't go back to nominations. Try again." };
+  revalidatePath(`/clubs/${clubId}/vote`);
+  revalidatePath(`/clubs/${clubId}`);
+  return {};
+}
+
 export async function cancelRoundAction(formData: FormData) {
   const { clubId, roundId } = roundRef.parse({ clubId: formData.get("clubId"), roundId: formData.get("roundId") });
   const supabase = await createClient();
@@ -106,5 +117,5 @@ export async function castBallotAction(_prev: ActivityFormState, formData: FormD
     .upsert({ round_id: parsed.data.roundId, ranking: parsed.data.ranking }, { onConflict: "round_id,user_id" });
   if (error) return { error: "Voting is closed for this round." };
   revalidatePath(`/clubs/${parsed.data.clubId}/vote`);
-  return { ok: "Vote saved. You can change it until the round closes." };
+  return { ok: "Vote saved. You can change it until voting closes." };
 }

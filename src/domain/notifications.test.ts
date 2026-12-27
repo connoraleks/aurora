@@ -167,6 +167,20 @@ describe("prefs", () => {
   });
 });
 
+it("says when an admin takes your nomination out, and when nominations are open again", () => {
+  const n = { id: "1", kind: "nomination_removed", club_id: "c1", subject_id: "r1", read_at: null, created_at: "2026-12-13T12:00:00Z", updated_at: "2026-12-13T12:00:00Z" };
+  const data = { actor_name: "Robin", book_title: "Glass Harbor", club_name: "Early Birds", round_title: "February pick", round_status: "nominating" };
+  expect(describeNotification({ ...n, data })).toEqual({
+    title: "Robin removed Glass Harbor from the vote in Early Birds",
+    body: "You can nominate another book.",
+    href: "/clubs/c1/vote",
+  });
+  expect(describeNotification({ ...n, data: { ...data, round_status: "voting" } }).body).toBe("February pick");
+  expect(categoryOf("nomination_removed")).toBe("clubs");
+  const again = { ...n, kind: "round_nominating", data: { club_name: "Early Birds", round_title: "February pick", nominations_per_member: 2, reopened: true } };
+  expect(describeNotification(again).title).toBe("Nominations are open again in Early Birds");
+});
+
 it("gives short ages", () => {
   const now = Date.parse("2026-12-13T12:00:00Z");
   expect(shortAge("2026-12-13T11:59:40Z", now)).toBe("now");

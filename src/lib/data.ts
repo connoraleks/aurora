@@ -945,6 +945,8 @@ export interface RoundDetail {
   round: RoundRow;
   nominations: NominationRow[];
   myBallot: string[] | null;
+  /** While voting: how many of the members have. Never who. */
+  voted: number;
   results: RoundResult[];
 }
 
@@ -966,7 +968,7 @@ export async function getRoundDetail(round: RoundRow): Promise<RoundDetail | nul
   if (!viewer) return null;
   const supabase = await createClient();
   const roundId = round.id;
-  const [noms, ballot, results] = await Promise.all([
+  const [noms, ballot, results, voted] = await Promise.all([
     supabase
       .from("round_nominations")
       .select(NOMINATION_COLUMNS)
@@ -974,11 +976,13 @@ export async function getRoundDetail(round: RoundRow): Promise<RoundDetail | nul
       .order("created_at"),
     supabase.from("round_ballots").select("ranking").eq("round_id", roundId).eq("user_id", viewer.id).maybeSingle(),
     round.status === "closed" ? supabase.rpc("round_results", { p_round: roundId }) : Promise.resolve({ data: [] }),
+    round.status === "voting" ? supabase.rpc("round_votes_in", { p_round: roundId }) : Promise.resolve({ data: 0 }),
   ]);
   return {
     round,
     nominations: (noms.data ?? []) as unknown as NominationRow[],
     myBallot: (ballot.data?.ranking as string[] | undefined) ?? null,
+    voted: Number(voted.data ?? 0),
     results: ((results.data ?? []) as RoundResult[]).map((r) => ({
       ...r,
       points: Number(r.points),
