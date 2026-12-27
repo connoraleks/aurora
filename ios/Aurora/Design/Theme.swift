@@ -710,6 +710,20 @@ extension View {
     func glassField() -> some View { modifier(GlassFieldStyle()) }
 }
 
+/// In place of what couldn't be loaded: why, and a button to try once more.
+struct TryAgainView: View {
+    let message: String
+    let load: @MainActor () async -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text(message).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+            Button("Try again") { Task { await load() } }.buttonStyle(.pill)
+        }
+        .padding(24)
+    }
+}
+
 /// The ✕ at the end of a search field, there once something is typed.
 struct ClearSearchButton: View {
     @Binding var text: String
