@@ -97,6 +97,8 @@ enum Showcase {
     static let pictures = argument("-showcasePictures").map { URL(fileURLWithPath: $0, isDirectory: true) }
 
     /// `-showcaseCloud ask|on`: an ordinary folder stands in for iCloud (FolderWatch.startSample).
+    /// `-showcaseServer on|away`: a pretend home server is connected (SampleHomeServer).
+    /// `-showcaseDropbox on|none`: the same for Dropbox, or offered (SampleDropbox).
     /// `-showcaseSearch <words>`: what the Search tab searches for on `showcase-search`
     /// ("none" leaves the box empty, for the screen before typing).
     static let searchWords: String = {
@@ -239,7 +241,7 @@ struct ShowcaseRoot: View {
         }
         // `-showcaseSheet <name>` (ShowcaseSheets).
         .sheet(isPresented: $showsSheet) {
-            if let auth, let name = ShowcaseSheets.name { ShowcaseSheets.sheet(name, api: AuroraAPI(client: client)).environment(auth).environment(library).environment(links) }
+            if let auth, let name = ShowcaseSheets.name { ShowcaseSheets.sheet(name, api: AuroraAPI(client: client)).environment(auth).environment(library).environment(sessions).environment(links) }
         }
         .task {
             // Timing marks from the app (Perf.mark) go to the log beside the requests.
@@ -268,6 +270,8 @@ struct ShowcaseRoot: View {
             _ = try? await client.auth.setSession(accessToken: Showcase.accessToken, refreshToken: "showcase")
             auth = AuthModel(client: client)
             try? await Task.sleep(for: .milliseconds(900))
+            // As signing in does: a book opened from one of the places goes into this library.
+            BookPlaces.shared.connect(library: library, reader: ShowcaseFixtures.me, api: AuroraAPI(client: client))
             if let cloud = Showcase.argument("-showcaseCloud") { FolderWatch.startSample(cloud, library: library) }
             Showcase.applyAppTheme()
             if let route = ShowcaseFixtures.route(for: screen) { links.pending = route }

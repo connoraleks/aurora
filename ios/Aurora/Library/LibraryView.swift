@@ -13,7 +13,7 @@ struct PhoneBooksView: View {
     @State private var openBook: LocalBook?
     @State private var linkingBook: LocalBook?
     @State private var removingBook: LocalBook?
-    @State private var showsFolders = false
+    @State private var showsPlaces = false
 
     var body: some View {
         ScrollView {
@@ -33,7 +33,7 @@ struct PhoneBooksView: View {
                         .contextMenu { PhoneBookMenu(book: book, linkingBook: $linkingBook, removing: $removingBook) }
                     Divider().overlay(Theme.line)
                 }
-                Text("\(CloudLibrary.shared.isOn ? "Ebooks and comics are in your iCloud, and audiobooks stay on this device." : "Books and audiobooks stay on this device.") Only your place in them is shared with Book Worms. Press and hold one to link or remove it.")
+                Text("\(BookPlaces.shared.whereabouts) Only your place in them is shared with Book Worms. Press and hold one to link or remove it.")
                     .font(.caption)
                     .foregroundStyle(Theme.inkFaint)
                     .padding(.top, 14)
@@ -44,20 +44,18 @@ struct PhoneBooksView: View {
         }
         .scrollContentBackground(.hidden)
         .ambientBackground()
-        .navigationTitle(CloudLibrary.shared.isOn ? "Your files" : "On this \(DeviceName.casual)")
+        .navigationTitle(BookPlaces.shared.keepsBooksElsewhere ?"Your files" : "On this \(DeviceName.casual)")
         .floatingNavigationBar()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 // An image label, as on the other pages: iOS builds a title-and-symbol
                 // button itself and never says where it ended up in the column.
-                Button { showsFolders = true } label: { Image(systemName: "folder").columnGlyph() }
-                    .accessibilityLabel("Folders")
+                Button { showsPlaces = true } label: { Image(systemName: "externaldrive").columnGlyph() }
+                    .accessibilityLabel(PlacesView.title)
                     .columnToolbarMeasured("phone-folders")
             }
         }
-        .sheet(isPresented: $showsFolders) {
-            FoldersSheet(api: api)
-        }
+        .sheet(isPresented: $showsPlaces) { PlacesSheet() }
         .fullScreenCover(item: $openBook) { book in
             OpenBookView(book: book, library: library, sessions: sessions, api: api)
         }
@@ -78,8 +76,8 @@ struct PhoneBookMenu: View {
         Button(book.isLinked ? "Change Book Worms link" : "Link to Book Worms", systemImage: "link") {
             linkingBook = book
         }
-        CloudMenuItems(book: book)
-        Button(CloudLibrary.shared.removesEverywhere(book) ? "Remove from all devices" : "Remove from this device", systemImage: "trash", role: .destructive) {
+        BookFileMenuItems(book: book)
+        Button(book.home != nil ? "Remove from your files" : BookPlaces.shared.removesEverywhere(book) ? "Remove from all devices" : "Remove from this device", systemImage: "trash", role: .destructive) {
             removing = book
         }
     }
@@ -88,10 +86,13 @@ struct PhoneBookMenu: View {
 extension View {
     /// "Remove … from this device?" for `PhoneBookMenu`: the file is deleted, so it asks first.
     func removesPhoneBook(_ removing: Binding<LocalBook?>, from library: LibraryStore) -> some View {
-        let everywhere = removing.wrappedValue.map { CloudLibrary.shared.removesEverywhere($0) } ?? false
-        return asksFirst("Remove “\(removing.wrappedValue?.title ?? "this book")” from \(everywhere ? "all your devices" : "this device")?", about: removing, confirm: "Remove",
-                         message: "The file is deleted from \(everywhere ? "your iCloud and every device" : "this \(DeviceName.casual)"). What you logged in your library stays.") { book in
-            CloudLibrary.shared.remove(book, from: library)
+        let everywhere = removing.wrappedValue.map { BookPlaces.shared.removesEverywhere($0) } ?? false
+        let home = removing.wrappedValue?.home?.kind
+        let from = home != nil ? "your files" : everywhere ? "all your devices" : "this device"
+        let files = home.map { "The copy in \($0.yours) stays." } ?? "The file is deleted from \(everywhere ? "your iCloud and every device" : "this \(DeviceName.casual)")."
+        return asksFirst("Remove “\(removing.wrappedValue?.title ?? "this book")” from \(from)?", about: removing, confirm: "Remove",
+                         message: "\(files) What you logged in your library stays.") { book in
+            BookPlaces.shared.remove(book, from: library)
         }
     }
 }
@@ -153,7 +154,7 @@ private struct BookRow: View {
                         .foregroundStyle(Theme.inkFaint)
                         .lineLimit(1)
                 }
-                CloudMarkLabel(book: book)
+                BookMarkLabel(book: book)
                 HStack(spacing: 8) {
                     AuroraProgressBar(fraction: book.percent / 100)
                     Text(Percent.text(book.percent))

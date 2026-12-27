@@ -89,25 +89,23 @@ enum LinkedFolderError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .cannotOpen: "Book Worms can't open that folder any more. Remove it and add it again."
+        case .cannotOpen: "Book Worms can't open that folder any more. Disconnect it and choose it again."
         case .fileMissing: "That file couldn't be downloaded. Check your connection and try again."
         }
     }
 }
 
-/// The folders the reader has linked, what's in them, and copying files in on demand.
+/// The folders the reader has linked and what's in them. Each is a place (`FolderPlace`); bringing
+/// its books here is `BookPlaces`' work, as for every place.
 @MainActor
 @Observable
 final class LinkedFolderStore {
     private(set) var folders: [LinkedFolder] = []
-    private(set) var files: [UUID: [FolderFile]] = [:]
+    /// What was in each when it was last read.
+    private(set) var books: [UUID: [PlaceBook]] = [:]
     /// Folders whose listing couldn't be read (moved, deleted, or access lost).
     private(set) var unreachable: Set<UUID> = []
-    /// Files being downloaded and copied in right now.
-    private(set) var importing: Set<String> = []
-    /// Folders with a "Download all" running.
-    private(set) var downloadingAll: Set<UUID> = []
-    private(set) var isScanning = false
+    @ObservationIgnored private var scanning: Set<UUID> = []
 
     private static let indexURL = LibraryStore.rootDirectory.appendingPathComponent("folders.json")
 
@@ -122,26 +120,32 @@ final class LinkedFolderStore {
         try? data.write(to: Self.indexURL, options: [.atomic])
     }
 
+    var places: [FolderPlace] { folders.map { FolderPlace(folder: $0, store: self) } }
+
     /// Links a folder picked in Files. Picking the same folder again just rescans it.
-    func add(_ url: URL) async throws {
+    @discardableResult
+    func add(_ url: URL) async throws -> PlaceKey {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard let bookmark = try? url.bookmarkData() else { throw LinkedFolderError.cannotOpen }
         let path = url.standardizedFileURL.path
+        let folder: LinkedFolder
         if let index = folders.firstIndex(where: { Self.resolve($0)?.standardizedFileURL.path == path }) {
             folders[index].bookmark = bookmark
+            folder = folders[index]
         } else {
-            folders.append(LinkedFolder(id: UUID(), name: url.lastPathComponent, bookmark: bookmark))
+            folder = LinkedFolder(id: UUID(), name: url.lastPathComponent, bookmark: bookmark)
+            folders.append(folder)
         }
         save()
-        await rescan()
+        await rescan(folder)
+        return PlaceKey(kind: .folder, id: folder.id)
     }
 
     func remove(_ folder: LinkedFolder) {
         folders.removeAll { $0.id == folder.id }
-        files[folder.id] = nil
+        books[folder.id] = nil
         unreachable.remove(folder.id)
-        downloadingAll.remove(folder.id)
         save()
     }
 
@@ -150,91 +154,72 @@ final class LinkedFolderStore {
         return try? URL(resolvingBookmarkData: folder.bookmark, bookmarkDataIsStale: &stale)
     }
 
-    /// Reads every folder again, so files added since last time show up.
-    func rescan() async {
-        guard !isScanning else { return }
-        isScanning = true
-        defer { isScanning = false }
-        for folder in folders {
-            let listing: [FolderFile]? = await Task.detached(priority: .userInitiated) {
-                guard let root = Self.resolve(folder) else { return nil }
-                let scoped = root.startAccessingSecurityScopedResource()
-                defer { if scoped { root.stopAccessingSecurityScopedResource() } }
-                guard (try? root.checkResourceIsReachable()) == true else { return nil }
-                return FolderScan.files(in: root, folderId: folder.id)
-            }.value
-            guard folders.contains(where: { $0.id == folder.id }) else { continue }
-            if let listing {
-                files[folder.id] = listing
-                unreachable.remove(folder.id)
-            } else {
-                unreachable.insert(folder.id)
-            }
+    /// Reads a folder again, so files added since last time show up.
+    func rescan(_ folder: LinkedFolder) async {
+        guard scanning.insert(folder.id).inserted else { return }
+        defer { scanning.remove(folder.id) }
+        let listing: [FolderFile]? = await Task.detached(priority: .userInitiated) {
+            guard let root = Self.resolve(folder) else { return nil }
+            let scoped = root.startAccessingSecurityScopedResource()
+            defer { if scoped { root.stopAccessingSecurityScopedResource() } }
+            guard (try? root.checkResourceIsReachable()) == true else { return nil }
+            return FolderScan.files(in: root, folderId: folder.id)
+        }.value
+        guard folders.contains(where: { $0.id == folder.id }) else { return }
+        if let listing {
+            books[folder.id] = listing.map(PlaceBook.init)
+            unreachable.remove(folder.id)
+        } else {
+            unreachable.insert(folder.id)
         }
     }
 
-    /// The copy of `file` already on this phone, if it's been opened before.
-    func book(for file: FolderFile, in library: LibraryStore) -> LocalBook? {
-        library.books.first { $0.sourceKey == file.id }
-    }
-
-    /// Downloads the file from iCloud if needed, copies it into the app's library, and
-    /// returns the book. Opening it again later uses the copy.
-    @discardableResult
-    func bring(_ file: FolderFile, into library: LibraryStore) async throws -> LocalBook {
-        if let existing = book(for: file, in: library) { return existing }
-        guard let folder = folders.first(where: { $0.id == file.folderId }) else { throw LinkedFolderError.cannotOpen }
-        importing.insert(file.id)
-        defer { importing.remove(file.id) }
-
-        // Waits for iCloud, then takes a private copy the importer can read at leisure.
-        let staged: URL = try await Task.detached(priority: .userInitiated) {
+    /// Waits for the folder's own service (iCloud Drive, say), then takes a private copy the
+    /// importer can read at leisure.
+    func take(_ path: String, from folder: LinkedFolder, into holding: URL) async throws -> URL {
+        try await Task.detached(priority: .userInitiated) {
             guard let root = Self.resolve(folder) else { throw LinkedFolderError.cannotOpen }
             let scoped = root.startAccessingSecurityScopedResource()
             defer { if scoped { root.stopAccessingSecurityScopedResource() } }
-            let source = root.appendingPathComponent(file.relativePath)
-            let holding = FileManager.default.temporaryDirectory.appendingPathComponent("folder-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: holding, withIntermediateDirectories: true)
-            let destination = holding.appendingPathComponent(file.fileName)
+            let destination = holding.appendingPathComponent((path as NSString).lastPathComponent)
+            try? FileManager.default.removeItem(at: destination)
             var coordinationError: NSError?
             var copyError: Error?
-            NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &coordinationError) { readable in
+            NSFileCoordinator().coordinate(readingItemAt: root.appendingPathComponent(path), options: [], error: &coordinationError) { readable in
                 do { try FileManager.default.copyItem(at: readable, to: destination) } catch { copyError = error }
             }
-            if coordinationError != nil || copyError != nil || !FileManager.default.fileExists(atPath: destination.path) {
-                try? FileManager.default.removeItem(at: holding)
-                throw LinkedFolderError.fileMissing
-            }
+            guard coordinationError == nil, copyError == nil, FileManager.default.fileExists(atPath: destination.path) else { throw LinkedFolderError.fileMissing }
             return destination
         }.value
-        defer { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
+    }
+}
 
-        let book: LocalBook
-        switch try await BookImporter.importBook(from: staged, into: library) {
-        case .added(let added): book = added
-        case .alreadyInLibrary(let existing): book = existing
-        }
-        library.update(book.id) { $0.sourceKey = file.id }
-        return library.book(id: book.id) ?? book
+/// One linked folder as a place (`BookPlace`).
+struct FolderPlace: FetchingPlace {
+    let folder: LinkedFolder
+    let store: LinkedFolderStore
+
+    var key: PlaceKey { PlaceKey(kind: .folder, id: folder.id) }
+    var name: String { folder.name }
+    var reach: PlaceReach {
+        if store.unreachable.contains(folder.id) { return .away(.missing) }
+        return store.books[folder.id] == nil ? .unknown : .ready
+    }
+    var books: [PlaceBook] { store.books[folder.id] ?? [] }
+
+    func refresh() async { await store.rescan(folder) }
+
+    func fetch(_ book: PlaceBook, into holding: URL, progress: @escaping @MainActor (Double) -> Void) async throws -> FetchedBook {
+        FetchedBook(files: [try await store.take(book.inside, from: folder, into: holding)])
     }
 
-    /// Copies in everything in the folder that isn't on the phone yet, one at a time.
-    /// Files that fail are skipped; returns how many did.
-    @discardableResult
-    func downloadAll(_ folder: LinkedFolder, into library: LibraryStore) async -> Int {
-        guard !downloadingAll.contains(folder.id) else { return 0 }
-        downloadingAll.insert(folder.id)
-        defer { downloadingAll.remove(folder.id) }
-        var failed = 0
-        for file in files[folder.id] ?? [] where book(for: file, in: library) == nil {
-            // "Stop", or the folder was removed.
-            guard downloadingAll.contains(folder.id) else { break }
-            do { try await bring(file, into: library) } catch { failed += 1 }
-        }
-        return failed
-    }
+    func disconnect() { store.remove(folder) }
+}
 
-    func stopDownloadingAll(_ folder: LinkedFolder) {
-        downloadingAll.remove(folder.id)
+extension PlaceBook {
+    init(_ file: FolderFile) {
+        self.init(id: PlaceKey(kind: .folder, id: file.folderId).ref(file.relativePath), title: file.title,
+                  format: (file.fileName as NSString).pathExtension.lowercased() == "epub" ? .ebook : .comic,
+                  size: file.size, isAtHand: file.isDownloaded)
     }
 }

@@ -107,11 +107,11 @@ struct AudiobookPlayerView: View {
         }
         .confirmationDialog("Remove this audiobook from this \(DeviceName.casual)?", isPresented: $confirmsRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
-                library.remove(current)
+                BookPlaces.shared.remove(current, from: library)
                 dismiss()
             }
         } message: {
-            Text("Its files are deleted from Book Worms. Your progress stays in your library.")
+            Text("Its files are deleted from this \(DeviceName.casual).\(current.home.map { " The copy in \($0.kind.yours) stays." } ?? "") Your progress stays in your library.")
         }
     }
 

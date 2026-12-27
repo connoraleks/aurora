@@ -160,7 +160,8 @@ final class SearchMatchTests: XCTestCase {
         XCTAssertEqual(SearchMatch.places("epub"), [.importFile])
         XCTAssertEqual(SearchMatch.places("m4b"), [.importFile])
         XCTAssertEqual(SearchMatch.places("mp3"), [.importFile])
-        XCTAssertEqual(SearchMatch.places("audiobook"), [.importFile, .audible])
+        // Also the start of "audiobookshelf", the home server that keeps them.
+        XCTAssertEqual(SearchMatch.places("audiobook"), [.importFile, .places, .audible])
         XCTAssertEqual(SearchMatch.places("goal"), [.readingGoal, .clubGoal])
         XCTAssertEqual(SearchMatch.places("daily goal"), [.readingGoal])
         // A title with the words in it comes before one that only has them as keywords.

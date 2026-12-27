@@ -28,8 +28,17 @@ On the development build, signed in to a real account, folded and then unfolded:
 6. Log progress from Home and from the widget. Both show the new place.
 7. Have someone cheer or comment: the notification arrives and opens the right page.
 8. Swipe the app away and open it again: it comes back where you were.
-9. With Book files on in Settings: add an EPUB, and see it in Files > iCloud Drive > Book Worms and on
+9. With iCloud on in Settings > Where your books live: add an EPUB, and see it in Files > iCloud Drive > Book Worms and on
    a second device signed in to the same Apple Account. Open it there (it downloads, on the page you
    left), then Remove download on one of the two and open it again.
+10. If the home server code changed (`HomeServer*.swift`, `PlaceNetwork.swift`): connect a real
+    Audiobookshelf server in Settings > Where your books live, by its address at home and by an https
+    one if it has one. iOS asks about the local network the first time. Download an audiobook with
+    several parts and lock the phone while it runs; play it with Wi-Fi off. The tests have only a
+    pretend server (`SampleHomeServer`).
+11. If the Dropbox code changed (`Dropbox*.swift`, `PlaceNetwork.swift`) and the build has its key:
+    connect a real Dropbox, put an EPUB and a folder of MP3s in Apps > Book Worms on a computer, and
+    open both. Then take the app out at dropbox.com/account/connected_apps: the place says "Sign in
+    again" and does. The tests have only a pretend Dropbox (`SampleDropbox`).
 
 Anything that closes the app, or loses what somebody typed or logged, stops the release.

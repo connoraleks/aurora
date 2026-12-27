@@ -141,13 +141,21 @@ final class LibraryStore {
         }.value
     }
 
+    /// A cover from the book's place, for a file that has none of its own.
+    func setCover(_ data: Data, for id: UUID) {
+        guard book(id: id)?.coverFileName == nil, let image = UIImage(data: data)?.jpegData(compressionQuality: 0.8) else { return }
+        let name = "\(id.uuidString).jpg"
+        guard (try? image.write(to: Self.coversDirectory.appendingPathComponent(name))) != nil else { return }
+        update(id) { $0.coverFileName = name }
+    }
+
     func add(_ book: LocalBook) {
         books.append(book)
         save()
         filesChanged?()
     }
 
-    /// The file of a book that was only in iCloud is here now (`LocalBook.arrived`).
+    /// The file of a book that was only in iCloud, or another place, is here now (`LocalBook.arrived`).
     func fill(_ id: UUID, with file: LocalBook, known: Bool) {
         guard let index = books.firstIndex(where: { $0.id == id }) else { return }
         books[index].arrived(as: file, known: known)
@@ -159,10 +167,12 @@ final class LibraryStore {
         filesChanged?()
     }
 
-    /// Takes a book's file off this device and keeps everything else: it is in iCloud still, and
-    /// comes back down when it is opened.
+    /// Takes a book's file off this device and keeps everything else: it is in iCloud still, or on
+    /// a home server, and comes back down when it is opened.
     func letGoOfFile(_ id: UUID) {
-        guard let index = books.firstIndex(where: { $0.id == id }), books[index].cloudPath != nil, !books[index].isAudio else { return }
+        guard let index = books.firstIndex(where: { $0.id == id }), !books[index].isAway,
+              books[index].home != nil || (books[index].cloudPath != nil && !books[index].isAudio) else { return }
+        if books[index].isAudio { AudiobookPlayer.shared.bookRemoved(id) }
         if !books[index].fileName.isEmpty { try? FileManager.default.removeItem(at: fileURL(for: books[index])) }
         books[index].fileName = ""
         books[index].awaitsDownload = true
@@ -271,7 +281,7 @@ final class LibraryStore {
 
     /// An already-imported copy of the same book, so re-importing doesn't duplicate it.
     /// Comics match by file only: "Saga #12" and "Saga #13" look alike by title.
-    /// - Parameter waiting: the book whose file this is, when it was awaited from iCloud.
+    /// - Parameter waiting: the book whose file this is, when it was awaited from its place.
     func existing(identifier: String?, title: String, matchTitle: Bool = true, besides waiting: UUID? = nil) -> LocalBook? {
         let books = books.filter { $0.id != waiting }
         if let identifier, !identifier.isEmpty, let match = books.first(where: { $0.identifier == identifier }) {
@@ -288,13 +298,22 @@ final class LibraryStore {
     /// Ties a file to a book in the library, so reading or listening here moves its progress.
     func link(_ id: UUID, to entry: ShelfEntry, api: AuroraAPI? = nil) {
         update(id) { Self.tie(&$0, to: entry) }
-        guard let audio = book(id: id)?.audio else { return }
-        // The copy's length, so "3h 12m of 11h" shows on the book and listening time counts.
-        if let api, entry.totalSeconds == nil {
-            let seconds = Int(audio.totalSeconds.rounded())
-            Task { try? await api.setListeningLength(entryId: entry.id, seconds: seconds) }
+        guard let file = book(id: id) else { return }
+        // What a place offered for this book makes way for the file itself.
+        for offer in PlaceShelf.replaced(by: file, in: books) {
+            if let book = book(id: offer) { remove(book) }
         }
+        guard file.isAudio else { return }
+        noteLength(of: id, for: entry, api: api)
         AudiobookPlayer.shared.linkChanged()
+    }
+
+    /// The copy's length, so "3h 12m of 11h" shows on the book and listening time counts. Only once
+    /// it is here: a server's audiobook may be offered for a book that is read on paper.
+    func noteLength(of id: UUID, for entry: ShelfEntry, api: AuroraAPI?) {
+        guard let api, entry.totalSeconds == nil, let file = book(id: id), !file.isAway, let audio = file.audio else { return }
+        let seconds = Int(audio.totalSeconds.rounded())
+        Task { try? await api.setListeningLength(entryId: entry.id, seconds: seconds) }
     }
 
     nonisolated static func tie(_ file: inout LocalBook, to entry: ShelfEntry) {
@@ -310,9 +329,10 @@ final class LibraryStore {
         file.pendingShelfAt = Timestamp.date(entry.updatedAt)
     }
 
-    /// Entries that already have a file like this one: the EPUB (or comic), or the audiobook.
+    /// Entries that already have a file like this one: the EPUB (or comic), or the audiobook. One
+    /// a place only offers doesn't count, and makes way (`link`).
     func taken(like file: LocalBook) -> Set<UUID> {
-        Set(books.filter { $0.id != file.id && $0.isAudio == file.isAudio }.compactMap(\.shelfEntryId))
+        Set(books.filter { $0.id != file.id && $0.isAudio == file.isAudio && !$0.isOffer }.compactMap(\.shelfEntryId))
     }
 
     private func load() {

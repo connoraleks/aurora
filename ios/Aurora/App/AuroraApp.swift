@@ -207,18 +207,21 @@ private struct SignedInRoot: View {
                 AnnotationSync.shared.connect(api: api, userId: userId, library: library)
                 PlaceSync.shared.connect(api: api, userId: userId, library: library)
                 CloudLibrary.shared.connect(library: library, reader: userId, api: api)
+                BookPlaces.shared.connect(library: library, reader: userId, api: api)
             }
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase != .inactive else { return }
             Task { await AnnotationSync.shared.sync() }
             Task { await PlaceSync.shared.sync() }
+            if phase == .active { Task { await BookPlaces.shared.refreshIfStale() } }
         }
         .onDisappear {
             ListeningOn.shared.end()
             AnnotationSync.shared.disconnect(userId: userId)
             PlaceSync.shared.disconnect(userId: userId)
             CloudLibrary.shared.disconnect(reader: userId)
+            BookPlaces.shared.disconnect(reader: userId)
         }
         .task(id: userId) {
             // Your theme across the app: this device's copy at once, then the saved one.
