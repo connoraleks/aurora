@@ -46,7 +46,7 @@ final class FolderWatch: CloudWatch {
         let watch = FolderWatch(files: files)
         watch.away = Set(names)
         let cloud = CloudLibrary.shared
-        cloud.forgetChoice()
+        cloud.forgetChoice(of: ShowcaseFixtures.me)
         cloud.connect(library: library, reader: ShowcaseFixtures.me, api: nil)
         cloud.start(files: files, watch: watch)
         if state == "on" { cloud.choose(true) }

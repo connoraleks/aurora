@@ -169,6 +169,7 @@ struct RecommendationRowView: View {
                     BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 48)
                 }
                 .zoomsFromCover(of: book.id)
+                .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverUrl.flatMap(URL.init(string:)))
                 .accessibilityLabel(book.title)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
@@ -855,6 +856,7 @@ struct BuddyReadView: View {
             BookPageLink(bookId: read.book.id, fromCover: true) {
                 BookCoverView(title: read.book.title, author: read.book.authors.first, url: read.book.coverUrl.flatMap(URL.init(string:)), width: 76)
             }
+            .bookMenu(bookId: read.book.id, title: read.book.title, author: read.book.authors.first, coverURL: read.book.coverUrl.flatMap(URL.init(string:)))
             // The title beside it says the book and opens the same page.
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
