@@ -76,7 +76,7 @@ struct ShareBookSheet: View {
                 .submitLabel(.search)
         }
         .glassField()
-        ForEach(computers.filter { $0.reach.trouble != nil }) { computer in
+        ForEach(computers.filter { $0.reach.trouble != nil }, id: \.id) { computer in
             Text(computer.reach.trouble?.explained(.computer) ?? "")
                 .font(.subheadline)
                 .foregroundStyle(Theme.inkMuted)
