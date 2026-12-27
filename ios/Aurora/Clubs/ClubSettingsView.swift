@@ -141,8 +141,9 @@ struct ClubSettingsView: View {
                             : "As the owner you can't leave; hand the club to someone else first. Or delete it for everyone.")
                     }
                 }
-                .task {
-                    guard let startsAt else { return }
+                // The room's own rows arrive a moment after the form, and would stop the jump halfway.
+                .task(id: startsAt == .room && room == nil) {
+                    guard let startsAt, startsAt != .room || room != nil else { return }
                     // Once the form has laid out, or the jump lands short.
                     try? await Task.sleep(for: .milliseconds(350))
                     Motion.run { proxy.scrollTo(startsAt, anchor: startsAt == .room ? UnitPoint(x: 0.5, y: 0.12) : .center) }

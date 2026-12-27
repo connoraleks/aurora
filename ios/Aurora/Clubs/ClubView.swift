@@ -153,14 +153,20 @@ struct ClubView: View {
         let mine = club.current.flatMap { shelf.entry(bookId: $0.bookId) }
         return ClubRoomCard(
             club: club, look: roomLook, room: room, quests: quests, finished: pastBooks, progress: progress, unread: unread, me: me,
-            isReading: mine != nil,
+            // Your place says so too, before your library has loaded.
+            isReading: mine != nil || progress.contains { $0.userId == me && $0.status != "want_to_read" },
             onChoose: { choosingBook = true },
             onDate: { datingBook = $0 },
             onRead: {
                 if let mine {
                     logging = mine
                 } else if let current = club.current {
-                    act { try await api.shelve(bookId: current.bookId, via: .club); await shelf.refresh() }
+                    act {
+                        await shelf.refresh()
+                        if let entry = shelf.entry(bookId: current.bookId) { logging = entry; return }
+                        try await api.shelve(bookId: current.bookId, via: .club)
+                        await shelf.refresh()
+                    }
                 }
             },
             onDecorate: { (decorating, showsSettings) = (true, true) },

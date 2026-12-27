@@ -167,6 +167,8 @@ struct SharedBooksCard: View {
         return HStack(spacing: overlap) {
             ForEach(readers) { member in
                 AvatarImage(url: member.profile?.avatarUrl, name: member.name).frame(width: Self.face, height: Self.face)
+                    // An initial's tint is see-through: without this the next face shows in it.
+                    .background(Circle().fill(Theme.baseBg))
             }
         }
     }

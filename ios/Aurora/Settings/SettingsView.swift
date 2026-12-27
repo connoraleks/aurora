@@ -768,8 +768,12 @@ struct AvatarImage: View {
 
     var body: some View {
         if framed {
-            // Laid over the rectangle, so a square photo is cropped to it instead of widening it.
-            Rectangle().fill(Theme.accentSoft).overlay { face }.pictureFrame()
+            // Laid over the rectangle, so a square photo is cropped to it instead of widening it. The
+            // tint under an initial is see-through, so the gold is kept from showing through it.
+            Rectangle().fill(Theme.baseBg)
+                .overlay(Theme.accentSoft)
+                .overlay { face }
+                .pictureFrame()
         } else {
             ZStack {
                 Circle().fill(Theme.accentSoft)

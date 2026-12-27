@@ -355,7 +355,7 @@ struct ClubCardSheet: View {
     /// Closes this and opens Invite people.
     let onInvite: () -> Void
     /// Night or Paper as picked for the app, whatever the page's own color is.
-    private let appScheme = SchemeOnCard()
+    @Environment(\.cardScheme) private var appScheme
 
     var body: some View {
         let request = ShareCard.Request(.clubCard(clubId: club.id, clubName: club.name))
@@ -370,7 +370,7 @@ struct ClubCardSheet: View {
             } trailing: {
                 Button(RoomWords.inviteButton, action: onInvite).buttonStyle(.smallPill)
             }) : nil,
-            startLook: appScheme.value == .light ? .paper : .night
+            startLook: appScheme == .light ? .paper : .night
         ) { shape, look in
             try await api.shareCard(request, shape: shape, look: look)
         }
