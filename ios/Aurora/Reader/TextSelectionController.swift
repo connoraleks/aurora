@@ -357,7 +357,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         presentMenu()
     }
 
-    /// Selects a word the word sheet was showing ("Select text"), ready to stretch.
+    /// Selects the words search in the book found, ready to stretch.
     func select(_ word: PickedWord) {
         clear()
         guard let page = pages.first(where: { $0.ref.chapter == word.chapter }) else { return }
@@ -369,7 +369,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         layout = page.layout
         selection = Selection(chapter: word.chapter, range: range)
         refresh()
-        // The word sheet is still sliding away; the menu waits for it.
+        // The search sheet is still sliding away; the menu waits for it.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
             guard let self, self.selection?.range == range, self.drag == nil else { return }
             self.presentMenu()
