@@ -2206,11 +2206,12 @@ extension AuroraAPI {
             try await client.rpc("start_round", params: Params(p_club: clubId, p_title: title, p_per_member: perMember, p_books: books)).execute()
         } catch let error as PostgrestError {
             // The website says the same (startRoundError in the vote page's actions.ts).
-            throw SocialError.message(switch error.code {
+            let why = switch error.code {
             case "23505": "Finish the open round first."
             case "42501": "Only club admins can start a round."
             default: "Couldn't start the round. Try again."
-            })
+            }
+            throw SocialError.message(why)
         }
     }
 
