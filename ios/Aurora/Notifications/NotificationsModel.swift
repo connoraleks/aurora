@@ -73,7 +73,7 @@ final class NotificationsModel {
     }
 
     private func markLocally(_ matches: (AppNotification) -> Bool) {
-        let now = ISO8601DateFormatter().string(from: Date())
+        let now = Timestamp.string(Date())
         items = items.map { n in
             guard n.unread, matches(n) else { return n }
             return AppNotification(id: n.id, kind: n.kind, clubId: n.clubId, subjectId: n.subjectId, data: n.data, createdAt: n.createdAt, updatedAt: n.updatedAt, readAt: now)

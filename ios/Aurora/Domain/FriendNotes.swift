@@ -273,17 +273,12 @@ enum FriendNoteCopy {
         return note.reachedAt != nil ? "\(firstName) reached it" : "Waiting for \(firstName) at \(spotLabel(note.percent ?? 0))"
     }
 
-    static func firstName(_ name: String) -> String {
-        name.split(separator: " ").first.map(String.init) ?? name
-    }
-
     /// "With Sam and Jo", or who invited you.
     static func buddySummary(_ read: BuddyRead, viewerId: UUID?) -> String {
         if read.myStatus == "invited" { return read.invitedBy.map { "\($0) invited you" } ?? "You're invited" }
-        let names = read.members.filter { $0.id != viewerId }.map { firstName($0.displayName) }
+        let names = read.members.filter { $0.id != viewerId }.map { Words.firstName($0.displayName) }
         if names.isEmpty { return "Waiting for friends to join" }
-        let list = names.count <= 2 ? names.joined(separator: " and ") : "\(names.dropLast().joined(separator: ", ")) and \(names[names.count - 1])"
-        return "With \(list)"
+        return "With \(Words.listed(names))"
     }
 
     /// One line about the schedule for a buddy read's row: "This week: Chapters 6–10",

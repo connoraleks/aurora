@@ -51,13 +51,13 @@ struct PaceGoal: Codable, Hashable {
     func progress(now: Int, today: String) -> Progress {
         let amount = "\(FinishPlan.amount(now, unit.plan)) a day"
         let headline = now > from
-            ? "\(amount), up from \(GoalUnit.grouped(from))"
+            ? "\(amount), up from \(Words.formatCount(from))"
             : now == from
                 ? "\(amount), right where you started"
-                : "\(amount) this past week. You started at \(GoalUnit.grouped(from))."
+                : "\(amount) this past week. You started at \(Words.formatCount(from))."
         let reached = now >= target
         let over = endsOn < today
-        let goal = GoalUnit.grouped(target)
+        let goal = Words.formatCount(target)
         let by = FinishPlan.date(endsOn, today: today)
         let detail = reached
             ? "You reached your goal of \(goal)."

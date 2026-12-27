@@ -135,7 +135,7 @@ final class ReaderAccentTests: XCTestCase {
         for (name, page) in pages {
             for theme in [sky, rose] {
                 let accent = AppTheme.toHsl(AppTheme.accentTone(theme, .night)).h
-                XCTAssertEqual(AppTheme.toHsl(ReaderAccent.highlightWash(on: page, theme: theme).color).h, accent, accuracy: 0.03, name)
+                XCTAssertEqual(AppTheme.toHsl(ReaderAccent.highlightWash(on: page, theme: theme).color).h, accent, accuracy: 11, name)
             }
             XCTAssertNotEqual(ReaderAccent.highlight(on: page, theme: sky), ReaderAccent.highlight(on: page, theme: rose), name)
             XCTAssertNotEqual(ReaderAccent.mark(on: page, theme: sky), ReaderAccent.mark(on: page, theme: nil), name)

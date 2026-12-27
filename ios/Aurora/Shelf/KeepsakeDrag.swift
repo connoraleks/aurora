@@ -43,7 +43,7 @@ final class KeepsakeCarry {
     func show(_ new: Mark?, in zone: AnyHashable?) {
         self.zone = zone
         guard new != mark else { return }
-        if new != nil { UISelectionFeedbackGenerator().selectionChanged() }
+        if new != nil { Haptics.select() }
         mark = new
     }
 

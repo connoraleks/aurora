@@ -46,13 +46,11 @@ export const getBookFriendNotes = cache(async (bookId: string): Promise<BookFrie
     supabase.rpc("waiting_notes", { p_book: bookId }),
     supabase.rpc("my_buddy_reads"),
   ]);
-  // Before the migration is live: nothing to show.
   if (rows.error) return EMPTY;
   const all = notes(rows.data);
   return {
     received: all.filter((n) => n.recipient?.id === viewer.id && n.outcome !== "dismissed"),
-    // Before the migration is live: the rows the table still hands over.
-    sent: mine.error || !Array.isArray(mine.data) ? all.filter((n) => n.author?.id === viewer.id) : notes(mine.data),
+    sent: notes(mine.data),
     waiting: waiting(wait.data as unknown[] | null),
     buddyReads: parseBuddyReads(reads.data).filter((r) => r.book.id === bookId),
   };

@@ -162,7 +162,7 @@ struct RaceLineView: View {
     }
 
     private func name(_ id: UUID) -> String { id == me ? "You" : club.name(of: id) }
-    private func firstName(_ id: UUID) -> String { club.name(of: id).split(separator: " ").first.map(String.init) ?? "Someone" }
+    private func firstName(_ id: UUID) -> String { Words.firstName(club.name(of: id)) }
 }
 
 /// Days read this week, current streak and books this year, best first.
@@ -207,7 +207,7 @@ struct LeaderboardView: View {
                                     AvatarImage(url: member?.profile?.avatarUrl, name: member?.name ?? "?")
                                         .frame(width: 24, height: 24)
                                         .font(.system(size: 10))
-                                    Text(row.userId == me ? "You" : (club.name(of: row.userId).split(separator: " ").first.map(String.init) ?? "Member"))
+                                    Text(row.userId == me ? "You" : Words.firstName(club.name(of: row.userId)))
                                         .lineLimit(1)
                                 }
                                 // With the reach and the gap between rows, each is a 44 pt tap.

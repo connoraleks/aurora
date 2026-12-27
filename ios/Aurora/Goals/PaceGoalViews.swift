@@ -70,7 +70,7 @@ private struct PaceWeekBars: View {
                     let amount = week.amount(unit)
                     let isNow = week.id == weeks.last?.id
                     VStack(spacing: 4) {
-                        Text(GoalUnit.grouped(amount))
+                        Text(Words.formatCount(amount))
                             .font(.footnote.weight(.semibold)).monospacedDigit()
                             .foregroundStyle(isNow ? Theme.ink : Theme.inkMuted)
                             .rollsNumber(amount)
@@ -105,7 +105,7 @@ private struct PaceWeekBars: View {
         .accessibilityElement()
         .accessibilityLabel(
             "\(unit == .pages ? "Pages" : "Minutes") a day by week: "
-                + weeks.map { "\($0.label(today: today)) \(GoalUnit.grouped($0.amount(unit)))" }.joined(separator: ", ")
+                + weeks.map { "\($0.label(today: today)) \(Words.formatCount($0.amount(unit)))" }.joined(separator: ", ")
         )
     }
 }
@@ -168,8 +168,8 @@ struct PaceGoalSheet: View {
                     )
                 } footer: {
                     Text(range.contains(target)
-                        ? fresh ? "You read about \(GoalUnit.grouped(start)) a day now." : "You started at \(GoalUnit.grouped(start)) a day."
-                        : target > unit.max ? "Pick \(GoalUnit.grouped(unit.max)) or fewer." : "Pick more than the \(GoalUnit.grouped(start)) you read \(fresh ? "now" : "when you started").")
+                        ? fresh ? "You read about \(Words.formatCount(start)) a day now." : "You started at \(Words.formatCount(start)) a day."
+                        : target > unit.max ? "Pick \(Words.formatCount(unit.max)) or fewer." : "Pick more than the \(Words.formatCount(start)) you read \(fresh ? "now" : "when you started").")
                 }
                 // Above the red button: under it, the sheet at half height hides it.
                 FormErrorSection(error)

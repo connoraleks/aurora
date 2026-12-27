@@ -206,7 +206,7 @@ struct ImportBooksView: View {
         let count = export.rowCount(wantToRead: includeWantToRead)
         return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(Competition.plural(s.total, "book")) in your \(export.source.label) export").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+                Text("\(Words.counted(s.total, "book")) in your \(export.source.label) export").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
                 Text(fileName).font(.footnote).foregroundStyle(Theme.inkFaint).lineLimit(1)
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -232,7 +232,7 @@ struct ImportBooksView: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.inkFaint)
             HStack {
-                Button("Import \(Competition.plural(count, "book"))") { run(export, fileName: fileName) }
+                Button("Import \(Words.counted(count, "book"))") { run(export, fileName: fileName) }
                     .buttonStyle(.pill)
                     .disabled(count == 0)
                 Button("Cancel") { stage = .pick }

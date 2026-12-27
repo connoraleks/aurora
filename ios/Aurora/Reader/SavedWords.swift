@@ -91,7 +91,7 @@ struct WordSheet: View {
             .accessibilityHint("Removes it from your saved words")
         } else {
             Button {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                Haptics.tap()
                 model.saveWord(picked)
             } label: {
                 Label("Save word", systemImage: "plus")

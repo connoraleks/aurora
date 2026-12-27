@@ -244,7 +244,7 @@ struct AchievementDetailSheet: View {
                 VStack(spacing: 6) {
                     Text((entry.earned ? "Next: " : "") + next.goal).font(.subheadline).foregroundStyle(Theme.inkMuted)
                     ProgressView(value: next.fraction).tint(PageAccentStyle())
-                    Text("\(Int(next.value).formatted()) of \(next.target.formatted())")
+                    Text("\(Words.formatCount(Int(next.value))) of \(Words.formatCount(next.target))")
                         .font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint)
                 }
                 .padding(.horizontal, 32)
@@ -509,7 +509,7 @@ struct AlmostThereCard: View {
                 VStack(alignment: .leading, spacing: 6) {
                     (Text("Almost there: ").fontWeight(.semibold) + Text(entry.copy.name + (entry.levelCount > 1 && entry.level > 0 ? ", Level \(entry.level + 1)" : "")))
                         .font(.subheadline).foregroundStyle(Theme.ink)
-                    Text("\(next.goal) · \(Int(next.value).formatted()) of \(next.target.formatted())")
+                    Text("\(next.goal) · \(Words.formatCount(Int(next.value))) of \(Words.formatCount(next.target))")
                         .font(.caption).foregroundStyle(Theme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                     ProgressView(value: next.fraction).tint(PageAccentStyle())

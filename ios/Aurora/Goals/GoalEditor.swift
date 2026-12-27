@@ -35,7 +35,7 @@ struct GoalEditor: View {
     /// "About 2.5 a month." (whole pages for a pages goal; "1", not "1.0", for a round number).
     private var perMonth: String {
         let each = Double(draft.choice.target) / 12
-        if unit == .pages { return GoalUnit.grouped(Int(each.rounded())) }
+        if unit == .pages { return Words.formatCount(Int(each.rounded())) }
         let tenths = (each * 10).rounded() / 10
         return tenths == tenths.rounded() ? String(Int(tenths)) : String(format: "%.1f", tenths)
     }
