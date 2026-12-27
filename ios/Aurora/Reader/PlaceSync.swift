@@ -80,7 +80,7 @@ final class PlaceSync {
         #if DEBUG
         if let late = PlaceLookup.rehearsal(for: book) { return late }
         #endif
-        PlaceLookup { [self] in
+        return PlaceLookup { [self] in
             guard AnnotationSync.isEnabled, let api, let library, let userId, let key = book.bookKey,
                   let row = try? await api.readingPlace(bookKey: key), self.userId == userId else { return nil }
             take([row], in: library)
