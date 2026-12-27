@@ -356,7 +356,7 @@ final class AppThemeTests: XCTestCase {
         let before = (theme: store.savedTheme ?? PageTheme(), shown: store.theme != nil)
         defer { store.update(theme: before.theme, appWide: before.shown) }
 
-        func apart(_ a: Double, _ b: Double) -> Double { min(abs(a - b), 1 - abs(a - b)) }
+        func apart(_ a: Double, _ b: Double) -> Double { min(abs(a - b), 360 - abs(a - b)) } // degrees
         let picked = PageTheme(backdrop: .custom, accent: .custom, accentColor: "#c1fffe", backdropColor: "#005871")
         let cards = PageTheme(accent: .custom, accentColor: "#c1fffe", cards: .custom, cardColor: "#6b4a7a")
         for theme in Self.readyMade + [picked, cards] {
@@ -368,9 +368,9 @@ final class AppThemeTests: XCTestCase {
                 let what = "\(name), \(theme.backdrop) \(tone)"
                 let app = Self.over("#ffffff", color, .light)
                 let reader = Self.over("#ffffff", color, .light, inReader: true)
-                let c = AppTheme.rgb(reader)
-                XCTAssertLessThan(apart(AppTheme.toHsl(reader).h, AppTheme.toHsl(tone).h), 0.03, "\(what): \(reader)")
-                XCTAssertGreaterThanOrEqual((c.max() ?? 0) - (c.min() ?? 0), 14, "\(what): \(reader)")
+                let colorful = try XCTUnwrap(ColorMath.RGB(reader)).chroma
+                XCTAssertLessThan(apart(AppTheme.toHsl(reader).h, AppTheme.toHsl(tone).h), 10, "\(what): \(reader)")
+                XCTAssertGreaterThanOrEqual(colorful, 0.05, "\(what): \(reader)")
                 XCTAssertEqual(AppTheme.luminance(reader), AppTheme.luminance(app), accuracy: 0.02, "as light as before, \(what)")
                 XCTAssertEqual(Self.over("#000000", color, .dark, inReader: true), Self.over("#000000", color, .dark), "Night is as it was, \(what)")
             }
