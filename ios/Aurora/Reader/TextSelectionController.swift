@@ -9,8 +9,9 @@ import UIKit
 /// a sentence. A finished selection has a handle at each end to adjust it by the letter, and a
 /// menu: Copy, Look Up, Highlight, Share (for one word, Look Up opens the word sheet, with Save
 /// word). When one of the reader's clubs is on this book, that menu is a panel with emoji and
-/// Comment too (`SelectionPanel`). Tapping a saved highlight selects it, with a menu to
-/// recolour or remove it.
+/// Comment too (`SelectionPanel`). Tapping a saved highlight selects all of it. The menu goes by
+/// the words, not by how they were picked: whenever every word selected is highlighted it has
+/// Unhighlight, the colors and the note.
 ///
 /// Dragging beyond the last line of the page and holding there turns the page and carries
 /// the selection on, so a passage can run over a page break (within a chapter).
@@ -25,10 +26,9 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         var chapter: Int
         /// Rendered offsets in the chapter's text.
         var range: NSRange
-        /// The saved highlight this selection is showing, when it came from tapping one.
+        /// The saved highlight this selection is showing, when it came from tapping one: dragging
+        /// a handle moves the highlight's own end.
         var highlight: UUID?
-        /// The highlight's ends have been dragged since it was tapped.
-        var isResized = false
     }
 
     private enum Drag {
@@ -222,8 +222,6 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
             selection.range = SelectionMath.drag(fixed: fixed, to: index, movingEnd: movingEnd, length: layout.text.attributed.length)
         }
         if selection.range != self.selection?.range {
-            // A tapped highlight whose ends have moved is offered "Update Highlight".
-            if case .handle = drag, selection.highlight != nil { selection.isResized = true }
             self.selection = selection
             refresh()
         }
@@ -247,8 +245,17 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
             return
         }
         self.selection = selection
+        if let highlight = selection.highlight { moveEnds(of: highlight) }
         refresh()
         presentMenu()
+    }
+
+    /// A tapped highlight's handle was let go: the highlight takes the new ends, and the
+    /// selection stays on it (it may have run into another highlight and taken it in).
+    private func moveEnds(of highlight: UUID) {
+        guard let host, let range = selection?.range, host.highlight(highlight)?.range != range, let text = selectedText() else { return }
+        host.onSelectionAction?(.resize(highlight, text))
+        if let now = host.highlight(highlight) { selection?.range = now.range }
     }
 
     // MARK: - Over the page
@@ -340,7 +347,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         }
     }
 
-    /// Selects a saved highlight (it was tapped), with its own menu.
+    /// Selects a saved highlight (it was tapped).
     func select(_ highlight: PageHighlight, on page: PageViewController) {
         clear()
         layout = page.layout
@@ -385,11 +392,12 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         dismissPanel()
     }
 
-    /// The colours follow the page: amber on dark pages, terracotta on light ones.
+    /// The colours follow the page and your theme's accent.
     func themeChanged() {
         guard let host else { return }
-        overlay.tint = host.theme.isDark ? .hex(0xF0B768) : .hex(0xA24B26)
-        overlay.washAlpha = host.theme.isDark ? 0.3 : 0.22
+        overlay.tint = ReaderAccent.mark(on: host.theme)
+        // On a highlight a faint wash is enough, and a stronger one takes contrast from the words.
+        overlay.washAlpha = highlighted != nil ? 0.15 : host.theme.isDark ? 0.3 : 0.22
     }
 
     // MARK: - Drawing
@@ -456,14 +464,16 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         return SelectedText(chapter: selection.chapter, offset: start, length: end - start, text: text)
     }
 
+    /// The highlights the selection is in, when every word of it is highlighted already.
+    private var highlighted: HighlightedWords? { selectedText().flatMap { host?.highlighted?($0) } }
+
     private var selectsOneWord: Bool { selectedText().flatMap { QuoteText.singleWord($0.text) } != nil }
 
     // MARK: - Menu
 
     private func presentMenu() {
-        guard let selection, drag == nil, let box = overlay.bounding, host?.view.window != nil else { return }
-        // A saved highlight keeps its own menu (color, note, remove), with Comment in it.
-        if selection.highlight == nil, host?.offersClubPanel?() == true { return showPanel(by: box) }
+        guard selection != nil, drag == nil, let box = overlay.bounding, host?.view.window != nil else { return }
+        if host?.offersClubPanel?() == true { return showPanel(by: box) }
         let configuration = UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: box.midX, y: box.minY))
         menu.presentEditMenu(with: configuration)
     }
@@ -477,6 +487,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         let isWord = selectsOneWord
         let shown = UIHostingController(rootView: SelectionPanel(
             isWord: isWord,
+            highlighted: highlighted,
             isDarkPage: host.theme.isDark,
             canSharePicture: host.canShareCard?() == true,
             act: { [weak self] in self?.perform($0) }
@@ -525,6 +536,11 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         case .react(let kind): send(.react(text, kind))
         case .comment: send(.comment(text))
         case .highlight(let colour): send(.highlight(text, colour ?? HighlightColour.lastUsed))
+        case .unhighlight: send(.unhighlight(text))
+        case .recolour(let colour): send(.recolour(host?.highlighted?(text)?.ids ?? [], colour))
+        case .note:
+            guard let id = host?.highlighted?(text)?.noteTarget else { return clear() }
+            send(.note(id))
         case .quote: send(.saveQuote(text))
         case .sharePicture: send(.shareCard(text))
         case .copy, .lookUp, .shareText: break
@@ -536,7 +552,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
     }
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? {
-        guard let selection else { return nil }
+        guard selection != nil else { return nil }
         let copy = UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in self?.copy() }
         let shareText = UIAction(title: "Share Text", image: UIImage(systemName: "text.quote")) { [weak self] _ in self?.share() }
         let sharePicture = UIAction(title: "Share as Picture", image: UIImage(systemName: "photo")) { [weak self] _ in
@@ -553,41 +569,31 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
             self.send(.saveQuote(text))
         }
 
-        let comment: [UIMenuElement] = host?.offersClubPanel?() != true ? [] : [
-            UIAction(title: "Comment", image: UIImage(systemName: "bubble.left")) { [weak self] _ in
-                guard let self, let text = self.selectedText() else { return }
-                self.send(.comment(text))
-            },
-        ]
-
-        if let id = selection.highlight, !selection.isResized {
-            let current = host?.highlightColour(id)
-            let colours = HighlightColour.allCases.map { colour in
-                UIAction(title: colour.label, image: Self.dot(colour), state: colour == current ? .on : .off) { [weak self] _ in
-                    self?.send(.recolour(id, colour))
-                }
+        guard let highlighted else {
+            let highlight = UIAction(title: "Highlight", image: UIImage(systemName: "highlighter")) { [weak self] _ in
+                self?.perform(.highlight(nil))
             }
-            let remove = UIAction(title: "Remove Highlight", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
-                self?.send(.removeHighlight(id))
-            }
-            let colour = UIMenu(title: "Color", image: UIImage(systemName: "paintpalette"), children: colours)
-            let note = UIAction(title: "Note", image: UIImage(systemName: "note.text")) { [weak self] _ in
-                self?.send(.note(id))
-            }
-            return UIMenu(children: [copy] + comment + [colour, note, saveQuote, share, remove])
+            return UIMenu(children: (selectsOneWord ? [lookUp, copy] : [copy, lookUp]) + [highlight, saveQuote, share])
         }
-        if let id = selection.highlight {
-            let update = UIAction(title: "Update Highlight", image: UIImage(systemName: "highlighter")) { [weak self] _ in
-                guard let self, let text = self.selectedText() else { return }
-                self.send(.resize(id, text))
+        let unhighlight = UIAction(title: "Unhighlight", image: UIImage(systemName: "eraser")) { [weak self] _ in
+            self?.perform(.unhighlight)
+        }
+        let colours = HighlightColour.allCases.map { colour in
+            UIAction(title: colour.label, image: Self.dot(colour), state: colour == highlighted.colour ? .on : .off) { [weak self] _ in
+                self?.perform(.recolour(colour))
             }
-            return UIMenu(children: [copy, update] + comment + [saveQuote, share])
         }
-        let highlight = UIAction(title: "Highlight", image: UIImage(systemName: "highlighter")) { [weak self] _ in
-            guard let self, let text = self.selectedText() else { return }
-            self.send(.highlight(text, HighlightColour.lastUsed))
+        var children: [UIMenuElement] = selectsOneWord ? [lookUp] : []
+        children += [unhighlight, UIMenu(title: "Color", image: UIImage(systemName: "paintpalette"), children: colours)] as [UIMenuElement]
+        if highlighted.noteTarget != nil {
+            children.append(UIAction(title: highlighted.hasNote ? "Note" : "Add Note", image: UIImage(systemName: "note.text")) { [weak self] _ in
+                self?.perform(.note)
+            })
         }
-        return UIMenu(children: (selectsOneWord ? [lookUp, copy] : [copy, lookUp]) + [highlight, saveQuote, share])
+        children.append(copy)
+        if !selectsOneWord { children.append(lookUp) }
+        children += [saveQuote, share]
+        return UIMenu(children: children)
     }
 
     private static func dot(_ colour: HighlightColour) -> UIImage? {
@@ -596,8 +602,17 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
 
     private func send(_ action: SelectionAction) {
         let handler = host?.onSelectionAction
+        var asksFirst = false
+        if case .unhighlight(let text) = action { asksFirst = host?.losesNote?(text) == true }
         clear()
-        handler?(action)
+        guard asksFirst, let host else {
+            handler?(action)
+            return
+        }
+        let alert = UIAlertController(title: "Remove the highlight and its note?", message: "The note you wrote on it is deleted too.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Remove", style: .destructive) { _ in handler?(action) })
+        host.present(alert, animated: true)
     }
 
     private func copy() {

@@ -92,6 +92,7 @@ struct ReaderView: View {
                     model: model,
                     style: model.textStyle,
                     theme: model.theme,
+                    appTheme: AppThemeStore.shared.theme,
                     pageTurn: model.preferences.pageTurn,
                     // Half open like a book, the crease is the gutter: always two pages.
                     allowsSpreads: model.preferences.spreads || foldPosture.isBook,
@@ -823,6 +824,8 @@ struct PagedReaderHost: UIViewControllerRepresentable {
     let model: ReaderModel
     let style: TextStyle
     let theme: ReaderTheme
+    /// Your theme across the app: highlights and marks take its accent.
+    let appTheme: PageTheme?
     let pageTurn: PageTurn
     let allowsSpreads: Bool
     /// Taps on the text may pick the line being heard (reading along).
@@ -853,6 +856,8 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.onPickWord = { [weak model] picked in model?.pickedWord = picked }
         controller.onSelectionAction = { [weak model] action in model?.perform(action) }
         controller.highlightsProvider = { [weak model] chapter in model?.highlightSpans(inChapter: chapter) ?? [] }
+        controller.highlighted = { [weak model] selected in model?.highlighted(selected) }
+        controller.losesNote = { [weak model] selected in model?.losesNote(selected) ?? false }
         controller.clubMarksProvider = { [weak model] chapter in model?.clubMarks.spans(inChapter: chapter) ?? [] }
         controller.onOpenClubMark = { [weak model] id in model?.clubMarks.open(id) }
         controller.offersClubPanel = { [weak model] in model?.clubMarks.isOn ?? false }
@@ -880,6 +885,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.hidesClubChips = hidesClubChips
         controller.onClubPanel = onClubPanel
         controller.apply(style: style, theme: theme)
+        controller.apply(appTheme: appTheme)
         controller.apply(pageTurn: pageTurn, allowsSpreads: allowsSpreads)
     }
 }
