@@ -17,6 +17,7 @@ import { Popover } from "@/components/ui/popover";
 import { ProgressBar } from "@/components/ui/progress";
 import { menuItem } from "@/components/ui/menu";
 import { describeInMyFormat } from "@/domain/chapters";
+import { readingSince } from "@/domain/club-hub";
 import { describeProgress } from "@/domain/progress";
 import { shareCardFileName } from "@/domain/share-card";
 import { dayKey } from "@/domain/stats";
@@ -62,6 +63,8 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
     getClubDiscussionUnread(club.id),
     getViewerTimeZone(),
   ]);
+  const today = dayKey(new Date(), timeZone);
+  const since = readingSince(current?.started_at ?? null, today, timeZone);
   const myProgress = progress.find((p) => p.user_id === viewer?.id);
   const chapters = chapterData?.chapters ?? [];
   // Where others are, in the viewer's own format ("Ch. 12 · about p. 210 in yours").
@@ -140,6 +143,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                   <div className="flex min-w-0 flex-col gap-1">
                     <BookTitleLink book={current.book} className="text-xl" />
                     <span className="text-sm text-ink-muted">{current.book.authors.join(", ")}</span>
+                    {since && <span className="text-xs text-ink-muted">{since}</span>}
                     <div className="mt-2 flex flex-wrap gap-2">
                       <ButtonLink href={`/clubs/${club.id}/books/${current.id}`} size="sm">
                         Discussion
@@ -161,7 +165,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                   clubBookId={current.id}
                   title={current.book.title}
                   finishBy={current.finish_by}
-                  today={dayKey(new Date(), timeZone)}
+                  today={today}
                   canEdit={isAdmin}
                 />
 

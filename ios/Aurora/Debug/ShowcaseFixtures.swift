@@ -408,11 +408,11 @@ enum ShowcaseFixtures {
             ]
         }
         t["club_books"] = [
-            ["id": s(cbLantern), "club_id": s(club), "status": "current", "book_id": s(lantern), "finish_by": day(16),
+            ["id": s(cbLantern), "club_id": s(club), "status": "current", "book_id": s(lantern), "started_at": ago(minutes: 60 * 24 * 12), "finish_by": day(16),
              "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 12), "book": book(lantern), "club": clubRow],
-            ["id": s(cbRivers), "club_id": s(club), "status": "upcoming", "book_id": s(rivers), "finish_by": NSNull(),
+            ["id": s(cbRivers), "club_id": s(club), "status": "upcoming", "book_id": s(rivers), "started_at": NSNull(), "finish_by": NSNull(),
              "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 3), "book": book(rivers), "club": clubRow],
-            ["id": s(cbPines), "club_id": s(club), "status": "finished", "book_id": s(pines), "finish_by": day(-10),
+            ["id": s(cbPines), "club_id": s(club), "status": "finished", "book_id": s(pines), "started_at": ago(minutes: 60 * 24 * 45), "finish_by": day(-10),
              "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 45), "book": book(pines), "club": clubRow],
         ]
         let thursday = meetingDate

@@ -208,6 +208,8 @@ export interface ClubDetail {
     id: string;
     status: "upcoming" | "current" | "finished";
     book_id: string;
+    /** When the club made it the current book; null until then. */
+    started_at: string | null;
     finish_by: string | null;
     book: { id: string; title: string; authors: string[]; cover_url: string | null };
   }[];

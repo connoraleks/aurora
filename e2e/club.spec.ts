@@ -97,6 +97,8 @@ test("a club that never meets sets a day to finish the book by", async ({ reader
   await sage.goto(club);
   await expect(sage.getByText("Nothing scheduled yet.")).toBeVisible();
   await expect(sage.getByText("Finish by")).toHaveCount(0);
+  // Everyone sees when the club started the book.
+  await expect(sage.getByText("Started today")).toBeVisible();
 
   await robin.goto(club);
   await robin.getByRole("button", { name: "Set a date to finish The Lantern Keeper by" }).click();
@@ -116,6 +118,7 @@ test("a club that never meets sets a day to finish the book by", async ({ reader
 
   // The Books page has the same row, and the date can go again.
   await robin.goto(`${club}/books`);
+  await expect(robin.getByText("Started today")).toBeVisible();
   await robin.getByRole("button", { name: "Change the finish date for The Lantern Keeper" }).click();
   await robin.getByRole("button", { name: "Remove the date" }).click();
   await expect(robin.getByText("No date set")).toBeVisible();
