@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/**
+ * Discover's rows from the database to the card, with a stand-in database that filters the way
+ * Postgres would. The books are the live catalog's: none of their titles say a series number.
+ */
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/picks", () => ({ loadPicks: async () => null, schedulePicks: () => {}, weeklyPicksOn: async () => false }));
+vi.mock("next/cache", () => ({ unstable_cache: (work: unknown) => work }));
+
+type Row = Record<string, unknown>;
+const dcc = ["Dungeon Crawler Carl", "Carl’s Doomsday Scenario", "The Dungeon Anarchist’s Cookbook", "The Gate of the Feral Gods", "The Butcher’s Masquerade", "The Eye of the Bedlam Bride", "This Inevitable Ruin"];
+const bookRow = (title: string, series: string | null, position: number | null, author: string): Row => ({
+  id: `id-${title}`, title, authors: [author], cover_url: "c", page_count: 400, isbn13: null, open_library_id: null, subjects: ["fantasy"],
+  subjects_checked_at: "2026-01-01", series_name: series, series_position: position, series_count: null, comic_kind: null,
+});
+const books: Row[] = [
+  ...dcc.map((t, i) => bookRow(t, "Dungeon Crawler Carl", i + 1, "Matt Dinniman")),
+  bookRow("Harry Potter Boxed Set, Books 1-5", "Harry Potter", 1, "J.K. Rowling"),
+  bookRow("Harry Potter and the Sorcerer's Stone", "Harry Potter", 1, "J.K. Rowling"),
+  bookRow("Harry Potter and the Goblet of Fire", "Harry Potter", 4, "J. K. Rowling"),
+  bookRow("Golden Son", "Red Rising Saga", 2, "Pierce Brown"),
+  bookRow("Red Rising", "Red Rising", 1, "Pierce Brown"),
+];
+const find = (title: string) => books.find((b) => b.title === title)!;
+
+let mine: Row[] = [];
+let loved: string[] = [];
+
+function database(): SupabaseClient {
+  const query = (table: string) => {
+    let rows: Row[] = table === "books" ? books : table === "user_books" ? mine : [];
+    const keep = (test: (r: Row) => boolean) => ((rows = rows.filter(test)), q);
+    const q: Record<string, unknown> = {
+      select: () => q, order: () => q, limit: () => q,
+      eq: (c: string, v: unknown) => (table === "books" ? keep((r) => r[c] === v) : q),
+      in: (c: string, v: unknown[]) => keep((r) => v.includes(r[c])),
+      not: (c: string) => keep((r) => r[c] !== null),
+      gte: (c: string, v: number) => keep((r) => Number(r[c]) >= v),
+      lt: (c: string, v: number) => keep((r) => Number(r[c]) < v),
+      ilike: (c: string, v: string) => keep((r) => new RegExp(`^${v.replace(/%/g, ".*").replace(/_/g, ".")}$`, "i").test(String(r[c] ?? ""))),
+      maybeSingle: async () => ({ data: null, error: null }),
+      then: (done: (r: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(done),
+    };
+    return q;
+  };
+  return {
+    from: query,
+    rpc: (name: string) =>
+      Promise.resolve({
+        error: null,
+        data: name !== "friends_loved" ? [] : loved.map((t) => ({
+          ...find(t), book_id: find(t).id, match_key: `tx:${t}`, average_rating: 5, moods: [],
+          lovers: [{ username: "maya", display_name: "Maya Lee", avatar_url: null, rating: 10 }],
+        })),
+      }),
+  } as unknown as SupabaseClient;
+}
+
+const read = (titles: string[]) =>
+  titles.map((t, i) => ({ id: `ub-${i}`, status: "finished", rating: null, moods: null, reviewed_at: null, updated_at: `2026-12-0${i + 1}`, own_series_name: null, own_series_position: null, book: find(t) }));
+
+async function discover() {
+  const { loadDiscover } = await import("./discovery");
+  const rows = await loadDiscover(database(), "me");
+  return Object.fromEntries(rows.map((r) => [r.id, r.items.map((s) => [s.candidate.title, s.reason, s.social])]));
+}
+
+beforeEach(() => {
+  mine = [];
+  loved = ["This Inevitable Ruin"];
+  vi.stubGlobal("fetch", async () => new Response("{}", { status: 200 }));
+});
+
+describe("Discover and series", () => {
+  it("shows a newcomer the first book of the series a friend loves", async () => {
+    expect(await discover()).toEqual({ friends: [["Dungeon Crawler Carl", "Book 1 of a series Maya loves", null]] });
+  });
+
+  it("shows somebody five books in the sixth, once, and says who loves the series", async () => {
+    mine = read(dcc.slice(0, 5));
+    expect(await discover()).toEqual({
+      series: [["The Eye of the Bedlam Bride", "Book 6 of Dungeon Crawler Carl", "Maya loves this series"]],
+    });
+  });
+
+  it("offers the next book from friends while they're still in the middle of one", async () => {
+    mine = read(dcc.slice(0, 5));
+    mine[4].status = "reading";
+    expect(await discover()).toEqual({ friends: [["The Eye of the Bedlam Bride", "Next for you in a series Maya loves", null]] });
+  });
+
+  it("starts with the book itself, not a box set, however the series is written", async () => {
+    loved = ["Harry Potter and the Goblet of Fire", "Golden Son"];
+    expect((await discover()).friends.map(([title]) => title)).toEqual(["Harry Potter and the Sorcerer's Stone", "Red Rising"]);
+  });
+
+  it("asks Open Library for a first book we don't have", async () => {
+    loved = ["Golden Son"];
+    const at = books.findIndex((b) => b.title === "Red Rising");
+    const [ours] = books.splice(at, 1);
+    vi.stubGlobal("fetch", async () => Response.json({ docs: [{ key: "/works/OL1W", title: "Red Rising", author_name: ["Pierce Brown"] }] }));
+    const { friends } = await discover();
+    books.push(ours);
+    expect(friends).toEqual([["Red Rising", "Book 1 of a series Maya loves", null]]);
+  });
+});

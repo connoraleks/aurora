@@ -247,15 +247,20 @@ export function parseGoogleRating(json: unknown): GoogleRating | null {
 
 export const stars = (rating10: number) => `${(rating10 / 2).toFixed(rating10 % 2 ? 1 : 0)}★`;
 
+/** "Maya", "Maya and Sam", "Maya, Sam and 2 others". */
+export function lovedBy(people: { displayName: string }[]): string {
+  const [first, second] = people.map((p) => p.displayName.split(/\s+/)[0]);
+  if (people.length <= 1) return first ?? "";
+  if (people.length === 2) return `${first} and ${second}`;
+  const rest = people.length - 2;
+  return `${first}, ${second} and ${rest} ${rest === 1 ? "other" : "others"}`;
+}
+
 /** "Maya rated it 4.5★", "Maya and Sam loved this", "Maya, Sam and 2 others loved this". */
 export function friendsReason(people: { displayName: string; rating: number }[]): string {
   if (people.length === 0) return "Loved by your friends";
-  const first = people[0].displayName.split(/\s+/)[0];
-  if (people.length === 1) return `${first} rated it ${stars(people[0].rating)}`;
-  const second = people[1].displayName.split(/\s+/)[0];
-  if (people.length === 2) return `${first} and ${second} loved this`;
-  const rest = people.length - 2;
-  return `${first}, ${second} and ${rest} ${rest === 1 ? "other" : "others"} loved this`;
+  if (people.length === 1) return `${lovedBy(people)} rated it ${stars(people[0].rating)}`;
+  return `${lovedBy(people)} loved this`;
 }
 
 /**
