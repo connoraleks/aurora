@@ -319,19 +319,19 @@ final class AppThemeTests: XCTestCase {
 
         let papers: [(name: String, paper: String, scheme: ColorScheme)] = [("Paper", "#ffffff", .light), ("Sepia", "#faf4e8", .light), ("Night", "#000000", .dark)]
         var tinted = 0
-        for theme in Self.colorfulThemes {
+        for theme in Self.colorfulThemes + Self.readyMade {
             store.update(theme: theme, appWide: true)
             // Plain cards on the app's own page have no color to tint with.
             XCTAssertEqual(store.barTint == nil, !store.washesApp)
             for (name, paper, scheme) in papers {
                 var surfaces = [("page", paper)]
                 if let tint = store.barTint {
-                    let solid = Self.over(paper, tint, scheme)
+                    let solid = Self.over(paper, tint, scheme, inReader: true)
                     surfaces += [("solid", solid), ("glass", AppTheme.mix(paper, solid, 0.9))]
                     tinted += 1
                 }
                 for (place, surface) in surfaces {
-                    let what = "on the \(place) \(surface), \(name), \(theme.cards) cards, \(theme.backdropColor ?? "own page")"
+                    let what = "on the \(place) \(surface), \(name), \(theme.cards) cards, \(theme.backdropColor ?? theme.backdrop.rawValue)"
                     for (tone, color) in [("ink", Theme.ink), ("second line", Theme.secondaryText), ("faint", Theme.inkFaint)] {
                         XCTAssertGreaterThanOrEqual(AppTheme.contrast(Self.over(surface, color, scheme), surface), 4.5, "\(tone) \(what)")
                     }
@@ -347,6 +347,45 @@ final class AppThemeTests: XCTestCase {
         XCTAssertNil(store.barTint)
     }
 
+    /// Every color a theme gives the readers' controls and sheets keeps the theme's own hue over a
+    /// light page, not only over Night's, where it was all Connor saw of it. The app's own Paper
+    /// is warm cream with a little of the color, and stays that outside a reader.
+    @MainActor
+    func testYourColorShowsOverALightPage() throws {
+        let store = AppThemeStore.shared
+        let before = (theme: store.savedTheme ?? PageTheme(), shown: store.theme != nil)
+        defer { store.update(theme: before.theme, appWide: before.shown) }
+
+        func apart(_ a: Double, _ b: Double) -> Double { min(abs(a - b), 1 - abs(a - b)) }
+        let picked = PageTheme(backdrop: .custom, accent: .custom, accentColor: "#c1fffe", backdropColor: "#005871")
+        let cards = PageTheme(accent: .custom, accentColor: "#c1fffe", cards: .custom, cardColor: "#6b4a7a")
+        for theme in Self.readyMade + [picked, cards] {
+            store.update(theme: theme, appWide: true)
+            let tone = try XCTUnwrap(theme.backdropColor ?? AppTheme.washStops(theme)?[1] ?? theme.cardColor)
+            var colors = [("bar", try XCTUnwrap(store.barTint))]
+            if theme.backdropColor == nil, let wash = store.wash { colors += [("page", wash.bg), ("menu", wash.raised)] }
+            for (name, color) in colors {
+                let what = "\(name), \(theme.backdrop) \(tone)"
+                let app = Self.over("#ffffff", color, .light)
+                let reader = Self.over("#ffffff", color, .light, inReader: true)
+                let c = AppTheme.rgb(reader)
+                XCTAssertLessThan(apart(AppTheme.toHsl(reader).h, AppTheme.toHsl(tone).h), 0.03, "\(what): \(reader)")
+                XCTAssertGreaterThanOrEqual((c.max() ?? 0) - (c.min() ?? 0), 14, "\(what): \(reader)")
+                XCTAssertEqual(AppTheme.luminance(reader), AppTheme.luminance(app), accuracy: 0.02, "as light as before, \(what)")
+                XCTAssertEqual(Self.over("#000000", color, .dark, inReader: true), Self.over("#000000", color, .dark), "Night is as it was, \(what)")
+            }
+        }
+        XCTAssertEqual(AppTheme.readerPaper("#cac3b7", tone: "#2c3e50"), "#b0c7dd")
+        // The page of a color you picked is that color, in a sheet over a book too.
+        store.update(theme: picked, appWide: true)
+        XCTAssertEqual(Self.over("#ffffff", try XCTUnwrap(store.wash).bg, .light, inReader: true), "#005871")
+    }
+
+    /// The ready-made themes that color the page.
+    private static var readyMade: [PageTheme] {
+        AppTheme.presets.map { PageTheme(backdrop: $0.backdrop, accent: $0.accent, font: $0.font) }.filter { AppTheme.washStops($0) != nil }
+    }
+
     /// The page number on a comic's thumbnail, over the lightest and darkest page.
     func testComicPageNumbersReadOnTheirPill() {
         for scheme in [ColorScheme.light, .dark] {
@@ -358,10 +397,11 @@ final class AppThemeTests: XCTestCase {
     }
 
     /// `color` as drawn over `under` in Night or Paper.
-    private static func over(_ under: String, _ color: Color, _ scheme: ColorScheme, onPage: Bool = false) -> String {
+    private static func over(_ under: String, _ color: Color, _ scheme: ColorScheme, onPage: Bool = false, inReader: Bool = false) -> String {
         var environment = EnvironmentValues()
         environment.colorScheme = scheme
         environment.isOnPage = onPage
+        environment.isOnReaderPage = inReader
         let c = color.resolve(in: environment)
         let top = AppTheme.toHex([c.red, c.green, c.blue].map { Double($0) * 255 })
         return AppTheme.mix(under, top, Double(c.opacity))

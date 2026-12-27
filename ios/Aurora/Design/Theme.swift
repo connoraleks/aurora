@@ -12,8 +12,8 @@ enum Theme {
     static let baseBg = Color(UI.bg)
     /// Glass panel fill (translucent, sits over the glow), or what the cards of the page on screen
     /// are filled with (Customize your page > Theme > Cards).
-    static var surface: Color { AppThemeStore.shared.shownCard ?? baseSurface }
-    static let baseSurface = dynamic(light: .hex(0xEFE7D8, 0.72), dark: .hex(0xFFFFFF, 0.05))
+    static var surface: Color { AppThemeStore.shared.shownCard ?? AppThemeStore.shared.wash?.surface ?? baseSurface }
+    static let baseSurface = Color(UI.surface)
     static var surfaceRaised: Color { AppThemeStore.shared.wash?.raised ?? baseSurfaceRaised }
     static let baseSurfaceRaised = dynamic(light: .hex(0xEFE7D8), dark: .hex(0x1B1816))
     static var surfaceSunken: Color { AppThemeStore.shared.shownText?.surfaceSunken ?? (AppThemeStore.shared.onWash ? Washed.surfaceSunken : baseSurfaceSunken) }
@@ -199,6 +199,7 @@ enum Theme {
     /// Increase Contrast variants on iOS 17.)
     enum UI {
         static let bg = dynamicColor(light: .hex(0xE6DBC9), dark: .hex(0x0E0C0B))
+        static let surface = dynamicColor(light: .hex(0xEFE7D8, 0.72), dark: .hex(0xFFFFFF, 0.05))
         static let inkMuted = dynamicColor(light: .hex(0x514941), dark: .hex(0xF4EFE4, 0.66), highContrastLight: .hex(0x453D35), highContrastDark: .hex(0xF4EFE4, 0.84))
         static let inkFaint = dynamicColor(light: .hex(0x5E564D), dark: .hex(0xF4EFE4, 0.56), highContrastLight: .hex(0x4A423A), highContrastDark: .hex(0xF4EFE4, 0.76))
         static let accent = dynamicColor(light: .hex(0x8D4121), dark: .hex(0xF0B768))
@@ -239,8 +240,8 @@ struct GlassFill<S: Shape>: View {
         let store = AppThemeStore.shared
         if let card = pageTheme.map(\.card) ?? store.card {
             shape.fill(card)
-        } else if pageTheme.map({ $0.wash != nil }) ?? (store.wash != nil) {
-            shape.fill(Theme.baseSurface)
+        } else if let wash = pageTheme.map(\.wash) ?? store.wash {
+            shape.fill(wash.surface)
         } else {
             shape.fill(.ultraThinMaterial).overlay(shape.fill(Theme.baseSurface))
         }

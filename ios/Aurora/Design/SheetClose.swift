@@ -117,6 +117,8 @@ private struct SheetCloseAction: ViewModifier {
             // book's light or dark, which a page of your own color may not go with.
             .onPage()
             .preferredColorScheme(insideReader ? AppThemeStore.shared.side : nil)
+            // And your theme's hue beside a light page, which doesn't pass into a sheet by itself.
+            .environment(\.isOnReaderPage, insideReader)
             // Over a friend's page, a sheet is still in your app's look: so is its text.
             .onAppear { if AppThemeStore.shared.showsPage { AppThemeStore.shared.showPage(id, tones: nil) } }
             .onDisappear { AppThemeStore.shared.hidePage(id) }

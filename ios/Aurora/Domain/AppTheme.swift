@@ -222,6 +222,23 @@ enum AppTheme {
         return (bg, mode == .night ? hardestSurface(bg, mode) : raisedPaper)
     }
 
+    /// What a Paper color of a theme turns into over a book's light page (ReaderPageTrait): `tone`'s
+    /// own hue, exactly as light as `paper`, so everything that reads on the one reads on the other.
+    /// Paper's colors are a little of the theme in the app's warm cream, which next to a white page
+    /// is only beige: Rainy window's blue was gone there. The hue shows at least as much as on
+    /// Night, and never so much that a pale panel turns neon.
+    static func readerPaper(_ paper: String, tone: String) -> String {
+        let (h, s, _) = toHsl(tone)
+        let shows = min(max(s, min(s * 1.5, 0.4)), 0.6)
+        let light = luminance(paper)
+        var out = paper
+        for step in 0 ... 400 {
+            out = fromHsl(h, shows, 0.2 + Double(step) / 500)
+            if luminance(out) >= light { break }
+        }
+        return out
+    }
+
     /// The light text on a shelf's back (ShelfBackPaint.ink), in either mode.
     static let shelfBackInk = "#f4efe4"
     /// A shelf's back on the app's own page.
