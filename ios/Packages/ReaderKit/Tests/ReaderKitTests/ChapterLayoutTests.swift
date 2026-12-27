@@ -67,6 +67,55 @@ final class ChapterLayoutTests: XCTestCase {
         XCTAssertEqual(layout.range(ofPage: 0).length, 0)
     }
 
+    /// A line stays on the page when the line itself fits. The space under a paragraph isn't text:
+    /// it must not send the paragraph's last line to the next page and leave this one short.
+    func testAParagraphsLastLineStaysWhenOnlyTheSpaceUnderItDoesNotFit() throws {
+        let body = (1 ... 12).map { "<p>Paragraph \($0) " + String(repeating: "lorem ipsum dolor ", count: 12) + "</p>" }.joined()
+        let c = try content(body, css: "p { margin: 1em 0 }")
+        var pushed = 0
+        for height in stride(from: CGFloat(400), through: 460, by: 4) {
+            let size = CGSize(width: 320, height: height)
+            let text = typesetter().typeset(c, contentSize: size)
+            let layout = ChapterLayout.layout(text, pageSize: size)
+            assertEveryPageDraws(layout, length: text.attributed.length)
+            for p in 0 ..< layout.pageCount {
+                let bottom = layout.layoutManager(forPage: p).usedRect(for: layout.textContainer(forPage: p)).maxY
+                XCTAssertLessThanOrEqual(bottom, height, "page \(p) at \(height) runs past its bottom")
+                guard p + 1 < layout.pageCount else { continue }
+                let next = layout.range(ofPage: p + 1).location
+                // The next page opens mid-paragraph: its first line must not have fitted here.
+                guard (text.attributed.string as NSString).character(at: next - 1) != 10 else { continue }
+                let line = layout.layoutManager(forPage: p + 1).lineFragmentUsedRect(forGlyphAt: layout.layoutManager(forPage: p + 1).glyphIndexForCharacter(at: next), effectiveRange: nil)
+                if bottom + line.height <= height { pushed += 1 }
+            }
+        }
+        XCTAssertEqual(pushed, 0, "lines moved to the next page although they fitted")
+    }
+
+    /// Between two paragraphs on one page the space is all there.
+    func testSpaceBetweenParagraphsOnAPageIsUnchanged() throws {
+        let c = try content("<p>One</p><p>Two</p>", css: "p { margin: 20px 0 }")
+        let layout = ChapterLayout.layout(typesetter().typeset(c, contentSize: page), pageSize: page)
+        let manager = layout.layoutManager(forPage: 0)
+        let one = manager.lineFragmentUsedRect(forGlyphAt: 0, effectiveRange: nil)
+        let two = manager.lineFragmentUsedRect(forGlyphAt: manager.glyphIndexForCharacter(at: 4), effectiveRange: nil)
+        XCTAssertEqual(two.minY - one.maxY, 20, accuracy: 0.5)
+    }
+
+    /// A heading isn't squeezed in at the foot of a page, away from the text it opens.
+    func testAHeadingIsNotSqueezedInAtTheFootOfAPage() throws {
+        let c = try content("<p>One</p><h2>Two</h2><p>Three</p>", css: "p { margin: 0 } h2 { margin: 0 0 40px }")
+        let roomy = ChapterLayout.layout(typesetter().typeset(c, contentSize: page), pageSize: page)
+        XCTAssertEqual(roomy.pageCount, 1)
+        let manager = roomy.layoutManager(forPage: 0)
+        let heading = manager.lineFragmentUsedRect(forGlyphAt: manager.glyphIndexForCharacter(at: 4), effectiveRange: nil)
+        // Room for the heading and a little of the space under it.
+        let size = CGSize(width: page.width, height: heading.maxY + 5)
+        let text = typesetter().typeset(c, contentSize: page)
+        let layout = ChapterLayout.layout(text, pageSize: size)
+        XCTAssertEqual(layout.page(containingRendered: 4), 1)
+    }
+
     /// Every page draws something and the pages draw all of the text.
     private func assertEveryPageDraws(_ layout: ChapterLayout, length: Int, file: StaticString = #filePath, line: UInt = #line) {
         var drawn = 0

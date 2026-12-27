@@ -199,6 +199,44 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("reader-club-marks")
     }
 
+    /// Listening goes on while the reader is elsewhere in the app, and the book opens at the
+    /// narrator, still listening. The narrator is the sample's own (`RehearsalEar`).
+    func testListeningGoesOnWithTheBookClosed() {
+        open("reader", ["-readAlongEar", "words", "-readAlongRate", "3", "-readAlong.version", "listen", "-readAlong.knowsAboutSharing", "YES"])
+        let headphones = app.buttons["Read along, or at a set pace"].firstMatch
+        XCTAssertTrue(headphones.waitForExistence(timeout: 40))
+        headphones.tap()
+        let start = app.buttons["Start listening"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        XCTAssertTrue(start.waitForNonExistence(timeout: 10))
+        // The narrator needs a few words before their place is found.
+        Thread.sleep(forTimeInterval: 8)
+        let foot = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93))
+        if !headphones.exists { foot.tap() }
+        XCTAssertTrue(headphones.waitForExistence(timeout: 10))
+        XCTAssertTrue(headphones.isSelected, "it isn't listening")
+        let slider = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Position in book'")).firstMatch
+        let before = percent(slider)
+        app.buttons["Close book"].firstMatch.tap()
+
+        let again = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Continue'")).firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 20))
+        keepPicture("listening-elsewhere")
+        Thread.sleep(forTimeInterval: 25)
+        reach(again)
+        again.tap()
+        XCTAssertTrue(headphones.waitForExistence(timeout: 20))
+        XCTAssertTrue(headphones.isSelected, "Listening ended with the book closed")
+        XCTAssertGreaterThan(percent(slider), before, "the place didn't move with the narrator")
+        keepPicture("listening-again")
+    }
+
+    private func percent(_ slider: XCUIElement) -> Int {
+        XCTAssertTrue(slider.waitForExistence(timeout: 10))
+        return Int((slider.value as? String ?? "").prefix { $0.isNumber }) ?? 0
+    }
+
     /// The text size is at the top of the reader's settings, with an arrow either side for 10% at a time.
     func testChangeTheTextSizeByTheArrows() {
         open("reader")

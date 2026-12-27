@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { KeepsakeMark, ShelfSample } from "@/components/shelf-look";
+import { KeepsakeMark, ShelfSample, ThinName } from "@/components/shelf-look";
 import { ShelfStyleTiles, Spines } from "@/components/shelf-style-tiles";
 import { Stars } from "@/components/star-rating";
 import { bookShelfLabel } from "@/domain/shelf-label";
@@ -68,12 +68,17 @@ export function ShelfBackPicker({ value, onChange }: { value: ShelfLook; onChang
 
 const SAMPLE_BOOK = { title: "Dune", status: "finished", percent: 100, rating: 9 };
 
-/** The front of each shelf: labels set into a tall board, or a thin board with the stars under it. Only offered with a shelf style. */
+/** What the big sample shelf's label says when that edge is picked: what goes there, as it stands for every book on it. */
+export function sampleShelfLabel(look: ShelfLook) {
+  return look.edge === "labels" ? bookShelfLabel({ ...SAMPLE_BOOK, title: "Book title" }) : undefined;
+}
+
+/** The front of each shelf: labels set into a tall board, or a thin board with the stars or the name under it. Only offered with a shelf style. */
 export function ShelfEdgePicker({ value, onChange }: { value: ShelfLook; onChange: (next: ShelfLook) => void }) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="pb-2 text-sm font-medium text-ink">Shelf edge</legend>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-3">
         {SHELF_EDGES.map((edge) => (
           <button
             key={edge}
@@ -89,13 +94,17 @@ export function ShelfEdgePicker({ value, onChange }: { value: ShelfLook; onChang
               <ShelfSample shelf={value.shelf} label={edge === "labels" ? bookShelfLabel(SAMPLE_BOOK) : undefined} className="w-full px-2">
                 <Spines />
               </ShelfSample>
-              {edge === "thin" && <Stars rating={SAMPLE_BOOK.rating} className="px-2" starClassName="size-3" />}
+              {edge !== "labels" && (
+                <span className="flex h-4 flex-col justify-center px-2 text-start">
+                  {edge === "thin" ? <Stars rating={SAMPLE_BOOK.rating} starClassName="size-3" /> : <ThinName title={SAMPLE_BOOK.title} />}
+                </span>
+              )}
             </span>
             {SHELF_EDGE_LABELS[edge]}
           </button>
         ))}
       </div>
-      <p className="text-sm text-ink-muted">Labels put each book&rsquo;s title and stars on the shelf. Thin keeps the shelf slim, with stars and progress below it.</p>
+      <p className="text-sm text-ink-muted">Labels put each book&rsquo;s title and stars on the shelf. Thin shelves show one thing below every book: its rating, with progress for what you&rsquo;re reading, or its name.</p>
     </fieldset>
   );
 }
@@ -125,7 +134,7 @@ export function ShelfLookSection({
       value={`${SHELF_LABELS[value.shelf]}${value.keepsakes.length > 0 ? `, ${value.keepsakes.length} ${value.keepsakes.length === 1 ? "keepsake" : "keepsakes"}` : ""}`}
       hint={HINT}
     >
-      <ShelfSample shelf={value.shelf} back={value.back} className="min-h-24 self-stretch rounded-2xl border border-line px-6 pt-4">
+      <ShelfSample shelf={value.shelf} back={value.back} label={sampleShelfLabel(value)} className="min-h-24 self-stretch rounded-2xl border border-line px-6 pt-4">
         <span className="flex items-end gap-1">
           <Spines />
         </span>
