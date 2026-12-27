@@ -966,6 +966,11 @@ enum ShowcaseFixtures {
             // `-showcaseHome noauthor`: the catalog is down.
             if Showcase.homeState.contains("noauthor") { return nil }
             return authorPage(items.first { $0.name == "name" }?.value ?? "")
+        // Two favorites with a photo (the drawn one), the others without.
+        case "/api/v1/authors/portraits":
+            let named = items.filter { $0.name == "name" }.compactMap(\.value)
+            let photo: Any = Showcase.covers ? "https://showcase.invalid/showcase-covers/author.jpg" : NSNull()
+            return ["portraits": Dictionary(uniqueKeysWithValues: named.map { ($0, ["Mara Lindqvist", "Suri Venkat"].contains($0) ? photo : NSNull()) })]
         case "/api/v1/authors/favorite": return ["favorite": true]
         case "/api/v1/comics/search":
             // `-showcaseHome nocomics`: the comic database isn't answering.

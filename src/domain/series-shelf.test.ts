@@ -178,6 +178,26 @@ describe("titleSeries", () => {
     expect(titleSeries([first, second, ...sequels()]).has("one")).toBe(false);
   });
 
+  it("two names for one series are one series", () => {
+    // Books 1 and 4 under the series' own name, 2 and 3 under the first book's.
+    const past = "Remembrance of Earth's Past";
+    const filed = (id: string, title: string, author: string, name: string, position?: number, count?: number, own?: string) =>
+      by(entry(title, { id, status: "finished", catalog: { name, position, count }, ...(own == null ? {} : { series_name: own }) }), author);
+    const one = filed("one", "The Three-Body Problem", "Liu Cixin", past, 1);
+    const two = filed("two", "The Dark Forest", "Liu Cixin", "The Three-Body Problem", 2);
+    const three = filed("three", "Death's End", "Cixin Liu", "The Three-Body Problem", 3);
+    const four = filed("four", "The Redemption of Time", "Baoshu", past, 4, 5);
+    const { series } = seriesShelves(withTitleSeries([four, three, two, one]), { remembranceofearthspast: [{ id: "five", title: "Five", cover_url: null, position: 5 }] });
+    expect(series).toHaveLength(1);
+    expect(series[0]).toMatchObject({ key: "threebodyproblem", name: "The Three-Body Problem", summary: "4 of 5 read · Next up: #5 Five" });
+    expect(series[0].keys.sort()).toEqual(["remembranceofearthspast", "threebodyproblem"]);
+    expect(series[0].entries.map((e) => e.id)).toEqual(["one", "two", "three", "four"]);
+    // Not when the book isn't the first there, a book has no number, or the reader put a copy there.
+    expect(titleSeries([{ ...one, book: { ...one.book, series_position: 5 } }, two, three, four]).size).toBe(0);
+    expect(titleSeries([one, two, three, filed("four", "The Redemption of Time", "Baoshu", past)]).size).toBe(0);
+    expect(titleSeries([one, two, three, filed("four", "The Redemption of Time", "Baoshu", past, 4, undefined, past)]).size).toBe(0);
+  });
+
   it("leaves alone what the reader fixed, another author's book and a series with no other book", () => {
     const fixed = by(entry("The Three-Body Problem", { id: "one", series_name: "" }), "Cixin Liu");
     expect(titleSeries([fixed, ...sequels()]).size).toBe(0);

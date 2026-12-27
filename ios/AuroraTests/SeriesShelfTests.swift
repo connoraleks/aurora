@@ -94,6 +94,24 @@ final class SeriesShelfTests: XCTestCase {
         let company = liu("The Dark Forest", catalog: "Remembrance of Earth's Past", catalogPosition: 2)
         XCTAssertNil(SeriesShelf.titleSeries([filed, company] + sequels)[filed.id])
 
+        // Books 1 and 4 under the series' own name, 2 and 3 under the first book's: one series.
+        let past = "Remembrance of Earth's Past", own = "The Three-Body Problem"
+        let book1 = liu(own, catalog: past, catalogPosition: 1, author: "Liu Cixin")
+        let book2 = liu("The Dark Forest", catalog: own, catalogPosition: 2, author: "Liu Cixin")
+        let book3 = liu("Death's End", catalog: own, catalogPosition: 3)
+        let book4 = liu("The Redemption of Time", catalog: past, catalogPosition: 4, author: "Baoshu")
+        var both = [book4, book3, book2, book1]
+        let joined = SeriesShelf.titleSeries(both)
+        for i in both.indices { both[i].named = joined[both[i].id] }
+        let shelf = SeriesShelf.shelves(both, missing: ["remembranceofearthspast": [MissingSeriesBook(id: UUID(), title: "Five", coverUrl: nil, position: 5)]]).series
+        XCTAssertEqual(shelf.count, 1)
+        XCTAssertEqual(shelf[0].key, "threebodyproblem")
+        XCTAssertEqual(Set(shelf[0].keys), ["remembranceofearthspast", "threebodyproblem"])
+        XCTAssertEqual(shelf[0].entries.map(\.id), [book1.id, book2.id, book3.id, book4.id])
+        XCTAssertEqual(shelf[0].summary, "4 of 5 read · Next up: #5 Five")
+        // Not when a book there has no number.
+        XCTAssertTrue(SeriesShelf.titleSeries([book1, book2, book3, liu("The Redemption of Time", catalog: past, author: "Baoshu")]).isEmpty)
+
         // The reader's own fix, another author's book, and a series with no other book stay as they are.
         XCTAssertTrue(SeriesShelf.titleSeries([liu("The Three-Body Problem", own: "")] + sequels).isEmpty)
         XCTAssertTrue(SeriesShelf.titleSeries([liu("The Three-Body Problem", author: "Someone Else")] + sequels).isEmpty)
