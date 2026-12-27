@@ -378,7 +378,7 @@ enum Lending {
     static func today(_ now: Date = Date()) -> String { ClubGoal.today(now) }
 
     static func firstName(_ person: Person?, unknown: String = "A friend") -> String {
-        person?.displayName.split(separator: " ").first.map(String.init) ?? unknown
+        person.map { Words.firstName($0.displayName) } ?? unknown
     }
 
     /// "Jan 9", with the year when it's far off. Both are YYYY-MM-DD.
@@ -389,7 +389,7 @@ enum Lending {
 
     /// "Asked Dec 24", in this phone's zone.
     static func asked(_ at: String, today: String) -> String? {
-        ISO8601.parse(at).map { "Asked \(day(Lending.today($0), today: today))" }
+        Timestamp.date(at).map { "Asked \(day(Lending.today($0), today: today))" }
     }
 
     /// How long each reader has it: "4 weeks each".
