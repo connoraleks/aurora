@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Your setups" at the top of the reader's settings: the looks you saved by name. Tap one
+/// "Your setups" at the end of the reader's settings: the looks you saved by name. Tap one
 /// to switch the page to it; save the look the page has now under a name; rename or remove
 /// one from its row (swipe, or press and hold).
 struct ReaderPresetsSection: View {

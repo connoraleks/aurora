@@ -170,7 +170,7 @@ struct ClubWishlistsView: View {
             } else if o.nominated {
                 TagBadge(text: "Nominated", accent: true)
             } else if let round = openRound, round.status == "nominating" {
-                Button("Nominate") { act { try await api.nominateOverlap(roundId: round.id, overlap: o) } }
+                Button("Nominate") { act { try await api.nominateWished(roundId: round.id, book: o) } }
                     .buttonStyle(.smallPill)
             }
         }

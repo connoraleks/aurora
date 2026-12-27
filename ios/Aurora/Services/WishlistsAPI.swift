@@ -120,23 +120,10 @@ extension AuroraAPI {
             .eq("club_id", value: clubId.uuidString).eq("user_id", value: me.uuidString).execute()
     }
 
-    /// A member nominates one overlap with their own nomination.
-    func nominateOverlap(roundId: UUID, overlap: WishlistOverlap) async throws {
-        struct New: Encodable {
-            let round_id: UUID
-            let book_id: UUID
-            let pitch: String
-        }
-        do {
-            try await client.from("round_nominations")
-                .insert(New(round_id: roundId, book_id: overlap.bookId, pitch: "On \(overlap.wantedCount) wishlists"), returning: .minimal)
-                .execute()
-        } catch let error as PostgrestError {
-            throw SocialError.message(
-                error.code == "23505" ? "That book is already nominated."
-                    : error.message.contains("all your nominations") ? "You've used all your nominations for this round."
-                    : "Nominations are closed for this round.")
-        }
+    /// A member nominates a book from the wishlists with their own nomination.
+    func nominateWished(roundId: UUID, book: WishlistOverlap) async throws {
+        // On one list, their name says enough.
+        try await nominate(roundId: roundId, bookId: book.bookId, pitch: book.wantedCount > 1 ? "On \(book.wantedCount) wishlists" : nil)
     }
 
     /// Admins put the top overlaps up for a vote: into the open round, or a new one.
