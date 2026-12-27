@@ -27,6 +27,40 @@ final class FoldLayoutTests: XCTestCase {
         XCTAssertGreaterThan(fittingWidth(stack, offered: 827), 827)
     }
 
+    /// Opening a long summary in the second column stretched the "On your list" card in the first,
+    /// leaving a screenful of nothing between its words and its buttons.
+    func testATallSecondColumnLeavesTheFirstAtItsOwnHeight() throws {
+        func cardHeight(beside tall: CGFloat) throws -> CGFloat {
+            var height: CGFloat = 0
+            // The card's title and status, with the Spacer that grew: in an AnyLayout it stretches both ways.
+            let card = AnyLayout(HStackLayout(alignment: .top)) {
+                Text("On your list")
+                Spacer(minLength: 0)
+                Text("Want to read")
+            }
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
+            let page = ScrollView {
+                PageColumns {
+                    VStack { card }
+                } trailing: {
+                    Color.clear.frame(height: tall)
+                }
+            }
+            let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 951, height: 669)
+            window.rootViewController = UIHostingController(rootView: page)
+            defer { window.isHidden = true }
+            window.isHidden = false
+            window.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            return height
+        }
+        let closed = try cardHeight(beside: 10)
+        XCTAssertGreaterThan(closed, 0)
+        XCTAssertEqual(try cardHeight(beside: 1500), closed, accuracy: 0.5)
+    }
+
     func testCreaseColumnsGiveTheSecondColumnTheRest() {
         let layout = CreaseColumnsLayout(leadingWidth: 423.5, spacing: 64)
         XCTAssertEqual(layout.trailingWidth(in: 827), 339.5)
