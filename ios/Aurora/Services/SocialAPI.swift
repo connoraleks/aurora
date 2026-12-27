@@ -2167,10 +2167,11 @@ extension AuroraAPI {
             .order("created_at", ascending: false).limit(20).execute().value
     }
 
-    func round(_ id: UUID) async throws -> RoundDetail? {
+    /// What's in one of `rounds`: its books, your ballot, and the count once it's closed.
+    func roundDetail(_ round: BookRound?) async throws -> RoundDetail? {
+        guard let round else { return nil }
+        let id = round.id
         let me = try await currentUserId()
-        let rows: [BookRound] = try await client.from("book_rounds").select(Reads.roundColumns).eq("id", value: id.uuidString).limit(1).execute().value
-        guard let round = rows.first else { return nil }
         struct Ballot: Decodable { let ranking: [UUID] }
         struct Params: Encodable { let p_round: UUID }
         async let noms: [Nomination] = client
@@ -2204,7 +2205,13 @@ extension AuroraAPI {
         do {
             try await client.rpc("start_round", params: Params(p_club: clubId, p_title: title, p_per_member: perMember, p_books: books)).execute()
         } catch let error as PostgrestError {
-            throw SocialError.message(error.code == "23505" ? "Finish the open round first." : "Only club admins can start a round.")
+            // The website says the same (startRoundError in the vote page's actions.ts).
+            let why = switch error.code {
+            case "23505": "Finish the open round first."
+            case "42501": "Only club admins can start a round."
+            default: "Couldn't start the round. Try again."
+            }
+            throw SocialError.message(why)
         }
     }
 
