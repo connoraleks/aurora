@@ -17,7 +17,6 @@ import { SectionFold } from "@/components/section-fold";
 import { ShelfItem } from "@/components/shelf-item";
 import { Stars } from "@/components/star-rating";
 import { BookCover, LitBook } from "@/components/ui/book-cover";
-import { MorphCover } from "@/components/cover-morph";
 import { ProgressBar } from "@/components/ui/progress";
 import {
   bookcaseHref,
@@ -58,7 +57,8 @@ import { cn } from "@/lib/cn";
 import { KeepsakeButton } from "./keepsake-card";
 import { KeepsakeDragProvider, KeepsakeSection } from "./keepsake-dnd";
 import { bookShelfLabel, keepsakeShelfLabel, missingShelfLabel, stackRating, stackShelfLabel } from "@/domain/shelf-label";
-import { BookGlow, CoverReflection, ShelfEdgeLabel, ShelfPlank, shelfProps, ThinName } from "./shelf-look";
+import { CoverReflection, ShelfEdgeLabel, ShelfPlank, ThinName } from "./shelf-look";
+import { CoverShelf, ShelfTile } from "./shelf-tile";
 import { MissingSpine, SpineFace, SpineLink, SpineShelf } from "./spine-shelf";
 import { canGive } from "@/domain/give-a-book";
 import { spineLayout, spinePages, type SpineLayout, type SpinePalette } from "@/domain/spines";
@@ -593,11 +593,7 @@ export function Bookcase({
                   ))}
                 </ul>
               ) : (
-                <ul
-                  className={cn("cover-shelf grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6", shelved && "shelved")}
-                  data-shelf-tiles
-                  {...(shelfLook && shelfProps(shelfLook))}
-                >
+                <CoverShelf look={shelfLook}>
                   {standingIn(section).map((tile) => {
                     if (tile.kind === "keepsake")
                       return (
@@ -642,7 +638,7 @@ export function Bookcase({
                       </li>
                     );
                   })}
-                </ul>
+                </CoverShelf>
               )}
               {layout?.[section.key]?.elsewhere.map((stack) => (
                 <Link
@@ -742,7 +738,7 @@ function MissingTile({ book, edge }: { book: MissingBook; edge: ShelfEdge | null
       {edge === "labels" ? (
         <ShelfEdgeLabel label={missingShelfLabel(book.title, book.position)} named />
       ) : edge === "names" ? (
-        <ThinName number={book.position} title={book.title} />
+        <ThinName number={book.position != null ? `#${book.position}` : null} title={book.title} />
       ) : (
         // Under a thin edge only ratings, and it has none.
         !edge && <span className="text-xs text-ink-faint">Not in your library</span>
@@ -760,28 +756,13 @@ function CoverTile({ entry, note, edge }: { entry: Entry; note: BookNote; edge: 
   const { book } = entry;
   const caption = noteText(note);
   return (
-    <Link
+    <ShelfTile
       href={`/books/${book.id}`}
-      className={cn("group flex flex-col", edge !== "labels" && "gap-2")}
-      title={`${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`}
-    >
-      <span className="shelf-stand relative block">
-        {/* What you're in the middle of lights up in its cover's own colors. */}
-        {entry.status === "reading" && <BookGlow title={book.title} src={book.cover_url} />}
-        <LitBook className="transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1">
-          <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-full" />
-        </LitBook>
-        {edge && <CoverReflection title={book.title} src={book.cover_url} />}
-        <span aria-hidden className="shelf-shadow absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
-      </span>
-      {edge === "labels" ? (
-        <ShelfEdgeLabel
-          label={bookShelfLabel({ title: book.title, author: book.authors[0], status: entry.status, percent: entry.progress_percent, rating: entry.rating, ...note })}
-          named
-        />
-      ) : edge === "names" ? (
-        <ThinName number={note.number} title={book.title} />
-      ) : (
+      book={book}
+      glow={entry.status === "reading"}
+      edge={edge}
+      label={bookShelfLabel({ title: book.title, author: book.authors[0], status: entry.status, percent: entry.progress_percent, rating: entry.rating, ...note })}
+      below={
         <>
           {caption && <span className="-mb-1 text-xs text-ink-faint">{caption}</span>}
           {entry.status === "reading" ? (
@@ -790,8 +771,8 @@ function CoverTile({ entry, note, edge }: { entry: Entry; note: BookNote; edge: 
             <Stars rating={entry.rating} starClassName="size-3" />
           ) : null}
         </>
-      )}
-    </Link>
+      }
+    />
   );
 }
 

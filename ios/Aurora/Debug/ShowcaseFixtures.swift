@@ -34,6 +34,16 @@ enum ShowcaseFixtures {
         (tide, "The Tidewater Almanac", "Noor Haddad"),
     ]
 
+    // The club library's free books, all long out of copyright.
+    static let frankenstein = id(121)
+    static let freeBooks: [(id: UUID, title: String, author: String, year: Int, ebook: String?, audiobook: String?)] = [
+        (frankenstein, "Frankenstein", "Mary Shelley", 1818, "mary-shelley/frankenstein", "frankenstein-or-the-modern-prometheus-1818"),
+        (id(122), "The Time Machine", "H. G. Wells", 1895, "h-g-wells/the-time-machine", "the-time-machine-by-h-g-wells"),
+        (id(123), "Pride and Prejudice", "Jane Austen", 1813, "jane-austen/pride-and-prejudice", "pride-and-prejudice-by-jane-austen"),
+        (id(124), "Dracula", "Bram Stoker", 1897, "bram-stoker/dracula", nil),
+        (id(125), "The Wind in the Willows", "Kenneth Grahame", 1908, nil, "the-wind-in-the-willows-by-kenneth-grahame"),
+    ]
+
     // Sam's shelf entries
     static let eLantern = id(201), eOrchard = id(202), eRivers = id(203), ePines = id(204), eSalt = id(205), eEmber = id(206)
 
@@ -156,7 +166,7 @@ enum ShowcaseFixtures {
     }
 
     static func book(_ u: UUID) -> [String: Any] {
-        let b = books.first { $0.0 == u }!
+        let b = (books + freeBooks.map { ($0.id, $0.title, $0.author) }).first { $0.0 == u }!
         return [
             "id": s(b.0), "title": b.1, "authors": [b.2], "cover_url": Showcase.covers ? "https://showcase.invalid/showcase-covers/\(s(u)).jpg" as Any : NSNull(), "isbn13": NSNull(),
             "subtitle": NSNull(), "series_name": NSNull(), "series_position": NSNull(), "series_count": NSNull(),
@@ -384,8 +394,19 @@ enum ShowcaseFixtures {
             entry(id(217), user: priya, book: tide, status: "finished", format: "physical", percent: 100, rating: 8, finished: day(-40),
                   review: "Quiet, salty and odd in the best way.", moods: ["reflective"], updated: 60 * 24 * 40),
             entry(id(218), user: ana, book: tide, status: "reading", format: "audiobook", percent: 24, updated: 60 * 5),
+            // Two of them have started a free book in the club's library.
+            entry(id(219), user: priya, book: frankenstein, status: "reading", format: "ebook", percent: 34, updated: 60 * 9),
+            entry(id(220), user: leo, book: frankenstein, status: "reading", format: "audiobook", percent: 12, updated: 60 * 20),
         ]
-        t["books"] = books.map { book($0.0) }
+        t["books"] = books.map { book($0.0) } + freeBooks.map { book($0.id) }
+        t["club_library_books"] = freeBooks.enumerated().map { i, b -> [String: Any] in
+            [
+                "club_id": s(club), "book_id": s(b.id), "added_by": s([ana, me, priya, leo, ana][i]), "created_at": ago(minutes: 60 * 24 * Double(6 + i * 4)),
+                "book": book(b.id).merging([
+                    "published_year": b.year, "standard_ebooks_id": b.ebook ?? NSNull(), "librivox_id": b.audiobook ?? NSNull(),
+                ] as [String: Any]) { _, new in new },
+            ]
+        }
         t["club_books"] = [
             ["id": s(cbLantern), "club_id": s(club), "status": "current", "book_id": s(lantern), "finish_by": day(16),
              "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 12), "book": book(lantern), "club": clubRow],
@@ -956,6 +977,8 @@ enum ShowcaseFixtures {
         case "/api/v1/stacks": return ["names": Showcase.spines ? [s(spineStack): "Hyperion Cantos"] : [:]]
         case "/api/v1/spine-colors": return ["palettes": Showcase.spines ? spinePalettes() : [:], "pending": 0] as [String: Any]
         case "/api/v1/month-wrap": return monthWraps()
+        case "/api/v1/books/free": return ["results": freeSearch(items.first { $0.name == "q" }?.value ?? "")]
+        case "/api/v1/clubs/\(s(club).lowercased())/library": return method == "POST" ? ["ok": true] : nil
         case "/api/v1/books/search": return ["results": bookSearch(items.first { $0.name == "q" }?.value ?? "")]
         // Library > Discover with nothing to suggest, filtered or not, or `-showcaseHome
         // suggestions` for a few. (Home's quick rows aren't answered.)
@@ -1000,6 +1023,26 @@ enum ShowcaseFixtures {
     /// the way the Search tab matches a library. Books on Sam's shelf carry their status.
     static func bookSearch(_ query: String) -> [[String: Any]] {
         SearchMatch.best(catalog, limit: 12) { SearchMatch.score(query, title: $0.title, others: [$0.author]) }.map(candidate)
+    }
+
+    /// "Add a free book": the shelf's own books and a few more. With no words, the ones not on it yet.
+    static func freeSearch(_ query: String) -> [[String: Any]] {
+        let more: [(title: String, author: String, year: Int, ebook: Bool, audiobook: Bool)] = [
+            ("The Adventures of Sherlock Holmes", "Arthur Conan Doyle", 1892, true, true), ("Jane Eyre", "Charlotte Brontë", 1847, true, true),
+            ("Treasure Island", "Robert Louis Stevenson", 1883, true, true), ("The Secret Garden", "Frances Hodgson Burnett", 1911, false, true),
+            ("Little Women", "Louisa May Alcott", 1868, true, true), ("The Picture of Dorian Gray", "Oscar Wilde", 1890, true, false),
+        ]
+        func row(_ title: String, _ author: String, _ year: Int, _ ebook: Bool, _ audiobook: Bool, _ book: UUID?) -> [String: Any] {
+            [
+                "bookId": book.map(s) ?? NSNull(), "title": title, "authors": [author], "coverUrl": NSNull(), "publishedYear": year,
+                "ebook": ebook, "audiobook": audiobook, "inLibrary": book != nil,
+                "candidate": book == nil ? candidate((title, author, year, nil, 0)) as Any : NSNull(),
+            ]
+        }
+        let new = more.map { row($0.title, $0.author, $0.year, $0.ebook, $0.audiobook, nil) }
+        if query.isEmpty { return new }
+        let all = freeBooks.map { row($0.title, $0.author, $0.year, $0.ebook != nil, $0.audiobook != nil, $0.id) } + new
+        return SearchMatch.best(all, limit: 12) { SearchMatch.score(query, title: $0["title"] as? String ?? "", others: [($0["authors"] as? [String])?.first]) }
     }
 
     typealias CatalogBook = (title: String, author: String, year: Int, shelf: String?, known: Int)
@@ -1316,7 +1359,7 @@ enum ShowcaseFixtures {
         case "profile": return .notification("people/samlee")
         case "friend": return .notification("people/leomartins")
         case "league": return .notification("friends/league")
-        case "club-books", "club-people", "club-polls", "club-goal", "club-vote", "club-wishlists":
+        case "club-books", "club-people", "club-polls", "club-goal", "club-vote", "club-wishlists", "club-library":
             return .notification("clubs/\(s(club))/\(screen.dropFirst("club-".count))")
         default: return nil
         }
@@ -1372,6 +1415,11 @@ enum ShowcaseFixtures {
             for id in filters.filter({ $0.name == "id" }).compactMap({ $0.value?.replacingOccurrences(of: "eq.", with: "") }).compactMap(Int.init) {
                 deletedEntries.insert(id)
             }
+            return []
+        }
+        if table == "club_library_books", method == "DELETE" {
+            let book = filters.first { $0.name == "book_id" }?.value?.replacingOccurrences(of: "eq.", with: "").lowercased()
+            store["club_library_books"]?.removeAll { ($0["book_id"] as? String)?.lowercased() == book }
             return []
         }
         if table == "reading_timers", method == "DELETE" {

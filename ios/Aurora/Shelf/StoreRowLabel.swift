@@ -16,10 +16,7 @@ struct StoreRowLabel<Badge: View>: View {
             Text(monogram)
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(Theme.ink)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surfaceSunken))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.line))
+                .rowTile()
             VStack(alignment: .leading, spacing: 2) {
                 name
                     .font(.subheadline.weight(.semibold))
@@ -40,5 +37,15 @@ struct StoreRowLabel<Badge: View>: View {
         .padding(.vertical, 8)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
+    }
+}
+
+extension View {
+    /// The small square at the start of a row: a store's letters, or a symbol.
+    func rowTile() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .frame(width: 36, height: 36)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surfaceSunken))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.line))
     }
 }

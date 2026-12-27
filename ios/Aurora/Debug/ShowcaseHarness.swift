@@ -6,7 +6,7 @@ import SwiftUI
 /// Debug-only: runs the real app, signed in as a fictional reader, against fixture data
 /// served in-process, for the website's showcase screenshots and clips. Launch with
 /// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, history, goals, profile, library, social, friends, messages, chat, chat-friend, you, search, author, reader, book, book-finished, book-new, book-want,
-/// friend, league, club-books, club-people, club-polls, club-goal, club-wishlists)
+/// friend, league, club-books, club-people, club-polls, club-goal, club-wishlists, club-library)
 /// and `-showcaseScript <name>` to play a scripted interaction (ShowcaseDriver).
 /// and optionally `-showcaseTheme paper` (Night is the default) and `-showcaseReader sepia`
 /// (the reader's own settings, see `applyReaderOptions`).
@@ -486,7 +486,10 @@ enum ShowcaseRouter {
                 return (200, Data(), ["Content-Range": "*/\(count)"])
             }
             log("GET \(table) -> \(rows.count) select=\(select) filters=\(filters(items))")
-            let headers = ["Content-Range": rows.isEmpty ? "*/0" : "0-\(rows.count - 1)/\(rows.count)"]
+            // The count is of every row that matches, not only the ones `limit` let through.
+            let unlimited = items.filter { $0.name != "limit" }
+            let total = unlimited.count == items.count ? rows.count : max(rows.count, query(table: table, items: unlimited).count)
+            let headers = ["Content-Range": rows.isEmpty ? "*/\(total)" : "0-\(rows.count - 1)/\(total)"]
             if wantsObject {
                 guard let first = rows.first else { return (406, json(["message": "no rows", "code": "PGRST116"]), headers) }
                 return (200, json(first), headers)

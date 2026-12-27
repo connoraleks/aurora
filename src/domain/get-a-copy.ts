@@ -71,8 +71,13 @@ export interface CopyGroup {
   links: CopyLink[];
 }
 
+/**
+ * An ebook the reader's own device downloads in one tap. Only Standard Ebooks: Project
+ * Gutenberg asks other sites to link to a book's page, never to its files
+ * (https://gutenberg.org/policy/linking.html), so it's a row under "Free" instead.
+ */
 export interface FreeEbook {
-  source: "standard_ebooks" | "gutenberg";
+  source: "standard_ebooks";
   name: string;
   pageUrl: string;
   /** The EPUB file itself, fetched straight from the source by the reader's own device. */
@@ -276,7 +281,6 @@ export const standardEbooksPage = (id: string) => `https://standardebooks.org/eb
 /** The "compatible epub" on a Standard Ebooks page: its path with the slashes as underscores. */
 export const standardEbooksEpub = (id: string) => `${standardEbooksPage(id)}/downloads/${id.replaceAll("/", "_")}.epub`;
 export const gutenbergPage = (id: string) => `https://www.gutenberg.org/ebooks/${id}`;
-export const gutenbergEpub = (id: string) => `${gutenbergPage(id)}.epub3.images`;
 export const librivoxPage = (id: string) => `https://librivox.org/${id}`;
 export const appleBooksPage = (id: string) => `https://books.apple.com/us/book/id${id}`;
 
@@ -314,6 +318,40 @@ export function appleBooksIdFrom(json: unknown, book: { title: string; authors: 
   return null;
 }
 
+/** LibriVox's own list of its audiobooks (https://librivox.org/api/info): every one whose title starts like this book's. */
+export const librivoxSearch = (title: string) =>
+  `https://librivox.org/api/feed/audiobooks?title=${encodeURIComponent(`^${mainTitle(title)}`)}&format=json&limit=50&fields=%7Bid,title,language,authors%7D`;
+
+/** The title without its subtitle or its "The": LibriVox writes "Frankenstein, or The Modern Prometheus" and "Time Machine". */
+const mainTitle = (title: string) => title.replace(/\s*[([].*$/, "").split(/[:;]|, or,? /i)[0].replace(/^(the|a|an) /i, "").trim();
+
+/**
+ * Picks this book's reading out of LibriVox's answer: in English, by our author (surname and the
+ * first letter of the first name, as LibriVox writes names out in full), one reader or several
+ * before a dramatic reading, and the oldest of those, which is the usual one. Open Library knows
+ * only some of LibriVox's books, so this fills in the rest.
+ */
+export function librivoxIdFrom(json: unknown, book: { title: string; authors: readonly string[] }): string | null {
+  const books = (json as { books?: unknown } | null)?.books;
+  const author = plain(book.authors[0] ?? "").split(" ").filter(Boolean);
+  if (!Array.isArray(books) || author.length === 0) return null;
+  const surname = author[author.length - 1];
+  const found = books.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const b = entry as Record<string, unknown>;
+    const id = typeof b.id === "number" ? String(b.id) : b.id;
+    if (!isNumericId(id) || typeof b.title !== "string" || b.language !== "English") return [];
+    if (!sameTitle(mainTitle(b.title), mainTitle(book.title))) return [];
+    const wrote = (Array.isArray(b.authors) ? b.authors : []).some((a: { first_name?: unknown; last_name?: unknown } | null) => {
+      const last = plain(typeof a?.last_name === "string" ? a.last_name : "").split(" ").pop();
+      return last === surname && plain(typeof a?.first_name === "string" ? a.first_name : "").charAt(0) === author[0].charAt(0);
+    });
+    return wrote ? [{ id, dramatic: /dramatic|abridged/i.test(b.title) }] : [];
+  });
+  found.sort((a, b) => Number(a.dramatic) - Number(b.dramatic) || Number(a.id) - Number(b.id));
+  return found[0]?.id ?? null;
+}
+
 /** Each store's search for a book, given its title and author already encoded (`storeQuery`). */
 export const storeSearch = {
   bookshop: (q: string) => `https://bookshop.org/search?keywords=${q}`,
@@ -324,8 +362,8 @@ export const storeSearch = {
   audible: (q: string) => `https://www.audible.com/search?keywords=${q}`,
 } as const;
 
-/** The only places the iPhone app will download a free ebook from. */
-export const FREE_EBOOK_HOSTS = ["standardebooks.org", "www.gutenberg.org"] as const;
+/** The only place the iPhone app will download a free ebook from. */
+export const FREE_EBOOK_HOSTS = ["standardebooks.org"] as const;
 
 /** "DRM-free" with a hyphen that doesn't break, so a narrow row never ends a line on "DRM-". */
 const DRM_FREE = "DRM\u2011free";
@@ -366,25 +404,26 @@ export function getACopy(
 
   const freeEbook: FreeEbook | null = standardEbooks
     ? { source: "standard_ebooks", name: "Standard Ebooks", pageUrl: standardEbooksPage(standardEbooks), downloadUrl: standardEbooksEpub(standardEbooks) }
-    : gutenberg
-      ? { source: "gutenberg", name: "Project Gutenberg", pageUrl: gutenbergPage(gutenberg), downloadUrl: gutenbergEpub(gutenberg) }
-      : null;
+    : null;
+  // An ebook on Project Gutenberg's own page counts as one to read for free, too.
+  const freeToRead = freeEbook !== null || gutenberg !== null;
 
   const freeLinks: CopyLink[] = [];
-  if (standardEbooks && gutenberg) {
-    freeLinks.push(link("gutenberg", "Project Gutenberg", "PG", "Ebook · plainer edition", gutenbergPage(gutenberg), "free"));
+  if (gutenberg) {
+    const detail = standardEbooks ? "Ebook · plainer edition" : "Ebook · download the EPUB there";
+    freeLinks.push(link("gutenberg", "Project Gutenberg", "PG", detail, gutenbergPage(gutenberg), "free"));
   }
   if (librivox) freeLinks.push(link("librivox", "LibriVox", "LV", "Audiobook · read by volunteers", librivoxPage(librivox), "free"));
 
   // A free edition means the book is out of copyright: whoever else prints it doesn't matter.
-  const publisher = freeEbook ? null : drmFreePublisher(sources.publishers);
+  const publisher = freeToRead ? null : drmFreePublisher(sources.publishers);
   const ebookTag: CopyTag = publisher ? "usually_drm_free" : "check";
 
   const ebooks: CopyGroup = {
     key: "ebook",
     title: "Ebook",
     purchase: true,
-    note: publisher || freeEbook ? null : UNSURE_NOTE,
+    note: publisher || freeToRead ? null : UNSURE_NOTE,
     links: [
       link("bookshop", "Bookshop.org", "B", "Supports local bookshops", storeSearch.bookshop(q), ebookTag),
       link("kobo", "Kobo", "K", publisher ? "Download the EPUB after buying" : "Biggest catalog", storeSearch.kobo(q), ebookTag),
@@ -412,8 +451,14 @@ export function getACopy(
   };
   const free: CopyGroup = { key: "free", title: freeEbook ? "Also free" : "Free", purchase: false, note: null, links: freeLinks };
 
-  const note: CopyNote | null = freeEbook
-    ? { tone: "good", lead: "Free to read.", text: "This book is in the public domain in the US.", purchase: false }
+  const note: CopyNote | null = freeToRead
+    ? {
+        tone: "good",
+        lead: "Free to read.",
+        // Project Gutenberg also has a few books that are still in copyright, so its number proves less.
+        text: standardEbooks ? "This book is in the public domain in the US." : "Project Gutenberg has this book as a free ebook.",
+        purchase: false,
+      }
     : publisher
       ? {
           tone: "good",
@@ -425,7 +470,7 @@ export function getACopy(
 
   // When we can vouch for the ebook, it leads; otherwise the audiobook, which we can vouch for.
   // Referral codes never change this order.
-  let groups = [...(freeLinks.length > 0 ? [free] : []), ...(publisher || freeEbook ? [ebooks, audiobooks] : [audiobooks, ebooks]), apps];
+  let groups = [...(freeLinks.length > 0 ? [free] : []), ...(publisher || freeToRead ? [ebooks, audiobooks] : [audiobooks, ebooks]), apps];
   const earning: string[] = [];
   if (referrals) {
     groups = groups.map((group) =>
@@ -449,7 +494,7 @@ export function getACopy(
     note,
     freeEbook,
     groups,
-    foldPurchases: freeEbook !== null,
+    foldPurchases: freeToRead,
     purchaseFootnote: disclosure ? `${PURCHASE_FOOTNOTE} ${disclosure}` : PURCHASE_FOOTNOTE,
   };
 }

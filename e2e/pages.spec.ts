@@ -30,7 +30,7 @@ test("every main page opens", async ({ reader }) => {
   await openEach(page, [
     "/home", "/shelf", "/shelf/discover", "/shelf/import", "/friends", "/friends/people", "/clubs", you, "/stats", "/goals", "/notifications",
     "/settings", "/search?q=salt", "/whats-new", "/profile/customize", "/make-it-yours", book, `${book}/cover`, club, discussion,
-    ...["books", "meetings", "meetings/new", "people", "polls", "settings", "vote", "wishlists", "goal"].map((part) => `${club}/${part}`),
+    ...["books", "meetings", "meetings/new", "people", "polls", "settings", "vote", "wishlists", "library", "library/add", "goal"].map((part) => `${club}/${part}`),
   ]);
 });
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Author } from "@/domain/author-search";
 import type { BookCandidate } from "@/domain/book-search";
+import type { FreeBook } from "@/domain/club-library";
 import type { ComicIssue, ComicSeries } from "@/domain/comics";
 
 /** What each catalog answers with. */
@@ -10,7 +11,16 @@ interface Answers {
   books: { results: BookCandidate[] };
   comics: { series: ComicSeries[]; issues: ComicIssue[] };
   authors: { results: Author[] };
+  /** Books with a free edition, for a club's library. */
+  free: { results: FreeBook[] };
 }
+
+const ADDRESS: Record<keyof Answers, string> = {
+  books: "books/search",
+  comics: "comics/search",
+  authors: "authors/search",
+  free: "books/free",
+};
 
 interface Search<T> {
   /** "idle" while there are too few letters to search for. The answer before stays until the next one is in. */
@@ -26,15 +36,15 @@ interface Search<T> {
 const IDLE: Search<never> = { status: "idle", found: null, settled: "", error: null };
 
 /**
- * Search as you type, for every box that looks in a catalog (books, comics or authors): it asks
+ * Search as you type, for every box that looks in a catalog (books, comics, authors or free books): it asks
  * once you pause for `waitMs`, stops asking when you type on, and forgets the answer when the box
  * is cleared. With `instant`, books show the matches from our own list while the full catalog
- * answers.
+ * answers. `club` is whose library the free books are for.
  */
 export function useCatalogSearch<K extends keyof Answers>(
   catalog: K,
   text: string,
-  { waitMs, minLetters = 2, instant = false }: { waitMs: number; minLetters?: number; instant?: boolean },
+  { waitMs, minLetters = 2, instant = false, club }: { waitMs: number; minLetters?: number; instant?: boolean; club?: string },
 ): Search<Answers[K]> {
   const [search, setSearch] = useState<Search<Answers[K]>>(IDLE);
   const q = text.trim();
@@ -45,7 +55,7 @@ export function useCatalogSearch<K extends keyof Answers>(
     if (!asks) return;
     const controller = new AbortController();
     const get = async (extra = "") => {
-      const res = await fetch(`/api/v1/${catalog}/search?q=${encodeURIComponent(q)}${extra}`, { signal: controller.signal });
+      const res = await fetch(`/api/v1/${ADDRESS[catalog]}?q=${encodeURIComponent(q)}${club ? `&club=${club}` : ""}${extra}`, { signal: controller.signal });
       const body = (await res.json().catch(() => null)) as (Answers[K] & { error?: string }) | null;
       return { ok: res.ok && body !== null, body };
     };
@@ -71,7 +81,7 @@ export function useCatalogSearch<K extends keyof Answers>(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [catalog, q, asks, waitMs, instant]);
+  }, [catalog, q, asks, waitMs, instant, club]);
 
   return search;
 }

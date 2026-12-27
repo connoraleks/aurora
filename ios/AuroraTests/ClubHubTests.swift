@@ -28,6 +28,11 @@ final class ClubHubTests: XCTestCase {
     func testRowStatuses() {
         XCTAssertEqual(ClubHub.chat(last: "Maya: See you Saturday"), "Maya: See you Saturday")
         XCTAssertEqual(ClubHub.chat(last: nil), "Say hello to the club")
+        XCTAssertEqual(ClubHub.library(count: 0, latest: nil), "Free books everyone can open")
+        XCTAssertEqual(ClubHub.library(count: 1, latest: ("Dracula", "You")), "1 free book · You added Dracula")
+        XCTAssertEqual(ClubHub.library(count: 6, latest: ("Frankenstein", "Ana")), "6 free books · Ana added Frankenstein")
+        XCTAssertEqual(ClubHub.library(count: 2, latest: ("Emma", nil)), "2 free books · Latest: Emma")
+        XCTAssertEqual(ClubHub.library(count: 2, latest: nil), "2 free books")
         XCTAssertEqual(ClubHub.reports(open: 1), "1 report to look at")
         XCTAssertEqual(ClubHub.reports(open: 2), "2 reports to look at")
         XCTAssertEqual(ClubHub.vote(title: nil, status: nil).line, "No round open")
