@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ShareIcon } from "@/components/ui/menu-icons";
 import type { QuoteCardShape, QuoteCardTheme } from "@/domain/quote-card";
 import { cn } from "@/lib/cn";
 
@@ -231,9 +232,7 @@ export function SharePictureButton({
     return (
       <>
         <Button size="sm" variant="ghost" edge="end" title={label} aria-label={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 14.5V3.5M8 7l4-3.8L16 7M7.5 10.5H6.7A1.7 1.7 0 0 0 5 12.2v6.6a1.7 1.7 0 0 0 1.7 1.7h10.6a1.7 1.7 0 0 0 1.7-1.7v-6.6a1.7 1.7 0 0 0-1.7-1.7h-.8" />
-          </svg>
+          <ShareIcon />
         </Button>
         {open && (
           <div className={className}>

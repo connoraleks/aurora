@@ -1,9 +1,13 @@
 import "server-only";
 import { cache } from "react";
+import { parseClubShowing, type ClubShowing } from "@/domain/club-showing";
 import { createClient } from "@/lib/supabase/server";
 
 /** `emblem` and `motto` are the club's look (absent before those columns are live). */
-export type InvitePreview = { club_id: string; club_name: string; member_count: number; role: string; emblem?: unknown; motto?: unknown };
+export type InvitePreview = { club_id: string; club_name: string; member_count: number; role: string; emblem?: unknown; motto?: unknown; showing?: unknown };
+
+/** The books a link made with "Share" shows (src/domain/club-showing.ts). Null for any other invite. */
+export const inviteShowing = (invite: InvitePreview | undefined): ClubShowing | null => parseClubShowing(invite?.showing);
 
 /**
  * The club behind an invite code, or undefined when the code is wrong, expired, revoked or

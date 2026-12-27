@@ -12,6 +12,9 @@ export const counted = (n: number, one: string, many = `${one}s`): string => `${
 /** "Ana" for "Ana de la Cruz". */
 export const firstName = (name: string): string => name.trim().split(/\s+/)[0] || name;
 
+/** "Ana's", and "The Night Owls'" for a name that ends in s. */
+export const possessive = (name: string): string => `${name}${name.endsWith("s") ? "'" : "'s"}`;
+
 /** "Piranesi", "Piranesi and Circe", "Piranesi, Circe and Emma": all of them. */
 export const listed = (items: readonly string[], word: "and" | "or" = "and"): string =>
   items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} ${word} ${items[items.length - 1]}`;
