@@ -4,25 +4,22 @@ import Supabase
 /// What the phone asks our database about lending. Files never come this way.
 protocol LendingDesk {
     func fileLending() async throws -> BookLending.Mine
-    /// Nil when the computer was disconnected.
-    func ticket(computer: UUID) async throws -> BookLending.Ticket?
-    /// Takes a copy of a book, a clubmate's or one of the reader's own that they share.
+    /// Takes a copy of a book, a clubmate's or one of the reader's own that they share. For one this
+    /// phone has offline it only says again where it is.
     func openFile(_ file: UUID, phone: UUID) async throws -> BookLending.Answer
     /// It's still open here. The answer says when it has to close.
     func keepOpen(_ file: UUID, phone: UUID) async throws -> BookLending.Answer
     func closeFile(_ file: UUID, phone: UUID) async throws
-    /// Another way in to a book this phone has a copy of. Nil when it has none.
-    func ticket(file: UUID, phone: UUID) async throws -> BookLending.Ticket?
     /// With its owner's yes. From then on this phone may have the file, and its days run.
     func takeOffline(_ file: UUID, phone: UUID) async throws -> BookLending.Answer
     /// The file is gone from this phone.
     func giveBack(_ file: UUID, phone: UUID) async throws
-    func forget(computer: UUID) async throws
+    /// Lends a book that is in the reader's iCloud to a club.
+    func shareFile(_ book: BookLending.Sharing, at address: URL) async throws
 }
 
 private enum LendingCalls {
     struct None: Encodable, Sendable {}
-    struct Server: Encodable, Sendable { let p_server: UUID }
     struct Club: Encodable, Sendable { let p_club: UUID }
     struct FileOnly: Encodable, Sendable { let p_file: UUID }
     struct FileAndPhone: Encodable, Sendable { let p_file: UUID, p_phone: UUID }
@@ -48,12 +45,13 @@ extension AuroraAPI: LendingDesk {
 
     func fileLending() async throws -> BookLending.Mine { try await lend("my_book_lending", LendingCalls.None()) }
 
-    /// The code to type on the computer, good for 15 minutes.
-    func computerCode() async throws -> String { try await lend("start_book_server_code", LendingCalls.None()) }
-
-    func ticket(computer: UUID) async throws -> BookLending.Ticket? { try await lend("my_book_server_ticket", LendingCalls.Server(p_server: computer)) }
-
-    func forget(computer: UUID) async throws { try await tell("forget_book_server", LendingCalls.Server(p_server: computer)) }
+    func shareFile(_ book: BookLending.Sharing, at address: URL) async throws {
+        struct Params: Encodable, Sendable {
+            let p_club: UUID, p_key: UUID, p_url: String, p_book: UUID, p_format: String, p_copies: Int
+        }
+        let _: UUID = try await lend("share_book_file", Params(p_club: book.clubId, p_key: book.key, p_url: address.absoluteString, p_book: book.bookId,
+                                                               p_format: book.format.rawValue, p_copies: book.copies))
+    }
 
     // MARK: Open books
 
@@ -62,8 +60,6 @@ extension AuroraAPI: LendingDesk {
     func keepOpen(_ file: UUID, phone: UUID) async throws -> BookLending.Answer { try await lend("keep_book_open", LendingCalls.FileAndPhone(p_file: file, p_phone: phone)) }
 
     func closeFile(_ file: UUID, phone: UUID) async throws { try await tell("close_book_file", LendingCalls.FileAndPhone(p_file: file, p_phone: phone)) }
-
-    func ticket(file: UUID, phone: UUID) async throws -> BookLending.Ticket? { try await lend("book_file_ticket", LendingCalls.FileAndPhone(p_file: file, p_phone: phone)) }
 
     func takeOffline(_ file: UUID, phone: UUID) async throws -> BookLending.Answer { try await lend("take_book_offline", LendingCalls.FileAndPhone(p_file: file, p_phone: phone)) }
 
@@ -90,14 +86,6 @@ extension AuroraAPI: LendingDesk {
     func askBack(_ file: UUID, from reader: UUID) async throws {
         struct Params: Encodable, Sendable { let p_file: UUID, p_reader: UUID }
         try await tell("ask_for_file_back", Params(p_file: file, p_reader: reader))
-    }
-
-    /// - Parameter file: what the computer calls it (`PlaceBook.inside`).
-    func shareFile(_ file: String, on computer: UUID, as bookId: UUID, format: BookLending.Format, copies: Int, clubId: UUID) async throws {
-        struct Params: Encodable, Sendable {
-            let p_club: UUID, p_server: UUID, p_file: String, p_book: UUID, p_format: String, p_copies: Int
-        }
-        let _: UUID = try await lend("share_book_file", Params(p_club: clubId, p_server: computer, p_file: file, p_book: bookId, p_format: format.rawValue, p_copies: copies))
     }
 
     func setCopies(_ copies: Int, file: UUID) async throws {

@@ -244,7 +244,7 @@ final class ComicReaderModel {
                 Task { if let late = await place.place() { offer(late, unopened: unopened) } }
             }
             // Find the wide (two-page) spreads without holding up the first page. In one read from
-            // its owner's computer, only those it names itself: looking would fetch them all.
+            // its owner's iCloud, only those it names itself: looking would fetch them all.
             if document.isRemote {
                 widePages = document.info?.doublePages ?? []
                 return relayout()

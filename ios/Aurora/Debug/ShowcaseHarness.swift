@@ -99,8 +99,8 @@ enum Showcase {
     /// `-showcaseCloud ask|on`: an ordinary folder stands in for iCloud (FolderWatch.startSample).
     /// `-showcaseServer on|away`: a pretend home server is connected (SampleHomeServer).
     /// `-showcaseDropbox on|none`: the same for Dropbox, or offered (SampleDropbox).
-    /// `-showcaseComputer on|away|allowed|borrowed|lentout|off`: your computer is connected, and what the
-    /// club lends (SampleComputer).
+    /// `-showcaseLending on|sharing|allowed|borrowed|lentout|off`: what you lend and what the club
+    /// does (SampleShares).
     /// `-showcaseSearch <words>`: what the Search tab searches for on `showcase-search`
     /// ("none" leaves the box empty, for the screen before typing).
     static let searchWords: String = {
@@ -455,8 +455,8 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, Data("null".utf8), [:])
             }
-            // Books the club lends, and your computer (SampleComputer).
-            if let value = SampleComputer.rpc(name, params: params) {
+            // Books the club lends (SampleShares).
+            if let value = SampleShares.rpc(name, params: params) {
                 log("RPC \(name) ok")
                 return (200, value is NSNull ? Data("null".utf8) : json(value), [:])
             }

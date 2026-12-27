@@ -6,13 +6,13 @@ import Foundation
 /// file sits in the app's folders, where it would be copied into release builds.
 enum ShowcaseBook {
     static let fileName = "showcase-lantern-keeper.epub"
+    static let id = UUID(uuidString: "00000000-0000-4000-8000-000000000999")!
 
     /// Writes the file and adds it to the library, linked to Sam's shelf entry.
     @MainActor
     static func install(in library: LibraryStore, entryId: UUID, bookId: UUID, percent: Double) {
         let url = LibraryStore.booksDirectory.appendingPathComponent(fileName)
         try? FileManager.default.createDirectory(at: LibraryStore.booksDirectory, withIntermediateDirectories: true)
-        let id = UUID(uuidString: "00000000-0000-4000-8000-000000000999")!
         if let old = library.book(id: id) { library.remove(old) }
         try? epub().write(to: url)
         var book = LocalBook(id: id, fileName: fileName, title: ShowcaseFixtures.lanternTitle, authors: ["Mara Ellison"], addedAt: Date())

@@ -54,7 +54,7 @@ final class ComicPageCache: @unchecked Sendable {
         }
         queue.async { [self] in
             var image = decode(page: page, maxPixels: maxPixels, crop: crop)
-            // One read from somebody's computer may be a moment away: the page fills in when it comes.
+            // One read from somebody's iCloud may be a moment away: the page fills in when it comes.
             for _ in 0 ..< 4 where image == nil && document.isRemote {
                 Thread.sleep(forTimeInterval: 2)
                 image = decode(page: page, maxPixels: maxPixels, crop: crop)

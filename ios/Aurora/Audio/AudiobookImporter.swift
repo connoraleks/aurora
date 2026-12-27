@@ -217,7 +217,7 @@ enum AudiobookImporter {
         return try facts(files, names: staged.files.map(\.url.lastPathComponent), originalNames: staged.files.map(\.originalName), folderName: staged.folderName)
     }
 
-    /// The same for a clubmate's audiobook, from their computer. A few files at a time: each takes
+    /// The same for a clubmate's audiobook, from their iCloud. A few files at a time: each takes
     /// some questions there and back, and a book can have hundreds.
     static func read(_ remote: [RemoteFile], progress: @escaping @Sendable (Double) -> Void) async throws -> Facts {
         var found: [Int: FileFacts] = [:]

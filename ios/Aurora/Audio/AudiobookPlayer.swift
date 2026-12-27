@@ -732,7 +732,7 @@ final class AudiobookPlayer {
         if let files, files.indices.contains(track) {
             let audio = RemoteAudio(files[track])
             remote = audio
-            let item = play(audio.asset) { [weak audio] in ErrorText.reason(audio?.problem ?? ComputerProblem.notAnswering(.loan)) }
+            let item = play(audio.asset) { [weak audio] in ErrorText.reason(audio?.problem ?? CloudProblem.notAnswering) }
             item.preferredForwardBufferDuration = 120
             return
         }

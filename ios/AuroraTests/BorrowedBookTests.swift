@@ -1,29 +1,28 @@
 import XCTest
 @testable import Aurora
 
-/// The reader's own computer and the books they lend and borrow, from end to end, with a pretend computer
-/// and database at the other end (`SampleComputer`).
+/// The books the reader lends and borrows, from end to end, with a pretend iCloud and database at the
+/// other end (`SampleShares`).
 @MainActor
-final class MyComputerTests: XCTestCase {
+final class BorrowedBookTests: XCTestCase {
     private var library: LibraryStore!
-    private var sample: SampleComputer!
+    private var sample: SampleShares!
     private var folder: URL!
     private var defaults: UserDefaults!
     private var places: BookPlaces!
     private var file: URL!
-    private let me = UUID(), study = UUID(), dune = UUID(), ana = UUID()
+    private let me = UUID(), dune = UUID(), ana = UUID()
 
     override func setUp() async throws {
         library = LibraryStore()
         for book in library.books { library.remove(book) }
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("computer-tests-\(UUID().uuidString)", isDirectory: true)
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("borrowed-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         file = try ShowcaseBook.download()
-        sample = SampleComputer()
-        sample.now.items = [.init(key: "a", title: "The Lantern Keeper", author: "Mara Ellison", files: [file])]
-        sample.now.mine = BookLending.Mine(canLend: true, computers: [.init(id: study, name: "Study", reachesOut: true)])
-        defaults = try XCTUnwrap(UserDefaults(suiteName: "computer-tests"))
-        defaults.removePersistentDomain(forName: "computer-tests")
+        sample = SampleShares()
+        sample.now.mine = BookLending.Mine(canLend: true)
+        defaults = try XCTUnwrap(UserDefaults(suiteName: "borrowed-tests"))
+        defaults.removePersistentDomain(forName: "borrowed-tests")
         await startAgain()
     }
 
@@ -36,9 +35,9 @@ final class MyComputerTests: XCTestCase {
     /// As when the app starts, or somebody else signs in.
     private func startAgain(as reader: UUID? = nil) async {
         places?.disconnect(reader: me)
-        let lending = BookLendingStore(transport: sample, defaults: defaults, pace: .init(beat: .milliseconds(20), patience: .seconds(5), silence: 0.2))
+        let lending = BookLendingStore(cloud: sample, defaults: defaults, pace: .init(beat: .milliseconds(20), patience: .seconds(5), silence: 0.2))
         places = BookPlaces(cloud: CloudLibrary(defaults: defaults), servers: HomeServerStore(records: PlaceRecords("servers", signIns: MemorySignIns(), folder: folder)),
-                            dropbox: DropboxStore(key: nil, transport: sample, records: PlaceRecords("dropbox", signIns: MemorySignIns(), folder: folder)),
+                            dropbox: DropboxStore(key: nil, records: PlaceRecords("dropbox", signIns: MemorySignIns(), folder: folder)),
                             lending: lending, defaults: defaults)
         places.connect(library: library, reader: reader ?? me, api: nil)
         // `connect` takes the real database's side, which there is none of here.
@@ -72,7 +71,7 @@ final class MyComputerTests: XCTestCase {
         var book = LocalBook(id: UUID(), fileName: "mine.epub", title: "Dune", authors: [], identifier: nil, isbn13: nil, coverFileName: nil, addedAt: Date(), bookKey: "mine")
         book.auroraBookId = id
         library.add(book)
-        sample.now.mine.lent = [.init(fileId: dune, bookId: id, format: .ebook, copies: 1, readers: readers)]
+        sample.now.mine.lent = [.init(fileId: dune, cloudKey: UUID(), bookId: id, format: .ebook, copies: 1, readers: readers)]
         await places.lendingChanged()
         return book
     }
@@ -86,81 +85,18 @@ final class MyComputerTests: XCTestCase {
 
     private var savedFiles: Int { (try? FileManager.default.contentsOfDirectory(atPath: LibraryStore.booksDirectory.path).filter { !$0.hasPrefix(".") }.count) ?? 0 }
 
-    private func assertFails(_ problem: ComputerProblem, _ work: () async throws -> Void, line: UInt = #line) async {
+    private func assertFails(_ problem: CloudProblem, _ work: () async throws -> Void, line: UInt = #line) async {
         do {
             try await work()
             XCTFail("It worked.", line: line)
         } catch {
-            XCTAssertEqual(error as? ComputerProblem, problem, line: line)
+            XCTAssertEqual(error as? CloudProblem, problem, line: line)
         }
-    }
-
-    // MARK: Your computer
-
-    func testItsBooksComeStraightFromIt() async throws {
-        let computer = try XCTUnwrap(lending.computers.first)
-        await places.refresh(computer.key)
-        XCTAssertEqual(computer.reach, .ready)
-        let here = try await places.bring(try XCTUnwrap(computer.books.first))
-        XCTAssertFalse(here.isAway)
-        XCTAssertFalse(here.isBorrowed)
-        XCTAssertEqual(here.home, computer.key)
-        XCTAssertEqual(sample.now.asked.suffix(2), ["GET /books/a", "GET /books/a/1"])
-        XCTAssertEqual(sample.now.given, 1)
-    }
-
-    func testAnHourLaterItAsksForANewTicketOnce() async throws {
-        let computer = try XCTUnwrap(lending.computers.first)
-        await places.refresh(computer.key)
-        sample.now.tickets = [:]
-        await places.refresh(computer.key)
-        XCTAssertEqual(computer.reach, .ready)
-        XCTAssertEqual(sample.now.given, 2)
-        // Off, and then disconnected on another device.
-        sample.now.answers = false
-        await places.refresh(computer.key)
-        XCTAssertEqual(computer.reach, .away(.notAnswering))
-        sample.now.answers = true
-        sample.now.tickets = [:]
-        sample.now.mine.computers = []
-        await places.refresh(computer.key)
-        XCTAssertEqual(computer.reach, .away(.signedOut))
-        await places.lendingChanged()
-        XCTAssertTrue(lending.computers.isEmpty)
-    }
-
-    func testAnAddressWithoutHTTPSOutsideTheHomeIsNotAsked() async throws {
-        let other = SampleComputer()
-        other.now.mine = sample.now.mine
-        other.now.address = "http://books.example.com"
-        let client = ComputerClient(.computer, transport: other) { [study] in try await other.ticket(computer: study) }
-        await assertFails(.notAnswering(.computer)) { _ = try await client.books() }
-        XCTAssertTrue(other.now.asked.isEmpty)
-    }
-
-    func testDisconnectingItKeepsWhatIsHere() async throws {
-        let computer = try XCTUnwrap(lending.computers.first)
-        await places.refresh(computer.key)
-        try await places.bring(try XCTUnwrap(computer.books.first))
-        places.disconnect(computer.key)
-        XCTAssertTrue(lending.computers.isEmpty)
-        XCTAssertEqual(library.books.count, 1)
-        XCTAssertNil(library.books[0].sourceKey)
-    }
-
-    func testAnICloudBookGoesThereInParts() async throws {
-        let big = folder.appendingPathComponent("Big.epub")
-        let bytes = Data((0 ..< 9_000_000).map { UInt8(truncatingIfNeeded: $0) })
-        try bytes.write(to: big)
-        sample.now.takesAtOnce = 3_000_000
-        let client = ComputerClient(.computer, transport: sample) { [desk = sample!, study] in try await desk.ticket(computer: study) }
-        try await client.put(big, as: "Big: one.epub")
-        XCTAssertEqual(sample.now.copies["Big: one.epub"], bytes)
     }
 
     // MARK: Reading a clubmate's book
 
-    func testItIsReadFromItsOwnersComputerAndNothingIsSaved() async throws {
+    func testItIsReadFromItsOwnersICloudAndNothingIsSaved() async throws {
         let before = savedFiles
         let book = try borrow()
         XCTAssertTrue(book.isAway)
@@ -212,7 +148,7 @@ final class MyComputerTests: XCTestCase {
         let isOpen = await copy.isReady()
         XCTAssertFalse(isOpen)
         XCTAssertEqual(copy.closedWords, "Leo has this open. Try again when it's free.")
-        XCTAssertFalse(sample.now.asked.contains("GET /books/borrowed"))
+        XCTAssertTrue(sample.now.asked.isEmpty)
     }
 
     func testItClosesWhenTheConnectionStaysGone() async throws {
@@ -223,42 +159,49 @@ final class MyComputerTests: XCTestCase {
         try await soon("It stayed open.") { copy.phase == .closed(.lost) }
     }
 
-    func testTheOwnersComputerIsOff() async throws {
+    func testICloudDoesNotAnswer() async throws {
         let copy = try XCTUnwrap(lending.copy(for: try borrow()))
-        sample.now.answers = false
+        sample.now.trouble = .notAnswering
         copy.claim(.reader)
         let isOpen = await copy.isReady()
         XCTAssertFalse(isOpen)
-        XCTAssertEqual(copy.closedWords, ComputerProblem.notAnswering(.loan).errorDescription)
+        XCTAssertEqual(copy.closedWords, CloudProblem.notAnswering.errorDescription)
         // Nobody is kept waiting for a copy that can't be read.
         try await soon("The copy was kept.") { self.sample.now.open.isEmpty }
     }
 
-    func testABorrowedFileIsReadInPiecesWithANewTicketWhenItsHourIsOver() async throws {
+    func testNotSignedInToICloud() async throws {
+        let copy = try XCTUnwrap(lending.copy(for: try borrow()))
+        sample.now.trouble = .signedOut
+        copy.claim(.reader)
+        let isOpen = await copy.isReady()
+        XCTAssertFalse(isOpen)
+        XCTAssertEqual(copy.closedWords, "Books in your club's library are shared through iCloud. In the Settings app, sign in to iCloud first.")
+    }
+
+    func testABorrowedFileIsReadInPieces() async throws {
         let big = folder.appendingPathComponent("Big.cbz")
         let bytes = Data((0 ..< 1_000_000).map { UInt8(truncatingIfNeeded: $0 / 7) })
         try bytes.write(to: big)
         sample.now.shared = [dune: [big]]
-        sample.now.open = [dune]
-        let client = ComputerClient(.loan, transport: sample) { [sample = sample!, dune] in try await sample.ticket(file: dune, phone: UUID()) }
-        let files = try await client.borrowed()
-        let found = try XCTUnwrap(files.first)
-        XCTAssertEqual(found.size, 1_000_000)
+        sample.now.piece = 65_536
+        let answer = try await sample.openFile(dune, phone: UUID())
+        let copy = try await sample.join(try XCTUnwrap(answer.address))
+        XCTAssertEqual(copy.files, [.init(ext: "cbz", size: 1_000_000)])
+        let found = RemoteFile(0, of: copy)
         for range in [Int64(0) ..< 10, 999_990 ..< 1_000_000, 65_530 ..< 65_550, 100_000 ..< 700_000] {
             let read = try await RemoteFile.waiting { try found.read(range) }
             XCTAssertEqual(read, bytes.subdata(in: Int(range.lowerBound) ..< Int(range.upperBound)))
         }
-        sample.now.tickets = [:]
-        let asked = sample.now.given
-        let read = try await RemoteFile.waiting { try found.read(800_000 ..< 900_000) }
-        XCTAssertEqual(read, bytes.subdata(in: 800_000 ..< 900_000))
-        XCTAssertEqual(sample.now.given, asked + 1)
-        // Its owner has it now: there is no other ticket.
-        sample.now.tickets = [:]
-        sample.now.open = []
-        await assertFails(.letGo(.loan)) { _ = try await RemoteFile.waiting { try found.read(720_000 ..< 730_000) } }
+        // Each once, and a few in one go.
+        XCTAssertEqual(sample.now.asked, [0 ... 0, 15 ... 15, 1 ... 1, 2 ... 5, 6 ... 9, 10 ... 10])
+        let whole = try await RemoteFile(0, of: copy).whole { _ in }
+        XCTAssertEqual(whole, bytes)
+        // Its owner stopped sharing it.
+        sample.now.shared = [:]
+        await assertFails(.gone) { _ = try await RemoteFile.waiting { try found.read(720_000 ..< 800_000) } }
         found.close()
-        await assertFails(.letGo(.loan)) { _ = try await RemoteFile.waiting { try found.read(0 ..< 10) } }
+        await assertFails(.letGo) { _ = try await RemoteFile.waiting { try found.read(0 ..< 10) } }
     }
 
     // MARK: Your own, shared
@@ -386,17 +329,106 @@ final class MyComputerTests: XCTestCase {
         XCTAssertNotEqual(library.book(id: book.id)?.isAway, false)
     }
 
-    func testItsOwnersComputerIsOffWhenItIsSaved() async throws {
+    func testICloudDoesNotAnswerWhenItIsSaved() async throws {
         let id = try borrow().id
         sample.now.allowed = [dune: day(3)]
         try await lending.takeOffline(dune)
-        sample.now.answers = false
-        await assertFails(.notAnswering(.loan)) { _ = try await self.places.ready(id) }
-        sample.now.answers = true
-        sample.now.shared = [:]
-        await assertFails(.gone(.loan)) { _ = try await self.places.ready(id) }
-        sample.now.saved = []
-        sample.now.tickets = [:]
-        await assertFails(.letGo(.loan)) { _ = try await self.places.ready(id) }
+        sample.now.trouble = .notAnswering
+        await assertFails(.notAnswering) { _ = try await self.places.ready(id) }
+        sample.now.trouble = nil
+        let shared = sample.now.shared
+        let words = folder.appendingPathComponent("words.txt")
+        try Data("No book.".utf8).write(to: words)
+        sample.now.shared = [dune: [words]]
+        await assertFails(.cannotOpen) { _ = try await self.places.ready(id) }
+        sample.now.shared = shared
+        sample.now.refuses = [dune: .init(isOpen: false, why: .notShared)]
+        await assertFails(.letGo) { _ = try await self.places.ready(id) }
+    }
+
+    // MARK: Sharing one
+
+    /// A file of your own, big enough for some pieces.
+    private func own(_ name: String = "mine.epub", size: Int = 1_000) throws -> LocalBook {
+        let id = UUID()
+        try Data((0 ..< size).map { UInt8(truncatingIfNeeded: $0 / 3) }).write(to: LibraryStore.booksDirectory.appendingPathComponent(name))
+        let book = LocalBook(id: id, fileName: name, title: "Dune", authors: [], identifier: nil, isbn13: nil, coverFileName: nil, addedAt: Date(), bookKey: "mine-\(id)")
+        library.add(book)
+        sample.now.piece = 100
+        return book
+    }
+
+    private func kept(_ key: UUID) -> Data { (sample.now.pieces[key] ?? []).reduce(Data(), +) }
+
+    func testSharingPutsACopyInYourICloudFirst() async throws {
+        let book = try own(), club = UUID(), id = UUID()
+        lending.share(book, as: id, with: club, copies: 2)
+        let item = try XCTUnwrap(lending.sharing.first)
+        XCTAssertEqual(item.clubId, club)
+        try await soon("It never got there.") { self.lending.sharing.isEmpty && !self.lending.mine.lent.isEmpty }
+        XCTAssertEqual(lending.mine.lent.map(\.cloudKey), [item.key])
+        XCTAssertEqual(lending.mine.lent.first?.copies, 2)
+        XCTAssertEqual(kept(item.key), try Data(contentsOf: library.fileURL(for: book)))
+        // Another club borrows from the same copy.
+        lending.share(book, as: id, with: UUID(), copies: 2)
+        XCTAssertEqual(lending.sharing.first?.key, item.key)
+        try await soon("It never got there.") { self.lending.sharing.isEmpty }
+        XCTAssertEqual(sample.now.pieces.count, 1)
+    }
+
+    func testItGoesOnFromWhereItWas() async throws {
+        let book = try own()
+        sample.now.room = 4
+        lending.share(book, as: UUID(), with: UUID(), copies: 1)
+        let item = try XCTUnwrap(lending.sharing.first)
+        try await soon("It never said why.") { self.lending.stuck[item.id] == CloudProblem.full.errorDescription }
+        XCTAssertEqual(sample.now.pieces[item.key]?.count, 4)
+        XCTAssertTrue(sample.now.mine.lent.isEmpty)
+        // There is room now, and the app is opened again. Only what was missing goes.
+        sample.now.room = 6
+        await startAgain()
+        try await soon("It never got there.") { self.lending.sharing.isEmpty && !self.lending.mine.lent.isEmpty }
+        XCTAssertEqual(sample.now.room, 0)
+        XCTAssertEqual(kept(item.key), try Data(contentsOf: library.fileURL(for: book)))
+    }
+
+    func testStoppedOnItsWay() async throws {
+        sample.now.pace = .milliseconds(30)
+        lending.share(try own(), as: UUID(), with: UUID(), copies: 1)
+        let item = try XCTUnwrap(lending.sharing.first)
+        try await soon("It never started.") { self.lending.sent[item.id] ?? 0 > 0 }
+        lending.stopSharing(item)
+        XCTAssertTrue(lending.sharing.isEmpty)
+        try await soon("Its pieces stayed.") { self.sample.now.pieces.isEmpty }
+        XCTAssertTrue(sample.now.mine.lent.isEmpty)
+    }
+
+    func testAFileThatIsGoneIsNotShared() async throws {
+        let book = try own()
+        sample.now.isOnline = false
+        lending.share(book, as: UUID(), with: UUID(), copies: 1)
+        library.remove(book)
+        try await soon("It stayed.") { self.lending.sharing.isEmpty }
+        XCTAssertTrue(sample.now.mine.lent.isEmpty)
+    }
+
+    func testWhatIsNotSharedAnyMoreLeavesYourICloud() async throws {
+        lending.share(try own(), as: UUID(), with: UUID(), copies: 1)
+        try await soon("It never got there.") { self.lending.sharing.isEmpty && !self.lending.mine.lent.isEmpty }
+        let key = try XCTUnwrap(lending.mine.lent.first?.cloudKey)
+        // Stopped here a moment ago.
+        sample.now.mine.lent = []
+        await places.lendingChanged()
+        try await soon("It stayed in iCloud.") { self.sample.now.pieces[key] == nil }
+
+        // On the website, while this phone was off. One that is just being made elsewhere stays.
+        let old = UUID(), new = UUID()
+        sample.now.pieces = [old: [Data([1])], new: [Data([2])]]
+        sample.now.since = [old: Date(timeIntervalSinceNow: -2 * 86_400), new: Date()]
+        await startAgain()
+        try await soon("It stayed in iCloud.") { Set(self.sample.now.pieces.keys) == [new] }
+
+        lending.leaveCloud()
+        try await soon("A copy was left behind.") { self.sample.now.pieces.isEmpty }
     }
 }

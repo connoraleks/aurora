@@ -65,7 +65,7 @@ struct BorrowCard: View {
                     if !isMine(file), file.free > 0 || BookLending.hasIt(file, me: model.me) != nil {
                         Button(busy == file.id ? "Opening…" : file.format == .audiobook ? "Listen" : "Read") { read(file) }
                             .buttonStyle(.smallPill(selected: true))
-                            .accessibilityHint("Opens from \(owner(file))'s computer")
+                            .accessibilityHint("Opens from \(owner(file))'s iCloud")
                     }
                     if isMine(file) || model.club?.myRole.isAdmin == true { more(file) }
                 }

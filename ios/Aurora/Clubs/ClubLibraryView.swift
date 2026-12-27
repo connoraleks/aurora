@@ -111,6 +111,11 @@ struct ClubLibraryView: View {
             if let look = try? await model.api.myShelfLook() { shelfLookStored = look.stored }
         }
         .refreshable { await model.load() }
+        // One of your books got to your iCloud, or you stopped it on its way.
+        .onChange(of: coming) { was, now in
+            guard now.count < was.count else { return }
+            Task { await model.load() }
+        }
         .sheet(item: $opened) { ClubLibraryBookSheet(model: model, bookId: $0.id) }
         .sheet(isPresented: $adding) { AddFreeBookSheet(model: model) }
         .sheet(isPresented: $sharing) { ShareBookSheet(model: model) }
@@ -118,15 +123,18 @@ struct ClubLibraryView: View {
         .usageScreen("Club library")
     }
 
-    /// What members lend each other, from their own computers.
+    /// What members lend each other, from their own iCloud.
     private var toBorrow: some View {
         section("To borrow", count: model.toBorrow.count) {
-            if model.toBorrow.isEmpty {
+            if !coming.isEmpty {
+                VStack(spacing: 0) { DividedRows(coming) { SharingRow(item: $0) } }.glassPanel(padding: 14)
+            }
+            if model.toBorrow.isEmpty, coming.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    EmptyNote("Nothing here yet", detail: "Share a book you own from your computer. As many clubmates can have it open as you have copies.")
+                    EmptyNote("Nothing here yet", detail: "Share a book you own. A clubmate can open it whenever a copy is free.")
                     Button("Share a book") { sharing = true }.buttonStyle(.smallPill(selected: true))
                 }
-            } else {
+            } else if !model.toBorrow.isEmpty {
                 grid {
                     ForEach(model.toBorrow, id: \.id) { book in
                         tile(book.summary, label: ShelfLabel(title: book.title, second: .text(BookLending.label(model.files(of: book.id), me: model.me))))
@@ -135,6 +143,9 @@ struct ClubLibraryView: View {
             }
         }
     }
+
+    /// Your own books on their way to your iCloud, for this club.
+    private var coming: [BookLending.Sharing] { BookPlaces.shared.lending.sharing.filter { $0.clubId == model.clubId } }
 
     private func section<Books: View>(_ title: String, count: Int, @ViewBuilder books: () -> Books) -> some View {
         VStack(alignment: .leading, spacing: 14) {

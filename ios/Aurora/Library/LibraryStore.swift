@@ -53,6 +53,11 @@ final class LibraryStore {
         return fileURL(for: book).appendingPathComponent(audio.tracks[track].fileName)
     }
 
+    /// The file a book is made of, or an audiobook's in playing order.
+    func files(of book: LocalBook) -> [URL] {
+        book.audio.map { audio in audio.tracks.indices.compactMap { trackURL(for: book, track: $0) } } ?? [fileURL(for: book)]
+    }
+
     /// The EPUB or comic on this phone for a shelf entry (a book can also have an audiobook).
     func readable(for entryId: UUID) -> LocalBook? {
         file(for: entryId) { !$0.isAudio }

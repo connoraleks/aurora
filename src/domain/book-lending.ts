@@ -17,7 +17,7 @@ export const MAX_COPIES = 10;
 export const OFFLINE_DAYS = [1, 3, 7] as const;
 
 export const BOOK_LENDING_COPY = {
-  note: "One copy, one open book. It opens straight from its owner's iCloud and isn't kept on your phone. If they open it themselves, yours closes.",
+  note: "One copy, one open book. It opens straight from its owner's iCloud and isn't kept on your device. If they open it themselves, yours closes.",
   myNote: "One copy, one open book. You always get in: opening yours closes a clubmate's.",
   /** On the website, which can't open one. */
   openIt: "Books you borrow open in the iPhone app.",

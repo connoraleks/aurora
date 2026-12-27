@@ -2,10 +2,8 @@ import Foundation
 import Observation
 import ReaderKit
 
-/// A borrowed book that is open: its files on its owner's computer, and what the readers read it from.
+/// A borrowed book that is open: its files in its owner's iCloud, and what the readers read it from.
 struct RemoteBook {
-    /// Asks for the next ticket when an hour is over, for as long as the book is open.
-    let client: ComputerClient
     let files: [RemoteFile]
     /// An ebook's or comic's bytes. Nil for an audiobook, which plays from `files`.
     var source: (any ByteSource)?
@@ -25,7 +23,7 @@ final class OpenCopy {
     enum Kind: Equatable {
         /// The reader's own. It opens at once and is counted meanwhile, unless every copy is `isOut`.
         case mine(isOut: Bool)
-        /// Read straight from a clubmate's computer.
+        /// Read straight from a clubmate's iCloud.
         case borrowed
         /// Here for some days, with its owner's yes. Nobody else has to be asked.
         case offline(until: Date)
@@ -61,7 +59,7 @@ final class OpenCopy {
     @ObservationIgnored private let desk: LendingDesk?
     @ObservationIgnored private let phone: UUID
     @ObservationIgnored private let pace: Pace
-    @ObservationIgnored private let load: (BookLending.Ticket?, @escaping @MainActor (Double) -> Void) async throws -> RemoteBook
+    @ObservationIgnored private let load: (URL, @escaping @MainActor (Double) -> Void) async throws -> RemoteBook
     /// Who has it open, and what to do for each when it closes by itself.
     @ObservationIgnored private var holders: [Holder: () -> Void] = [:]
     @ObservationIgnored private var running: Task<Void, Never>?
@@ -69,7 +67,7 @@ final class OpenCopy {
     @ObservationIgnored private var leaving: Task<Void, Never>?
 
     init(_ fileId: UUID, _ kind: Kind, owner: String?, desk: LendingDesk?, phone: UUID, pace: Pace,
-         load: @escaping (BookLending.Ticket?, @escaping @MainActor (Double) -> Void) async throws -> RemoteBook) {
+         load: @escaping (URL, @escaping @MainActor (Double) -> Void) async throws -> RemoteBook) {
         self.fileId = fileId
         self.kind = kind
         self.owner = owner
@@ -162,14 +160,14 @@ final class OpenCopy {
         }
         await leaving?.value
         do {
-            guard let desk else { throw ComputerProblem.notAnswering(.loan) }
+            guard let desk else { throw CloudProblem.notAnswering }
             let answer = try await inTime { [fileId, phone] in try await desk.openFile(fileId, phone: phone) }
             guard !Task.isCancelled else { return }
             guard answer.isOpen else { return refused(answer) }
             if kind == .borrowed {
                 // It counts as open from here on, also while a big one is on its way.
                 async let kept: Void = keep()
-                try await fetch(answer.wayIn)
+                try await fetch(answer.address)
                 await kept
             } else {
                 phase = .open
@@ -194,8 +192,9 @@ final class OpenCopy {
         close(.why(why, answer.readers ?? []))
     }
 
-    private func fetch(_ ticket: BookLending.Ticket?) async throws {
-        let found = try await load(ticket) { [weak self] part in
+    private func fetch(_ address: URL?) async throws {
+        guard let address else { throw CloudProblem.gone }
+        let found = try await load(address) { [weak self] part in
             if case .opening = self?.phase { self?.phase = .opening(part) }
         }
         guard !Task.isCancelled else { return found.close() }

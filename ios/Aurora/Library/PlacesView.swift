@@ -14,8 +14,6 @@ struct PlacesView: View {
     @State private var addingDropbox = false
     @State private var choosingFolder = false
     @State private var problem: String?
-    @State private var addingComputer = false
-    @Environment(\.auroraAPI) private var api
 
     init() {}
 
@@ -35,9 +33,6 @@ struct PlacesView: View {
                         .padding(.bottom, 6)
                 }
                 Section {
-                    if places.lending.mine.canLend, api != nil {
-                        Adding(name: "Your computer", detail: "Keeps your iCloud books too, and lends to your clubs", symbol: PlaceKind.computer.symbol, action: "Add") { addingComputer = true }
-                    }
                     Adding(name: "Home server", detail: "Audiobookshelf, on a computer of your own", symbol: PlaceKind.homeServer.symbol, action: "Connect") { signingIn = true }
                     if places.dropbox.isOffered, places.dropbox.place == nil {
                         Adding(name: "Dropbox", detail: "One folder, just for books", symbol: PlaceKind.dropbox.symbol, action: "Connect") { addingDropbox = true }
@@ -56,14 +51,10 @@ struct PlacesView: View {
         .navigationTitle(Self.title)
         .navigationBarTitleDisplayMode(.inline)
         .usageScreen("Book places")
-        .task {
-            await places.lendingChanged()
-            await places.refreshIfStale()
-        }
+        .task { await places.refreshIfStale() }
         .refreshable { await places.refresh(places.keys) }
         .sheet(isPresented: $signingIn) { HomeServerSheet() }
         .sheet(isPresented: $addingDropbox) { DropboxSheet() }
-        .sheet(isPresented: $addingComputer) { if let api { AddComputerSheet(api: api) } }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result else { return }
             Task {
@@ -241,7 +232,6 @@ struct PlaceView: View {
 
     private var place: (any BookPlace)? { key == .iCloud ? places.cloud : places.place(key) }
     private var server: HomeServer? { places.servers.servers.first { $0.key == key } }
-    private var computer: MyComputer? { places.lending.computers.first { $0.key == key } }
     private var isOn: Bool { key != .iCloud || places.cloud.isOn }
 
     private static let searchHint = "Title, author or narrator"
@@ -270,7 +260,6 @@ struct PlaceView: View {
             Group {
                 if isOn, let trouble = place.reach.trouble { troubleSection(trouble) }
                 if key == .iCloud { cloudSection }
-                if let computer { computerSection(computer) }
                 if isOn { booksSection(place) }
                 if let server {
                     Section("Signed in") {
@@ -355,32 +344,6 @@ struct PlaceView: View {
         }
     }
 
-    private func computerSection(_ computer: MyComputer) -> some View {
-        Section {
-            if computer.readsICloud {
-                Text("This Mac has your iCloud books by itself.").foregroundStyle(Theme.ink)
-            } else {
-                Toggle("Copy your iCloud books to it", isOn: Binding(get: { places.copiesToComputer }, set: { places.copiesToComputer = $0 }))
-                if let copying = computer.copying {
-                    LabeledContent("Copying", value: "\(copying.done + 1) of \(copying.of)")
-                } else if computer.notCopied > 0 {
-                    LabeledContent("Still to copy", value: "\(computer.notCopied)")
-                }
-            }
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                if !computer.readsICloud {
-                    Text(places.cloud.isOn
-                        ? "Ebooks and comics, over Wi-Fi, while Book Worms is open. A book you delete from iCloud stays on the computer until you delete it there."
-                        : "Turn on iCloud under Where your books live first.")
-                }
-                if !computer.about.reachesOut {
-                    Text("Only phones on its own Wi-Fi can reach this computer. To let your clubs in, open Book Worms at home on it.")
-                }
-            }
-        }
-    }
-
     @ViewBuilder
     private func booksSection(_ place: any BookPlace) -> some View {
         let found = PlaceShelf.search(place.books, for: query)
@@ -435,7 +398,6 @@ struct PlaceView: View {
         case .iCloud: "No ebooks or comics yet. The ones you add to Book Worms are kept here."
         case .folder: "No EPUBs or comics in this folder yet."
         case .homeServer: "No books on this server that Book Worms can open."
-        case .computer: "No books on this computer yet. Choose its book folders in Book Worms at home."
         case .loan: "You haven't opened a clubmate's book."
         case .dropbox: "Nothing here yet. In your Dropbox, open Apps, then Book Worms, and put ebooks, comics or audiobooks there. Give an audiobook with several files a folder of its own."
         }
@@ -445,21 +407,13 @@ struct PlaceView: View {
         switch key.kind {
         case .iCloud: "Tap a book to open it. One that isn't on this \(DeviceName.casual) downloads first."
         case .folder: "Tap a book to open it. Its file is copied to this \(DeviceName.casual), so it works offline and stays if you disconnect the folder."
-        case .computer: "Tap a book to download and open it. To share one, open a club's library and choose Share one of your books."
-        case .loan: "Tap a book to open it from its owner's computer."
+        case .loan: "Tap a book to open it from its owner's iCloud."
         case .homeServer: "Tap a book to download and open it. Downloaded books work without your server, so get them before you go out. Books you track here find their own file."
         case .dropbox: "Tap a book to download and open it. Add more in your Dropbox, in the Book Worms folder under Apps."
         }
     }
 
     private var leaving: String {
-        if key.kind == .computer {
-            return "Your clubs can't borrow from it any more, and books they have go back. Books you downloaded stay on this \(DeviceName.casual). Nothing on the computer is deleted."
-        }
-        return elsewhere
-    }
-
-    private var elsewhere: String {
         key.kind.keepsItsBooks
             ? "Books you downloaded stay on this \(DeviceName.casual). The others leave your files. Nothing \(key.kind == .dropbox ? "in" : "on") \(key.kind.yours) is deleted."
             : "Books already copied from it stay. Nothing in the folder itself is deleted."

@@ -17,7 +17,7 @@ final class CloudLibrary {
     static let shared = CloudLibrary()
 
     /// Info.plist's NSUbiquitousContainers and Aurora.entitlements name the same one.
-    static let container = "iCloud.com.connoraleks.aurora"
+    nonisolated static let container = "iCloud.com.connoraleks.aurora"
     /// Where the answer was kept when it was the device's, not the account's.
     private static let deviceChoiceKey = "cloud.books"
     private static let doublesKey = "cloud.doubles"
@@ -477,26 +477,6 @@ final class CloudLibrary {
             library.remove(book)
             return library.book(id: own.id) ?? own
         }
-    }
-
-    /// Lends one of the folder's files to `use`, for the reader's own computer to have a copy. One
-    /// that wasn't on this device comes down for it, and doesn't stay.
-    func withCopy(of file: CloudFile, _ use: (URL) async throws -> Void) async throws {
-        guard let files else { throw CloudFiles.Problem.notDownloaded }
-        try PlaceFiles.makeRoom(for: file.size)
-        let holding = FileManager.default.temporaryDirectory.appendingPathComponent("copy-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: holding, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: holding) }
-        let copy = holding.appendingPathComponent(file.name)
-        let coordinator = NSFileCoordinator()
-        try await withTaskCancellationHandler {
-            try await CloudFiles.away { try files.take(file.path, to: copy, with: coordinator) }
-        } onCancel: {
-            coordinator.cancel()
-        }
-        if !file.isDownloaded { try? await CloudFiles.away { files.evict(file.path) } }
-        try Task.checkCancellation()
-        try await use(copy)
     }
 
     /// Frees the space a book takes here. It stays in iCloud and in your library.

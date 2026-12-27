@@ -2,7 +2,7 @@
 import XCTest
 
 /// Lending book files in a club: the words (the website's src/domain/book-lending.test.ts has the
-/// same cases), when a book stays closed, and what the computer is still missing from iCloud.
+/// same cases), when a book stays closed, and which book a file is.
 final class BookLendingTests: XCTestCase {
     private let me = UUID(), ana = UUID(), book = UUID()
     private let now = Timestamp.date("2027-01-10T12:00:00Z")!
@@ -96,7 +96,7 @@ final class BookLendingTests: XCTestCase {
     }
 
     func testYourOwnWaitsOnlyWhileEveryCopyIsOffline() {
-        func lent(copies: Int, _ readers: [BookLending.Reader]) -> BookLending.Lent { .init(fileId: UUID(), bookId: book, format: .ebook, copies: copies, readers: readers) }
+        func lent(copies: Int, _ readers: [BookLending.Reader]) -> BookLending.Lent { .init(fileId: UUID(), cloudKey: UUID(), bookId: book, format: .ebook, copies: copies, readers: readers) }
         let away = reader(until: later)
         XCTAssertTrue(BookLending.isOut(lent(copies: 1, [away]), now: now))
         XCTAssertFalse(BookLending.isOut(lent(copies: 2, [away]), now: now))
@@ -107,9 +107,9 @@ final class BookLendingTests: XCTestCase {
     }
 
     func testWhichOfYourBooksIsShared() {
-        var own = LocalBook(away: PlaceBook(id: PlaceKey(kind: .computer, id: UUID()).ref("a"), title: "Dune", format: .ebook))
+        var own = LocalBook(away: PlaceBook(id: PlaceKey(kind: .homeServer, id: UUID()).ref("a"), title: "Dune", format: .ebook))
         own.auroraBookId = book
-        func mine(_ format: BookLending.Format) -> BookLending.Mine { .init(canLend: true, lent: [.init(fileId: UUID(), bookId: book, format: format, copies: 1, readers: [])]) }
+        func mine(_ format: BookLending.Format) -> BookLending.Mine { .init(canLend: true, lent: [.init(fileId: UUID(), cloudKey: UUID(), bookId: book, format: format, copies: 1, readers: [])]) }
         XCTAssertNotNil(BookLending.lent(own, mine(.ebook)))
         // The audiobook is another copy.
         XCTAssertNil(BookLending.lent(own, mine(.audiobook)))
@@ -117,39 +117,31 @@ final class BookLendingTests: XCTestCase {
         XCTAssertNil(BookLending.lent(own, mine(.ebook)))
     }
 
-    // MARK: iCloud books for the computer
-
-    /// As home-server/lend.mjs tidies them.
-    func testNamesOnTheComputer() {
-        XCTAssertEqual(BookLending.copyName("Comics/Saga: 012?.cbz"), "Comics Saga  012 .cbz")
-        XCTAssertEqual(BookLending.copyName("..hidden.epub"), "hidden.epub")
-        XCTAssertEqual(BookLending.copyName("Café 🙂.epub"), "Café 🙂.epub")
-        let long = BookLending.copyName(String(repeating: "a", count: 300) + ".epub")
-        XCTAssertEqual(long.utf16.count, 180)
-        XCTAssertTrue(long.hasSuffix(".epub"))
-    }
-
-    func testOnlyWhatTheComputerIsMissing() {
-        let files = [CloudFile(path: "Big.cbz", size: 900), CloudFile(path: "Small.epub", size: 10), CloudFile(path: "There.epub", size: 20), CloudFile(path: "Changed.epub", size: 30)]
-        XCTAssertEqual(BookLending.toCopy(files, have: ["There.epub": 20, "Changed.epub": 29]).map(\.path), ["Small.epub", "Changed.epub", "Big.cbz"])
-    }
-
     // MARK: Which book a file is
 
     func testTheBookAFileIs() throws {
         let entries = [try entry("Dune", by: "Frank Herbert"), try entry("Emma", by: "Jane Austen")]
-        let file = PlaceBook(id: PlaceKey(kind: .computer, id: UUID()).ref("k"), title: "Dune", authors: ["Frank Herbert"], format: .ebook)
-        XCTAssertEqual(BookLending.entry(for: file, cloudName: nil, entries: entries, library: [])?.id, entries[0].id)
+        var file = LocalBook(away: PlaceBook(id: "", title: "Dune", authors: ["Frank Herbert"], format: .ebook))
+        XCTAssertEqual(BookLending.entry(for: file, entries: entries)?.id, entries[0].id)
         // What the reader joined it to wins over what it's called.
-        var joined = LocalBook(away: file)
-        joined.shelfEntryId = entries[1].id
-        XCTAssertEqual(BookLending.entry(for: file, cloudName: nil, entries: entries, library: [joined])?.id, entries[1].id)
-        // The same file in iCloud.
-        joined.sourceKey = nil
-        joined.cloudPath = "Old: name.epub"
-        let unnamed = PlaceBook(id: file.id, title: "scan0001", format: .ebook)
-        XCTAssertEqual(BookLending.entry(for: unnamed, cloudName: "Old  name.epub", entries: entries, library: [joined])?.id, entries[1].id)
-        XCTAssertNil(BookLending.entry(for: unnamed, cloudName: nil, entries: entries, library: [joined]))
+        file.shelfEntryId = entries[1].id
+        XCTAssertEqual(BookLending.entry(for: file, entries: entries)?.id, entries[1].id)
+        XCTAssertNil(BookLending.entry(for: LocalBook(away: PlaceBook(id: "", title: "scan0001", format: .ebook)), entries: entries))
+    }
+
+    func testOnlyYourOwnBooksCanBeShared() {
+        func file(_ title: String, by author: String = "Somebody", ref: String = "") -> LocalBook { LocalBook(away: PlaceBook(id: ref, title: title, authors: [author], format: .ebook)) }
+        let library = [file("Emma", by: "Jane Austen"), file("Dune", by: "Frank Herbert"), file("Borrowed", ref: PlaceKey.loans.ref(UUID().uuidString))]
+        XCTAssertEqual(BookLending.shareable(library, query: "").map(\.title), ["Dune", "Emma"])
+        XCTAssertEqual(BookLending.shareable(library, query: "jane em").map(\.title), ["Emma"])
+        XCTAssertEqual(BookLending.shareable(library, query: "borrowed"), [])
+    }
+
+    func testHowFarABookIs() {
+        XCTAssertEqual(BookLending.sharingText(nil, stuck: nil), "Getting ready…")
+        XCTAssertEqual(BookLending.sharingText(0.456, stuck: nil), "Going to your iCloud, 45%")
+        XCTAssertEqual(BookLending.sharingText(1, stuck: nil), "Almost there…")
+        XCTAssertEqual(BookLending.sharingText(0.4, stuck: "No room."), "No room.")
     }
 
     private func entry(_ title: String, by author: String) throws -> ShelfEntry {
@@ -176,18 +168,19 @@ final class BookLendingTests: XCTestCase {
         XCTAssertNil(found.files[0].readers[0].name)
 
         let mine = """
-        {"can_lend": true, "servers": [{"id": "\(UUID())", "name": "Study", "reaches_out": false}],
+        {"can_lend": true,
          "offline": [{"file_id": "\(UUID())", "phone": "\(UUID())", "until": "\(later)", "keep": false}],
-         "lent": [{"file_id": "\(UUID())", "server_id": "\(UUID())", "file_key": "k", "book_id": "\(book)", "format": "ebook", "copies": 1,
+         "lent": [{"file_id": "\(UUID())", "cloud_key": "\(ana)", "book_id": "\(book)", "format": "ebook", "copies": 1,
            "readers": [{"user_id": "\(ana)", "name": "Ana", "offline_until": "\(later)", "wanted": true}]}]}
         """
         let told = try JSONDecoder().decode(BookLending.Mine.self, from: Data(mine.utf8))
-        XCTAssertEqual(told.computers.first?.name, "Study")
+        XCTAssertEqual(told.lent.first?.cloudKey, ana)
         XCTAssertEqual(told.offline.first?.keep, false)
         XCTAssertEqual(told.lent.first?.readers.first?.isWanted, true)
 
         func answer(_ json: String) throws -> BookLending.Answer { try JSONDecoder().decode(BookLending.Answer.self, from: Data(json.utf8)) }
-        XCTAssertEqual(try answer(#"{"open": true, "way_in": {"ticket": "t", "address": null}}"#), .init(isOpen: true, wayIn: .init(ticket: "t", address: nil)))
+        XCTAssertEqual(try answer(#"{"open": true, "url": "https://www.icloud.com/share/0ab#x"}"#), .init(isOpen: true, address: URL(string: "https://www.icloud.com/share/0ab#x")))
+        XCTAssertEqual(try answer(#"{"open": true, "url": null}"#), .init(isOpen: true))
         XCTAssertEqual(try answer(#"{"open": false, "why": "other_phone", "readers": []}"#), .init(isOpen: false, why: .otherPhone, readers: []))
     }
 }

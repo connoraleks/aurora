@@ -280,7 +280,7 @@ extension BookImporter {
 /// Opens comics off the main thread.
 @MainActor
 enum ComicOpener {
-    /// A comic of the library: its file, or a clubmate's on their computer.
+    /// A comic of the library: its file, or a clubmate's in their iCloud.
     static func open(_ book: LocalBook, in library: LibraryStore) async throws -> ComicDocument {
         do {
             if let source = BookPlaces.shared.lending.remote(book)?.source {
@@ -297,7 +297,7 @@ enum ComicOpener {
 /// Opens EPUBs off the main thread and turns engine errors into reader-facing ones.
 @MainActor
 enum BookOpener {
-    /// An ebook of the library: its file, or a clubmate's on their computer.
+    /// An ebook of the library: its file, or a clubmate's in their iCloud.
     static func open(_ book: LocalBook, in library: LibraryStore) async throws -> EPUBDocument {
         guard let source = BookPlaces.shared.lending.remote(book)?.source else { return try await open(library.fileURL(for: book)) }
         do {
@@ -316,23 +316,23 @@ enum BookOpener {
     }
 }
 
-/// Gets a clubmate's book ready to be read from their computer (`OpenCopy`).
+/// Gets a clubmate's book ready to be read from their iCloud (`OpenCopy`).
 @MainActor
 enum BorrowedBook {
     /// An ebook up to this size is fetched in one go and kept in memory, so turning a page never
     /// waits. Comics and audiobooks come a stretch at a time.
     private static let most: Int64 = 150 << 20
 
-    static func load(_ id: UUID, from client: ComputerClient, library: LibraryStore?, progress: @escaping @MainActor (Double) -> Void) async throws -> RemoteBook {
+    static func load(_ id: UUID, from copy: SharedCopy, library: LibraryStore?, progress: @escaping @MainActor (Double) -> Void) async throws -> RemoteBook {
         guard let library, let book = library.book(id: id) else { throw CancellationError() }
-        let files = try await client.borrowed()
+        let files = copy.files.indices.map { RemoteFile($0, of: copy) }
         let told: @Sendable (Double) -> Void = { part in Task { @MainActor in progress(part) } }
         return try await withTaskCancellationHandler {
             do {
-                var remote = RemoteBook(client: client, files: files)
+                var remote = RemoteBook(files: files)
                 switch book.format {
                 case .audiobook:
-                    guard files.allSatisfy({ AudioFiles.extensions.contains($0.ext) }) else { throw ComputerProblem.cannotOpen }
+                    guard files.allSatisfy({ AudioFiles.extensions.contains($0.ext) }) else { throw CloudProblem.cannotOpen }
                     let names = AudiobookImporter.trackNames(files.map(\.ext))
                     // Read once: it takes a look into every file.
                     if book.audio?.tracks.map(\.fileName) != names {
@@ -345,10 +345,10 @@ enum BorrowedBook {
                         if let cover = facts.cover { library.setCover(cover, for: id) }
                     }
                 case .ebook:
-                    guard let file = files.first, file.ext == "epub" else { throw ComputerProblem.cannotOpen }
+                    guard let file = files.first, file.ext == "epub" else { throw CloudProblem.cannotOpen }
                     remote.source = file.size > most ? file : DataSource(try await file.whole(progress: told))
                 case .comic:
-                    guard let file = files.first, file.ext == "pdf" || file.ext == "cbz" || file.ext == "cbr" else { throw ComputerProblem.cannotOpen }
+                    guard let file = files.first, file.ext == "pdf" || file.ext == "cbz" || file.ext == "cbr" else { throw CloudProblem.cannotOpen }
                     let head = try await RemoteFile.waiting { try file.read(0 ..< min(8, file.size)) }
                     remote.source = ComicFormat.sniff(head) == .rar ? try await unpacked(file, progress: told) : file
                 }

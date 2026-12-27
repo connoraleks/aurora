@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// One file of a clubmate's audiobook, for iOS's player to play straight from their computer. The
+/// One file of a clubmate's audiobook, for iOS's player to play straight from their iCloud. The
 /// player asks for stretches of it, and gets them from `RemoteFile`: nothing is downloaded.
 ///
 /// Whoever uses `asset` keeps this for as long: the asset doesn't.

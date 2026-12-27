@@ -23,7 +23,7 @@ struct BookMarkLabel: View {
         let mark = places.mark(for: book)
         switch mark {
         case .here(.loan): return places.lending.offline(book).map { ("Yours until \(Timestamp.short($0.until))", "clock") }
-        case .away(.loan): return ("Opens from \(book.lentBy.map { "\($0)'s" } ?? "a clubmate's") computer", PlaceKind.computer.symbol)
+        case .away(.loan): return ("Opens from \(book.lentBy.map { "\($0)'s" } ?? "a clubmate's") iCloud", PlaceKind.iCloud.symbol)
         case .failed(.loan): return ("Couldn't be saved. Try again from its menu.", "exclamationmark.circle")
         default: return Self.said(mark)
         }
@@ -59,7 +59,7 @@ struct BookFileMenuItems: View {
     var body: some View {
         switch places.mark(for: book) {
         case .away(.loan), .failed(.loan):
-            // Only with its owner's yes. Without one it is read from their computer.
+            // Only with its owner's yes. Without one it is read from their iCloud.
             if places.lending.offline(book) != nil { download("Save it here") }
         case .iCloud(.inCloudOnly), .iCloud(.failed), .away, .failed:
             download("Download")
@@ -218,7 +218,7 @@ struct BorrowedOpeningView: View {
             } else {
                 ProgressView()
             }
-            Text(copy.kind.isMine ? "Checking for a free copy…" : "Opening from \(copy.owner.map { "\($0)'s" } ?? "its owner's") computer…")
+            Text(copy.kind.isMine ? "Checking for a free copy…" : "Opening from \(copy.owner.map { "\($0)'s" } ?? "its owner's") iCloud…")
                 .font(.subheadline)
                 .foregroundStyle(Theme.inkMuted)
                 .multilineTextAlignment(.center)

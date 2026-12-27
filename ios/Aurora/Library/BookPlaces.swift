@@ -11,7 +11,7 @@ import Observation
 final class BookPlaces {
     static let shared: BookPlaces = {
         #if DEBUG
-        if let sample = SampleHomeServer.store() { return BookPlaces(cloud: .shared, servers: sample, dropbox: SampleDropbox.store(), lending: SampleComputer.store()) }
+        if let sample = SampleHomeServer.store() { return BookPlaces(cloud: .shared, servers: sample, dropbox: SampleDropbox.store(), lending: SampleShares.store()) }
         #endif
         return BookPlaces(cloud: .shared)
     }()
@@ -20,7 +20,7 @@ final class BookPlaces {
     let folders: LinkedFolderStore
     let servers: HomeServerStore
     let dropbox: DropboxStore
-    /// The reader's own computers, and what their clubs lend.
+    /// What the reader lends to their clubs, and borrows.
     let lending: BookLendingStore
 
     /// Books on their way here, by `PlaceBook.id`. Nil until it's known how far.
@@ -38,7 +38,6 @@ final class BookPlaces {
     @ObservationIgnored private var askedAt: Date?
     @ObservationIgnored private let defaults: UserDefaults
     private static let declinedKey = "places.declined"
-    private static let keepsCopiesKey = "computer.copies.off"
 
     init(cloud: CloudLibrary, folders: LinkedFolderStore? = nil, servers: HomeServerStore? = nil, dropbox: DropboxStore? = nil, lending: BookLendingStore? = nil, defaults: UserDefaults = .standard) {
         self.cloud = cloud
@@ -47,6 +46,10 @@ final class BookPlaces {
         self.dropbox = dropbox ?? DropboxStore()
         self.lending = lending ?? BookLendingStore(defaults: defaults)
         self.defaults = defaults
+        self.lending.bring = { [weak self] in
+            guard let self else { throw CancellationError() }
+            return try await self.ready($0)
+        }
     }
 
     // MARK: - The places
@@ -55,7 +58,7 @@ final class BookPlaces {
     var all: [any BookPlace] {
         let cloud: [any BookPlace] = cloud.isOn ? [cloud] : []
         let dropbox: [any BookPlace] = dropbox.place.map { [$0] } ?? []
-        return cloud + lending.computers + servers.servers + dropbox + folders.places
+        return cloud + servers.servers + dropbox + folders.places
     }
 
     var keys: [PlaceKey] { all.map { $0.key } }
@@ -106,7 +109,6 @@ final class BookPlaces {
         guard askedAt.map({ Date().timeIntervalSince($0) > 15 * 60 }) ?? true else { return }
         askedAt = Date()
         await lending.refresh()
-        join()
         await refresh(keys.filter(\.kind.keepsItsBooks))
     }
 
@@ -124,23 +126,10 @@ final class BookPlaces {
             if let book = library.book(id: id) { library.remove(book) }
         }
         join()
-        if let computer = place as? MyComputer, copiesToComputer { computer.copyBooks(from: cloud) }
-    }
-
-    /// Whether the reader's computer gets a copy of what is in their iCloud. Yes, until they say no.
-    var copiesToComputer: Bool {
-        get { access(keyPath: \.copiesToComputer); return !defaults.bool(forKey: Self.keepsCopiesKey) }
-        set {
-            withMutation(keyPath: \.copiesToComputer) { defaults.set(!newValue, forKey: Self.keepsCopiesKey) }
-            for computer in lending.computers { if newValue { computer.copyBooks(from: cloud) } else { computer.stopCopying() } }
-        }
     }
 
     /// After something was shared, answered or returned.
-    func lendingChanged() async {
-        await lending.changed()
-        join()
-    }
+    func lendingChanged() async { await lending.changed() }
 
     /// The library's row for a clubmate's book, which keeps the reader's place in it. It goes to the
     /// very book the club shares it as.
@@ -159,8 +148,7 @@ final class BookPlaces {
 
     /// Books in a place that surely are ones the reader tracks.
     private func join() {
-        guard let library else { return }
-        guard !entries.isEmpty else { return }
+        guard let library, !entries.isEmpty else { return }
         let books = all.filter { $0.key.kind.keepsItsBooks }.flatMap { $0.books }
         for join in PlaceShelf.joins(books, entries: entries, library: library.books, declined: declined) {
             guard let entry = entries.first(where: { $0.id == join.entryId }) else { continue }

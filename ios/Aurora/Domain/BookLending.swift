@@ -1,28 +1,14 @@
 import Foundation
 
-// Lending book files in a club, from a member's own computer. The database counts the copies and
-// says who may open what (supabase/migrations/20270405000200_book_file_lending.sql); this is what
-// the phone makes of it: the words, whether a book may be opened with no connection, and which
-// iCloud books the computer is still missing. Pure logic, so it can be tested; `BookLendingStore`
-// and `OpenCopy` carry it out.
+// Lending book files in a club, from their owner's iCloud. The database counts the copies and says
+// who may open what (supabase/migrations/20270405000200_book_file_lending.sql); this is what the
+// phone makes of it: the words, and whether a book may be opened with no connection. Pure logic, so
+// it can be tested; `BookLendingStore` and `OpenCopy` carry it out.
 //
 // The website says the same things (src/domain/book-lending.ts).
 
 enum BookLending {
     typealias Format = PlaceBook.Format
-
-    /// One of your own computers, with Book Worms at home on it.
-    struct Computer: Codable, Equatable, Identifiable {
-        let id: UUID
-        let name: String
-        /// Phones away from its Wi-Fi can reach it.
-        let reachesOut: Bool
-
-        enum CodingKeys: String, CodingKey {
-            case id, name
-            case reachesOut = "reaches_out"
-        }
-    }
 
     /// Somebody who has a copy: open right now, or on their phone until a day.
     struct Reader: Codable, Equatable, Hashable {
@@ -60,6 +46,8 @@ enum BookLending {
     /// One of your books that a club may open.
     struct Lent: Codable, Equatable {
         let fileId: UUID
+        /// What the copy in your iCloud is called. One that isn't here any more is deleted there.
+        let cloudKey: UUID
         let bookId: UUID
         let format: Format
         let copies: Int
@@ -68,6 +56,7 @@ enum BookLending {
         enum CodingKeys: String, CodingKey {
             case format, copies, readers
             case fileId = "file_id"
+            case cloudKey = "cloud_key"
             case bookId = "book_id"
         }
     }
@@ -76,21 +65,13 @@ enum BookLending {
     struct Mine: Codable, Equatable {
         /// One of your clubs lends books.
         var canLend = false
-        var computers: [Computer] = []
         var offline: [Offline] = []
         var lent: [Lent] = []
 
         enum CodingKeys: String, CodingKey {
             case offline, lent
             case canLend = "can_lend"
-            case computers = "servers"
         }
-    }
-
-    /// Lets this phone in to one computer for an hour.
-    struct Ticket: Decodable, Equatable, Sendable {
-        let ticket: String
-        let address: String?
     }
 
     /// What the database says when a book is opened, or is still open: a copy is yours, or why not.
@@ -110,15 +91,15 @@ enum BookLending {
         }
 
         let isOpen: Bool
-        /// Nil for a book of your own, which is here.
-        var wayIn: Ticket?
+        /// Where it is in its owner's iCloud. Nil for a book of your own, which is here.
+        var address: URL?
         var why: Why?
         var readers: [Reader]?
 
         enum CodingKeys: String, CodingKey {
             case why, readers
             case isOpen = "open"
-            case wayIn = "way_in"
+            case address = "url"
         }
     }
 
@@ -194,11 +175,11 @@ enum BookLending {
     /// How long a book can be asked for offline.
     static let offlineDays = [1, 3, 7]
 
-    static let note = "One copy, one open book. It opens straight from its owner's computer and nothing is saved. If they open it themselves, yours closes."
-    static let myNote = "One copy, one open book. You always get in: opening yours closes a clubmate's. Your computer has to be on for them to read."
+    static let note = "One copy, one open book. It opens straight from its owner's iCloud and isn't kept on your device. If they open it themselves, yours closes."
+    static let myNote = "One copy, one open book. You always get in: opening yours closes a clubmate's."
     static let stopDetail = "Anyone reading it from you is closed, and saved copies go the next time that phone is online."
     static let offlineNote = "To read with no connection, ask for some days. It's saved in the app until they're over."
-    static let shareNote = "Only share books you're allowed to lend. As many clubmates can have it open at once as you say here."
+    static let shareNote = "Only share books you're allowed to lend. As many clubmates can have it open at once as you say here. A copy goes to your iCloud and takes as much room there as the book does. It's deleted when you stop sharing."
 
     static let removeDetail = "If it's saved here, it goes back to its owner. What you logged in your library stays, and you can open it again from your club's library."
 
@@ -273,12 +254,10 @@ enum BookLending {
     static func explained(_ code: String) -> String? {
         let known: [(String, String)] = [
             ("lending_is_off", "Borrowing books is off for this club right now."),
-            ("not_your_server", "That computer isn't connected any more. Add it again under Where your books live."),
             ("not_in_library", "Add this book to your library first, then share it."),
             ("book_is_private", "You keep this book private, so it can't be shared. You can change that on its page."),
             ("not_shared", "This book isn't shared with the club any more."),
             ("said_no", "The answer was not this time. You can ask again tomorrow."),
-            ("too_many_servers", "You have five computers connected, which is the most. Disconnect one first."),
         ]
         return known.first { code.contains($0.0) }?.1
     }
@@ -292,7 +271,7 @@ enum BookLending {
         case daysOver
         /// We couldn't be reached for so long that the copy may be somebody else's by now.
         case lost
-        /// The computer's own trouble, in words.
+        /// What iCloud had against it, in words.
         case trouble(String)
     }
 
@@ -332,33 +311,40 @@ enum BookLending {
 
     // MARK: - Sharing one
 
-    /// The book in the reader's library that a file on their computer is: the one it is joined to
-    /// already, there or in iCloud, or else the one it surely is. Nil to let them pick.
-    static func entry(for book: PlaceBook, cloudName: String?, entries: [ShelfEntry], library: [LocalBook]) -> ShelfEntry? {
-        let joined = library.first { $0.sourceKey == book.id && $0.isLinked }
-            ?? cloudName.flatMap { name in library.first { $0.isLinked && $0.cloudPath.map(copyName) == name } }
-        return joined.flatMap { file in entries.first { $0.id == file.shelfEntryId } } ?? FileMatch.entry(for: LocalBook(away: book), in: entries, taken: [])
+    /// A book of yours on its way to your iCloud, for a club to borrow.
+    struct Sharing: Codable, Equatable, Identifiable {
+        let id: UUID
+        /// What the copy in iCloud is called.
+        let key: UUID
+        /// `LocalBook.id`.
+        let file: UUID
+        let title: String
+        let clubId: UUID
+        let bookId: UUID
+        let format: Format
+        let copies: Int
     }
 
-    // MARK: - iCloud books for the computer
-
-    /// What a book from the reader's iCloud is called on the computer, which tidies a name the same
-    /// way (home-server/lend.mjs).
-    static func copyName(_ path: String) -> String {
-        let plain = String(path.unicodeScalars.map { scalar -> Character in
-            "/\\:*?\"<>|".unicodeScalars.contains(scalar) || scalar.properties.generalCategory == .control ? " " : Character(scalar)
-        })
-        let edges = CharacterSet(charactersIn: ".").union(.whitespacesAndNewlines)
-        var name = plain.trimmingCharacters(in: edges)
-        // Counted as the computer counts, with its ending kept.
-        while name.utf16.count > 180 { name.removeFirst() }
-        name = name.trimmingCharacters(in: edges)
-        return name
+    /// How a book on its way stands.
+    static func sharingText(_ part: Double?, stuck: String?) -> String {
+        if let stuck { return stuck }
+        guard let part, part > 0 else { return "Getting ready…" }
+        return part < 1 ? "Going to your iCloud, \(Percent.whole(part * 100))%" : "Almost there…"
     }
 
-    /// The iCloud books the computer doesn't have, smallest first so most of them are there soon.
-    static func toCopy(_ files: [CloudFile], have: [String: Int64]) -> [CloudFile] {
-        files.filter { $0.size > 0 && have[copyName($0.path)] != $0.size }.sorted { $0.size < $1.size }
+    /// The book in your library that a file is: the one it is joined to, or else the one it surely
+    /// is. Nil to let you pick.
+    static func entry(for book: LocalBook, entries: [ShelfEntry]) -> ShelfEntry? {
+        entries.first { $0.id == book.shelfEntryId } ?? FileMatch.entry(for: book, in: entries, taken: [])
+    }
+
+    /// The files that can be shared: your own, by title.
+    static func shareable(_ library: [LocalBook], query: String) -> [LocalBook] {
+        let words = query.split(separator: " ")
+        return library.filter { book in
+            !book.isBorrowed && words.allSatisfy { word in ([book.title] + book.authors).contains { $0.localizedStandardContains(word) } }
+        }
+        .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 }
 
