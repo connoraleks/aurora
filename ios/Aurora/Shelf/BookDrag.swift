@@ -192,7 +192,7 @@ struct ShelfDropTarget: ViewModifier {
                 targeted = on
                 if on {
                     actions.endTask?.cancel()
-                    UISelectionFeedbackGenerator().selectionChanged()
+                    Haptics.select()
                 } else {
                     actions.endDragSoon()
                 }
@@ -287,7 +287,7 @@ private struct SectionDropDelegate: DropDelegate {
         }
         books.keepDragging(info)
         let wants = books.sectionWants(id)
-        if wants && !targeted { UISelectionFeedbackGenerator().selectionChanged() }
+        if wants && !targeted { Haptics.select() }
         if wants != targeted { targeted = wants }
     }
 

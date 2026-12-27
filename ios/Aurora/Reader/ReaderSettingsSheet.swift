@@ -107,7 +107,7 @@ private struct AppearanceSwatches: View {
                 let theme = Self.theme(option, systemIsDark: systemIsDark)
                 let selected = option == selection
                 Button {
-                    UISelectionFeedbackGenerator().selectionChanged()
+                    Haptics.select()
                     selection = option
                 } label: {
                     VStack(spacing: 6) {
@@ -191,7 +191,7 @@ private struct TextSizeRow: View {
         let next = ReaderPreferences.fontSize(preferences.fontSize, steppedBy: steps)
         let isAtEnd = abs(next - preferences.fontSize) < ReaderPreferences.fontSizeStep / 2
         return Button {
-            UISelectionFeedbackGenerator().selectionChanged()
+            Haptics.select()
             preferences.fontSize = next
         } label: {
             Image(systemName: symbol)

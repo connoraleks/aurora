@@ -104,16 +104,10 @@ export function ShelfEdgePicker({ value, onChange }: { value: ShelfLook; onChang
 export function ShelfLookSection({
   value,
   earned,
-  backReady = true,
-  edgeReady = true,
   onChange,
 }: {
   value: ShelfLook;
   earned: readonly Keepsake[];
-  /** False until the shelf back can be saved: the choice is left out. */
-  backReady?: boolean;
-  /** False until the shelf edge can be saved: the choice is left out. */
-  edgeReady?: boolean;
   onChange: (next: ShelfLook) => void;
 }) {
   // Why the last tap did nothing (a keepsake not earned yet, or six already out).
@@ -141,8 +135,8 @@ export function ShelfLookSection({
       </ShelfSample>
 
       <ShelfStylePicker value={value} onChange={onChange} />
-      {edgeReady && value.shelf !== "none" && <ShelfEdgePicker value={value} onChange={onChange} />}
-      {backReady && value.shelf !== "none" && <ShelfBackPicker value={value} onChange={onChange} />}
+      {value.shelf !== "none" && <ShelfEdgePicker value={value} onChange={onChange} />}
+      {value.shelf !== "none" && <ShelfBackPicker value={value} onChange={onChange} />}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="pb-2 text-sm font-medium text-ink">

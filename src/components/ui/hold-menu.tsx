@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useFloatingMenu } from "@/components/ui/use-floating-menu";
 import { holdMenuClass, useHoldMenu } from "@/components/ui/use-hold-menu";
 import { cn } from "@/lib/cn";
@@ -58,7 +59,7 @@ export function HoldMenu({
   className?: string;
   children: ReactNode;
 }) {
-  const { open, menu, button, close, ...floating } = useFloatingMenu(WIDTH);
+  const { open, menu, button, layer, close, ...floating } = useFloatingMenu(WIDTH);
   const menuId = useId();
   const holdProps = useHoldMenu((x, y) => {
     onOpen?.();
@@ -97,20 +98,23 @@ export function HoldMenu({
         <span className="sr-only">More for {title}</span>
       </button>
 
-      {open && (
-        <div
-          ref={menu}
-          id={menuId}
-          role="menu"
-          aria-label={title}
-          aria-busy={busy}
-          style={{ width: WIDTH }}
-          className="glass fixed z-50 bg-surface-raised max-h-[calc(100dvh-16px)] overflow-y-auto rounded-2xl p-1.5 shadow-xl animate-pop-in"
-        >
-          <p className="truncate px-3 pt-1.5 pb-1 font-display text-base font-semibold text-ink">{title}</p>
-          {items(close)}
-        </div>
-      )}
+      {open &&
+        layer &&
+        createPortal(
+          <div
+            ref={menu}
+            id={menuId}
+            role="menu"
+            aria-label={title}
+            aria-busy={busy}
+            style={{ width: WIDTH }}
+            className="glass fixed z-50 bg-surface-raised max-h-[calc(100dvh-16px)] overflow-y-auto rounded-2xl p-1.5 shadow-xl animate-pop-in"
+          >
+            <p className="truncate px-3 pt-1.5 pb-1 font-display text-base font-semibold text-ink">{title}</p>
+            {items(close)}
+          </div>,
+          layer,
+        )}
     </div>
   );
 }

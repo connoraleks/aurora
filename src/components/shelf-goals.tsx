@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, useTransition } from "react";
-import { removeShelfGoalAction, saveShelfGoalAction, type FinishState } from "@/app/(app)/goals/actions";
+import { useId, useState } from "react";
+import { removeShelfGoalAction, saveShelfGoalAction } from "@/app/(app)/goals/actions";
+import { BookMenu } from "@/components/book-menu";
+import { GoalDayRow, GoalFormEnd, useGoalSave } from "@/components/goal-form";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
-import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
 import { QuietButton } from "@/components/ui/quiet-button";
-import { latestFinishBy } from "@/domain/finish-by";
 import { countFinished, goalOrder, shelfGoalLine, shelfGoalPace, type ShelfGoal } from "@/domain/shelf-goals";
 import { cn } from "@/lib/cn";
 
@@ -85,16 +85,18 @@ export function ShelfGoals({
                   <ul className="flex flex-wrap items-center gap-2.5">
                     {onShelf.slice(0, COVERS_SHOWN).map((book) => (
                       <li key={book.id}>
-                        <Link href={`/books/${book.bookId}`} aria-label={book.status === "finished" ? `${book.title}, finished` : book.title} className="relative block">
-                          <BookCover title={book.title} authors={book.authors} src={book.cover} className="w-12" />
-                          {book.status === "finished" && (
-                            <span aria-hidden className="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full bg-success text-bg">
-                              <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M5 12.5 10 17.5 19 7" />
-                              </svg>
-                            </span>
-                          )}
-                        </Link>
+                        <BookMenu bookId={book.bookId} title={book.title} compact>
+                          <Link href={`/books/${book.bookId}`} aria-label={book.status === "finished" ? `${book.title}, finished` : book.title} className="relative block">
+                            <BookCover title={book.title} authors={book.authors} src={book.cover} className="w-12" />
+                            {book.status === "finished" && (
+                              <span aria-hidden className="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full bg-success text-bg">
+                                <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M5 12.5 10 17.5 19 7" />
+                                </svg>
+                              </span>
+                            )}
+                          </Link>
+                        </BookMenu>
                       </li>
                     ))}
                     {onShelf.length > COVERS_SHOWN && <li className="text-sm text-ink-muted">+{onShelf.length - COVERS_SHOWN}</li>}
@@ -148,8 +150,7 @@ function ShelfGoalForm({
   onDone: () => void;
 }) {
   const id = useId();
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string>();
+  const { pending, error, run } = useGoalSave(onDone);
   const [use, setUse] = useState("");
   const [name, setName] = useState("");
   const [day, setDay] = useState(goal?.finishBy ?? "");
@@ -166,12 +167,6 @@ function ShelfGoalForm({
   const count = countFinished(books.filter((b) => (used ? used.entryIds.includes(b.id) : picked.has(b.id))).map((b) => b.status));
   const pace = shelfGoalPace(count, day || null, today);
 
-  const run = (action: () => Promise<FinishState>) =>
-    start(async () => {
-      const result = await action();
-      if (result.ok) onDone();
-      else setError(result.error);
-    });
   const save = () => run(() => saveShelfGoalAction({ shelfId: shelf?.id ?? used?.id ?? null, name, books: used ? null : [...picked], finishBy: day || null }));
 
   return (
@@ -245,34 +240,26 @@ function ShelfGoalForm({
           </ul>
         </fieldset>
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink">
-        <label htmlFor={`${id}-day`} className="font-medium">
-          Finish by <span className="font-normal text-ink-muted">(optional)</span>
-        </label>
-        <Input
-          id={`${id}-day`}
-          type="date"
-          min={today}
-          max={latestFinishBy(today)}
-          value={day}
-          onChange={(e) => setDay(e.target.value)}
-          style={{ width: "11rem" }}
-        />
-      </div>
+      <GoalDayRow
+        label={
+          <>
+            Finish by <span className="font-normal text-ink-muted">(optional)</span>
+          </>
+        }
+        id={`${id}-day`}
+        day={day}
+        onDay={setDay}
+        today={today}
+      />
       <p aria-live="polite" className={cn("text-sm text-ink-muted", !pace && "sr-only")}>
         {pace}
       </p>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button type="submit" size="sm" disabled={pending || (!used && picked.size === 0)}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
-        {shelf && (
-          <button type="button" disabled={pending} onClick={() => run(() => removeShelfGoalAction(shelf.id))} className="tap-target text-sm text-ink-faint hover:text-ink">
-            Remove the goal
-          </button>
-        )}
-      </div>
-      {error && <ErrorText>{error}</ErrorText>}
+      <GoalFormEnd
+        pending={pending}
+        disabled={!used && picked.size === 0}
+        remove={shelf && { onClick: () => run(() => removeShelfGoalAction(shelf.id)), children: "Remove the goal" }}
+        error={error}
+      />
     </form>
   );
 }

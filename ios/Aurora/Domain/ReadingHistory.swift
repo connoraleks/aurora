@@ -90,14 +90,7 @@ enum HistoryCalendar {
     private static func date(_ day: String) -> Date? { DateFormatting.day.date(from: String(day.prefix(10))) }
     private static func string(_ date: Date) -> String { DateFormatting.day.string(from: date) }
 
-    private static func formatted(_ day: String, _ format: String) -> String {
-        guard let date = date(day) else { return day }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = format
-        return f.string(from: date)
-    }
+    private static func formatted(_ day: String, _ format: String) -> String { DateFormatting.text(day: day, format) ?? day }
 
     /// The month of a day: "2026-12" for "2026-12-24".
     static func month(of day: String) -> String { String(day.prefix(7)) }

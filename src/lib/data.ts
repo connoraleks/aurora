@@ -395,12 +395,6 @@ export async function getMySeriesGaps(shelf: { book: BookRow }[]): Promise<Recor
   }
   return gaps;
 }
-/**
- * A column list without own_genre, for the moment the site is live before the genre
- * migration (the query fails with 42703, "no such column").
- */
-const withoutOwnGenre = (columns: string) => columns.replace(" own_genre,", "");
-const NO_SUCH_COLUMN = "42703";
 
 interface ShelfOwnColumns {
   own_series_name?: string | null;
@@ -558,17 +552,14 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
 
   // Everything that only needs the book's id goes in one round trip. Only the series
   // neighbours (which need the book's series id) wait for a second one.
-  const ownCopy = (columns: string) =>
-    supabase.from("user_books").select(columns).eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle();
   const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows, addedByMe, collectsRow] = await Promise.all([
     supabase.from("books").select(BOOK_PAGE_COLUMNS).eq("id", bookId).maybeSingle(),
-    (async (): Promise<{ data: (ShelfEntry & ShelfOwnColumns) | null }> => {
-      const columns = `${SHELF_COPY_COLUMNS}, own_genre, own_series_name, own_series_position`;
-      let found = await ownCopy(columns);
-      // Before the genre migration is deployed: the copy without its genre.
-      if (found.error?.code === NO_SUCH_COLUMN) found = await ownCopy(withoutOwnGenre(columns));
-      return { data: found.data as unknown as (ShelfEntry & ShelfOwnColumns) | null };
-    })(),
+    supabase
+      .from("user_books")
+      .select(`${SHELF_COPY_COLUMNS}, own_genre, own_series_name, own_series_position`)
+      .eq("user_id", viewer.id)
+      .eq("book_id", bookId)
+      .maybeSingle<ShelfEntry & ShelfOwnColumns>(),
     // RLS limits club_books to clubs the viewer belongs to.
     supabase.from("club_books").select(CLUB_READ_COLUMNS).eq("book_id", bookId),
     // The next meeting about this book in any of the viewer's clubs (RLS limits meetings too).
@@ -588,8 +579,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
       .not("reviewed_at", "is", null)
       .order("reviewed_at", { ascending: false })
       .limit(30),
-    // The viewer's own log for this book (a shelf row is unique per reader and book). Every
-    // column, so the time read shows once its column exists and nothing breaks before.
+    // The viewer's own log for this book (a shelf row is unique per reader and book).
     supabase
       .from("progress_events")
       .select("*")
@@ -599,12 +589,8 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
       .limit(50),
     // Who added a book isn't readable; only whether it was you.
     supabase.rpc("book_added_by_me", { p_book: bookId }),
-    // A trade's single issues, and the entry this one was joined into, in a query of its own so
-    // the page still loads before that migration is live.
-    (async () => {
-      const found = await supabase.from("books").select("collects_metron_ids, collects_label, gcd_id, merged_into").eq("id", bookId).maybeSingle();
-      return found.error ? supabase.from("books").select("collects_metron_ids, collects_label, gcd_id").eq("id", bookId).maybeSingle() : found;
-    })(),
+    // A trade's single issues, and the entry this one was joined into.
+    supabase.from("books").select("collects_metron_ids, collects_label, gcd_id, merged_into").eq("id", bookId).maybeSingle(),
   ]);
   if (!bookRow.data) return null;
   type BookExtras = {
@@ -972,12 +958,12 @@ export async function getRounds(clubId: string): Promise<RoundRow[]> {
   return (data ?? []) as RoundRow[];
 }
 
-export async function getRound(roundId: string): Promise<RoundDetail | null> {
+/** What's in a round (one of getRounds): its books, your ballot, and the count once it's closed. */
+export async function getRoundDetail(round: RoundRow): Promise<RoundDetail | null> {
   const viewer = await getViewer();
   if (!viewer) return null;
   const supabase = await createClient();
-  const { data: round } = await supabase.from("book_rounds").select(ROUND_COLUMNS).eq("id", roundId).maybeSingle();
-  if (!round) return null;
+  const roundId = round.id;
   const [noms, ballot, results] = await Promise.all([
     supabase
       .from("round_nominations")
@@ -988,7 +974,7 @@ export async function getRound(roundId: string): Promise<RoundDetail | null> {
     round.status === "closed" ? supabase.rpc("round_results", { p_round: roundId }) : Promise.resolve({ data: [] }),
   ]);
   return {
-    round: round as RoundRow,
+    round,
     nominations: (noms.data ?? []) as unknown as NominationRow[],
     myBallot: (ballot.data?.ranking as string[] | undefined) ?? null,
     results: ((results.data ?? []) as RoundResult[]).map((r) => ({
@@ -1333,11 +1319,12 @@ export const findPerson = cache(async (username: string): Promise<PersonRow | nu
   const viewer = await getViewer();
   if (!viewer) return null;
   const supabase = await createClient();
-  const find = (columns: string) => supabase.from("profiles").select(columns).eq("username", username.toLowerCase()).maybeSingle();
-  let found = await find(`${PERSON_PAGE_COLUMNS}, bookplate`);
-  // Before the bookplate migration is live: the profile as it was.
-  if (found.error?.code === NO_SUCH_COLUMN) found = await find(PERSON_PAGE_COLUMNS);
-  return found.data as unknown as PersonRow | null;
+  const { data } = await supabase
+    .from("profiles")
+    .select(`${PERSON_PAGE_COLUMNS}, bookplate`)
+    .eq("username", username.toLowerCase())
+    .maybeSingle<PersonRow>();
+  return data;
 });
 
 export async function getPerson(username: string): Promise<PersonPage | null> {
@@ -1358,39 +1345,9 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     supabase.from("club_memberships").select("club:clubs(id, name)").eq("user_id", person.id),
     supabase.from("club_memberships").select("club_id").eq("user_id", viewer.id),
     // profile_shelf() blanks the dates when the owner hides them from others.
-    (async (): Promise<{ data: unknown[] | null }> => {
-      const serve = (columns: string) =>
-        supabase.rpc("profile_shelf", { p_user: person.id }).select(columns).order("updated_at", { ascending: false }).limit(2000);
-      let served = await serve(shelfColumns);
-      // Before the genre migration is deployed: the shelf without each copy's genre.
-      if (served.error?.code === NO_SUCH_COLUMN) served = await serve(withoutOwnGenre(shelfColumns));
-      if (!served.error) return { data: served.data as unknown[] };
-      // Any other failure shows no books rather than books with dates their owner may hide.
-      if (served.error.code !== "PGRST202") {
-        console.warn("profile_shelf failed", served.error.message);
-        return { data: [] };
-      }
-      // Before the migration is deployed the function doesn't exist: read the table as before.
-      const direct = await supabase
-        .from("user_books")
-        .select(`${SHELF_COPY_COLUMNS}, own_series_name, own_series_position, book:shown_book!inner(${SHELF_BOOK_COLUMNS})`)
-        .eq("user_id", person.id)
-        .order("updated_at", { ascending: false })
-        .limit(2000);
-      return { data: direct.data as unknown[] | null };
-    })(),
-    // Nothing for someone whose reading the viewer can't see. Before the own-goals migration
-    // is live it reads the books goal and counts the year's finishes, as it used to.
-    loadYearGoal(supabase, person.id, year, timeZone, async () => {
-      const finished = await supabase
-        .from("user_books")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", person.id)
-        .eq("status", "finished")
-        .gte("finished_on", `${year}-01-01`)
-        .lte("finished_on", `${year}-12-31`);
-      return finished.count ?? 0;
-    }),
+    supabase.rpc("profile_shelf", { p_user: person.id }).select(shelfColumns).order("updated_at", { ascending: false }).limit(2000),
+    // Nothing for someone whose reading the viewer can't see.
+    loadYearGoal(supabase, person.id, year, timeZone),
     supabase.rpc("profile_access", { p_user: person.id }).maybeSingle<{ can_see_shelf: boolean; accepts_friend_requests: boolean }>(),
     loadCollections(supabase, person.id),
     // Returns no row when their privacy settings hide their reading from the viewer.
@@ -1404,6 +1361,8 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     // Null when their reading is hidden from the viewer.
     supabase.rpc("reader_portrait", { p_user: person.id, p_tz: timeZone }),
   ]);
+  // No books then, never books with dates their owner may hide.
+  if (shelf.error) console.warn("profile_shelf failed", shelf.error.message);
   const mine = new Set((myClubs.data ?? []).map((m) => m.club_id));
   return {
     person: { id: person.id, username: person.username, display_name: person.display_name, avatar_url: person.avatar_url, bio: person.bio, favorite_genres: person.favorite_genres },

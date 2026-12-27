@@ -303,7 +303,7 @@ enum QuoteCopy {
         if body.isEmpty { return "Type or paste the passage first." }
         let count = length(body)
         if count > maxLength {
-            return "Quotes can be \(maxLength.formatted()) characters at most. This one is \(count.formatted())."
+            return "Quotes can be \(Words.formatCount(maxLength)) characters at most. This one is \(Words.formatCount(count))."
         }
         if !onlyMe, percent == nil {
             return "Say where in the book it is, so it stays hidden from friends who haven't got there. Or keep it to Only me."
@@ -401,7 +401,7 @@ enum QuoteCard {
     static func problem(body: String, shape: Shape) -> String? {
         if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "There's no passage to put on a card." }
         if fontSize(for: body, shape: shape) != nil { return nil }
-        let max = capacity(shape).formatted()
+        let max = Words.formatCount(capacity(shape))
         return shape == .square && fontSize(for: body, shape: .tall) != nil
             ? "That's too long for a square card (about \(max) characters fit). Try the tall one, or trim the passage."
             : "That's too long for a card (about \(max) characters fit). Trim the passage to share it as a picture."

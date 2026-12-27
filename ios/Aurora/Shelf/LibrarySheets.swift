@@ -542,7 +542,7 @@ private struct ChoiceChip<Value: Equatable>: View {
     var body: some View {
         Button {
             guard !on else { return }
-            UISelectionFeedbackGenerator().selectionChanged()
+            Haptics.select()
             selection = value
         } label: {
             HStack(spacing: 6) {

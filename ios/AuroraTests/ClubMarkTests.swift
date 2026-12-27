@@ -21,6 +21,24 @@ final class ClubMarkTests: XCTestCase {
         XCTAssertEqual(ClubMarkLayout.spread([490, 495, 499], height: 30, within: 0 ... 500), [417, 451, 485])
     }
 
+    /// Folded with the widest margins, the text starts beside the camera and the chip of a
+    /// comment on the first lines went under it.
+    func testChipsStayClearOfTheCamera() {
+        let text = CGRect(x: 79, y: 44, width: 308, height: 586)
+        let camera = CGRect(x: 392, y: 0, width: 74, height: 74)
+        let room = ClubMarkLayout.room(text: text, width: 466, chip: 40, camera: camera)
+        XCTAssertEqual(room, 78 ... 630)
+        XCTAssertEqual(ClubMarkLayout.spread([60, 300], height: 30, within: room), [93, 300])
+        // Text that already starts below it, and every other phone: as far as the text.
+        XCTAssertEqual(ClubMarkLayout.room(text: CGRect(x: 40, y: 80, width: 386, height: 550), width: 466, chip: 40, camera: camera), 80 ... 630)
+        XCTAssertEqual(ClubMarkLayout.room(text: text, width: 466, chip: 40, camera: nil), 44 ... 630)
+        // On its side the camera is by the foot of the right-hand page, or on the left where no chip is.
+        let side = CGRect(x: 30, y: 44, width: 220, height: 374)
+        XCTAssertEqual(ClubMarkLayout.room(text: side, width: 339, chip: 40, camera: CGRect(x: 265, y: 392, width: 74, height: 74)), 44 ... 388)
+        XCTAssertEqual(ClubMarkLayout.room(text: side, width: 339, chip: 40, camera: CGRect(x: 604, y: 392, width: 74, height: 74)), 44 ... 418)
+        XCTAssertEqual(ClubMarkLayout.room(text: side, width: 339, chip: 40, camera: CGRect(x: 0, y: 0, width: 74, height: 74)), 44 ... 418)
+    }
+
     func testThePanelFloatsUnderTheWordsThenOverThemThenAtTheFoot() {
         let page = CGRect(x: 0, y: 0, width: 466, height: 700), size = CGSize(width: 376, height: 110)
         let insets = UIEdgeInsets(top: 40, left: 0, bottom: 20, right: 0)

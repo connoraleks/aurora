@@ -148,27 +148,25 @@ export function PageEditor({
         font: shownTheme.font,
         accentColor: shownTheme.accentColor,
         backdropColor: shownTheme.backdropColor,
-        cards: page.cardsReady ? { style: shownTheme.cards, color: shownTheme.cardColor } : undefined,
+        cards: { style: shownTheme.cards, color: shownTheme.cardColor },
         appWide,
         // Only when it moved, so this browser's copy never overwrites a change made on the phone.
         look: sameLook(look, savedLook) ? undefined : look,
         themeBookId: themeBook?.id ?? "",
         themeNote: note,
         topBooks: top.map((b) => b.id),
-        bookplate: page.bookplateReady ? bookplate : undefined,
-        shelfLook: page.shelfLookReady ? { ...shelfLook, back: page.shelfBackReady ? shelfLook.back : undefined, edge: page.shelfEdgeReady ? shelfLook.edge : undefined } : undefined,
-        showcase: page.showcaseReady
-          ? {
-              panelOrder: panels.order,
-              panelsHidden: panels.hidden,
-              favoriteAuthors: authors,
-              favoriteSeries: series,
-              favoriteGenres: genres,
-              prompts,
-              featuredReviewId: reviewId,
-              featuredShelfId: shelfId,
-            }
-          : undefined,
+        bookplate,
+        shelfLook,
+        showcase: {
+          panelOrder: panels.order,
+          panelsHidden: panels.hidden,
+          favoriteAuthors: authors,
+          favoriteSeries: series,
+          favoriteGenres: genres,
+          prompts,
+          featuredReviewId: reviewId,
+          featuredShelfId: shelfId,
+        },
       });
       setResult(saved);
       if (!saved.error && !sameLook(look, savedLook)) {
@@ -209,21 +207,19 @@ export function PageEditor({
           {theme.backdrop === "custom" ? "Your own color fills the page, exactly as you picked it. Night or Paper changes the cards." : `Now: ${BACKDROP_LABELS[theme.backdrop]}, from the ready-made themes. Pick a color to use your own.`}
         </p>
       </fieldset>
-      {page.cardsReady && (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="pb-2 text-sm font-medium text-ink">Cards</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {CARD_STYLES.map((c) => (
-              <Choice key={c} selected={theme.cards === c} onClick={() => setTheme({ ...theme, cards: c })}>
-                <CardSwatch theme={{ ...shownTheme, cards: c, cardColor: c === "custom" ? cardColor : null }} />
-                {CARD_LABELS[c]}
-              </Choice>
-            ))}
-          </div>
-          <p className="text-sm text-ink-muted">{CARD_HINTS[theme.cards]}</p>
-          {theme.cards === "custom" && <ColorField label="Card color" value={cardColor} onChange={setCardColor} />}
-        </fieldset>
-      )}
+      <fieldset className="flex flex-col gap-2">
+        <legend className="pb-2 text-sm font-medium text-ink">Cards</legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {CARD_STYLES.map((c) => (
+            <Choice key={c} selected={theme.cards === c} onClick={() => setTheme({ ...theme, cards: c })}>
+              <CardSwatch theme={{ ...shownTheme, cards: c, cardColor: c === "custom" ? cardColor : null }} />
+              {CARD_LABELS[c]}
+            </Choice>
+          ))}
+        </div>
+        <p className="text-sm text-ink-muted">{CARD_HINTS[theme.cards]}</p>
+        {theme.cards === "custom" && <ColorField label="Card color" value={cardColor} onChange={setCardColor} />}
+      </fieldset>
       <div className={cn(themeClasses(shownTheme), "on-card")} style={themeStyle(shownTheme)}>
         <GlowPicker value={look} washes={washStops(shownTheme) !== null} onChange={changeLook} />
       </div>
@@ -295,15 +291,13 @@ export function PageEditor({
     </Section>
   );
 
-  const shelfLookStep = page.shelfLookReady && (
-    <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} backReady={page.shelfBackReady} edgeReady={page.shelfEdgeReady} onChange={setShelfLook} />
-  );
+  const shelfLookStep = <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} onChange={setShelfLook} />;
 
   if (only) {
     return (
       <div className="flex flex-col gap-6">
         {/* Theme and colors in Settings has your bookcase's look too, folded so the theme isn't pushed down. */}
-        {only === "theme" && shelfLookStep && <StepList>{shelfLookStep}</StepList>}
+        {only === "theme" && <StepList>{shelfLookStep}</StepList>}
         <SingleStep>{only === "theme" ? themeStep : shelfLookStep}</SingleStep>
         {result.error && <Alert tone="danger">{result.error}</Alert>}
         <div className={saveBar}>
@@ -343,7 +337,7 @@ export function PageEditor({
           </div>
         </Section>
 
-        {page.bookplateReady && <BookplateSection value={bookplate} name={name} onChange={setBookplate} />}
+        <BookplateSection value={bookplate} name={name} onChange={setBookplate} />
 
         {themeStep}
 
@@ -384,14 +378,10 @@ export function PageEditor({
           )}
         </Section>
 
-        {page.showcaseReady && (
-          <>
-            <FavoritesSection page={page} authors={authors} series={series} genres={genres} onAuthors={setAuthors} onSeries={setSeries} onGenres={setGenres} />
-            <PromptsSection prompts={prompts} onChange={setPrompts} />
-            <FeaturedSection page={page} reviewId={reviewId} onReview={setReviewId} shelfId={shelfId} onShelf={setShelfId} />
-            <ArrangeSection panels={panels} onChange={setPanels} />
-          </>
-        )}
+        <FavoritesSection page={page} authors={authors} series={series} genres={genres} onAuthors={setAuthors} onSeries={setSeries} onGenres={setGenres} />
+        <PromptsSection prompts={prompts} onChange={setPrompts} />
+        <FeaturedSection page={page} reviewId={reviewId} onReview={setReviewId} shelfId={shelfId} onShelf={setShelfId} />
+        <ArrangeSection panels={panels} onChange={setPanels} />
       </StepList>
 
       {result.error && <Alert tone="danger">{result.error}</Alert>}

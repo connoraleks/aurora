@@ -544,7 +544,7 @@ struct ShelfView: View {
         let before = ShelfLook(stored: shelfLookStored).shelf
         guard style != before else { return }
         shelfStyleError = nil
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptics.select()
         showShelfStyle(style)
         let earlier = shelfStyleSave
         shelfStyleSave = Task {

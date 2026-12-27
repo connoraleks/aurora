@@ -73,7 +73,7 @@ struct ReaderPresetsSection: View {
         let isCurrent = preset.id == current?.id
         let line = ReaderPresets.line(for: preset, among: presets)
         return Button {
-            UISelectionFeedbackGenerator().selectionChanged()
+            Haptics.select()
             problem = nil
             retry = nil
             chosen = preset.id

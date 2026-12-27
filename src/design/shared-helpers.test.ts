@@ -4,27 +4,39 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * Small things the website has one shared way to do (see "Small helpers" in AGENTS.md). Each was
+ * Small things each app has one shared way to do (see "Small helpers" in AGENTS.md). Each was
  * written again five to fifteen times before it was shared, and the copies had drifted apart: a
  * first name that was blank after a leading space, a date drawn one day off, a timeout that left
  * the request running. A new hand-written one fails here and is told what to use instead.
  */
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-function sources(dir: string): string[] {
+const iosRoot = fileURLToPath(new URL("../../ios/", import.meta.url));
+
+function sources(dir: string, wanted: (name: string) => boolean): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sources(path);
-    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+    if (statSync(path).isDirectory()) return sources(path, wanted);
+    return wanted(name) ? [path] : [];
   });
 }
 
 /** Comments may name the old way; only code counts. */
 const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
 
-const files = sources(root).map((path) => ({ name: path.slice(root.length), text: code(readFileSync(path, "utf8")) }));
+const read = (base: string, dir: string, wanted: (name: string) => boolean) =>
+  sources(join(base, dir), wanted).map((path) => ({ name: path.slice(base.length), text: code(readFileSync(path, "utf8")) }));
 
-const RULES: { what: string; handMade: RegExp; like: string; use: string; home: string[] }[] = [
+const files = read(root, ".", (name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name));
+
+/** The app, its widgets and its share sheet, without the screens only used for screenshots. */
+const iosFiles = ["Aurora", "AuroraShare", "AuroraWidgets", "Shared"]
+  .flatMap((dir) => read(iosRoot, dir, (name) => name.endsWith(".swift")))
+  .filter((f) => !f.name.startsWith("Aurora/Debug/"));
+
+type Rule = { what: string; handMade: RegExp; like: string; use: string; home: string[] };
+
+const RULES: Rule[] = [
   {
     what: "a first name",
     handMade: /\.split\((?:" "|\/\\s\+?\/)\)(?:\[0\]|\.at\(0\))/,
@@ -78,15 +90,58 @@ const RULES: { what: string; handMade: RegExp; like: string; use: string; home: 
   },
 ];
 
-describe("small things with one shared way to do them", () => {
-  for (const rule of RULES) {
-    it(`${rule.what} comes from ${rule.use}`, () => {
-      const again = files.filter((f) => !rule.home.includes(f.name) && rule.handMade.test(f.text)).map((f) => f.name);
-      expect(again, `use ${rule.use}`).toEqual([]);
-    });
-  }
+const IOS_RULES: Rule[] = [
+  {
+    what: "a first name",
+    handMade: /\.split\((?:separator: " "|whereSeparator: \\\.isWhitespace)\)\.first\b(?!\()/,
+    like: 'person.displayName.split(separator: " ").first.map(String.init)',
+    use: "Words.firstName in ios/Shared/Words.swift",
+    home: ["Shared/Words.swift"],
+  },
+  {
+    what: "a count with commas",
+    handMade: /\.formatted\(\.number(?:\)|\.locale\()/,
+    like: "pages.formatted(.number)",
+    use: "Words.formatCount or Words.counted in ios/Shared/Words.swift",
+    // A club goal's "2.5 a month".
+    home: ["Shared/Words.swift", "Aurora/Clubs/ClubGoal.swift"],
+  },
+  {
+    what: "a date or a timestamp",
+    handMade: /DateFormatter\(\)/,
+    like: "let f = ISO8601DateFormatter()",
+    use: "DateFormatting or Timestamp in ios/Shared/DateFormatting.swift",
+    // The widget looks a saved log up again by its time in whole seconds; the curl timing log is
+    // for developers.
+    home: ["Shared/DateFormatting.swift", "Shared/WidgetServer.swift", "Aurora/Reader/Curl/CurlTiming.swift"],
+  },
+  {
+    what: "color math",
+    handMade: /0\.2126|0\.7152/,
+    like: "0.2126 * r + 0.7152 * g",
+    use: "ColorMath in ios/Shared/ColorMath.swift",
+    home: ["Shared/ColorMath.swift"],
+  },
+  {
+    what: "a tap the reader feels",
+    handMade: /UI(?:Impact|Selection|Notification)FeedbackGenerator\(/,
+    like: "UISelectionFeedbackGenerator().selectionChanged()",
+    use: "Haptics in ios/Aurora/Shelf/BookMenu.swift",
+    home: ["Aurora/Shelf/BookMenu.swift"],
+  },
+];
 
-  it("finds what it looks for, so a rule can't quietly stop working", () => {
-    for (const rule of RULES) expect(rule.like, rule.what).toMatch(rule.handMade);
+for (const [app, rules, texts] of [["the website", RULES, files], ["the iPhone app", IOS_RULES, iosFiles]] as const) {
+  describe(`small things with one shared way to do them, in ${app}`, () => {
+    for (const rule of rules) {
+      it(`${rule.what} comes from ${rule.use}`, () => {
+        const again = texts.filter((f) => !rule.home.includes(f.name) && rule.handMade.test(f.text)).map((f) => f.name);
+        expect(again, `use ${rule.use}`).toEqual([]);
+      });
+    }
+
+    it("finds what it looks for, so a rule can't quietly stop working", () => {
+      for (const rule of rules) expect(rule.like, rule.what).toMatch(rule.handMade);
+    });
   });
-});
+}
