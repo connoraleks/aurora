@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { KEEPSAKE_INFO, KEEPSAKE_WIDTH, keepsakeGoal, keepsakeHeight, keepsakeStampName, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
 import { MoreDots, coverMenuButton, menuHeadingClass, menuItemClass } from "./ui/hold-menu";
 import { useKeepsakeChanges, useKeepsakeDrag } from "./keepsake-dnd";
 import { KeepsakeMark, ShelfSample } from "./shelf-look";
-import { useDialogFocus } from "./ui/use-dialog-focus";
 import { useFloatingMenu } from "./ui/use-floating-menu";
 
 /** A shelf (bookcase section) a keepsake can stand on. */
@@ -194,59 +194,26 @@ const MENU_WIDTH = 260;
 
 /** A keepsake up close: what it is and how it was earned. */
 function KeepsakeCard({ keepsake, look, onClose }: { keepsake: Keepsake; look: Pick<ShelfLook, "shelf" | "back">; onClose: () => void }) {
-  const dialog = useRef<HTMLDivElement>(null);
-  useDialogFocus(dialog, true);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <div
-      className="fixed inset-0 z-40 flex animate-fade-in items-end justify-center bg-bg/70 backdrop-blur-sm sm:items-center sm:p-6"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div
-        ref={dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="keepsake-title"
-        tabIndex={-1}
-        data-autofocus
-        className="glass keepsake-sheet flex max-h-[92dvh] w-full max-w-md animate-rise-in flex-col rounded-t-3xl px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-md)] sm:rounded-3xl sm:px-7 sm:pt-6 sm:pb-6"
-      >
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="flex size-11 flex-none items-center justify-center rounded-full bg-surface-sunken text-ink hover:bg-surface-raised"
-          >
-            <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M4 4l8 8M12 4l-8 8" />
-            </svg>
-          </button>
-        </div>
-        <div className="-mt-6 flex flex-col items-center gap-1 text-center">
-          <div className="relative">
-            <span aria-hidden className="keepsake-glow" />
-            <ShelfSample shelf={look.shelf} className="w-44 px-6 pt-4">
-              <KeepsakeMark keepsake={keepsake} className="w-24" />
-            </ShelfSample>
-          </div>
-          <h2 id="keepsake-title" className="mt-3 font-display text-2xl font-semibold text-ink">
-            {KEEPSAKE_INFO[keepsake].name}
-          </h2>
-          <p className="text-sm text-ink">
-            A keepsake from the <span className="font-semibold text-accent">{keepsakeStampName(keepsake)}</span> stamp
-          </p>
-          <p className="text-sm text-ink-muted">Earned by: {keepsakeGoal(keepsake).toLowerCase()}</p>
-        </div>
+    <Dialog titleId="keepsake-title" onClose={onClose} className="keepsake-sheet max-w-md pt-5 sm:px-7 sm:pt-6 sm:pb-6">
+      <div className="flex justify-end">
+        <DialogClose onClick={onClose} />
       </div>
-    </div>
+      <div className="-mt-6 flex flex-col items-center gap-1 text-center">
+        <div className="relative">
+          <span aria-hidden className="keepsake-glow" />
+          <ShelfSample shelf={look.shelf} className="w-44 px-6 pt-4">
+            <KeepsakeMark keepsake={keepsake} className="w-24" />
+          </ShelfSample>
+        </div>
+        <h2 id="keepsake-title" className="mt-3 font-display text-2xl font-semibold text-ink">
+          {KEEPSAKE_INFO[keepsake].name}
+        </h2>
+        <p className="text-sm text-ink">
+          A keepsake from the <span className="font-semibold text-accent">{keepsakeStampName(keepsake)}</span> stamp
+        </p>
+        <p className="text-sm text-ink-muted">Earned by: {keepsakeGoal(keepsake).toLowerCase()}</p>
+      </div>
+    </Dialog>
   );
 }

@@ -23,25 +23,29 @@ export const getProfileSpace = cache(async (userId: string): Promise<ProfileSpac
 
 /**
  * Your own shelf style and keepsakes, with the keepsakes your stamps have earned, for the
- * editor. `ready` is false until that migration is live, and `backReady` until the shelf
- * back's is (20270321000700_shelf_back.sql): the editor leaves out what can't be saved yet.
+ * editor. `ready` is false until that migration is live, and `backReady` and `edgeReady` until
+ * the shelf back's (20270321000700_shelf_back.sql) and the shelf edge's (20270330000100_shelf_edge.sql)
+ * are: the editor leaves out what can't be saved yet.
  */
-export async function getMyShelfLook(): Promise<{ look: ShelfLook; earned: Keepsake[]; ready: boolean; backReady: boolean }> {
+export async function getMyShelfLook(): Promise<{ look: ShelfLook; earned: Keepsake[]; ready: boolean; backReady: boolean; edgeReady: boolean }> {
   const viewer = await getViewer();
-  if (!viewer) return { look: DEFAULT_SHELF_LOOK, earned: [], ready: false, backReady: false };
+  const none = { look: DEFAULT_SHELF_LOOK, earned: [], ready: false, backReady: false, edgeReady: false };
+  if (!viewer) return none;
   const supabase = await createClient();
   const read = (columns: string) => supabase.from("user_settings").select(columns).eq("user_id", viewer.id).maybeSingle();
-  const [withBack, stamps] = await Promise.all([
-    read("bookcase_shelf, bookcase_back, bookcase_keepsakes"),
+  const [withEdge, stamps] = await Promise.all([
+    read("bookcase_shelf, bookcase_back, bookcase_edge, bookcase_keepsakes"),
     supabase.from("user_achievements").select("key").eq("user_id", viewer.id),
   ]);
+  const edgeReady = !withEdge.error;
+  const withBack = edgeReady ? withEdge : await read("bookcase_shelf, bookcase_back, bookcase_keepsakes");
   const backReady = !withBack.error;
   const settings = backReady ? withBack : await read("bookcase_shelf, bookcase_keepsakes");
-  if (settings.error) return { look: DEFAULT_SHELF_LOOK, earned: [], ready: false, backReady: false };
+  if (settings.error) return none;
   const earned = earnedKeepsakes(((stamps.data ?? []) as { key: string }[]).map((r) => r.key));
   const look = parseShelfLook(settings.data as unknown as Record<string, unknown> | null);
   // A keepsake only stands while its stamp is held.
-  return { look: { ...look, keepsakes: look.keepsakes.filter((k) => earned.includes(k)) }, earned, ready: true, backReady };
+  return { look: { ...look, keepsakes: look.keepsakes.filter((k) => earned.includes(k)) }, earned, ready: true, backReady, edgeReady };
 }
 
 /**
@@ -185,6 +189,8 @@ export interface MyPage {
   shelfLookReady: boolean;
   /** False until the shelf back's migration is live: the editor leaves that choice out. */
   shelfBackReady: boolean;
+  /** False until the shelf edge's migration is live: the editor leaves that choice out. */
+  shelfEdgeReady: boolean;
   /** False until the showcase migration is live: the editor leaves those sections out. */
   showcaseReady: boolean;
   /** False until the cards migration is live: the editor leaves that choice out. */
@@ -285,6 +291,7 @@ export async function getMyPage(): Promise<MyPage | null> {
     keepsakesEarned: shelfLook.earned,
     shelfLookReady: shelfLook.ready,
     shelfBackReady: shelfLook.backReady,
+    shelfEdgeReady: shelfLook.edgeReady,
     showcaseReady,
     cardsReady,
     panels: p ? resolvePanels(p.panel_order, p.panels_hidden) : DEFAULT_PANELS,

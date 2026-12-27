@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { preferredLanguage } from "@/domain/covers";
+import { pause } from "@/domain/wait";
 import { listCoverOptions, type CoverBook } from "@/lib/covers";
 import { authenticateRequest } from "@/lib/supabase/request";
 
@@ -31,7 +32,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/books/[bo
     // only repeats the one that failed.
     const options = await load().catch(async (error) => {
       console.warn("Cover options failed, trying again", book.open_library_id, (error as Error).message);
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await pause(500);
       return load();
     });
     return NextResponse.json({ options, custom: !!mine?.cover_url, defaultCoverUrl: book.cover_url }, { headers: { "Cache-Control": "private, max-age=300" } });

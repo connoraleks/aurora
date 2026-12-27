@@ -3,6 +3,7 @@ import { PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { passedYou, raceMarkers, type BoardRow, type RaceRow } from "@/domain/race";
 import { percentText } from "@/domain/progress";
+import { counted, firstName } from "@/domain/words";
 import { cn } from "@/lib/cn";
 
 export interface RacePerson {
@@ -13,7 +14,7 @@ export interface RacePerson {
 }
 
 const STACK_STEP = 30; // px between stacked photos
-const firstName = (p: RacePerson | undefined) => p?.display_name.split(" ")[0] ?? "Someone";
+const nameOf = (p: RacePerson | undefined) => (p ? firstName(p.display_name) : "Someone");
 
 /**
  * The club's current read as one line, with everyone's photo at their place. Your photo has
@@ -91,8 +92,8 @@ export function RaceLine({
         <p className="text-sm text-ink-muted">
           <span aria-hidden>🏃 </span>
           {passed.length === 1
-            ? `${firstName(people.get(passed[0]))} passed you this week.`
-            : `${firstName(people.get(passed[0]))} and ${passed.length - 1} other${passed.length > 2 ? "s" : ""} passed you this week.`}
+            ? `${nameOf(people.get(passed[0]))} passed you this week.`
+            : `${nameOf(people.get(passed[0]))} and ${counted(passed.length - 1, "other")} passed you this week.`}
         </p>
       )}
     </div>
@@ -128,7 +129,7 @@ export function Leaderboard({ rows, people, viewerId }: { rows: BoardRow[]; peop
                   <span className="w-4 text-xs text-ink-faint tabular-nums">{i + 1}</span>
                   <PersonLink username={person?.username} className="flex min-w-0 items-center gap-2">
                     <Avatar name={person?.display_name ?? "Member"} src={person?.avatar_url} size="sm" />
-                    <span className="truncate">{r.user_id === viewerId ? "You" : firstName(person)}</span>
+                    <span className="truncate">{r.user_id === viewerId ? "You" : nameOf(person)}</span>
                   </PersonLink>
                 </span>
               </td>

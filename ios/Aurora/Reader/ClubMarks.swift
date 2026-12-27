@@ -49,8 +49,15 @@ final class ClubMarks {
     @ObservationIgnored private var placing = false
     @ObservationIgnored private var prefs = ClubMarkPrefs.load()
 
-    /// How far from the page words are looked up: a few pages' worth either way.
+    /// How far from what's showing words are looked up: a few pages' worth either way.
     private static let nearby = 8.0
+
+    /// Whether a passage is close enough to look up. Measured from both ends of what's showing:
+    /// in a short book, two facing pages alone are more than `nearby` long.
+    static func isNear(_ percent: Double, showing: (from: Double, to: Double)) -> Bool {
+        percent >= showing.from - nearby && percent <= showing.to + nearby
+    }
+
     /// The database keeps two decimals, rounded up: this much less is surely inside the passage.
     private static let step = 0.011
 
@@ -120,10 +127,13 @@ final class ClubMarks {
 
     private func findPlaces() {
         guard !placing, let session, let progress = session.progress, progress.total > 0, let page else { return }
-        let here = progress.percent(at: Position(index: page.chapter, offset: page.text.lowerBound))
+        let showing = (
+            from: progress.percent(at: Position(index: page.chapter, offset: page.text.lowerBound)),
+            to: progress.percent(at: Position(index: page.chapter, offset: page.text.upperBound))
+        )
         let wanted = feed.marks.compactMap { mark -> (id: UUID, quote: String, near: Double)? in
             guard let quote = mark.passage.quote, places[mark.passage.id] == nil,
-                  abs(mark.passage.anchorPercent - here) <= Self.nearby else { return nil }
+                  Self.isNear(mark.passage.anchorPercent, showing: showing) else { return nil }
             return (mark.passage.id, quote, mark.passage.anchorPercent)
         }
         guard !wanted.isEmpty else { return }

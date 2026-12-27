@@ -5,18 +5,20 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { BookCover } from "@/components/ui/book-cover";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { dayKey, formatDay } from "@/domain/days";
 import { SOURCE_LABEL } from "@/domain/imports";
+import { formatCount } from "@/domain/words";
 import { importOverview } from "@/lib/imports";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import { confirmMatchAction, undoImportAction, useOriginalAction } from "./actions";
 import { ExportImport } from "./import-flow";
 
 export const metadata: Metadata = { title: "Import your books" };
 
-const when = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 export default async function ImportPage() {
-  const viewer = await getViewer();
+  const [viewer, timeZone] = await Promise.all([getViewer(), getViewerTimeZone()]);
   if (!viewer) notFound();
   const { imports: history, checks: toCheck } = await importOverview(await createClient(), viewer.id);
 
@@ -126,12 +128,12 @@ export default async function ImportPage() {
                   <li key={imp.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                     <div className="min-w-0">
                       <p className="text-sm text-ink">
-                        {SOURCE_LABEL[imp.source]} · {when(imp.created_at)}
+                        {SOURCE_LABEL[imp.source]} · {formatDay(dayKey(imp.created_at, timeZone), { month: "short", day: "numeric", year: "numeric" })}
                       </p>
                       <p className="text-xs text-ink-muted">
                         {imp.undone_at
                           ? "Undone"
-                          : `${imp.added.toLocaleString()} added${imp.merged ? `, ${imp.merged.toLocaleString()} filled in` : ""}`}
+                          : `${formatCount(imp.added)} added${imp.merged ? `, ${formatCount(imp.merged)} filled in` : ""}`}
                         {imp.file_name ? ` · ${imp.file_name}` : ""}
                       </p>
                     </div>

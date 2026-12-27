@@ -40,11 +40,11 @@ final class ReaderModel {
     /// "Back to page 212" after a jump.
     private(set) var jumpBack = JumpBack<Position>()
     /// A short confirmation after "Set my place here" ("Your place is now Chapter 51").
-    private(set) var placeNotice: String?
+    var placeNotice: String? { placeSender.notice }
     /// The place before the last "Set my place here", to undo it.
     private(set) var placeUndo = JumpBack<Position>()
     /// Places are sent one at a time, so an undo always lands after the place it takes back.
-    @ObservationIgnored private var placeSend: Task<Void, Never>?
+    @ObservationIgnored private let placeSender = PlaceSender()
 
     /// A page read later on another device, when the account said so after the book had opened.
     private(set) var placeOffer = JumpBack<ReadingPlace>()
@@ -604,9 +604,6 @@ final class ReaderModel {
 
     func dismissPlaceOffer() { placeOffer.clear() }
 
-    /// Whether "Set my place here" can share the place (the file is linked to the shelf).
-    var canSetPlace: Bool { syncer != nil && library.book(id: bookId)?.shelfEntryId != nil }
-
     /// Makes the page on screen the reader's place, even when it's behind where they were:
     /// saved here, and sent to their shelf, spoiler gate and clubs. Progress otherwise only
     /// moves forward on its own, so this is how a reader who got marked too far along (or
@@ -649,25 +646,7 @@ final class ReaderModel {
         PlaceSync.shared.changed()
         // The place may have moved back: recaps must stop at the new place too.
         prepareRecaps()
-        let place = chapter ?? Percent.text(percent)
-        let earlier = placeSend
-        placeSend = Task {
-            await earlier?.value
-            do {
-                try await syncer?.setPlace()
-                showPlaceNotice("Your place is now \(place)")
-            } catch {
-                showPlaceNotice("Couldn't update your place. Try again when you're online.")
-            }
-        }
-    }
-
-    private func showPlaceNotice(_ text: String) {
-        placeNotice = text
-        Task {
-            try? await Task.sleep(for: .seconds(3))
-            if placeNotice == text { placeNotice = nil }
-        }
+        placeSender.send(chapter ?? Percent.text(percent), with: syncer)
     }
 
     /// Where `percent` of the way through the book is, once every chapter is measured.

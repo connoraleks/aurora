@@ -6,7 +6,9 @@ import { removeShelfGoalAction, saveShelfGoalAction, type FinishState } from "@/
 import { BookMenu } from "@/components/book-menu";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
+import { QuietButton } from "@/components/ui/quiet-button";
 import { latestFinishBy } from "@/domain/finish-by";
 import { countFinished, goalOrder, shelfGoalLine, shelfGoalPace, type ShelfGoal } from "@/domain/shelf-goals";
 import { cn } from "@/lib/cn";
@@ -27,7 +29,6 @@ interface Shelf {
   entryIds: string[];
 }
 
-const quietLink = "tap-target self-start text-sm text-ink-faint hover:text-ink";
 const labelClass = "flex flex-col gap-1.5 text-sm font-medium text-ink";
 /** Covers in a goal's row before the rest become "+4". */
 const COVERS_SHOWN = 8;
@@ -106,14 +107,10 @@ export function ShelfGoals({
                 {open === shelf.id ? (
                   <div className="flex animate-settle-in flex-col gap-3 border-t border-line pt-4">
                     <ShelfGoalForm {...form} goal={goal} shelf={shelf} />
-                    <button type="button" onClick={close} className={quietLink}>
-                      Cancel
-                    </button>
+                    <QuietButton onClick={close}>Cancel</QuietButton>
                   </div>
                 ) : (
-                  <button type="button" onClick={() => setOpen(shelf.id)} aria-label={`Change ${shelf.name}`} className={quietLink}>
-                    Change
-                  </button>
+                  <QuietButton onClick={() => setOpen(shelf.id)} aria-label={`Change ${shelf.name}`}>Change</QuietButton>
                 )}
               </li>
             );
@@ -123,9 +120,7 @@ export function ShelfGoals({
       {open === "new" ? (
         <div className={cn("flex animate-settle-in flex-col gap-3", shown.length > 0 && "border-t border-line pt-5")}>
           <ShelfGoalForm {...form} shelves={shelves.filter((s) => s.entryIds.length > 0 && !goals.some((g) => g.shelfId === s.id))} />
-          <button type="button" onClick={close} className={quietLink}>
-            Cancel
-          </button>
+          <QuietButton onClick={close}>Cancel</QuietButton>
         </div>
       ) : (
         books.length > 0 && (
@@ -280,11 +275,7 @@ function ShelfGoalForm({
           </button>
         )}
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText>{error}</ErrorText>}
     </form>
   );
 }

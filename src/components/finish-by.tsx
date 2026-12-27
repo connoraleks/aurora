@@ -5,8 +5,10 @@ import { useActionState, useState } from "react";
 import { setFinishByAction, type FinishState } from "@/app/(app)/goals/actions";
 import { BookCoverLink } from "@/components/book-links";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
 import { ProgressBar } from "@/components/ui/progress";
+import { QuietButton } from "@/components/ui/quiet-button";
 import {
   finishByLabel,
   finishPlan,
@@ -19,7 +21,6 @@ import {
 import { addDays } from "@/domain/stats";
 import { cn } from "@/lib/cn";
 
-const quietLink = "tap-target self-start text-sm text-ink-faint hover:text-ink";
 const selectClass =
   "h-10 w-full rounded-xl border border-field-edge bg-surface-sunken px-3 text-[15px] text-ink transition-colors focus:border-focus";
 
@@ -93,11 +94,7 @@ export function FinishByForm({
           </button>
         )}
       </div>
-      {state.error && (
-        <p role="alert" className="text-sm text-danger">
-          {state.error}
-        </p>
-      )}
+      {state.error && <ErrorText>{state.error}</ErrorText>}
     </form>
   );
 }
@@ -157,14 +154,12 @@ export function FinishBooks({
                   <ProgressBar value={book.copy.percent} label={`${book.title} progress`} />
                   <p className="text-sm text-ink">{planLine(finishPlan(book.copy, goal.finishBy, today, average), goal.finishBy, today)}</p>
                   {open !== goal.userBookId && (
-                    <button
-                      type="button"
+                    <QuietButton
                       onClick={() => setOpen(goal.userBookId)}
-                      className={quietLink}
                       aria-label={goal.club ? `Pick your own date for ${book.title}` : `Change the date for ${book.title}`}
                     >
                       {goal.club ? "Pick your own date" : "Change"}
-                    </button>
+                    </QuietButton>
                   )}
                 </div>
               </div>
@@ -179,9 +174,7 @@ export function FinishBooks({
                     average={average}
                     onDone={() => setOpen(null)}
                   />
-                  <button type="button" onClick={() => setOpen(null)} className={quietLink}>
-                    Cancel
-                  </button>
+                  <QuietButton onClick={() => setOpen(null)}>Cancel</QuietButton>
                 </div>
               )}
             </li>
@@ -210,9 +203,7 @@ export function FinishBooks({
             average={average}
             onDone={() => setOpen(null)}
           />
-          <button type="button" onClick={() => setOpen(null)} className={quietLink}>
-            Cancel
-          </button>
+          <QuietButton onClick={() => setOpen(null)}>Cancel</QuietButton>
         </div>
       ) : (
         free.length > 0 && (

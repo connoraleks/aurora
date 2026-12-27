@@ -1,14 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { CandidateList } from "@/components/candidate-list";
 import { SectionCard } from "@/components/ui/section-card";
-import type { BookCandidate } from "@/domain/book-search";
+import { useCatalogSearch } from "@/components/use-catalog-search";
 import { byHandHref, withoutShown } from "@/domain/search";
 import { useNoResultsSignal } from "@/lib/usage-client";
 import { useTally } from "./tally";
-
 
 /**
  * Books from the catalogs (instant matches from our own index first, then Open Library and
@@ -19,49 +17,18 @@ import { useTally } from "./tally";
  * the page never says "Nothing matches" about a book it couldn't look for.
  */
 export function CatalogBooks({ q, limit, more, shown = [], quiet = false }: { q: string; limit: number; more?: string; shown?: string[]; quiet?: boolean }) {
-  const [found, setFound] = useState<{ q: string; books: BookCandidate[] }>({ q: "", books: [] });
-  const [status, setStatus] = useState<"loading" | "error" | "done">("loading");
+  const search = useCatalogSearch("books", q, { waitMs: 150, instant: true });
+  const found = search.found?.results ?? [];
+  const status = search.status === "idle" ? "loading" : search.status;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const get = async (suggest: boolean) => {
-      const res = await fetch(`/api/v1/books/search?q=${encodeURIComponent(q)}${suggest ? "&suggest=1" : ""}`, { signal: controller.signal });
-      if (!res.ok) throw new Error(String(res.status));
-      return (await res.json()) as { results: BookCandidate[] };
-    };
-    let answered = false;
-    // Deferred a tick so typing quickly doesn't start a search per letter.
-    const timer = setTimeout(() => {
-      setStatus("loading");
-      get(true)
-        .then((body) => {
-          if (!answered && !controller.signal.aborted && body.results.length) setFound({ q, books: body.results });
-        })
-        .catch(() => {});
-      get(false)
-        .then((body) => {
-          answered = true;
-          setFound({ q, books: body.results });
-          setStatus("done");
-        })
-        .catch((error) => {
-          if ((error as Error).name !== "AbortError") setStatus("error");
-        });
-    }, 150);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q]);
-
-  const fresh = withoutShown(found.books, shown);
+  const fresh = withoutShown(found, shown);
   const books = fresh.slice(0, limit);
-  useNoResultsSignal("book", status === "done" && found.books.length === 0);
+  useNoResultsSignal("book", status === "done" && found.length === 0);
   // Books already listed under "In your library" were counted there.
   useTally("books", books.length > 0 || status === "error" ? "some" : status === "loading" ? "loading" : "none");
 
   // Everything the catalogs found is already listed under "In your library".
-  if (status === "done" && fresh.length === 0 && found.books.length > 0) return null;
+  if (status === "done" && fresh.length === 0 && found.length > 0) return null;
   if (quiet && status === "done" && books.length === 0) return null;
 
   return (

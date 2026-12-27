@@ -5,7 +5,9 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { pinAchievementAction } from "@/app/(app)/achievement-actions";
 import { setKeepsakeAction } from "@/app/(app)/keepsake-actions";
 import { CATEGORY_TITLES, type AchievementCategory, type AchievementView } from "@/domain/achievements";
+import { dayKey, formatDay } from "@/domain/days";
 import { KEEPSAKE_INFO, keepsakeFor, type Keepsake } from "@/domain/shelf-look";
+import { formatCount } from "@/domain/words";
 import { AchievementStamp } from "./achievement-stamp";
 import { KeepsakeMark } from "./shelf-look";
 import { Button } from "./ui/button";
@@ -24,6 +26,7 @@ export function TrophyCase({
   front,
   isMe,
   firstName,
+  timeZone,
   keepsakesOut = [],
 }: {
   views: AchievementView[];
@@ -31,6 +34,8 @@ export function TrophyCase({
   front: AchievementView[];
   isMe: boolean;
   firstName: string;
+  /** The viewer's, for the day a stamp was earned. */
+  timeZone: string;
   /** Your own profile: the keepsakes set out on your shelf now (a stamp's comes with it). */
   keepsakesOut?: readonly Keepsake[];
 }) {
@@ -86,7 +91,7 @@ export function TrophyCase({
             </ul>
           )}
 
-          {detail && <Detail view={detail} isMe={isMe} keepsakesOut={keepsakesOut} onClose={closeDetail} />}
+          {detail && <Detail view={detail} isMe={isMe} timeZone={timeZone} keepsakesOut={keepsakesOut} onClose={closeDetail} />}
 
           {listed.length > front.length && (
             <div className="flex flex-col gap-4">
@@ -143,11 +148,13 @@ export function TrophyCase({
 function Detail({
   view,
   isMe,
+  timeZone,
   keepsakesOut,
   onClose,
 }: {
   view: AchievementView;
   isMe: boolean;
+  timeZone: string;
   keepsakesOut: readonly Keepsake[];
   onClose: () => void;
 }) {
@@ -176,7 +183,7 @@ function Detail({
         {view.earnedText && <p className="text-sm text-ink">{view.earnedText}</p>}
         {view.earnedAt && (
           <p className="text-xs text-ink-faint">
-            Earned {new Date(view.earnedAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
+            Earned {formatDay(dayKey(view.earnedAt, timeZone), { month: "long", day: "numeric", year: "numeric" })}
           </p>
         )}
         {view.next && (
@@ -187,7 +194,7 @@ function Detail({
             </p>
             <ProgressBar value={view.next.fraction * 100} label={`${view.name} progress`} />
             <p className="text-xs text-ink-faint tabular-nums">
-              {Math.floor(view.next.value).toLocaleString()} of {view.next.target.toLocaleString()}
+              {formatCount(Math.floor(view.next.value))} of {formatCount(view.next.target)}
             </p>
           </div>
         )}

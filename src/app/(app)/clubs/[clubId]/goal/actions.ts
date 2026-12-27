@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { CLUB_GOAL_LIMITS, clubGoalPath } from "@/domain/club-goals";
+import { formatCount } from "@/domain/words";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ClubGoalState {
@@ -24,7 +25,7 @@ const schema = z
       ctx.addIssue({
         code: "custom",
         path: ["target"],
-        message: `Pick between ${min.toLocaleString("en-US")} and ${max.toLocaleString("en-US")} ${v.kind}.`,
+        message: `Pick between ${formatCount(min)} and ${formatCount(max)} ${v.kind}.`,
       });
     }
   });

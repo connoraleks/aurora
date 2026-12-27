@@ -7,6 +7,7 @@ import {
   seriesHint,
   type OpenLibraryWork,
 } from "./discovery";
+import { listed, listedShort } from "./words";
 
 // Kept here too, where the similar-books guards were first written.
 export { isCollection };
@@ -460,9 +461,7 @@ export function laterInSeries(title: string, subtitle: string | null = null): bo
 
 /** "Space flight and survival, like Project Hail Mary" */
 export function similarReason(shared: string[], seedTitle: string): string {
-  const [a, b] = shared;
-  const what = b ? `${cap(a)} and ${b}` : cap(a);
-  return `${what}, like ${shortTitle(seedTitle)}`;
+  return `${cap(listed(shared.slice(0, 2)))}, like ${shortTitle(seedTitle)}`;
 }
 
 /** "Shares space flight, survival and hard science fiction" */
@@ -470,7 +469,7 @@ export function sharedNote(subjects: string[]): string {
   const s = subjects.slice(0, 3);
   if (s.length === 0) return "";
   if (s.length === 1) return `About ${s[0]}`;
-  return `Shares ${s.slice(0, -1).join(", ")} and ${s[s.length - 1]}`;
+  return `Shares ${listed(s)}`;
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -530,10 +529,7 @@ export function closestSeed<T extends { profile: SubjectProfile }>(
 
 /** "Piranesi, Circe and 2 more" */
 export function titleList(titles: string[]): string {
-  const t = titles.map(shortTitle);
-  if (t.length <= 2) return t.join(" and ");
-  if (t.length === 3) return `${t[0]}, ${t[1]} and ${t[2]}`;
-  return `${t[0]}, ${t[1]} and ${t.length - 2} more`;
+  return listedShort(titles.map(shortTitle));
 }
 
 /**

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_THEMES, quoteCardFileName, quoteCardProblem } from "@/domain/quote-card";
 import { QUOTE_MAX, cleanQuote } from "@/domain/quotes";
+import { formatCount } from "@/domain/words";
 import { renderQuoteCard } from "@/lib/quote-card";
 import { loadCardBookplate } from "@/lib/share-cards";
 import { authenticateRequest } from "@/lib/supabase/request";
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
 
   const body = cleanQuote(input.body);
   if ([...body].length > QUOTE_MAX) {
-    return NextResponse.json({ error: "too_long", message: `Quotes can be ${QUOTE_MAX.toLocaleString("en")} characters at most.` }, { status: 422 });
+    return NextResponse.json({ error: "too_long", message: `Quotes can be ${formatCount(QUOTE_MAX)} characters at most.` }, { status: 422 });
   }
   const problem = quoteCardProblem(body, input.shape);
   if (problem) return NextResponse.json({ error: "too_long", message: problem }, { status: 422 });

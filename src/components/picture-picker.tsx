@@ -7,6 +7,8 @@ import { BookplateMark } from "@/components/bookplate";
 import { ProfilePictureMark } from "@/components/profile-picture";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
+import { Cross } from "@/components/ui/menu-icons";
 import { themeRoot } from "@/components/ui/theme-root";
 import { useDialogFocus } from "@/components/ui/use-dialog-focus";
 import { BOOKPLATE_PAPER, type Bookplate } from "@/domain/bookplate";
@@ -140,9 +142,7 @@ export function PicturePicker({
             Profile picture
           </h2>
           <button type="button" onClick={onClose} aria-label="Close" className="-mr-3 flex size-11 flex-none items-center justify-center rounded-full text-ink-muted hover:bg-surface-sunken hover:text-ink">
-            <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M4 4l8 8M12 4l-8 8" />
-            </svg>
+            <Cross />
           </button>
         </div>
 
@@ -229,11 +229,7 @@ export function PicturePicker({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-3 px-5 pt-2 pb-4 sm:px-7 sm:pb-6">
-          {error && (
-            <p role="alert" className="mr-auto text-sm text-danger">
-              {error}
-            </p>
-          )}
+          {error && <ErrorText className="mr-auto">{error}</ErrorText>}
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>

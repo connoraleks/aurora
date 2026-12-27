@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { GenreChips } from "@/app/(app)/profile/customize/favorites-picker";
+import { ErrorText } from "@/components/ui/error-text";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import type { Bookplate } from "@/domain/bookplate";
 import type { Profile } from "@/lib/data";
@@ -40,11 +41,7 @@ function PictureRow({ profile, userId, plate }: { profile: Profile; userId: stri
             </Button>
           )}
         </div>
-        {error && (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
+        {error && <ErrorText>{error}</ErrorText>}
       </div>
       {picking && (
         <PicturePicker
