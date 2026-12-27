@@ -5,8 +5,10 @@
  * iPhone in ios/Aurora/Domain/FriendNotes.swift.
  */
 
-import { currentWeekIndex, shortDate, type BuddyWeek } from "./buddy-schedule";
+import { currentWeekIndex, type BuddyWeek } from "./buddy-schedule";
+import { shortDay } from "./days";
 import { reachPercent } from "./progress";
+import { firstName, listed } from "./words";
 
 export const FRIEND_NOTE_MAX = 280;
 /** Readers in one buddy read, the starter included. Bigger groups are what clubs are for. */
@@ -208,8 +210,7 @@ export function sentStatus(note: Pick<FriendNote, "kind" | "reached_at" | "outco
 /** "You're both at 40%", "3 readers", for a buddy read's card. */
 export function buddySummary(read: BuddyRead, viewerId: string): string {
   const others = read.members.filter((m) => m.id !== viewerId);
-  const names = others.map((m) => m.display_name.split(" ")[0]);
-  const list = names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const list = listed(others.map((m) => firstName(m.display_name)));
   if (read.my_status === "invited") return read.invited_by ? `${read.invited_by} invited you` : "You're invited";
   return list ? `With ${list}` : "Waiting for friends to join";
 }
@@ -221,8 +222,8 @@ export function buddySummary(read: BuddyRead, viewerId: string): string {
 export function buddyWeekLine(read: Pick<BuddyRead, "weeks" | "starts_on" | "ends_on">, today: string): string | null {
   const i = currentWeekIndex(read.weeks, today);
   if (i != null) return `This week: ${read.weeks[i].label}`;
-  if (read.starts_on && today < read.starts_on) return `Starts ${shortDate(read.starts_on)}`;
-  if (read.ends_on && today <= read.ends_on) return `Finish by ${shortDate(read.ends_on)}`;
+  if (read.starts_on && today < read.starts_on) return `Starts ${shortDay(read.starts_on)}`;
+  if (read.ends_on && today <= read.ends_on) return `Finish by ${shortDay(read.ends_on)}`;
   return null;
 }
 

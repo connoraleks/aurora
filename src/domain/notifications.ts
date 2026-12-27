@@ -9,6 +9,7 @@ import { ACHIEVEMENTS } from "./achievements";
 import { clubGoalPath, clubGoalTitle } from "./club-goals";
 import { planAmount } from "./finish-by";
 import { duelTitle, questTitle, type DuelMetric } from "./competition";
+import { formatDay } from "./days";
 import { formatMeetingTime } from "./meetings";
 import { displayText } from "./moderation";
 import { reachPercent } from "./progress";
@@ -295,13 +296,13 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       return { title: who <= 1 ? `${actor} joined your buddy read of ${book}` : `${actor} and ${others(who - 1)} joined your buddy read of ${book}`, body: null, href: buddyPath };
     }
     case "buddy_week": {
-      const by = d.ends_on ? `by ${new Date(`${d.ends_on.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}` : "";
+      const by = d.ends_on ? `by ${formatDay(d.ends_on, { weekday: "short", month: "short", day: "numeric" })}` : "";
       const which = d.week && d.weeks ? `Week ${d.week} of ${d.weeks}` : "A new week";
       const body = [d.label, by].filter(Boolean).join(", ");
       return { title: `${which} starts in your buddy read of ${book}`, body: body ? `${body}.` : null, href: buddyPath };
     }
     case "finish_behind": {
-      const by = d.finish_by ? new Date(`${d.finish_by.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : null;
+      const by = d.finish_by ? formatDay(d.finish_by, { month: "long", day: "numeric" }) : null;
       return {
         // "Behind" is wrong for a book that isn't started (a date on a Want to read book).
         title: d.started === false ? `Time to start ${book}` : `You're a little behind in ${book}`,

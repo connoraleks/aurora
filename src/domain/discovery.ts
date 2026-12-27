@@ -1,6 +1,7 @@
 import { parseOpenLibrary, type BookCandidate } from "./book-search";
 import { spellFractions } from "./covers";
 import { genresFromSubjects } from "./genres";
+import { firstName, listedShort } from "./words";
 
 /**
  * Discover: suggestion rows for the Library tab. Pure helpers (keys, parsing, ranking), so
@@ -250,12 +251,9 @@ export const stars = (rating10: number) => `${(rating10 / 2).toFixed(rating10 % 
 /** "Maya rated it 4.5★", "Maya and Sam loved this", "Maya, Sam and 2 others loved this". */
 export function friendsReason(people: { displayName: string; rating: number }[]): string {
   if (people.length === 0) return "Loved by your friends";
-  const first = people[0].displayName.split(/\s+/)[0];
-  if (people.length === 1) return `${first} rated it ${stars(people[0].rating)}`;
-  const second = people[1].displayName.split(/\s+/)[0];
-  if (people.length === 2) return `${first} and ${second} loved this`;
-  const rest = people.length - 2;
-  return `${first}, ${second} and ${rest} ${rest === 1 ? "other" : "others"} loved this`;
+  const names = people.map((p) => firstName(p.displayName));
+  if (people.length === 1) return `${names[0]} rated it ${stars(people[0].rating)}`;
+  return `${listedShort(names, { most: 2, rest: "others" })} loved this`;
 }
 
 /**
@@ -445,14 +443,8 @@ export function withinTaste(s: Suggestion, avoid: string[], maxPages: number | n
   return !(maxPages && pages && pages > maxPages);
 }
 
-const firstName = (name: string) => name.split(/\s+/)[0];
-
-function names(list: { display_name: string }[]): string {
-  const n = list.map((p) => firstName(p.display_name));
-  if (n.length === 1) return n[0];
-  if (n.length === 2) return `${n[0]} and ${n[1]}`;
-  return `${n[0]}, ${n[1]} and ${n.length - 2} more`;
-}
+/** "Maya", "Maya and Sam", "Maya, Sam and 1 more" */
+export const socialNames = (people: { display_name: string }[]): string => listedShort(people.map((p) => firstName(p.display_name)), { most: 2 });
 
 /** "Sam wants to read this too", "Maya loved it", or both. */
 export function socialLine(
@@ -464,9 +456,9 @@ export function socialLine(
     parts.push(
       loved.length === 1 && loved[0].rating
         ? `${firstName(loved[0].display_name)} rated it ${stars(loved[0].rating)}`
-        : `${names(loved)} loved it`,
+        : `${socialNames(loved)} loved it`,
     );
-  if (wants.length) parts.push(`${names(wants)} ${wants.length === 1 ? "wants" : "want"} to read it`);
+  if (wants.length) parts.push(`${socialNames(wants)} ${wants.length === 1 ? "wants" : "want"} to read it`);
   return parts.length ? parts.join(" · ") : null;
 }
 

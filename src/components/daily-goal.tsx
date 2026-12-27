@@ -3,12 +3,10 @@
 import { useState } from "react";
 import { DailyGoalForm } from "@/components/daily-goal-form";
 import { GoalRing } from "@/components/reading-goal";
+import { formatDay } from "@/domain/days";
 import { describeToday, describeWeek, type DailyGoalUnit, type Ring } from "@/domain/rings";
 import { readOnDay, type DayActivity } from "@/domain/stats";
 import { cn } from "@/lib/cn";
-
-const letter = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "narrow" });
 
 /**
  * Today's goal and the reading days of the past week, with the form that changes both behind
@@ -56,7 +54,7 @@ export function DailyGoal({
             {days.map((day) => (
               <span key={day.date} className="flex flex-col items-center gap-1.5 text-xs text-ink-muted">
                 <span className={cn("size-5 rounded-full", readOnDay(day) ? "bg-success" : "border-2 border-field-edge")} />
-                {letter(day.date)}
+                {formatDay(day.date, { weekday: "narrow" })}
               </span>
             ))}
           </div>

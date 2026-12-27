@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { useCatalogSearch } from "@/components/use-catalog-search";
 import { knownLabel } from "@/domain/book-search";
+import { localToday } from "@/domain/days";
 import { useNoResultsSignal } from "@/lib/usage-client";
 import { addBookAction, type FormState } from "../actions";
 
@@ -86,7 +87,7 @@ function ClubStatusFields({ clubId }: { clubId: string }) {
 function ShelfFields() {
   const [status, setStatus] = useState("reading");
   const [when, setWhen] = useState("earlier");
-  const [today] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const [today] = useState(() => localToday());
   return (
     <>
       <select

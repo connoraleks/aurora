@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { FinishMomentPlayer } from "@/components/finish-moment";
 import { PublicPageSwitch } from "@/components/public-page-switch";
+import { localToday } from "@/domain/days";
 import { FINISH_MOMENTS, FINISH_MOMENT_HINTS, FINISH_MOMENT_LABELS, FINISH_MOMENT_SCOPE, stampDate, type FinishMoment } from "@/domain/finish-moment";
 import {
   FORMATS,
@@ -101,12 +102,6 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint: strin
   );
 }
 
-/** Today in this browser, as YYYY-MM-DD: the day a stamp would carry if you finished a book now. */
-function localDay(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
-
 /**
  * "When you finish a book": a stamp, confetti or nothing. Picking one saves it and plays it
  * once, so you see what you chose; "See it again" replays it.
@@ -116,7 +111,7 @@ function FinishMomentSetting({ initial }: { initial: FinishMoment }) {
   const [play, setPlay] = useState<{ key: number; date: string } | null>(null);
   const [status, setStatus] = useState<"idle" | "saved" | string>("idle");
   const [pending, startTransition] = useTransition();
-  const show = () => setPlay((p) => ({ key: (p?.key ?? 0) + 1, date: stampDate(localDay()) }));
+  const show = () => setPlay((p) => ({ key: (p?.key ?? 0) + 1, date: stampDate(localToday()) }));
 
   return (
     <div className="flex flex-col gap-2">

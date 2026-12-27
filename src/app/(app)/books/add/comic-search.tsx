@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { useCatalogSearch } from "@/components/use-catalog-search";
 import { comicLabel, type ComicIssue, type ComicSeries } from "@/domain/comics";
+import { localToday } from "@/domain/days";
 import { useNoResultsSignal } from "@/lib/usage-client";
 import { addBookAction, addComicSeriesAction, type FormState } from "../actions";
 import { PlacementFields } from "./book-search";
@@ -187,7 +188,7 @@ const selectClass = "h-10 rounded-xl border border-line bg-surface-sunken px-3 t
 function WholeSeries({ series, count, covered }: { series: ComicSeries; count: number | null; covered: string | null }) {
   const [state, action, pending] = useActionState<FormState, FormData>(addComicSeriesAction, {});
   const [when, setWhen] = useState("earlier");
-  const [today] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const [today] = useState(() => localToday());
   const noun = series.kind === "issue" ? "issues" : "volumes";
   return (
     <form action={action} className="glass flex flex-col gap-3 rounded-2xl p-4">

@@ -3,8 +3,10 @@
  * The iPhone app mirrors this in ios/Aurora/Domain/FinishPlan.swift, and the reminder in
  * supabase/migrations/20270316000200_finish_by.sql does the same sum.
  */
+import { formatDay } from "./days";
 import type { ReadingFormat } from "./progress";
 import { addDays, dayEffort, daysBetween, formatCount, type DayActivity } from "./stats";
+import { counted } from "./words";
 
 export type PlanUnit = "pages" | "minutes" | "percent";
 
@@ -64,8 +66,7 @@ export function dailyAverage(days: ReadonlyMap<string, DayActivity>, today: stri
 
 /** "January 10", with the year only when it is far enough off to wonder which one. */
 export function planDate(date: string, today: string): string {
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
-    timeZone: "UTC",
+  return formatDay(date, {
     month: "long",
     day: "numeric",
     ...(Math.abs(daysBetween(today, date)) < 300 ? {} : { year: "numeric" }),
@@ -75,8 +76,7 @@ export function planDate(date: string, today: string): string {
 /** "14 pages", "1 minute", "3%". */
 export function planAmount(count: number, unit: PlanUnit): string {
   if (unit === "percent") return `${count}%`;
-  const name = unit === "pages" ? "page" : "minute";
-  return `${formatCount(count)} ${name}${count === 1 ? "" : "s"}`;
+  return counted(count, unit === "pages" ? "page" : "minute");
 }
 
 /** What finishing by `finishBy` takes. Null once the day has passed or the book is done. */

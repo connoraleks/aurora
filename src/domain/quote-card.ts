@@ -1,3 +1,4 @@
+import { formatCount } from "./words";
 /**
  * The share card: a quote drawn as a picture, square for feeds or tall for stories, in the
  * Night or Paper look. This module decides how big the words can be and when a passage is
@@ -71,7 +72,7 @@ export function quoteCardCapacity(shape: QuoteCardShape): number {
 export function quoteCardProblem(body: string, shape: QuoteCardShape): string | null {
   if (!body.trim()) return "There's no passage to put on a card.";
   if (quoteCardFit(body, shape)) return null;
-  const max = quoteCardCapacity(shape).toLocaleString("en");
+  const max = formatCount(quoteCardCapacity(shape));
   return shape === "square" && quoteCardFit(body, "tall")
     ? `That's too long for a square card (about ${max} characters fit). Try the tall one, or trim the passage.`
     : `That's too long for a card (about ${max} characters fit). Trim the passage to share it as a picture.`;

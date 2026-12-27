@@ -11,8 +11,9 @@
 
 import { rgbOf } from "./color";
 import type { WalletTheme } from "./card-theme";
+import { formatDay } from "./days";
 import type { LibraryCardData } from "./share-card";
-import { formatCount } from "./stats";
+import { formatCount } from "./words";
 
 export interface WalletCardOptions {
   /** "pass.com.…", from the signing certificate. */
@@ -40,7 +41,7 @@ function rgb(hex: string): string {
   return `rgb(${rgbOf(hex).join(", ")})`;
 }
 
-const longDay = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+const longDay = (date: string) => formatDay(date, { month: "long", day: "numeric", year: "numeric" });
 
 /** The card's pass.json. */
 export function walletPass(d: LibraryCardData, { passType, teamId, serial, pageUrl, madeOn, colors }: WalletCardOptions) {

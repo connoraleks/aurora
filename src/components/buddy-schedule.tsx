@@ -5,7 +5,8 @@ import { setBuddyScheduleAction } from "@/app/(app)/books/friend-note-actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
-import { LABEL_MAX, MAX_WEEKS, currentWeekIndex, datesLine, shortDate, splitIntoWeeks, weekCount, weekStatus, type BuddyWeek, type ScheduleChapter } from "@/domain/buddy-schedule";
+import { LABEL_MAX, MAX_WEEKS, currentWeekIndex, datesLine, splitIntoWeeks, weekCount, weekStatus, type BuddyWeek, type ScheduleChapter } from "@/domain/buddy-schedule";
+import { shortDay } from "@/domain/days";
 import { isBuddyHost, type BuddyRead } from "@/domain/friend-notes";
 
 const STATUS: Record<ReturnType<typeof weekStatus>, string | null> = { done: "Done", now: "This week", behind: "Catch up", later: null };
@@ -21,7 +22,7 @@ function WeekList({ weeks, myPercent, today }: { weeks: BuddyWeek[]; myPercent: 
           <li key={`${i}-${w.starts_on}`} className={`flex items-center gap-3 py-2.5 ${i === current ? "font-medium" : ""}`} aria-current={i === current ? "step" : undefined}>
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-xs text-ink-faint">
-                Week {i + 1} · {shortDate(w.starts_on)} – {shortDate(w.ends_on)}
+                Week {i + 1} · {shortDay(w.starts_on)} – {shortDay(w.ends_on)}
               </span>
               <span className="truncate text-sm text-ink">{w.label}</span>
             </div>
@@ -104,7 +105,7 @@ export function BuddySchedule({ read, viewerId, chapters, pageCount, today }: { 
             {weeks.map((w, i) => (
               <li key={`${i}-${w.starts_on}`} className="flex flex-col gap-1">
                 <span className="text-xs text-ink-faint">
-                  Week {i + 1} · {shortDate(w.starts_on)} – {shortDate(w.ends_on)}
+                  Week {i + 1} · {shortDay(w.starts_on)} – {shortDay(w.ends_on)}
                 </span>
                 <Input
                   value={w.label}

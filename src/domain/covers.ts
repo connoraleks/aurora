@@ -1,3 +1,4 @@
+import { formatCount } from "./words";
 /**
  * Choosing a book's cover from its editions.
  *
@@ -289,7 +290,7 @@ export function coverOptions(editions: Edition[], workTitle: string, lang: strin
         e.publishDate && /\d{4}/.exec(e.publishDate)?.[0],
         e.format,
         // Hardcover's data, credited where it's shown.
-        readersOf(e) ? `${readersOf(e).toLocaleString("en-US")} readers on Hardcover` : null,
+        readersOf(e) ? `${formatCount(readersOf(e))} readers on Hardcover` : null,
       ]
         .filter(Boolean)
         .join(" · ") || e.title,
