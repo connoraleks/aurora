@@ -208,7 +208,7 @@ final class LendingTests: XCTestCase {
         XCTAssertTrue(yours[0].waiting.isEmpty)
         let borrowed: [Borrowing] = try rows(#"[{"id":"\#(id)","user_book_id":"\#(id)","status":"lent","book":\#(title)},{"id":"\#(id)","user_book_id":"\#(id)","status":"returned","book":\#(title)}]"#)
         XCTAssertEqual(borrowed.count, 1)
-        let free: [FreeBook] = try rows(#"[{"id":"\#(id)","title":"Emma","authors":[],"cover_url":null,"ebook":true,"audiobook":true,"mine":false}]"#)
+        let free: [FreeToShareBook] = try rows(#"[{"id":"\#(id)","title":"Emma","authors":[],"cover_url":null,"ebook":true,"audiobook":true,"mine":false}]"#)
         XCTAssertEqual(free.map(\.formats), ["Ebook and audiobook"])
     }
 

@@ -21,11 +21,11 @@ struct LendingShelfView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(ShelfLook.storageKey) private var shelfLookStored = ""
     @State private var copies: [FriendCopy] = []
-    @State private var free: [FreeBook] = []
+    @State private var free: [FreeToShareBook] = []
     @State private var loaded = false
     /// One friend's copies only.
     @State private var friend: UUID?
-    @State private var sending: FreeBook?
+    @State private var sending: FreeToShareBook?
 
     var body: some View {
         let friends = Lending.friends(copies)

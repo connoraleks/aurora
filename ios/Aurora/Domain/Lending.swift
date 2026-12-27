@@ -279,7 +279,7 @@ struct FriendCopy: Decodable, Identifiable, Hashable {
 }
 
 /// A book out of copyright with a free edition, to send to a friend.
-struct FreeBook: Decodable, Identifiable, Hashable {
+struct FreeToShareBook: Decodable, Identifiable, Hashable {
     let book: SpaceBook
     let ebook: Bool
     let audiobook: Bool

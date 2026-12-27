@@ -33,7 +33,7 @@ extension AuroraAPI {
     }
 
     /// Public domain books with a free edition, the ones in your library first.
-    func freeToShare(limit: Int = 12) async -> [FreeBook] {
+    func freeToShare(limit: Int = 12) async -> [FreeToShareBook] {
         struct Params: Encodable { let p_limit: Int }
         return await lendingRows { try await client.rpc("free_to_share", params: Params(p_limit: limit)).execute().value } ?? []
     }
