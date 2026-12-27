@@ -97,19 +97,29 @@ struct PageWash {
     /// Bars floating over the page: a ready-made theme's color in Paper too, where raised panels
     /// are plain; your own color's cards.
     let bar: Color
+    /// See-through cards on the page: the app's own, or white glass over a book's light page, where
+    /// their cream would hide the theme's hue (AppTheme.readerPaper).
+    let surface = Theme.inReader(Theme.UI.surface, reader: UIColor(white: 1, alpha: 0.5))
 
     init?(_ theme: PageTheme) {
         guard let night = AppTheme.pageColors(theme, .night), let paper = AppTheme.pageColors(theme, .paper) else { return nil }
-        gradient = LinearGradient(colors: zip(night, paper).map { Self.color($0, $1) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+        // A color you picked is the page exactly, in a reader's sheets too; only its bars are fitted.
+        let own = AppTheme.trueColor(theme)
+        let tones = own.map { [$0, $0] } ?? AppTheme.washStops(theme) ?? paper
+        gradient = LinearGradient(colors: zip(zip(night, paper), tones).map { Self.color($0.0, $0.1, tone: own == nil ? $1 : nil) }, startPoint: .topLeading, endPoint: .bottomTrailing)
         let plainNight = AppTheme.pagePlain(theme, .night)
         let plainPaper = AppTheme.pagePlain(theme, .paper)
-        bg = Self.color(plainNight.bg, plainPaper.bg)
-        raised = Self.color(plainNight.raised, plainPaper.raised)
-        bar = Self.color(plainNight.raised, AppTheme.trueColor(theme) == nil ? plainPaper.bg : plainPaper.raised)
+        // Over your own color, menus and bars are your cards: in their color, when they have one.
+        let cards = own == nil ? nil : AppTheme.cardTone(theme, .paper)
+        bg = Self.color(plainNight.bg, plainPaper.bg, tone: own == nil ? tones[1] : nil)
+        raised = Self.color(plainNight.raised, plainPaper.raised, tone: cards ?? tones[1])
+        bar = Self.color(plainNight.raised, own == nil ? plainPaper.bg : plainPaper.raised, tone: cards ?? tones[1])
     }
 
-    fileprivate static func color(_ night: String, _ paper: String) -> Color {
-        Theme.dynamic(light: UIColor(hex: paper), dark: UIColor(hex: night))
+    /// `tone`: whose hue it wears over a book's light page; nil keeps `paper` there.
+    fileprivate static func color(_ night: String, _ paper: String, tone: String?) -> Color {
+        let reader = tone.map { UIColor(hex: AppTheme.readerPaper(paper, tone: $0)) }
+        return Theme.inReader(Theme.dynamicColor(light: UIColor(hex: paper), dark: UIColor(hex: night)), reader: reader)
     }
 }
 
@@ -161,7 +171,7 @@ private struct PageLook {
             return Theme.dynamic(light: pane(.paper), dark: pane(.night))
         }
         guard let night = AppTheme.cardFill(theme, .night), let paper = AppTheme.cardFill(theme, .paper) else { return nil }
-        return PageWash.color(night, paper)
+        return PageWash.color(night, paper, tone: AppTheme.cardTone(theme, .paper))
     }
 }
 
