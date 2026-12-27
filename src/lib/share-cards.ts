@@ -39,6 +39,8 @@ import { loadClubLook } from "@/lib/club-look";
 import type { PageTheme } from "@/domain/profile-space";
 import { clubShowingCard, type ClubShowingCardData } from "@/domain/club-showing";
 import { loadClubShowing } from "@/lib/club-showing";
+import { clubCard, type ClubCardData } from "@/domain/club-room";
+import { loadClubRoom } from "@/lib/club-room";
 import { pickVoteCard, type PickVoteCardData } from "@/domain/pick-vote";
 import { loadMyPickVote } from "@/lib/pick-vote";
 import { loadPrivateBookIds } from "@/lib/private-books";
@@ -579,4 +581,15 @@ export async function loadClubShowingCard(supabase: SupabaseClient, clubId: stri
     supabase.from("clubs").select("name").eq("id", clubId).maybeSingle<{ name: string }>(),
   ]);
   return club && showing?.canShare ? clubShowingCard(club.name, look, showing) : null;
+}
+
+/** A club's card, for its members. The numbers and books are the ones on its page, as this member sees them. */
+export async function loadClubCard(supabase: SupabaseClient, clubId: string, timeZone: string): Promise<ClubCardData | null> {
+  const [room, look, { data: club }, { count }] = await Promise.all([
+    loadClubRoom(supabase, clubId, timeZone),
+    loadClubLook(supabase, clubId),
+    supabase.from("clubs").select("name").eq("id", clubId).maybeSingle<{ name: string }>(),
+    supabase.from("club_memberships").select("user_id", { count: "exact", head: true }).eq("club_id", clubId),
+  ]);
+  return club && room ? clubCard(club.name, look, count ?? 0, room, dayKey(new Date(), timeZone), timeZone) : null;
 }

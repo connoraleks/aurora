@@ -10,6 +10,7 @@ import {
   loadCardBookplate,
   loadCardTheme,
   loadCheckoutCard,
+  loadClubCard,
   loadClubFinishCard,
   loadClubPickCard,
   loadClubShowingCard,
@@ -38,6 +39,7 @@ const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("club_pick"), clubBookId: z.uuid(), ...Look }),
   z.object({ kind: z.literal("club_finish"), clubBookId: z.uuid(), ...Look }),
   z.object({ kind: z.literal("club_showing"), clubId: z.uuid(), ...Look }),
+  z.object({ kind: z.literal("club_card"), clubId: z.uuid(), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("year"), year: z.number().int().min(1900).max(2200), ...Look }),
   z.object({
     kind: z.literal("month"),
@@ -69,6 +71,9 @@ const Body = z.discriminatedUnion("kind", [
  *   { kind: "club_showing", clubId }  the books a club is voting on or suggesting, or has up next: its
  *                                     name, emblem and the books, with no votes and nobody named (for
  *                                     whoever may share it: src/domain/club-showing.ts)
+ *   { kind: "club_card", clubId, tz } the club: its emblem, name and motto, what it has read and books its
+ *                                     members have in common, in the club's color, with nobody named
+ *                                     (members only)
  *   { kind: "year", year }            the books you finished that year, imports included
  *   { kind: "month", month, tz, show, covers }
  *                                     the monthly wrap for "YYYY-MM": `show` picks up to four of its
@@ -113,7 +118,7 @@ export async function POST(request: Request) {
   let fileName = "";
   // Your bookplate stamps your own moments. A club's pick or finish is the club's picture, so it carries
   // the club's emblem instead, when the club has one. A reading match is two readers' picture: neither's plate.
-  const plate = input.kind === "club_pick" || input.kind === "club_finish" || input.kind === "club_showing" || input.kind === "reading_match" ? Promise.resolve(null) : loadCardBookplate(auth.supabase, auth.userId);
+  const plate = input.kind === "club_pick" || input.kind === "club_finish" || input.kind === "club_showing" || input.kind === "club_card" || input.kind === "reading_match" ? Promise.resolve(null) : loadCardBookplate(auth.supabase, auth.userId);
   try {
     if (input.kind === "finished") {
       if ((await loadPrivateBookIds(auth.supabase, auth.userId)).has(input.bookId)) {
@@ -138,6 +143,10 @@ export async function POST(request: Request) {
       const data = await loadClubShowingCard(auth.supabase, input.clubId);
       card = data && { kind: "club_showing", data };
       fileName = shareCardFileName("club_showing", data?.clubName);
+    } else if (input.kind === "club_card") {
+      const data = await loadClubCard(auth.supabase, input.clubId, input.tz);
+      card = data && { kind: "club_card", data };
+      fileName = shareCardFileName("club_card", data?.clubName);
     } else if (input.kind === "month") {
       const data = await loadMonthCard(auth.supabase, auth.userId, input.month, input.tz);
       card = data && { kind: "month", data, show: pickWrapStats(data, input.show), covers: input.covers };

@@ -70,6 +70,25 @@ const pickVotes: ShareCardInput[] = [
   { kind: "pick_vote", data: { eyebrow: "The votes are in", title: "My next read, picked by friends", books: [choice("Dune", 4, true), choice("The Left Hand of Darkness", 1), choice("Frankenstein; or, The Modern Prometheus", 0), choice("It", 4, true)], address: "bookworms.live/pick/k7mq2xwp" } },
 ];
 
+/** A club's card: a full one, and a club made today with no look and nothing read. */
+const clubCards: ShareCardInput[] = [
+  {
+    kind: "club_card",
+    data: {
+      clubName: "The Night Owls",
+      look: { emblem: { frame: "round", ink: "forest", motif: "moon", initials: "NO" }, motto: "One more chapter" },
+      stats: [
+        { value: "4", label: "members" },
+        { value: "124", label: "books read" },
+        { value: "21", label: "in common" },
+        { value: "17", label: "days together" },
+      ],
+      books: ["The Tidewater Almanac", "Ember Season", "The Glass Orchard", "Night Ferry", "Frankenstein; or, The Modern Prometheus"].map((title) => ({ title, coverUrl: null })),
+    },
+  },
+  { kind: "club_card", data: { clubName: "The Thursday Evening Slow Readers of Lower Manhattan", look: { emblem: null, motto: "" }, stats: [{ value: "1", label: "member" }, { value: "1", label: "day together" }], books: [] } },
+];
+
 /** What a club is voting on: one book to more than there's room for, with an emblem and without. */
 const clubShowings: ShareCardInput[] = [1, 2, 4, 5, 8].map((count) => ({
   kind: "club_showing",
@@ -168,6 +187,7 @@ const cards: ShareCardInput[] = [
   },
   // A new reader who switched their name off: no portrait yet, nothing finished, no favorites.
   { kind: "library_card", data: { name: "A Reader With A Very Long Name Indeed", username: "long_name", since: 2027, headline: null, books: 0, favorites: [] }, named: false },
+  ...clubCards,
   ...readingPictures,
 ];
 

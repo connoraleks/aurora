@@ -224,6 +224,7 @@ describe("every function that reads past the tables' rules", () => {
     "shows your people's books, through app.shared_copies()": [
       "ask_to_borrow", // only a copy its owner lends to friends
       "book_people",
+      "club_room", // the members' finished books in common; its counts name no book
       "friends_lending", // friends only, and who has a copy only as app.lending_shows() allows
       "friends_loved",
       "people_signals",
@@ -423,7 +424,7 @@ describe("no read-only function shows a hidden book", () => {
    * to get the privacy rule right. Kept as a list so the control test below fails when a new
    * one joins them, which is the moment to look at how it decides who may see.
    */
-  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "club_vote_books", "club_wishlist_books", "cover_for", "friends_lending", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes"];
+  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "club_room", "club_vote_books", "club_wishlist_books", "cover_for", "friends_lending", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes"];
 
   const call = async (viewer: string, name: string, args: { name: string; type: string }[], picked: unknown[]) => {
     const list = args.map((a, i) => `${a.name} => $${i + 1}::${a.type}`).join(", ");
@@ -513,6 +514,8 @@ describe("no read-only function shows a hidden book", () => {
   it("would notice: once the books are shared, the same sweep finds them", async () => {
     await db.as(priv, (q) => q("update public.user_books set private = false where private"));
     await db.as(hid, (q) => q("update public.user_settings set shelf_visibility = 'friends' where user_id = auth.uid()"));
+    // The club's room names a book once two members have read it.
+    await db.as(hid, (q) => q("insert into public.user_books (book_id, status, progress_percent) values ($1, 'finished', 100)", [hiddenBooks["Private Finished"]]));
     const { leaked } = await sweep(finn);
     const names = [...new Set(Object.keys(leaked).map((k) => k.split("(")[0]))].sort();
     expect(names).toEqual(SHOWS_SHARED_BOOKS);

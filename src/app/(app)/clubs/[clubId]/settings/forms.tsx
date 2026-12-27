@@ -1,5 +1,10 @@
 "use client";
 
+import { cn } from "@/lib/cn";
+import { KeepsakeMark, ShelfSample } from "@/components/shelf-look";
+import { ShelfStyleTiles, Spines } from "@/components/shelf-style-tiles";
+import { ROOM_SHELVES, ROOM_WORDS, toggleRoomKeepsake, type RoomLook } from "@/domain/club-room";
+import { KEEPSAKE_INFO, type Keepsake } from "@/domain/shelf-look";
 import { useActionState, useState, useTransition, type ReactNode } from "react";
 import { ClubEmblem, ClubMotto } from "@/components/club-look";
 import { Alert } from "@/components/ui/alert";
@@ -26,8 +31,9 @@ import {
  * The club's emblem and motto. The emblem is made from the same shapes, inks and drawings as
  * a reader's bookplate; the motto prints in the emblem's ink.
  */
-export function ClubLookForm({ clubId, clubName, saved }: { clubId: string; clubName: string; saved: ClubLook }) {
+export function ClubLookForm({ clubId, clubName, saved, savedRoom, keepsakes }: { clubId: string; clubName: string; saved: ClubLook; savedRoom: RoomLook; keepsakes: Keepsake[] }) {
   const [look, setLook] = useState<ClubLook>(saved);
+  const [room, setRoom] = useState<RoomLook>(savedRoom);
   const [state, setState] = useState<ClubSettingsState>({});
   const [pending, start] = useTransition();
   const problem = bookplateProblem(look.emblem);
@@ -37,10 +43,15 @@ export function ClubLookForm({ clubId, clubName, saved }: { clubId: string; club
     setState({});
   };
 
+  const decorate = (next: RoomLook) => {
+    setRoom(next);
+    setState({});
+  };
+
   function save() {
     start(async () => {
       const stored = clubLookToStore(look);
-      setState(await saveClubLookAction(clubId, stored.emblem, stored.motto ?? ""));
+      setState(await saveClubLookAction(clubId, stored.emblem, stored.motto ?? "", room));
     });
   }
 
@@ -68,6 +79,45 @@ export function ClubLookForm({ clubId, clubName, saved }: { clubId: string; club
           <Input {...props} value={look.motto} onChange={(e) => change({ ...look, motto: e.target.value })} maxLength={CLUB_MOTTO_MAX} placeholder="One more chapter" autoComplete="off" />
         )}
       </Field>
+      <div className="flex flex-col gap-3 border-t border-line pt-5">
+        <div className="flex flex-col gap-1">
+          <h3 className="text-sm font-semibold text-ink">{ROOM_WORDS.room}</h3>
+          <p className="text-sm text-ink-muted">{ROOM_WORDS.decorateIntro}</p>
+        </div>
+        <ShelfSample shelf={room.shelf} className="min-h-24 rounded-2xl border border-line px-6 pt-4">
+          {room.keepsakes[0] && <KeepsakeMark keepsake={room.keepsakes[0]} className="w-12" />}
+          <span className="flex items-end gap-1 px-2">
+            <Spines />
+          </span>
+          {room.keepsakes[1] && <KeepsakeMark keepsake={room.keepsakes[1]} className="w-12" />}
+        </ShelfSample>
+        <div role="group" aria-label={ROOM_WORDS.shelf}>
+          <ShelfStyleTiles styles={ROOM_SHELVES} value={room.shelf} onPick={(shelf) => decorate({ ...room, shelf })} />
+        </div>
+      </div>
+      <div role="group" aria-label={ROOM_WORDS.keepsakes} className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h3 className="text-sm font-semibold text-ink">{ROOM_WORDS.keepsakes}</h3>
+          <p className="text-sm text-ink-muted">{ROOM_WORDS.keepsakesHint}</p>
+        </div>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          {keepsakes.map((keepsake) => {
+            const out = room.keepsakes.includes(keepsake);
+            return (
+              <button
+                key={keepsake}
+                type="button"
+                aria-pressed={out}
+                onClick={() => decorate({ ...room, keepsakes: toggleRoomKeepsake(room.keepsakes, keepsake) })}
+                className={cn("flex min-h-11 flex-col items-center gap-1 rounded-xl border px-2 pt-1 pb-2 text-xs transition-colors", out ? "border-ink bg-surface text-ink" : "border-line text-ink-muted hover:border-line-strong")}
+              >
+                <KeepsakeMark keepsake={keepsake} className="w-12" />
+                {KEEPSAKE_INFO[keepsake].name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       {state.error && <Alert tone="danger">{state.error}</Alert>}
       {state.ok && !pending && <Alert tone="success">{state.ok}</Alert>}
       <div>

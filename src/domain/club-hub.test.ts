@@ -3,10 +3,9 @@ import {
   booksStatus,
   chatStatus,
   clubStanding,
+  finishByShort,
   finishByStatus,
   meetingsStatus,
-  noMeetingLine,
-  peopleStatus,
   pollsStatus,
   readingSince,
   reportsStatus,
@@ -63,35 +62,30 @@ describe("clubStanding", () => {
   });
 });
 
-describe("row statuses", () => {
+describe("tile statuses", () => {
   it("vote", () => {
-    expect(voteStatus(null)).toEqual({ line: "No round open", badge: null });
-    expect(voteStatus(null, 3)).toEqual({ line: "No round open: see what the club wants", badge: null });
-    expect(voteStatus({ title: "Spring", status: "voting" })).toEqual({ line: "Spring: voting open", badge: "Vote" });
-    expect(voteStatus({ title: "Spring", status: "nominating" })).toEqual({
-      line: "Spring: nominations open",
-      badge: "Nominate",
-    });
+    expect(voteStatus(null)).toEqual({ line: "None open", open: false });
+    expect(voteStatus({ title: "Spring", status: "voting" })).toEqual({ line: "Voting is open", open: true });
+    expect(voteStatus({ title: "Spring", status: "nominating" })).toEqual({ line: "Nominations open", open: true });
   });
   it("polls", () => {
-    expect(pollsStatus(0)).toBe("Ask the club a question");
-    expect(pollsStatus(1)).toBe("1 open poll");
-    expect(pollsStatus(2)).toBe("2 open polls");
+    expect(pollsStatus(0)).toBe("None open");
+    expect(pollsStatus(2)).toBe("2 open");
   });
   it("reports", () => {
     expect(reportsStatus(1)).toBe("1 report to look at");
     expect(reportsStatus(2)).toBe("2 reports to look at");
   });
   it("wishlists", () => {
-    expect(wishlistStatus(3, "Dune", 4)).toBe("3 books on 2+ lists, top: Dune");
-    expect(wishlistStatus(0, null, 1)).toBe("1 list brought");
-    expect(wishlistStatus(0, null, 3)).toBe("3 lists: see what everyone wants to read");
-    expect(wishlistStatus(0, null, 0)).toBe("Bring your wishlist to find shared picks");
+    expect(wishlistStatus(3, 4)).toBe("3 in common");
+    expect(wishlistStatus(0, 1)).toBe("1 list");
+    expect(wishlistStatus(0, 3)).toBe("3 lists");
+    expect(wishlistStatus(0, 0)).toBe("Bring yours");
   });
   it("meetings", () => {
-    expect(meetingsStatus(0)).toBe("Nothing scheduled");
-    expect(meetingsStatus(2)).toBe("2 coming up");
-    expect(meetingsStatus(3)).toBe("3 or more coming up");
+    expect(meetingsStatus(null)).toBe("None yet");
+    // The day where the meeting is, not in UTC.
+    expect(meetingsStatus({ starts_at: "2027-01-05T01:00:00Z", timezone: "America/New_York" })).toBe("Jan 4");
   });
   it("finish by", () => {
     expect(finishByStatus(null, "2026-12-26")).toBe("No date set");
@@ -100,6 +94,12 @@ describe("row statuses", () => {
     expect(finishByStatus("2026-12-26", "2026-12-26")).toBe("December 26 · today");
     expect(finishByStatus("2026-12-25", "2026-12-26")).toBe("December 25 · 1 day ago");
     expect(finishByStatus("2026-12-20", "2026-12-26")).toBe("December 20 · 6 days ago");
+  });
+  it("finish by, beside the book's name", () => {
+    expect(finishByShort(null, "2026-12-27")).toBeNull();
+    expect(finishByShort("2027-01-01", "2026-12-27")).toBe("by Jan 1 · 5 days left");
+    expect(finishByShort("2026-12-27", "2026-12-27")).toBe("by Dec 27 · today");
+    expect(finishByShort("2026-12-26", "2026-12-27")).toBe("by Dec 26 · 1 day ago");
   });
   it("reading since", () => {
     const since = (startedAt: string | null, today = "2026-12-27") => readingSince(startedAt, today, "America/New_York");
@@ -117,48 +117,19 @@ describe("row statuses", () => {
     // A clock that runs ahead.
     expect(since("2026-12-28T17:00:00Z")).toBe("Started today");
   });
-  it("no meeting coming up", () => {
-    expect(noMeetingLine(true)).toBe("Nothing scheduled. Optional.");
-    expect(noMeetingLine(false)).toBe("Nothing scheduled yet.");
-  });
   it("books", () => {
     expect(booksStatus("Rivers", 1)).toBe("Up next: Rivers · 1 finished");
     expect(booksStatus(null, 25)).toBe("20+ finished");
     expect(booksStatus(null, 0)).toBe("Up next and past books");
   });
-  it("people", () => {
-    const ranked = [
-      { user_id: "ana", days_this_week: 4 },
-      { user_id: "me", days_this_week: 2 },
-    ];
-    expect(peopleStatus(4, ranked, "me", nameOf)).toBe("4 members · Ana leads this week");
-    expect(peopleStatus(4, [{ user_id: "me", days_this_week: 3 }], "me", nameOf)).toBe(
-      "4 members · You lead this week",
-    );
-    expect(
-      peopleStatus(
-        4,
-        [
-          { user_id: "ana", days_this_week: 2 },
-          { user_id: "me", days_this_week: 2 },
-        ],
-        "me",
-        nameOf,
-      ),
-    ).toBe("4 members");
-    expect(peopleStatus(1, [], "me", nameOf)).toBe("1 member");
-  });
-
   it("Chat says the latest message, or invites the first one", () => {
     expect(chatStatus("Maya: See you Saturday")).toBe("Maya: See you Saturday");
-    expect(chatStatus(null)).toBe("Say hello to the club");
+    expect(chatStatus(null)).toBe("Say hello");
   });
 
-  it("Club library counts the free books and names the latest", () => {
-    expect(libraryStatus(0, null)).toBe("Free books everyone can open");
-    expect(libraryStatus(1, { title: "Dracula", by: "You" })).toBe("1 free book · You added Dracula");
-    expect(libraryStatus(6, { title: "Frankenstein", by: "Ana" })).toBe("6 free books · Ana added Frankenstein");
-    expect(libraryStatus(2, { title: "Emma", by: null })).toBe("2 free books · Latest: Emma");
-    expect(libraryStatus(2, null)).toBe("2 free books");
+  it("Library counts the free books", () => {
+    expect(libraryStatus(0)).toBe("Free books");
+    expect(libraryStatus(1)).toBe("1 free book");
+    expect(libraryStatus(6)).toBe("6 free books");
   });
 });

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { bookplateProblem, parseBookplate } from "@/domain/bookplate";
+import { ROOM_WORDS, roomLookToStore, type RoomLook } from "@/domain/club-room";
 import { clubLookToStore } from "@/domain/club-look";
 import { MEMBERS_SHARE } from "@/domain/club-showing";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -43,10 +44,10 @@ export async function saveClubDetailsAction(_prev: ClubSettingsState, formData: 
 }
 
 /**
- * Save the club's emblem and motto (owner and admins; RLS checks, and the database checks the
- * emblem's parts and the motto's length again).
+ * Save the club's emblem, its motto and how its room is decorated (owner and admins; RLS checks,
+ * and the database checks the emblem's parts, the motto's length and the keepsakes again).
  */
-export async function saveClubLookAction(clubId: string, emblem: unknown, motto: string): Promise<ClubSettingsState> {
+export async function saveClubLookAction(clubId: string, emblem: unknown, motto: string, room: RoomLook): Promise<ClubSettingsState> {
   if (!z.uuid().safeParse(clubId).success || typeof motto !== "string") return { error: "Couldn't save the club's look." };
   const plate = emblem == null ? null : parseBookplate(emblem);
   if (emblem != null && !plate) return { error: "Pick a drawing or type the club's initials." };
@@ -54,7 +55,8 @@ export async function saveClubLookAction(clubId: string, emblem: unknown, motto:
   if (problem) return { error: problem };
   const look = clubLookToStore({ emblem: plate, motto });
   const supabase = await createClient();
-  const { data, error } = await supabase.from("clubs").update(look).eq("id", clubId).select("id");
+  const { data, error } = await supabase.from("clubs").update({ ...look, ...roomLookToStore(room) }).eq("id", clubId).select("id");
+  if (error?.message.includes("keepsake")) return { error: ROOM_WORDS.notEarned };
   if (error || !data?.length) return { error: "Couldn't save. Only the owner and admins can change the club's look." };
   revalidatePath(`/clubs/${clubId}`, "layout");
   revalidatePath("/clubs");
