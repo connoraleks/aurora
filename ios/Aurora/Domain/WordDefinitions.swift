@@ -61,7 +61,9 @@ struct WordDefinitions {
         if found.isEmpty, let whole = Self.withItsG(word) { found = known(whole, as: whole) }
         var seen = Set<String>()
         found = found.filter { seen.insert($0.id).inserted }
-        guard found.count > 1, let kind = Self.kind(of: word, in: sentence) else { return found }
+        guard found.count > 1,
+              let kind = Self.kind(of: word, in: sentence) ?? Self.kindFromTheWordBefore(word, in: sentence, among: Set(found.map(\.kind)))
+        else { return found }
         return found.filter { $0.kind == kind } + found.filter { $0.kind != kind }
     }
 
@@ -204,5 +206,26 @@ struct WordDefinitions {
         case .personalName, .placeName, .organizationName: return .name
         default: return nil
         }
+    }
+
+    private static let beforeAVerb: Set<String> = [
+        "to", "i", "you", "he", "she", "it", "we", "they", "who", "can", "could", "will", "would", "shall", "should", "may", "might", "must",
+        "don't", "doesn't", "didn't", "can't", "couldn't", "won't", "wouldn't", "shouldn't", "let's",
+    ]
+    private static let beforeANoun: Set<String> = [
+        "the", "a", "an", "of", "my", "your", "his", "its", "our", "their", "this", "these", "those", "every", "each", "some", "no",
+    ]
+
+    /// iOS downloads what it knows about English by itself, and until then (a new phone) it can't say
+    /// what kind of word this is. The word before it often can: "to wear", "the wear".
+    static func kindFromTheWordBefore(_ word: String, in sentence: String, among kinds: Set<Kind>) -> Kind? {
+        guard let range = Self.range(of: word, in: sentence) else { return nil }
+        let before = sentence[..<range.lowerBound]
+        guard before.last?.isWhitespace == true, let last = before.split(whereSeparator: \.isWhitespace).last else { return nil }
+        let previous = key(String(last)).trimmingCharacters(in: CharacterSet(charactersIn: "\"\u{201C}\u{2018}(\u{2014}"))
+        if kinds.contains(.verb), beforeAVerb.contains(previous) { return .verb }
+        // "The blue coat": an adjective stands there too, so leave those as they are.
+        if kinds.contains(.noun), !kinds.contains(.adjective), beforeANoun.contains(previous) { return .noun }
+        return nil
     }
 }

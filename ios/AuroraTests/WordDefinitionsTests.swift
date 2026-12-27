@@ -51,6 +51,22 @@ final class WordDefinitionsTests: XCTestCase {
         XCTAssertEqual(try words("wear", in: "The tires showed a lot of wear.").first, "wear|n")
     }
 
+    /// A phone that hasn't downloaded iOS's English yet gets no answer from it.
+    func testTheWordBeforeTellsTheKindWhenIOSCannot() {
+        func kind(_ word: String, _ sentence: String, _ kinds: Set<WordDefinitions.Kind> = [.noun, .verb]) -> WordDefinitions.Kind? {
+            WordDefinitions.kindFromTheWordBefore(word, in: sentence, among: kinds)
+        }
+        XCTAssertEqual(kind("wear", "She wanted to wear the blue coat."), .verb)
+        XCTAssertEqual(kind("wear", "\u{201C}I wear it,\u{201D} she said."), .verb)
+        XCTAssertEqual(kind("wear", "He didn\u{2019}t wear it."), .verb)
+        XCTAssertEqual(kind("wear", "The tires showed a lot of wear."), .noun)
+        XCTAssertNil(kind("blue", "She wore the blue coat.", [.noun, .verb, .adjective]))
+        XCTAssertNil(kind("wear", "Wear it."))
+        XCTAssertNil(kind("wear", "I know. Wear it."))
+        XCTAssertNil(kind("wear", "Nothing here."))
+        XCTAssertNil(kind("wear", "He had to, wear it."))
+    }
+
     func testAccentsAndOldWords() throws {
         XCTAssertFalse(try words("café").isEmpty)
         XCTAssertEqual(try words("cafe"), try words("café"))
