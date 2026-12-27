@@ -50,6 +50,8 @@ export interface Edition {
   publishDate: string | null;
   format: string | null;
   isbn13: string | null;
+  /** The edition's other pictures on Open Library, after the main one (`coverId`). */
+  otherCovers?: number[];
   /** Readers who shelved this edition on Hardcover, when we asked (see src/lib/covers.ts). */
   readers?: number;
 }
@@ -72,7 +74,8 @@ export function parseEditions(json: unknown): Edition[] {
   if (!Array.isArray(entries)) return [];
   return entries.flatMap((raw) => {
     const e = raw as Record<string, unknown>;
-    const coverId = Array.isArray(e.covers) ? e.covers.find((c) => typeof c === "number" && c > 0) : undefined;
+    const covers = Array.isArray(e.covers) ? e.covers.filter((c): c is number => typeof c === "number" && c > 0) : [];
+    const [coverId, ...otherCovers] = covers;
     const title = str(e.title);
     if (typeof coverId !== "number" || !title || typeof e.key !== "string") return [];
     const languages = Array.isArray(e.languages)
@@ -94,6 +97,7 @@ export function parseEditions(json: unknown): Edition[] {
         publishDate: str(e.publish_date),
         format: str(e.physical_format),
         isbn13: isbn && /^\d{13}$/.test(isbn) ? isbn : null,
+        ...(otherCovers.length ? { otherCovers } : {}),
       },
     ];
   });
@@ -239,6 +243,49 @@ export function isPortraitCover(size: { width: number; height: number } | null):
   return size.width / size.height <= 0.8;
 }
 
+/** What Open Library knows about one cover picture. */
+export interface CoverFacts {
+  width: number;
+  height: number;
+  /** Where the picture was taken from, when that was noted. */
+  source: string | null;
+}
+
+/**
+ * Whether a cover is the Internet Archive's scan of a library's copy. Those are photographs of
+ * a used book: dark, often with a barcode or a "Withdrawn from collection" sticker, or the
+ * plain cloth under a lost jacket.
+ */
+export function isLibraryScan(facts: CoverFacts | null): boolean {
+  if (!facts?.source) return false;
+  try {
+    return /(^|\.)archive\.org$/i.test(new URL(facts.source).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** About as tall as the large picture Open Library serves (500), so nothing turns blurry. */
+const CLEAN_MIN_HEIGHT = 450;
+
+/** Whether a cover can stand in for a library scan: not a scan itself, book-shaped, not tiny. */
+export function isCleanCover(facts: CoverFacts | null): boolean {
+  return !!facts && facts.height >= CLEAN_MIN_HEIGHT && isPortraitCover(facts) && !isLibraryScan(facts);
+}
+
+/**
+ * Other pictures of the same edition, best first: the main covers of the records that share
+ * its ISBN (Open Library often has one book two or three times), then the extra pictures on
+ * those records and its own. Only records that may be picked automatically count.
+ */
+export function sameEditionCovers(edition: Edition, ranked: { e: Edition; score: number }[]): number[] {
+  const twins = edition.isbn13
+    ? ranked.filter((r) => r.score >= 0 && r.e.isbn13 === edition.isbn13 && r.e.key !== edition.key).map((r) => r.e)
+    : [];
+  const ids = [...twins.map((e) => e.coverId), ...[edition, ...twins].flatMap((e) => e.otherCovers ?? [])];
+  return [...new Set(ids)].filter((id) => id !== edition.coverId);
+}
+
 /** The edition whose cover to use automatically, or null when none is safe to pick. */
 export function pickEdition(editions: Edition[], workTitle: string, lang: string, workCovers: WorkCovers): Edition | null {
   const best = rankEditions(editions, workTitle, lang, workCovers)[0];
@@ -276,13 +323,21 @@ export function titleInLanguage(editions: Edition[], workTitle: string, lang: st
 
 /**
  * Every cover a reader can choose from: their language first (recommended pick on top),
- * then other languages and formats, so they can still pick anything that's theirs.
+ * then other languages and formats, so they can still pick anything that's theirs. `picked`
+ * is the cover the app chose by itself, which leads the list when there is one.
  */
-export function coverOptions(editions: Edition[], workTitle: string, lang: string, workCovers: WorkCovers): CoverOption[] {
+export function coverOptions(
+  editions: Edition[],
+  workTitle: string,
+  lang: string,
+  workCovers: WorkCovers,
+  picked: Edition | null = null,
+): CoverOption[] {
   const ranked = rankEditions(editions, workTitle, lang, workCovers);
-  const good = ranked.filter((r) => r.score >= 0);
-  const rest = ranked.filter((r) => r.score < 0);
-  return [...good, ...rest].slice(0, 60).map(({ e }, i) => ({
+  const others = ranked.filter((r) => r.e.coverId !== picked?.coverId);
+  const good = [...(picked ? [picked] : []), ...others.filter((r) => r.score >= 0).map((r) => r.e)];
+  const rest = others.filter((r) => r.score < 0).map((r) => r.e);
+  return [...good, ...rest].slice(0, 60).map((e, i) => ({
     coverUrl: coverUrlForId(e.coverId),
     label:
       [
