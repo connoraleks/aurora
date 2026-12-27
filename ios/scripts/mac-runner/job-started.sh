@@ -5,7 +5,7 @@
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 
 OURS="connoraleks/aurora"
-ROOM=12 # GB a check needs free, with some to spare
+ROOM=15 # GB: a check uses about 11
 
 # GitHub's runner starts this with "bash -e", where a command that fails would end it too early.
 set +e

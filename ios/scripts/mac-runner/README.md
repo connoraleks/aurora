@@ -29,7 +29,7 @@ own computer for those, because a stranger's pull request can carry a workflow t
   documents, other projects. It is a second wall, not a prison: what a simulator runs is outside it.
 - Making the repository's `aurora-mac` jobs use secrets would undo some of this. They use none.
 
-**What it costs.** A job needs 12 GB free, or it goes to GitHub's Macs. Its simulator ("GitHub
+**What it costs.** A job uses about 11 GB and needs 15 free, or it goes to GitHub's Macs. Its simulator ("GitHub
 check ...") and everything it built are deleted when it ends. The Mac stays awake during a job, but a
 closed lid still puts it to sleep; the check then starts again on GitHub's Macs.
 

@@ -15,3 +15,5 @@
 (deny file-read-data file-write*
   (subpath "@HOME@/Library/Developer/Xcode/Archives")
   (subpath "@HOME@/Library/Developer/Xcode/UserData/Provisioning Profiles"))
+; GitHub's checkout step copies it. It holds no passwords.
+(allow file-read-data (literal "@HOME@/.gitconfig"))

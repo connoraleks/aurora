@@ -53,7 +53,7 @@ EOF
     [ -f .runner ] || ./config.sh --unattended --url "https://github.com/$REPO" --token "$(token registration)" \
       --name "$NAME" --labels aurora-mac --no-default-labels --replace
     printf '%s\n' "ACTIONS_RUNNER_HOOK_JOB_STARTED=$PLACE/hooks/job-started.sh" \
-      "ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$PLACE/hooks/job-completed.sh" "LANG=en_US.UTF-8" >.env
+      "ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$PLACE/hooks/job-completed.sh" CHECK_IN_SANDBOX=1 LANG=en_US.UTF-8 >.env
     echo "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" >.path
     mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs/$AGENT"
     cat >"$PLIST" <<EOF

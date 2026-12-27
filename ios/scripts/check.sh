@@ -40,13 +40,21 @@ quietly() {
   return 1
 }
 
+# On Connor's Mac the whole job runs in a sandbox (mac-runner/sandbox.sb.in), and macOS won't start
+# Xcode's and Swift's own ones inside it.
+XCODE_INSIDE=() SWIFT_INSIDE=()
+if [ "${CHECK_IN_SANDBOX:-}" = 1 ]; then
+  XCODE_INSIDE=(-IDEPackageSupportDisableManifestSandbox=1 'OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox')
+  SWIFT_INSIDE=(--disable-sandbox)
+fi
+
 app() {
   local scheme="$1"; shift
   xcodebuild "$@" -project Aurora.xcodeproj -scheme "$scheme" -configuration Debug \
     -destination "$DESTINATION" -xcconfig Config/PhoneStack.xcconfig \
     -derivedDataPath "$OUT/DerivedData" -clonedSourcePackagesDirPath "$OUT/SourcePackages" \
     -onlyUsePackageVersionsFromResolvedFile -skipPackagePluginValidation -skipMacroValidation \
-    CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+    CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO ${XCODE_INSIDE[@]+"${XCODE_INSIDE[@]}"}
 }
 
 # Starts the simulator and waits until it has: a launch on one still starting up times out.
@@ -227,7 +235,7 @@ case "${1:-}" in
     exit $status
     ;;
   reader)
-    quietly reader swift test --package-path Packages/ReaderKit
+    quietly reader swift test --package-path Packages/ReaderKit ${SWIFT_INSIDE[@]+"${SWIFT_INSIDE[@]}"}
     grep -E "Executed [0-9]+ tests" "$OUT/reader.log" | tail -1
     ;;
   *) awk 'NR > 1 { if (!/^#/) exit; print }' scripts/check.sh; exit 2 ;;
