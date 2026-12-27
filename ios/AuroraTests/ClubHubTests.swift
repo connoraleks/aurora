@@ -1,7 +1,7 @@
 import XCTest
 @testable import Aurora
 
-/// The club page hub's words: the same cases as src/domain/club-hub.test.ts.
+/// The words on the club's page: the same cases as src/domain/club-hub.test.ts.
 final class ClubHubTests: XCTestCase {
     private let me = UUID()
     private let ana = UUID()
@@ -25,40 +25,46 @@ final class ClubHubTests: XCTestCase {
         )
     }
 
-    func testRowStatuses() {
+    func testTileStatuses() {
         XCTAssertEqual(ClubHub.chat(last: "Maya: See you Saturday"), "Maya: See you Saturday")
-        XCTAssertEqual(ClubHub.chat(last: nil), "Say hello to the club")
-        XCTAssertEqual(ClubHub.library(count: 0, latest: nil), "Free books everyone can open")
-        XCTAssertEqual(ClubHub.library(count: 1, latest: ("Dracula", "You")), "1 free book · You added Dracula")
-        XCTAssertEqual(ClubHub.library(count: 6, latest: ("Frankenstein", "Ana")), "6 free books · Ana added Frankenstein")
-        XCTAssertEqual(ClubHub.library(count: 2, latest: ("Emma", nil)), "2 free books · Latest: Emma")
-        XCTAssertEqual(ClubHub.library(count: 2, latest: nil), "2 free books")
+        XCTAssertEqual(ClubHub.chat(last: nil), "Say hello")
+
+        XCTAssertEqual(ClubHub.library(count: 0), "Free books")
+        XCTAssertEqual(ClubHub.library(count: 1), "1 free book")
+        XCTAssertEqual(ClubHub.library(count: 6), "6 free books")
+
         XCTAssertEqual(ClubHub.reports(open: 1), "1 report to look at")
         XCTAssertEqual(ClubHub.reports(open: 2), "2 reports to look at")
-        XCTAssertEqual(ClubHub.vote(title: nil, status: nil).line, "No round open")
-        XCTAssertNil(ClubHub.vote(title: nil, status: nil).badge)
-        XCTAssertEqual(ClubHub.vote(title: nil, status: nil, lists: 3).line, "No round open: see what the club wants")
-        XCTAssertEqual(ClubHub.vote(title: "Spring", status: "voting").line, "Spring: voting open")
-        XCTAssertEqual(ClubHub.vote(title: "Spring", status: "voting").badge, "Vote")
-        XCTAssertEqual(ClubHub.vote(title: "Spring", status: "nominating").line, "Spring: nominations open")
-        XCTAssertEqual(ClubHub.vote(title: "Spring", status: "nominating").badge, "Nominate")
 
-        XCTAssertEqual(ClubHub.polls(open: 0), "Ask the club a question")
-        XCTAssertEqual(ClubHub.polls(open: 1), "1 open poll")
-        XCTAssertEqual(ClubHub.polls(open: 2), "2 open polls")
+        XCTAssertEqual(ClubHub.vote(status: nil).line, "None open")
+        XCTAssertFalse(ClubHub.vote(status: nil).open)
+        XCTAssertEqual(ClubHub.vote(status: "voting").line, "Voting is open")
+        XCTAssertTrue(ClubHub.vote(status: "voting").open)
+        XCTAssertEqual(ClubHub.vote(status: "nominating").line, "Nominations open")
+        XCTAssertTrue(ClubHub.vote(status: "nominating").open)
 
-        XCTAssertEqual(ClubHub.wishlists(overlaps: 3, top: "Dune", lists: 4), "3 books on 2+ lists, top: Dune")
-        XCTAssertEqual(ClubHub.wishlists(overlaps: 0, top: nil, lists: 1), "1 list brought")
-        XCTAssertEqual(ClubHub.wishlists(overlaps: 0, top: nil, lists: 3), "3 lists: see what everyone wants to read")
-        XCTAssertEqual(ClubHub.wishlists(overlaps: 0, top: nil, lists: 0), "Bring your wishlist to find shared picks")
+        XCTAssertEqual(ClubHub.polls(open: 0), "None open")
+        XCTAssertEqual(ClubHub.polls(open: 2), "2 open")
 
-        XCTAssertEqual(ClubHub.meetings(shown: 0), "Nothing scheduled")
-        XCTAssertEqual(ClubHub.meetings(shown: 2), "2 coming up")
-        XCTAssertEqual(ClubHub.meetings(shown: 3), "3 or more coming up")
+        XCTAssertEqual(ClubHub.wishlists(overlaps: 3, lists: 4), "3 in common")
+        XCTAssertEqual(ClubHub.wishlists(overlaps: 0, lists: 1), "1 list")
+        XCTAssertEqual(ClubHub.wishlists(overlaps: 0, lists: 3), "3 lists")
+        XCTAssertEqual(ClubHub.wishlists(overlaps: 0, lists: 0), "Bring yours")
+
+        XCTAssertEqual(ClubHub.meetings(next: nil), "None yet")
+        // The day where the meeting is, not in UTC.
+        XCTAssertEqual(ClubHub.meetings(next: ("2027-01-05T01:00:00Z", "America/New_York")), "Jan 4")
 
         XCTAssertEqual(ClubHub.books(upNext: "Rivers", finished: 1), "Up next: Rivers · 1 finished")
         XCTAssertEqual(ClubHub.books(upNext: nil, finished: 25), "20+ finished")
         XCTAssertEqual(ClubHub.books(upNext: nil, finished: 0), "Up next and past books")
+    }
+
+    func testFinishByBesideTheBooksName() {
+        XCTAssertNil(ClubHub.finishByShort(nil, today: "2026-12-27"))
+        XCTAssertEqual(ClubHub.finishByShort("2027-01-01", today: "2026-12-27"), "by Jan 1 · 5 days left")
+        XCTAssertEqual(ClubHub.finishByShort("2026-12-27", today: "2026-12-27"), "by Dec 27 · today")
+        XCTAssertEqual(ClubHub.finishByShort("2026-12-26", today: "2026-12-27"), "by Dec 26 · 1 day ago")
     }
 
     func testFinishBy() {
@@ -87,21 +93,6 @@ final class ClubHubTests: XCTestCase {
         XCTAssertEqual(since("2025-12-27T17:00:00Z"), "Reading since December 27, 2025 · 1 year")
         // A clock that runs ahead.
         XCTAssertEqual(since("2026-12-28T17:00:00Z"), "Started today")
-    }
-
-    func testNoMeeting() {
-        XCTAssertEqual(ClubHub.noMeeting(isAdmin: true), "Nothing scheduled. Optional.")
-        XCTAssertEqual(ClubHub.noMeeting(isAdmin: false), "Nothing scheduled yet.")
-    }
-
-    func testPeople() {
-        XCTAssertEqual(
-            ClubHub.people(members: 4, ranked: [.init(userId: ana, days: 4), .init(userId: me, days: 2)], me: me, nameOf: name),
-            "4 members · Ana leads this week"
-        )
-        XCTAssertEqual(ClubHub.people(members: 4, ranked: [.init(userId: me, days: 3)], me: me, nameOf: name), "4 members · You lead this week")
-        XCTAssertEqual(ClubHub.people(members: 4, ranked: [.init(userId: ana, days: 2), .init(userId: me, days: 2)], me: me, nameOf: name), "4 members")
-        XCTAssertEqual(ClubHub.people(members: 1, ranked: [], me: me, nameOf: name), "1 member")
     }
 
     /// The website's new club pages open the same pages in the app.

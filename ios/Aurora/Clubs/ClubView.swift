@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// A club's page as a hub (Connor's pick, 2026-12-19, replacing four numbered sections),
-/// matching the website's /clubs/[id]: the first card answers "this week" (the book with
-/// Discussion and Log, the day to finish it by, the next meeting with RSVP), and one list under it opens everything
-/// else, each row with a short status (ClubHub). The things you do for the club are on those
-/// pages: Invite on People, Choose a book on Books, Schedule on Meetings, Start a poll on Polls.
-/// The gear opens Club settings.
-/// The cover and title open the book's page; where everyone is in it is on ClubBooksView, the
-/// members on ClubPeopleView.
+/// A club's page as its room (Connor's pick, 2026-12-27; ClubRoom.swift), matching the website's
+/// /clubs/[id]. The first card is the room (ClubRoomCard): this week's book lit on a shelf with
+/// everyone's place in it, then the club's seals and its members' portraits, what they have read,
+/// and the two things to do with the room (Decorate, Club card). Six tiles open the rest, and the
+/// cards under them are what the club is proud of: books in common, members, trophies. The whole
+/// page is in the club's own color.
+/// What you do for the club is on those pages: Invite on People, Choose a book on Books, Schedule
+/// on Meetings, Start a poll on Polls. The gear opens Club settings.
 struct ClubView: View {
     let api: AuroraAPI
     let clubId: UUID
@@ -15,12 +15,14 @@ struct ClubView: View {
     var opensInvites = false
     @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
     @Environment(ShelfModel.self) private var shelf
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @State private var club: AuroraAPI.ClubDetail?
     @State private var progress: [MemberProgress] = []
-    @State private var board: [BoardRow] = []
-    /// Completed quests: seals under the name.
+    /// What the club has read; nil when it couldn't be asked for.
+    @State private var room: ClubRoom?
+    /// How the room is decorated.
+    @State private var roomLook = RoomLook()
+    /// The club's quests: a seal for each one completed.
     @State private var quests: [QuestRow] = []
     /// The club's goal for the year (this year, or next year in December), set or not.
     @State private var goal: ClubGoalRow?
@@ -32,8 +34,8 @@ struct ClubView: View {
     @State private var unread: [UUID: Int] = [:]
     @State private var overlaps: [WishlistOverlap] = []
     @State private var wishlists: [ClubWishlistShare] = []
-    /// The club library's free books: how many, and the last one added.
-    @State private var freeBooks: (count: Int, latest: (title: String, addedBy: UUID?)?) = (0, nil)
+    /// The club library's free books.
+    @State private var freeBooks = 0
     @State private var openReports = 0
     /// The club's chat; nil when an admin switched it off.
     @State private var chat: Conversation?
@@ -43,10 +45,14 @@ struct ClubView: View {
     @State private var choosingBook = false
     @State private var showsInvites = false
     @State private var openedInvites = false
-    @State private var scheduling = false
     /// The current book, while its finish date is being picked.
     @State private var datingBook: ClubBook?
     @State private var showsSettings = false
+    /// Decorate opens settings at the club room.
+    @State private var decorating = false
+    @State private var showsCard = false
+    /// Invite people was asked for on the club card: it opens once that sheet has closed.
+    @State private var invitesAfterCard = false
     /// Set when you leave or delete the club from settings: the page closes once the sheet has.
     @State private var leftClub = false
     @State private var backdrop: UIImage?
@@ -73,7 +79,7 @@ struct ClubView: View {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
-        .ambientBackground(cover: backdrop)
+        .clubPage(club.flatMap { ClubRoom.theme($0.look) }, cover: backdrop)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
@@ -97,15 +103,17 @@ struct ClubView: View {
         .sheet(isPresented: $showsInvites) {
             if let club { InvitesSheet(api: api, clubId: club.id, invites: club.invites, canGrantAdmin: club.myRole == .owner) { await load() } }
         }
-        .sheet(isPresented: $scheduling) {
-            if let club { MeetingFormSheet(api: api, clubId: club.id, books: club.books, meeting: nil) { _ in await load() } }
+        .sheet(isPresented: $showsCard, onDismiss: { if invitesAfterCard { (invitesAfterCard, showsInvites) = (false, true) } }) {
+            if let club {
+                ClubCardSheet(api: api, club: club) { (invitesAfterCard, showsCard) = (true, false) }
+            }
         }
         .sheet(item: $datingBook) { book in
             ClubFinishBySheet(api: api, clubId: clubId, book: book) { await load() }
         }
-        .sheet(isPresented: $showsSettings, onDismiss: { if leftClub { dismiss() } }) {
+        .sheet(isPresented: $showsSettings, onDismiss: { decorating = false; if leftClub { dismiss() } }) {
             if let club {
-                ClubSettingsView(api: api, club: club, me: me, superlatives: superlatives.enabled, startsAtSuperlatives: false) { await load() } onGone: { leftClub = true }
+                ClubSettingsView(api: api, club: club, me: me, superlatives: superlatives.enabled, startsAt: decorating ? .room : nil) { await load() } onGone: { leftClub = true }
             }
         }
         .sheet(item: $logging) { entry in
@@ -117,213 +125,109 @@ struct ClubView: View {
         .errorAlert($error)
     }
 
-    /// One column when flat. Half open like a book: the club and this week on the left, the
-    /// list on the right.
+    /// One column when flat. Half open like a book: the room on the left, the rest on the right.
     private func content(_ club: AuroraAPI.ClubDetail) -> some View {
-        PageColumns(flat: .stacked(spacing: 20)) {
-            VStack(alignment: .leading, spacing: 20) {
-                clubHeader(club)
-                thisWeek(club)
+        PageColumns(flat: .stacked(spacing: 16)) {
+            VStack(alignment: .leading, spacing: 16) {
+                roomCard(club).boxed()
+                if let next = club.meetings.first { nextMeeting(next, club: club).boxed() }
             }
         } trailing: {
-            rows(club)
-        }
-    }
-
-    private func clubHeader(_ club: AuroraAPI.ClubDetail) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // The count opens the members, as on the website.
-            NavigationLink(value: ClubRoute.people(club.id)) {
-                HStack(spacing: 5) {
-                    Overline("Club · \(club.members.count) \(club.members.count == 1 ? "member" : "members")")
-                    Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(Theme.inkFaint)
-                        .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 16) {
+                // Reports wait for an admin, so they come first; settled ones stay in Club settings.
+                if openReports > 0 {
+                    ClubRow(route: .reports(club.id), title: "Reports", status: ClubHub.reports(open: openReports), badge: openReports)
+                        .glassPanel(padding: 0)
+                        .boxed()
                 }
-                .frame(minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+                ClubTiles(tiles: tiles(club)).boxed()
+                if let room { SharedBooksCard(room: room, members: club.members, me: me).boxed() }
+                ClubMembersCard(clubId: club.id, rows: members(club), onInvite: club.myRole.isAdmin ? { showsInvites = true } : nil).boxed()
+                if ClubTrophiesCard.shows(quests, goal: goal) { ClubTrophiesCard(clubId: club.id, quests: quests, goal: goal).boxed() }
             }
-            .buttonStyle(.plain)
-            // The 44 pt tap area takes up the room of the line it is drawn as.
-            .padding(.vertical, -14)
-            .accessibilityLabel("Club · \(club.members.count) \(club.members.count == 1 ? "member" : "members")")
-            .accessibilityHint("Opens the club's people")
-            HStack(alignment: .center, spacing: 14) {
-                ClubEmblemView(look: club.look, clubName: club.name, size: 64)
-                Text(club.name).font(Theme.display(34)).foregroundStyle(Theme.ink).lineLimit(3).minimumScaleFactor(0.7)
-            }
-            ClubMottoView(look: club.look)
-            if let d = club.description, !d.isEmpty {
-                Text(d).foregroundStyle(Theme.inkMuted)
-            }
-            ClubSeals(quests: quests)
         }
         .padding(.top, 4)
     }
 
-    // MARK: This week
-
-    private func thisWeek(_ club: AuroraAPI.ClubDetail) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if let current = club.current {
-                currentBook(current, club: club)
-            } else {
-                EmptyNote("No book picked yet", detail: club.myRole.isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read.")
-                if club.myRole.isAdmin {
-                    Button("Choose a book") { choosingBook = true }.buttonStyle(.smallPill(selected: true))
+    private func roomCard(_ club: AuroraAPI.ClubDetail) -> some View {
+        let mine = club.current.flatMap { shelf.entry(bookId: $0.bookId) }
+        return ClubRoomCard(
+            club: club, look: roomLook, room: room, quests: quests, finished: pastBooks, progress: progress, unread: unread, me: me,
+            isReading: mine != nil,
+            onChoose: { choosingBook = true },
+            onDate: { datingBook = $0 },
+            onRead: {
+                if let mine {
+                    logging = mine
+                } else if let current = club.current {
+                    act { try await api.shelve(bookId: current.bookId, via: .club); await shelf.refresh() }
                 }
+            },
+            onDecorate: { (decorating, showsSettings) = (true, true) },
+            onCard: { showsCard = true }
+        )
+    }
+
+    /// Only when one is scheduled. A club that runs on a finish date and its comments needn't hear
+    /// about meetings; an admin schedules one on the Meetings page.
+    private func nextMeeting(_ m: Meeting, club: AuroraAPI.ClubDetail) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NavigationLink(value: ClubRoute.meeting(clubId: club.id, meetingId: m.id)) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Next meeting").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                    MeetingSummary(meeting: m)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            if let current = club.current, ClubFinishByRow.shows(current, canEdit: club.myRole.isAdmin) {
-                RowDivider()
-                ClubFinishByRow(book: current, canEdit: club.myRole.isAdmin) { datingBook = current }
-            }
-            // A club that runs on a finish date and its comments needn't hear about meetings.
-            if club.meetings.first != nil || club.myRole.isAdmin || club.current?.finishBy == nil {
-                RowDivider()
-                nextMeeting(club)
+            .buttonStyle(.plain)
+            RsvpButtons(mine: m.mine(me)) { response in
+                await perform($error) { try await api.rsvp(meetingId: m.id, response: response) }
+                await load()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("This week")
     }
 
-    private func currentBook(_ current: ClubBook, club: AuroraAPI.ClubDetail) -> some View {
-        let mine = shelf.entry(bookId: current.bookId)
-        let standing = ClubHub.standing(
-            progress.map { ClubHub.Standing(userId: $0.userId, percent: $0.progressPercent) },
-            me: me,
-            nameOf: { club.name(of: $0) }
-        )
-        // At accessibility sizes the cover goes above the title and buttons.
-        return AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))) {
-            BookCoverLink(bookId: current.bookId, book: current.book, width: 64)
-            VStack(alignment: .leading, spacing: 4) {
-                BookTitleLink(bookId: current.bookId, title: current.book.title, size: 20)
-                AuthorLinks(authors: current.book.authors, font: .footnote)
-                ClubReadingSince(book: current)
-                // A full 44 pt row with a chevron, so it reads as something to tap.
-                NavigationLink(value: ClubRoute.books(club.id)) {
-                    HStack(spacing: 4) {
-                        Text(standing).font(.caption).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
-                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(Theme.inkFaint)
-                            .accessibilityHidden(true)
-                    }
-                    .frame(minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Shows where everyone is")
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { currentButtons(current, club: club, mine: mine) }
-                    VStack(alignment: .leading, spacing: 8) { currentButtons(current, club: club, mine: mine) }
-                }
-                .padding(.top, 6)
-            }
-        }
-    }
+    // MARK: Tiles and members
 
-    @ViewBuilder
-    private func currentButtons(_ current: ClubBook, club: AuroraAPI.ClubDetail, mine: ShelfEntry?) -> some View {
-        NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: current.id)) { DiscussionLabel(unread: unread[current.id]) }
-            .buttonStyle(.smallPill(selected: true))
-            .accessibilityLabel(unread[current.id].map { "Discussion, \($0) new" } ?? "Discussion")
-        if let mine {
-            Button("Log progress") { logging = mine }
-                .buttonStyle(.smallPill)
-        } else {
-            Button("Start reading") { act { try await api.shelve(bookId: current.bookId, via: .club); await shelf.refresh() } }
-                .buttonStyle(.smallPill)
-        }
-    }
-
-    @ViewBuilder
-    private func nextMeeting(_ club: AuroraAPI.ClubDetail) -> some View {
-        if let m = club.meetings.first {
-            VStack(alignment: .leading, spacing: 10) {
-                NavigationLink(value: ClubRoute.meeting(clubId: club.id, meetingId: m.id)) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Next meeting").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
-                        MeetingSummary(meeting: m)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                RsvpButtons(mine: m.mine(me)) { response in
-                    await perform($error) { try await api.rsvp(meetingId: m.id, response: response) }
-                    await load()
-                }
-            }
-        } else {
-            SectionHeaderRow(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Next meeting").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
-                    Text(ClubHub.noMeeting(isAdmin: club.myRole.isAdmin))
-                        .font(.footnote).foregroundStyle(Theme.inkMuted)
-                }
-            } trailing: {
-                if club.myRole.isAdmin {
-                    Button("Schedule") { scheduling = true }.buttonStyle(.smallPill)
-                }
-            }
-        }
-    }
-
-    // MARK: The list
-
-    private func rows(_ club: AuroraAPI.ClubDetail) -> some View {
-        let vote = ClubHub.vote(title: openRound?.title, status: openRound?.status, lists: wishlists.count)
-        let pastUnread = pastBooks.reduce(0) { $0 + (unread[$1.id] ?? 0) }
-        let ranked = board.map { ClubHub.Week(userId: $0.userId, days: $0.daysThisWeek) }
-        // Reports wait for an admin, so they come first; settled ones stay in Club settings.
-        let reports = openReports > 0
-            ? [HubRow(route: .reports(club.id), title: "Reports", status: ClubHub.reports(open: openReports), badge: "\(openReports)")] : []
-        // Then the chat, right under the book: talk is the everyday thing here.
-        var items: [HubRow] = reports + (chat.map { [chatRow($0)] } ?? []) + [
-            HubRow(route: .library(club.id), title: "Club library", status: libraryStatus(club)),
-            HubRow(route: .vote(club.id), title: "Next book vote", status: vote.line, badge: vote.badge),
-            HubRow(route: .polls(club.id), title: "Polls", status: ClubHub.polls(open: polls.filter(\.isOpen).count)),
-            HubRow(route: .wishlists(club.id), title: "Wishlists",
-                   status: ClubHub.wishlists(overlaps: overlaps.count, top: overlaps.first?.title, lists: wishlists.count)),
-            HubRow(route: .meetings(club.id), title: "Meetings", status: ClubHub.meetings(shown: club.meetings.count)),
-            HubRow(route: .books(club.id), title: "Books",
-                   status: ClubHub.books(upNext: club.upNext.first?.book.title, finished: pastBooks.count),
-                   badge: pastUnread > 0 ? "\(pastUnread > 99 ? "99+" : String(pastUnread)) new" : nil),
-            HubRow(route: .people(club.id), title: "People",
-                   status: ClubHub.people(members: club.members.count, ranked: ranked, me: me, nameOf: { club.name(of: $0) })),
+    private func tiles(_ club: AuroraAPI.ClubDetail) -> [ClubTile] {
+        let vote = ClubHub.vote(status: openRound?.status)
+        return [
+            // Gone when an admin switched it off, and the club's books take its place.
+            chat.map(chatTile) ?? ClubTile(place: .club(.books(club.id)), title: "Books", symbol: "book",
+                                           status: ClubHub.books(upNext: club.upNext.first?.book.title, finished: pastBooks.count)),
+            ClubTile(place: .club(.vote(club.id)), title: "Vote", symbol: "checkmark.square", status: vote.line, badge: vote.open ? 1 : nil),
+            ClubTile(place: .club(.library(club.id)), title: "Library", symbol: "books.vertical", status: ClubHub.library(count: freeBooks)),
+            ClubTile(place: .club(.meetings(club.id)), title: "Meetings", symbol: "calendar",
+                     status: ClubHub.meetings(next: club.meetings.first.map { ($0.startsAt, $0.timezone) })),
+            ClubTile(place: .club(.wishlists(club.id)), title: "Wishlists", symbol: "heart",
+                     status: ClubHub.wishlists(overlaps: overlaps.count, lists: wishlists.count)),
+            ClubTile(place: .club(.polls(club.id)), title: "Polls", symbol: "chart.bar", status: ClubHub.polls(open: polls.filter(\.isOpen).count)),
         ]
-        if let goal, goal.goal != nil || goal.canEdit {
-            items.append(HubRow(route: .goal(club.id), title: "Club goal",
-                                status: goal.goal.map(ClubGoal.progressText) ?? "Set a \(String(goal.year)) goal"))
-        }
-        return VStack(spacing: 0) {
-            ForEach(items) { item in
-                Group {
-                    switch item.place {
-                    case .club(let route): NavigationLink(value: route) { HubRowView(row: item) }
-                    case .chat(let route): NavigationLink(value: route) { HubRowView(row: item) }
-                    }
-                }
-                .buttonStyle(.plain)
-                if item.id != items.last?.id { RowDivider() }
-            }
-        }
-        .glassPanel(padding: 0)
     }
 
-    private func libraryStatus(_ club: AuroraAPI.ClubDetail) -> String {
-        ClubHub.library(count: freeBooks.count, latest: freeBooks.latest.map { latest -> (title: String, by: String?) in
-            let adder = club.members.first { $0.userId == latest.addedBy }
-            return (latest.title, adder.map { $0.userId == me ? "You" : $0.name })
-        })
-    }
-
-    private func chatRow(_ chat: Conversation) -> HubRow {
+    private func chatTile(_ chat: Conversation) -> ClubTile {
         let last = chat.last.map { _ in Chat.preview(chat, me: me, filter: notificationsModel?.filterProfanity ?? true) }
         let new = chat.muted ? 0 : chat.unread
-        return HubRow(chat: .conversation(chat.id), title: "Chat", status: ClubHub.chat(last: last),
-                      badge: new > 0 ? "\(new > 99 ? "99+" : String(new)) new" : nil)
+        return ClubTile(place: .chat(.conversation(chat.id)), title: "Chat", symbol: "bubble.left", status: ClubHub.chat(last: last),
+                        badge: new > 0 ? new : nil, badgeLabel: new > 0 ? "\(new) new" : nil)
+    }
+
+    private func members(_ club: AuroraAPI.ClubDetail) -> [ClubMembersCard.Row] {
+        club.members.map { m in
+            ClubMembersCard.Row(
+                member: m,
+                line: ClubRoom.memberLine(
+                    current: club.current?.book.title,
+                    place: progress.first { $0.userId == m.userId }.map { ($0.progressPercent, $0.status == "finished") },
+                    reading: room?.members[m.userId],
+                    joinedAt: m.joinedAt
+                ),
+                badge: ClubRoom.memberBadge(m.userId, role: m.role, founder: room?.founder, superlatives: superlatives)
+            )
+        }
     }
 
     // MARK: Loading
@@ -331,6 +235,11 @@ struct ClubView: View {
     private func load() async {
         do {
             me = try? await api.currentUserId()
+            // What stands in the room comes with the club, so nothing appears on the shelf later.
+            async let roomTask: ClubRoom? = api.clubRoom(clubId)
+            async let roomLookTask: RoomLook = api.roomLook(clubId)
+            async let questsTask: [QuestRow] = api.clubQuests(clubId: clubId)
+            async let pastTask: [ClubBook] = api.finishedClubBooks(clubId: clubId)
             guard let detail = try await api.club(clubId) else {
                 // Left or deleted from somewhere else (its People page): close, as settings does.
                 if club != nil { dismiss() }
@@ -338,7 +247,9 @@ struct ClubView: View {
                 loaded = true
                 return
             }
-            club = detail
+            let (newRoom, newLook) = await (roomTask, roomLookTask)
+            let (newQuests, newPast) = await ((try? questsTask) ?? [], (try? pastTask) ?? [])
+            (room, roomLook, quests, pastBooks, club) = (newRoom, newLook, newQuests, newPast, detail)
             if opensInvites, !openedInvites, detail.myRole.isAdmin {
                 openedInvites = true
                 showsInvites = true
@@ -347,11 +258,8 @@ struct ClubView: View {
             async let roundsTask: [BookRound] = api.rounds(clubId: clubId)
             async let overlapTask: [WishlistOverlap] = api.wishlistOverlap(clubId: clubId)
             async let wishlistsTask: [ClubWishlistShare] = api.clubWishlists(clubId: clubId)
-            async let boardTask: [BoardRow] = api.clubLeaderboard(clubId: clubId)
-            async let questsTask: [QuestRow] = api.clubQuests(clubId: clubId)
             async let goalTask: ClubGoalRow? = api.clubGoal(clubId: clubId)
             async let superlativesTask: ClubSuperlatives = api.clubSuperlatives(clubId)
-            async let pastTask: [ClubBook] = api.finishedClubBooks(clubId: clubId)
             async let unreadTask: [UUID: Int] = api.clubDiscussionUnread(clubId: clubId)
             async let chatTask: Conversation? = api.clubChat(clubId)
             async let libraryTask = api.clubLibraryLatest(clubId: clubId)
@@ -360,20 +268,18 @@ struct ClubView: View {
             } else {
                 progress = []
             }
-            board = (try? await boardTask) ?? []
-            quests = (try? await questsTask) ?? []
             goal = (try? await goalTask) ?? nil
             superlatives = await superlativesTask
-            pastBooks = (try? await pastTask) ?? []
             unread = (try? await unreadTask) ?? [:]
             polls = (try? await pollsTask) ?? []
             openRound = ((try? await roundsTask) ?? []).first { $0.status != "closed" }
             overlaps = (try? await overlapTask) ?? []
             wishlists = (try? await wishlistsTask) ?? []
             chat = await chatTask
-            freeBooks = (try? await libraryTask) ?? (count: 0, latest: nil)
+            freeBooks = (try? await libraryTask)?.count ?? 0
             if detail.myRole.isAdmin { openReports = await api.openReportCount(clubId: clubId) }
-            if let url = detail.current?.book.coverURL, backdrop == nil {
+            // The club's color fills the page; without one it's lit by the book.
+            if ClubRoom.theme(detail.look) == nil, let url = detail.current?.book.coverURL, backdrop == nil {
                 backdrop = await CoverLoader.image(for: url)
             }
         } catch {
@@ -390,68 +296,6 @@ struct ClubView: View {
     }
 }
 
-/// One row of the club page's list: a name, a short status, a badge when something waits.
-struct HubRow: Identifiable {
-    /// The page it opens: one of the club's, or its chat.
-    enum Place {
-        case club(ClubRoute)
-        case chat(ChatRoute)
-    }
-
-    let place: Place
-    let title: String
-    let status: String
-    var badge: String?
-    var id: String { title }
-
-    init(route: ClubRoute, title: String, status: String, badge: String? = nil) {
-        (place, self.title, self.status, self.badge) = (.club(route), title, status, badge)
-    }
-
-    init(chat: ChatRoute, title: String, status: String, badge: String? = nil) {
-        (place, self.title, self.status, self.badge) = (.chat(chat), title, status, badge)
-    }
-}
-
-struct HubRowView: View {
-    let row: HubRow
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        // At accessibility sizes the badge goes under the status and the status wraps in full,
-        // so a long vote or book title is never cut off in the folded Duo's narrow column.
-        let large = typeSize.isAccessibilitySize
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: large ? 6 : 2) {
-                Text(row.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                Text(row.status).font(.caption).foregroundStyle(Theme.inkMuted)
-                    .lineLimit(large ? nil : 1)
-                    .fixedSize(horizontal: false, vertical: large)
-                if large, let badge = row.badge { badgeView(badge) }
-            }
-            Spacer(minLength: 8)
-            if !large, let badge = row.badge { badgeView(badge) }
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
-                .accessibilityHidden(true)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .frame(minHeight: 56)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-
-    private func badgeView(_ badge: String) -> some View {
-        Text(badge)
-            .font(.caption2.weight(.bold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .foregroundStyle(Theme.accentInk)
-            .background(Capsule().fill(Theme.accent))
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-    }
-}
-
 /// "Discussion" plus "3 new" when that book has unread comments or replies.
 struct DiscussionLabel: View {
     let unread: Int?
@@ -459,14 +303,7 @@ struct DiscussionLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             Text("Discussion")
-            if let n = unread, n > 0 {
-                Text("\(n > 99 ? "99+" : String(n)) new")
-                    .font(.caption2.weight(.bold).monospacedDigit())
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .foregroundStyle(Theme.accentInk)
-                    .background(Capsule().fill(Theme.accent))
-            }
+            if let n = unread, n > 0 { CountBadge(count: n, word: "new", onButton: true) }
         }
     }
 }

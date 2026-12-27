@@ -58,6 +58,8 @@ struct ShelfStyleChoices: View {
 /// src/components/shelf-style-tiles.tsx.
 struct ShelfStyleTiles: View {
     @Binding var style: ShelfLook.Style
+    /// The ones on offer: a club's room always has a shelf.
+    var styles: [ShelfLook.Style] = ShelfLook.Style.allCases
     let across: Int
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -65,7 +67,7 @@ struct ShelfStyleTiles: View {
         // Larger text needs the room for the names.
         let columns = typeSize > .xLarge ? min(across, 3) : across
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
-            ForEach(ShelfLook.Style.allCases) { choice in
+            ForEach(styles) { choice in
                 OutlinedChoice(label: choice.label, selected: style == choice, action: { style = choice }) {
                     VStack(spacing: 6) {
                         ShelfSample(style: choice) { ShelfSpines() }.padding(.horizontal, across > 3 ? 0 : 8)

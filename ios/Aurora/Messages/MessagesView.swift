@@ -254,17 +254,23 @@ struct ConversationRow: View {
     }
 }
 
-/// How many new things wait, in the accent color (Social's switch, a conversation).
+/// How many new things wait, in the accent color (Social's switch, a conversation, a club's page).
 struct CountBadge: View {
     let count: Int
+    /// "3 new", where the number alone doesn't say what it counts.
+    var word: String?
+    /// On a filled button, which on a page with a theme can be the accent itself.
+    var onButton = false
 
     var body: some View {
-        Text(count > 99 ? "99+" : "\(count)")
+        Text((count > 99 ? "99+" : "\(count)") + (word.map { " \($0)" } ?? ""))
             .font(.caption2.weight(.bold)).monospacedDigit()
-            .foregroundStyle(Theme.accentInk)
-            .padding(.horizontal, 5)
+            .lineLimit(1)
+            .foregroundStyle(onButton ? AnyShapeStyle(.pagePrimary) : AnyShapeStyle(Theme.accentInk))
+            .padding(.horizontal, word == nil ? 5 : 7)
             .frame(minWidth: 18, minHeight: 18)
-            .background(Capsule().fill(Theme.accent))
+            .background(Capsule().fill(onButton ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(Theme.accent)))
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 

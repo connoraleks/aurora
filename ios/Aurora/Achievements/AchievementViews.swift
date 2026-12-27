@@ -13,6 +13,10 @@ struct AchievementStamp: View {
     static let silver = Color(UIColor.hex(0xC9C4BB))
     static let gold = Color(UIColor.hex(0xE8C26A))
     static let ink = Color(UIColor.hex(0x1D1611))
+    /// The same gold as a thin frame round a portrait in a club's room (.room-frame on the website).
+    static let goldFrame = LinearGradient(stops: [
+        .init(color: Color(UIColor.hex(0xF9E5AD)), location: 0), .init(color: gold, location: 0.45), .init(color: Color(UIColor.hex(0xAB7D2C)), location: 1),
+    ], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     /// A bright band crosses the metal, as light does on a coin (--stamp-light, --stamp-dark).
     private static func metal(_ light: UInt32, _ base: Color, _ dark: UInt32) -> AnyShapeStyle {

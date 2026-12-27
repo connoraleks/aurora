@@ -5,8 +5,10 @@ import { MIN_CONTRAST, cardFill, contrast, mix, pagePlain, resolveAccent, textMo
 import { BOOKPLATE_INKS } from "./bookplate";
 import { NO_CLUB_LOOK } from "./club-look";
 import {
+  CLUB_CARD,
   CLUB_CARD_COVERS,
   DEFAULT_ROOM_LOOK,
+  ROOM_WORDS,
   clubCard,
   clubCardAlt,
   clubTheme,
@@ -195,5 +197,13 @@ describe("the club card", () => {
     expect(card.books).toHaveLength(CLUB_CARD_COVERS);
     expect(Object.keys(card.books[0]).sort()).toEqual(["coverUrl", "title"]);
     expect(clubCardAlt("Early Birds")).toBe("Early Birds' club card, on a picture to share");
+  });
+});
+
+describe("the same words on the iPhone", () => {
+  const swift = readFileSync(join(process.cwd(), "ios/Aurora/Domain/ClubRoom.swift"), "utf8");
+
+  it.each([...Object.values(ROOM_WORDS), ...Object.values(CLUB_CARD)])("%s", (words) => {
+    expect(swift).toContain(`"${words}"`);
   });
 });

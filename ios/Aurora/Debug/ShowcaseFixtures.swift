@@ -349,6 +349,8 @@ enum ShowcaseFixtures {
             "emblem": ["frame": "seal", "ink": "forest", "motif": "worm", "initials": "TR"], "motto": "One more chapter",
             // Superlatives are on (the switch in club settings turns them off).
             "superlatives": true, "chat_on": true, "members_share": false,
+            // Its room: the shelf the book stands on, and a keepsake at each end.
+            "room_shelf": "walnut", "room_keepsakes": ["candle", "globe"],
         ]
         // `-showcaseHome clubadmin`: Sam is an admin, to reach what only admins see in club settings.
         t["club_memberships"] = [(priya, "owner"), (me, clubAdmin ? "admin" : "member"), (leo, "member"), (ana, "member")].map { u, role in
@@ -754,6 +756,33 @@ enum ShowcaseFixtures {
             return [(me, 6, 27, 12), (priya, 5, 31, 9), (leo, 4, 14, 3), (ana, 3, 22, 5)].map {
                 ["user_id": s($0.0), "days_this_week": $0.1, "books_this_year": $0.2, "streak": $0.3] as [String: Any]
             }
+        // The club's room: what each member has read, and the books two or more have finished.
+        case "club_room":
+            let common: [(UUID, [UUID])] = [
+                (pines, [me, priya, leo, ana]), (salt, [me, priya, ana]), (rivers, [priya, leo, ana]), (orchard, [me, leo]), (ember, [priya, ana]), (tide, [leo, ana]),
+            ]
+            return [
+                "since": ago(minutes: 60 * 24 * 400), "founder": s(priya), "books_read": 214, "shared_count": common.count,
+                "members": [(me, 27, 88), (priya, 31, 124), (leo, 14, 41), (ana, 22, 67)].map { ["id": s($0.0), "this_year": $0.1, "all_time": $0.2] as [String: Any] },
+                "shared": common.map { b, readers in book(b).merging(["readers": readers.map(s)]) { $1 } },
+            ] as [String: Any]
+        // Two quests done together and one under way.
+        case "club_quests":
+            guard sociable else { return [Any]() }
+            let month = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()
+            func quest(_ n: Int, _ kind: String, month: Date?, target: Int, progress: Int, done: Bool) -> [String: Any] {
+                [
+                    "id": s(id(n)), "kind": kind, "month": month.map { DateFormatting.text($0, "yyyy-MM-01") } as Any? ?? NSNull(),
+                    "club_book_id": kind == "halfway" ? s(cbPines) as Any : NSNull(), "book_title": kind == "halfway" ? "Hollow Pines" as Any : NSNull(),
+                    "target": target, "progress": progress, "participants": 4, "starts_at": ago(minutes: 60 * 24 * 20), "ends_at": ago(minutes: -60 * 24 * 10),
+                    "completed_at": done ? ago(minutes: 60 * 24 * 12) as Any : NSNull(), "my_pages": 210, "helped": true,
+                ]
+            }
+            return [
+                quest(841, "pages", month: Date(), target: 900, progress: 640, done: false),
+                quest(842, "halfway", month: nil, target: 4, progress: 4, done: true),
+                quest(843, "pages", month: month, target: 800, progress: 800, done: true),
+            ]
         case "profile_access":
             let mine = (params["p_user"] as? String)?.lowercased() == s(me).lowercased()
             return [["can_see_shelf": mine || !Showcase.stranger, "accepts_friend_requests": true]]

@@ -763,10 +763,24 @@ struct AvatarImage: View {
     /// A ring in the accent color, like the one round your photo in the tab bar: for the place
     /// you change your picture, where the edge has to be easy to see.
     var outlined = false
+    /// A portrait in a gold frame (a club's room): it fills the rectangle it's given.
+    var framed = false
 
     var body: some View {
+        if framed {
+            // Laid over the rectangle, so a square photo is cropped to it instead of widening it.
+            Rectangle().fill(Theme.accentSoft).overlay { face }.pictureFrame()
+        } else {
+            ZStack {
+                Circle().fill(Theme.accentSoft)
+                face
+            }
+            .pictureCircle(outlined: outlined)
+        }
+    }
+
+    private var face: some View {
         ZStack {
-            Circle().fill(Theme.accentSoft)
             // The initial scales with the circle, so a 24 pt leaderboard face and an 80 pt
             // profile photo show the same serif letter in proportion.
             GeometryReader { geo in
@@ -788,7 +802,6 @@ struct AvatarImage: View {
                 #endif
             }
         }
-        .pictureCircle(outlined: outlined)
     }
 
     private func remote(_ url: URL) -> some View {

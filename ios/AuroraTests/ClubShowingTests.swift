@@ -62,7 +62,7 @@ final class ClubShowingTests: XCTestCase {
         let request = ShareCard.Request(.clubShowing(clubId: club, clubName: "The Night Owls", stage: .voting, code: "K7MQ2XWPAB"))
         XCTAssertEqual(request.payload, ["kind": "club_showing", "clubId": "0d9a4f8e-2a59-4d0a-8e0b-6a8f0c6d2b11"])
         XCTAssertEqual(request.fileName, "the-night-owls-next-book.png")
-        XCTAssertEqual(request.link.absoluteString, "https://bookworms.live/join/K7MQ2XWPAB")
+        XCTAssertEqual(request.link?.absoluteString, "https://bookworms.live/join/K7MQ2XWPAB")
         XCTAssertEqual(request.plainLink?.url, request.link)
         XCTAssertEqual(request.accessibilityLabel, "The books The Night Owls is choosing from, on a picture to share")
     }

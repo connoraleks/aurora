@@ -98,12 +98,14 @@ extension AuroraAPI {
     }
 }
 
-/// Everyone in the club on one line, photos at their place, 🏁 at the end.
+/// Everyone in the club on one line, photos at their place, 🏁 at the end. `filled` colors the
+/// line up to you and leaves the flag off: the club's room, where it stands right under the book.
 struct RaceLineView: View {
     let rows: [RaceRow]
     let club: AuroraAPI.ClubDetail
     let me: UUID?
     var readingIds: Set<UUID> = []
+    var filled = false
 
     private let photo: CGFloat = 28
     private let step: CGFloat = 30
@@ -112,13 +114,19 @@ struct RaceLineView: View {
         let markers = RaceRow.markers(rows)
         let tallest = CGFloat(markers.map { $0.stack }.max() ?? 0)
         let passed = RaceRow.passedYou(rows, me: me)
+        let mine = filled ? markers.first { $0.row.userId == me }?.row.position ?? 0 : 0
         VStack(alignment: .leading, spacing: 10) {
             GeometryReader { geo in
                 let usable = max(1, geo.size.width - photo)
                 ZStack(alignment: .bottomLeading) {
                     Capsule().fill(Theme.surfaceSunken)
                         .frame(height: 5)
-                        .padding(.horizontal, photo / 2)
+                        .overlay(alignment: .leading) {
+                            if mine > 0 {
+                                Capsule().fill(.pageAccent).frame(width: photo / 2 + CGFloat(mine / 100) * usable)
+                            }
+                        }
+                        .padding(.horizontal, filled ? 0 : photo / 2)
                         // Photos sit 4 up, so their middle is 4 + photo / 2: the line runs through it.
                         .padding(.bottom, 4 + photo / 2 - 2.5)
                     ForEach(markers) { m in
@@ -130,8 +138,10 @@ struct RaceLineView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
             .frame(height: 44 + tallest * step)
-            .overlay(alignment: .bottomTrailing) { Text("🏁").font(.footnote).offset(x: 14, y: -(4 + photo / 2 - 9)) }
-            .padding(.trailing, 14)
+            .overlay(alignment: .bottomTrailing) {
+                if !filled { Text("🏁").font(.footnote).offset(x: 14, y: -(4 + photo / 2 - 9)) }
+            }
+            .padding(.trailing, filled ? 0 : 14)
             .accessibilityElement()
             .accessibilityLabel(markers.map { "\(name($0.row.userId)) \($0.row.finished ? "finished" : Percent.text($0.row.position))" }.joined(separator: ", "))
 

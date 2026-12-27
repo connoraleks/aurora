@@ -53,7 +53,7 @@ struct ClubPeopleView: View {
         }
         .sheet(isPresented: $showsSettings, onDismiss: { settingsAtSuperlatives = false; if leftClub { dismiss() } }) {
             if let club {
-                ClubSettingsView(api: api, club: club, me: me, superlatives: superlatives.enabled, startsAtSuperlatives: settingsAtSuperlatives) { await load() } onGone: { leftClub = true }
+                ClubSettingsView(api: api, club: club, me: me, superlatives: superlatives.enabled, startsAt: settingsAtSuperlatives ? .superlatives : nil) { await load() } onGone: { leftClub = true }
             }
         }
         .errorAlert($error)

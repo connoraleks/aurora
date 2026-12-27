@@ -1,0 +1,378 @@
+import SwiftUI
+
+// The club's room, drawn: the first card on a club's page (Domain/ClubRoom.swift has what it
+// shows). The website draws the same card (src/components/club-room.tsx, .room-shelf in globals.css).
+
+/// The club's page in its own color, or for a club without an emblem your app's look lit by the
+/// book it's reading.
+private struct ClubPage: ViewModifier {
+    let theme: PageTheme?
+    let cover: UIImage?
+
+    func body(content: Content) -> some View {
+        if let theme {
+            content.pageThemed(ProfileSpace(theme: theme))
+        } else {
+            content.ambientBackground(cover: cover)
+        }
+    }
+}
+
+extension View {
+    /// Colors a club's page. Goes right on its scroll view: the page starts over when the color
+    /// arrives, and what loads it must not.
+    func clubPage(_ theme: PageTheme?, cover: UIImage?) -> some View { modifier(ClubPage(theme: theme, cover: cover)) }
+}
+
+/// How large everything on the room's shelves is, from the width of the card: all of it fits on
+/// one board on the narrowest phone, and stops growing at a size that suits a hand.
+struct RoomSizes: Equatable {
+    let width: CGFloat
+
+    private func size(_ most: CGFloat, _ share: CGFloat) -> CGFloat { min(most, (width * share).rounded(.down)) }
+
+    /// This week's book.
+    var lit: CGFloat { size(112, 0.275) }
+    var side: CGFloat { size(72, 0.175) }
+    /// Where a book would stand.
+    var empty: CGFloat { size(88, 0.215) }
+    var keepsake: CGFloat { size(52, 0.129) }
+    var seal: CGFloat { size(54, 0.139) }
+    var frame: CGFloat { size(52, 0.134) }
+    var gap: CGFloat { size(12, 0.024) }
+    /// What stands at the ends keeps clear of the card's edge.
+    var edge: CGFloat { size(16, 0.01) }
+}
+
+/// A lit shelf from one edge of its card to the other, with whatever stands on it.
+struct RoomShelf<Content: View>: View {
+    let style: ShelfLook.Style
+    let sizes: RoomSizes
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: sizes.gap) { content }
+                .padding(.horizontal, sizes.edge)
+                .frame(maxWidth: .infinity)
+            if let material = style.material { ShelfBoard(material: material, height: 14) }
+        }
+        .background { RoomLight().padding(.top, -40).padding(.bottom, -8) }
+        // Past the card's padding, to its edges.
+        .padding(.horizontal, -ClubRoomCard.padding)
+    }
+}
+
+/// The lamp over a shelf: candle-warm at night, daylight on Paper.
+private struct RoomLight: View {
+    @Environment(\.colorScheme) private var scheme
+    private static let lamp = Color(UIColor.hex(0xFFE8BE))
+    private static let day = Color(UIColor.hex(0xFFF6E0))
+
+    var body: some View {
+        let dark = scheme == .dark
+        let light = dark ? Self.lamp : Self.day
+        EllipticalGradient(stops: [
+            .init(color: light.opacity(dark ? 0.4 : 0.95), location: 0),
+            .init(color: light.opacity(dark ? 0.13 : 0.4), location: 0.55),
+            .init(color: light.opacity(0), location: 1),
+        ])
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The room: the club's name, this week's book lit on its shelf with everyone's place in it, its
+/// seals and members' portraits, what it has read, and the two things to do with the room.
+struct ClubRoomCard: View {
+    static let padding: CGFloat = 18
+
+    let club: AuroraAPI.ClubDetail
+    let look: RoomLook
+    /// Nil when it couldn't be read: the room stands without its numbers and books in common.
+    let room: ClubRoom?
+    let quests: [QuestRow]
+    let finished: [ClubBook]
+    let progress: [MemberProgress]
+    /// Unread comments and replies per club book.
+    let unread: [UUID: Int]
+    let me: UUID?
+    /// The current book is on your shelf, so you log it rather than start it.
+    let isReading: Bool
+    let onChoose: () -> Void
+    let onDate: (ClubBook) -> Void
+    let onRead: () -> Void
+    let onDecorate: () -> Void
+    let onCard: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.pageTheme) private var pageTheme
+    @State private var width: CGFloat = 400
+
+    private var isAdmin: Bool { club.myRole.isAdmin }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 16) {
+                heading
+                books
+                Group {
+                    if let current = club.current { thisWeek(current) } else { noBook }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("This week")
+                portraits
+                if let about = club.description, !about.isEmpty {
+                    Text(about).font(.subheadline).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
+                }
+                if let room { BigNumbers(numbers: room.stats()) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Self.padding)
+            ProfileActionRow(actions: actions)
+        }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+        .background { GlassFill(shape: shape) }
+        .clipShape(shape)
+        .overlay { shape.stroke((pageTheme?.tint ?? Theme.accent).opacity(0.45), lineWidth: 1).allowsHitTesting(false) }
+        .onCard()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(Words.possessive(club.name)) room")
+    }
+
+    private var actions: [ProfileAction] {
+        let card = ProfileAction(RoomWords.card, symbol: "person.text.rectangle", run: onCard)
+        return isAdmin ? [ProfileAction(RoomWords.decorate, symbol: "paintbrush", spoken: "Decorate the club room", run: onDecorate), card] : [card]
+    }
+
+    private var heading: some View {
+        HStack(alignment: .center, spacing: 14) {
+            ClubEmblemView(look: club.look, clubName: club.name, size: 76)
+                .shadow(color: .black.opacity(0.3), radius: 6, y: 4)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(club.name).font(Theme.display(28)).foregroundStyle(Theme.ink).lineLimit(3).minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                ClubMottoView(look: club.look)
+            }
+        }
+    }
+
+    // MARK: The top shelf
+
+    private var books: some View {
+        let sizes = RoomSizes(width: width)
+        let shelf = ClubRoom.shelf(
+            current: club.current.map { SpaceBook($0.book) },
+            shared: room?.shared.map(\.book) ?? [],
+            upNext: club.upNext.map { SpaceBook($0.book) },
+            finished: finished.map { SpaceBook($0.book) }
+        )
+        return RoomShelf(style: look.shelf, sizes: sizes) {
+            keepsake(0, sizes)
+            if let before = shelf.before { book(before, width: sizes.side) }
+            if let current = shelf.current {
+                // Its name is right under the shelf, linked to the same page: VoiceOver stops there.
+                book(current, width: sizes.lit).accessibilityHidden(true)
+            } else if let middle = shelf.middle {
+                book(middle, width: sizes.side)
+            } else {
+                emptyPlace(sizes)
+            }
+            if let after = shelf.after { book(after, width: sizes.side) }
+            keepsake(1, sizes)
+        }
+    }
+
+    private func book(_ book: SpaceBook, width: CGFloat) -> some View {
+        BookPageLink(bookId: book.id, fromCover: true) {
+            BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: width, lit: true)
+        }
+        .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverURL)
+    }
+
+    @ViewBuilder private func keepsake(_ end: Int, _ sizes: RoomSizes) -> some View {
+        // An empty end still takes its room, so the book in the middle stays in the middle.
+        if look.keepsakes.indices.contains(end) {
+            KeepsakeView(keepsake: look.keepsakes[end]).frame(width: sizes.keepsake, height: sizes.keepsake * 1.5)
+                .shadow(color: .black.opacity(0.35), radius: 3, y: 3)
+        } else {
+            Color.clear.frame(width: sizes.keepsake, height: 1).accessibilityHidden(true)
+        }
+    }
+
+    /// Where this week's book would stand, on a shelf with nothing to put on it yet. The words and
+    /// the button to choose one are right under it.
+    @ViewBuilder private func emptyPlace(_ sizes: RoomSizes) -> some View {
+        let place = RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .strokeBorder(Theme.inkFaint, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            .frame(width: sizes.empty, height: sizes.empty * 1.5)
+        Group {
+            if isAdmin {
+                Button(action: onChoose) {
+                    place.overlay { Image(systemName: "plus").font(.title2.weight(.light)).foregroundStyle(Theme.inkFaint) }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else {
+                place
+            }
+        }
+        .padding(.bottom, 4)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: This week
+
+    private func thisWeek(_ current: ClubBook) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeaderRow {
+                BookTitleLink(bookId: current.bookId, title: current.book.title, size: 24)
+            } trailing: {
+                ClubFinishByLine(book: current, canEdit: isAdmin) { onDate(current) }
+            }
+            let race = progress
+                .filter { $0.status != "want_to_read" || $0.progressPercent > 0 }
+                // The line shows where everyone is, not how the week went (that's on the Books page).
+                .map { RaceRow(userId: $0.userId, progressPercent: $0.progressPercent, status: $0.status, weekAgoPercent: $0.progressPercent) }
+            if !race.isEmpty { RaceLineView(rows: race, club: club, me: me, filled: true) }
+            SectionHeaderRow(alignment: .center) {
+                booksLink(ClubHub.standing(
+                    progress.map { ClubHub.Standing(userId: $0.userId, percent: $0.progressPercent) },
+                    me: me,
+                    nameOf: { club.name(of: $0) }
+                ))
+                .accessibilityHint("Shows where everyone is")
+            } trailing: {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { buttons(current) }
+                    VStack(alignment: .leading, spacing: 8) { buttons(current) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func buttons(_ current: ClubBook) -> some View {
+        NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: current.id)) { DiscussionLabel(unread: unread[current.id]) }
+            .buttonStyle(.smallPill(selected: true))
+            .accessibilityLabel(unread[current.id].map { "Discussion, \($0) new" } ?? "Discussion")
+        Button(isReading ? "Log progress" : "Start reading", action: onRead)
+            .buttonStyle(.smallPill)
+    }
+
+    private var noBook: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("No book picked yet").font(Theme.display(20)).foregroundStyle(Theme.ink)
+            Text(isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read.")
+                .font(.footnote).foregroundStyle(Theme.inkMuted)
+            SectionHeaderRow(alignment: .center) {
+                booksLink(ClubHub.books(upNext: club.upNext.first?.book.title, finished: finished.count))
+            } trailing: {
+                if isAdmin { Button("Choose a book", action: onChoose).buttonStyle(.smallPill(selected: true)) }
+            }
+        }
+    }
+
+    /// A line to the club's Books page: a full 44 pt row with a chevron, so it reads as something
+    /// to tap. New comments on a finished book light it; the current book's show on Discussion.
+    private func booksLink(_ line: String) -> some View {
+        let new = finished.reduce(0) { $0 + (unread[$1.id] ?? 0) }
+        return NavigationLink(value: ClubRoute.books(club.id)) {
+            HStack(spacing: 6) {
+                Text(line).font(.footnote).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
+                if new > 0 { CountBadge(count: new, word: "new").fixedSize() }
+                Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: The second shelf
+
+    private var portraits: some View {
+        let sizes = RoomSizes(width: width)
+        let shown = ClubRoom.portraits(seals: quests.filter(\.completed), members: club.members)
+        return RoomShelf(style: look.shelf, sizes: sizes) {
+            ForEach(shown.seals) { SealStamp(quest: $0, size: sizes.seal) }
+            ForEach(shown.members) { member in
+                PersonLink(username: member.profile?.username) {
+                    AvatarImage(url: member.profile?.avatarUrl, name: member.name, framed: true)
+                        .frame(width: sizes.frame, height: sizes.frame * 1.1)
+                }
+                .accessibilityLabel(member.name)
+            }
+            if shown.more > 0 {
+                NavigationLink(value: ClubRoute.people(club.id)) {
+                    Rectangle().fill(Theme.surfaceRaised)
+                        .overlay {
+                            Text("+\(Words.formatCount(shown.more))")
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                .lineLimit(1).minimumScaleFactor(0.4)
+                                .padding(.horizontal, 2)
+                        }
+                        .pictureFrame()
+                        .frame(width: sizes.frame, height: sizes.frame * 1.1)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(Words.formatCount(shown.more)) more members")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Seals and members")
+    }
+}
+
+extension SpaceBook {
+    /// A club's book, with the cover it has on every club screen.
+    init(_ book: BookSummary) {
+        self.init(id: book.id, title: book.title, authors: book.authors, coverUrl: book.coverUrl)
+    }
+}
+
+/// A quest as the seal it leaves: gold once the club completed it, a faint outline until then.
+struct SealStamp: View {
+    let quest: QuestRow
+    var size: CGFloat = 54
+
+    var body: some View {
+        Color.clear.frame(width: size, height: size)
+            .overlay { AchievementStamp(symbol: quest.sealSymbol, tone: quest.completed ? .gold : .locked, size: size) }
+            .accessibilityElement()
+            .accessibilityLabel(quest.completed ? quest.sealLabel : "Not yet: \(quest.title)")
+            .accessibilityAddTraits(.isImage)
+    }
+}
+
+/// The club's card: a picture to share with its emblem, what it has read and covers it has in
+/// common. It names nobody and carries no link; an admin can go on to invite someone from here.
+struct ClubCardSheet: View {
+    let api: AuroraAPI
+    let club: AuroraAPI.ClubDetail
+    /// Closes this and opens Invite people.
+    let onInvite: () -> Void
+    /// Night or Paper as picked for the app, whatever the page's own color is.
+    private let appScheme = SchemeOnCard()
+
+    var body: some View {
+        let request = ShareCard.Request(.clubCard(clubId: club.id, clubName: club.name))
+        SharePictureSheet(
+            title: RoomWords.card,
+            footnote: request.footnote,
+            fileName: request.fileName,
+            accessibilityLabel: request.accessibilityLabel,
+            link: request.link,
+            extra: club.myRole.isAdmin ? AnyView(SectionHeaderRow(alignment: .center) {
+                Text(RoomWords.invitePrompt).font(.subheadline).foregroundStyle(Theme.inkMuted)
+            } trailing: {
+                Button(RoomWords.inviteButton, action: onInvite).buttonStyle(.smallPill)
+            }) : nil,
+            startLook: appScheme.value == .light ? .paper : .night
+        ) { shape, look in
+            try await api.shareCard(request, shape: shape, look: look)
+        }
+    }
+}

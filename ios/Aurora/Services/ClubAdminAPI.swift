@@ -64,6 +64,42 @@ extension AuroraAPI {
         return answer ?? .none
     }
 
+    /// What the club has read, as you may see it: its numbers and the books members have in common.
+    /// Asked on its own so the club's page never fails over it; nil on any error.
+    func clubRoom(_ clubId: UUID) async -> ClubRoom? {
+        struct Params: Encodable { let p_club: UUID; let p_tz: String }
+        return try? await client.rpc("club_room", params: Params(p_club: clubId, p_tz: TimeZone.current.identifier)).execute().value
+    }
+
+    /// The shelf and keepsakes of the club's room. A room that can't be read has the ones it started with.
+    func roomLook(_ clubId: UUID) async -> RoomLook {
+        let rows: [RoomLook] = (try? await client.from("clubs").select(Reads.clubRoomColumns).eq("id", value: clubId.uuidString).limit(1).execute().value) ?? []
+        return rows.first ?? RoomLook()
+    }
+
+    /// Saves how the club's room is decorated. The database checks that you may change the club, and
+    /// that you have earned a keepsake you put out. Throws the words to show.
+    func saveRoomLook(_ clubId: UUID, _ look: RoomLook) async throws {
+        struct Update: Encodable {
+            let room_shelf: String
+            let room_keepsakes: [String]
+        }
+        struct Row: Decodable { let id: UUID }
+        let rows: [Row]
+        do {
+            rows = try await client
+                .from("clubs")
+                .update(Update(room_shelf: look.shelf.rawValue, room_keepsakes: look.keepsakes.map(\.rawValue)))
+                .eq("id", value: clubId.uuidString)
+                .select("id")
+                .execute()
+                .value
+        } catch {
+            throw SocialError.message("\(error)".contains("keepsake") ? RoomWords.notEarned : RoomWords.notSaved)
+        }
+        if rows.isEmpty { throw SocialError.message(RoomWords.notSaved) }
+    }
+
     /// Switches the club's superlatives on or off. Throws the words to show when you may not
     /// change the club.
     func saveClubSuperlatives(_ clubId: UUID, on: Bool) async throws {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The day the club started its current book and how long ago that was, under the book's author on
-/// the club page and its Books page. Nothing to show for a book it hasn't started.
+/// its Books page. Nothing to show for a book it hasn't started.
 struct ClubReadingSince: View {
     let book: ClubBook
 
@@ -15,7 +15,7 @@ struct ClubReadingSince: View {
     }
 }
 
-/// The day a club aims to finish its book by, under the book on the club page and its Books page.
+/// The day a club aims to finish its book by, under the book on its Books page.
 /// The owner and admins set, change or remove it from here; members see it once there is one. It
 /// needs no meeting. The website has the same row (src/components/club-finish-by.tsx).
 struct ClubFinishByRow: View {
@@ -41,6 +41,34 @@ struct ClubFinishByRow: View {
                     .buttonStyle(.smallPill)
                     .accessibilityLabel(book.finishBy == nil ? "Set a date to finish \(book.book.title) by" : "Change the finish date for \(book.book.title)")
             }
+        }
+    }
+}
+
+/// The same day in one short line, for beside the book's name in the club's room: "by Jan 8 ·
+/// 12 days left". It is itself the button for whoever can change it.
+struct ClubFinishByLine: View {
+    let book: ClubBook
+    let canEdit: Bool
+    let onEdit: () -> Void
+
+    var body: some View {
+        let line = ClubHub.finishByShort(book.finishBy, today: FinishDateSheet.localDay.string(from: .now))
+        if canEdit {
+            Button(action: onEdit) {
+                Text(line ?? "Set a date")
+                    .underline(color: Theme.inkFaint)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.inkMuted)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // The 44 pt tap area takes up the room of the line it is drawn as.
+            .padding(.vertical, -13)
+            .accessibilityLabel(line.map { "Finish \(book.book.title) \($0). Change the date" } ?? "Set a date to finish \(book.book.title) by")
+        } else if let line {
+            Text(line).font(.footnote).foregroundStyle(Theme.inkMuted)
         }
     }
 }

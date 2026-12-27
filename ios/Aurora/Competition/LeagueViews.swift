@@ -725,27 +725,3 @@ struct ClubQuestBars: View {
         }
     }
 }
-
-/// Seals for the quests a club has completed, newest first.
-struct ClubSeals: View {
-    let quests: [QuestRow]
-
-    var body: some View {
-        let seals = quests.filter(\.completed)
-        if let latest = seals.first {
-            HStack(spacing: 8) {
-                HStack(spacing: -6) {
-                    ForEach(seals.prefix(5)) { quest in
-                        AchievementStamp(symbol: quest.sealSymbol, tone: .gold, size: 34)
-                    }
-                }
-                Text(seals.count == 1 ? latest.sealLabel : "\(seals.count) quests completed, latest: \(latest.sealLabel)")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(seals.count == 1 ? "Club seal: \(latest.sealLabel)" : "\(seals.count) club seals, latest: \(latest.sealLabel)")
-        }
-    }
-}
