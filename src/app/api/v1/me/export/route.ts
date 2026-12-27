@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     profile, settings, shelf, collections, goals, measureGoals, friendships, clubs, clubLibraries, comments, rsvps, ballots, pollVotes, cheers, quotes,
     page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices, lastActive, streakFixes,
     notesReceived, notesSentRows, notesSentList, buddyReads, duels, tags, timer, finishGoals, shelfGoals, paceGoal, chats, messageReactions, passages, passageReactions, lending, loans,
-    computers, sharedFiles, fileLoans,
+    computers, sharedFiles, filesOpen, fileRequests,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
@@ -110,10 +110,11 @@ export async function GET(request: Request) {
     // Paper books you'd lend, and every loan or request you were on either side of.
     supabase.from("lendable_books").select("user_book_id, remind_days, note, kept_at, created_at").eq("user_id", userId).limit(10_000),
     supabase.from("book_loans").select(LOAN_COLUMNS).or(`owner_id.eq.${userId},borrower_id.eq.${userId}`).order("asked_at").limit(10_000),
-    // Your computers with Book Worms at home, the books your clubs may borrow from them, and the ones you borrowed.
+    // Your computers with Book Worms at home, the books your clubs may borrow from them, the ones of theirs you have open or offline, and what you asked for.
     supabase.from("book_servers").select("name, address, home_address, last_seen_at, created_at").eq("owner_id", userId),
     supabase.from("shared_files").select("format, copies, created_at, book:books(title, authors, isbn13)").eq("owner_id", userId).limit(10_000),
-    supabase.from("file_loans").select("file_id, borrowed_at, due_at, recalled_at, returned_at").eq("borrower_id", userId).order("borrowed_at").limit(10_000),
+    supabase.from("file_readers").select("file_id, opened_at, seen_at, offline_until").eq("reader_id", userId).limit(10_000),
+    supabase.from("file_requests").select("file_id, days, status, asked_at, answered_at").eq("reader_id", userId).order("asked_at").limit(10_000),
   ]);
   // Progress is paged: the Data API caps a response at 1000 rows.
   const events: unknown[] = [];
@@ -221,7 +222,7 @@ export async function GET(request: Request) {
     buddy_reads: buddyReads.data ?? [],
     duels: duels.data ?? [],
     lending_shelf: { copies: lending.data ?? [], loans: loans.data ?? [] },
-    book_files: { computers: computers.data ?? [], shared: sharedFiles.data ?? [], borrowed: fileLoans.data ?? [] },
+    book_files: { computers: computers.data ?? [], shared: sharedFiles.data ?? [], borrowed: filesOpen.data ?? [], asked: fileRequests.data ?? [] },
     book_tags: tags.data ?? [],
     reading_timer: timer.data ?? null,
     finish_goals: finishGoals.data ?? [],

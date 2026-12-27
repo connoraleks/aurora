@@ -64,8 +64,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             If you connect your own computer with Book Worms at home: its name, its web address and its address on your home
-            network, when it was last on, which books you share with your clubs, and how many copies you have. When a book is
-            borrowed, who has it, from when until when, and a random code for each phone it is on.
+            network, when it was last on, which books you share with your clubs, and how many copies you have. While
+            somebody has one open, or saved to read offline: who, since when, until when, and a random code for their phone. When
+            somebody asks to take one offline, that and your answer.
           </li>
           <li>Friends and cheers, plus anyone you block or report.</li>
           <li>Your settings, including your time zone (so meeting times read correctly).</li>
@@ -86,7 +87,7 @@ export default function PrivacyPage() {
         your sign-in and the list of books on it stay on your phone and never reach us. We can&rsquo;t see your iCloud,
         and book files are never sent to us. Book Worms at home is a program you can run on your own computer. It keeps
         your books there, with a copy of the ones in your iCloud if you leave that on. We keep its address and the books you
-        choose to share (see above), so a clubmate&rsquo;s phone can fetch one straight from your computer. We never get the
+        choose to share (see above), so a clubmate&rsquo;s phone can open one straight from your computer. We never get the
         files, or a list of the books you don&rsquo;t share. Story
         recaps and questions about a book run on your iPhone with Apple Intelligence; the book&rsquo;s text is not
         sent to us or to anyone else. Screenshots you use to log audiobook progress are read on your device and are
@@ -119,9 +120,10 @@ export default function PrivacyPage() {
         can&rsquo;t see you. If someone reports something you posted, the people who run Book Worms can see it in
         order to review the report.
         <p className="mt-2">
-          Books you share from your own computer are shown to the club you share them with, under your name. You see who has
-          one of your copies and until when. Other members see only that a copy is out. A clubmate who borrows a book gets
-          your computer&rsquo;s web address in the app, and your computer sees the internet address of their phone, or that of
+          Books you share from your own computer are shown to the club you share them with, under your name. The
+          club sees who has one of the copies open right now, or offline and until when, and that includes you with your own.
+          Closing the book removes that. Only you see who asks to take one offline. A clubmate who opens a book gets your
+          computer&rsquo;s web address in the app, and your computer sees the internet address of their phone, or that of
           the service your address goes through, such as Cloudflare.
         </p>
         <p className="mt-2">

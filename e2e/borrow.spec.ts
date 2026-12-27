@@ -24,10 +24,10 @@ const borrowed = (page: Page, says: RegExp | string) => page.getByRole("listitem
 
 /**
  * The whole way round, with the real program from home-server/ on this machine: one copy, two
- * clubmates who want it, and the file going straight from the owner's computer to a phone. The
- * phones' part is asked the way the app asks it.
+ * clubmates who want it, and a phone reading straight from the owner's computer. The phones' part
+ * is asked the way the app asks it.
  */
-test("one copy of a book file goes to one clubmate at a time", async ({ reader }) => {
+test("one copy of a book file is one open book, and its owner comes first", async ({ reader }) => {
   test.setTimeout(90_000);
   const [owner, sage, ash] = await Promise.all([reader("Robin Tester"), reader("Sage Tester"), reader("Ash Tester")]);
   const club = await startClub(owner.page, "Early Birds");
@@ -58,55 +58,54 @@ test("one copy of a book file goes to one clubmate at a time", async ({ reader }
     expect(books.map((b) => b.title)).toEqual(["The Salt Road"]);
     await phone("share_book_file", { p_club: clubId, p_server: server, p_file: books[0].key, p_book: bookId, p_format: "ebook", p_copies: 1 });
 
-    // Robin is reading it, so the only copy isn't free. Then Robin puts it back on the list.
     const shelf = `${club}/library?book=${bookId}`;
     await sage.page.goto(`${club}/library`);
-    await expect(sage.page.getByRole("link", { name: /The Salt Road.*With its owner/ })).toBeVisible();
-    await owner.page.goto(`/books/${bookId}`);
-    const wantToRead = owner.page.getByRole("button", { name: "Want to read", exact: true });
-    // An achievement card can come up over the menu, and closing the card closes the menu: opened again.
-    await expect(async () => {
-      if (!(await wantToRead.isVisible())) await owner.page.getByRole("button", { name: /^Status: Reading/ }).click({ timeout: 2_000 });
-      await wantToRead.click({ timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
-    await expect(owner.page.getByRole("button", { name: /^Status: Want to read/ })).toBeVisible();
-
-    // Sage borrows it.
-    await sage.page.goto(`${club}/library`);
     await sage.page.getByRole("link", { name: /The Salt Road.*Borrow/ }).click();
-    await sage.page.getByRole("button", { name: "Borrow the ebook from Robin Tester" }).click();
-    await expect(borrowed(sage.page, /yours until/)).toBeVisible();
+    await expect(borrowed(sage.page, /Free to open/)).toBeVisible();
 
-    // Their phone gets the file from that computer, with a ticket for this book alone.
-    type Mine = { loans: { id: string }[] };
-    const [loan] = (await sagesPhone<Mine>("my_book_lending")).loans;
-    const device = randomUUID();
-    const pass = await sagesPhone<{ ticket: string; address: string }>("loan_ticket", { p_loan: loan.id, p_phone: device });
-    expect(pass.address).toBe("https://books.example.com");
-    expect((await ask("/books", pass.ticket)).status).not.toBe(200);
+    // Sage opens it on their phone, which reads any part of it from that computer with a ticket for this book alone.
+    const [{ id: file }] = (await sagesPhone<{ files: { id: string }[] }>("club_book_files", { p_club: clubId })).files;
+    const [sagesDevice, robinsDevice] = [randomUUID(), randomUUID()];
+    type Opened = { open: boolean; why?: string; way_in?: { ticket: string; address: string } | null };
+    const opened = await sagesPhone<Opened>("open_book_file", { p_file: file, p_phone: sagesDevice });
+    const { ticket, address } = opened.way_in!;
+    expect(address).toBe("https://books.example.com");
+    expect((await ask("/books", ticket)).status).not.toBe(200);
     expect((await ask("/books/borrowed/1", "0".repeat(64))).status).not.toBe(200);
-    expect(await (await ask("/books/borrowed/1", pass.ticket)).text()).toBe("every word of it");
+    expect(await (await ask("/books/borrowed/1", ticket)).text()).toBe("every word of it");
+    const part = await fetch(`http://127.0.0.1:${port}/books/borrowed/1`, { headers: { Authorization: `Bearer ${ticket}`, Range: "bytes=6-9" } });
+    expect([part.status, await part.text()]).toEqual([206, "word"]);
 
-    // Nobody else can have it, and the owner sees who does.
+    // Nobody else can open it meanwhile, and they see who has it.
     await ash.page.goto(shelf);
-    await expect(borrowed(ash.page, /Out until/)).toBeVisible();
-    await expect(ash.page.getByRole("button", { name: /^Borrow/ })).toHaveCount(0);
-    await expect(ash.page.getByText("Sage Tester has")).toHaveCount(0);
+    await expect(borrowed(ash.page, "Sage Tester has this open")).toBeVisible();
+
+    // Robin opens their own: Sage's closes, and that computer stops answering them.
+    expect((await phone<Opened>("open_book_file", { p_file: file, p_phone: robinsDevice })).open).toBe(true);
+    expect(await sagesPhone<Opened>("keep_book_open", { p_file: file, p_phone: sagesDevice })).toMatchObject({ open: false, why: "owner" });
+    await expect.poll(async () => (await ask("/books/borrowed/1", ticket)).status, { timeout: 20_000 }).toBe(401);
+    await sage.page.goto(shelf);
+    await expect(borrowed(sage.page, "Robin Tester has this open")).toBeVisible();
+
+    // Sage asks for three days offline. Robin hears of it, and says yes knowing what it costs.
+    await sage.page.getByRole("button", { name: "Ask Robin Tester to take it offline" }).click();
+    await expect(borrowed(sage.page, "You asked Robin Tester for 3 days")).toBeVisible();
+    await owner.page.goto("/notifications");
+    await owner.page.getByRole("link", { name: /Sage Tester asks to borrow The Salt Road for 3 days/ }).click();
+    await expect(owner.page.getByText("you can't open it yourself while Sage Tester has it")).toBeVisible();
+    await owner.page.getByRole("button", { name: "Yes, 3 days for Sage Tester" }).click();
+    await expect(owner.page.getByText("asks to borrow")).toHaveCount(0);
+    await phone("close_book_file", { p_file: file, p_phone: robinsDevice });
+    expect((await sagesPhone<Opened>("take_book_offline", { p_file: file, p_phone: sagesDevice })).open).toBe(true);
+
+    // Now it's out for Robin too, who can ask for it back. It's free once Sage's phone says it's gone.
+    expect(await phone<Opened>("open_book_file", { p_file: file, p_phone: robinsDevice })).toMatchObject({ open: false, why: "offline" });
     await owner.page.goto(shelf);
     await owner.page.getByRole("button", { name: "Ask for it back from Sage Tester" }).click();
-    await expect(owner.page.getByText(/Asked back, by/)).toBeVisible();
-
-    // Asked back isn't back: the file may still be on Sage's phone. It's free once that says so.
-    expect(await sagesPhone("loan_ticket", { p_loan: loan.id, p_phone: device })).toBeNull();
+    await expect(borrowed(owner.page, /asked back/).first()).toBeVisible();
+    await sagesPhone("return_book_file", { p_file: file, p_phone: sagesDevice });
     await ash.page.reload();
-    await expect(borrowed(ash.page, /Out until/)).toBeVisible();
-    await sagesPhone("return_book_file", { p_loan: loan.id, p_phone: device });
-    await ash.page.reload();
-    await ash.page.getByRole("button", { name: "Borrow the ebook from Robin Tester" }).click();
-    await expect(borrowed(ash.page, /yours until/)).toBeVisible();
-    // Never fetched, so giving it back is all it takes.
-    await ash.page.getByRole("button", { name: "Return the ebook to Robin Tester" }).click();
-    await expect(ash.page.getByRole("button", { name: "Borrow the ebook from Robin Tester" })).toBeVisible();
+    await expect(borrowed(ash.page, /Free to open/)).toBeVisible();
   } finally {
     program?.kill();
     await rm(home, { recursive: true, force: true });

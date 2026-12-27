@@ -1,8 +1,9 @@
 # Book Worms at home
 
-Keeps your books on your own computer. It hands them to your own iPhone and iPad, takes a copy of the
-ones in your iCloud, and lets your clubs borrow the ones you share, as many at a time as you have
-copies. Files go straight from this computer to a phone. Book Worms never has them.
+Keeps your books on your own computer. It opens them on your own iPhone and iPad, takes a copy of the
+ones in your iCloud, and lets your clubs read the ones you share, as many at a time as you have
+copies. When you open a book yourself, a clubmate's closes. Files go straight from this computer to a
+phone. Book Worms never has them.
 
 ## Start it
 
@@ -13,7 +14,7 @@ copies. Files go straight from this computer to a phone. Book Worms never has th
 3. In Book Worms on your iPhone, go to Settings, Where your books live, Add your computer. Type the code on the page.
 4. Say which folders your books are in, and who can reach them.
 
-The computer has to be on, and awake, for a book to be borrowed. To start it by itself: on a Mac, add
+The computer has to be on, and awake, for a clubmate to read from it. To start it by itself: on a Mac, add
 the start file under System Settings, General, Login Items. On Windows, press Windows and R, type
 `shell:startup`, and put a shortcut to the start file there.
 
@@ -31,8 +32,8 @@ way in:
   Tailscale Funnel or a web server you run, and type it on the setup page. It must start with
   `https://`. This is steadier.
 
-A phone gets in only with a ticket from the owner's Book Worms account, good for an hour and for one
-book, or for the owner's own. Without one this program answers nothing about your books.
+A phone gets in only with a ticket from the owner's Book Worms account, good for an hour at most and for
+the one book somebody has open, or for the owner's own. Without one this program answers nothing about your books.
 
 ## On a home server with Docker
 

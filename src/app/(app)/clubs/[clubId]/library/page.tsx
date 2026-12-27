@@ -92,7 +92,7 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
               <EmptyState title="No book picked yet">The club&apos;s next read stands here once an admin chooses it.</EmptyState>
             ) : (
               <CoverShelf look={look} className={columns}>
-                {reads.map(({ book }) => tile(book, clubReadLabel(book.title, mine(book.id), undefined, canBorrow(filesOf(lending.files, book.id), viewer.id))))}
+                {reads.map(({ book }) => tile(book, clubReadLabel(book.title, mine(book.id), undefined, canBorrow(filesOf(lending.files, book.id, viewer.id), viewer.id))))}
               </CoverShelf>
             )}
           </Section>
@@ -105,7 +105,7 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
               ) : (
                 <CoverShelf look={look} className={columns}>
                   {toBorrow.map((book) =>
-                    tile(book, { number: null, title: book.title, second: { kind: "text", text: lendingLabel(filesOf(lending.files, book.id), viewer.id, timeZone) }, end: null }),
+                    tile(book, { number: null, title: book.title, second: { kind: "text", text: lendingLabel(filesOf(lending.files, book.id, viewer.id), viewer.id, timeZone) }, end: null }),
                   )}
                 </CoverShelf>
               )}

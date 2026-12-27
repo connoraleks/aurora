@@ -20,13 +20,13 @@ export default function AtHomePage() {
     <LegalPage title="Book Worms at home">
       <p className="leading-relaxed text-ink-muted">
         A small program for your own computer. It keeps your books there, with a copy of the ones in your iCloud, and
-        hands them to your iPhone and iPad. Your clubs can borrow the ones you share, as many at a time as you have
-        copies. The files go straight from your computer to a phone, and never to Book Worms.
+        opens them on your iPhone and iPad. Your clubs can read the ones you share straight from it, as many at a time as
+        you have copies. They go from your computer to a phone, and never to Book Worms.
       </p>
 
       <Section title="What you need">
         <ul className="list-disc space-y-1.5 pl-5">
-          <li>A Mac, Windows or Linux computer that can stay on. A book can only be borrowed while it is on and awake.</li>
+          <li>A Mac, Windows or Linux computer that can stay on. A clubmate can only read from it while it is on and awake.</li>
           <li>
             The{" "}
             <a href={APP_STORE_URL} className={link}>
@@ -89,8 +89,13 @@ export default function AtHomePage() {
           <li>Pick the book and say how many copies you own.</li>
         </ol>
         <p className="mt-2">
-          Each copy goes to one person at a time, for up to three weeks. While all your copies are out, yours waits too, and
-          you can ask for one back. You can stop sharing a book at any time.
+          One copy is one open book. A clubmate opens yours whenever a copy is free, and nothing is saved on their phone. You
+          always come first: when you open it yourself, theirs closes within seconds. You can stop sharing a book at any time.
+        </p>
+        <p className="mt-2">
+          Somebody going on a trip can ask to take one offline for 1, 3 or 7 days. You say yes or no each time. That copy is
+          theirs until the days are over, so if it&rsquo;s your only one, you can&rsquo;t open the book meanwhile. The app locks
+          it when time is up, even with no connection.
         </p>
       </Section>
 
@@ -100,8 +105,8 @@ export default function AtHomePage() {
       </Section>
 
       <Section title="Who can get in">
-        A phone needs a ticket from Book Worms, which lasts an hour and opens one borrowed book, or your own books on your own
-        phone. Without one the program answers nothing. Book Worms keeps your computer&rsquo;s name and address and which books
+        A phone needs a ticket from Book Worms, which lasts an hour at most and opens the one book its reader has open, or
+        your own books on your own phone. Without one the program answers nothing. Book Worms keeps your computer&rsquo;s name and address and which books
         you share, so it can send clubmates there. It never gets the files, or a list of the books you don&rsquo;t share.
       </Section>
     </LegalPage>

@@ -6,6 +6,7 @@
  * their profanity filter. The iPhone app mirrors this in ios/Aurora/Notifications/AppNotification.swift.
  */
 import { ACHIEVEMENTS } from "./achievements";
+import { daysText } from "./book-lending";
 import { clubGoalPath, clubGoalTitle } from "./club-goals";
 import { planAmount } from "./finish-by";
 import { duelTitle, questTitle, type DuelMetric } from "./competition";
@@ -57,6 +58,9 @@ export const NOTIFICATION_KINDS = [
   "loan_past_due",
   "loan_more_time",
   "loan_returned",
+  "file_request",
+  "file_lent",
+  "file_asked_back",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -106,7 +110,7 @@ export function categoryOf(kind: string): NotifyCategory {
   if (kind === "discussion") return "discussion";
   if (kind.startsWith("meeting_")) return "meetings";
   if (kind === "friend_request" || kind === "friend_accepted" || kind === "club_invite" || kind === "guestbook" || kind.startsWith("duel_")) return "friends";
-  if (kind === "recommendation" || kind === "recommendation_added" || kind.startsWith("spot_note") || kind.startsWith("buddy_") || kind.startsWith("loan_")) return "friends";
+  if (kind === "recommendation" || kind === "recommendation_added" || kind.startsWith("spot_note") || kind.startsWith("buddy_") || kind.startsWith("loan_") || kind.startsWith("file_")) return "friends";
   if (kind === "cheer") return "cheers";
   if (kind === "finish_behind") return "goals";
   return "clubs";
@@ -208,6 +212,8 @@ export interface NotificationData {
   /** Lending: the day a book goes back, and who is next on its waitlist. */
   due_on?: string | null;
   next_name?: string | null;
+  /** Book files lent in a club: for how many days, offline. */
+  days?: number;
 }
 
 export interface DescribeOptions {
@@ -266,6 +272,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
   const bookPath = d.book_id ? `/books/${d.book_id}#friends` : "/friends";
   const lendPath = d.book_id ? `/books/${d.book_id}#lend` : "/shelf?shelf=lending";
   const borrowPath = d.book_id ? `/books/${d.book_id}` : "/friends/lending";
+  const libraryPath = d.book_id && n.club_id ? `${clubPath}/library?book=${d.book_id}` : clubPath;
   const buddyPath = n.subject_id ? `/buddy-reads/${n.subject_id}` : "/friends";
   const commentPath = d.comment_id ? `${discussionPath}#comment-${d.comment_id}` : discussionPath;
 
@@ -340,6 +347,13 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       return { title: `${actor} is keeping ${book} a little longer`, body: d.due_on ? `Now due back ${longDay(d.due_on)}. You can still ask for it back.` : null, href: lendPath };
     case "loan_returned":
       return { title: `${actor} gave ${book} back`, body: d.next_name ? `${d.next_name} is next on the waitlist.` : null, href: lendPath };
+    // Book files a club lends: all of it is answered on the book in the club's library.
+    case "file_request":
+      return { title: `${actor} asks to borrow ${book} for ${daysText(d.days ?? 1)}`, body: "To read offline. You may not be able to open it until they're done.", href: libraryPath };
+    case "file_lent":
+      return { title: `${actor} lent you ${book} for ${daysText(d.days ?? 1)}`, body: "Save it in the iPhone app to read offline.", href: libraryPath };
+    case "file_asked_back":
+      return { title: `${actor} would like ${book} back`, body: "It leaves your phone the next time you open Book Worms.", href: libraryPath };
     case "club_invite":
       return { title: `${actor} invited you to join ${club}`, body: "Accept or decline in Social.", href: "/clubs" };
     case "club_owner":

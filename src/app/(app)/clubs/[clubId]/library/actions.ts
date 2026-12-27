@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { explained, MAX_COPIES } from "@/domain/book-lending";
+import { explained, MAX_COPIES, OFFLINE_DAYS } from "@/domain/book-lending";
 import { LIBRARY_ADD_ERRORS } from "@/domain/club-library";
 import { preferredLanguage } from "@/domain/covers";
 import { addToClubLibrary, libraryAddSchema } from "@/lib/club-library";
@@ -42,57 +42,51 @@ export async function removeFreeBookAction(formData: FormData): Promise<{ error?
   redirect(`/clubs/${clubId}/library`);
 }
 
-export type LendingOp = "borrow" | "return" | "ask_back" | "copies";
+export type LendingOp = "ask" | "cancel" | "yes" | "no" | "ask_back" | "copies";
 export interface LendingState {
   error?: string;
 }
 
 const lendingSchema = z.object({
-  op: z.enum(["borrow", "return", "ask_back", "copies"]),
-  /** The shared file, or for "return" and "ask_back" the loan. */
+  op: z.enum(["ask", "cancel", "yes", "no", "ask_back", "copies"]),
+  /** The shared file, or for "yes" and "no" the question. */
   id: z.uuid(),
   clubId: z.uuid(),
-  bookId: z.uuid(),
   copies: z.coerce.number().int().min(1).max(MAX_COPIES).optional(),
+  days: z.coerce.number().refine((n) => (OFFLINE_DAYS as readonly number[]).includes(n)).optional(),
+  reader: z.uuid().optional(),
 });
 
 const LENDING_FAILED = "That didn't work. Try again in a moment.";
 
 /**
- * Borrow a clubmate's book, give it back, ask for yours back, or say how many copies you own. The
- * database checks who may and counts the copies. The iPhone hears of it the next time it's online,
- * and that is where the book opens.
+ * Ask to take a clubmate's book offline, answer when they ask you, ask for yours back, or say how
+ * many copies you own. The database checks who may and counts the copies. Opening a book needs no
+ * asking, and happens in the iPhone app.
  */
 export async function lendingAction(_prev: LendingState, form: FormData): Promise<LendingState> {
   const parsed = lendingSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: LENDING_FAILED };
   if (!(await getViewer())) return { error: "Sign in first." };
-  const { op, id, clubId, bookId, copies } = parsed.data;
+  const { op, id, clubId, copies, days, reader } = parsed.data;
   const supabase = await createClient();
   const run = async () => {
     switch (op) {
-      case "borrow":
-        return supabase.rpc("borrow_book_file", { p_file: id, p_club: clubId });
-      case "return":
-        return supabase.rpc("return_book_file", { p_loan: id });
+      case "ask":
+        return supabase.rpc("ask_for_offline", { p_file: id, p_days: days ?? OFFLINE_DAYS[0] });
+      case "cancel":
+        return supabase.rpc("cancel_offline_request", { p_file: id });
+      case "yes":
+      case "no":
+        return supabase.rpc("answer_offline_request", { p_request: id, p_yes: op === "yes" });
       case "ask_back":
-        return supabase.rpc("recall_book_file", { p_loan: id });
+        return supabase.rpc("ask_for_file_back", { p_file: id, p_reader: reader });
       case "copies":
         return supabase.rpc("set_shared_copies", { p_file: id, p_copies: copies ?? 1 });
     }
   };
   const { error } = await run();
   if (error) return { error: explained(error.message) ?? LENDING_FAILED };
-  if (op === "borrow") {
-    // It goes with the rest of what you read. A book that is in your library stays as it is.
-    const { data: book } = await supabase.from("books").select("page_count").eq("id", bookId).maybeSingle();
-    const { error: unshelved } = await supabase
-      .from("user_books")
-      .upsert({ book_id: bookId, status: "want_to_read", total_pages: book?.page_count ?? null }, { onConflict: "user_id,book_id", ignoreDuplicates: true });
-    if (unshelved) console.warn("A borrowed book didn't reach the library", unshelved.message);
-    revalidatePath("/shelf");
-    revalidatePath(`/books/${bookId}`);
-  }
   refresh(clubId);
   return {};
 }

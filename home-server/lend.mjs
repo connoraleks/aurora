@@ -1,5 +1,5 @@
 // What the outside can ask of this computer: the list of books (its owner) and a book's files (its
-// owner, and whoever borrowed that one). Every request shows a ticket, and the website says what
+// owner, and whoever has that one open). Every request shows a ticket, and the website says what
 // the ticket is good for. Nothing answers without one.
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, rename, rm, stat } from "node:fs/promises";
@@ -9,11 +9,12 @@ import { createHash } from "node:crypto";
 import { READING } from "./books.mjs";
 
 const TICKET = /^[a-f0-9]{64}$/;
-const KEEP = 60_000;
+// Asked again this often, so a borrower whose owner opened the book is let go within seconds.
+const KEEP = 10_000;
 const BIGGEST_COPY = 2_000_000_000;
 
 /**
- * `ask(ticket)` → { for: "owner" } | { for: "loan", file } | null.
+ * `ask(ticket)` → { for: "owner" } | { for: "reader", file } | null.
  * `shelf()` → { books, readsICloud }. `copiesTo()` is where the owner's iCloud books go, or null.
  */
 export function lendingDesk({ ask, shelf, copiesTo, copied = () => {}, now = Date.now }) {
@@ -131,7 +132,7 @@ function json(response, status, value) {
   response.end(JSON.stringify(value));
 }
 
-/** A whole file, or the rest of one a phone had begun. */
+/** A whole file, or the part of one a phone is reading. */
 async function send(request, response, path) {
   const { size, mtimeMs } = await stat(path).catch(() => { throw new Refusal(404); });
   const tag = `"${size}-${Math.round(mtimeMs)}"`;

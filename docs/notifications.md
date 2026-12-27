@@ -21,6 +21,8 @@ recipient into `notifications`:
 | `loan_request` | the owner of a paper book a friend would like to borrow, once it's theirs to lend | Friends |
 | `loan_lent`, `loan_asked_back`, `loan_due` | whoever asked for or has the book: it's theirs to read, its owner needs it back, it goes back in two days (`queue_loan_reminders()`, one reminder a loan) | Friends |
 | `loan_past_due`, `loan_more_time`, `loan_returned` | the owner: once after the day it was due, when the reader keeps it two more weeks, and when they gave it back | Friends |
+| `file_request` | the owner of a book file shared with a club, when a clubmate asks to take it offline for some days; at most 3 a day from one person, and an unread one goes when it's taken back or answered | Friends |
+| `file_lent`, `file_asked_back` | the clubmate: the owner said yes (a no sends nothing), or would like it back | Friends |
 | `cheer` | whoever was cheered | Cheers |
 
 Rules: never yourself, never across a block, never a comment past your position (spoilers).

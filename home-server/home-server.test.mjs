@@ -86,17 +86,18 @@ describe("finding books", () => {
 
 describe("lending", () => {
   const OWNER = "a".repeat(64);
-  const LOAN = "b".repeat(64);
+  const READER = "b".repeat(64);
   let base;
   let server;
   let asked = 0;
   let answer = {};
+  let time = Date.now();
   const get = (path, ticket, headers = {}) => fetch(base + path, { headers: { ...(ticket && { Authorization: `Bearer ${ticket}` }), ...headers } });
 
   beforeAll(async () => {
     const den = titled("The Den & the Door").key;
-    answer = { [OWNER]: { for: "owner" }, [LOAN]: { for: "loan", file: den } };
-    const desk = lendingDesk({ ask: async (t) => (asked++, answer[t] ?? null), shelf: () => ({ books, readsICloud: false }), copiesTo: () => join(root, "copies") });
+    answer = { [OWNER]: { for: "owner" }, [READER]: { for: "reader", file: den } };
+    const desk = lendingDesk({ ask: async (t) => (asked++, answer[t] ?? null), shelf: () => ({ books, readsICloud: false }), copiesTo: () => join(root, "copies"), now: () => time });
     server = createServer(desk);
     await new Promise((done) => server.listen(0, "127.0.0.1", done));
     base = `http://127.0.0.1:${server.address().port}`;
@@ -118,25 +119,30 @@ describe("lending", () => {
   });
 
   it("gives a borrower the one book they have, and nothing else", async () => {
-    expect(await (await get("/books/borrowed", LOAN)).json()).toEqual({ files: [{ number: 1, ext: "epub", size: epub.length }] });
-    expect(Buffer.from(await (await get("/books/borrowed/1", LOAN)).arrayBuffer()).equals(epub)).toBe(true);
-    expect((await get("/books", LOAN)).status).toBe(404);
-    expect((await get(`/books/${titled("Loud").key}/1`, LOAN)).status).toBe(404);
-    expect((await get("/books/borrowed/2", LOAN)).status).toBe(404);
-    expect((await get("/books/borrowed/..%2f..%2fsecret.pdf", LOAN)).status).toBe(404);
+    expect(await (await get("/books/borrowed", READER)).json()).toEqual({ files: [{ number: 1, ext: "epub", size: epub.length }] });
+    expect(Buffer.from(await (await get("/books/borrowed/1", READER)).arrayBuffer()).equals(epub)).toBe(true);
+    expect((await get("/books", READER)).status).toBe(404);
+    expect((await get(`/books/${titled("Loud").key}/1`, READER)).status).toBe(404);
+    expect((await get("/books/borrowed/2", READER)).status).toBe(404);
+    expect((await get("/books/borrowed/..%2f..%2fsecret.pdf", READER)).status).toBe(404);
   });
 
-  it("goes on with a download that stopped", async () => {
+  it("hands over a part of a file, or goes on where a download stopped", async () => {
     const part = await get(`/books/${titled("Issue 4").key}/1`, OWNER, { Range: "bytes=3-" });
     expect([part.status, part.headers.get("content-range"), await part.text()]).toEqual([206, "bytes 3-7/8", "tures"]);
     expect((await get(`/books/${titled("Issue 4").key}/1`, OWNER, { Range: "bytes=99-" })).status).toBe(416);
   });
 
-  it("asks the website once a minute for each ticket, not for each file", async () => {
+  it("lets a borrower go within seconds of the owner opening the book, and doesn't ask for every part", async () => {
     const before = asked;
-    await get("/books", OWNER);
-    await get("/books", OWNER);
+    for (const range of ["bytes=0-3", "bytes=4-7"]) expect((await get("/books/borrowed/1", READER, { Range: range })).status).toBe(206);
     expect(asked).toBe(before);
+    const had = answer[READER];
+    answer[READER] = null;
+    time += 11_000;
+    expect((await get("/books/borrowed/1", READER)).status).toBe(401);
+    answer[READER] = had;
+    time += 11_000;
   });
 
   const put = async (name, body, { size = body.length, from = 0, who = OWNER } = {}) => {
@@ -152,7 +158,7 @@ describe("lending", () => {
     expect(await put("run.sh", "book")).toBe(415);
     expect(await put(".epub", "book")).toBe(415);
     expect(await put("A Book.epub", "book", { size: 3 })).toBe(400);
-    expect(await put("A Book.epub", "book", { who: LOAN })).toBe(404);
+    expect(await put("A Book.epub", "book", { who: READER })).toBe(404);
     expect(await kept()).toEqual(["A Book.epub", "up.epub"]);
     expect(await readFile(join(root, "copies/A Book.epub"), "utf8")).toBe("book");
   });

@@ -968,7 +968,7 @@ alter table public.notifications add constraint notifications_kind check (kind i
   'friend_request', 'friend_accepted',
   'reply', 'discussion',
   'meeting_new', 'meeting_changed', 'meeting_cancelled', 'meeting_reminder',
-  'round_nominating', 'round_voting', 'poll', 'club_read', 'member_joined',
+  'round_nominating', 'round_voting', 'nomination_removed', 'poll', 'club_read', 'member_joined',
   'cheer',
   'report',
   'club_invite',

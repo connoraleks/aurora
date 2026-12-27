@@ -1,5 +1,5 @@
 /**
- * What the database answers about lending book files (20270404000300_book_file_lending.sql), checked
+ * What the database answers about lending book files (20270405000200_book_file_lending.sql), checked
  * as it arrives. Apart from book-lending.ts, so the words can go to the browser without zod.
  */
 
@@ -8,9 +8,13 @@ import { z } from "zod";
 export const FILE_FORMATS = ["ebook", "comic", "audiobook"] as const;
 export type FileFormat = (typeof FILE_FORMATS)[number];
 
-const borrowerSchema = z.object({ id: z.string(), user_id: z.string(), name: z.string(), due_at: z.string(), recalled: z.boolean() });
-/** Somebody who has one of your copies. */
-export type Borrower = z.infer<typeof borrowerSchema>;
+/** Somebody who has a copy: open right now, or on their phone until a day. No name when either of you blocked the other. */
+const readerSchema = z.object({ user_id: z.string().nullable(), name: z.string().nullable(), offline_until: z.string().nullable(), wanted: z.boolean() });
+export type FileReader = z.infer<typeof readerSchema>;
+
+const requestSchema = z.object({ id: z.string(), user_id: z.string(), name: z.string(), days: z.number() });
+/** "Can I borrow this for 3 days?" */
+export type OfflineRequest = z.infer<typeof requestSchema>;
 
 const fileSchema = z.object({
   id: z.string(),
@@ -18,11 +22,11 @@ const fileSchema = z.object({
   copies: z.number(),
   free: z.number(),
   owner_id: z.string(),
-  /** When the first copy has to be back. Null when none is with a clubmate. */
-  back_by: z.string().nullable(),
-  my_loan: z.object({ id: z.string(), due_at: z.string(), open: z.boolean() }).nullable(),
-  /** Who has one. Only its owner is told. */
-  loans: z.array(borrowerSchema).nullable(),
+  readers: z.array(readerSchema),
+  /** What you asked its owner, and their answer. */
+  my_request: z.object({ days: z.number(), status: z.enum(["asked", "allowed", "declined"]) }).nullable(),
+  /** Who is waiting for an answer. Only its owner is told. */
+  requests: z.array(requestSchema).nullable(),
   book: z.object({
     id: z.string(),
     title: z.string(),
@@ -31,7 +35,7 @@ const fileSchema = z.object({
     cover_url: z.string().nullable(),
   }),
 });
-/** A member's book the club may borrow. */
+/** A member's book the club may open. */
 export type ClubFile = z.infer<typeof fileSchema>;
 
 const clubFilesSchema = z.object({ can_lend: z.boolean(), files: z.array(fileSchema) });
@@ -51,6 +55,8 @@ export function parseClubFiles(data: unknown): ClubFiles {
 const operatorSchema = z.object({
   is_on: z.boolean(),
   every_club: z.boolean(),
+  /** Copies in use right now. */
+  open: z.number(),
   clubs: z.array(z.object({ id: z.string(), name: z.string(), allowed: z.boolean() }).loose()),
 });
 /** `operator_book_lending()`: the switch, for the people who run Book Worms. */

@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 /**
  * What a member's own computer asks us (home-server/server.mjs). It has no account: it proves
  * itself with the secret it got when its owner typed a code there, which the database checks
- * (20270404000300_book_file_lending.sql). No book, title or file name comes through here.
+ * (20270405000200_book_file_lending.sql). No book, title or file name comes through here.
  *
  *   POST connect { code, name }                          → { id, secret }, or 404
  *   POST on      { id, secret, address, homeAddress }    → { connected }

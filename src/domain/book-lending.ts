@@ -1,6 +1,6 @@
 /**
  * Lending book files in a club, from a member's own computer. The database counts the copies and
- * says who may open what (supabase/migrations/20270404000300_book_file_lending.sql); this is what
+ * says who may open what (supabase/migrations/20270405000200_book_file_lending.sql); this is what
  * the website says about it. The iPhone app says the same (ios/Aurora/Domain/BookLending.swift),
  * and the tests on both sides use the same cases. Books are opened on the iPhone, so what decides
  * whether one may be opened is there. Pure TypeScript.
@@ -8,65 +8,89 @@
  * Paper books friends lend each other are another thing: src/domain/lending.ts.
  */
 
-import type { Borrower, ClubFile, FileFormat } from "./book-lending-answers";
+import type { ClubFile, FileFormat, FileReader } from "./book-lending-answers";
 import { dayKey, shortDay } from "./days";
 
 export const MAX_COPIES = 10;
 
+/** How long a book can be asked for offline. */
+export const OFFLINE_DAYS = [1, 3, 7] as const;
+
 export const BOOK_LENDING_COPY = {
-  note: "Each copy goes to one person at a time, for up to three weeks. The file comes straight from its owner's computer. Book Worms never has it.",
+  note: "One copy, one open book. It opens straight from its owner's computer and nothing is saved. If they open it themselves, yours closes.",
+  myNote: "One copy, one open book. You always get in: opening yours closes a clubmate's. Your computer has to be on for them to read.",
   /** On the website, which can't open one. */
   openIt: "Books you borrow open in the iPhone app.",
   /** Where the library's own note stands, when the club lends. */
   libraryNote: "Your own copies open from your own storage. The club only sees the books you share here.",
-  empty: "Share a book you own from your computer. The club can borrow as many copies as you have.",
-  stopDetail: "Anyone who has it loses it the next time they're online.",
+  empty: "Share a book you own from your computer. A clubmate can open it whenever a copy is free.",
+  stopDetail: "Anyone reading it from you is closed, and saved copies go the next time that phone is online.",
+  offlineNote: "To read with no connection, ask for some days. It's saved in the app until they're over.",
 } as const;
 
 const day = (instant: string, timeZone: string) => shortDay(dayKey(instant, timeZone));
 
 export const formatName = (format: FileFormat): string => ({ ebook: "Ebook", comic: "Comic", audiobook: "Audiobook" })[format];
+export const daysText = (days: number): string => (days === 1 ? "1 day" : `${days} days`);
 
-/** "1 of 2 copies free", "Out until Jan 17". */
-export function copiesText({ copies, free, back_by }: Pick<ClubFile, "copies" | "free" | "back_by">, timeZone: string): string {
-  if (free > 0) return copies === 1 ? "1 copy, free now" : `${free} of ${copies} copies free`;
-  if (back_by) return `${copies === 1 ? "Out" : `All ${copies} out`} until ${day(back_by, timeZone)}`;
-  // None is with a clubmate, so its owner is reading the last one. Said without saying so: they may
-  // keep what they read to themselves.
-  return "With its owner";
+/** "Sage has this open", "You have it offline until Jan 3". */
+export function readerText(reader: FileReader, me: string, timeZone: string): string {
+  const who = reader.user_id === me ? "You have" : `${reader.name ?? "Someone"} has`;
+  if (!reader.offline_until) return `${who} this open`;
+  return `${who} it offline until ${day(reader.offline_until, timeZone)}${reader.wanted ? ", asked back" : ""}`;
 }
 
-/** The end of "Yours · …" on your own. */
-export const myCopiesText = (file: Pick<ClubFile, "copies" | "free" | "back_by">, timeZone: string): string =>
-  file.free === 0 && !file.back_by ? "with you while you read it" : copiesText(file, timeZone);
+export const hasIt = (file: Pick<ClubFile, "readers">, me: string): FileReader | null => file.readers.find((r) => r.user_id === me) ?? null;
+
+/** How a copy stands: "Free to open", "1 of 2 copies free", "Sage has this open". */
+export function copiesText(file: Pick<ClubFile, "copies" | "free" | "readers">, me: string, timeZone: string): string {
+  const mine = hasIt(file, me);
+  if (mine) return readerText(mine, me, timeZone);
+  if (file.free > 0) return file.copies === 1 ? "Free to open" : `${file.free} of ${file.copies} copies free`;
+  return file.readers.length === 1 ? readerText(file.readers[0], me, timeZone) : `All ${file.copies} copies are in use`;
+}
+
+/** The others who have one, when there are more copies than the line above can speak for. */
+export const otherReaders = (file: ClubFile, me: string): FileReader[] => {
+  const others = file.readers.filter((r) => r.user_id !== me);
+  return file.owner_id === me || file.copies > 1 ? others : [];
+};
 
 /** A clubmate has a copy of one of these that is free. */
-export const canBorrow = (files: readonly ClubFile[], me: string): boolean => files.some((f) => f.free > 0 && f.owner_id !== me && !f.my_loan);
+export const canBorrow = (files: readonly ClubFile[], me: string): boolean => files.some((f) => f.free > 0 && f.owner_id !== me);
 
-/** On the shelf's edge: your loan, else whether you can have one. */
+/** On the shelf's edge: the copy you have, a question waiting for you, else whether you can open one. */
 export function lendingLabel(files: readonly ClubFile[], me: string, timeZone: string): string {
-  const loan = files.find((f) => f.my_loan?.open)?.my_loan;
-  if (loan) return `Yours until ${day(loan.due_at, timeZone)}`;
+  const offline = files.map((f) => hasIt(f, me)?.offline_until).find(Boolean);
+  if (offline) return `Yours until ${day(offline, timeZone)}`;
+  const waiting = files.reduce((n, f) => n + (f.requests?.length ?? 0), 0);
+  if (waiting) return waiting === 1 ? "1 request" : `${waiting} requests`;
   if (canBorrow(files, me)) return "Borrow";
-  const mine = files.find((f) => f.owner_id === me);
-  if (mine) return mine.loans?.length ? `Yours, ${mine.loans.length} out` : "You share this";
-  const back = files.flatMap((f) => f.back_by ?? []).sort()[0];
-  return back ? `Out until ${day(back, timeZone)}` : "With its owner";
+  if (files.some((f) => f.owner_id === me)) return "You share this";
+  const back = files.map((f) => (f.readers.every((r) => r.offline_until) ? f.readers.map((r) => r.offline_until!).sort()[0] : null));
+  const first = back.every(Boolean) ? back.sort()[0] : null;
+  return first ? `Offline until ${day(first, timeZone)}` : "In use";
 }
 
-/** "Until Jan 17", "Asked back, by Jan 17". */
-export const borrowerText = (b: Pick<Borrower, "due_at" | "recalled">, timeZone: string): string =>
-  `${b.recalled ? "Asked back, by" : "Until"} ${day(b.due_at, timeZone)}`;
+/** "Leo asks to borrow this for 3 days." */
+export const requestText = (name: string, days: number): string => `${name} asks to borrow this for ${daysText(days)}, offline.`;
 
-/** The end of "From Ana · …" on a clubmate's copy. */
-export function theirCopyText(file: ClubFile, timeZone: string): string {
-  if (!file.my_loan) return copiesText(file, timeZone);
-  return file.my_loan.open ? `yours until ${day(file.my_loan.due_at, timeZone)}` : "on its way back";
+/** What a yes costs its owner, said before they answer. */
+export const yesMeans = (copies: number, name: string): string =>
+  copies === 1
+    ? `If you say yes, you can't open it yourself while ${name} has it.`
+    : `If you say yes, that copy is out while ${name} has it. If the others are too, you can't open it yourself.`;
+
+/** Where your own question stands. */
+export function myRequestText({ days, status }: NonNullable<ClubFile["my_request"]>, owner: string): string {
+  if (status === "asked") return `You asked ${owner} for ${daysText(days)}. Waiting for an answer.`;
+  if (status === "allowed") return `${owner} said yes to ${daysText(days)}. They start when you save it in the iPhone app, within a week.`;
+  return `${owner} said not this time. You can ask again tomorrow.`;
 }
 
 /** A book's files in the order its panel lists them: the one you have first. */
-export const filesOf = (files: readonly ClubFile[], bookId: string): ClubFile[] =>
-  files.filter((f) => f.book.id === bookId).sort((a, b) => Number(!!b.my_loan?.open) - Number(!!a.my_loan?.open));
+export const filesOf = (files: readonly ClubFile[], bookId: string, me: string): ClubFile[] =>
+  files.filter((f) => f.book.id === bookId).sort((a, b) => Number(!!hasIt(b, me)) - Number(!!hasIt(a, me)));
 
 /** The books to borrow, each once, in the order they came (newest first). */
 export function booksToBorrow(files: readonly ClubFile[]): ClubFile["book"][] {
@@ -81,10 +105,7 @@ const REFUSALS: readonly [string, string][] = [
   ["not_in_library", "Add this book to your library first, then share it."],
   ["book_is_private", "You keep this book private, so it can't be shared. You can change that on its page."],
   ["not_shared", "This book isn't shared with the club any more."],
-  ["your_own", "This is your own copy."],
-  ["going_back", "You're still giving this one back. Open Book Worms on the other iPhone or iPad you read it on, then try again."],
-  ["too_many_loans", "You have five borrowed books, which is the most at once. Return one first."],
-  ["all_out", "Someone just took the last copy. Try again when one is back."],
+  ["said_no", "The answer was not this time. You can ask again tomorrow."],
   ["too_many_servers", "You have five computers connected, which is the most. Disconnect one first."],
 ];
 

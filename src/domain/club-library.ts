@@ -1,7 +1,7 @@
 /**
  * The club library: the books a club is reading, which each member opens from their own copy, free
- * books anyone in it can read or listen to, and the ones members lend each other (book-lending.ts). This file holds what both apps say about a book
- * there; ios/Aurora/Domain/ClubLibrary.swift says the same, and the tests on both sides use the
+ * books anyone in it can read or listen to, and the ones members lend each other
+ * (book-lending.ts). This file holds what both apps say about a book there; ios/Aurora/Domain/ClubLibrary.swift says the same, and the tests on both sides use the
  * same cases. Pure TypeScript.
  *
  * "Free for everyone" means a Standard Ebooks or LibriVox edition: both only take books that are
