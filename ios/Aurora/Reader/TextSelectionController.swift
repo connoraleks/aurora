@@ -488,7 +488,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
         view.addSubview(shown.view)
         let room = CGSize(width: min(SelectionPanelPlace.width, view.bounds.width - 2 * SelectionPanelPlace.margin), height: view.bounds.height)
         let size = CGSize(width: room.width, height: shown.sizeThatFits(in: room).height)
-        shown.view.frame = SelectionPanelPlace.frame(size: size, selection: box, isWord: isWord, in: view.bounds, insets: view.safeAreaInsets)
+        shown.view.frame = SelectionPanelPlace.frame(size: size, selection: box, isWord: isWord, in: view.bounds, insets: view.safeAreaInsets, camera: host.frontCameraCorner())
         shown.didMove(toParent: host)
         panel = shown
         if !UIAccessibility.isReduceMotionEnabled {

@@ -962,7 +962,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     /// The corner the folded Duo's front camera takes, in this view's coordinates (nil on
     /// every other device, and unfolded).
-    private func frontCameraCorner() -> CGRect? {
+    func frontCameraCorner() -> CGRect? {
         if let window = view.window {
             return DuoFrontCamera.current(in: window).map { view.convert($0.corner, from: window) }
         }

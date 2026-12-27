@@ -35,6 +35,41 @@ final class ClubMarkTests: XCTestCase {
         XCTAssertEqual(frame(CGRect(x: 0, y: 200, width: 20, height: 20)).minX, 10)
     }
 
+    /// The folded Duo, a word near the right edge high on the page: the panel's corner went
+    /// under the camera.
+    func testThePanelStaysClearOfTheCamera() {
+        let folded = CGRect(x: 0, y: 0, width: 466, height: 678), size = CGSize(width: 376, height: 170)
+        func frame(_ selection: CGRect, in page: CGRect, camera: CGRect?) -> CGRect {
+            SelectionPanelPlace.frame(size: size, selection: selection, isWord: true, in: page, insets: .zero, camera: camera)
+        }
+        let corner = CGRect(x: 392, y: 0, width: 74, height: 74)
+        let high = CGRect(x: 380, y: 240, width: 40, height: 20)
+        XCTAssertEqual(frame(high, in: folded, camera: nil), CGRect(x: 80, y: 46, width: 376, height: 170))
+        XCTAssertEqual(frame(high, in: folded, camera: corner), CGRect(x: 10, y: 46, width: 376, height: 170))
+        // Below the camera it stays by the word.
+        XCTAssertEqual(frame(CGRect(x: 380, y: 400, width: 40, height: 20), in: folded, camera: corner).minX, 80)
+        // Turned sideways the camera is at the top left, or at the bottom right.
+        let sideways = CGRect(x: 0, y: 0, width: 678, height: 466)
+        XCTAssertEqual(
+            frame(CGRect(x: 40, y: 240, width: 40, height: 20), in: sideways, camera: CGRect(x: 0, y: 0, width: 74, height: 74)),
+            CGRect(x: 80, y: 46, width: 376, height: 170)
+        )
+        let low = SelectionPanelPlace.frame(
+            size: size, selection: CGRect(x: 600, y: 240, width: 40, height: 20), in: sideways, insets: .zero,
+            camera: CGRect(x: 604, y: 392, width: 74, height: 74)
+        )
+        XCTAssertEqual(low, CGRect(x: 222, y: 284, width: 376, height: 170))
+    }
+
+    /// Unfolded, two facing pages of the sample book run from 26% to 58%: comments on the
+    /// right-hand page weren't looked up.
+    @MainActor
+    func testCommentsAreLookedUpFromBothEndsOfWhatIsShowing() {
+        let showing = (from: 26.2, to: 58.5)
+        for percent in [18.3, 26.2, 39.2, 46.04, 49.9, 66.4] { XCTAssertTrue(ClubMarks.isNear(percent, showing: showing), "\(percent)") }
+        for percent in [18.1, 66.6] { XCTAssertFalse(ClubMarks.isNear(percent, showing: showing), "\(percent)") }
+    }
+
     // MARK: In the player
 
     /// A ten-hour book: a percent is six minutes.

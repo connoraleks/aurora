@@ -128,7 +128,11 @@ enum SelectionPanelPlace {
     /// Clear of the handles at the selection's ends, with the room a finger needs to take hold.
     static let gap: CGFloat = 24
 
-    static func frame(size: CGSize, selection: CGRect, isWord: Bool = false, in bounds: CGRect, insets: UIEdgeInsets) -> CGRect {
+    /// `camera` is the corner the folded Duo's camera takes (`DuoFrontCamera`), in the same
+    /// coordinates: a panel level with it slides sideways until it's clear.
+    static func frame(
+        size: CGSize, selection: CGRect, isWord: Bool = false, in bounds: CGRect, insets: UIEdgeInsets, camera: CGRect? = nil
+    ) -> CGRect {
         let top = bounds.minY + max(margin, insets.top)
         let bottom = bounds.maxY - max(margin, insets.bottom)
         let left = bounds.minX + margin
@@ -137,6 +141,9 @@ enum SelectionPanelPlace {
         let under = selection.maxY + gap, over = selection.minY - gap - size.height
         let fitsUnder = under + size.height <= bottom, fitsOver = over >= top
         let y = fitsUnder && !(isWord && fitsOver) ? under : fitsOver ? over : bottom - size.height
-        return CGRect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height)
+        let frame = CGRect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height)
+        guard let camera, frame.intersects(camera.insetBy(dx: -DuoFrontCamera.gap, dy: -DuoFrontCamera.gap)) else { return frame }
+        let clear = camera.midX > bounds.midX ? camera.minX - DuoFrontCamera.gap - size.width : camera.maxX + DuoFrontCamera.gap
+        return CGRect(origin: CGPoint(x: min(max(clear, left), right).rounded(), y: frame.minY), size: size)
     }
 }
