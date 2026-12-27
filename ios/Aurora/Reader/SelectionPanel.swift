@@ -9,13 +9,17 @@ struct SelectionPanel: View {
         /// Nil is the color used last.
         case highlight(HighlightColour?)
         case unhighlight
+        /// A color for the highlight the words are in, or its note.
+        case recolour(HighlightColour)
+        case note
         case quote, copy, lookUp, shareText, sharePicture
     }
 
     /// One word: Look Up takes Quote's place in the row, and Quote goes under More.
     let isWord: Bool
-    /// Every word is highlighted already: Highlight becomes Unhighlight.
-    let isHighlighted: Bool
+    /// Every word is highlighted already: Highlight becomes Unhighlight, and the highlight's
+    /// colors and note have a row.
+    let highlighted: HighlightedWords?
     let isDarkPage: Bool
     /// The picture is drawn by the website, so it's only offered when signed in.
     let canSharePicture: Bool
@@ -44,6 +48,10 @@ struct SelectionPanel: View {
                 .frame(maxWidth: .infinity)
             }
             Divider().overlay(Theme.line)
+            if let highlighted {
+                highlightRow(highlighted)
+                Divider().overlay(Theme.line)
+            }
             HStack(spacing: 0) {
                 Button { act(.comment) } label: {
                     Label("Comment", systemImage: "bubble.left")
@@ -57,7 +65,7 @@ struct SelectionPanel: View {
                 }
                 .buttonStyle(.plain)
                 Spacer(minLength: 0)
-                if isHighlighted {
+                if highlighted != nil {
                     word("Unhighlight", .unhighlight)
                 } else {
                     word("Highlight", .highlight(nil))
@@ -85,6 +93,30 @@ struct SelectionPanel: View {
         .accessibilityLabel("Selected text")
     }
 
+    private func highlightRow(_ highlighted: HighlightedWords) -> some View {
+        HStack(spacing: 0) {
+            ForEach(HighlightColour.allCases) { colour in
+                let isCurrent = colour == highlighted.colour
+                Button { act(.recolour(colour)) } label: {
+                    Circle()
+                        .fill(Color(uiColor: colour.swatch))
+                        .frame(width: 24, height: 24)
+                        .padding(4)
+                        .overlay { if isCurrent { Circle().strokeBorder(Theme.ink, lineWidth: 2) } }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Highlight color: \(colour.label)")
+                .accessibilityAddTraits(isCurrent ? .isSelected : [])
+            }
+            if highlighted.noteTarget != nil {
+                word(highlighted.hasNote ? "Note" : "Add note", .note)
+            }
+        }
+        .lineLimit(1)
+    }
+
     private func word(_ title: String, _ choice: Choice) -> some View {
         Button { act(choice) } label: {
             Text(title)
@@ -104,11 +136,13 @@ struct SelectionPanel: View {
             } else {
                 Button("Look Up", systemImage: "character.book.closed") { act(.lookUp) }
             }
-            Menu("Highlight color", systemImage: "paintpalette") {
-                ForEach(HighlightColour.allCases) { colour in
-                    Button { act(.highlight(colour)) } label: {
-                        Label { Text(colour.label) } icon: {
-                            Image(uiImage: UIImage(systemName: "circle.fill")?.withTintColor(colour.swatch, renderingMode: .alwaysOriginal) ?? UIImage())
+            if highlighted == nil {
+                Menu("Highlight color", systemImage: "paintpalette") {
+                    ForEach(HighlightColour.allCases) { colour in
+                        Button { act(.highlight(colour)) } label: {
+                            Label { Text(colour.label) } icon: {
+                                Image(uiImage: UIImage(systemName: "circle.fill")?.withTintColor(colour.swatch, renderingMode: .alwaysOriginal) ?? UIImage())
+                            }
                         }
                     }
                 }

@@ -777,7 +777,7 @@ final class ReaderModel {
             HighlightSpan(
                 id: mark.id,
                 range: NSRange(location: mark.position.offset, length: mark.length),
-                colour: mark.colour.flatMap(HighlightColour.init) ?? .yellow
+                colour: highlightColour(of: mark)
             )
         }
     }
@@ -791,16 +791,15 @@ final class ReaderModel {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             annotations?.apply(clearing(selected))
         case .resize(let id, let selected):
-            annotations?.update(id: id) { mark in
-                mark.position.offset = selected.offset
-                mark.length = selected.length
-                mark.excerpt = selected.text
-            }
-        case .recolour(let id, let colour):
+            let marks = annotations?.highlights(inChapter: selected.chapter) ?? []
+            guard let mark = marks.first(where: { $0.id == id }) else { return }
+            annotations?.apply(HighlightEdit.resize(
+                mark, to: NSRange(location: selected.offset, length: selected.length), words: selected.text,
+                among: marks, in: chapterText(selected.chapter)
+            ))
+        case .recolour(let ids, let colour):
             HighlightColour.lastUsed = colour
-            annotations?.update(id: id) { $0.colour = colour.rawValue }
-        case .removeHighlight(let id):
-            annotations?.remove(ids: [id])
+            for id in ids { annotations?.update(id: id) { $0.colour = colour.rawValue } }
         case .note(let id):
             // Opens the note sheet; the highlight itself is untouched.
             noteTarget = annotations?.annotations.first { $0.id == id }
@@ -822,22 +821,25 @@ final class ReaderModel {
         controller?.reloadHighlights()
     }
 
-    /// Whether every word selected is highlighted already, so Highlight takes the highlight off.
-    func isHighlighted(_ selected: SelectedText) -> Bool {
-        HighlightEdit.covers(
-            NSRange(location: selected.offset, length: selected.length),
-            with: (annotations?.highlights(inChapter: selected.chapter) ?? []).map(HighlightEdit.range(of:)),
-            in: chapterText(selected.chapter)
+    /// The highlights these words are in, when every one of them is highlighted already.
+    func highlighted(_ selected: SelectedText) -> HighlightedWords? {
+        let range = NSRange(location: selected.offset, length: selected.length)
+        let marks = (annotations?.highlights(inChapter: selected.chapter) ?? [])
+            .filter { NSIntersectionRange(HighlightEdit.range(of: $0), range).length > 0 }
+        guard HighlightEdit.covers(range, with: marks.map(HighlightEdit.range(of:)), in: chapterText(selected.chapter)) else { return nil }
+        let colours = Set(marks.map(highlightColour(of:)))
+        return HighlightedWords(
+            ids: marks.map(\.id), colour: colours.count == 1 ? colours.first : nil,
+            hasNote: marks.contains { $0.note?.isEmpty == false }
         )
     }
 
-    /// Whether carrying this out deletes a note the reader wrote on a highlight.
-    func losesNote(_ action: SelectionAction) -> Bool {
-        switch action {
-        case .unhighlight(let selected): clearing(selected).losesNote
-        case .removeHighlight(let id): annotations?.annotations.first { $0.id == id }?.note?.isEmpty == false
-        default: false
-        }
+    /// Whether taking the highlight off these words deletes a note the reader wrote.
+    func losesNote(_ selected: SelectedText) -> Bool { clearing(selected).losesNote }
+
+    /// The color a highlight is drawn in: yellow for one this version doesn't know.
+    private func highlightColour(of mark: Annotation) -> HighlightColour {
+        mark.colour.flatMap(HighlightColour.init) ?? .yellow
     }
 
     private func clearing(_ selected: SelectedText) -> HighlightEdit.Change {

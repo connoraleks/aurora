@@ -52,6 +52,21 @@ enum HighlightEdit {
         return change
     }
 
+    /// Gives a highlight new ends (its handles were dragged). Highlights it now runs into become
+    /// part of it; it keeps its own color, and everyone's notes.
+    static func resize(_ highlight: Annotation, to range: NSRange, words: String, among others: [Annotation], in text: NSString?) -> Change {
+        let met = others.filter { $0.id != highlight.id && NSIntersectionRange(self.range(of: $0), range).length > 0 }
+        var mark = highlight
+        mark.position.offset = range.location
+        mark.length = range.length
+        mark.excerpt = words
+        if !met.isEmpty {
+            mark = moved(mark, to: met.reduce(range) { NSUnionRange($0, self.range(of: $1)) }, in: text)
+            mark.note = note(joining: [mark] + met)
+        }
+        return Change(changed: [mark], removed: met)
+    }
+
     /// The notes of highlights that become one, in reading order.
     static func note(joining highlights: [Annotation]) -> String? {
         let notes = highlights

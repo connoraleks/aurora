@@ -78,15 +78,26 @@ struct SelectedText: Equatable {
     var text: String
 }
 
+/// The highlights a selection is in, when every word of it is highlighted: what the menu offers
+/// Unhighlight, colors and a note for.
+struct HighlightedWords: Equatable {
+    var ids: [UUID]
+    /// Nil when they are not all one color.
+    var colour: HighlightColour?
+    var hasNote: Bool
+
+    /// A note belongs to one highlight.
+    var noteTarget: UUID? { ids.count == 1 ? ids[0] : nil }
+}
+
 /// What the reader asked for from the selection menu, for the model to carry out.
 enum SelectionAction: Equatable {
     case highlight(SelectedText, HighlightColour)
     /// Take the highlight off these words, leaving the rest of a longer highlight.
     case unhighlight(SelectedText)
-    /// Move an existing highlight's ends to the new selection.
+    /// Move an existing highlight's ends to the selection.
     case resize(UUID, SelectedText)
-    case recolour(UUID, HighlightColour)
-    case removeHighlight(UUID)
+    case recolour([UUID], HighlightColour)
     /// Write or change the reader's own note on a highlight.
     case note(UUID)
     /// Keep the passage as a saved quote (synced, shown on the book's page and the profile).

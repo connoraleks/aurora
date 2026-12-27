@@ -394,4 +394,22 @@ final class HighlightStoreTests: XCTestCase {
         XCTAssertEqual(HighlightEdit.note(joining: [marked("devotion", note: "Two"), marked("the angel", note: "One"), marked("over")]), "One\n\nTwo")
         XCTAssertNil(HighlightEdit.note(joining: [marked("over")]))
     }
+
+    func testDraggingAHighlightsEndsMovesIt() {
+        let mark = marked("the angel", note: "Who?", colour: .pink)
+        let next = marked("devotion", note: "Two")
+        let shorter = HighlightEdit.resize(mark, to: text.range(of: "angel"), words: "angel", among: [mark, next], in: text)
+        XCTAssertEqual(shorter.changed.map(\.excerpt), ["angel"])
+        XCTAssertEqual(shorter.changed.first?.note, "Who?")
+        XCTAssertTrue(shorter.removed.isEmpty)
+
+        // Dragged into another highlight, it takes that one in.
+        let longer = HighlightEdit.resize(mark, to: text.range(of: "the angel, a dev"), words: "the angel, a dev", among: [mark, next], in: text)
+        XCTAssertEqual(longer.changed.map(\.excerpt), ["the angel, a devotion"])
+        XCTAssertEqual(longer.changed.map(HighlightEdit.range(of:)), [text.range(of: "the angel, a devotion")])
+        XCTAssertEqual(longer.changed.first?.note, "Who?\n\nTwo")
+        XCTAssertEqual(longer.changed.first?.colour, "pink")
+        XCTAssertEqual(longer.changed.first?.id, mark.id)
+        XCTAssertEqual(longer.removed, [next])
+    }
 }

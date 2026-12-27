@@ -243,6 +243,20 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(unhighlight.exists, "a highlighted sentence can't be unhighlighted")
         keepPicture("reader-unhighlight-sentence")
 
+        // Tapping the highlight, not holding it, opens the same menu.
+        let note = app.buttons["Add note"].firstMatch, pink = app.buttons["Highlight color: Pink"].firstMatch
+        XCTAssertTrue(note.exists && pink.exists)
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertTrue(unhighlight.waitForNonExistence(timeout: 10))
+        word.tap()
+        XCTAssertTrue(unhighlight.waitForExistence(timeout: 10), "tapping a highlight opens another menu")
+        XCTAssertTrue(note.exists && pink.exists)
+        keepPicture("reader-highlight-tapped")
+        pink.tap()
+        word.tap()
+        XCTAssertTrue(pink.waitForExistence(timeout: 10))
+        XCTAssertTrue(pink.isSelected, "the color wasn't changed")
+
         // One word out of the middle, then all of it.
         word.press(forDuration: 0.8)
         XCTAssertTrue(unhighlight.waitForExistence(timeout: 10))

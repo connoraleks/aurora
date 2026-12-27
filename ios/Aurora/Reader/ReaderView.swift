@@ -856,8 +856,8 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.onPickWord = { [weak model] picked in model?.pickedWord = picked }
         controller.onSelectionAction = { [weak model] action in model?.perform(action) }
         controller.highlightsProvider = { [weak model] chapter in model?.highlightSpans(inChapter: chapter) ?? [] }
-        controller.isHighlighted = { [weak model] selected in model?.isHighlighted(selected) ?? false }
-        controller.losesNote = { [weak model] action in model?.losesNote(action) ?? false }
+        controller.highlighted = { [weak model] selected in model?.highlighted(selected) }
+        controller.losesNote = { [weak model] selected in model?.losesNote(selected) ?? false }
         controller.clubMarksProvider = { [weak model] chapter in model?.clubMarks.spans(inChapter: chapter) ?? [] }
         controller.onOpenClubMark = { [weak model] id in model?.clubMarks.open(id) }
         controller.offersClubPanel = { [weak model] in model?.clubMarks.isOn ?? false }

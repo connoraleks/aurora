@@ -33,10 +33,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     var onSelectionAction: ((SelectionAction) -> Void)?
     /// A chapter's saved highlights, for its pages to draw.
     var highlightsProvider: ((Int) -> [HighlightSpan])?
-    /// Whether every word selected is highlighted already: Highlight then takes it off.
-    var isHighlighted: ((SelectedText) -> Bool)?
-    /// Whether carrying this out deletes a note on a highlight, so the reader is asked first.
-    var losesNote: ((SelectionAction) -> Bool)?
+    /// The highlights the selected words are in, when all of them are highlighted already.
+    var highlighted: ((SelectedText) -> HighlightedWords?)?
+    /// Whether unhighlighting these words deletes a note, so the reader is asked first.
+    var losesNote: ((SelectedText) -> Bool)?
     /// What clubmates said in a chapter, for its pages to mark.
     var clubMarksProvider: ((Int) -> [ClubMarkSpan])?
     /// A tap on a club mark: its chip, or the words themselves.
@@ -1119,9 +1119,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         return Position(index: position.index, offset: page.layout.canonicalStart(ofPage: at - 1), href: position.href)
     }
 
-    /// The colour of a highlight on screen.
-    func highlightColour(_ id: UUID) -> HighlightColour? {
-        shownPages.lazy.flatMap(\.highlights).first { $0.id == id }?.colour
+    /// A highlight on screen.
+    func highlight(_ id: UUID) -> PageHighlight? {
+        shownPages.lazy.flatMap(\.highlights).first { $0.id == id }
     }
 
     /// Selects a word the word sheet was showing, with handles to stretch it.
