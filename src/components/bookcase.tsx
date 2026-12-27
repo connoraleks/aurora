@@ -794,7 +794,7 @@ function StackTile({ href, name, entries, shelved }: { href: string; name: strin
       className={cn("group flex flex-col", !shelved && "gap-2")}
       title={`${name}: ${countLabel(entries.length)}${years ? `, read ${years}` : ""}`}
     >
-      <span className="shelf-stand relative block aspect-[2/3]">
+      <span className="shelf-stand shelf-stack relative block aspect-[2/3]">
         {shown
           .map((e, i) => (
             <span

@@ -175,6 +175,8 @@ struct SpinePiece: Identifiable {
     let id: String
     /// The width it takes on a row (a keepsake's narrowest: it widens into room that's left).
     let width: CGFloat
+    /// How tall it stands, for the soft shade behind the row; 0 for a keepsake, which casts its own.
+    let height: CGFloat
     let content: AnyView
 }
 
@@ -190,9 +192,11 @@ struct SpineShelf: View {
 
     var body: some View {
         let back = board == nil ? nil : shelfBack
+        let rows = Self.rows(pieces.map(\.width), width: width > 0 ? width : 340, gap: 2)
+        let spacing = back?.rise ?? 22
         // With a back the next row starts right under the board, so the rows make one bookcase.
-        VStack(alignment: .leading, spacing: back?.rise ?? 22) {
-            ForEach(Array(Self.rows(pieces.map(\.width), width: width > 0 ? width : 340, gap: 2).enumerated()), id: \.offset) { i, row in
+        VStack(alignment: .leading, spacing: spacing) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
                 VStack(spacing: 0) {
                     HStack(alignment: .bottom, spacing: 2) {
                         ForEach(row.map { pieces[$0] }) { $0.content }
@@ -202,8 +206,8 @@ struct SpineShelf: View {
                     // instead of holding the page at its old width.
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: shelf, maxHeight: shelf, alignment: .bottomLeading)
                     .background {
-                        // As wide as the board, from a little above the tallest spine down to it.
-                        if let back { ShelfBackView(paint: back, joined: i > 0).padding(.top, -back.rise).padding(.horizontal, -6) }
+                        // A panel is as wide as the board, from a little above the tallest spine down to it.
+                        if let back, back.shade == nil { ShelfBackView(paint: back, joined: i > 0).padding(.top, -back.rise).padding(.horizontal, -6) }
                     }
                     if let board {
                         ShelfBoard(material: board).padding(.horizontal, -6)
@@ -211,6 +215,18 @@ struct SpineShelf: View {
                         PlainLedge()
                     }
                 }
+            }
+        }
+        // The soft shade goes behind all the rows, so one row's never falls on the board above it.
+        .background(alignment: .topLeading) {
+            if let shade = back?.shade {
+                VStack(alignment: .leading, spacing: spacing + ShelfLook.boardHeight) {
+                    ForEach(rows.indices, id: \.self) { i in
+                        SpineShades(spines: rows[i].map { CGSize(width: pieces[$0].width, height: pieces[$0].height) }, color: shade)
+                            .frame(height: shelf, alignment: .bottomLeading)
+                    }
+                }
+                .padding(.leading, 4)
             }
         }
         // Room above the first row for its back.

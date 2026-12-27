@@ -174,7 +174,7 @@ struct ShelfLook: Equatable {
     }
 
     /// The shelf back: what's behind the books and keepsakes of each row, so pale ones stand
-    /// out from the page. Blur is a soft haze and Color a panel, both in a deep shade of the
+    /// out from the page. Blur is a soft shade around each and Color a panel, both in a deep shade of the
     /// page's color (AppTheme.shelfBackColor); Wood is a panel in the shelf's own wood
     /// (Style.backWood). It comes with a shelf style: with none there is no back.
     enum Back: String, CaseIterable, Identifiable {
