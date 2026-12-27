@@ -63,8 +63,12 @@ test("one copy of a book file goes to one clubmate at a time", async ({ reader }
     await sage.page.goto(`${club}/library`);
     await expect(sage.page.getByRole("link", { name: /The Salt Road.*With its owner/ })).toBeVisible();
     await owner.page.goto(`/books/${bookId}`);
-    await owner.page.getByRole("button", { name: /^Status: Reading/ }).click();
-    await owner.page.getByRole("button", { name: "Want to read" }).click();
+    const wantToRead = owner.page.getByRole("button", { name: "Want to read", exact: true });
+    // An achievement card can come up over the menu, and closing the card closes the menu: opened again.
+    await expect(async () => {
+      if (!(await wantToRead.isVisible())) await owner.page.getByRole("button", { name: /^Status: Reading/ }).click({ timeout: 2_000 });
+      await wantToRead.click({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     await expect(owner.page.getByRole("button", { name: /^Status: Want to read/ })).toBeVisible();
 
     // Sage borrows it.
