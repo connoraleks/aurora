@@ -76,11 +76,14 @@ final class ClickThroughTests: XCTestCase {
     }
 
     func testConnectAHomeServerAndOpenABookFromIt() {
-        open("library", ["-showcaseServer", "none"])
-        let all = app.buttons["See all"].firstMatch
-        reach(all)
-        all.tap()
-        app.buttons["Where your books live"].firstMatch.tap()
+        open("you", ["-showcaseServer", "none"])
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 40))
+        settings.tap()
+        let places = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Where your books live")).firstMatch
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 20))
+        reach(places)
+        places.tap()
         let connect = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Connect: Home server")).firstMatch
         XCTAssertTrue(connect.waitForExistence(timeout: 20))
         keepPicture("places")

@@ -54,7 +54,8 @@ enum ServerAddress {
     }
 
     /// At home, or in a private network such as Tailscale's (which encrypts by itself). The names
-    /// here are also the ones Info.plist's NSAppTransportSecurity lets the app reach over http.
+    /// and ranges here are also the ones Info.plist's NSAppTransportSecurity lets the app reach over
+    /// http (since iOS 17 it wants ranges of addresses spelled out too).
     static func isPrivate(_ host: String) -> Bool {
         let host = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
         if host.contains(":") {
