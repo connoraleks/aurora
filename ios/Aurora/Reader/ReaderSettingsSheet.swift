@@ -157,26 +157,32 @@ private struct AppearanceSwatches: View {
 private struct TextSizeRow: View {
     @Binding var preferences: ReaderPreferences
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var percent: String { "\(Int((preferences.fontSize * 100).rounded()))%" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Label("Text size", systemImage: "textformat.size")
+                // One line at every text size: the icon makes room at the largest ones.
+                Group {
+                    if typeSize.isAccessibilitySize { Text("Text size") } else { Label("Text size", systemImage: "textformat.size") }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 Spacer()
-                Text(percent).monospacedDigit().foregroundStyle(Theme.quietInk).rollsNumber(preferences.fontSize)
+                Text(percent).lineLimit(1).fixedSize().monospacedDigit().foregroundStyle(Theme.quietInk).rollsNumber(preferences.fontSize)
             }
             .font(.subheadline)
             .themedInk()
             .accessibilityHidden(true)
             HStack(spacing: 8) {
-                arrow("textformat.size.smaller", label: "Smaller text", steps: -1)
+                arrow("chevron.down", label: "Smaller text", steps: -1)
                 Slider(value: $preferences.fontSize, in: ReaderPreferences.fontSizeRange, step: ReaderPreferences.fontSizeStep) {
                     Text("Text size")
                 }
                 .accessibilityValue(percent)
-                arrow("textformat.size.larger", label: "Larger text", steps: 1)
+                arrow("chevron.up", label: "Larger text", steps: 1)
             }
         }
     }
@@ -189,7 +195,9 @@ private struct TextSizeRow: View {
             preferences.fontSize = next
         } label: {
             Image(systemName: symbol)
-                .font(.title3)
+                .font(.body.weight(.semibold))
+                // The circle keeps its size, so the arrow stops growing before it spills out.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(Theme.accent)
                 .frame(width: 44, height: 44)
                 .background(Theme.surfaceSunken, in: Circle())
