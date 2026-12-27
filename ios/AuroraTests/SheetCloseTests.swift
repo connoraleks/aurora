@@ -19,4 +19,20 @@ final class SheetCloseTests: XCTestCase {
         XCTAssertFalse(SheetCloseLayout.showsColumnButton(insets: island, idiom: .phone))
         XCTAssertFalse(SheetCloseLayout.showsColumnButton(insets: duo, idiom: .pad))
     }
+
+    /// Half height on the folded Duo: only the ✕ is in the column, so the rows may use it. All
+    /// the way up, or with the phone turned sideways, the clock or the camera is beside them.
+    func testRowsUseTheColumnOnlyAtHalfHeight() {
+        let duo = EdgeInsets(top: 74, leading: 0, bottom: 34, trailing: 76)
+        XCTAssertTrue(SideColumnRoom.isEmpty(insets: duo, sheetHeight: 390, windowHeight: 678, idiom: .phone))
+        XCTAssertFalse(SideColumnRoom.isEmpty(insets: duo, sheetHeight: 660, windowHeight: 678, idiom: .phone))
+        XCTAssertFalse(SideColumnRoom.isEmpty(insets: duo, sheetHeight: 450, windowHeight: 466, idiom: .phone))
+        XCTAssertFalse(SideColumnRoom.isEmpty(insets: duo, sheetHeight: 390, windowHeight: 0, idiom: .phone))
+    }
+
+    /// An ordinary iPhone's half-height sheet has no column to use.
+    func testNoColumnToUseElsewhere() {
+        let phone = EdgeInsets(top: 74, leading: 0, bottom: 34, trailing: 0)
+        XCTAssertFalse(SideColumnRoom.isEmpty(insets: phone, sheetHeight: 430, windowHeight: 852, idiom: .phone))
+    }
 }
