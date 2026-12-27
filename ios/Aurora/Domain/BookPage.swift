@@ -181,26 +181,19 @@ enum BookPageCopy {
     static func peopleSummary(_ people: [BookPerson]) -> String? {
         let friends = people.filter(\.isFriend).count
         let mates = people.count - friends
-        let f = friends > 0 ? "\(friends) \(friends == 1 ? "friend" : "friends")" : nil
-        let m = mates > 0 ? "\(mates) \(mates == 1 ? "clubmate" : "clubmates")" : nil
-        if let f, let m { return "\(f) and \(m)" }
-        return f ?? m
+        return Words.listed([
+            friends > 0 ? Words.counted(friends, "friend") : nil,
+            mates > 0 ? Words.counted(mates, "clubmate") : nil,
+        ].compactMap(\.self))
     }
 
     /// Everyone folded into one line of "With your people", by first name, three at most:
     /// "Ana, Priya and Leo are reading it", "Ana, Priya and 2 more have it"; nil with nobody.
     static func peopleFoldLine(_ people: [(name: String, status: String)]) -> String? {
         guard !people.isEmpty else { return nil }
-        let names = people.map { person -> String in
-            person.name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? person.name
-        }
+        let names = people.map { Words.firstName($0.name) }
         let one = names.count == 1
-        let who: String
-        switch names.count {
-        case 1, 2: who = names.joined(separator: " and ")
-        case 3: who = "\(names[0]), \(names[1]) and \(names[2])"
-        default: who = "\(names[0]), \(names[1]) and \(names.count - 2) more"
-        }
+        let who = Words.listedShort(names)
         func all(_ status: String) -> Bool { people.allSatisfy { $0.status == status } }
         if all("reading") { return "\(who) \(one ? "is" : "are") reading it" }
         if all("finished") { return "\(who) \(one ? "has" : "have") read it" }
@@ -255,12 +248,7 @@ enum BookPageCopy {
 
     /// "Dec 13", with the year only when it isn't this one. Both are YYYY-MM-DD.
     static func shortDay(_ day: String, today: String) -> String {
-        guard let date = DateFormatting.day.date(from: day) else { return day }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = day.prefix(4) == today.prefix(4) ? "MMM d" : "MMM d, yyyy"
-        return f.string(from: date)
+        DateFormatting.text(day: day, day.prefix(4) == today.prefix(4) ? "MMM d" : "MMM d, yyyy") ?? day
     }
 
     /// "you'll be about 80% in" by a club meeting, at the reader's pace; nil with no pace yet.

@@ -27,9 +27,9 @@ struct LeagueRow: Decodable, Identifiable, Hashable {
 
     /// "340 pages · 1 finish · 5 days".
     var detail: String {
-        var parts = [Competition.plural(pages, "page")]
-        if finishes > 0 { parts.append(Competition.plural(finishes, "finish", "finishes")) }
-        parts.append(Competition.plural(days, "day"))
+        var parts = [Words.counted(pages, "page")]
+        if finishes > 0 { parts.append(Words.counted(finishes, "finish", "finishes")) }
+        parts.append(Words.counted(days, "day"))
         return parts.joined(separator: " · ")
     }
 }
@@ -297,9 +297,9 @@ struct QuestRow: Decodable, Identifiable, Hashable {
 
     /// "640 of 900 pages", "3 of 4 readers past halfway".
     var progressText: String {
-        if isPages { return "\(Competition.n(min(progress, target))) of \(Competition.n(target)) pages" }
+        if isPages { return "\(Words.formatCount(min(progress, target))) of \(Words.formatCount(target)) pages" }
         if participants == 0 { return "Nobody has started it yet" }
-        return "\(Competition.n(progress)) of \(Competition.plural(participants, "reader")) past halfway"
+        return "\(Words.formatCount(progress)) of \(Words.counted(participants, "reader")) past halfway"
     }
 
     var fraction: Double {
@@ -311,7 +311,7 @@ struct QuestRow: Decodable, Identifiable, Hashable {
     var sealLabel: String {
         if isPages {
             let when = month.flatMap { Competition.monthName($0, withYear: true) }.map { "\($0): " } ?? ""
-            return "\(when)\(Competition.n(target)) pages together"
+            return "\(when)\(Words.formatCount(target)) pages together"
         }
         return "Halfway together: \(bookTitle ?? "a club read")"
     }
@@ -325,12 +325,6 @@ enum Competition {
         "Pages read in any format, up to 400 from one book in a day, plus 50 for each book you finish. Imported history doesn't count. A new week starts every Monday."
 
     static let duelLengths = [7, 14]
-
-    static func n(_ value: Int) -> String { value.formatted(.number.locale(Locale(identifier: "en_US"))) }
-
-    static func plural(_ count: Int, _ one: String, _ many: String? = nil) -> String {
-        "\(n(count)) \(count == 1 ? one : (many ?? one + "s"))"
-    }
 
     /// As `number`, but nil when it's missing or null.
     static func numberIfPresent<K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K) -> Double? {
@@ -353,13 +347,7 @@ enum Competition {
         return calendar
     }
 
-    private static func formatted(_ date: Date, _ format: String) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.timeZone = utc
-        f.dateFormat = format
-        return f.string(from: date)
-    }
+    private static func formatted(_ date: Date, _ format: String) -> String { DateFormatting.text(date, format, zone: utc) }
 
     /// "Dec 7 – 13" for the week starting on `weekStart` (YYYY-MM-DD).
     static func weekLabel(_ weekStart: String) -> String {
@@ -384,7 +372,7 @@ enum Competition {
             ? (duelInvites == 1 ? "A friend challenged you to a duel" : "\(duelInvites) friends challenged you to a duel")
             : duelsRunning > 0 ? "\(duelsRunning) \(duelsRunning == 1 ? "duel" : "duels") running" : nil
         let answer = duelInvites > 0
-        let pointsText = "\(n(points)) \(points == 1 ? "point" : "points")"
+        let pointsText = "\(Words.formatCount(points)) \(points == 1 ? "point" : "points")"
         guard joined else {
             return ("League and duels", duels ?? "Join the weekly league, scored in pages read", answer)
         }
@@ -415,7 +403,7 @@ enum Competition {
     static func duelScore(_ metric: DuelMetric, _ score: Double?) -> String {
         guard let score else { return "Private" }
         if metric == .finish { return score >= 100 ? "Finished" : Percent.text(score) }
-        return plural(Int(score.rounded()), metric == .pages ? "page" : "day")
+        return Words.counted(Int(score.rounded()), metric == .pages ? "page" : "day")
     }
 
     /// "3 days left", "5 hours left", "Ends soon".
@@ -423,14 +411,14 @@ enum Competition {
         let seconds = end.timeIntervalSince(now)
         if seconds <= 3600 { return "Ends soon" }
         let hours = Int(seconds / 3600)
-        if hours < 24 { return "\(plural(hours, "hour")) left" }
-        return "\(plural(hours / 24, "day")) left"
+        if hours < 24 { return "\(Words.counted(hours, "hour")) left" }
+        return "\(Words.counted(hours / 24, "day")) left"
     }
 
     static func questTitle(kind: String, month: String?, target: Int, bookTitle: String?) -> String {
         if kind == "pages" {
             let when = month.flatMap { monthName($0) }.map { " in \($0)" } ?? ""
-            return "Read \(n(target)) pages together\(when)"
+            return "Read \(Words.formatCount(target)) pages together\(when)"
         }
         return "Everyone past halfway in \(bookTitle ?? "the club read") by the meeting"
     }

@@ -283,7 +283,7 @@ struct ComicReaderView: View {
             isOn: model.isBookmarked,
             size: size
         ) {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.tap()
             model.toggleBookmark()
         }
     }
@@ -427,7 +427,7 @@ struct ComicReaderView: View {
         if !model.vertical {
             let on = model.preferences.panelView
             tools.append(ReaderTool(systemImage: "rectangle.split.2x2", label: on ? "Turn off Panel View" : "Panel View", isOn: on) {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                Haptics.tap()
                 model.preferences.panelView.toggle()
             })
         }

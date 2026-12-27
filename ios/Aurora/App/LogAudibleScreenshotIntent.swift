@@ -141,7 +141,7 @@ enum AudibleScreenshotLogger {
                     mode: place.byChapter ? .chapter : .left, via: .shortcut
                 )
             } catch {
-                return (await notify(title: "Couldn't save your place", body: error.localizedDescription, bookId: entry.bookId), false)
+                return (await notify(title: "Couldn't save your place", body: ErrorText.reason(error), bookId: entry.bookId), false)
             }
             return (await notify(title: entry.book.title, body: "Saved your place: \(AudibleLog.summary(place))", bookId: entry.bookId), true)
         }

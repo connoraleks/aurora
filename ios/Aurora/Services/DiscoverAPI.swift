@@ -8,7 +8,7 @@ struct OutsideRating: Decodable, Hashable {
     let source: String
 
     var summary: String {
-        let n = count.formatted()
+        let n = Words.formatCount(count)
         return source == "Book Worms"
             ? "\(String(format: "%.1f", average))★ · \(n) friends"
             : "\(String(format: "%.1f", average))★ · \(n) on \(source)"
@@ -356,7 +356,7 @@ extension AuroraAPI {
             }
         }
         let until = choice == .notNow
-            ? ISO8601DateFormatter().string(from: Date().addingTimeInterval(30 * 86_400)) : nil
+            ? Timestamp.string(Date().addingTimeInterval(30 * 86_400)) : nil
         let known = Set(Genres.all.map { $0.slug })
         let row = Row(
             item_key: s.key,

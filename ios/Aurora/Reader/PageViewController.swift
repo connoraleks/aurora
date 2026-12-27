@@ -800,13 +800,6 @@ extension ReaderTheme {
 
     /// WCAG contrast ratio of two opaque colours, 1 (the same) to 21 (black on white).
     static func contrast(_ a: RGBA, _ b: RGBA) -> Double {
-        func channel(_ value: Double) -> Double {
-            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
-        }
-        func luminance(_ colour: RGBA) -> Double {
-            0.2126 * channel(colour.r) + 0.7152 * channel(colour.g) + 0.0722 * channel(colour.b)
-        }
-        let (first, second) = (luminance(a), luminance(b))
-        return (max(first, second) + 0.05) / (min(first, second) + 0.05)
+        ColorMath.contrast(ColorMath.luminance(a.r, a.g, a.b), ColorMath.luminance(b.r, b.g, b.b))
     }
 }

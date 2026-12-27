@@ -411,7 +411,7 @@ struct ReaderView: View {
             isOn: model.isBookmarked,
             size: size
         ) {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.tap()
             model.toggleBookmark()
         }
     }
@@ -431,7 +431,7 @@ struct ReaderView: View {
             label: isDarkPage ? "Light pages" : "Dark pages",
             size: size
         ) {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.tap()
             withAnimation(.easeInOut(duration: 0.25)) { model.toggleDarkPages() }
         }
     }
@@ -756,7 +756,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         guard picksLines else { return nil }
         return { [weak model] position in
             guard let model, model.readAlong.tapped(line: position) else { return false }
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.tap()
             return true
         }
     }

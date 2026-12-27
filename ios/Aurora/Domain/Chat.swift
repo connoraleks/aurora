@@ -239,7 +239,7 @@ enum Chat {
         switch event.type {
         case "meeting":
             if event.canceled == true { return "\(name) scheduled \(or("a meeting")), now canceled" }
-            let when = event.startsAt.flatMap(Timestamp.date).map { ", " + format("EEE, MMM d, h:mm a", $0, zone) } ?? ""
+            let when = event.startsAt.flatMap(Timestamp.date).map { ", " + DateFormatting.text($0, "EEE, MMM d, h:mm a", zone: zone) } ?? ""
             return "\(name) scheduled \(or("a meeting"))\(when)"
         case "nominating":
             return "Nominations are open for \(or("the next book"))"
@@ -378,7 +378,7 @@ enum Chat {
     /// Messages, oldest first, with a heading on each day and one person's run joined up.
     static func rows(_ messages: [ChatMessage], zone: TimeZone = .current, now: Date = .now) -> [Row] {
         let times = messages.map { Timestamp.date($0.createdAt) ?? now }
-        let days = times.map { format("yyyy-MM-dd", $0, zone) }
+        let days = times.map { DateFormatting.text($0, "yyyy-MM-dd", zone: zone) }
         func joins(_ i: Int, _ j: Int) -> Bool {
             guard i >= 0, j < messages.count else { return false }
             let (a, b) = (messages[i], messages[j])
@@ -400,32 +400,14 @@ enum Chat {
         let ago = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
         if ago <= 0 { return "Today" }
         if ago == 1 { return "Yesterday" }
-        if ago < 7 { return format("EEEE", date, zone) }
-        return format(calendar.component(.year, from: date) == calendar.component(.year, from: now) ? "EEE, MMM d" : "MMM d, yyyy", date, zone)
+        if ago < 7 { return DateFormatting.text(date, "EEEE", zone: zone) }
+        return DateFormatting.text(date, calendar.component(.year, from: date) == calendar.component(.year, from: now) ? "EEE, MMM d" : "MMM d, yyyy", zone: zone)
     }
 
     /// "7:05 PM", under a message.
     static func time(_ message: ChatMessage, zone: TimeZone = .current) -> String {
-        Timestamp.date(message.createdAt).map { format("h:mm a", $0, zone) } ?? ""
+        Timestamp.date(message.createdAt).map { DateFormatting.text($0, "h:mm a", zone: zone) } ?? ""
     }
-
-    private static func format(_ pattern: String, _ date: Date, _ zone: TimeZone) -> String {
-        let key = pattern + zone.identifier
-        let formatter: DateFormatter
-        if let kept = formatters.object(forKey: key as NSString) {
-            formatter = kept
-        } else {
-            formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.timeZone = zone
-            formatter.dateFormat = pattern
-            formatters.setObject(formatter, forKey: key as NSString)
-        }
-        return formatter.string(from: date)
-    }
-
-    /// Making one takes long enough to show in a chat of a few hundred messages.
-    private static let formatters = NSCache<NSString, DateFormatter>()
 
     // MARK: Loading
 

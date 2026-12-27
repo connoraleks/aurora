@@ -21,17 +21,11 @@ extension AuroraAPI {
             .limit(1)
             .execute()
             .value
-        guard let row = rows.first, let started = Self.timestamp(row.started_at) else { return nil }
+        guard let row = rows.first, let started = Timestamp.date(row.started_at) else { return nil }
         let timer = ReadingTimer(
-            userBookId: row.user_book_id, startedAt: started, pausedAt: row.paused_at.flatMap(Self.timestamp), pausedSeconds: row.paused_seconds
+            userBookId: row.user_book_id, startedAt: started, pausedAt: row.paused_at.flatMap(Timestamp.date), pausedSeconds: row.paused_seconds
         )
         return (timer, row.user_book.book_id, row.user_book.book.title, row.user_book.book.authors?.first)
-    }
-
-    /// A Postgres timestamp ("2026-12-19T20:00:00.123456+00:00"), to the second.
-    static func timestamp(_ text: String) -> Date? {
-        let whole = text.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression)
-        return ISO8601DateFormatter().date(from: whole)
     }
 
     func startReadingTimer(shelfEntryId: UUID) async throws {
