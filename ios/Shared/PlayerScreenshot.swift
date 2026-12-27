@@ -25,8 +25,9 @@ enum PlayerScreenshot {
         return n.count == 2 ? n[0] * 60 + n[1] : n[0] * 3600 + n[1] * 60 + n[2]
     }
 
+    /// Audible leaves out a part that is zero, and shows seconds when the minutes are: "6h 5s left".
     private static let bookLeftPattern = try! NSRegularExpression(
-        pattern: #"(?:(\d+)\s*(?:h|hr|hrs|hours?)\b\.?\s*)?(?:(\d+)\s*(?:m|min|mins|minutes?)\b\.?\s*)?left"#,
+        pattern: #"(?:(\d+)\s*(?:h|hr|hrs|hours?)\b\.?\s*)?(?:(\d+)\s*(?:m|min|mins|minutes?)\b\.?\s*)?(?:(\d+)\s*(?:s|sec|secs|seconds?)\b\.?\s*)?left"#,
         options: [.caseInsensitive]
     )
     private static let speedPattern = try! NSRegularExpression(pattern: #"(?:^|\s|\()(\d(?:[.,]\d{1,2})?)\s*[x×](?![a-z0-9])"#, options: [.caseInsensitive])
@@ -52,7 +53,7 @@ enum PlayerScreenshot {
     /// anything else on the row with the book's time left (on the unfolded Duo Vision read
     /// Audible's "- 22:10" as "OLZZ-", with no colon at all).
     static func boxesToReread(_ boxes: [(box: CGRect, text: String)]) -> [Int] {
-        let leftRows = boxes.filter { $0.text.range(of: #"\d\s*[hm]\b.*left"#, options: [.regularExpression, .caseInsensitive]) != nil }
+        let leftRows = boxes.filter { $0.text.range(of: #"\d\s*[hms]\b.*left"#, options: [.regularExpression, .caseInsensitive]) != nil }
             .map(\.box)
         func onLeftRow(_ b: CGRect) -> Bool {
             leftRows.contains { r in
@@ -70,8 +71,8 @@ enum PlayerScreenshot {
     }
 
     /// Text boxes (Vision's bottom-left coordinates) as lines: boxes that share a row are joined
-    /// left to right, rows run top to bottom. Audible puts elapsed, book left and chapter left
-    /// on one row, and Vision's per-box order within a row is arbitrary.
+    /// left to right with a tab between them, rows run top to bottom. Audible puts elapsed, book
+    /// left and chapter left on one row, and Vision's per-box order within a row is arbitrary.
     static func lines(from boxes: [(box: CGRect, text: String)]) -> String {
         var rows: [(band: ClosedRange<CGFloat>, items: [(box: CGRect, text: String)])] = []
         for item in boxes.sorted(by: { $0.box.midY > $1.box.midY }) {
@@ -87,7 +88,7 @@ enum PlayerScreenshot {
             }
             rows.append((lo...hi, [item]))
         }
-        return rows.map { $0.items.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined(separator: " ") }
+        return rows.map { $0.items.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined(separator: "\t") }
             .joined(separator: "\n")
     }
 
@@ -103,14 +104,22 @@ enum PlayerScreenshot {
         return group(m, 1, in: line)
     }
 
+    private static func tidy(_ text: String) -> String {
+        text.replacingOccurrences(of: "—", with: "-").replacingOccurrences(of: "–", with: "-")
+            .replacingOccurrences(of: "−", with: "-")
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            // Audible draws the chapter's time left as "- 22:09".
+            .replacingOccurrences(of: #"(^|\s)-\s+(?=\d)"#, with: "$1-", options: .regularExpression)
+    }
+
+    /// The text is one row per line, with tabs between things that stand apart on the same row
+    /// (`lines(from:)`). In Audible's wide layout (an unfolded or sideways phone) the cover's
+    /// words share a row with the chapter: `"This novel leaves⇥Chapter XVI`.
     static func read(_ text: String, chapters: [Chapters.Chapter] = []) -> Reading {
-        let lines = text.components(separatedBy: .newlines)
-            .map { $0.replacingOccurrences(of: "—", with: "-").replacingOccurrences(of: "–", with: "-")
-                .replacingOccurrences(of: "−", with: "-")
-                .split(whereSeparator: \.isWhitespace).joined(separator: " ")
-                // Audible draws the chapter's time left as "- 22:09".
-                .replacingOccurrences(of: #"(^|\s)-\s+(?=\d)"#, with: "$1-", options: .regularExpression) }
-            .filter { !$0.isEmpty }
+        let rows = text.components(separatedBy: .newlines)
+            .map { (line: tidy($0), pieces: $0.components(separatedBy: "\t").map(tidy).filter { !$0.isEmpty }) }
+            .filter { !$0.line.isEmpty }
+        let lines = rows.map(\.line)
 
         var reading = Reading()
         var clocks: [(seconds: Int, negative: Bool, line: Int)] = []
@@ -122,8 +131,9 @@ enum PlayerScreenshot {
                 for m in bookLeftPattern.matches(in: line, range: ns) {
                     let h = group(m, 1, in: line).flatMap(Int.init)
                     let min = group(m, 2, in: line).flatMap(Int.init)
-                    if h != nil || min != nil {
-                        reading.bookLeft = (h ?? 0) * 3600 + (min ?? 0) * 60
+                    let s = group(m, 3, in: line).flatMap(Int.init)
+                    if h != nil || min != nil || s != nil {
+                        reading.bookLeft = (h ?? 0) * 3600 + (min ?? 0) * 60 + (s ?? 0)
                         bookLeftLine = i
                         break
                     }
@@ -162,10 +172,16 @@ enum PlayerScreenshot {
         if !chapters.isEmpty {
             var byKey: [String: Chapters.Chapter] = [:]
             for c in chapters where byKey[Chapters.key(c.title)] == nil { byKey[Chapters.key(c.title)] = c }
-            // A bare number ("50") is usually the status bar's battery or a time, never trusted.
-            for line in lines where !line.allSatisfy({ $0.isNumber || $0 == ":" || $0 == "%" }) {
-                let exact = chapters.first { $0.title.lowercased() == line.lowercased() }
-                if let hit = exact ?? chapterText(line).flatMap({ byKey[Chapters.key($0)] }) {
+            func known(_ piece: String, whole: Bool) -> Chapters.Chapter? {
+                // A bare number ("50") is usually the status bar's battery or a time, never trusted.
+                if piece.allSatisfy({ $0.isNumber || $0 == ":" || $0 == "%" }) { return nil }
+                // Part of a row has to hold a word: a lone "II" there is the pause button, not a chapter.
+                let named = whole || piece.range(of: #"\p{L}{4}"#, options: .regularExpression) != nil
+                let exact = named ? chapters.first { $0.title.lowercased() == piece.lowercased() } : nil
+                return exact ?? chapterText(piece).flatMap { byKey[Chapters.key($0)] }
+            }
+            for row in rows {
+                if let hit = known(row.line, whole: true) ?? row.pieces.lazy.compactMap({ known($0, whole: false) }).first {
                     reading.chapterIndex = hit.index
                     reading.chapterTitle = hit.title
                     break
@@ -173,7 +189,9 @@ enum PlayerScreenshot {
             }
         }
         if reading.chapterTitle == nil {
-            reading.chapterTitle = lines.lazy.compactMap(chapterText).first.map { String($0.prefix(200)) }
+            reading.chapterTitle = rows.lazy
+                .compactMap { $0.pieces.lazy.compactMap(chapterText).first ?? chapterText($0.line) }
+                .first.map { String($0.prefix(200)) }
         }
         return reading
     }
