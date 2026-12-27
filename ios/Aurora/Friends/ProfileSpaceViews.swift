@@ -925,7 +925,8 @@ struct CustomizePageSheet: View {
             if startStep == .theme, settings.shelfLookReady { Section { stepRow(.shelfLook) } }
             themeSection
             themeBookSection
-        case .shelfLook: ShelfLookEditorSection(look: $settings.shelfLook, earned: settings.keepsakesEarned, showsTitle: false, backReady: settings.shelfBackReady)
+        case .shelfLook: ShelfLookEditorSection(look: $settings.shelfLook, earned: settings.keepsakesEarned, showsTitle: false, backReady: settings.shelfBackReady,
+                                                     edgeReady: settings.shelfEdgeReady)
         case .topEight: topEightSection
         case .favorites: favoritesSection
         case .questions: promptsSection

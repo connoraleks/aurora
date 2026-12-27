@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { popupFirst, popupOrder, releaseLabel, releasesToShow, type WhatsNewIcon, type WhatsNewItem, type WhatsNewRelease, type WhatsNewTarget } from "@/domain/whats-new";
 import { Button } from "./ui/button";
-import { useDialogFocus } from "./ui/use-dialog-focus";
 
 /** Remembered per browser, like the iPhone app remembers it per phone. */
 export const WHATS_NEW_SEEN_KEY = "whatsNew.seen";
@@ -97,18 +97,7 @@ export function WhatsNewPopup({ releases, joinedAt }: { releases: WhatsNewReleas
   const unseen = seenId === undefined || waits || onWalkthrough ? [] : releasesToShow(releases, { seenId, joinedAt });
   const newest = unseen[0] ?? null;
   const [all, setAll] = useState(false);
-  const dialog = useRef<HTMLDivElement>(null);
   const rest = useRef<HTMLDivElement>(null);
-  useDialogFocus(dialog, newest !== null);
-
-  useEffect(() => {
-    if (!newest) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") markSeen(newest.id);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [newest]);
 
   // "Show N more" goes away when it is pressed: reading carries on at the first of the rest.
   useEffect(() => {
@@ -122,60 +111,35 @@ export function WhatsNewPopup({ releases, joinedAt }: { releases: WhatsNewReleas
   const first = popupFirst(items.length);
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex animate-fade-in items-end justify-center bg-bg/70 backdrop-blur-sm sm:items-center sm:p-6"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
-    >
-      <div
-        ref={dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="whats-new-title"
-        // Focus lands on the pop-up itself, so a screen reader starts at its title.
-        tabIndex={-1}
-        data-autofocus
-        className="glass flex max-h-[92dvh] w-full max-w-2xl animate-rise-in flex-col rounded-t-3xl px-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-md)] sm:rounded-3xl sm:px-8 sm:pt-8 sm:pb-7"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium tracking-[0.08em] text-ink-muted uppercase">Updated {releaseLabel(newest)}</p>
-            <h2 id="whats-new-title" className="mt-1 font-display text-3xl font-semibold text-ink">What&apos;s new</h2>
-            <p className="mt-1 text-sm text-ink-muted">A few things worth trying since your last visit.</p>
-          </div>
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Close"
-            className="flex size-11 flex-none items-center justify-center rounded-full bg-surface-sunken text-ink hover:bg-surface-raised"
-          >
-            <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M4 4l8 8M12 4l-8 8" />
-            </svg>
-          </button>
+    <Dialog titleId="whats-new-title" onClose={close} className="max-w-2xl pt-6 sm:px-8 sm:pt-8 sm:pb-7">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium tracking-[0.08em] text-ink-muted uppercase">Updated {releaseLabel(newest)}</p>
+          <h2 id="whats-new-title" className="mt-1 font-display text-3xl font-semibold text-ink">What&apos;s new</h2>
+          <p className="mt-1 text-sm text-ink-muted">A few things worth trying since your last visit.</p>
         </div>
-        <div className="-mx-1 mt-5 overflow-y-auto px-1">
-          <WhatsNewItems items={items.slice(0, first)} onFollow={close} columns />
-          {first < items.length &&
-            (all ? (
-              <div ref={rest} tabIndex={-1} className="mt-3 animate-settle-in">
-                <WhatsNewItems items={items.slice(first)} onFollow={close} columns />
-              </div>
-            ) : (
-              <div className="mt-3 flex justify-center">
-                <Button variant="ghost" onClick={() => setAll(true)}>
-                  Show {items.length - first} more
-                </Button>
-              </div>
-            ))}
-        </div>
-        <div className="mt-5 flex justify-end">
-          <Button size="lg" onClick={close} className="w-full sm:w-auto">
-            Got it
-          </Button>
-        </div>
+        <DialogClose onClick={close} />
       </div>
-    </div>
+      <div className="-mx-1 mt-5 overflow-y-auto px-1">
+        <WhatsNewItems items={items.slice(0, first)} onFollow={close} columns />
+        {first < items.length &&
+          (all ? (
+            <div ref={rest} tabIndex={-1} className="mt-3 animate-settle-in">
+              <WhatsNewItems items={items.slice(first)} onFollow={close} columns />
+            </div>
+          ) : (
+            <div className="mt-3 flex justify-center">
+              <Button variant="ghost" onClick={() => setAll(true)}>
+                Show {items.length - first} more
+              </Button>
+            </div>
+          ))}
+      </div>
+      <div className="mt-5 flex justify-end">
+        <Button size="lg" onClick={close} className="w-full sm:w-auto">
+          Got it
+        </Button>
+      </div>
+    </Dialog>
   );
 }

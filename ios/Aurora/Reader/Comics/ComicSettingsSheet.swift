@@ -59,7 +59,7 @@ struct ComicSettingsSheet: View {
                 }
                 Section {
                     Toggle(isOn: $model.preferences.keepAwake) {
-                        Label("Keep screen on", systemImage: "sun.max")
+                        Label("Keep the screen awake", systemImage: "sun.max")
                     }
                 }
             }

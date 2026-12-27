@@ -7,6 +7,7 @@ import { UsageStatsMount } from "@/components/usage-stats-mount";
 import { inviteDevice } from "@/domain/invites";
 import { PICK_VOTE_MIN, PICK_VOTE_PATH, pickVoteHeading, pickVotePath, pickVoteResult, pickVoteTimeLeft, votesLabel, type PickVote } from "@/domain/pick-vote";
 import { SUPPORT_EMAIL } from "@/domain/site";
+import { listed } from "@/domain/words";
 import { SITE_OPEN_GRAPH } from "@/lib/link-preview";
 import { getPickVote } from "@/lib/pick-vote";
 import { getViewer } from "@/lib/supabase/server";
@@ -15,7 +16,6 @@ import { PickVoteBallot } from "./ballot";
 /** "Help me pick": what a friend sees when they open the link, signed in or not. */
 
 const titles = (vote: PickVote) => vote.books.map((b) => b.title);
-const listed = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`);
 
 export async function generateMetadata({ params }: PageProps<"/pick/[code]">): Promise<Metadata> {
   const vote = await getPickVote((await params).code);
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/pick/[code]">): P
   const robots = { index: false, follow: false };
   if (!vote) return { title: "Help me pick", robots };
   const title = pickVoteHeading(vote.name);
-  const description = vote.closed ? pickVoteResult(vote) : `${listed(titles(vote))}? Vote for one. You don't need an account.`;
+  const description = vote.closed ? pickVoteResult(vote) : `${listed(titles(vote), "or")}? Vote for one. You don't need an account.`;
   const images = [{ url: `${pickVotePath(vote.code)}/picture`, width: 1080, height: 1080, alt: title }];
   return {
     title: { absolute: `${title} · Book Worms` },

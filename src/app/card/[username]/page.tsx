@@ -12,6 +12,7 @@ import { inviteDevice, type InviteDevice } from "@/domain/invites";
 import { publicLibraryCard, usernameFromPath, type PublicPage } from "@/domain/public-page";
 import { libraryCardFacts } from "@/domain/share-card";
 import { SUPPORT_EMAIL, appStoreBanner } from "@/domain/site";
+import { formatCount } from "@/domain/words";
 import { SITE_OPEN_GRAPH } from "@/lib/link-preview";
 import { getPublicPage } from "@/lib/public-page";
 import { getViewer } from "@/lib/supabase/server";
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: PageProps<"/card/[username]">
   const robots = { index: false, follow: false };
   if (!page) return { title: "Reader page", robots };
   const title = `${page.name}'s library card`;
-  const description = [page.headline, page.books > 0 && `${page.books.toLocaleString("en-US")} ${page.books === 1 ? "book" : "books"} read`, "See what they're reading on Book Worms."]
+  const description = [page.headline, page.books > 0 && `${formatCount(page.books)} ${page.books === 1 ? "book" : "books"} read`, "See what they're reading on Book Worms."]
     .filter(Boolean)
     .join(" · ");
   const images = [{ url: `/card/${page.username}/picture`, width: 1080, height: 1080, alt: title }];

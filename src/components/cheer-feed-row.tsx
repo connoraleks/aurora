@@ -5,6 +5,7 @@ import type { CheerReceived } from "@/lib/data";
 import { AchievementStamp } from "./achievement-stamp";
 import { BookCover } from "./ui/book-cover";
 import { BookMenu } from "@/components/book-menu";
+import { firstName } from "@/domain/words";
 
 /**
  * "Gavin and Ana cheered your progress in Dune" in Social's Friend activity, one row per thing
@@ -48,13 +49,13 @@ export function CheerFeedRow({
               <span key={p.id}>
                 {i > 0 && " and "}
                 <Link href={`/people/${p.username}`} className="font-semibold text-ink hover:text-accent">
-                  {p.display_name.split(" ")[0]}
+                  {firstName(p.display_name)}
                 </Link>
               </span>
             ))
           ) : (
             <span className="font-semibold text-ink" title={group.people.map((p) => p.display_name).join(", ")}>
-              {cheerNames(group.people.map((p) => p.display_name.split(" ")[0]))}
+              {cheerNames(group.people.map((p) => firstName(p.display_name)))}
             </span>
           )}{" "}
           <span className="text-ink-muted">cheered your</span>{" "}

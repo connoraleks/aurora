@@ -17,10 +17,9 @@
  * way at any size. spines.test.ts checks the Swift copy keeps the same numbers.
  */
 
+import { chroma, contrast, fromHsl, luminance, mixColors, parseHex, rounded, toHex, toHsl, type RGB } from "./color";
 import { SPINE_ADVANCES } from "./spine-advances";
 import { spineBinding, spineFrame, type SpineBinding, type SpineMark, type SpineRect } from "./spine-bindings";
-
-export type RGB = readonly [number, number, number];
 
 export interface SpinePalette {
   /** The spine's color: the color covering most of the cover. */
@@ -287,33 +286,6 @@ export function splitTitle(title: string): [string, string] | null {
 
 // ── Colors ────────────────────────────────────────────────────────────────────────────────
 
-export function parseHex(hex: string): RGB | null {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return null;
-  const n = parseInt(m[1], 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-export const toHex = (c: RGB) => `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`;
-
-export function luminance([r, g, b]: RGB): number {
-  const ch = (v: number) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
-}
-
-export function contrast(a: RGB, b: RGB): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
-/** How colorful: 0 for grays, 1 for a pure hue. */
-export function chroma([r, g, b]: RGB): number {
-  return (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
-}
-
 const distance = (a: RGB, b: RGB) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 /**
@@ -383,8 +355,6 @@ export function coverColors(rgb: Uint8Array | readonly number[], count = 6): { c
 const CREAM = parseHex(SPINE_CREAM)!;
 const INK = parseHex(SPINE_INK)!;
 
-export const mixColors = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-
 /**
  * A spine's colors from its cover's pixels (RGB, 3 bytes each; the server reads a 48×72 copy).
  * The text always reads at 4.5:1: when neither cream nor ink does on the cover's color, the
@@ -422,27 +392,6 @@ export interface SpinePaint extends SpinePalette {
   paperInk: string;
 }
 
-/** Hue in degrees, saturation and lightness 0 to 1. */
-function toHsl(c: RGB): [number, number, number] {
-  const [r, g, b] = [c[0] / 255, c[1] / 255, c[2] / 255];
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  const d = max - min;
-  if (d === 0) return [0, 0, l];
-  const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
-}
-
-function fromHsl(h: number, s: number, l: number): RGB {
-  const c = (1 - Math.abs(2 * l - 1)) * s;
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-  const m = l - c / 2;
-  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
-  return rounded([(r + m) * 255, (g + m) * 255, (b + m) * 255]);
-}
-
-const rounded = (c: RGB): RGB => [Math.round(c[0]), Math.round(c[1]), Math.round(c[2])];
 const between = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 
 const LIGHT: RGB = [250, 243, 230];

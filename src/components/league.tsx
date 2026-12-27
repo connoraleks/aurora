@@ -20,10 +20,10 @@ import {
   weekLabel,
   type QuestRow,
 } from "@/domain/competition";
+import { formatCount, firstName } from "@/domain/words";
 import type { Duel, League } from "@/lib/competition";
 import { cn } from "@/lib/cn";
 
-const first = (name: string) => name.split(" ")[0];
 
 /** One button that joins or leaves the league. */
 export function LeagueJoinButton({ joined, size = "md" }: { joined: boolean; size?: "sm" | "md" }) {
@@ -66,7 +66,7 @@ function Ranking({
               <PersonPhotoLink person={r.person} name={r.person.display_name} className="self-center" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <Link href={`/people/${r.person.username}`} className="truncate hover:text-accent">
-                  {me ? "You" : first(r.person.display_name)}
+                  {me ? "You" : firstName(r.person.display_name)}
                 </Link>
                 {detail && <span className="truncate text-xs font-normal text-ink-faint">{detail(r)}</span>}
               </span>
@@ -89,7 +89,7 @@ export function LeagueBoard({ league, viewerId }: { league: League; viewerId: st
         rows={league.rows}
         viewerId={viewerId}
         rank={(r) => r.rank}
-        value={(r) => r.points.toLocaleString("en-US")}
+        value={(r) => formatCount(r.points)}
         detail={leagueDetail}
       />
       <Ranking
@@ -119,16 +119,16 @@ export function Podium({ league, viewerId }: { league: League; viewerId: string 
             <PersonLink username={r.person.username} className="flex items-center gap-2">
               <Avatar name={r.person.display_name} src={r.person.avatar_url} size="sm" />
               <span className={cn(r.user_id === viewerId && "font-semibold")}>
-                {r.user_id === viewerId ? "You" : first(r.person.display_name)}
+                {r.user_id === viewerId ? "You" : firstName(r.person.display_name)}
               </span>
             </PersonLink>
-            <span className="text-ink-faint tabular-nums">{r.points.toLocaleString("en-US")}</span>
+            <span className="text-ink-faint tabular-nums">{formatCount(r.points)}</span>
           </li>
         ))}
       </ol>
       {mine && mine.rank > 3 && (
         <p className="text-sm text-ink-muted">
-          You came {ordinal(mine.rank)} with {mine.points.toLocaleString("en-US")} points.
+          You came {ordinal(mine.rank)} with {formatCount(mine.points)} points.
         </p>
       )}
       <p className="text-xs text-ink-faint">Week of {weekLabel(league.weekStart)}</p>
@@ -163,7 +163,7 @@ function DuelButton({
 /** One duel from the viewer's side: who, what, the score so far and what they can do. */
 export function DuelCard({ duel, viewerId }: { duel: Duel; viewerId: string }) {
   const other = duel.challenger_id === viewerId ? duel.opponent : duel.challenger;
-  const view = describeDuel(duel, viewerId, first(other.display_name));
+  const view = describeDuel(duel, viewerId, firstName(other.display_name));
   const total = duel.metric === "finish" ? 100 : Math.max(view.mine, view.theirs ?? 0, 1);
   return (
     <li className="flex flex-col gap-3 py-4">
@@ -175,7 +175,7 @@ export function DuelCard({ duel, viewerId }: { duel: Duel; viewerId: string }) {
             <span className="font-normal text-ink-muted">
               with{" "}
               <Link href={`/people/${other.username}`} className="hover:text-accent">
-                {first(other.display_name)}
+                {firstName(other.display_name)}
               </Link>
             </span>
           </span>
@@ -190,9 +190,9 @@ export function DuelCard({ duel, viewerId }: { duel: Duel; viewerId: string }) {
             <ProgressBar value={(view.mine / total) * 100} label="Your score" />
             <span className="text-right text-xs text-ink-muted tabular-nums">{duelScore(duel.metric, view.mine)}</span>
           </dd>
-          <dt className="truncate">{first(other.display_name)}</dt>
+          <dt className="truncate">{firstName(other.display_name)}</dt>
           <dd className="contents">
-            {view.theirs === null ? <span /> : <ProgressBar value={(view.theirs / total) * 100} label={`${first(other.display_name)}'s score`} />}
+            {view.theirs === null ? <span /> : <ProgressBar value={(view.theirs / total) * 100} label={`${firstName(other.display_name)}'s score`} />}
             <span className="text-right text-xs text-ink-muted tabular-nums">{duelScore(duel.metric, view.theirs)}</span>
           </dd>
         </dl>
@@ -237,7 +237,7 @@ export function ClubQuestBars({ quests }: { quests: QuestRow[] }) {
             <span className="flex justify-between gap-3 text-xs text-ink-faint">
               <span>{questProgress(q)}</span>
               {q.kind === "pages" && q.my_pages !== null && q.my_pages > 0 && (
-                <span>{q.my_pages.toLocaleString("en-US")} from you</span>
+                <span>{formatCount(q.my_pages)} from you</span>
               )}
             </span>
           </li>

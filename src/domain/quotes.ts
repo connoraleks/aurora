@@ -7,6 +7,7 @@
 
 import type { Chapter } from "./chapters";
 import { clampPercent, percentText, reachPercent } from "./progress";
+import { formatCount } from "./words";
 
 /** Long enough for a paragraph, short enough that quotes never add up to the book. */
 export const QUOTE_MAX = 1000;
@@ -176,7 +177,7 @@ export function quoteCommentBody(body: string, note: string | null = null): stri
 /** Why a quote can't be saved as it stands, or null when it can. */
 export function quoteProblem(body: string, percent: number | null, visibility: QuoteVisibility): string | null {
   if (!body) return "Type or paste the passage first.";
-  if (body.length > QUOTE_MAX) return `Quotes can be ${QUOTE_MAX.toLocaleString("en")} characters at most. This one is ${body.length.toLocaleString("en")}.`;
+  if (body.length > QUOTE_MAX) return `Quotes can be ${formatCount(QUOTE_MAX)} characters at most. This one is ${formatCount(body.length)}.`;
   if (visibility === "shelf" && percent == null) return "Say where in the book it is, so it stays hidden from friends who haven't got there. Or keep it to Only me.";
   return null;
 }

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { setGoalAction, type GoalState } from "@/app/(app)/stats/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { QuietButton } from "@/components/ui/quiet-button";
 import {
   GOAL_LIMITS,
   GOAL_UNITS,
@@ -172,8 +173,6 @@ export function GoalForm({
   );
 }
 
-const quietLink = "tap-target self-start text-sm text-ink-faint hover:text-ink";
-
 /**
  * The year's goal with a ring and pace, or a prompt to set one. In December (`upcoming`)
  * next year's goal can be set ahead: it is the one offered when this year has none, and a
@@ -212,9 +211,7 @@ export function ReadingGoal({
           upcoming={ahead || !pace ? null : upcoming}
           onDone={() => setEditing(null)}
         />
-        <button type="button" onClick={() => setEditing(null)} className={quietLink}>
-          Cancel
-        </button>
+        <QuietButton onClick={() => setEditing(null)}>Cancel</QuietButton>
       </div>
     );
   }
@@ -226,13 +223,9 @@ export function ReadingGoal({
           {goalTargetText(next)} in {upcoming.year}
         </p>
         <p className="text-sm text-ink-muted">Your goal is set. It starts January 1.</p>
-        <button type="button" onClick={() => setEditing(upcoming.year)} className={quietLink}>
-          Change goal
-        </button>
+        <QuietButton onClick={() => setEditing(upcoming.year)}>Change goal</QuietButton>
         {!compact && (
-          <button type="button" onClick={() => setEditing(year)} className={quietLink}>
-            Set one for the rest of {year}
-          </button>
+          <QuietButton onClick={() => setEditing(year)}>Set one for the rest of {year}</QuietButton>
         )}
         {link && <p className="mt-3">{link}</p>}
       </div>
@@ -251,9 +244,7 @@ export function ReadingGoal({
         </p>
         <GoalForm key={goalYear} year={goalYear} current={null} />
         {upcoming && !compact && (
-          <button type="button" onClick={() => setEditing(year)} className={quietLink}>
-            Set one for the rest of {year} instead
-          </button>
+          <QuietButton onClick={() => setEditing(year)}>Set one for the rest of {year} instead</QuietButton>
         )}
         {link && <p>{link}</p>}
       </div>
@@ -289,13 +280,9 @@ export function ReadingGoal({
           {describeGoalPace(pace)}
         </p>
         <div className={cn("flex w-full gap-y-1", compact ? "flex-wrap gap-x-4" : "flex-col")}>
-          <button type="button" onClick={() => setEditing(year)} className={quietLink}>
-            Change goal
-          </button>
+          <QuietButton onClick={() => setEditing(year)}>Change goal</QuietButton>
           {upcoming && (
-            <button type="button" onClick={() => setEditing(upcoming.year)} className={quietLink}>
-              {next ? `${upcoming.year} goal: ${goalTargetText(next)}. Change` : `Set your ${upcoming.year} goal`}
-            </button>
+            <QuietButton onClick={() => setEditing(upcoming.year)}>{next ? `${upcoming.year} goal: ${goalTargetText(next)}. Change` : `Set your ${upcoming.year} goal`}</QuietButton>
           )}
         </div>
       </div>

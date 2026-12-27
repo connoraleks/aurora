@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { saveTasteAction, type TasteState } from "@/app/(app)/shelf/discover/actions";
 import { Alert } from "@/components/ui/alert";
 import { BookCover } from "@/components/ui/book-cover";
@@ -8,6 +8,7 @@ import { ButtonLink, buttonClasses } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
 import { Input } from "@/components/ui/field";
 import { PendingButton } from "@/components/ui/pending-button";
+import { useCatalogSearch } from "@/components/use-catalog-search";
 import type { BookCandidate } from "@/domain/book-search";
 import { GENRES } from "@/domain/genres";
 import type { Taste } from "@/lib/discovery";
@@ -66,24 +67,7 @@ function GenreChips({
 
 function LovedSearch({ onPick }: { onPick: (b: BookCandidate) => void }) {
   const [q, setQ] = useState("");
-  const [results, setResults] = useState<BookCandidate[]>([]);
-  useEffect(() => {
-    if (q.trim().length < 2) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/v1/books/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
-        if (res.ok) setResults(((await res.json()) as { results: BookCandidate[] }).results.slice(0, 6));
-      } catch {
-        // Typing again cancels the last search.
-      }
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q]);
-  const shown = q.trim().length < 2 ? [] : results;
+  const shown = useCatalogSearch("books", q, { waitMs: 300 }).found?.results.slice(0, 6) ?? [];
   return (
     <div className="flex flex-col gap-2">
       <Input
@@ -102,7 +86,6 @@ function LovedSearch({ onPick }: { onPick: (b: BookCandidate) => void }) {
                 onClick={() => {
                   onPick(b);
                   setQ("");
-                  setResults([]);
                 }}
                 className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-surface-sunken"
               >

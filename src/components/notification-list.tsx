@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { markNotificationsReadAction } from "@/app/(app)/notifications/actions";
+import { Cross } from "@/components/ui/menu-icons";
 import type { NotificationItem } from "@/domain/notifications";
 import { cn } from "@/lib/cn";
 
@@ -70,17 +71,7 @@ export function NotificationList({
                 // Its strokes end where "Mark all read" ends in the card's title line (8px in).
                 className="absolute top-1.5 -right-1 grid size-8 place-items-center rounded-full text-ink-faint hover:bg-surface-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
               >
-                <svg
-                  aria-hidden
-                  viewBox="0 0 16 16"
-                  className="size-3.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                >
-                  <path d="M4 4l8 8M12 4l-8 8" />
-                </svg>
+                <Cross className="size-3.5" strokeWidth={1.8} />
               </button>
             )}
           </li>

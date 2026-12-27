@@ -7,6 +7,7 @@ import { setShelfStyleAction } from "@/app/(app)/keepsake-actions";
 import { useLibrary } from "@/components/library-dnd";
 import { ShelfStyleTiles } from "@/components/shelf-style-tiles";
 import { ChipGroup } from "@/components/ui/chip-group";
+import { ErrorText } from "@/components/ui/error-text";
 import { menuChip, menuItem } from "@/components/ui/menu";
 import { Forward, SwitchKnob } from "@/components/ui/menu-icons";
 import type { BookcaseView } from "@/domain/bookcase";
@@ -239,14 +240,10 @@ function BookcaseLookRows({ look, list }: { look: ShelfLook; list: boolean }) {
       {!list && (
         <ChipGroup label="Shelf style">
           <ShelfStyleTiles compact value={shelf} onPick={pick} />
-          {error && (
-            <p role="alert" className="px-1.5 text-sm text-danger">
-              {error}
-            </p>
-          )}
+          {error && <ErrorText className="px-1.5">{error}</ErrorText>}
         </ChipGroup>
       )}
-      <BookcaseLookLink detail={list ? undefined : "Shelf back, keepsakes and more"} />
+      <BookcaseLookLink detail={list ? undefined : "Shelf edge, back and keepsakes"} />
     </>
   );
 }

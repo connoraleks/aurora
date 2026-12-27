@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { Cross } from "./menu-icons";
 
 /**
  * The ✕ that puts a card away, in the card's top corner. Its strokes end exactly on the card's
@@ -20,9 +21,7 @@ export function CardCloseButton({ label, onClick, className }: { label: string; 
         className,
       )}
     >
-      <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-        <path d="M4 4l8 8M12 4l-8 8" />
-      </svg>
+      <Cross strokeWidth={1.8} />
     </button>
   );
 }

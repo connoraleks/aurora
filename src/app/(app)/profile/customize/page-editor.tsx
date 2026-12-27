@@ -156,7 +156,7 @@ export function PageEditor({
         themeNote: note,
         topBooks: top.map((b) => b.id),
         bookplate: page.bookplateReady ? bookplate : undefined,
-        shelfLook: page.shelfLookReady ? { ...shelfLook, back: page.shelfBackReady ? shelfLook.back : undefined } : undefined,
+        shelfLook: page.shelfLookReady ? { ...shelfLook, back: page.shelfBackReady ? shelfLook.back : undefined, edge: page.shelfEdgeReady ? shelfLook.edge : undefined } : undefined,
         showcase: page.showcaseReady
           ? {
               panelOrder: panels.order,
@@ -296,7 +296,7 @@ export function PageEditor({
   );
 
   const shelfLookStep = page.shelfLookReady && (
-    <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} backReady={page.shelfBackReady} onChange={setShelfLook} />
+    <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} backReady={page.shelfBackReady} edgeReady={page.shelfEdgeReady} onChange={setShelfLook} />
   );
 
   if (only) {

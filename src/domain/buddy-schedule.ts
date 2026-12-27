@@ -6,6 +6,7 @@
  * in ios/Aurora/Domain/BuddySchedule.swift; the tests in both use the same cases.
  */
 import { chapterKey } from "./chapters";
+import { addDays, daysBetween, shortDay } from "./days";
 import { percentText } from "./progress";
 
 export const MAX_WEEKS = 52;
@@ -26,13 +27,6 @@ export interface ScheduleChapter {
   /** Where the chapter ends, as a percent of the book. */
   endPercent: number;
 }
-
-const DAY = 86_400_000;
-const parse = (d: string) => Date.parse(`${d}T00:00:00Z`);
-const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-export const addDays = (d: string, days: number) => iso(parse(d) + days * DAY);
-/** Whole days from a to b (b - a). */
-export const daysBetween = (a: string, b: string) => Math.round((parse(b) - parse(a)) / DAY);
 
 /** How many weeks a start and finish date make: a week per started 7 days, 1 to 52. */
 export function weekCount(startsOn: string, endsOn: string): number {
@@ -120,16 +114,11 @@ export function currentWeekIndex(weeks: Pick<BuddyWeek, "starts_on" | "ends_on">
   return i < 0 ? null : i;
 }
 
-/** "Jan 5", in UTC like every date-only value. */
-export function shortDate(d: string): string {
-  return new Date(parse(d)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-}
-
 /** "Jan 5 – Feb 1", "From Jan 5", "Finish by Feb 1", or null without dates. */
 export function datesLine(startsOn: string | null, endsOn: string | null): string | null {
-  if (startsOn && endsOn) return `${shortDate(startsOn)} – ${shortDate(endsOn)}`;
-  if (startsOn) return `From ${shortDate(startsOn)}`;
-  if (endsOn) return `Finish by ${shortDate(endsOn)}`;
+  if (startsOn && endsOn) return `${shortDay(startsOn)} – ${shortDay(endsOn)}`;
+  if (startsOn) return `From ${shortDay(startsOn)}`;
+  if (endsOn) return `Finish by ${shortDay(endsOn)}`;
   return null;
 }
 
@@ -139,12 +128,4 @@ export function weekStatus(week: Pick<BuddyWeek, "to_percent" | "starts_on" | "e
   if (today > week.ends_on) return "behind";
   if (today >= week.starts_on) return "now";
   return "later";
-}
-
-/** Today as YYYY-MM-DD in the reader's own time zone (the web passes the browser's). */
-export function localToday(now = new Date()): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
 }

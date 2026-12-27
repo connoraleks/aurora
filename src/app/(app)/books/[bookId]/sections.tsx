@@ -31,6 +31,7 @@ import { getBookMarks } from "@/lib/marks";
 import { preload } from "@/lib/preload";
 import { ReadingLogEntry, ReadingLogList, describeEvent } from "@/components/reading-log-row";
 import { ReadersFold } from "@/components/what-readers-say";
+import { formatCount } from "@/domain/words";
 import { Suspense } from "react";
 import { Description } from "./description";
 import { FoldArrow, MORE_ICON, MoreRow } from "./more-list";
@@ -95,7 +96,7 @@ export async function HeroRating({ bookId }: { bookId: string }) {
   return (
     <a
       href="#readers"
-      title={`${top.average.toFixed(1)} from ${top.count.toLocaleString()} ratings on ${top.source}`}
+      title={`${top.average.toFixed(1)} from ${formatCount(top.count)} ratings on ${top.source}`}
       className="inline-flex items-center gap-1 text-sm whitespace-nowrap"
     >
       <span className="font-semibold text-accent">
@@ -104,7 +105,7 @@ export async function HeroRating({ bookId }: { bookId: string }) {
       </span>
       <span className="text-xs text-ink-faint">({compactCount(top.count)})</span>
       <span className="sr-only">
-        stars from {top.count.toLocaleString()} ratings on {top.source}
+        stars from {formatCount(top.count)} ratings on {top.source}
       </span>
     </a>
   );

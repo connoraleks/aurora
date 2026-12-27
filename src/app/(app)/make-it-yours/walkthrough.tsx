@@ -27,7 +27,7 @@ import { cn } from "@/lib/cn";
 import { savePicksAction, type PicksInput } from "../profile/customize/actions";
 import { FavoriteBookPicker, FavoriteCovers, GenreChips } from "../profile/customize/favorites-picker";
 import { ModePicker, useLookPreview } from "../profile/customize/look-editor";
-import { ShelfBackPicker, ShelfStylePicker } from "../profile/customize/shelf-look-editor";
+import { ShelfBackPicker, ShelfEdgePicker, ShelfStylePicker } from "../profile/customize/shelf-look-editor";
 import { ColorField, PresetPicker, ThemeSample } from "../profile/customize/theme-picker";
 import { markMakeItYoursSeenAction } from "./actions";
 
@@ -77,7 +77,7 @@ export function Walkthrough({
   look: AppLook;
   shelfLook: ShelfLook;
   /** What can be saved yet: a step or choice waits for its migration. */
-  ready: { cards: boolean; shelf: boolean; back: boolean };
+  ready: { cards: boolean; shelf: boolean; back: boolean; edge: boolean };
   status: string;
   /** Your theme book's cover, which the Book cover theme glows with. Without one it's your first favorite's. */
   themeCover: string | null;
@@ -230,6 +230,7 @@ export function Walkthrough({
               ))}
             </ShelfSample>
             <ShelfStylePicker value={shelfLook} onChange={pickShelf} />
+            {ready.edge && shelfLook.shelf !== "none" && <ShelfEdgePicker value={shelfLook} onChange={pickShelf} />}
             {ready.back && shelfLook.shelf !== "none" && <ShelfBackPicker value={shelfLook} onChange={pickShelf} />}
           </>
         )}
@@ -331,7 +332,7 @@ const SETTLE_MS = 350;
  * (moving to another step, or leaving). A pick that didn't save stays waiting, and goes along with
  * the next one.
  */
-function useSaveAsPicked(ready: { cards: boolean; back: boolean }, appWide: boolean) {
+function useSaveAsPicked(ready: { cards: boolean; back: boolean; edge: boolean }, appWide: boolean) {
   const waiting = useRef<Partial<Picks>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -356,7 +357,7 @@ function useSaveAsPicked(ready: { cards: boolean; back: boolean }, appWide: bool
         appWide,
       },
       look,
-      shelfLook: shelfLook && { ...shelfLook, back: ready.back ? shelfLook.back : undefined },
+      shelfLook: shelfLook && { ...shelfLook, back: ready.back ? shelfLook.back : undefined, edge: ready.edge ? shelfLook.edge : undefined },
     };
     const result = await savePicksAction(input).catch(() => ({ error: "Couldn't save that. Check your connection and pick it again." }));
     // Anything picked meanwhile is newer than what failed.

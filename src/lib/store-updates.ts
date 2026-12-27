@@ -1,6 +1,7 @@
 import "server-only";
 
 import { APP_STORE_ID, parseEvents, plan, testMessage } from "@/domain/app-store-updates.mjs";
+import { pause } from "@/domain/wait";
 import { ascClient } from "@/lib/app-store-connect";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -56,7 +57,7 @@ async function post(webhook: string, payload: unknown) {
     if (res.status !== 429 && res.status < 500) throw new Error(`Discord said HTTP ${res.status}`);
     if (attempt === 3) throw new Error(`Discord said HTTP ${res.status} three times`);
     const wait = Number(((await res.json().catch(() => ({}))) as { retry_after?: number }).retry_after) || 2;
-    await new Promise((done) => setTimeout(done, Math.min(wait, 10) * 1000));
+    await pause(Math.min(wait, 10) * 1000);
   }
 }
 

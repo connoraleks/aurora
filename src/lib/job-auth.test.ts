@@ -7,7 +7,7 @@ const rpc = vi.fn(async (_fn: string, args: { p_secret: string }) => ({ data: ar
 let haveAdmin = true;
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => (haveAdmin ? { rpc } : null) }));
 
-const { isSiteJob } = await import("./job-auth");
+const { isSiteJob, siteJob } = await import("./job-auth");
 
 const call = (authorization?: string) =>
   isSiteJob(new Request("https://bookworms.live/api/v1/notifications/deliver", { method: "POST", headers: authorization ? { authorization } : {} }));
@@ -52,5 +52,22 @@ describe("isSiteJob", () => {
     rpc.mockResolvedValueOnce({ data: null, error: { message: "down" } } as never);
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await call(`Bearer ${DB_SECRET}`)).toBe(false);
+  });
+});
+
+describe("siteJob", () => {
+  const ask = (route: (request: Request) => Promise<Response>, secret: string) =>
+    route(new Request("https://bookworms.live/api/v1/books/covers/catch-up", { method: "POST", headers: { authorization: `Bearer ${secret}` } }));
+
+  it("doesn't start the work for anyone else", async () => {
+    const work = vi.fn(async () => ({ configured: true }));
+    expect((await ask(siteJob(work), "e".repeat(64))).status).toBe(401);
+    expect(work).not.toHaveBeenCalled();
+  });
+
+  it("answers with the job's report, and 503 when there is no key to do it with", async () => {
+    const done = await ask(siteJob(async () => ({ configured: true, checked: 3 })), DB_SECRET);
+    expect([done.status, await done.json()]).toEqual([200, { configured: true, checked: 3 }]);
+    expect((await ask(siteJob(async () => ({ configured: false })), DB_SECRET)).status).toBe(503);
   });
 });

@@ -25,8 +25,9 @@ export default async function ClubPeoplePage({ params }: PageProps<"/clubs/[club
   const club = await getClub(clubId);
   if (!club) notFound();
   const isAdmin = club.myRole !== "member";
-  const [viewer, board, superlatives, inviteFriends, pendingInvites] = await Promise.all([
+  const [viewer, timeZone, board, superlatives, inviteFriends, pendingInvites] = await Promise.all([
     getViewer(),
+    getViewerTimeZone(),
     getViewerTimeZone().then((tz) => getClubLeaderboard(club.id, tz)),
     getClubSuperlatives(club.id),
     isAdmin ? getClubInviteOptions(club.id) : Promise.resolve([]),
@@ -117,6 +118,7 @@ export default async function ClubPeoplePage({ params }: PageProps<"/clubs/[club
               canGrantAdmin={club.myRole === "owner"}
               friends={inviteFriends}
               pending={pendingInvites}
+              timeZone={timeZone}
             />
           </div>
         )}

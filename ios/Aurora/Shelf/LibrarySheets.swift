@@ -396,7 +396,7 @@ struct LibraryViewOptions: View {
                 }
             }
             if let bookcaseLook {
-                linkRow("Bookcase look", detail: shelfStyle == nil || layout == .list ? "Shelf style and keepsakes" : "Shelf back, keepsakes and more", action: bookcaseLook)
+                linkRow("Bookcase look", detail: shelfStyle == nil || layout == .list ? "Shelf style and keepsakes" : "Shelf edge, back and keepsakes", action: bookcaseLook)
             }
         }
     }
