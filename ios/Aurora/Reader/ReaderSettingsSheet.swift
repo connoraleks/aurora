@@ -151,6 +151,8 @@ private struct PageColorRow: View {
                             // A name gets smaller before it breaks in the middle, at the largest text.
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
+                            // Room between the names, so they don't run into one word there.
+                            .padding(.horizontal, 4)
                             .foregroundStyle(selected ? AnyShapeStyle(.primary) : Theme.quietInk)
                             .themedInk()
                     }
