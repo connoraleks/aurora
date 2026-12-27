@@ -39,7 +39,7 @@ struct WishedBookRow: View {
     private var whoWants: some View {
         let count = "\(book.wantedCount) of \(lists)"
         let names = book.wantedBy.map(name(of:))
-        let short = names.map { $0.split(separator: " ").first.map(String.init) ?? $0 }.joined(separator: ", ")
+        let short = names.map(Words.firstName).joined(separator: ", ")
         return ViewThatFits(in: .horizontal) {
             Text("\(count) · \(short)")
             Text(count)

@@ -60,26 +60,12 @@ struct AuthorPage: Decodable {
 }
 
 extension AuroraAPI {
-    private func authorsRequest(_ path: String, query: [URLQueryItem]) async throws -> Data {
-        let token = try await client.auth.session.accessToken
-        var components = URLComponents(url: AppConfig.webURL.appending(path: path), resolvingAgainstBaseURL: false)!
-        components.queryItems = query
-        var request = URLRequest(url: components.url!)
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue(Locale.preferredLanguages.prefix(3).joined(separator: ", "), forHTTPHeaderField: "Accept-Language")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
-            throw URLError(.badServerResponse)
-        }
-        return data
-    }
-
     /// Authors whose name fits the words, best first (up to 8).
     func searchAuthors(_ query: String) async throws -> [AuthorSummary] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard q.count >= SearchMatch.minLookup else { return [] }
         struct Body: Decodable { let results: [AuthorSummary] }
-        return try JSONDecoder().decode(Body.self, from: try await authorsRequest("api/v1/authors/search", query: [URLQueryItem(name: "q", value: q)])).results
+        return try JSONDecoder().decode(Body.self, from: try await webRequest("api/v1/authors/search", query: [URLQueryItem(name: "q", value: q)])).results
     }
 
     /// What the catalog knows of an author, with your friends' reading and your favorite.
@@ -87,7 +73,7 @@ extension AuroraAPI {
         // `all`: every book, where the app's older versions get the first few.
         var query = [URLQueryItem(name: "name", value: name), URLQueryItem(name: "all", value: "1")]
         if let openLibraryKey { query.append(URLQueryItem(name: "key", value: openLibraryKey)) }
-        return try JSONDecoder().decode(AuthorPage.self, from: try await authorsRequest("api/v1/authors/books", query: query))
+        return try JSONDecoder().decode(AuthorPage.self, from: try await webRequest("api/v1/authors/books", query: query))
     }
 
     /// Adds the author to the favorites on your page, or takes them off. Throws the website's

@@ -62,7 +62,7 @@ struct BookScrubber: View {
                         let fraction = (value.location.x - thumb / 2) / usable
                         let along = min(1, max(0, Double(fraction))) * 100
                         let next = reversed ? 100 - along : along
-                        if dragPercent == nil { UISelectionFeedbackGenerator().selectionChanged() }
+                        if dragPercent == nil { Haptics.select() }
                         dragPercent = next
                         onChanged(next)
                     }
@@ -152,7 +152,7 @@ struct ReaderTool: Identifiable {
     /// Makes the page on screen the reader's place, in a book or a comic.
     @MainActor static func setPlace(_ setPlaceHere: @escaping () -> Void) -> ReaderTool {
         ReaderTool(systemImage: "mappin.and.ellipse", label: "Set my place here") {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.tap()
             setPlaceHere()
         }
     }

@@ -56,14 +56,9 @@ enum GoalUnit: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// "1,234"
-    static func grouped(_ n: Int) -> String {
-        n.formatted(.number.locale(Locale(identifier: "en_US")))
-    }
-
     /// "3 of 24 books", "1,200 of 5,000 pages", "0 of 1 hour". Mirrors `goalCount` on the web.
     func progress(done: Int, target: Int) -> String {
-        "\(Self.grouped(done)) of \(Self.grouped(target)) \(name(target))"
+        "\(Words.formatCount(done)) of \(Words.formatCount(target)) \(name(target))"
     }
 }
 
@@ -73,7 +68,7 @@ struct YearGoalChoice: Equatable {
     var target: Int
 
     /// "30 books", "5,000 pages"
-    var text: String { "\(GoalUnit.grouped(target)) \(unit.name(target))" }
+    var text: String { "\(Words.formatCount(target)) \(unit.name(target))" }
 }
 
 /// Next year's goal, which can be set ahead from December 1: the year, and the goal set for

@@ -68,11 +68,7 @@ struct ImportRecord: Decodable, Identifiable {
         ImportSource(rawValue: source)?.label ?? source.capitalized
     }
 
-    var date: Date? {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f.date(from: createdAt) ?? ISO8601DateFormatter().date(from: createdAt)
-    }
+    var date: Date? { Timestamp.date(createdAt) }
 }
 
 /// An imported book matched by title and author, waiting for "Looks right" or "Wrong book".

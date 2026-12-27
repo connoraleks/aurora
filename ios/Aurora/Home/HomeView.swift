@@ -1480,9 +1480,9 @@ enum HomeCheers {
         var seen = Set<String>()
         let names = cheers.compactMap { c -> String? in
             guard let from = c.from else { return nil }
-            let first = from.displayName.split(separator: " ").first.map(String.init) ?? from.displayName
+            let first = Words.firstName(from.displayName)
             return seen.insert(first).inserted ? first : nil
         }
-        return names.formatted(.list(type: .and))
+        return Words.listed(names)
     }
 }

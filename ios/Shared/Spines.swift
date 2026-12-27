@@ -321,65 +321,20 @@ enum Spines {
         return Paint(base: base.hex, accent: accent.hex, ink: ink.hex, plate: plate.hex, plateInk: plateInk.hex, paper: paper.hex, paperInk: paperInk.hex)
     }
 
-    /// A color as the website's rules count it: 0 to 255 a channel.
-    private struct RGB: Equatable {
-        var r: Double, g: Double, b: Double
-
-        static let black = RGB(0, 0, 0), white = RGB(255, 255, 255)
-        static let light = RGB(250, 243, 230), dark = RGB(20, 18, 22)
-        static let cream = RGB("#f4ebdd")!, ink = RGB("#1b1a1f")!, paper = RGB("#efe3c8")!
-
-        init(_ r: Double, _ g: Double, _ b: Double) { (self.r, self.g, self.b) = (r, g, b) }
-
-        init?(_ hex: String) {
-            guard hex.count == 7, hex.hasPrefix("#"), let n = Int(hex.dropFirst(), radix: 16) else { return nil }
-            self.init(Double(n >> 16 & 255), Double(n >> 8 & 255), Double(n & 255))
-        }
-
-        /// Hue in degrees, saturation and lightness 0 to 1.
-        init(hue h: Double, _ s: Double, _ l: Double) {
-            let c = (1 - abs(2 * l - 1)) * s
-            let x = c * (1 - abs((h / 60).truncatingRemainder(dividingBy: 2) - 1))
-            let m = l - c / 2
-            let (r, g, b) = h < 60 ? (c, x, 0) : h < 120 ? (x, c, 0) : h < 180 ? (0, c, x) : h < 240 ? (0, x, c) : h < 300 ? (x, 0, c) : (c, 0, x)
-            self = RGB((r + m) * 255, (g + m) * 255, (b + m) * 255).rounded
-        }
-
-        var hsl: (Double, Double, Double) {
-            let (r, g, b) = (self.r / 255, self.g / 255, self.b / 255)
-            let top = max(r, g, b), low = min(r, g, b)
-            let l = (top + low) / 2, d = top - low
-            guard d > 0 else { return (0, 0, l) }
-            let h = top == r ? ((g - b) / d + 6).truncatingRemainder(dividingBy: 6) : top == g ? (b - r) / d + 2 : (r - g) / d + 4
-            return (h * 60, d / (1 - abs(2 * l - 1)), l)
-        }
-
-        var hex: String { String(format: "#%02x%02x%02x", Int(r.rounded()), Int(g.rounded()), Int(b.rounded())) }
-        var rounded: RGB { RGB(r.rounded(), g.rounded(), b.rounded()) }
-        var chroma: Double { (max(r, g, b) - min(r, g, b)) / 255 }
-
-        var luminance: Double {
-            func channel(_ v: Double) -> Double {
-                let s = v / 255
-                return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
-            }
-            return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-        }
-
-        func contrast(_ other: RGB) -> Double {
-            let (a, b) = (luminance, other.luminance)
-            return (max(a, b) + 0.05) / (min(a, b) + 0.05)
-        }
-
-        func mixed(_ other: RGB, _ t: Double) -> RGB { RGB(r + (other.r - r) * t, g + (other.g - g) * t, b + (other.b - b) * t) }
-
-        /// Mixed toward `target` a little at a time until it stands out from `other` enough to read.
-        func untilReads(on other: RGB, toward target: RGB) -> RGB {
-            var c = self
-            for _ in 0 ..< 40 where c.contrast(other) < 4.6 { c = c.mixed(target, 0.12).rounded }
-            return c
-        }
-    }
+    private typealias RGB = ColorMath.RGB
 
     private static func round4(_ v: Double) -> Double { (v * 10000).rounded() / 10000 }
+}
+
+private extension ColorMath.RGB {
+    static let black = Self(0, 0, 0), white = Self(255, 255, 255)
+    static let light = Self(250, 243, 230), dark = Self(20, 18, 22)
+    static let cream = Self("#f4ebdd")!, ink = Self("#1b1a1f")!, paper = Self("#efe3c8")!
+
+    /// Mixed toward `target` a little at a time until it stands out from `other` enough to read.
+    func untilReads(on other: Self, toward target: Self) -> Self {
+        var c = self
+        for _ in 0 ..< 40 where c.contrast(other) < 4.6 { c = c.mixed(target, 0.12).rounded }
+        return c
+    }
 }

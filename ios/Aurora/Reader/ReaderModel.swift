@@ -780,7 +780,7 @@ final class ReaderModel {
         case .highlight(let selected, let colour):
             addHighlight(selected, colour: colour)
         case .unhighlight(let selected):
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.tap()
             annotations?.apply(clearing(selected))
         case .resize(let id, let selected):
             let marks = annotations?.highlights(inChapter: selected.chapter) ?? []
@@ -851,7 +851,7 @@ final class ReaderModel {
     /// same words are never highlighted twice.
     private func addHighlight(_ selected: SelectedText, colour: HighlightColour) {
         guard let annotations, selected.length > 0 else { return }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Haptics.tap()
         let existing = annotations.highlights(inChapter: selected.chapter)
         let merged = SelectionMath.merged(
             NSRange(location: selected.offset, length: selected.length),
