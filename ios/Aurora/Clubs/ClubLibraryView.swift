@@ -131,7 +131,7 @@ struct ClubLibraryView: View {
             }
             if model.toBorrow.isEmpty, coming.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    EmptyNote("Nothing here yet", detail: "Share a book you own. A clubmate can open it whenever a copy is free.")
+                    EmptyNote("No books to borrow yet", detail: "Share a book you own. A clubmate can open it whenever a copy is free.")
                     Button("Share a book") { sharing = true }.buttonStyle(.smallPill(selected: true))
                 }
             } else if !model.toBorrow.isEmpty {
