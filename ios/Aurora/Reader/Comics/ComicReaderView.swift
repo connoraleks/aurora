@@ -624,6 +624,8 @@ struct ComicThumbnail: View {
             Text("\(page + 1)")
                 .font(.caption2.weight(.semibold).monospacedDigit())
                 .foregroundStyle(Self.numberInk)
+                .lineLimit(1)
+                .readerControlsText()
                 .padding(.horizontal, 5)
                 .background(Self.numberPill, in: Capsule())
                 .padding(.bottom, 3)
