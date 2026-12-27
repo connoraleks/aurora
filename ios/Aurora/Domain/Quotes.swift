@@ -278,6 +278,16 @@ enum QuoteCopy {
         QuoteText.quote(body, title: title, author: authors.first)
     }
 
+    /// The same text on its way out of the app: the book's page (or the website, for a file that
+    /// isn't in the library) goes on a line of its own at the end, where chats turn it into a card
+    /// people can tap to join. Copying leaves it off.
+    static func withLink(_ text: String, bookId: UUID?) -> String {
+        "\(text)\n\n\(link(bookId: bookId).absoluteString)"
+    }
+
+    /// What goes out with a quote, as text or as a picture.
+    static func link(bookId: UUID?) -> URL { bookId.map(AppConfig.bookURL) ?? AppConfig.webURL }
+
     /// A quote as a post in a club's discussion: the passage in quotation marks, then the
     /// reader's note as a paragraph of its own. Same as quoteCommentBody on the website.
     static func commentBody(_ body: String, note: String? = nil) -> String {
@@ -366,7 +376,12 @@ enum QuoteCard {
         var title: String
         var author: String?
         var coverUrl: String?
+        /// The book on Book Worms; nil for a file that isn't in the library.
+        var bookId: UUID?
     }
+
+    /// Under the picture. The same words as QUOTE_LINK_NOTE on the website.
+    static let linkNote = "Share sends a Book Worms link with the picture, so friends can join."
 
     private static let sizes: [Double] = [76, 66, 58, 50, 44, 38, 34, 30]
     private static let lineHeight = 1.3

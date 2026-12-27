@@ -33,6 +33,7 @@ struct BookHighlightsRow: View {
                     ForEach(marks) { mark in
                         BookMarkRowView(
                             mark: mark,
+                            bookId: bookId,
                             shareText: BookMarksCopy.shareText(excerpt: mark.excerpt, note: mark.note, title: title, authors: authors),
                             onNote: { noteTarget = mark },
                             onRemove: { removing = mark }
@@ -83,6 +84,7 @@ struct BookHighlightsRow: View {
 /// note, its chapter, and a menu to copy it, share it, write a note or remove it.
 struct BookMarkRowView: View {
     let mark: BookMark
+    let bookId: UUID
     let shareText: String
     let onNote: () -> Void
     let onRemove: () -> Void
@@ -134,7 +136,7 @@ struct BookMarkRowView: View {
     @ViewBuilder private var menuItems: some View {
         Button(note == nil ? "Add a note" : "Edit note", systemImage: "note.text", action: onNote)
         Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = shareText }
-        ShareLink(item: shareText) { Label("Share", systemImage: "square.and.arrow.up") }
+        ShareLink(item: QuoteCopy.withLink(shareText, bookId: bookId)) { Label("Share", systemImage: "square.and.arrow.up") }
         Button("Remove", systemImage: "trash", role: .destructive, action: onRemove)
     }
 }

@@ -2,17 +2,18 @@
 // openGraph replaces the root layout's instead of merging with it, so these go in each time.
 export const SITE_OPEN_GRAPH = { type: "website", siteName: "Book Worms", locale: "en_US" } as const;
 
-const BOOK_ID = /^\/books\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+const BOOK_PATH = /^\/books\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
 
-/** The book id when a sign-in redirect is headed for a book page, so its preview can name the book. */
-export function bookIdFromNext(next: string): string | null {
-  return BOOK_ID.exec(next.split(/[?#]/)[0])?.[1] ?? null;
+/** The book a shared link opens, or null for any other address. */
+export function bookIdFromPath(pathname: string): string | null {
+  return BOOK_PATH.exec(pathname)?.[1].toLowerCase() ?? null;
 }
 
-/** "The Lantern Keeper by Mara Ellison", or just the title. */
-export function bookPreviewTitle(title: string, authors: string[]): string {
+/** "Mara Ellison", "A. Reed and J. Hale", "A and others"; nothing when nobody is named. */
+export function bookPreviewAuthors(authors: readonly string[]): string {
   const names = authors.filter(Boolean);
-  if (names.length === 0) return title;
-  const by = names.length <= 2 ? names.join(" and ") : `${names[0]} and others`;
-  return `${title} by ${by}`;
+  return names.length <= 2 ? names.join(" and ") : `${names[0]} and others`;
 }
+
+/** What a chat calls the link's card. iMessage shows only this under the picture. */
+export const bookCardTitle = (title: string) => `${title} on Book Worms`;
