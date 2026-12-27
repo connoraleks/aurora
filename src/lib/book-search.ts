@@ -2,6 +2,7 @@ import "server-only";
 
 import { after } from "next/server";
 import { isoLanguage } from "@/domain/covers";
+import { inTime, pause } from "@/domain/wait";
 import { workForReader } from "@/lib/covers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -138,7 +139,7 @@ export async function searchBooks(
       // failure there's no time left to ask again. A 4xx is Open Library refusing the query
       // itself ("the", "th": too short or only small words), so asking again can't help.
       if (Date.now() - started > RETRY_WITHIN_MS || refusedQuery(error)) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await pause(250);
       ({ results, popularity } = await openLibrarySearch(q, limit, lang, RETRY_MS));
     } catch {
       catalogDown = true;
@@ -147,7 +148,7 @@ export async function searchBooks(
   // With real matches in hand, the as-you-type search only gets a moment more. Matching the
   // last word only as the start of a longer one isn't a real match while it may be half-typed.
   const prefixed = wholeWordMatch(q, results, popularity)
-    ? await Promise.race([asTyped, new Promise<null>((resolve) => setTimeout(() => resolve(null), PREFIX_GRACE_MS))])
+    ? await inTime(asTyped, PREFIX_GRACE_MS, null)
     : await asTyped;
   if (prefixed?.results.length) {
     catalogDown = false;

@@ -1,3 +1,4 @@
+import { counted, formatCount } from "./words";
 /**
  * Achievement names, descriptions and artwork. Thresholds and awarding live in the database
  * (public.achievements, sync_achievements), so the website and the iPhone app agree; this
@@ -14,17 +15,15 @@ export interface AchievementCopy {
   goal: (threshold: number) => string;
 }
 
-const n = (value: number) => value.toLocaleString("en-US");
-const plural = (count: number, one: string, many = `${one}s`) => `${n(count)} ${count === 1 ? one : many}`;
 
 // Glyphs are drawn as text (font-display), never as colour emoji: the stamp appends U+FE0E.
 export const ACHIEVEMENTS: Record<string, AchievementCopy> = {
   beginnings: { name: "Beginnings", glyph: "❧", goal: () => "Start your first book" },
-  bookworm: { name: "Bookworm", glyph: "❦", goal: (t) => (t === 1 ? "Finish your first book" : `Finish ${plural(t, "book")}`) },
-  page_turner: { name: "Page turner", glyph: "¶", goal: (t) => `Read ${n(t)} pages, in any format` },
-  on_a_roll: { name: "On a roll", glyph: "✦", goal: (t) => `Read ${n(t)} days in a row` },
-  ring_closer: { name: "Ring closer", glyph: "◎", goal: (t) => `Close your daily ring on ${plural(t, "day")}` },
-  regular: { name: "Regular", glyph: "⁂", goal: (t) => `Read on 5 days a week, ${plural(t, "week")}` },
+  bookworm: { name: "Bookworm", glyph: "❦", goal: (t) => (t === 1 ? "Finish your first book" : `Finish ${counted(t, "book")}`) },
+  page_turner: { name: "Page turner", glyph: "¶", goal: (t) => `Read ${formatCount(t)} pages, in any format` },
+  on_a_roll: { name: "On a roll", glyph: "✦", goal: (t) => `Read ${formatCount(t)} days in a row` },
+  ring_closer: { name: "Ring closer", glyph: "◎", goal: (t) => `Close your daily ring on ${counted(t, "day")}` },
+  regular: { name: "Regular", glyph: "⁂", goal: (t) => `Read on 5 days a week, ${counted(t, "week")}` },
   goal_getter: { name: "Goal getter", glyph: "★", goal: () => "Reach your yearly reading goal" },
   overachiever: { name: "Overachiever", glyph: "✪", goal: () => "Beat your yearly goal by half again" },
   every_which_way: { name: "Every which way", glyph: "∴", goal: () => "Finish a book on paper, as an ebook and as an audiobook" },
@@ -34,17 +33,17 @@ export const ACHIEVEMENTS: Record<string, AchievementCopy> = {
   time_traveller: { name: "Time traveler", glyph: "∞", goal: () => "Finish a book first published before 1900" },
   series_finisher: { name: "Series finisher", glyph: "≡", goal: () => "Finish every book in a series" },
   back_for_more: { name: "Back for more", glyph: "↺", goal: () => "Read a book again, start to finish" },
-  explorer: { name: "Explorer", glyph: "✈", goal: (t) => `Finish books in ${n(t)} different genres` },
-  critic: { name: "Critic", glyph: "✎", goal: (t) => (t === 1 ? "Write your first review" : `Write ${plural(t, "review")}`) },
-  cheerleader: { name: "Cheerleader", glyph: "♥", goal: (t) => `Cheer your friends on ${plural(t, "time")}` },
-  crowd_favourite: { name: "Crowd favorite", glyph: "❀", goal: (t) => `Get ${plural(t, "cheer")} from friends` },
+  explorer: { name: "Explorer", glyph: "✈", goal: (t) => `Finish books in ${formatCount(t)} different genres` },
+  critic: { name: "Critic", glyph: "✎", goal: (t) => (t === 1 ? "Write your first review" : `Write ${counted(t, "review")}`) },
+  cheerleader: { name: "Cheerleader", glyph: "♥", goal: (t) => `Cheer your friends on ${counted(t, "time")}` },
+  crowd_favourite: { name: "Crowd favorite", glyph: "❀", goal: (t) => `Get ${counted(t, "cheer")} from friends` },
   ready_for_book_club: { name: "Ready for book club", glyph: "☕", goal: () => "Finish the club read before the meeting" },
   perfect_attendance: {
     name: "Perfect attendance",
     glyph: "✓",
-    goal: (t) => `Say you're going and finish the club read for ${plural(t, "meeting")}`,
+    goal: (t) => `Say you're going and finish the club read for ${counted(t, "meeting")}`,
   },
-  conversation_starter: { name: "Conversation starter", glyph: "❝", goal: (t) => `Start ${plural(t, "discussion")} that get a reply` },
+  conversation_starter: { name: "Conversation starter", glyph: "❝", goal: (t) => `Start ${counted(t, "discussion")} that get a reply` },
   matchmaker: { name: "Matchmaker", glyph: "⚭", goal: () => "A book from your club's wishlist overlap wins the vote" },
   kingmaker: { name: "Kingmaker", glyph: "♛", goal: () => "Nominate the book that wins a club vote" },
   recruiter: { name: "Recruiter", glyph: "✉", goal: () => "Invite someone who joins your club and shelves a book" },
@@ -55,14 +54,14 @@ export const ACHIEVEMENTS: Record<string, AchievementCopy> = {
   league_champion: {
     name: "League champion",
     glyph: "♚",
-    goal: (t) => (t === 1 ? "Finish a week on top of your friend league" : `Top your friend league for ${plural(t, "week")}`),
+    goal: (t) => (t === 1 ? "Finish a week on top of your friend league" : `Top your friend league for ${counted(t, "week")}`),
   },
-  duelist: { name: "Duelist", glyph: "⚔", goal: (t) => (t === 1 ? "Win a duel" : `Win ${plural(t, "duel")}`) },
+  duelist: { name: "Duelist", glyph: "⚔", goal: (t) => (t === 1 ? "Win a duel" : `Win ${counted(t, "duel")}`) },
   good_sport: { name: "Good sport", glyph: "☺", goal: () => "Lose 5 duels and challenge someone again" },
-  quest_party: { name: "Quest party", glyph: "⚑", goal: (t) => (t === 1 ? "Help your club complete a quest" : `Help your club complete ${plural(t, "quest")}`) },
+  quest_party: { name: "Quest party", glyph: "⚑", goal: (t) => (t === 1 ? "Help your club complete a quest" : `Help your club complete ${counted(t, "quest")}`) },
   night_owl: { name: "Night owl", glyph: "☾", goal: () => "Read between midnight and 4 am" },
   early_bird: { name: "Early bird", glyph: "☀", goal: () => "Read between 4 and 6 am" },
-  weekend_binge: { name: "Weekend binge", glyph: "✺", goal: (t) => `Read ${n(t)} pages over one weekend` },
+  weekend_binge: { name: "Weekend binge", glyph: "✺", goal: (t) => `Read ${formatCount(t)} pages over one weekend` },
   comeback: { name: "Comeback", glyph: "↻", goal: () => "Pick reading back up after a month away" },
   know_when_to_fold: { name: "Know when to fold", glyph: "⚑", goal: () => "Put down a book that wasn't for you" },
   new_year: { name: "New year, new shelf", glyph: "✧", goal: () => "Read on the first day of the year" },

@@ -1,3 +1,4 @@
+import { formatCount } from "./words";
 /**
  * Club reading goals: a club aims at one number for a year, in books or pages, and every
  * member's reading adds to it. Counting lives in the database
@@ -55,7 +56,6 @@ export const CLUB_GOAL_LIMITS: Record<ClubGoalKind, { min: number; max: number }
 export const CLUB_GOAL_RULES =
   "Every member's reading counts, in any format: books finished that year, or pages read (up to 400 from one book a day, imported history left out). Members who keep their reading to friends or to themselves aren't counted.";
 
-const n = (value: number) => Math.round(value).toLocaleString("en-US");
 const unit = (kind: ClubGoalKind, count: number) => (kind === "books" ? (count === 1 ? "book" : "books") : count === 1 ? "page" : "pages");
 
 /** A starting point for the form: a book a month each, or the monthly quest's 300 pages each. */
@@ -66,22 +66,22 @@ export function suggestedClubTarget(kind: ClubGoalKind, members: number): number
 
 /** "60 books together in 2027". */
 export function clubGoalTitle(goal: { kind: ClubGoalKind; target: number; year: number }): string {
-  return `${n(goal.target)} ${unit(goal.kind, goal.target)} together in ${goal.year}`;
+  return `${formatCount(goal.target)} ${unit(goal.kind, goal.target)} together in ${goal.year}`;
 }
 
 /** "18 of 60 books". */
 export function clubGoalProgress(goal: { kind: ClubGoalKind; target: number; progress: number }): string {
-  return `${n(goal.progress)} of ${n(goal.target)} ${unit(goal.kind, goal.target)}`;
+  return `${formatCount(goal.progress)} of ${formatCount(goal.target)} ${unit(goal.kind, goal.target)}`;
 }
 
 /** Next year's goal in one line, under this year's: "2027 goal: 60 books", or when it starts. */
 export function clubGoalAhead(goal: { kind: ClubGoalKind | null; target: number | null; year: number }): string {
-  return goal.kind && goal.target ? `${goal.year} goal: ${n(goal.target)} ${unit(goal.kind, goal.target)}` : `${goal.year} starts January 1`;
+  return goal.kind && goal.target ? `${goal.year} goal: ${formatCount(goal.target)} ${unit(goal.kind, goal.target)}` : `${goal.year} starts January 1`;
 }
 
 /** "4 books from you", "1,200 pages from you". */
 export function clubGoalMine(kind: ClubGoalKind, amount: number): string {
-  return `${n(amount)} ${unit(kind, amount)} from you`;
+  return `${formatCount(amount)} ${unit(kind, amount)} from you`;
 }
 
 export function clubGoalFraction(goal: { target: number; progress: number }): number {
@@ -111,11 +111,11 @@ export function clubGoalPace(
   const { kind, target, progress } = goal;
   if (progress >= target) {
     const over = progress - target;
-    return { status: "done", line: over > 0 ? `Goal reached, ${n(over)} ${unit(kind, over)} over.` : "Goal reached!" };
+    return { status: "done", line: over > 0 ? `Goal reached, ${formatCount(over)} ${unit(kind, over)} over.` : "Goal reached!" };
   }
   if (year < goal.year) return { status: "upcoming", line: `Starts January 1. Everything members read in ${goal.year} counts.` };
   const left = target - progress;
-  if (year > goal.year) return { status: "over", line: `The year ended ${n(left)} ${unit(kind, left)} short.` };
+  if (year > goal.year) return { status: "over", line: `The year ended ${formatCount(left)} ${unit(kind, left)} short.` };
 
   const days = isLeap(year) ? 366 : 365;
   const doy = dayOfYear(today);
@@ -125,18 +125,18 @@ export function clubGoalPace(
   const margin = kind === "books" ? 1 : Math.max(50, target / 100);
   const monthsLeft = Math.max(0.25, ((days - doy + 1) / days) * 12);
   const perMonth = left / monthsLeft;
-  const perMonthText = kind === "books" ? (Math.round(perMonth * 10) / 10).toLocaleString("en-US") : n(Math.ceil(perMonth / 10) * 10);
+  const perMonthText = kind === "books" ? (Math.round(perMonth * 10) / 10).toLocaleString("en-US") : formatCount(Math.ceil(perMonth / 10) * 10);
   if (raw >= margin) {
     const ahead = kind === "books" ? Math.floor(raw) : Math.round(raw);
-    return { status: "ahead", line: `${n(ahead)} ${unit(kind, ahead)} ahead of pace` };
+    return { status: "ahead", line: `${formatCount(ahead)} ${unit(kind, ahead)} ahead of pace` };
   }
   if (raw <= -margin) {
     const behind = kind === "books" ? Math.ceil(-raw) : Math.round(-raw);
     if (perMonth >= left) {
       const daysLeft = days - doy;
-      return { status: "behind", line: `${n(left)} to go, ${daysLeft === 0 ? "last day of the year" : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`}.` };
+      return { status: "behind", line: `${formatCount(left)} to go, ${daysLeft === 0 ? "last day of the year" : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`}.` };
     }
-    return { status: "behind", line: `${n(behind)} ${unit(kind, behind)} behind pace. About ${perMonthText} a month gets you there.` };
+    return { status: "behind", line: `${formatCount(behind)} ${unit(kind, behind)} behind pace. About ${perMonthText} a month gets you there.` };
   }
   return { status: "on_track", line: `Right on track. About ${perMonthText} ${unit(kind, 2)} a month keeps it there.` };
 }

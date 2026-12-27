@@ -13,8 +13,13 @@
  * To fix a mistaken entry, delete it; the furthest point is recomputed without it.
  */
 
+import { addDays, daysBetween, dayKey, formatDay, weekday } from "./days";
 import type { ReadingFormat } from "./progress";
 import { amountPercent, wholePercent } from "./progress";
+import { formatCount } from "./words";
+
+// Where stats started them; their own files are domain/days.ts and domain/words.ts.
+export { addDays, daysBetween, dayKey, formatCount, weekday };
 
 export type ReadingSource = "manual" | "in_app" | "goodreads" | "storygraph" | "hardcover";
 
@@ -59,44 +64,6 @@ export const DEFAULT_BOOK_PAGES = 300;
 
 // Bulk imports land as one big jump on the import date; they say nothing about that day.
 const IMPORTED: ReadonlySet<ReadingSource> = new Set(["goodreads", "storygraph", "hardcover"]);
-
-// Keyed by the zone's canonical name only, and capped: the zone comes from the request.
-const dayFormatters = new Map<string, Intl.DateTimeFormat>();
-const MAX_DAY_FORMATTERS = 64;
-
-/** The calendar date (YYYY-MM-DD) of an instant in a time zone. */
-export function dayKey(instant: string | Date, timeZone: string): string {
-  let fmt = dayFormatters.get(timeZone);
-  if (!fmt) {
-    fmt = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
-    const canonical = fmt.resolvedOptions().timeZone;
-    const known = dayFormatters.get(canonical);
-    if (known) {
-      fmt = known;
-    } else if (canonical === timeZone) {
-      if (dayFormatters.size >= MAX_DAY_FORMATTERS) dayFormatters.clear();
-      dayFormatters.set(canonical, fmt);
-    }
-  }
-  return fmt.format(typeof instant === "string" ? new Date(instant) : instant);
-}
-
-/** Add days to a YYYY-MM-DD date. */
-export function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-/** 0 = Monday … 6 = Sunday. */
-export function weekday(date: string): number {
-  return (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
-}
-
-/** Whole days from a to b (b - a). */
-export function daysBetween(a: string, b: string): number {
-  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
-}
 
 /**
  * What was read each day. Events may come in any order. Pages come from paper and ebook
@@ -343,10 +310,6 @@ export function describeAmount({ pages, seconds }: { pages: number; seconds: num
   return parts.join(" · ") || "Nothing logged";
 }
 
-/** "1,234" */
-export function formatCount(n: number): string {
-  return Math.round(n).toLocaleString("en-US");
-}
 
 /** "12h", "3h 20m", "45m" — listening totals. */
 export function formatHours(seconds: number): string {
@@ -565,8 +528,7 @@ export function describeFinish(estimate: FinishEstimate, today: string): string 
   if (estimate.daysLeft == null || !estimate.finishDate) return null;
   if (estimate.daysLeft <= 0 || estimate.finishDate === today) return "Could finish today";
   if (estimate.daysLeft === 1) return "Could finish tomorrow";
-  const label = new Date(`${estimate.finishDate}T12:00:00Z`).toLocaleDateString("en-US", {
-    timeZone: "UTC",
+  const label = formatDay(estimate.finishDate, {
     weekday: estimate.daysLeft < 7 ? "long" : "short",
     ...(estimate.daysLeft < 7 ? {} : { month: "short", day: "numeric" }),
   });

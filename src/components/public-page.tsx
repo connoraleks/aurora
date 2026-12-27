@@ -6,6 +6,7 @@ import { BookCover, LitBook } from "@/components/ui/book-cover";
 import { ProgressBar } from "@/components/ui/progress";
 import type { SpaceBook } from "@/domain/profile-space";
 import { finishedHeading, type PublicPage } from "@/domain/public-page";
+import { firstName } from "@/domain/words";
 
 /**
  * The books on a reader's public page: what they're reading, their Top 8 and their latest ones.
@@ -13,7 +14,7 @@ import { finishedHeading, type PublicPage } from "@/domain/public-page";
  * nowhere to open it.
  */
 export function PublicPageBooks({ page, linked = false }: { page: PublicPage; linked?: boolean }) {
-  const firstName = page.name.split(" ")[0];
+  const first = firstName(page.name);
   const top = page.space.top_books;
   const cover = (book: SpaceBook, className: string) => (
     <MaybeLink book={book} linked={linked}>
@@ -23,7 +24,7 @@ export function PublicPageBooks({ page, linked = false }: { page: PublicPage; li
     </MaybeLink>
   );
   if (!page.reading.length && !top.length && !page.finished.length) {
-    return <p className="glass rounded-2xl p-card text-sm text-ink-muted">{firstName} hasn&apos;t added any books yet.</p>;
+    return <p className="glass rounded-2xl p-card text-sm text-ink-muted">{first} hasn&apos;t added any books yet.</p>;
   }
   return (
     <>
@@ -49,7 +50,7 @@ export function PublicPageBooks({ page, linked = false }: { page: PublicPage; li
       )}
       {top.length > 0 && (
         <section aria-labelledby="public-top" className="flex flex-col gap-4">
-          <PageHeading id="public-top">{firstName}&apos;s Top 8</PageHeading>
+          <PageHeading id="public-top">{first}&apos;s Top 8</PageHeading>
           <TopBooks books={top}>{(b) => cover(b, "w-full")}</TopBooks>
         </section>
       )}

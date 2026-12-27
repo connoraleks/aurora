@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canGive, giftChoices, type BookGift } from "@/domain/give-a-book";
 import { referralIdsFrom, type ReferralContext } from "@/domain/referrals";
+import { firstName } from "@/domain/words";
 
 /** A friend's want-to-read book and the ways to give it to them. */
 export interface GiftPage extends BookGift {
@@ -50,10 +51,10 @@ export async function loadGift(
   if (!friendship.data || !copy.data || !canGive(copy.data)) return null;
 
   const { id, title, authors, cover_url } = copy.data.book;
-  const firstName = friend.display_name.split(" ")[0];
+  const friendsName = firstName(friend.display_name);
   return {
-    friend: { username: friend.username, first_name: firstName },
+    friend: { username: friend.username, first_name: friendsName },
     book: { id, title, authors, cover_url },
-    ...giftChoices(copy.data.book, firstName, { ids: referralIdsFrom(process.env), surface }),
+    ...giftChoices(copy.data.book, friendsName, { ids: referralIdsFrom(process.env), surface }),
   };
 }

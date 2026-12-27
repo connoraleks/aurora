@@ -5,6 +5,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { z } from "zod";
+import { dayKey, shortDay } from "@/domain/days";
 import {
   keysFor,
   matchKey,
@@ -80,7 +81,7 @@ export async function loadPicks(
   if (!data?.made_at) return null;
   const picks = parseStoredPicks(data.picks);
   if (picks.length === 0) return null;
-  const date = new Date(data.made_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const date = shortDay(dayKey(data.made_at, "UTC"));
   return {
     title: "Picked for you",
     note: `Chosen by Claude from your ${data.basis} books · ${date}`,

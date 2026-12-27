@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { MARK_NOTE_MAX, cleanMarkNote, nextChangeTime } from "@/domain/marks";
+import { formatCount } from "@/domain/words";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface MarkNoteState {
@@ -37,7 +38,7 @@ export async function saveMarkNoteAction(_prev: MarkNoteState, formData: FormDat
   const parsed = noteSchema.safeParse({ markId: formData.get("markId"), bookId: formData.get("bookId"), note: formData.get("note") ?? "" });
   if (!parsed.success) return { error: "Check the note and try again." };
   const p = parsed.data;
-  if (Array.from(p.note.trim()).length > MARK_NOTE_MAX) return { error: `Notes can be ${MARK_NOTE_MAX.toLocaleString("en")} characters at most.` };
+  if (Array.from(p.note.trim()).length > MARK_NOTE_MAX) return { error: `Notes can be ${formatCount(MARK_NOTE_MAX)} characters at most.` };
   const ok = await change(p.markId, () => ({ note: cleanMarkNote(p.note) }));
   if (!ok) return { error: "Couldn't save the note. Try again." };
   revalidatePath(`/books/${p.bookId}`);

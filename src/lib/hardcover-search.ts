@@ -25,10 +25,7 @@ export async function hardcoverBookSearch(query: string): Promise<HardcoverHit[]
   try {
     // The search term goes in as a GraphQL string literal (JSON's escaping is GraphQL's).
     const gql = `query BookSearch { search(query: ${JSON.stringify(q)}, query_type: "Book", per_page: 8, page: 1) { results } }`;
-    const data = await Promise.race([
-      call<{ search: { results: unknown } | null }>(key, gql),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS)),
-    ]);
+    const data = await call<{ search: { results: unknown } | null }>(key, gql, {}, { timeoutMs: TIMEOUT_MS });
     const hits = parseHardcoverSearch(data.search?.results);
     if (cache.size > MAX_CACHE) cache.clear();
     cache.set(q, { at: Date.now(), hits });

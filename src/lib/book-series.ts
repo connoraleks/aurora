@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
 import { pickSeries, titleSpellings, type HardcoverSeriesLink } from "@/domain/hardcover";
+import { pause } from "@/domain/wait";
 import { audibleProductOrThrow } from "@/lib/audible";
 import { call } from "@/lib/hardcover";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -59,20 +60,6 @@ interface FoundSeries {
 
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      p,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("timeout")), ms);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function fromHardcover(link: HardcoverSeriesLink | null): FoundSeries | null {
   const series = link?.series;
   const name = series?.name.trim().slice(0, 300);
@@ -90,9 +77,11 @@ async function byIsbn(key: string, books: CatalogBook[], ms: number): Promise<Ma
   const out = new Map<string, FoundSeries>();
   const isbns = [...new Set(books.map((b) => b.isbn13).filter((i): i is string => !!i))];
   if (!isbns.length) return out;
-  const data = await withTimeout(
-    call<{ editions: { isbn_13: string | null; book: { book_series: HardcoverSeriesLink[] | null } | null }[] }>(key, BY_ISBN, { isbns }),
-    ms,
+  const data = await call<{ editions: { isbn_13: string | null; book: { book_series: HardcoverSeriesLink[] | null } | null }[] }>(
+    key,
+    BY_ISBN,
+    { isbns },
+    { timeoutMs: ms },
   );
   for (const e of data.editions ?? []) {
     const series = fromHardcover(pickSeries(e.book?.book_series));
@@ -102,11 +91,11 @@ async function byIsbn(key: string, books: CatalogBook[], ms: number): Promise<Ma
 }
 
 async function byTitle(key: string, book: CatalogBook, ms: number): Promise<FoundSeries | null> {
-  const data = await withTimeout(
-    call<{ books: { contributions: { author: { name: string } | null }[] | null; book_series: HardcoverSeriesLink[] | null }[] }>(key, BY_TITLE, {
-      titles: titleSpellings(book.title),
-    }),
-    ms,
+  const data = await call<{ books: { contributions: { author: { name: string } | null }[] | null; book_series: HardcoverSeriesLink[] | null }[] }>(
+    key,
+    BY_TITLE,
+    { titles: titleSpellings(book.title) },
+    { timeoutMs: ms },
   );
   const author = book.authors[0] ? norm(book.authors[0]) : null;
   const hit = (data.books ?? []).find(
@@ -116,7 +105,7 @@ async function byTitle(key: string, book: CatalogBook, ms: number): Promise<Foun
 }
 
 async function fromAudible(asin: string, ms: number): Promise<FoundSeries | null> {
-  const product = await withTimeout(audibleProductOrThrow(asin), ms);
+  const product = await audibleProductOrThrow(asin, ms);
   const name = product?.seriesName?.trim();
   if (!product || !name) return null;
   return { series_name: name, series_position: product.seriesPosition, series_count: null, series_slug: null, hardcover_series_id: null };
@@ -215,13 +204,11 @@ export async function seriesOfTitles(author: string, titles: readonly string[]):
 const askSeriesOfTitles = unstable_cache(
   async (author: string, titles: string[]) => {
     const spellings = new Map(titles.flatMap((t) => titleSpellings(t).map((s) => [s, t] as const)));
-    const data = await withTimeout(
-      call<{ books: { title: string; contributions: { author: { name: string } | null }[] | null; book_series: HardcoverSeriesLink[] | null }[] }>(
-        process.env.HARDCOVER_API_TOKEN!.trim(),
-        BY_TITLES,
-        { titles: [...spellings.keys()] },
-      ),
-      TIMEOUT_MS,
+    const data = await call<{ books: { title: string; contributions: { author: { name: string } | null }[] | null; book_series: HardcoverSeriesLink[] | null }[] }>(
+      process.env.HARDCOVER_API_TOKEN!.trim(),
+      BY_TITLES,
+      { titles: [...spellings.keys()] },
+      { timeoutMs: TIMEOUT_MS },
     );
     const out: Record<string, { name: string; position: number | null }> = {};
     for (const book of data.books ?? []) {
@@ -239,8 +226,6 @@ const askSeriesOfTitles = unstable_cache(
 export interface SeriesCatchUp extends Looked {
   configured: boolean;
 }
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * The job: up to `limit` books, a few at a time with a pause between (Hardcover takes 60
