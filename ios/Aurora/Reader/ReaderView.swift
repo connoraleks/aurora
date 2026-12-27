@@ -177,6 +177,8 @@ struct ReaderView: View {
         .sheet(item: Binding(get: { model.pickedWord }, set: { model.pickedWord = $0 })) { picked in
             WordSheet(model: model, picked: picked)
         }
+        // Again out here: `onReaderPage` above is inside the sheets' reach, so they never heard it.
+        .environment(\.insideReader, true)
     }
 
     private func appeared() {
