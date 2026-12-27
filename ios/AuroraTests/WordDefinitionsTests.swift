@@ -49,6 +49,8 @@ final class WordDefinitionsTests: XCTestCase {
     func testTheKindOfWordInTheSentenceComesFirst() throws {
         XCTAssertEqual(try words("wear", in: "She wanted to wear the blue coat.").first, "wear|v")
         XCTAssertEqual(try words("wear", in: "The tires showed a lot of wear.").first, "wear|n")
+        // Only iOS can tell here: the word before says nothing.
+        XCTAssertEqual(try words("wear", in: "The soldiers wear blue coats.").first, "wear|v")
     }
 
     /// What decides when iOS has no answer.
