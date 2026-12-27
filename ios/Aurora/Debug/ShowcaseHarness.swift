@@ -270,6 +270,8 @@ struct ShowcaseRoot: View {
             _ = try? await client.auth.setSession(accessToken: Showcase.accessToken, refreshToken: "showcase")
             auth = AuthModel(client: client)
             try? await Task.sleep(for: .milliseconds(900))
+            // As signing in does: a book opened from one of the places goes into this library.
+            BookPlaces.shared.connect(library: library, reader: ShowcaseFixtures.me, api: AuroraAPI(client: client))
             if let cloud = Showcase.argument("-showcaseCloud") { FolderWatch.startSample(cloud, library: library) }
             Showcase.applyAppTheme()
             if let route = ShowcaseFixtures.route(for: screen) { links.pending = route }

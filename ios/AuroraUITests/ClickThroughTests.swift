@@ -108,7 +108,7 @@ final class ClickThroughTests: XCTestCase {
         let book = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "The Tidewater Almanac")).firstMatch
         reach(book)
         book.tap()
-        XCTAssertTrue(app.navigationBars["Home server"].waitForNonExistence(timeout: 40), "the book didn't open")
+        XCTAssertTrue(app.buttons["Themes and settings"].firstMatch.waitForExistence(timeout: 40), "the book didn't open")
         keepPicture("server-book")
     }
 
