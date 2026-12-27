@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BookMenu } from "@/components/book-menu";
 import { HistoryCalendar, type CalendarDay } from "@/components/history-calendar";
 import { ReadingLogEntry, ReadingLogList } from "@/components/reading-log-row";
 import { BookCover } from "@/components/ui/book-cover";
@@ -29,13 +30,15 @@ function DayPanel({ date, day, today, time }: { date: string; day: HistoryDay | 
       </div>
       {day?.books.map((book) => (
         <Card key={book.userBookId} className="flex flex-col gap-3 p-card">
-          <Link href={`/books/${book.bookId}`} className="group flex items-center gap-4">
-            <BookCover title={book.title} src={book.coverUrl} className="w-12" />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="font-display text-lg leading-snug font-semibold text-ink group-hover:underline">{book.title}</span>
-              {book.summary && <span className="text-sm text-ink-muted">{book.summary}</span>}
-            </span>
-          </Link>
+          <BookMenu bookId={book.bookId} title={book.title} compact>
+            <Link href={`/books/${book.bookId}`} className="group flex items-center gap-4">
+              <BookCover title={book.title} src={book.coverUrl} className="w-12" />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-display text-lg leading-snug font-semibold text-ink group-hover:underline">{book.title}</span>
+                {book.summary && <span className="text-sm text-ink-muted">{book.summary}</span>}
+              </span>
+            </Link>
+          </BookMenu>
           <div className="border-t border-line pt-3">
             <ReadingLogList
               rows={book.entries.map((entry) => (

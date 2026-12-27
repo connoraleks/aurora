@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { removeShelfGoalAction, saveShelfGoalAction, type FinishState } from "@/app/(app)/goals/actions";
+import { BookMenu } from "@/components/book-menu";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
@@ -84,16 +85,18 @@ export function ShelfGoals({
                   <ul className="flex flex-wrap items-center gap-2.5">
                     {onShelf.slice(0, COVERS_SHOWN).map((book) => (
                       <li key={book.id}>
-                        <Link href={`/books/${book.bookId}`} aria-label={book.status === "finished" ? `${book.title}, finished` : book.title} className="relative block">
-                          <BookCover title={book.title} authors={book.authors} src={book.cover} className="w-12" />
-                          {book.status === "finished" && (
-                            <span aria-hidden className="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full bg-success text-bg">
-                              <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M5 12.5 10 17.5 19 7" />
-                              </svg>
-                            </span>
-                          )}
-                        </Link>
+                        <BookMenu bookId={book.bookId} title={book.title} compact>
+                          <Link href={`/books/${book.bookId}`} aria-label={book.status === "finished" ? `${book.title}, finished` : book.title} className="relative block">
+                            <BookCover title={book.title} authors={book.authors} src={book.cover} className="w-12" />
+                            {book.status === "finished" && (
+                              <span aria-hidden className="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full bg-success text-bg">
+                                <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M5 12.5 10 17.5 19 7" />
+                                </svg>
+                              </span>
+                            )}
+                          </Link>
+                        </BookMenu>
                       </li>
                     ))}
                     {onShelf.length > COVERS_SHOWN && <li className="text-sm text-ink-muted">+{onShelf.length - COVERS_SHOWN}</li>}

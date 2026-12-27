@@ -3,12 +3,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import { isCustomized } from "@/domain/app-theme";
 import { parseBookplate, type Bookplate } from "@/domain/bookplate";
-import { DEFAULT_THEME, backdropBooks, parseSpace, parseTheme, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
+import { DEFAULT_THEME, backdropBooks, parseBook, parseSpace, parseTheme, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
 import { DEFAULT_SHELF_LOOK, earnedKeepsakes, parseShelfLook, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
 import { DEFAULT_PANELS, cleanNames, parsePrompts, resolvePanels, type PagePanels, type PromptAnswer } from "@/domain/profile-showcase";
 import { appLook, type AppLook } from "@/domain/settings";
 import { getMySettings } from "@/lib/data";
 import { TOP_BOOK_COLUMNS } from "@/lib/reads";
+import { SHOWN_COVER } from "@/lib/shown-book";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 /** Someone's status line, theme, Top 8 and theme book, as the viewer may see them. */
@@ -113,26 +114,51 @@ export async function readPageTheme(supabase: SupabaseClient, userId: string): P
 }
 
 /**
- * Your theme for your own app: null when it's the app's own look or you switched "Use these
- * colors across the app" off (or before the migration is live). One small read, beside the others
- * the app's layout makes on every page.
+ * Your theme and the books it glows with, in one trip: every page's layout reads them, and asked
+ * apart, the books waited for the theme. Null before you've saved a page.
  */
-export const getMyAppTheme = cache(async (): Promise<PageTheme | null> => {
+const getMyThemeAndBooks = cache(async (): Promise<{ theme: PageTheme; appWide: boolean; books: SpaceBook[] } | null> => {
   const viewer = await getViewer();
   if (!viewer) return null;
-  const mine = await readPageTheme(await createClient(), viewer.id);
-  return mine?.appWide && isCustomized(mine.theme) ? mine.theme : null;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select(
+      `page:profile_pages(${THEME_COLUMNS}, ${CARD_COLUMNS}, theme_book:books(id, title, authors, ${SHOWN_COVER})), top_books(${TOP_BOOK_COLUMNS})`,
+    )
+    .eq("id", viewer.id)
+    .order("position", { referencedTable: "top_books" })
+    .maybeSingle();
+  if (error) return null;
+  const mine = data as unknown as { page: { app_wide: boolean; theme_book: unknown } | null; top_books: { book: unknown }[] } | null;
+  if (!mine?.page) return null;
+  return {
+    theme: parseTheme(mine.page),
+    appWide: mine.page.app_wide !== false,
+    books: backdropBooks({
+      theme: parseTheme(mine.page),
+      theme_book: parseBook(mine.page.theme_book),
+      top_books: mine.top_books.map((row) => parseBook(row.book)).filter((book) => book !== null),
+    }),
+  };
 });
 
 /**
- * What your whole app glows with when your theme reaches it: your theme book first, then your Top 8,
- * the same as on your page. Empty with the app's own look (no extra read), or with no such book.
+ * Your theme for your own app: null when it's the app's own look or you switched "Use these
+ * colors across the app" off.
  */
-export const getMyAppCovers = cache(async (): Promise<SpaceBook[]> => {
-  const [viewer, theme] = await Promise.all([getViewer(), getMyAppTheme()]);
-  if (!viewer || !theme || theme.backdrop === "glow") return [];
-  return backdropBooks(await getProfileSpace(viewer.id));
-});
+export async function getMyAppTheme(): Promise<PageTheme | null> {
+  const mine = await getMyThemeAndBooks();
+  return mine?.appWide && isCustomized(mine.theme) ? mine.theme : null;
+}
+
+/**
+ * What your whole app glows with when your theme reaches it: your theme book first, then your Top 8,
+ * the same as on your page. Empty with the app's own look, or with no such book.
+ */
+export async function getMyAppCovers(): Promise<SpaceBook[]> {
+  return (await getMyAppTheme()) ? ((await getMyThemeAndBooks())?.books ?? []) : [];
+}
 
 /** Your page's settings for the editor. */
 export interface MyPage {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { setFinishByAction, type FinishState } from "@/app/(app)/goals/actions";
-import { BookCover } from "@/components/ui/book-cover";
+import { BookCoverLink } from "@/components/book-links";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { ProgressBar } from "@/components/ui/progress";
@@ -148,9 +148,7 @@ export function FinishBooks({
           {dated.map(({ goal, book }) => (
             <li key={goal.userBookId} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
               <div className="flex items-start gap-3.5">
-                <Link href={`/books/${book.bookId}`} aria-hidden tabIndex={-1} className="shrink-0">
-                  <BookCover title={book.title} authors={book.authors} src={book.cover} className="w-12" />
-                </Link>
+                <BookCoverLink book={{ id: book.bookId, title: book.title, authors: book.authors, cover_url: book.cover }} className="w-12" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <Link href={`/books/${book.bookId}`} className="tap-target font-medium text-ink hover:underline">
                     {book.title}

@@ -88,6 +88,8 @@ final class ComicReaderModel {
     /// After a jump (slider, thumbnails): the page the reader left, for "Back to page 12".
     /// Forgotten after a few page turns, as in the book reader.
     private(set) var jumpBackPage: Int?
+    /// A page read later on another device, when the account said so after the comic had opened.
+    private(set) var placeOffer = JumpBack<ReadingPlace>()
     /// Time left in this issue at the reader's pace, once it's known.
     private(set) var timeLeft: TimeInterval?
     /// Bookmarked pages, in order.
@@ -181,11 +183,12 @@ final class ComicReaderModel {
     func load() async {
         guard case .loading = loadState, var book = library.book(id: bookId) else { return }
         // The page read last on another device, asked for while the file opens.
-        let place = Task { [bookId] in await PlaceSync.shared.freshen(bookId) }
+        let place = PlaceSync.shared.ask(bookId)
         do {
             let document = try await ComicOpener.open(library.fileURL(for: book))
-            await place.value
+            let isPlaceKnown = await place.answersInTime()
             book = library.book(id: bookId) ?? book
+            let unopened = book
             self.document = document
             // Long strips open in vertical scroll unless the reader has chosen otherwise.
             if book.comic?.vertical == nil {
@@ -212,6 +215,9 @@ final class ComicReaderModel {
             loadState = .ready(document)
             updateTimeLeft()
             UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
+            if !isPlaceKnown {
+                Task { if let late = await place.place() { offer(late, unopened: unopened) } }
+            }
             // Find the wide (two-page) spreads without holding up the first page.
             Task {
                 let wide = await Task.detached(priority: .utility) { document.widePages() }.value
@@ -318,6 +324,29 @@ final class ComicReaderModel {
         jumpBackPage = nil
     }
 
+    /// Offers the page read on another device, over the page the comic opened on.
+    func offer(_ place: ReadingPlace, unopened: LocalBook) {
+        guard let page = place.page, PlaceRules.offersLate(place, for: unopened) else { return }
+        placeOffer.willJump(from: .init(position: place, label: "page \(page + 1)"))
+    }
+
+    /// Turns to the page read on another device, as in the book reader.
+    func takePlaceOffer() {
+        guard let place = placeOffer.place?.position, let page = place.page else { return }
+        placeOffer.clear()
+        library.update(bookId) {
+            $0.comic?.page = page
+            $0.percent = place.percent
+            $0.opened(at: .other(place))
+            // Chosen just now, so later than any page turned since the comic opened.
+            $0.placeMoved()
+        }
+        PlaceSync.shared.changed()
+        jump(toPage: page)
+    }
+
+    func dismissPlaceOffer() { placeOffer.clear() }
+
     private func land(on target: Int) {
         landingJump = true
         controller?.jump(toPage: target)
@@ -344,6 +373,7 @@ final class ComicReaderModel {
                 turnsSinceJump += 1
                 if turnsSinceJump >= 3 { jumpBackPage = nil }
             }
+            placeOffer.didTurnPage()
         }
         updateTimeLeft()
         let percent = percent

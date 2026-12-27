@@ -64,6 +64,72 @@ final class ReadingPlaceTests: XCTestCase {
         XCTAssertEqual(PlaceRules.opening(of: here), .other(other))
     }
 
+    func testALatePlaceIsOfferedWhenTheBookWouldHaveOpenedThere() {
+        func there(_ percent: Double, after seconds: TimeInterval) -> ReadingPlace {
+            ReadingPlace(chapterIndex: 6, offset: 10, percent: percent, readAt: monday.addingTimeInterval(seconds))
+        }
+        var here = book(readAt: monday)
+        XCTAssertTrue(PlaceRules.offersLate(there(55, after: 60), for: here))
+        XCTAssertTrue(PlaceRules.offersLate(there(12, after: 60), for: here), "Read last wins, behind or ahead.")
+        XCTAssertFalse(PlaceRules.offersLate(there(55, after: -60), for: here), "Read here since.")
+        XCTAssertFalse(PlaceRules.offersLate(there(40.5, after: 60), for: here), "The page it opened on, or near it.")
+        XCTAssertTrue(PlaceRules.offersLate(there(30, after: 60), for: book(readAt: nil)), "Never opened here.")
+
+        // It opened at what the shelf said: a place near that isn't news, and one logged over isn't either.
+        here.pendingShelfPercent = 70
+        here.pendingShelfAt = monday.addingTimeInterval(3600)
+        XCTAssertFalse(PlaceRules.offersLate(there(70.4, after: 60), for: here))
+        XCTAssertFalse(PlaceRules.offersLate(there(55, after: 60), for: here))
+        XCTAssertTrue(PlaceRules.offersLate(there(80, after: 7200), for: here))
+
+        // It opened at the place fetched before, and that is the one the account has.
+        var known = book(readAt: monday)
+        known.otherPlace = there(55, after: 60)
+        XCTAssertFalse(PlaceRules.offersLate(there(55, after: 60), for: known))
+        XCTAssertTrue(PlaceRules.offersLate(there(60, after: 120), for: known))
+    }
+
+    func testALateComicPageIsOffered() {
+        let here = comic(page: 11, readAt: monday)
+        func there(_ page: Int) -> ReadingPlace { ReadingPlace(page: page, percent: Double(page) / 44 * 100, readAt: monday.addingTimeInterval(60)) }
+        XCTAssertTrue(PlaceRules.offersLate(there(20), for: here))
+        XCTAssertFalse(PlaceRules.offersLate(there(12), for: here), "The page beside it.")
+    }
+
+    @MainActor
+    func testASlowAnswerNeverHoldsTheBook() async throws {
+        let place = ReadingPlace(page: 20, percent: 45, readAt: monday)
+        let quick = PlaceLookup { place }
+        let isQuickIn = await quick.answersInTime(.seconds(20))
+        XCTAssertTrue(isQuickIn)
+        let answer = await quick.place()
+        XCTAssertEqual(answer, place)
+
+        // An answer that never comes, on a connection that hangs.
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let slow = PlaceLookup {
+            for await _ in gate { break }
+            return place
+        }
+        let asked = ContinuousClock.now
+        let isSlowIn = await slow.answersInTime(.milliseconds(50))
+        XCTAssertFalse(isSlowIn)
+        XCTAssertLessThan(ContinuousClock.now - asked, .seconds(10))
+        open.yield()
+        let late = await slow.place()
+        XCTAssertEqual(late, place, "It still comes, to be offered.")
+        let isInNow = await slow.answersInTime(.zero)
+        XCTAssertTrue(isInNow)
+    }
+
+    func testTheOfferSaysWhereAndGoesAwayWhenYouReadOn() {
+        var offer = JumpBack<ReadingPlace>()
+        offer.willJump(from: .init(position: ReadingPlace(page: 211, percent: 60, readAt: monday), label: "page 212"))
+        XCTAssertEqual(offer.offerTitle, "Go to page 212")
+        for _ in 0 ..< 3 { offer.didTurnPage() }
+        XCTAssertNil(offer.offerTitle)
+    }
+
     func testOpeningThereLeavesNothingToSend() {
         var here = book(readAt: monday)
         let other = ReadingPlace(chapterIndex: 6, offset: 10, percent: 55, readAt: monday.addingTimeInterval(60))

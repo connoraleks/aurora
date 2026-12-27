@@ -379,16 +379,19 @@ struct ReaderRailFades: View {
     }
 }
 
-/// "Back to page 212", after a jump: tap to go back, or the x to dismiss it.
+/// "Back to page 212", after a jump: tap to go back, or the x to dismiss it. Also "Go to page
+/// 212", for a page read later on another device.
 struct ReaderJumpBackPill: View {
     let title: String
+    var detail: String?
+    var systemImage = "arrow.uturn.backward"
     let onBack: () -> Void
     let onDismiss: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
             Button(action: onBack) {
-                Label(title, systemImage: "arrow.uturn.backward")
+                Label { titleAndDetail } icon: { Image(systemName: systemImage) }
                     .font(.subheadline.weight(.semibold))
                     .padding(.leading, 16)
                     .padding(.trailing, 6)
@@ -410,6 +413,28 @@ struct ReaderJumpBackPill: View {
         .background(Theme.primary, in: Capsule())
         .shadow(color: .black.opacity(0.2), radius: 10, y: 3)
         .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
+    }
+
+    private var titleAndDetail: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title)
+            if let detail { Text(detail).font(.caption) }
+        }
+    }
+}
+
+/// "Go to page 212", when the account says after the book has opened that it was read there
+/// later, on another device.
+struct ReaderPlaceOffer: View {
+    let title: String?
+    let onGo: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        if let title {
+            ReaderJumpBackPill(title: title, detail: "You read there on another device", systemImage: "ipad.and.iphone",
+                               onBack: onGo, onDismiss: onDismiss)
+        }
     }
 }
 

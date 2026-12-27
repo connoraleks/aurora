@@ -3,10 +3,10 @@ import XCTest
 @testable import Aurora
 
 final class JumpBackTests: XCTestCase {
-    private let home = JumpBack.Place(position: Position(index: 3, offset: 120), label: "page 212")
+    private let home = JumpBack<Position>.Place(position: Position(index: 3, offset: 120), label: "page 212")
 
     func testOffersThePlaceBeforeAJump() {
-        var back = JumpBack()
+        var back = JumpBack<Position>()
         XCTAssertNil(back.title)
         back.willJump(from: home)
         XCTAssertEqual(back.title, "Back to page 212")
@@ -14,7 +14,7 @@ final class JumpBackTests: XCTestCase {
     }
 
     func testForgetsAfterThreePageTurns() {
-        var back = JumpBack()
+        var back = JumpBack<Position>()
         back.willJump(from: home)
         back.didTurnPage()
         back.didTurnPage()
@@ -24,11 +24,11 @@ final class JumpBackTests: XCTestCase {
     }
 
     func testANewJumpRestartsTheCount() {
-        var back = JumpBack()
+        var back = JumpBack<Position>()
         back.willJump(from: home)
         back.didTurnPage()
         back.didTurnPage()
-        let there = JumpBack.Place(position: Position(index: 9, offset: 0), label: "page 400")
+        let there = JumpBack<Position>.Place(position: Position(index: 9, offset: 0), label: "page 400")
         back.willJump(from: there)
         back.didTurnPage()
         back.didTurnPage()
@@ -36,8 +36,8 @@ final class JumpBackTests: XCTestCase {
     }
 
     func testMovingThePlaceOffersTheOldOne() {
-        let old = JumpBack.Place(position: Position(index: 12, offset: 40), label: "14%")
-        var undo = JumpBack()
+        let old = JumpBack<Position>.Place(position: Position(index: 12, offset: 40), label: "14%")
+        var undo = JumpBack<Position>()
         undo.placeMoved(from: old, percent: 14.77, to: 0.18)
         XCTAssertEqual(undo.undoTitle, "Undo, back to 14%")
         XCTAssertEqual(undo.place?.position, Position(index: 12, offset: 40))
@@ -48,7 +48,7 @@ final class JumpBackTests: XCTestCase {
     }
 
     func testClear() {
-        var back = JumpBack()
+        var back = JumpBack<Position>()
         back.willJump(from: home)
         back.clear()
         XCTAssertNil(back.title)
@@ -93,6 +93,37 @@ final class SetPlaceTests: XCTestCase {
         XCTAssertEqual(page(), read)
         XCTAssertNil(model.placeUndo.undoTitle)
         XCTAssertNil(model.jumpBack.title)
+    }
+
+    /// The account's answer came after the book had opened and a page had been turned.
+    func testAnOfferedPlaceIsTakenAndSent() async throws {
+        let library = LibraryStore()
+        ShowcaseBook.install(in: library, entryId: ShowcaseFixtures.eLantern, bookId: ShowcaseFixtures.lantern, percent: 0)
+        defer { ShowcaseBook.unlink(in: library, keeping: false) }
+        let book = try XCTUnwrap(library.books.first { $0.title == ShowcaseFixtures.lanternTitle })
+        let model = ReaderModel(book: book, library: library, sessions: SessionLog(), api: nil)
+        await model.load()
+        guard case let .ready(session) = model.loadState else { return XCTFail("the book didn't open") }
+        await session.prepare()
+        let start = Position(index: 0, offset: 0)
+        model.positionChanged(start, info: info(start))
+        let turned = Position(index: 0, offset: 40)
+        model.positionChanged(turned, info: info(turned))
+        let read = try XCTUnwrap(library.book(id: book.id)?.placeChangedAt)
+
+        var unopened = book
+        unopened.placeChangedAt = nil
+        let there = try XCTUnwrap(model.position(atPercent: 60))
+        let place = ReadingPlace(chapterIndex: there.index, offset: there.offset, percent: 60, readAt: read.addingTimeInterval(-3600))
+        model.offer(place, unopened: unopened)
+        XCTAssertEqual(model.placeOffer.offerTitle, "Go to 60%")
+
+        await model.takePlaceOffer()
+        XCTAssertNil(model.placeOffer.offerTitle)
+        let after = try XCTUnwrap(library.book(id: book.id))
+        XCTAssertEqual(after.percent, 60)
+        XCTAssertGreaterThan(try XCTUnwrap(after.placeChangedAt), read, "Later than the page turned here, so it wins on every device.")
+        XCTAssertEqual(PlaceRules.unsent(in: [after]).count, 1)
     }
 
     private func info(_ position: Position, isJump: Bool = false) -> PageInfo {
