@@ -605,7 +605,8 @@ struct BookFriendsRow: View {
 
 // MARK: - On the Friends tab
 
-/// Everything that waits on you, in one card on Friends: friend requests, buddy reads, books
+/// Everything that waits on you, in one card on Friends: friend requests, friends asking for a
+/// book of yours or one you should give back, buddy reads, books
 /// friends recommended, and notes waiting or just reached. Nothing shows while there's
 /// nothing to answer. The website's "For you" card.
 struct ForYouCard: View {
@@ -623,6 +624,7 @@ struct ForYouCard: View {
 
     private enum Row: Identifiable {
         case request(FriendLink)
+        case loan(LoanInboxItem)
         case buddyRead(BuddyRead)
         case recommendation(FriendNote)
         case reached(FriendNote)
@@ -631,6 +633,7 @@ struct ForYouCard: View {
         var id: String {
             switch self {
             case .request(let link): "f\(link.id)"
+            case .loan(let item): "l\(item.id)"
             case .buddyRead(let read): "b\(read.id)"
             case .recommendation(let note): "r\(note.id)"
             case .reached(let note): "n\(note.id)"
@@ -640,8 +643,10 @@ struct ForYouCard: View {
     }
 
     private var rows: [Row] {
-        requests.map(Row.request) + inbox.buddyReads.map(Row.buddyRead) + inbox.recommendations.map(Row.recommendation)
-            + inbox.reached.map(Row.reached) + inbox.waiting.map(Row.waiting)
+        // Requests for your books, and friends' books that should go back soon.
+        let loans = Lending.inbox(lending: shelf.lending, borrowing: shelf.borrowing, today: Lending.today()).map(Row.loan)
+        return requests.map(Row.request) + loans + inbox.buddyReads.map(Row.buddyRead)
+            + inbox.recommendations.map(Row.recommendation) + inbox.reached.map(Row.reached) + inbox.waiting.map(Row.waiting)
     }
 
     var body: some View {
@@ -674,6 +679,8 @@ struct ForYouCard: View {
                 Button("Accept") { answerRequest(link, true) }.buttonStyle(.smallPill(selected: true))
                 Button("Decline") { answerRequest(link, false) }.buttonStyle(.smallPill)
             }
+        case .loan(let item):
+            LoanInboxRow(api: api, item: item) { change($0) }
         case .buddyRead(let read):
             BuddyReadRowView(read: read, me: me, labelled: true) { join in
                 change { try await api.answerBuddyRead(id: read.id, join: join) }
