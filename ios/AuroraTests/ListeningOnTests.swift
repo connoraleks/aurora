@@ -29,7 +29,7 @@ final class ListeningOnTests: XCTestCase {
         let book = try XCTUnwrap(library.books.first { $0.title == ShowcaseFixtures.lanternTitle })
         model = ReaderModel(book: book, library: library, sessions: sessions, api: nil)
         await model.load()
-        guard case let .ready(session) = model.loadState else { return XCTFail("the book didn't open") }
+        guard case let .ready(session) = model.loadState else { return XCTFail("the book didn't open: \(model.loadState)") }
         await session.prepare()
         model.readAlong.setCanListen(true)
         model.readAlong.choose(.listen)

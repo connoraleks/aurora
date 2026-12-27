@@ -141,6 +141,38 @@ final class DropboxTests: XCTestCase {
         XCTAssertEqual(places.dropbox.place?.books.count, 2)
     }
 
+    /// As a phone does that comes back from another app with a code, or changes networks.
+    func testTheConnectionDropsWhileConnecting() async throws {
+        sample.now.drops = ["/oauth2/token": 1, "/2/users/get_current_account": 1, "/2/files/list_folder": 1]
+        let place = try await connect()
+        XCTAssertEqual(place.email, "sam@example.com")
+        XCTAssertEqual(place.reach, .ready)
+        XCTAssertEqual(place.books.count, 2)
+        // Later too: iOS sends nothing again by itself that isn't a plain GET.
+        sample.now.drops = ["/2/files/list_folder/continue": 1]
+        await places.refresh(place.key)
+        XCTAssertEqual(place.reach, .ready)
+    }
+
+    func testItSaysSoWhenItCannotConnect() async throws {
+        sample.now.answers = false
+        do {
+            try await connect()
+            XCTFail("It worked.")
+        } catch { XCTAssertEqual(error as? DropboxProblem, .notAnswering) }
+        XCTAssertNil(places.dropbox.place)
+    }
+
+    func testNoFolderIsAnEmptyOne() async throws {
+        sample.now.hasFolder = false
+        let place = try await connect()
+        XCTAssertEqual(place.reach, .ready)
+        XCTAssertTrue(place.books.isEmpty)
+        sample.now.hasFolder = true
+        await places.refresh(place.key)
+        XCTAssertEqual(place.books.count, 2)
+    }
+
     func testSayingNo() async throws {
         let place = try await places.dropbox.connect { self.sample.visit($0, agrees: false) }
         XCTAssertNil(place)

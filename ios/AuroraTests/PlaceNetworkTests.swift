@@ -5,10 +5,11 @@ import XCTest
 /// The real connection to a home server, against a small web server on this Mac: what iOS lets
 /// through over plain http, and downloads in the background session.
 final class PlaceNetworkTests: XCTestCase {
-    /// Whether iOS itself refuses the address, before anything is sent.
-    private func isRefused(_ address: String) async -> Bool {
+    /// Whether iOS itself refuses the address, before anything is sent. It does so at once, but a
+    /// busy Mac can take seconds to get to it, so an address it should refuse gets a longer wait.
+    private func isRefused(_ address: String, waiting seconds: TimeInterval) async -> Bool {
         var request = URLRequest(url: URL(string: address)!)
-        request.timeoutInterval = 1.5
+        request.timeoutInterval = seconds
         do {
             _ = try await PlaceNetwork.shared.data(for: request)
             return false
@@ -24,7 +25,8 @@ final class PlaceNetworkTests: XCTestCase {
         for host in home { XCTAssertTrue(ServerAddress.isPrivate(host), host) }
         for host in away { XCTAssertFalse(ServerAddress.isPrivate(host), host) }
         let refused = await withTaskGroup(of: (String, Bool).self) { group in
-            for host in home + away { group.addTask { (host, await self.isRefused("http://\(host):9/")) } }
+            for host in home { group.addTask { (host, await self.isRefused("http://\(host):9/", waiting: 1.5)) } }
+            for host in away { group.addTask { (host, await self.isRefused("http://\(host):9/", waiting: 30)) } }
             return await group.reduce(into: Set<String>()) { if $1.1 { $0.insert($1.0) } }
         }
         XCTAssertEqual(refused, Set(away), "iOS and ServerAddress should refuse the same")
