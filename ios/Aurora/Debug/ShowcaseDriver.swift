@@ -248,6 +248,9 @@ enum ShowcaseDriver {
             return [.wait(2.5), .scroll(600, 0.6)]
         case "book-end":
             return [.wait(2.5), .scroll(4000, 0.8)]
+        // The whole summary open (`showcase-book-want`, unfolded sideways): beside it, the card on the left keeps its height.
+        case "book-summary":
+            return [.wait(2.5), .tap("Read more"), .wait(1)]
         // The book page's "More" card with a row open: its shelves, and its reading log.
         case "book-shelves":
             return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Shelves…"), .wait(1), .scroll(4000, 0.6)]

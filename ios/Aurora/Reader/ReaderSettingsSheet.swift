@@ -85,6 +85,7 @@ struct ReaderSettingsSheet: View {
                 ReaderPresetsSection(preferences: $model.preferences)
             }
             .themedForm()
+            .fillsSideColumnAtHalfHeight()
             .navigationTitle("Themes and settings")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(.trailing)
@@ -118,7 +119,7 @@ private struct PageColorRow: View {
     }
 
     private var swatches: some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .top, spacing: 0) {
             ForEach(ReaderPreferences.Appearance.allCases) { option in
                 let theme = Self.theme(option, systemIsDark: systemIsDark)
                 let selected = option == selection
@@ -147,6 +148,11 @@ private struct PageColorRow: View {
                         .overlay(Circle().strokeBorder(Theme.accent, lineWidth: selected ? 2.5 : 0).padding(-4))
                         Text(option.label)
                             .font(.caption.weight(selected ? .semibold : .regular))
+                            // A name gets smaller before it breaks in the middle, at the largest text.
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            // Room between the names, so they don't run into one word there.
+                            .padding(.horizontal, 4)
                             .foregroundStyle(selected ? AnyShapeStyle(.primary) : Theme.quietInk)
                             .themedInk()
                     }
@@ -191,7 +197,7 @@ private struct TextSizeRow: View {
             .font(.subheadline)
             .themedInk()
             .accessibilityHidden(true)
-            HStack(spacing: 8) {
+            HStack(spacing: 3) {
                 arrow("chevron.backward", label: "Smaller text", steps: -1)
                 Slider(value: $preferences.fontSize, in: ReaderPreferences.fontSizeRange, step: ReaderPreferences.fontSizeStep) {
                     Text("Text size")
@@ -199,6 +205,8 @@ private struct TextSizeRow: View {
                 .accessibilityValue(percent)
                 arrow("chevron.forward", label: "Larger text", steps: 1)
             }
+            // The circles are smaller than what can be tapped: line them up with the words above.
+            .padding(.horizontal, -5)
         }
     }
 
@@ -210,14 +218,15 @@ private struct TextSizeRow: View {
             preferences.fontSize = next
         } label: {
             Image(systemName: symbol)
-                .font(.body.weight(.semibold))
+                .font(.footnote.weight(.bold))
                 // The circle keeps its size, so the arrow stops growing before it spills out.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(Theme.accent)
-                .frame(width: 44, height: 44)
+                .frame(width: 34, height: 34)
                 .background(Theme.surfaceSunken, in: Circle())
                 .opacity(isAtEnd ? Theme.fadedOpacity(scheme) : 1)
-                .contentShape(Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         // Not the form's own style, which makes the whole row one button.
         .buttonStyle(.borderless)
