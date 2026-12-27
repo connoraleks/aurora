@@ -280,22 +280,45 @@ describe("a small club whose shelves are open", () => {
 
     const round = await start(dana, "  ", [shared, single, hidden.id]);
     const noms = await db.as(eli, (q) =>
-      q<{ title: string; pitch: string }>(
-        "select b.title, n.pitch from public.round_nominations n join public.books b on b.id = n.book_id where n.round_id = $1 order by 1",
+      q<{ title: string; pitch: string | null; from_overlap: boolean }>(
+        "select b.title, n.pitch, n.from_overlap from public.round_nominations n join public.books b on b.id = n.book_id where n.round_id = $1 order by 1",
         [round],
       ),
     );
     expect(noms).toEqual([
-      { title: "Wanted By Eli", pitch: "From our wishlists" },
-      { title: "Wanted By Two", pitch: "On 2 wishlists" },
+      { title: "Wanted By Eli", pitch: null, from_overlap: false },
+      { title: "Wanted By Two", pitch: "On 2 wishlists", from_overlap: true },
     ]);
     const [{ title }] = await db.admin<{ title: string }>("select title from public.book_rounds where id = $1", [round]);
     expect(title).toMatch(/^[A-Z][a-z]+ pick$/);
     await expect(start(dana, "Another", [])).rejects.toThrow(/book_rounds_one_open/);
 
-    // The admin's own nomination is still theirs to use.
+    // The book on one list was the admin's own nomination, the one each member gets here.
     const own = await book("Dana's Own Nomination", ["Writer Six"]);
-    await db.as(dana, (q) => q("insert into public.round_nominations (round_id, book_id) values ($1, $2)", [round, own]));
+    const nominate = () =>
+      db.as(dana, (q) => q("insert into public.round_nominations (round_id, book_id) values ($1, $2)", [round, own]));
+    await expect(nominate()).rejects.toThrow(/used all your nominations/);
+    await db.as(dana, (q) => q("delete from public.round_nominations where round_id = $1 and not from_overlap", [round]));
+    await nominate();
+    await db.admin("delete from public.book_rounds where id = $1", [round]);
+  });
+
+  it("never puts the admin over their own nominations, however many they tick", async () => {
+    const offered = await db.as(dana, (q) => q<Overlap>("select * from public.club_vote_books($1)", [club]));
+    const alone = offered.filter((r) => r.wanted_count === 1);
+    expect(alone.length).toBeGreaterThan(1);
+    const [{ id: round }] = await db.as(dana, (q) =>
+      q<{ id: string }>("select public.start_round($1, null, 1, $2) as id", [club, offered.map((r) => r.book_id)]),
+    );
+    const noms = await db.admin<{ pitch: string | null; from_overlap: boolean }>(
+      "select pitch, from_overlap from public.round_nominations where round_id = $1",
+      [round],
+    );
+    expect(noms).toHaveLength(offered.length);
+    expect(noms.filter((n) => !n.from_overlap)).toEqual([{ pitch: null, from_overlap: false }]);
+    expect(noms.filter((n) => n.pitch === "On 1 wishlist")).toHaveLength(alone.length - 1);
+    // What's in the round isn't offered again.
+    expect(await db.as(dana, (q) => q("select * from public.club_vote_books($1)", [club]))).toEqual([]);
     await db.admin("delete from public.book_rounds where id = $1", [round]);
   });
 

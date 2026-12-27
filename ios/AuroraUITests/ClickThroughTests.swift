@@ -112,6 +112,52 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("server-book")
     }
 
+    // MARK: Your bookcase
+
+    func testChangeTheShelvesFromTheLibrary() {
+        open("library", ["-showcaseShelf", "walnut|plant,cat"])
+        let options = app.buttons["Filter and view"].firstMatch
+        XCTAssertTrue(options.waitForExistence(timeout: 40))
+        options.tap()
+        let oak = app.buttons["Oak"].firstMatch
+        reach(oak)
+        XCTAssertTrue(app.buttons["Walnut"].firstMatch.isSelected, "it doesn't open on your shelves")
+        oak.tap()
+        XCTAssertTrue(oak.isSelected, "picking Oak did nothing")
+        keepPicture("library-shelf-style")
+        // The way to the rest: it opens once the options are away.
+        let rest = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bookcase look")).firstMatch
+        reach(rest)
+        rest.tap()
+        XCTAssertTrue(app.navigationBars["Bookcase look"].waitForExistence(timeout: 20))
+    }
+
+    func testBookcaseLookFromThemeAndColors() {
+        open("you", ["-showcaseShelf", "walnut|plant,cat"])
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 40))
+        settings.tap()
+        let theme = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Theme and colors")).firstMatch
+        reach(theme)
+        theme.tap()
+        XCTAssertTrue(app.navigationBars["Theme"].waitForExistence(timeout: 20))
+        let look = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bookcase look")).firstMatch
+        reach(look)
+        keepPicture("theme-bookcase-row")
+        look.tap()
+        XCTAssertTrue(app.navigationBars["Bookcase look"].waitForExistence(timeout: 20))
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertFalse(save.isEnabled, "nothing has changed yet")
+        let glass = app.buttons["Glass"].firstMatch
+        reach(glass)
+        glass.tap()
+        XCTAssertTrue(save.isEnabled, "a new shelf style can't be saved from here")
+        // Back to the colors, with the pick kept for the one Save.
+        app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == 'Back' OR label == 'Theme'")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Theme"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Save"].firstMatch.isEnabled, "going back lost the pick")
+    }
+
     // MARK: You
 
     func testPickAReadyMadePicture() {
@@ -228,7 +274,8 @@ final class ClickThroughTests: XCTestCase {
         return Int((slider.value as? String ?? "").prefix { $0.isNumber }) ?? 0
     }
 
-    /// The text size is at the top of the reader's settings, with an arrow either side for 10% at a time.
+    /// The text size and page color are at the top of the reader's settings, with no scrolling. The
+    /// arrows either side of the size's slider move it 10% at a time.
     func testChangeTheTextSizeByTheArrows() {
         open("reader")
         let settings = app.buttons["Themes and settings"].firstMatch
@@ -238,6 +285,7 @@ final class ClickThroughTests: XCTestCase {
         let larger = app.buttons["Larger text"].firstMatch, smaller = app.buttons["Smaller text"].firstMatch
         XCTAssertTrue(size.waitForExistence(timeout: 20), "no text size in the settings")
         XCTAssertTrue(larger.isHittable && smaller.isHittable, "the arrows need a scroll")
+        XCTAssertTrue(app.buttons["Sepia"].firstMatch.isHittable, "the page colors need a scroll")
         func percent() -> Int { Int((size.value as? String ?? "").filter(\.isNumber)) ?? 0 }
         let before = percent()
         XCTAssertGreaterThan(before, 0, "the slider says \(String(describing: size.value))")

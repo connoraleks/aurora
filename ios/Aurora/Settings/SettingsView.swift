@@ -198,7 +198,7 @@ struct SettingsView: View {
     private var appearanceSection: some View {
         Section {
             // Night or Paper, the cover glow and your colors are all picked on your page
-            // (Customize your page > Theme). This opens that step alone and comes back here.
+            // (Customize your page > Theme). This opens that step alone, with your bookcase's look, and comes back here.
             opensSheet({ customizingTheme = true }) {
                 LabeledContent("Theme and colors") {
                     Text(settings.look.name(with: AppThemeStore.shared.theme)).foregroundStyle(Theme.inkMuted)
@@ -220,7 +220,7 @@ struct SettingsView: View {
         } header: {
             Text("Appearance")
         } footer: {
-            Text("Night or Paper, your colors and the glow are all in Theme and colors, and the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo. The app icon is for this device only.")
+            Text("Night or Paper, your colors, the glow and your bookcase's look are all in Theme and colors, and the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo. The app icon is for this device only.")
         }
     }
 
