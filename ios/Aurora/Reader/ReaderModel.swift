@@ -912,7 +912,7 @@ final class ReaderModel {
             clubMarks.comment(on: selected)
             return
         case .shareCard(let selected):
-            quoteCard = QuoteCard.Request(body: QuoteCopy.clean(selected.text), title: title, author: author)
+            quoteCard = QuoteCard.Request(body: QuoteCopy.clean(selected.text), title: title, author: author, bookId: auroraBookId)
             return
         }
         controller?.reloadHighlights()
@@ -992,7 +992,7 @@ final class ReaderModel {
     // MARK: - Saved quotes
 
     /// The book's id on Book Worms, once this file is linked to the reader's library.
-    private var auroraBookId: UUID? { library.book(id: bookId)?.auroraBookId }
+    var auroraBookId: UUID? { library.book(id: bookId)?.auroraBookId }
 
     /// Quotes are saved to the reader's account, so the book has to be in their library.
     var canSaveQuotes: Bool { api != nil && auroraBookId != nil }

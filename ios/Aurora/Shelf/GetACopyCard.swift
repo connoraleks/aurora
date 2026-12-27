@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// "Get a copy" on the book page: a free public-domain ebook when there is one, then stores
-/// that sell ebooks and audiobooks without DRM, with what we know about each, then Kindle,
-/// Audible and Apple Books, marked as locked to their own apps. The same card
-/// as the website's (src/app/(app)/books/[bookId]/get-a-copy.tsx); the page passes in only
+/// "Get a copy" on the book page: a friend's paper copy to borrow, a free public-domain ebook
+/// when there is one, then stores that sell ebooks and audiobooks without DRM, with what we
+/// know about each, then Kindle, Audible and Apple Books, marked as locked to their own apps.
+/// The same card as the website's (src/app/(app)/books/[bookId]/get-a-copy.tsx); the page passes in only
 /// what this phone may show (`GetACopy.shown`).
 ///
 /// A book the reader hasn't started gets the `.short` card under the summary: the first
@@ -14,18 +14,14 @@ struct GetACopyCard: View {
         case short, row
     }
 
-    let card: GetACopy
+    /// Nil for a comic, which only has what friends would lend.
+    let card: GetACopy?
+    /// Friends' copies the reader could borrow, before everything else.
+    var offers: [FriendCopy] = []
     var style: Style = .short
     /// Downloads the free ebook into the reader's library and ties it to this book.
     let addFreeEbook: (GetACopy.FreeEbook) async throws -> Void
 
-    /// How many store rows the short card shows before "All N stores".
-    private static let shortStores = 2
-
-    @Environment(\.openURL) private var openURL
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var adding = false
-    @State private var showsShops = false
     @State private var error: String?
 
     var body: some View {
@@ -33,7 +29,7 @@ struct GetACopyCard: View {
             switch style {
             case .short:
                 BookPageCard(title: "Get a copy") {
-                    if !card.foldPurchases, card.shopCount > 0 {
+                    if let card, !card.foldPurchases, card.shopCount > 0 {
                         Text("Opens the store's site").font(.caption).foregroundStyle(Theme.inkFaint)
                     }
                 } content: {
@@ -48,18 +44,41 @@ struct GetACopyCard: View {
         .errorAlert($error)
     }
 
+    @ViewBuilder
+    private func list(short: Bool) -> some View {
+        if !offers.isEmpty { BorrowOffers(copies: offers, today: Lending.today()) }
+        if let card { GetACopyList(card: card, short: short, error: $error, addFreeEbook: addFreeEbook) }
+    }
+
     /// What the row holds, of what this phone may show: "Free ebook and stores", "Stores and
     /// free copies", "Stores", and so on. Matches the website's row.
     private var rowValue: String {
+        if !offers.isEmpty { return "A friend would lend it" }
+        guard let card else { return "" }
         let stores = card.shopCount > 0
         if card.freeEbook != nil { return stores ? "Free ebook and stores" : "Free ebook" }
         let free = card.freeGroups.contains { !$0.links.isEmpty }
         if stores { return free ? "Stores and free copies" : "Stores" }
         return "Free copies"
     }
+}
 
-    @ViewBuilder
-    private func list(short: Bool) -> some View {
+/// The free ebook and the stores, one under the other in the card or the row.
+private struct GetACopyList: View {
+    let card: GetACopy
+    let short: Bool
+    @Binding var error: String?
+    let addFreeEbook: (GetACopy.FreeEbook) async throws -> Void
+
+    /// How many store rows the short card shows before "All N stores".
+    private static let shortStores = 2
+
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var adding = false
+    @State private var showsShops = false
+
+    var body: some View {
         if let note = card.note { CopyNoteView(note: note) }
         if let ebook = card.freeEbook { freeEbook(ebook) }
         ForEach(card.freeGroups) { group($0) }

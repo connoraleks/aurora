@@ -46,6 +46,44 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-27h",
+    // Links with shared quotes: about when its pull request merges.
+    liveAt: "2026-12-27T19:30:00Z",
+    items: [
+      {
+        title: "Quotes that invite your friends",
+        how: "Share a quote and a Book Worms card goes with it. Friends who tap it see the book and can join. If they already have the app, the book opens in it.",
+        icon: "sparkles",
+      },
+    ],
+  },
+  {
+    id: "2026-12-27g",
+    // The lending shelf: about when its pull request merges.
+    liveAt: "2026-12-27T18:45:00Z",
+    items: [
+      {
+        title: "Borrow paper books and comics from friends",
+        headline: true,
+        how: "Social, then Friends' lending shelf. Ask for a book, or join its waitlist while someone has it.",
+        icon: "people",
+        action: { label: "Open Friends", to: "friends" },
+      },
+      {
+        title: "Lend your own",
+        how: "Open a book, then Lend this copy under More. You say yes to each person, and you can ask for it back at any time.",
+        icon: "book",
+        action: { label: "Open Library", to: "library" },
+      },
+      {
+        title: "Free classics to share",
+        how: "Books out of copyright are on the lending shelf too. Send one to a friend and they get a link to the free edition.",
+        icon: "sparkles",
+        action: { label: "Open Friends", to: "friends" },
+      },
+    ],
+  },
+  {
     id: "2026-12-27f",
     // Club library: about when its pull request merges.
     liveAt: "2026-12-27T18:30:00Z",

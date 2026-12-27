@@ -5,9 +5,11 @@
  * the iPhone app (ios/Aurora/Domain/ClubHub.swift) say exactly the same thing.
  */
 
+import { dayKey } from "./days";
 import { planDate } from "./finish-by";
 import { wholePercent } from "./progress";
 import { daysBetween } from "./stats";
+import { counted } from "./words";
 
 export interface StandingRow {
   user_id: string;
@@ -41,6 +43,26 @@ export function clubStanding(
     return rows.length > 1 && minePct < 100 ? `You're in the lead at ${minePct}%` : minePart;
   }
   return `${minePart} · ${leaderPart}`;
+}
+
+/**
+ * "Reading since December 19 · 8 days", under the book a club is reading: the day it started,
+ * where the viewer is, and how long ago that was in the roundest unit that still says something.
+ */
+export function readingSince(startedAt: string | null, today: string, timeZone: string): string | null {
+  if (!startedAt) return null;
+  const day = dayKey(startedAt, timeZone);
+  const days = daysBetween(day, today);
+  if (days <= 0) return "Started today";
+  const long =
+    days < 14
+      ? counted(days, "day")
+      : days < 61
+        ? counted(Math.floor(days / 7), "week")
+        : days < 365
+          ? counted(Math.floor(days / 30.4375), "month")
+          : counted(Math.floor(days / 365.25) || 1, "year");
+  return `Reading since ${planDate(day, today)} · ${long}`;
 }
 
 /**

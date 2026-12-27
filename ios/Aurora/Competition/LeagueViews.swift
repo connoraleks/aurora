@@ -401,18 +401,32 @@ struct LeagueRowLink: View {
             duelInvites: duels.filter { $0.row.status == "pending" && $0.row.opponentId == me }.count,
             duelsRunning: duels.filter { $0.row.status == "active" }.count
         )
-        NavigationLink(value: LeagueRoute()) {
+        SocialRowLink(route: LeagueRoute(), symbol: "trophy", title: text.title, detail: text.detail, answer: text.answer)
+    }
+}
+
+/// One slim row of Social's Friends half that opens a page of its own.
+struct SocialRowLink<Route: Hashable & Codable>: View {
+    let route: Route
+    let symbol: String
+    let title: String
+    let detail: String
+    /// Someone waits for an answer there: the line is in the accent color.
+    var answer = false
+
+    var body: some View {
+        NavigationLink(value: route) {
             HStack(spacing: 12) {
-                Image(systemName: "trophy")
+                Image(systemName: symbol)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.accent)
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(Theme.accentSoft))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(text.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                    Text(text.detail).font(.caption.weight(text.answer ? .semibold : .regular))
-                        .foregroundStyle(text.answer ? Theme.accent : Theme.inkMuted)
+                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    Text(detail).font(.caption.weight(answer ? .semibold : .regular))
+                        .foregroundStyle(answer ? Theme.accent : Theme.inkMuted)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)

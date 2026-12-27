@@ -23,6 +23,7 @@ import {
   noMeetingLine,
   peopleStatus,
   pollsStatus,
+  readingSince,
   reportsStatus,
   libraryStatus,
   voteStatus,
@@ -89,6 +90,8 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       getClubLibraryLatest(club.id),
     ]);
   const viewerId = viewer?.id ?? null;
+  const today = dayKey(new Date(), timeZone);
+  const since = readingSince(current?.started_at ?? null, today, timeZone);
   const memberName = (id: string) =>
     id === viewerId ? "You" : (club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member");
   // Someone who left the club since: the row names the book without them.
@@ -211,6 +214,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                   <span className="text-sm text-ink-muted">
                     <AuthorLinks authors={current.book.authors} />
                   </span>
+                  {since && <span className="text-xs text-ink-muted">{since}</span>}
                   {/* A full 44px line with a chevron, so it reads as something to tap. */}
                   <Link
                     href={`/clubs/${club.id}/books`}
@@ -264,7 +268,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                   clubBookId={current.id}
                   title={current.book.title}
                   finishBy={current.finish_by}
-                  today={dayKey(new Date(), timeZone)}
+                  today={today}
                   canEdit={isAdmin}
                 />
               </>
