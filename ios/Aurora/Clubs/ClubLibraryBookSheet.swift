@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// One book of the club's shelf: how you'd open it, and where everyone is (ShelfPanel on the
+/// One book of the club's library: how you'd open it, and where everyone is (LibraryPanel on the
 /// website). A free book opens for anyone. A book the club is reading opens from your own copy,
 /// wherever you keep it; nobody else sees whether you have one.
-struct ClubShelfBookSheet: View {
-    let model: ClubShelfModel
+struct ClubLibraryBookSheet: View {
+    let model: ClubLibraryModel
     let bookId: UUID
     @Environment(ShelfModel.self) private var shelf
     @Environment(LibraryStore.self) private var library
@@ -24,7 +24,7 @@ struct ClubShelfBookSheet: View {
     /// The club is reading it, or it's up next.
     private var read: ClubBook? { model.reads.first { $0.bookId == bookId } }
     /// It's one of the free books.
-    private var free: ClubShelfBook? { model.free.first { $0.id == bookId } }
+    private var free: ClubLibraryBook? { model.free.first { $0.id == bookId } }
     private var book: BookSummary? { read?.book ?? free?.book.summary }
     private var entry: ShelfEntry? { shelf.entry(bookId: bookId) }
 
@@ -36,7 +36,7 @@ struct ClubShelfBookSheet: View {
                         header(book)
                         if let free { freeEditions(free) } else { yourCopies }
                         inTheClub
-                        Text(free == nil ? ClubShelf.ownCopyNote : ClubShelf.freeNote)
+                        Text(free == nil ? ClubLibrary.ownCopyNote : ClubLibrary.freeNote)
                             .font(.footnote)
                             .foregroundStyle(Theme.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -54,7 +54,7 @@ struct ClubShelfBookSheet: View {
             .sheetCloseToolbarItem(.trailing)
             .socialDestinations(api: api)
             .ownFiles(ownFile, entry: entry, api: api)
-            .asksFirst("Take \(book?.title ?? "this book") off the club shelf?", isPresented: $removing, confirm: "Remove",
+            .asksFirst("Take \(book?.title ?? "this book") out of the club library?", isPresented: $removing, confirm: "Remove",
                        message: "Anyone reading it keeps their copy and their place.") { remove() }
             .errorAlert($error)
         }
@@ -89,7 +89,7 @@ struct ClubShelfBookSheet: View {
     /// "Mary Shelley · 1818 · You're at 42%".
     private func details(_ book: BookSummary) -> String {
         let year = read == nil ? free?.book.publishedYear.map(String.init) : nil
-        return [book.authors.joined(separator: ", "), year, ClubShelf.yourPlaceText(model.mine(bookId))]
+        return [book.authors.joined(separator: ", "), year, ClubLibrary.yourPlaceText(model.mine(bookId))]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
@@ -99,7 +99,7 @@ struct ClubShelfBookSheet: View {
     private var audiobook: LocalBook? { entry.flatMap { library.audiobook(for: $0.id) } }
 
     /// The free ebook and audiobook. One you have already opens from where you keep it.
-    private func freeEditions(_ free: ClubShelfBook) -> some View {
+    private func freeEditions(_ free: ClubLibraryBook) -> some View {
         let reads = ebook != nil || free.book.standardEbooksId != nil
         let listens = audiobook != nil || free.book.librivoxId != nil
         return VStack(spacing: 0) {
@@ -196,7 +196,7 @@ struct ClubShelfBookSheet: View {
 
     @ViewBuilder
     private var inTheClub: some View {
-        let places = ClubShelf.places(in: bookId, model.copies)
+        let places = ClubLibrary.places(in: bookId, model.copies)
         if !places.isEmpty || free != nil {
             BookPageCard(title: "In the club") {
                 VStack(spacing: 0) {
@@ -215,7 +215,7 @@ struct ClubShelfBookSheet: View {
         }
     }
 
-    private func row(_ copy: ClubShelf.Copy) -> some View {
+    private func row(_ copy: ClubLibrary.Copy) -> some View {
         let member = model.member(copy.userId)
         return HStack(spacing: 10) {
             PersonLink(username: member?.profile?.username) {
@@ -227,13 +227,13 @@ struct ClubShelfBookSheet: View {
                 .frame(minHeight: 44)
             }
             Spacer(minLength: 8)
-            Text(ClubShelf.placeText(copy)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.inkMuted)
+            Text(ClubLibrary.placeText(copy)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.inkMuted)
         }
         .padding(.vertical, 2)
     }
 
     /// "Ana added it Dec 20", with Remove for her and the admins.
-    private func added(_ free: ClubShelfBook) -> some View {
+    private func added(_ free: ClubLibraryBook) -> some View {
         let day = Timestamp.short(free.createdAt)
         let who = free.addedBy.flatMap { $0 == model.me ? "You" : model.member($0)?.name }
         return HStack(spacing: 10) {
@@ -242,7 +242,7 @@ struct ClubShelfBookSheet: View {
             if model.canRemove(free) {
                 Button("Remove") { removing = true }
                     .buttonStyle(.smallPill)
-                    .accessibilityLabel("Remove \(free.book.title) from the club shelf")
+                    .accessibilityLabel("Remove \(free.book.title) from the club library")
             }
         }
         .padding(.top, 12)

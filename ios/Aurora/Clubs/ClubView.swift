@@ -32,7 +32,7 @@ struct ClubView: View {
     @State private var unread: [UUID: Int] = [:]
     @State private var overlaps: [WishlistOverlap] = []
     @State private var wishlists: [ClubWishlistShare] = []
-    /// The club shelf's free books: how many, and the last one added.
+    /// The club library's free books: how many, and the last one added.
     @State private var freeBooks: (count: Int, latest: (title: String, addedBy: UUID?)?) = (0, nil)
     @State private var openReports = 0
     /// The club's chat; nil when an admin switched it off.
@@ -280,7 +280,7 @@ struct ClubView: View {
             ? [HubRow(route: .reports(club.id), title: "Reports", status: ClubHub.reports(open: openReports), badge: "\(openReports)")] : []
         // Then the chat, right under the book: talk is the everyday thing here.
         var items: [HubRow] = reports + (chat.map { [chatRow($0)] } ?? []) + [
-            HubRow(route: .shelf(club.id), title: "Club shelf", status: shelfStatus(club)),
+            HubRow(route: .library(club.id), title: "Club library", status: libraryStatus(club)),
             HubRow(route: .vote(club.id), title: "Next book vote", status: vote.line, badge: vote.badge),
             HubRow(route: .polls(club.id), title: "Polls", status: ClubHub.polls(open: polls.filter(\.isOpen).count)),
             HubRow(route: .wishlists(club.id), title: "Wishlists",
@@ -311,8 +311,8 @@ struct ClubView: View {
         .glassPanel(padding: 0)
     }
 
-    private func shelfStatus(_ club: AuroraAPI.ClubDetail) -> String {
-        ClubHub.shelf(count: freeBooks.count, latest: freeBooks.latest.map { latest -> (title: String, by: String?) in
+    private func libraryStatus(_ club: AuroraAPI.ClubDetail) -> String {
+        ClubHub.library(count: freeBooks.count, latest: freeBooks.latest.map { latest -> (title: String, by: String?) in
             let adder = club.members.first { $0.userId == latest.addedBy }
             return (latest.title, adder.map { $0.userId == me ? "You" : $0.name })
         })
@@ -353,7 +353,7 @@ struct ClubView: View {
             async let pastTask: [ClubBook] = api.finishedClubBooks(clubId: clubId)
             async let unreadTask: [UUID: Int] = api.clubDiscussionUnread(clubId: clubId)
             async let chatTask: Conversation? = api.clubChat(clubId)
-            async let shelfTask = api.clubShelfLatest(clubId: clubId)
+            async let libraryTask = api.clubLibraryLatest(clubId: clubId)
             if let current = detail.current {
                 progress = (try? await api.membersProgress(bookId: current.bookId, userIds: detail.members.map(\.userId))) ?? []
             } else {
@@ -370,7 +370,7 @@ struct ClubView: View {
             overlaps = (try? await overlapTask) ?? []
             wishlists = (try? await wishlistsTask) ?? []
             chat = await chatTask
-            freeBooks = (try? await shelfTask) ?? (count: 0, latest: nil)
+            freeBooks = (try? await libraryTask) ?? (count: 0, latest: nil)
             if detail.myRole.isAdmin { openReports = await api.openReportCount(clubId: clubId) }
             if let url = detail.current?.book.coverURL, backdrop == nil {
                 backdrop = await CoverLoader.image(for: url)

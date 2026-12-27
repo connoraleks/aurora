@@ -2,16 +2,16 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { classicsToTry, type FreeBook, type ShelfAddError, type ShelfCopy } from "@/domain/club-shelf";
+import { classicsToTry, type FreeBook, type LibraryAddError, type LibraryCopy } from "@/domain/club-library";
 import { sameTitle } from "@/domain/get-a-copy";
 import { catalogMatches, searchFreeBooks, SearchUnavailableError } from "@/lib/book-search";
 import { ensureFreeEdition } from "@/lib/book-sources";
 import { candidateSchema, upsertCandidate } from "@/lib/catalog-add";
-import { BOOK_CARD_COLUMNS, CLUB_SHELF_COLUMNS, CLUB_SHELF_COPY_COLUMNS, CLUB_SHELF_LATEST_COLUMNS } from "@/lib/reads";
+import { BOOK_CARD_COLUMNS, CLUB_LIBRARY_COLUMNS, CLUB_LIBRARY_COPY_COLUMNS, CLUB_LIBRARY_LATEST_COLUMNS } from "@/lib/reads";
 import { createClient } from "@/lib/supabase/server";
 
-/** A free book on a club's shelf. */
-export interface ClubShelfBook {
+/** A free book in a club's library. */
+export interface ClubLibraryBook {
   book_id: string;
   added_by: string | null;
   created_at: string;
@@ -26,25 +26,25 @@ export interface ClubShelfBook {
   };
 }
 
-/** The free books on a club's shelf, newest first. Empty before the shelf's migration is live. */
-export async function getClubShelf(clubId: string): Promise<ClubShelfBook[]> {
+/** The free books in a club's library, newest first. Empty before its migration is live. */
+export async function getClubLibrary(clubId: string): Promise<ClubLibraryBook[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("club_shelf_books")
-    .select(CLUB_SHELF_COLUMNS)
+    .from("club_library_books")
+    .select(CLUB_LIBRARY_COLUMNS)
     .eq("club_id", clubId)
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) return [];
-  return (data as unknown as (Omit<ClubShelfBook, "book"> & { book: ClubShelfBook["book"] | null })[]).filter((r): r is ClubShelfBook => !!r.book);
+  return (data as unknown as (Omit<ClubLibraryBook, "book"> & { book: ClubLibraryBook["book"] | null })[]).filter((r): r is ClubLibraryBook => !!r.book);
 }
 
 /** The club page's row: how many free books there are and the latest. */
-export async function getClubShelfLatest(clubId: string): Promise<{ count: number; latest: { title: string; addedBy: string | null } | null }> {
+export async function getClubLibraryLatest(clubId: string): Promise<{ count: number; latest: { title: string; addedBy: string | null } | null }> {
   const supabase = await createClient();
   const { data, count, error } = await supabase
-    .from("club_shelf_books")
-    .select(CLUB_SHELF_LATEST_COLUMNS, { count: "exact" })
+    .from("club_library_books")
+    .select(CLUB_LIBRARY_LATEST_COLUMNS, { count: "exact" })
     .eq("club_id", clubId)
     .order("created_at", { ascending: false })
     .limit(1);
@@ -53,16 +53,16 @@ export async function getClubShelfLatest(clubId: string): Promise<{ count: numbe
 }
 
 /** Where the club's members are in these books. RLS leaves out private readers and private books. */
-export async function getShelfCopies(bookIds: string[], memberIds: string[]): Promise<ShelfCopy[]> {
+export async function getLibraryCopies(bookIds: string[], memberIds: string[]): Promise<LibraryCopy[]> {
   if (!bookIds.length || !memberIds.length) return [];
   const supabase = await createClient();
-  const { data } = await supabase.from("user_books").select(CLUB_SHELF_COPY_COLUMNS).in("book_id", bookIds).in("user_id", memberIds).limit(1000);
-  return ((data ?? []) as ShelfCopy[]).map((c) => ({ ...c, progress_percent: Number(c.progress_percent) }));
+  const { data } = await supabase.from("user_books").select(CLUB_LIBRARY_COPY_COLUMNS).in("book_id", bookIds).in("user_id", memberIds).limit(1000);
+  return ((data ?? []) as LibraryCopy[]).map((c) => ({ ...c, progress_percent: Number(c.progress_percent) }));
 }
 
-/** What's on the shelf already, to mark it in the list. */
-async function shelfTitles(supabase: SupabaseClient, clubId: string): Promise<{ id: string; title: string }[]> {
-  const { data } = await supabase.from("club_shelf_books").select("book:books(id, title)").eq("club_id", clubId).limit(200);
+/** What's in the library already, to mark it in the list. */
+async function libraryTitles(supabase: SupabaseClient, clubId: string): Promise<{ id: string; title: string }[]> {
+  const { data } = await supabase.from("club_library_books").select("book:books(id, title)").eq("club_id", clubId).limit(200);
   return ((data ?? []) as unknown as { book: { id: string; title: string } | null }[]).flatMap((r) => (r.book ? [r.book] : []));
 }
 
@@ -71,7 +71,7 @@ async function shelfTitles(supabase: SupabaseClient, clubId: string): Promise<{ 
  * yet when nothing is. Throws SearchUnavailableError when the search can't be reached.
  */
 export async function findFreeBooks(supabase: SupabaseClient, clubId: string, query: string, lang: string): Promise<FreeBook[]> {
-  const shelf = await shelfTitles(supabase, clubId);
+  const shelf = await libraryTitles(supabase, clubId);
   if (query.trim().length < 2) return suggestedBooks(supabase, shelf);
 
   const found = await searchFreeBooks(query, lang);
@@ -94,7 +94,7 @@ export async function findFreeBooks(supabase: SupabaseClient, clubId: string, qu
       publishedYear: candidate.publishedYear,
       ebook: !!(sources.standardEbooksId ?? known?.standard_ebooks_id),
       audiobook: !!(sources.librivoxId ?? known?.librivox_id),
-      onShelf: !!bookId && ids.has(bookId),
+      inLibrary: !!bookId && ids.has(bookId),
       candidate,
     };
   });
@@ -123,7 +123,7 @@ async function suggestedBooks(supabase: SupabaseClient, shelf: { id: string; tit
       publishedYear: row?.published_year ?? null,
       ebook: true,
       audiobook: true,
-      onShelf: false,
+      inLibrary: false,
       candidate: row
         ? null
         : { title: c.title, subtitle: null, authors: [c.author], coverUrl: null, publishedYear: null, pageCount: null, isbn13: null, openLibraryId: null, googleBooksId: null },
@@ -131,19 +131,19 @@ async function suggestedBooks(supabase: SupabaseClient, shelf: { id: string; tit
   });
 }
 
-/** What puts a book on a shelf: its catalog id, or a result of findFreeBooks. */
-export const shelfAddSchema = z.union([z.object({ bookId: z.uuid() }), z.object({ candidate: candidateSchema })]);
+/** What puts a book in the library: its catalog id, or a result of findFreeBooks. */
+export const libraryAddSchema = z.union([z.object({ bookId: z.uuid() }), z.object({ candidate: candidateSchema })]);
 
 /**
- * Puts a free book on a club's shelf, as the signed-in reader: the database checks they're in the
+ * Puts a free book in a club's library, as the signed-in reader: the database checks they're in the
  * club and that the book is free. Adding one that's there already is fine.
  */
-export async function addToClubShelf(
+export async function addToClubLibrary(
   supabase: SupabaseClient,
   clubId: string,
-  book: z.infer<typeof shelfAddSchema>,
+  book: z.infer<typeof libraryAddSchema>,
   lang: string,
-): Promise<{ bookId: string } | { error: ShelfAddError }> {
+): Promise<{ bookId: string } | { error: LibraryAddError }> {
   let bookId: string | null;
   if ("bookId" in book) bookId = book.bookId;
   else {
@@ -168,11 +168,11 @@ export async function addToClubShelf(
   const free = await ensureFreeEdition(supabase, bookId);
   if (free !== "free") return { error: free };
 
-  const { error } = await supabase.from("club_shelf_books").insert({ club_id: clubId, book_id: bookId });
-  // 23505: it's on the shelf already.
+  const { error } = await supabase.from("club_library_books").insert({ club_id: clubId, book_id: bookId });
+  // 23505: it's in the library already.
   if (!error || error.code === "23505") return { bookId };
-  if (error.message.includes("club_shelf_full")) return { error: "full" };
-  console.warn("Adding to a club's shelf failed", error.message);
+  if (error.message.includes("club_library_full")) return { error: "full" };
+  console.warn("Adding to a club's library failed", error.message);
   return { error: "failed" };
 }
 

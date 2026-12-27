@@ -12,7 +12,7 @@
  *
  * How to ask:
  *   - From a row that ties a reader or a club to a book (user_books, club_books,
- *     club_shelf_books, progress_events, reading_presence, quotes, top_books): embed
+ *     club_library_books, progress_events, reading_presence, quotes, top_books): embed
  *     `book:shown_book(id, title, authors, cover_url)` where you would have written
  *     `book:books(...)`. Rules 1 and 2.
  *   - For a book on its own (`from("books")`, or `book:books(...)` under a row with no

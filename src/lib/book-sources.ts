@@ -108,7 +108,7 @@ async function lookUpLibrivox(book: Pick<SourcesRow, "title" | "authors">): Prom
 }
 
 /**
- * Makes sure we know where a book can be had for free, before it goes on a club's shelf. Only
+ * Makes sure we know where a book can be had for free, before it goes in a club's library. Only
  * Standard Ebooks and LibriVox count: both only take books that are out of copyright in the US.
  * Asks again when the first lookup found neither, or only the ebook, since both keep adding
  * books and Open Library knows only part of LibriVox's list.
@@ -131,7 +131,7 @@ export async function ensureFreeEdition(supabase: SupabaseClient, bookId: string
       // The first time anyone asked about this book: keep the rest of the answer too.
       if (!book.sources_checked_at) await saveSources(book.id, found);
     } catch (reason) {
-      console.warn("Club shelf: Open Library lookup failed", reason);
+      console.warn("Club library: Open Library lookup failed", reason);
       unreachable = true;
     }
   }

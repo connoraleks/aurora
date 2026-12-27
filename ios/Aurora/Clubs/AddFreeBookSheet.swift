@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// "Add a free book" to the club's shelf (the website's /clubs/[id]/shelf/add): a search of the
+/// "Add a free book" to the club's library (the website's /clubs/[id]/library/add): a search of the
 /// books Standard Ebooks and LibriVox have, with a few classics to start from.
 struct AddFreeBookSheet: View {
-    let model: ClubShelfModel
+    let model: ClubLibraryModel
     @State private var query = ""
     /// Before anything is typed. Kept, so adding one marks it here instead of swapping the list.
     @State private var classics: [FreeBook] = []
@@ -36,7 +36,7 @@ struct AddFreeBookSheet: View {
                     if let failure { Text(failure).font(.subheadline).foregroundStyle(Theme.inkMuted) }
                     if nothing { EmptyNote("No free edition found", detail: "Try fewer words, or the original title.") }
                     if !books.isEmpty { list }
-                    Text(ClubShelf.addNote)
+                    Text(ClubLibrary.addNote)
                         .font(.footnote)
                         .foregroundStyle(Theme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -88,8 +88,8 @@ struct AddFreeBookSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            if book.onShelf || added.contains(book.id) {
-                Text("On the shelf").font(.footnote).foregroundStyle(Theme.inkMuted)
+            if book.inLibrary || added.contains(book.id) {
+                Text("In the library").font(.footnote).foregroundStyle(Theme.inkMuted)
             } else {
                 Button(saving.contains(book.id) ? "Adding…" : "Add") { add(book) }
                     .buttonStyle(.smallPill)
@@ -127,7 +127,7 @@ struct AddFreeBookSheet: View {
     private func add(_ book: FreeBook) {
         saving.insert(book.id)
         Task {
-            if await performed($error, { try await model.api.addToClubShelf(clubId: model.clubId, book: book) }) {
+            if await performed($error, { try await model.api.addToClubLibrary(clubId: model.clubId, book: book) }) {
                 added.insert(book.id)
                 Haptics.success()
                 await model.load()

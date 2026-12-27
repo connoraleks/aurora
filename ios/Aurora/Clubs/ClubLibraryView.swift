@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The club's books on one shelf (the website's /clubs/[id]/shelf matches): the ones it's reading,
+/// The club's books in one place (the website's /clubs/[id]/library matches): the ones it's reading,
 /// which each member opens from their own copy, and free ones anyone in it can open. A book opens a
-/// sheet that says how you'd read it and where everyone is (ClubShelfBookSheet).
-struct ClubShelfView: View {
-    @State private var model: ClubShelfModel
+/// sheet that says how you'd read it and where everyone is (ClubLibraryBookSheet).
+struct ClubLibraryView: View {
+    @State private var model: ClubLibraryModel
     @Environment(ShelfModel.self) private var shelf
     @Environment(LibraryStore.self) private var library
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -15,7 +15,7 @@ struct ClubShelfView: View {
     private struct OpenedBook: Identifiable { let id: UUID }
 
     init(api: AuroraAPI, clubId: UUID) {
-        _model = State(initialValue: ClubShelfModel(api: api, clubId: clubId))
+        _model = State(initialValue: ClubLibraryModel(api: api, clubId: clubId))
     }
 
     /// Your bookcase's boards. The labels need one to sit on: walnut when your own bookcase has none.
@@ -34,7 +34,7 @@ struct ClubShelfView: View {
                         } else {
                             grid {
                                 ForEach(model.reads) { read in
-                                    tile(read.book, label: ClubShelf.clubReadLabel(read.book.title, mine: model.mine(read.bookId), files: files(read.bookId)))
+                                    tile(read.book, label: ClubLibrary.clubReadLabel(read.book.title, mine: model.mine(read.bookId), files: files(read.bookId)))
                                 }
                             }
                         }
@@ -48,13 +48,13 @@ struct ClubShelfView: View {
                         } else {
                             grid {
                                 ForEach(model.free) { free in
-                                    tile(free.book.summary, label: ClubShelf.freeBookLabel(free.book.title, mine: model.mine(free.id),
+                                    tile(free.book.summary, label: ClubLibrary.freeBookLabel(free.book.title, mine: model.mine(free.id),
                                                                                            readers: model.readers(of: free.id), editions: free.book.editions))
                                 }
                             }
                         }
                     }
-                    Text(ClubShelf.shelfNote)
+                    Text(ClubLibrary.libraryNote)
                         .font(.footnote)
                         .foregroundStyle(Theme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -73,7 +73,7 @@ struct ClubShelfView: View {
         }
         .ambientBackground()
         .scrollContentBackground(.hidden)
-        .navigationTitle("Club shelf")
+        .navigationTitle("Club library")
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
         .toolbar {
@@ -81,7 +81,7 @@ struct ClubShelfView: View {
                 if model.club != nil {
                     Button { adding = true } label: { Image(systemName: "plus").columnGlyph() }
                         .accessibilityLabel("Add a free book")
-                        .columnToolbarMeasured("club-shelf-add")
+                        .columnToolbarMeasured("club-library-add")
                 }
             }
         }
@@ -90,10 +90,10 @@ struct ClubShelfView: View {
             await model.load()
         }
         .refreshable { await model.load() }
-        .sheet(item: $opened) { ClubShelfBookSheet(model: model, bookId: $0.id) }
+        .sheet(item: $opened) { ClubLibraryBookSheet(model: model, bookId: $0.id) }
         .sheet(isPresented: $adding) { AddFreeBookSheet(model: model) }
         .errorAlert($model.error)
-        .usageScreen("Club shelf")
+        .usageScreen("Club library")
     }
 
     private func section<Books: View>(_ title: String, count: Int, @ViewBuilder books: () -> Books) -> some View {
@@ -134,8 +134,8 @@ struct ClubShelfView: View {
     }
 
     /// Your own files of a book. Only this device knows.
-    private func files(_ bookId: UUID) -> ClubShelf.Editions {
-        guard let entry = shelf.entry(bookId: bookId) else { return ClubShelf.Editions() }
-        return ClubShelf.Editions(ebook: library.readable(for: entry.id) != nil, audiobook: library.audiobook(for: entry.id) != nil)
+    private func files(_ bookId: UUID) -> ClubLibrary.Editions {
+        guard let entry = shelf.entry(bookId: bookId) else { return ClubLibrary.Editions() }
+        return ClubLibrary.Editions(ebook: library.readable(for: entry.id) != nil, audiobook: library.audiobook(for: entry.id) != nil)
     }
 }

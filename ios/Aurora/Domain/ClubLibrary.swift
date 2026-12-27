@@ -1,19 +1,19 @@
 import Foundation
 
-/// What the club shelf says about its books, the same as the website's src/domain/club-shelf.ts:
-/// the label on the shelf's edge, who is where, and the notes. ClubShelfTests repeats the
+/// What the club library says about its books, the same as the website's src/domain/club-library.ts:
+/// the label on the shelf's edge, who is where, and the notes. ClubLibraryTests repeats the
 /// website's test cases.
 ///
 /// "Free for everyone" means a Standard Ebooks or LibriVox edition: both only take books that are
 /// out of copyright in the US. The club never learns which books or files a member has. A book's
 /// label about your copy is worked out on this device alone.
-enum ClubShelf {
+enum ClubLibrary {
     static let freeNote = "Out of copyright in the US. If you live somewhere else, check your country's rules."
-    static let shelfNote = "Your own copies open from your own storage. The club never sees which books you have."
+    static let libraryNote = "Your own copies open from your own storage. The club never sees which books you have."
     static let ownCopyNote = "Everyone opens their own copy. The club only sees your progress."
     static let addNote = "Any member can add one. Only books that are out of copyright in the US show up here, because everyone in the club can open them."
 
-    /// Someone's copy of a book on the shelf, as far as you may see it.
+    /// Someone's copy of a book in the library, as far as you may see it.
     struct Copy: Decodable, Equatable {
         let userId: UUID
         let bookId: UUID

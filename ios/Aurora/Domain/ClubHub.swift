@@ -42,9 +42,9 @@ enum ClubHub {
     /// The Chat row: the last thing said, or an invitation to start.
     static func chat(last: String?) -> String { last ?? "Say hello to the club" }
 
-    /// The Club shelf row: how many free books stand there, and who added the last one ("You",
+    /// The Club library row: how many free books stand there, and who added the last one ("You",
     /// a name, or nil when they've left).
-    static func shelf(count: Int, latest: (title: String, by: String?)?) -> String {
+    static func library(count: Int, latest: (title: String, by: String?)?) -> String {
         guard count > 0 else { return "Free books everyone can open" }
         let free = "\(count) free \(count == 1 ? "book" : "books")"
         guard let latest else { return free }

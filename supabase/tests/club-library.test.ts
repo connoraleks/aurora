@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "./harness";
 
-/** The club shelf (20270331000100_club_shelf.sql): who sees it, who adds, who takes away, and what may stand on it. */
+/** The club library (20270331000100_club_library.sql): who sees it, who adds, who takes away, and what may stand on it. */
 
 let db: TestDb;
 let owner: string;
@@ -22,11 +22,11 @@ async function book(title: string, free: { se?: string; librivox?: string; guten
 }
 
 const add = (user: string, bookId: string, club = clubId) =>
-  db.as(user, (q) => q("insert into public.club_shelf_books (club_id, book_id) values ($1, $2)", [club, bookId]));
+  db.as(user, (q) => q("insert into public.club_library_books (club_id, book_id) values ($1, $2)", [club, bookId]));
 const shelf = (user: string) =>
-  db.as(user, (q) => q<{ book_id: string; added_by: string | null }>("select book_id, added_by from public.club_shelf_books where club_id = $1 order by created_at", [clubId]));
+  db.as(user, (q) => q<{ book_id: string; added_by: string | null }>("select book_id, added_by from public.club_library_books where club_id = $1 order by created_at", [clubId]));
 const remove = (user: string, bookId: string) =>
-  db.as(user, (q) => q("delete from public.club_shelf_books where club_id = $1 and book_id = $2 returning book_id", [clubId, bookId]));
+  db.as(user, (q) => q("delete from public.club_library_books where club_id = $1 and book_id = $2 returning book_id", [clubId, bookId]));
 
 beforeAll(async () => {
   db = await createTestDb();
@@ -42,7 +42,7 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("the club shelf", () => {
+describe("the club library", () => {
   it("lets any member add a free book, and shows it to the club only", async () => {
     const ebook = await book("Frankenstein", { se: "mary-shelley/frankenstein" });
     const audio = await book("Dracula", { librivox: "271" });
@@ -53,7 +53,7 @@ describe("the club shelf", () => {
       { book_id: audio, added_by: ben },
     ]);
     expect(await shelf(outsider)).toEqual([]);
-    await expect(db.as(null, (q) => q("select 1 from public.club_shelf_books"))).rejects.toThrow(/permission denied/);
+    await expect(db.as(null, (q) => q("select 1 from public.club_library_books"))).rejects.toThrow(/permission denied/);
   });
 
   it("turns away someone who isn't in the club", async () => {
@@ -71,19 +71,19 @@ describe("the club shelf", () => {
   it("can't be filled in as somebody else, given another reason, or changed afterwards", async () => {
     const b = await book("Emma", { se: "jane-austen/emma" });
     await expect(
-      db.as(ana, (q) => q("insert into public.club_shelf_books (club_id, book_id, added_by) values ($1, $2, $3)", [clubId, b, ben])),
+      db.as(ana, (q) => q("insert into public.club_library_books (club_id, book_id, added_by) values ($1, $2, $3)", [clubId, b, ben])),
     ).rejects.toThrow(/permission denied/);
     await expect(
-      db.as(ana, (q) => q("insert into public.club_shelf_books (club_id, book_id, reason) values ($1, $2, 'bought_it')", [clubId, b])),
+      db.as(ana, (q) => q("insert into public.club_library_books (club_id, book_id, reason) values ($1, $2, 'bought_it')", [clubId, b])),
     ).rejects.toThrow(/permission denied/);
-    await expect(db.admin("insert into public.club_shelf_books (club_id, book_id, reason) values ($1, $2, 'bought_it')", [clubId, b])).rejects.toThrow(/reason/);
-    await expect(db.as(ana, (q) => q("update public.club_shelf_books set book_id = $1", [b]))).rejects.toThrow(/permission denied/);
+    await expect(db.admin("insert into public.club_library_books (club_id, book_id, reason) values ($1, $2, 'bought_it')", [clubId, b])).rejects.toThrow(/reason/);
+    await expect(db.as(ana, (q) => q("update public.club_library_books set book_id = $1", [b]))).rejects.toThrow(/permission denied/);
   });
 
   it("holds a book once, whoever adds it again", async () => {
     const b = await book("Middlemarch", { se: "george-eliot/middlemarch" });
     await add(ana, b);
-    await db.as(ben, (q) => q("insert into public.club_shelf_books (club_id, book_id) values ($1, $2) on conflict do nothing", [clubId, b]));
+    await db.as(ben, (q) => q("insert into public.club_library_books (club_id, book_id) values ($1, $2) on conflict do nothing", [clubId, b]));
     expect((await shelf(ben)).filter((r) => r.book_id === b)).toEqual([{ book_id: b, added_by: ana }]);
   });
 
@@ -113,10 +113,10 @@ describe("the club shelf", () => {
     const big = await db.as(owner, async (q) => (await q<{ id: string }>("select public.create_club('Full Shelf') as id"))[0].id);
     await db.admin(
       `with b as (insert into public.books (title, authors, librivox_id) select 'Filler ' || n, '{A Writer}', (5000 + n)::text from generate_series(1, 200) n returning id)
-       insert into public.club_shelf_books (club_id, book_id, added_by) select $1, id, $2 from b`,
+       insert into public.club_library_books (club_id, book_id, added_by) select $1, id, $2 from b`,
       [big, owner],
     );
-    await expect(add(owner, await book("One Too Many", { librivox: "9001" }), big)).rejects.toThrow(/club_shelf_full/);
+    await expect(add(owner, await book("One Too Many", { librivox: "9001" }), big)).rejects.toThrow(/club_library_full/);
   });
 });
 
@@ -124,7 +124,7 @@ describe("the cover a shelf book wears", () => {
   const cover = async (user: string, bookId: string) =>
     (
       await db.as(user, (q) =>
-        q<{ cover_url: string }>("select b.cover_url from public.club_shelf_books s cross join lateral public.shown_book(s) b where s.club_id = $1 and s.book_id = $2", [clubId, bookId]),
+        q<{ cover_url: string }>("select b.cover_url from public.club_library_books s cross join lateral public.shown_book(s) b where s.club_id = $1 and s.book_id = $2", [clubId, bookId]),
       )
     )[0].cover_url;
 
@@ -150,15 +150,15 @@ describe("when two entries become one", () => {
     await add(ben, kept);
     await add(ana, joined);
     await add(ben, joined, other);
-    await db.admin("update public.club_shelf_books set created_at = now() - interval '1 day' where book_id = $1", [joined]);
+    await db.admin("update public.club_library_books set created_at = now() - interval '1 day' where book_id = $1", [joined]);
     const [{ ok }] = await db.admin<{ ok: boolean }>("select app.join_books($1, $2, 'test') as ok", [kept, joined]);
     expect(ok).toBe(true);
     expect((await shelf(owner)).filter((r) => [kept, joined].includes(r.book_id))).toEqual([{ book_id: kept, added_by: ana }]);
-    expect(await db.admin("select book_id from public.club_shelf_books where club_id = $1", [other])).toEqual([{ book_id: kept }]);
+    expect(await db.admin("select book_id from public.club_library_books where club_id = $1", [other])).toEqual([{ book_id: kept }]);
     // An app still showing the old entry adds the one that was kept.
-    await db.admin("delete from public.club_shelf_books where club_id = $1", [other]);
+    await db.admin("delete from public.club_library_books where club_id = $1", [other]);
     await add(ben, joined, other);
-    expect(await db.admin("select book_id from public.club_shelf_books where club_id = $1", [other])).toEqual([{ book_id: kept }]);
+    expect(await db.admin("select book_id from public.club_library_books where club_id = $1", [other])).toEqual([{ book_id: kept }]);
   });
 });
 

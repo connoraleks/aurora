@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { preferredLanguage } from "@/domain/covers";
 import { SearchUnavailableError } from "@/lib/book-search";
-import { findFreeBooks } from "@/lib/club-shelf";
+import { findFreeBooks } from "@/lib/club-library";
 import { rateLimited, withinRateLimit } from "@/lib/rate-limit";
 import { authenticateRequest } from "@/lib/supabase/request";
 
 /**
- * GET /api/v1/books/free?club=ID&q=frankenstein: free books to put on a club's shelf (Standard
+ * GET /api/v1/books/free?club=ID&q=frankenstein: free books to put in a club's library (Standard
  * Ebooks and LibriVox editions). With no `q`, a few classics the club doesn't have yet.
  */
 export async function GET(request: Request) {

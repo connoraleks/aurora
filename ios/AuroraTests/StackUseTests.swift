@@ -113,7 +113,7 @@ final class StackUseTests: XCTestCase {
             try check("Messages, \(wide)", page(list), reader, size: size, for: 1)
             try check("Chat, \(wide)", page(ChatView(api: reader.api, route: .conversation(ShowcaseChats.club))), reader, size: size, for: 1.5)
             try check("Club, \(wide)", page(ClubView(api: reader.api, clubId: ShowcaseFixtures.club)), reader, size: size, for: 1.5)
-            try check("Club shelf, \(wide)", page(ClubShelfView(api: reader.api, clubId: ShowcaseFixtures.club)), reader, size: size, for: 1.5)
+            try check("Club library, \(wide)", page(ClubLibraryView(api: reader.api, clubId: ShowcaseFixtures.club)), reader, size: size, for: 1.5)
         }
     }
 

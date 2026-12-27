@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { BookGlow, CoverReflection, ShelfEdgeLabel, shelfProps } from "./shelf-look";
 
 /**
- * Covers standing on boards, as many to a row as fit: your bookcase and a club's shelf. Each
+ * Covers standing on boards, as many to a row as fit: your bookcase and a club's library. Each
  * `<li>` in it starts with a `<ShelfPlank />` when the look has a shelf style.
  */
 export function CoverShelf({ look, className, ...props }: { look?: Pick<ShelfLook, "shelf" | "back"> | null } & ComponentProps<"ul">) {

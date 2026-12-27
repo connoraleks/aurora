@@ -6,7 +6,7 @@ import SwiftUI
 /// Debug-only: runs the real app, signed in as a fictional reader, against fixture data
 /// served in-process, for the website's showcase screenshots and clips. Launch with
 /// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, history, goals, profile, library, social, friends, messages, chat, chat-friend, you, search, author, reader, book, book-finished, book-new,
-/// friend, league, club-books, club-people, club-polls, club-goal, club-wishlists, club-shelf)
+/// friend, league, club-books, club-people, club-polls, club-goal, club-wishlists, club-library)
 /// and `-showcaseScript <name>` to play a scripted interaction (ShowcaseDriver).
 /// and optionally `-showcaseTheme paper` (Night is the default) and `-showcaseReader sepia`
 /// (the reader's own settings, see `applyReaderOptions`).

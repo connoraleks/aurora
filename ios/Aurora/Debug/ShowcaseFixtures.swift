@@ -34,7 +34,7 @@ enum ShowcaseFixtures {
         (tide, "The Tidewater Almanac", "Noor Haddad"),
     ]
 
-    // The club shelf's free books, all long out of copyright.
+    // The club library's free books, all long out of copyright.
     static let frankenstein = id(121)
     static let freeBooks: [(id: UUID, title: String, author: String, year: Int, ebook: String?, audiobook: String?)] = [
         (frankenstein, "Frankenstein", "Mary Shelley", 1818, "mary-shelley/frankenstein", "frankenstein-or-the-modern-prometheus-1818"),
@@ -394,12 +394,12 @@ enum ShowcaseFixtures {
             entry(id(217), user: priya, book: tide, status: "finished", format: "physical", percent: 100, rating: 8, finished: day(-40),
                   review: "Quiet, salty and odd in the best way.", moods: ["reflective"], updated: 60 * 24 * 40),
             entry(id(218), user: ana, book: tide, status: "reading", format: "audiobook", percent: 24, updated: 60 * 5),
-            // Two of them have started a free book on the club's shelf.
+            // Two of them have started a free book in the club's library.
             entry(id(219), user: priya, book: frankenstein, status: "reading", format: "ebook", percent: 34, updated: 60 * 9),
             entry(id(220), user: leo, book: frankenstein, status: "reading", format: "audiobook", percent: 12, updated: 60 * 20),
         ]
         t["books"] = books.map { book($0.0) } + freeBooks.map { book($0.id) }
-        t["club_shelf_books"] = freeBooks.enumerated().map { i, b -> [String: Any] in
+        t["club_library_books"] = freeBooks.enumerated().map { i, b -> [String: Any] in
             [
                 "club_id": s(club), "book_id": s(b.id), "added_by": s([ana, me, priya, leo, ana][i]), "created_at": ago(minutes: 60 * 24 * Double(6 + i * 4)),
                 "book": book(b.id).merging([
@@ -954,7 +954,7 @@ enum ShowcaseFixtures {
         case "/api/v1/spine-colors": return ["palettes": Showcase.spines ? spinePalettes() : [:], "pending": 0] as [String: Any]
         case "/api/v1/month-wrap": return monthWraps()
         case "/api/v1/books/free": return ["results": freeSearch(items.first { $0.name == "q" }?.value ?? "")]
-        case "/api/v1/clubs/\(s(club).lowercased())/shelf": return method == "POST" ? ["ok": true] : nil
+        case "/api/v1/clubs/\(s(club).lowercased())/library": return method == "POST" ? ["ok": true] : nil
         case "/api/v1/books/search": return ["results": bookSearch(items.first { $0.name == "q" }?.value ?? "")]
         // Library > Discover with nothing to suggest, filtered or not, or `-showcaseHome
         // suggestions` for a few. (Home's quick rows aren't answered.)
@@ -1006,7 +1006,7 @@ enum ShowcaseFixtures {
         func row(_ title: String, _ author: String, _ year: Int, _ ebook: Bool, _ audiobook: Bool, _ book: UUID?) -> [String: Any] {
             [
                 "bookId": book.map(s) ?? NSNull(), "title": title, "authors": [author], "coverUrl": NSNull(), "publishedYear": year,
-                "ebook": ebook, "audiobook": audiobook, "onShelf": book != nil,
+                "ebook": ebook, "audiobook": audiobook, "inLibrary": book != nil,
                 "candidate": book == nil ? candidate((title, author, year, nil, 0)) as Any : NSNull(),
             ]
         }
@@ -1329,7 +1329,7 @@ enum ShowcaseFixtures {
         case "profile": return .notification("people/samlee")
         case "friend": return .notification("people/leomartins")
         case "league": return .notification("friends/league")
-        case "club-books", "club-people", "club-polls", "club-goal", "club-vote", "club-wishlists", "club-shelf":
+        case "club-books", "club-people", "club-polls", "club-goal", "club-vote", "club-wishlists", "club-library":
             return .notification("clubs/\(s(club))/\(screen.dropFirst("club-".count))")
         default: return nil
         }
@@ -1387,9 +1387,9 @@ enum ShowcaseFixtures {
             }
             return []
         }
-        if table == "club_shelf_books", method == "DELETE" {
+        if table == "club_library_books", method == "DELETE" {
             let book = filters.first { $0.name == "book_id" }?.value?.replacingOccurrences(of: "eq.", with: "").lowercased()
-            store["club_shelf_books"]?.removeAll { ($0["book_id"] as? String)?.lowercased() == book }
+            store["club_library_books"]?.removeAll { ($0["book_id"] as? String)?.lowercased() == book }
             return []
         }
         if table == "reading_timers", method == "DELETE" {

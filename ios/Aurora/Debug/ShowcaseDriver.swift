@@ -162,15 +162,15 @@ enum ShowcaseDriver {
             return [.wait(2), .tap("Books…"), .wait(2)]
         case "club-books-more":
             return [.wait(2), .tap("Books…"), .wait(2), .scroll(620, 0.6)]
-        // The club's shelf (`showcase-club-shelf`): a free book, the club's book with your own file,
+        // The club's library (`showcase-club-library`): a free book, the club's book with your own file,
         // one you have no file of, and "Add a free book". `-copyFixture free` lets "Read" find one.
-        case "club-shelf-free":
+        case "club-library-free":
             return [.wait(2.5), .tap("Frankenstein…"), .wait(2.5)]
-        case "club-shelf-mine":
+        case "club-library-mine":
             return [.wait(2.5), .tap("The Lantern Keeper…"), .wait(2.5)]
-        case "club-shelf-nocopy":
+        case "club-library-nocopy":
             return [.wait(2.5), .tap("A Map of Quiet Rivers…"), .wait(2.5)]
-        case "club-shelf-add":
+        case "club-library-add":
             return [.wait(2.5), .tap("Add a free book"), .wait(2.5)]
         case "club-chat":
             return [.wait(2), .tap("Chat…"), .wait(2.5)]

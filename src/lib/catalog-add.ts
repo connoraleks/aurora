@@ -5,7 +5,7 @@ import { z } from "zod";
 
 /**
  * A search result on its way into the catalog. Every way of adding a book (your shelf, a
- * club's list, a favorite, a club's shelf) checks it and saves it here, so each lands on the
+ * club's list, a favorite, a club's library) checks it and saves it here, so each lands on the
  * one entry the book has (upsert_book).
  */
 

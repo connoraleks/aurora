@@ -24,14 +24,14 @@ import {
   peopleStatus,
   pollsStatus,
   reportsStatus,
-  shelfStatus,
+  libraryStatus,
   voteStatus,
   wishlistStatus,
 } from "@/domain/club-hub";
 import { dayKey } from "@/domain/stats";
 import { getClubChat } from "@/lib/chat";
 import { getClubGoal } from "@/lib/club-goals";
-import { getClubShelfLatest } from "@/lib/club-shelf";
+import { getClubLibraryLatest } from "@/lib/club-library";
 import {
   countOpenReports,
   getClub,
@@ -69,7 +69,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const current = club.currentBooks.find((cb) => cb.status === "current");
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
-  const [viewer, progress, polls, rounds, overlaps, wishlists, board, openReports, quests, finished, unread, goal, chat, me, timeZone, shelf] =
+  const [viewer, progress, polls, rounds, overlaps, wishlists, board, openReports, quests, finished, unread, goal, chat, me, timeZone, library] =
     await Promise.all([
       getViewer(),
       current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
@@ -86,7 +86,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       getClubChat(club.id),
       getMyProfile(),
       getViewerTimeZone(),
-      getClubShelfLatest(club.id),
+      getClubLibraryLatest(club.id),
     ]);
   const viewerId = viewer?.id ?? null;
   const memberName = (id: string) =>
@@ -115,9 +115,9 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
         ]
       : []),
     {
-      href: `/clubs/${club.id}/shelf`,
-      title: "Club shelf",
-      status: shelfStatus(shelf.count, shelf.latest && { title: shelf.latest.title, by: addedBy(shelf.latest.addedBy) }),
+      href: `/clubs/${club.id}/library`,
+      title: "Club library",
+      status: libraryStatus(library.count, library.latest && { title: library.latest.title, by: addedBy(library.latest.addedBy) }),
     },
     { href: `/clubs/${club.id}/vote`, title: "Next book vote", status: vote.line, badge: vote.badge },
     { href: `/clubs/${club.id}/polls`, title: "Polls", status: pollsStatus(openPolls) },

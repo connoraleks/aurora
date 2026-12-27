@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { classicsToTry, clubReadLabel, editionsText, FREE_CLASSICS, freeBookLabel, openText, placesIn, placeText, yourPlaceText, type ShelfCopy } from "./club-shelf";
+import { classicsToTry, clubReadLabel, editionsText, FREE_CLASSICS, freeBookLabel, openText, placesIn, placeText, yourPlaceText, type LibraryCopy } from "./club-library";
 
-const copy = (over: Partial<ShelfCopy> = {}): ShelfCopy => ({ user_id: "me", book_id: "b", status: "reading", progress_percent: 42, rating: null, ...over });
+const copy = (over: Partial<LibraryCopy> = {}): LibraryCopy => ({ user_id: "me", book_id: "b", status: "reading", progress_percent: 42, rating: null, ...over });
 const both = { ebook: true, audiobook: true };
 const ebook = { ebook: true, audiobook: false };
 const audio = { ebook: false, audiobook: true };
 
-// The same cases as ios/AuroraTests/ClubShelfTests.swift.
-describe("the club shelf", () => {
+// The same cases as ios/AuroraTests/ClubLibraryTests.swift.
+describe("the club library", () => {
   it("says what a free book can be had as", () => {
     expect([both, ebook, audio].map(editionsText)).toEqual(["Ebook and audiobook", "Ebook", "Audiobook"]);
     expect([both, ebook, audio].map(openText)).toEqual(["Read or listen", "Read", "Listen"]);
@@ -52,7 +52,7 @@ describe("the club shelf", () => {
     expect(yourPlaceText(null)).toBeNull();
   });
 
-  it("suggests classics that aren't on the shelf yet", () => {
+  it("suggests classics that aren't in the library yet", () => {
     expect(classicsToTry([], 2).map((c) => c.title)).toEqual(["The Secret Garden", "The Adventures of Sherlock Holmes"]);
     expect(classicsToTry(["Secret Garden: Illustrated", "Frankenstein"], 3).map((c) => c.title)).toEqual([
       "The Adventures of Sherlock Holmes",

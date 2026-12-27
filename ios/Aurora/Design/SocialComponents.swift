@@ -216,8 +216,8 @@ enum ClubRoute: Hashable, Codable {
     case vote(UUID)
     case polls(UUID)
     case wishlists(UUID)
-    /// The club's books on one shelf: what it's reading, and free ones anyone in it can open.
-    case shelf(UUID)
+    /// The club's books in one place: what it's reading, and free ones anyone in it can open.
+    case library(UUID)
     case reports(UUID)
     /// The club's books: reading now with where everyone is, up next, finished.
     case books(UUID)
@@ -234,7 +234,7 @@ enum ClubRoute: Hashable, Codable {
         switch self {
         case .club, .invite, .goals: [self]
         case .discussion(let id, _), .meetings(let id), .meeting(let id, _), .vote(let id), .polls(let id),
-             .wishlists(let id), .shelf(let id), .reports(let id), .books(let id), .people(let id), .goal(let id, _): [.club(id), self]
+             .wishlists(let id), .library(let id), .reports(let id), .books(let id), .people(let id), .goal(let id, _): [.club(id), self]
         }
     }
 }

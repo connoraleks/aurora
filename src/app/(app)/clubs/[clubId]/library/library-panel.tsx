@@ -5,15 +5,15 @@ import { StoreRow } from "@/components/store-row";
 import { AskFirstButton } from "@/components/ui/ask-first";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
-import { FREE_NOTE, placesIn, placeText, yourPlaceText, type ShelfCopy } from "@/domain/club-shelf";
+import { FREE_NOTE, placesIn, placeText, yourPlaceText, type LibraryCopy } from "@/domain/club-library";
 import { librivoxPage, standardEbooksPage } from "@/domain/get-a-copy";
-import type { ClubShelfBook } from "@/lib/club-shelf";
+import type { ClubLibraryBook } from "@/lib/club-library";
 import type { ClubDetail } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { removeFreeBookAction } from "./actions";
 
-/** One book of the club's shelf: how you'd open it, and where everyone is. */
-export async function ShelfPanel({
+/** One book of the club's library: how you'd open it, and where everyone is. */
+export async function LibraryPanel({
   club,
   viewerId,
   read,
@@ -26,8 +26,8 @@ export async function ShelfPanel({
   /** The club is reading it, or it's up next. */
   read: ClubDetail["currentBooks"][number] | null;
   /** It's one of the free books. */
-  free: ClubShelfBook | null;
-  copies: readonly ShelfCopy[];
+  free: ClubLibraryBook | null;
+  copies: readonly LibraryCopy[];
   closeHref: string;
 }) {
   const book = read?.book ?? free?.book;
@@ -91,7 +91,7 @@ export async function ShelfPanel({
   );
 }
 
-function FreeEditions({ book }: { book: ClubShelfBook["book"] }) {
+function FreeEditions({ book }: { book: ClubLibraryBook["book"] }) {
   return (
     <Card>
       <CardBody className="py-2 sm:py-2">
@@ -112,7 +112,7 @@ function FreeEditions({ book }: { book: ClubShelfBook["book"] }) {
   );
 }
 
-function YourCopies({ bookId, mine }: { bookId: string; mine: ShelfCopy | null }) {
+function YourCopies({ bookId, mine }: { bookId: string; mine: LibraryCopy | null }) {
   const started = mine?.status === "reading" || mine?.status === "finished";
   return (
     <Card>
@@ -133,7 +133,7 @@ function YourCopies({ bookId, mine }: { bookId: string; mine: ShelfCopy | null }
 }
 
 /** "Ana added it Dec 20", with Remove for her and the admins. */
-async function Added({ club, free, viewerId }: { club: ClubDetail; free: ClubShelfBook; viewerId: string }) {
+async function Added({ club, free, viewerId }: { club: ClubDetail; free: ClubLibraryBook; viewerId: string }) {
   const by = club.members.find((m) => m.user_id === free.added_by);
   const day = new Date(free.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: await getViewerTimeZone() });
   const who = free.added_by === viewerId ? "You" : by?.profile?.display_name;
@@ -144,9 +144,9 @@ async function Added({ club, free, viewerId }: { club: ClubDetail; free: ClubShe
       {canRemove && (
         <AskFirstButton
           label="Remove"
-          ariaLabel={`Remove ${free.book.title} from the club shelf`}
+          ariaLabel={`Remove ${free.book.title} from the club library`}
           edge="end"
-          question={`Take ${free.book.title} off the club shelf?`}
+          question={`Take ${free.book.title} out of the club library?`}
           detail="Anyone reading it keeps their copy and their place."
           confirmLabel="Remove"
           danger

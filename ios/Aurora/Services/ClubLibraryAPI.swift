@@ -1,8 +1,8 @@
 import Foundation
 import Supabase
 
-/// A free book on a club's shelf.
-struct ClubShelfBook: Decodable, Identifiable {
+/// A free book in a club's library.
+struct ClubLibraryBook: Decodable, Identifiable {
     struct Book: Decodable {
         let id: UUID
         let title: String
@@ -21,7 +21,7 @@ struct ClubShelfBook: Decodable, Identifiable {
         }
 
         var summary: BookSummary { BookSummary(id: id, title: title, authors: authors, coverUrl: coverUrl) }
-        var editions: ClubShelf.Editions { ClubShelf.Editions(ebook: standardEbooksId != nil, audiobook: librivoxId != nil) }
+        var editions: ClubLibrary.Editions { ClubLibrary.Editions(ebook: standardEbooksId != nil, audiobook: librivoxId != nil) }
         /// The audiobook's page on LibriVox (librivoxPage in src/domain/get-a-copy.ts).
         var librivoxPage: URL? { librivoxId.flatMap { URL(string: "https://librivox.org/\($0)") } }
     }
@@ -48,20 +48,20 @@ struct FreeBook: Decodable, Identifiable {
     let publishedYear: Int?
     let ebook: Bool
     let audiobook: Bool
-    let onShelf: Bool
+    let inLibrary: Bool
     /// What to send back to add it, when it isn't in the catalog.
     let candidate: BookCandidate?
 
     var id: String { bookId?.uuidString ?? "\(title)|\(authors.first ?? "")|\(publishedYear ?? 0)" }
-    var editions: ClubShelf.Editions { ClubShelf.Editions(ebook: ebook, audiobook: audiobook) }
+    var editions: ClubLibrary.Editions { ClubLibrary.Editions(ebook: ebook, audiobook: audiobook) }
 }
 
 extension AuroraAPI {
     /// The club's free books, newest first.
-    func clubShelf(clubId: UUID) async throws -> [ClubShelfBook] {
+    func clubLibrary(clubId: UUID) async throws -> [ClubLibraryBook] {
         try await client
-            .from("club_shelf_books")
-            .select(Reads.clubShelfColumns)
+            .from("club_library_books")
+            .select(Reads.clubLibraryColumns)
             .eq("club_id", value: clubId.uuidString)
             .order("created_at", ascending: false)
             .limit(200)
@@ -70,15 +70,15 @@ extension AuroraAPI {
     }
 
     /// How many free books a club has, and the last one added, for its row on the club's page.
-    func clubShelfLatest(clubId: UUID) async throws -> (count: Int, latest: (title: String, addedBy: UUID?)?) {
+    func clubLibraryLatest(clubId: UUID) async throws -> (count: Int, latest: (title: String, addedBy: UUID?)?) {
         struct Row: Decodable {
             struct Book: Decodable { let title: String }
             let added_by: UUID?
             let book: Book?
         }
         let found: PostgrestResponse<[Row]> = try await client
-            .from("club_shelf_books")
-            .select(Reads.clubShelfLatestColumns, count: .exact)
+            .from("club_library_books")
+            .select(Reads.clubLibraryLatestColumns, count: .exact)
             .eq("club_id", value: clubId.uuidString)
             .order("created_at", ascending: false)
             .limit(1)
@@ -90,11 +90,11 @@ extension AuroraAPI {
     }
 
     /// The members' copies of these books, as far as each one's privacy lets you see them.
-    func shelfCopies(bookIds: [UUID], userIds: [UUID]) async throws -> [ClubShelf.Copy] {
+    func libraryCopies(bookIds: [UUID], userIds: [UUID]) async throws -> [ClubLibrary.Copy] {
         guard !bookIds.isEmpty, !userIds.isEmpty else { return [] }
         return try await client
             .from("user_books")
-            .select(Reads.clubShelfCopyColumns)
+            .select(Reads.clubLibraryCopyColumns)
             .in("book_id", values: bookIds.map(\.uuidString))
             .in("user_id", values: userIds.map(\.uuidString))
             .limit(1000)
@@ -111,20 +111,20 @@ extension AuroraAPI {
         return try JSONDecoder().decode(Reply.self, from: data).results
     }
 
-    /// Puts a free book on the club's shelf. Throws the website's own words when it can't.
-    func addToClubShelf(clubId: UUID, book: FreeBook) async throws {
+    /// Puts a free book in the club's library. Throws the website's own words when it can't.
+    func addToClubLibrary(clubId: UUID, book: FreeBook) async throws {
         struct Body: Encodable {
             let bookId: String?
             let candidate: BookCandidate?
         }
         let body = Body(bookId: book.bookId?.uuidString.lowercased(), candidate: book.bookId == nil ? book.candidate : nil)
-        _ = try await webRequest("api/v1/clubs/\(clubId.uuidString.lowercased())/shelf", method: "POST", body: JSONEncoder().encode(body),
+        _ = try await webRequest("api/v1/clubs/\(clubId.uuidString.lowercased())/library", method: "POST", body: JSONEncoder().encode(body),
                                  failure: "That didn't work. Try again in a moment.")
     }
 
-    func removeFromClubShelf(clubId: UUID, bookId: UUID) async throws {
+    func removeFromClubLibrary(clubId: UUID, bookId: UUID) async throws {
         try await client
-            .from("club_shelf_books")
+            .from("club_library_books")
             .delete()
             .eq("club_id", value: clubId.uuidString)
             .eq("book_id", value: bookId.uuidString)
