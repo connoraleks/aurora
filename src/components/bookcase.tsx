@@ -456,7 +456,7 @@ export function Bookcase({
                       ? (selected || menus ? (["custom", ...GENERAL_SORTS] as const) : GENERAL_SORTS).map((s) => ({ label: SORT_LABELS[s], href: href({ sort: s }), on: s === sort }))
                       : undefined
                   }
-                  look={menus}
+                  look={menus ? shelfLook : undefined}
                   select={menus}
                   // A profile: the owner chose the arrangement.
                   note={arranged && !menus && !profileSettings ? `Grouped by ${ARRANGE_LABELS[arranged.by].toLowerCase()}` : undefined}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { KeepsakeMark, ShelfSample, ThinName } from "@/components/shelf-look";
+import { ShelfStyleTiles, Spines } from "@/components/shelf-style-tiles";
 import { Stars } from "@/components/star-rating";
 import { bookShelfLabel } from "@/domain/shelf-label";
 import {
@@ -13,7 +14,6 @@ import {
   SHELF_EDGES,
   SHELF_EDGE_LABELS,
   SHELF_LABELS,
-  SHELF_STYLES,
   keepsakeGoal,
   keepsakeStampName,
   toggleKeepsake,
@@ -26,41 +26,12 @@ import { Section } from "./editor-parts";
 const HINT =
   "The boards your books stand on, their front edge, what's behind them, and small keepsakes set out among them. They show on your profile and in your own Library. Each keepsake comes with a stamp.";
 
-/** Three book spines, to show a board with something on it. */
-export function Spines() {
-  return (
-    <>
-      <span aria-hidden className="h-9 w-2.5 rounded-[2px] bg-ink-muted" />
-      <span aria-hidden className="h-11 w-3 rounded-[2px] bg-accent" />
-      <span aria-hidden className="h-8 w-2.5 rounded-[2px] bg-ink-faint" />
-    </>
-  );
-}
-
 /** Which boards your books stand on. */
 export function ShelfStylePicker({ value, onChange }: { value: ShelfLook; onChange: (next: ShelfLook) => void }) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="pb-2 text-sm font-medium text-ink">Shelf style</legend>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-        {SHELF_STYLES.map((shelf) => (
-          <button
-            key={shelf}
-            type="button"
-            aria-pressed={value.shelf === shelf}
-            onClick={() => onChange({ ...value, shelf })}
-            className={cn(
-              "flex min-h-11 flex-col items-center gap-2 rounded-xl border px-2 pb-2 pt-3 text-xs transition-colors",
-              value.shelf === shelf ? "border-ink bg-surface text-ink" : "border-line text-ink-muted hover:border-line-strong",
-            )}
-          >
-            <ShelfSample shelf={shelf} className="w-full px-2">
-              <Spines />
-            </ShelfSample>
-            {SHELF_LABELS[shelf]}
-          </button>
-        ))}
-      </div>
+      <ShelfStyleTiles value={value.shelf} onPick={(shelf) => onChange({ ...value, shelf })} />
     </fieldset>
   );
 }
