@@ -4,6 +4,7 @@ import { MARK_NOTE_MAX, cleanMarkNote, markColor, markShareText, marksSummary, n
 describe("highlights on a book page", () => {
   it("draws a highlight in its own color, or yellow when it has none we know", () => {
     expect(markColor("pink")).toBe("pink");
+    expect(markColor("theme")).toBe("theme");
     expect(markColor(null)).toBe("yellow");
     expect(markColor("teal")).toBe("yellow");
   });

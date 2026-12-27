@@ -214,6 +214,82 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertGreaterThan(quote.split(separator: " ").count, 4, "only “\(quote)” was selected")
     }
 
+    /// Highlight is a toggle: it highlights words that aren't all highlighted, and takes the
+    /// highlight off words that are.
+    func testHighlightIsAToggle() {
+        open("reader")
+        XCTAssertTrue(app.buttons["Comment to your club"].firstMatch.waitForExistence(timeout: 40))
+        let page = app.windows.firstMatch
+        let word = page.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4))
+        let highlight = app.buttons["Highlight"].firstMatch, unhighlight = app.buttons["Unhighlight"].firstMatch
+        func holdSentence() {
+            word.press(forDuration: 0.8)
+            let end = app.descendants(matching: .any)["End of selection"].firstMatch
+            XCTAssertTrue(end.waitForExistence(timeout: 10))
+            end.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.2, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)))
+            XCTAssertTrue(app.buttons["Quote"].firstMatch.waitForExistence(timeout: 10))
+        }
+
+        word.press(forDuration: 0.8)
+        // Highlights are kept between runs: one that stopped halfway leaves its own.
+        if !highlight.waitForExistence(timeout: 10), unhighlight.exists {
+            unhighlight.tap()
+            word.press(forDuration: 0.8)
+        }
+        XCTAssertTrue(highlight.waitForExistence(timeout: 10))
+        highlight.tap()
+        word.press(forDuration: 0.8)
+        XCTAssertTrue(unhighlight.waitForExistence(timeout: 10), "a highlighted word can't be unhighlighted")
+        XCTAssertFalse(highlight.exists)
+        keepPicture("reader-unhighlight-word")
+
+        // One highlighted word among others: the rest is highlighted with it.
+        holdSentence()
+        XCTAssertTrue(highlight.exists, "a mix of words isn't offered Highlight")
+        highlight.tap()
+        holdSentence()
+        XCTAssertTrue(unhighlight.exists, "a highlighted sentence can't be unhighlighted")
+        keepPicture("reader-unhighlight-sentence")
+
+        // Tapping the highlight, not holding it, opens the same menu.
+        let note = app.buttons["Add note"].firstMatch, pink = app.buttons["Highlight color: Pink"].firstMatch
+        XCTAssertTrue(note.exists && pink.exists)
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertTrue(unhighlight.waitForNonExistence(timeout: 10))
+        word.tap()
+        XCTAssertTrue(unhighlight.waitForExistence(timeout: 10), "tapping a highlight opens another menu")
+        XCTAssertTrue(note.exists && pink.exists)
+        XCTAssertTrue(app.buttons["Comment"].firstMatch.exists)
+        keepPicture("reader-highlight-tapped")
+        pink.tap()
+        word.tap()
+        XCTAssertTrue(pink.waitForExistence(timeout: 10))
+        XCTAssertTrue(pink.isSelected, "the color wasn't changed")
+
+        // One word out of the middle leaves the words around it, then all of it goes. The
+        // selection is let go first: its handles would take a finger near its ends.
+        let letGo = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        letGo.tap()
+        XCTAssertTrue(unhighlight.waitForNonExistence(timeout: 10))
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.4)).press(forDuration: 0.8)
+        XCTAssertTrue(unhighlight.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Look Up"].firstMatch.exists, "more than the one word is selected")
+        unhighlight.tap()
+        keepPicture("reader-unhighlighted-word")
+        word.press(forDuration: 0.8)
+        XCTAssertTrue(unhighlight.waitForExistence(timeout: 10), "the words around it lost their highlight too")
+        letGo.tap()
+        XCTAssertTrue(unhighlight.waitForNonExistence(timeout: 10))
+        holdSentence()
+        XCTAssertTrue(highlight.exists)
+        highlight.tap()
+        holdSentence()
+        unhighlight.tap()
+        word.press(forDuration: 0.8)
+        XCTAssertTrue(highlight.waitForExistence(timeout: 10), "the highlight is still there")
+    }
+
     /// Make it yours opens by itself for an account that hasn't had it, says why, and closes.
     func testMakeItYoursOpensByItselfAndCloses() {
         open("home", ["-makeItYoursDue"])
