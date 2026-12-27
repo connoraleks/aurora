@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { AuthorPhoto } from "@/components/author-photo";
 import { SectionCard } from "@/components/ui/section-card";
-import { authorHref, authorLine, mergeAuthors, type Author, type AuthorResult } from "@/domain/author-search";
+import { useCatalogSearch } from "@/components/use-catalog-search";
+import { authorHref, authorLine, mergeAuthors, type AuthorResult } from "@/domain/author-search";
 import { useTally } from "./tally";
 
 /**
@@ -13,34 +13,11 @@ import { useTally } from "./tally";
  * With `quiet` (the All view) the card isn't shown while it has nothing.
  */
 export function AuthorResults({ q, mine, limit, more, quiet = false }: { q: string; mine: AuthorResult[]; limit: number; more?: string; quiet?: boolean }) {
-  const [found, setFound] = useState<{ q: string; authors: Author[] }>({ q: "", authors: [] });
-  const [status, setStatus] = useState<"loading" | "done">("loading");
+  const search = useCatalogSearch("authors", q, { waitMs: 300, minLetters: 3 });
   const asks = q.trim().length >= 3;
-
-  useEffect(() => {
-    if (!asks) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      setStatus("loading");
-      try {
-        const res = await fetch(`/api/v1/authors/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
-        const body = res.ok ? ((await res.json()) as { results?: Author[] }) : {};
-        setFound({ q, authors: Array.isArray(body.results) ? body.results : [] });
-        setStatus("done");
-      } catch (error) {
-        if ((error as Error).name === "AbortError") return;
-        setFound({ q, authors: [] });
-        setStatus("done");
-      }
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q, asks]);
-
-  const loading = asks && (status === "loading" || found.q !== q);
-  const all = mergeAuthors(mine, found.q === q ? found.authors : [], 50);
+  const settled = search.settled === q.trim();
+  const loading = asks && (search.status === "loading" || !settled);
+  const all = mergeAuthors(mine, settled && search.status !== "error" ? (search.found?.results ?? []) : [], 50);
   const authors = all.slice(0, limit);
   useTally("authors", authors.length > 0 ? "some" : loading ? "loading" : "none");
 

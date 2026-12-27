@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toolButton } from "@/components/ui/menu";
+import { Cross } from "@/components/ui/menu-icons";
 import { cn } from "@/lib/cn";
 
 /**
@@ -68,9 +69,7 @@ export function LibraryBar({
           </form>
           {open ? (
             <button type="button" aria-label="Close search" onClick={close} className={cn(toolButton, !search.query && "lg:hidden")}>
-              <svg aria-hidden viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                <path d="m5.5 5.5 9 9M14.5 5.5l-9 9" />
-              </svg>
+              <Cross className="size-5" strokeWidth={1.5} />
             </button>
           ) : (
             <button

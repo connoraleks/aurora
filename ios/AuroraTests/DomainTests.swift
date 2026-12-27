@@ -1,3 +1,4 @@
+import ReaderKit
 import XCTest
 @testable import Aurora
 
@@ -118,6 +119,22 @@ final class BrowsingGuardTests: XCTestCase {
         XCTAssertFalse(guardrail.record(percent: 97, readingPercent: 40, isJump: true))
         XCTAssertTrue(guardrail.record(percent: 40, readingPercent: 40, isJump: true))
         XCTAssertFalse(guardrail.isBrowsing)
+    }
+}
+
+final class ComicBrowsingGuardTests: XCTestCase {
+    /// In a 24-page issue one page is over four points, so the books' two points would call a
+    /// tap on the page after next a peek.
+    func testTwoPagesOnIsStillReadingInAShortComic() {
+        func percent(_ page: Int) -> Double { ComicLayout.percent(page: page, pageCount: 24) }
+        var guardrail = BrowsingGuard.comic(pageCount: 24)
+        XCTAssertTrue(guardrail.record(percent: percent(12), readingPercent: percent(10), isJump: true))
+        XCTAssertFalse(guardrail.record(percent: percent(13), readingPercent: percent(10), isJump: true))
+    }
+
+    func testALongComicUsesTheBooksDistance() {
+        XCTAssertEqual(BrowsingGuard.comic(pageCount: 400), BrowsingGuard())
+        XCTAssertEqual(BrowsingGuard.comic(pageCount: 0), BrowsingGuard())
     }
 }
 

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatInviteCode } from "@/domain/invites";
 import type { ClubInviteOption, PendingClubInvite } from "@/domain/club-invites";
+import { dayKey, shortDay } from "@/domain/days";
 import type { ClubDetail } from "@/lib/data";
 import { createInviteAction, revokeInviteAction, type FormState } from "../actions";
 import { InvitePeople } from "./invite-people";
@@ -17,12 +18,15 @@ export function InvitePanel({
   canGrantAdmin,
   friends,
   pending: waiting,
+  timeZone,
 }: {
   clubId: string;
   invites: ClubDetail["invites"];
   canGrantAdmin: boolean;
   friends: ClubInviteOption[];
   pending: PendingClubInvite[];
+  /** The viewer's, for the day a link stops working. */
+  timeZone: string;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createInviteAction, {});
   const [copied, setCopied] = useState<string | null>(null);
@@ -81,7 +85,7 @@ export function InvitePanel({
                 <div className="flex items-center justify-between gap-2 text-xs text-ink-faint">
                   <span>
                     {invite.use_count}/{invite.max_uses ?? "∞"} used · expires{" "}
-                    {new Date(invite.expires_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                    {shortDay(dayKey(invite.expires_at, timeZone))}
                   </span>
                   <span className="flex gap-1">
                     <Button size="sm" variant="ghost" onClick={() => copy(invite.code)}>

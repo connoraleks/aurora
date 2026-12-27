@@ -66,6 +66,42 @@ struct ShelfStyleChoices: View {
     }
 }
 
+/// The front of each shelf: labels set into a tall board, or a thin board with the stars under it.
+/// Only offered with a shelf style.
+struct ShelfEdgeChoices: View {
+    @Binding var look: ShelfLook
+    private static let rating = 9
+
+    var body: some View {
+        ChoiceGroup(title: "Shelf edge") {
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(ShelfLook.Edge.allCases) { edge in
+                    OutlinedChoice(label: edge.label, selected: look.edge == edge, action: { look.edge = edge }) {
+                        VStack(spacing: 6) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ShelfSample(style: look.shelf, label: edge == .labels ? .book(title: "Dune", author: nil, status: "finished", percent: 100, rating: Self.rating) : nil) {
+                                    ShelfSpines().frame(maxWidth: .infinity)
+                                }
+                                if edge == .thin { Stars(rating: Self.rating, size: 10).padding(.leading, 6) }
+                            }
+                            .frame(maxWidth: 140)
+                            .accessibilityHidden(true)
+                            Spacer(minLength: 0)
+                            Text(edge.label).font(.caption).foregroundStyle(look.edge == edge ? Theme.ink : Theme.inkMuted)
+                        }
+                        .padding(.top, 4)
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Text("Labels put each book's title and stars on the shelf. Thin keeps the shelf slim, with stars and progress below it.")
+                .font(.footnote)
+                .foregroundStyle(Theme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 /// What's behind the shelves: only offered with a shelf style, since a back needs a board to end on.
 struct ShelfBackChoices: View {
     @Binding var look: ShelfLook

@@ -105,6 +105,26 @@ final class FrontCameraTests: XCTestCase {
         XCTAssertLessThan(frame.maxY, 80)
     }
 
+    /// At the largest text size the page number and the title were cut off top and bottom.
+    func testMarginTextIsWholeAtTheLargestTextSize() {
+        let largest = UIFont.systemFont(ofSize: MarginText.largest)
+        let height = MarginText.height(of: largest)
+        XCTAssertGreaterThanOrEqual(height, largest.lineHeight)
+        let text = CGRect(x: 40, y: 80, width: 386, height: 550)
+        // Under the text and on the page, in the narrowest margin a page has.
+        let number = MarginText.pageNumber(text: text, margin: 36, height: height)
+        XCTAssertGreaterThanOrEqual(number.minY, text.maxY + 4)
+        XCTAssertLessThanOrEqual(number.maxY, text.maxY + 36)
+        // The title grows upward, away from the first line.
+        let title = RunningTitle.frame(text: text, inset: 46, height: height)
+        XCTAssertEqual(title.maxY, text.minY - RunningTitle.gapToText)
+        XCTAssertGreaterThanOrEqual(title.minY, 0)
+        // At the usual size nothing moves.
+        let usual = MarginText.height(of: .systemFont(ofSize: 11))
+        XCTAssertEqual(usual, RunningTitle.height)
+        XCTAssertEqual(MarginText.pageNumber(text: text, margin: 48, height: usual), CGRect(x: 40, y: 640, width: 386, height: 16))
+    }
+
     func testNoTitleWhereThereIsNoBandBesideTheCamera() {
         let corner = DuoFrontCamera.corner(window: folded, fold: .folded, orientation: .portrait)
         // Text level with the camera (margins wide enough to miss it): no band above it.
