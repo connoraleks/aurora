@@ -114,6 +114,7 @@ export default async function WishlistsPage({ params }: PageProps<"/clubs/[clubI
                             clubId={club.id}
                             roundId={openRound.id}
                             bookId={o.book_id}
+                            title={o.title}
                             count={o.wanted_count}
                           />
                         ) : null}
