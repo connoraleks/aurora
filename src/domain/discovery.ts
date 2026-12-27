@@ -2,6 +2,7 @@ import { parseOpenLibrary, type BookCandidate } from "./book-search";
 import { spellFractions } from "./covers";
 import { genresFromSubjects } from "./genres";
 import { firstName, listedShort } from "./words";
+import { inLanguage, titlesOf } from "./work-language";
 
 /**
  * Discover: suggestion rows for the Library tab. Pure helpers (keys, parsing, ranking), so
@@ -103,10 +104,18 @@ export function keysFor(openLibraryId: string | null | undefined, title: string,
 // Open Library
 // ---------------------------------------------------------------------------
 
+/**
+ * A work's best edition in the reader's language (the search's `lang`): what gives a suggestion
+ * its title and cover, and says whether they can read it.
+ */
+export const EDITION_FIELDS =
+  "editions,editions.key,editions.title,editions.cover_i,editions.language,editions.isbn,editions.publisher";
+
 /** Search fields for suggestion lists: the book search's, plus ratings and reading-log counts. */
 export const OPEN_LIBRARY_DISCOVER_FIELDS =
   "key,title,subtitle,author_name,first_publish_year,isbn,cover_i,number_of_pages_median," +
-  "ratings_average,ratings_count,want_to_read_count,already_read_count,subject";
+  "ratings_average,ratings_count,want_to_read_count,already_read_count,subject," +
+  EDITION_FIELDS;
 
 export interface OpenLibraryWork {
   candidate: BookCandidate;
@@ -194,22 +203,33 @@ export function authorsOwnWorks<T extends { candidate: { authors: string[]; cove
     .map(({ w }) => w);
 }
 
+/** What the catalog calls a work somebody left without a title. */
+const UNTITLED = /^_*none_*$/i;
+
+/** An English edition will do for anybody: most books here have one, and covers fall back to it too. */
+const readable = (doc: Record<string, unknown>, lang: string) => inLanguage(doc, lang) || inLanguage(doc, "eng");
+
 /**
  * Open Library search results (/search.json) or trending lists (/trending/weekly.json, whose
- * entries are under `works`) to works with their rating.
+ * entries are under `works`) to works with their rating, named for a reader of `lang`.
+ * Translations filed as books of their own ("Carl el Mazmorrero") go.
  */
-export function parseOpenLibraryWorks(json: unknown): OpenLibraryWork[] {
+export function parseOpenLibraryWorks(json: unknown, lang = "eng"): OpenLibraryWork[] {
   const body = json as { docs?: unknown; works?: unknown } | null;
   const docs = Array.isArray(body?.docs) ? body.docs : Array.isArray(body?.works) ? body.works : [];
   return docs.flatMap((raw) => {
     const doc = raw as Record<string, unknown>;
-    const [candidate] = parseOpenLibrary({ docs: [doc] });
+    const [candidate] = parseOpenLibrary({ docs: [doc] }, lang);
     if (!candidate?.openLibraryId || !WORK_ID.test(candidate.openLibraryId)) return [];
+    const { own, title: named } = titlesOf(doc, lang);
+    if (UNTITLED.test(own) || !readable(doc, lang)) return [];
     const genres = genresFromSubjects(doc.subject);
-    if (isOddEdition(candidate.title, candidate.subtitle, genres)) return [];
+    if (isOddEdition(own, candidate.subtitle, genres)) return [];
+    // One odd edition doesn't make the book one: "El Principito / The Little Prince".
+    const title = isOddEdition(named, null, genres) ? own : named;
     return [
       {
-        candidate,
+        candidate: { ...candidate, title },
         rating: openLibraryRating(doc),
         wantToRead: count(doc.want_to_read_count),
         genres,

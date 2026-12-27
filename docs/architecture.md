@@ -127,6 +127,10 @@ them) asks about books on anyone's shelf, each at most once a month. A book that
 its reader's stack of the same series by itself, or later, once its series is known: a stack is of a
 series when it is named after it or when every book in it belongs to it. The database does this
 (`app.series_stack()`), so neither app has to, and a book taken out of a stack stays out.
+`books.series_count` is how many of the series' books are out, announced ones left off
+(`booksOut()` in `src/domain/hardcover.ts`): the same job counts each series once a week, and when
+the catalog gets another book of it (`series_to_count()`, `save_series_counts()`,
+`app.series_counts`).
 
 Covers come from an Open Library edition, chosen in `src/domain/covers.ts`: the reader's
 language (Accept-Language), no audiobook tiles, large print or study guides, the work's own
@@ -135,9 +139,16 @@ cover when it passes, else the earliest edition (the original art). Books start 
 `POST /api/v1/books/refresh-covers`), a few unchecked books on the reader's shelf get their
 cover re-picked through `refresh_book_cover()`. A book Open Library has no picture of gets
 Hardcover's or Google Books' picture of the same book (`src/lib/fallback-cover.ts`: same ISBN, or
-the same full title and author). A book that still has none is looked up again by an hourly job
-(`aurora-cover-catch-up` → `POST /api/v1/books/covers/catch-up`; `cover_catch_up_batch()` picks
-them: daily in a book's first month here, weekly after that). On top of that, readers choose cover art
+the same full title and author). A book that still has none is looked up again by a job every ten
+minutes (`aurora-cover-catch-up` → `POST /api/v1/books/covers/catch-up`; `cover_catch_up_batch()`
+picks them: daily in a book's first month here, weekly after that), which also checks books that
+are on nobody's shelf, such as one opened from a suggestion.
+
+A suggested book shows the cover it will have once it's added (`src/lib/suggested-covers.ts`):
+the catalog's when it was checked, else the pick kept in `work_covers` (one per Open Library work
+and language, the server's only), else for now the edition the search found. Works without a pick
+are looked up after the page is sent, then by the same job, and checking a newly added book takes
+the kept pick over instead of choosing again. On top of that, readers choose cover art
 for their own copy (`/books/:id/cover`, `GET/POST /api/v1/books/:id/covers` →
 `set_my_book_cover()`, stored in `user_books.cover_url`). It shows wherever their copy does:
 their shelf, bookcase, book page, activity and "reading now". A club shows

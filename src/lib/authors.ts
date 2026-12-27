@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AUTHOR_WORK_FIELDS, authorBio, friendsLine, parseAuthorWorks, type AuthorBook, type FriendRead } from "@/domain/author-catalog";
-import { authorKey, isOpenLibraryAuthorKey, parseOpenLibraryAuthors, type Author } from "@/domain/author-search";
+import { authorKey, authorPortraitUrl, isOpenLibraryAuthorKey, parseOpenLibraryAuthors, type Author } from "@/domain/author-search";
 import { tagKnownBooks } from "@/domain/book-search";
 import { isoLanguage } from "@/domain/covers";
 import { FAVORITES_MAX, FAVORITE_NAME_MAX, cleanNames } from "@/domain/profile-showcase";
@@ -11,6 +11,7 @@ import { knownBooks } from "@/lib/book-search";
 import { seriesOfTitles } from "@/lib/book-series";
 import { openLibraryJson } from "@/lib/open-library";
 import { PERSON } from "@/lib/reads";
+import { wearLibraryCovers } from "@/lib/suggested-covers";
 
 /** Author search needs three letters: shorter words match half the catalog. */
 export const MIN_AUTHOR_QUERY = 3;
@@ -57,6 +58,26 @@ export async function findAuthor(name: string, openLibraryKey?: string | null): 
   }
 }
 
+/**
+ * Portraits for favorite authors, by the name asked for: null for an author the catalog has no
+ * photo of. An author it didn't answer about is left out, so nobody remembers "no photo" for one.
+ */
+export async function authorPortraits(names: readonly string[]): Promise<Record<string, string | null>> {
+  const found = await Promise.all(
+    names.slice(0, FAVORITES_MAX).map(async (name): Promise<[string, string | null] | null> => {
+      try {
+        const who = authorKey(name);
+        const key = (await searchAuthors(name, 25)).find((a) => authorKey(a.name) === who)?.openLibraryKey;
+        return [name, key ? authorPortraitUrl(await openLibraryJson(`https://openlibrary.org/authors/${key}.json`, { timeoutMs: 4000 })) : null];
+      } catch (error) {
+        console.warn("Author portrait failed", error);
+        return null;
+      }
+    }),
+  );
+  return Object.fromEntries(found.filter((f) => f !== null));
+}
+
 /** The author's bio as Open Library has it, or null (none, or no answer). */
 export async function bioOf(openLibraryKey: string | null | undefined): Promise<string | null> {
   if (!isOpenLibraryAuthorKey(openLibraryKey)) return null;
@@ -92,9 +113,10 @@ export async function worksByAuthor(name: string, openLibraryKey: string | null,
 /**
  * The books with what Book Worms knows about each: whether it's in your library (and which
  * book your copy is), who you know has it, and its series. A series comes from our own catalog
- * first, so it has the name your Library shows, then Open Library, then Hardcover.
+ * first, so it has the name your Library shows, then Open Library, then Hardcover. Each wears
+ * the cover it would have in your library.
  */
-export async function withWhatWeKnow(supabase: SupabaseClient, userId: string, author: string, books: AuthorBook[]): Promise<AuthorBook[]> {
+export async function withWhatWeKnow(supabase: SupabaseClient, userId: string, author: string, books: AuthorBook[], lang = "eng"): Promise<AuthorBook[]> {
   const ids = books.map((b) => b.openLibraryId).filter((id): id is string => !!id);
   const [first, rest, ours, asked] = await Promise.all([
     // A lookup takes 50 books.
@@ -102,6 +124,8 @@ export async function withWhatWeKnow(supabase: SupabaseClient, userId: string, a
     knownBooks(supabase, userId, books.slice(50, 100)),
     supabase.from("books").select("open_library_id, series_name, series_position").in("open_library_id", ids).not("series_name", "is", null),
     seriesOfTitles(author, books.filter((b) => !b.seriesName).map((b) => b.title)),
+    // In place: the cover each one has, or would have, in a library.
+    wearLibraryCovers(supabase, books, lang),
   ]);
   const known = new Map([...first, ...rest]);
   const series = new Map((ours.data ?? []).map((b) => [b.open_library_id as string, b]));

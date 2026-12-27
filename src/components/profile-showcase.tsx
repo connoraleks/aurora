@@ -1,11 +1,13 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { AuthorPhoto } from "@/components/author-photo";
 import { PageHeading } from "@/components/profile-space";
 import { ReportButton } from "@/components/report-button";
 import { Stars } from "@/components/star-rating";
 import { MorphCover } from "@/components/cover-morph";
 import { authorHref } from "@/domain/author-search";
 import { BookCover, LitBook } from "@/components/ui/book-cover";
-import type { FavoriteStacks } from "@/domain/favorite-books";
+import type { FavoriteStack, FavoriteStacks } from "@/domain/favorite-books";
 import { displayText } from "@/domain/moderation";
 import type { SpaceBook } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
@@ -70,13 +72,24 @@ function CoverStack({ books, className }: { books: SpaceBook[]; className: strin
   );
 }
 
+// As tall as a stack of covers in the same space, so a row with both lines up.
+const PORTRAIT = "block aspect-square w-[87%] rounded-full";
+
+/** A favorite author's portrait, or their books when the catalog has no photo of them. */
+async function AuthorPortrait({ author, portraits }: { author: FavoriteStack; portraits: Promise<Record<string, string | null>> }) {
+  const src = (await portraits)[author.name];
+  const books = <CoverStack books={author.books} className="[--stack-cover:58%] [--stack-step:14%]" />;
+  return src ? <AuthorPhoto name="" src={src} size="fill" className={cn(PORTRAIT, "h-auto border border-line object-top")} instead={books} /> : books;
+}
+
 /**
- * Favorite authors and series as stacks of the reader's own books by them, then the genres as
- * one quiet line. A favorite with no book on the shelf (or a shelf the viewer can't see) is a name.
+ * Favorite authors as portraits (or a stack of the reader's own books by them), series as stacks
+ * of the reader's own books, then the genres as one quiet line. A favorite with no book on the shelf (or a shelf the viewer can't see) is a name.
  */
 export function FavoritesPanel({
   favorites,
   stacks,
+  portraits,
   genres,
   isMe,
   seriesHref,
@@ -85,10 +98,12 @@ export function FavoritesPanel({
   favorites: Favorites;
   /** The books behind them (favoriteStacks). */
   stacks: FavoriteStacks;
+  /** The authors' photos by name (authorPortraits), on their way. */
+  portraits: Promise<Record<string, string | null>>;
   genres: string[];
   isMe: boolean;
   /** Where a series' books are in the bookcase below; null when the bookcase isn't on the page. */
-  seriesHref: ((name: string) => string) | null;
+  seriesHref: ((key: string) => string) | null;
   filterProfanity: boolean;
 }) {
   const any = favorites.authors.length + favorites.series.length + genres.length > 0;
@@ -114,10 +129,11 @@ export function FavoritesPanel({
               {stacks.authors.map((a) => (
                 <li key={a.name} className="min-w-0">
                   <Link href={authorHref(a.name)} className="group flex flex-col gap-2.5 rounded-lg">
-                    <CoverStack
-                      books={a.books}
-                      className="max-w-24 transition-transform duration-200 [--stack-cover:58%] [--stack-step:14%] group-hover:-translate-y-0.5 sm:max-w-32"
-                    />
+                    <span aria-hidden className="block max-w-24 transition-transform duration-200 group-hover:-translate-y-0.5 sm:max-w-32">
+                      <Suspense fallback={<span className={cn(PORTRAIT, "bg-accent-soft")} />}>
+                        <AuthorPortrait author={a} portraits={portraits} />
+                      </Suspense>
+                    </span>
                     <span className="flex min-w-0 flex-col">
                       <span className="text-sm leading-tight font-semibold text-ink [overflow-wrap:anywhere] group-hover:underline">{shown(a.name)}</span>
                       <span className="text-xs text-ink-muted">{a.detail}</span>
@@ -143,7 +159,7 @@ export function FavoritesPanel({
                 return (
                   <li key={s.name} className="min-w-0">
                     {seriesHref ? (
-                      <Link href={seriesHref(s.name)} className="group flex items-center gap-4 rounded-lg">
+                      <Link href={seriesHref(s.key)} className="group flex items-center gap-4 rounded-lg">
                         {body}
                       </Link>
                     ) : (

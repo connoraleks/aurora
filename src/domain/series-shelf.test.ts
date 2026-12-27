@@ -101,7 +101,7 @@ describe("seriesShelves", () => {
         m("The Well of Ascension", 2, "finished"),
         m("The Hero of Ages", 3, "finished"),
       ]).series[0].summary,
-    ).toBe("3 of 3 read · Series finished");
+    ).toBe("3 of 3 read · All caught up");
   });
 
   it("puts a series being read first", () => {
@@ -164,7 +164,7 @@ describe("titleSeries", () => {
     expect(standalone).toEqual([]);
     expect(series).toHaveLength(1);
     expect(series[0].entries.map((e) => e.id)).toEqual(["one", "two", "three", "four"]);
-    expect(series[0].summary).toBe("4 of 4 read · Series finished");
+    expect(series[0].summary).toBe("4 of 4 read · All caught up");
   });
 
   it("also when the catalog files it under another name, alone", () => {
@@ -176,6 +176,26 @@ describe("titleSeries", () => {
     // With another of the reader's books in that series, the catalog's series stands.
     const second = by(entry("The Dark Forest", { id: "df", catalog: { name: "Remembrance of Earth's Past", position: 2 } }), "Cixin Liu");
     expect(titleSeries([first, second, ...sequels()]).has("one")).toBe(false);
+  });
+
+  it("two names for one series are one series", () => {
+    // Books 1 and 4 under the series' own name, 2 and 3 under the first book's.
+    const past = "Remembrance of Earth's Past";
+    const filed = (id: string, title: string, author: string, name: string, position?: number, count?: number, own?: string) =>
+      by(entry(title, { id, status: "finished", catalog: { name, position, count }, ...(own == null ? {} : { series_name: own }) }), author);
+    const one = filed("one", "The Three-Body Problem", "Liu Cixin", past, 1);
+    const two = filed("two", "The Dark Forest", "Liu Cixin", "The Three-Body Problem", 2);
+    const three = filed("three", "Death's End", "Cixin Liu", "The Three-Body Problem", 3);
+    const four = filed("four", "The Redemption of Time", "Baoshu", past, 4, 5);
+    const { series } = seriesShelves(withTitleSeries([four, three, two, one]), { remembranceofearthspast: [{ id: "five", title: "Five", cover_url: null, position: 5 }] });
+    expect(series).toHaveLength(1);
+    expect(series[0]).toMatchObject({ key: "threebodyproblem", name: "The Three-Body Problem", summary: "4 of 5 read · Next up: #5 Five" });
+    expect(series[0].keys.sort()).toEqual(["remembranceofearthspast", "threebodyproblem"]);
+    expect(series[0].entries.map((e) => e.id)).toEqual(["one", "two", "three", "four"]);
+    // Not when the book isn't the first there, a book has no number, or the reader put a copy there.
+    expect(titleSeries([{ ...one, book: { ...one.book, series_position: 5 } }, two, three, four]).size).toBe(0);
+    expect(titleSeries([one, two, three, filed("four", "The Redemption of Time", "Baoshu", past)]).size).toBe(0);
+    expect(titleSeries([one, two, three, filed("four", "The Redemption of Time", "Baoshu", past, 4, undefined, past)]).size).toBe(0);
   });
 
   it("leaves alone what the reader fixed, another author's book and a series with no other book", () => {

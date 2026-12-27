@@ -416,9 +416,9 @@ struct PersonView: View {
             }
         case .favorites:
             let opensSeries = page.canSeeShelf && space.panels.visible.contains(.bookcase)
-            FavoritesPanelView(favorites: space.favorites, books: favorites, genres: page.person.favoriteGenres, isMe: editable,
+            FavoritesPanelView(api: api, favorites: space.favorites, books: favorites, genres: page.person.favoriteGenres, isMe: editable,
                                theme: space.theme, filterProfanity: filterProfanity,
-                               seriesPage: opensSeries ? { stackPage(.series(SeriesShelf.key($0)), page, kind: nil) } : nil) { customizing = .step(.favorites) }
+                               seriesPage: opensSeries ? { stackPage(.series($0), page, kind: nil) } : nil) { customizing = .step(.favorites) }
         case .prompts:
             PromptsPanelView(prompts: space.prompts, theme: space.theme, filterProfanity: filterProfanity)
         case .reading:
