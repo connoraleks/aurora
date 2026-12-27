@@ -15,6 +15,7 @@ import { YourBooksBackdrop } from "@/components/your-books-backdrop";
 import { countLabel } from "@/domain/bookcase";
 import { LENDING_COPY, firstName, freeFormats, friendCopyLabel, friendShelves, lendingFriends, type FriendCopy } from "@/domain/lending";
 import { labelWords } from "@/domain/shelf-label";
+import type { ShelfEdge } from "@/domain/shelf-look";
 import { dayKey } from "@/domain/stats";
 import { cn } from "@/lib/cn";
 import { getFreeToShare, getFriendsLending, getMyLending } from "@/lib/lending";
@@ -25,23 +26,23 @@ import { getViewerTimeZone } from "@/lib/time-zone";
 export const metadata: Metadata = { title: "Friends' lending shelf" };
 
 /** A friend's copy standing on the shelf. One that's out stands back a little; the one with you doesn't. */
-function CopyTile({ copy, today, shelved }: { copy: FriendCopy; today: string; shelved: boolean }) {
+function CopyTile({ copy, today, edge }: { copy: FriendCopy; today: string; edge: ShelfEdge | null }) {
   const { book } = copy;
   const label = friendCopyLabel(copy, today);
   return (
     <Link
       href={copy.with_me ? `/books/${book.id}` : `/friends/lending/${copy.user_book_id}`}
-      className={cn("group flex flex-col", !shelved && "gap-2")}
+      className={cn("group flex flex-col", edge !== "labels" && "gap-2")}
       title={`${book.title}, ${firstName(copy.owner)}'s copy`}
     >
       <span className="shelf-stand relative block">
         <LitBook className={cn("transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1", copy.state !== "home" && !copy.with_me && "opacity-(--faded)")}>
           <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-full" />
         </LitBook>
-        {shelved && <CoverReflection title={book.title} src={book.cover_url} />}
+        {edge && <CoverReflection title={book.title} src={book.cover_url} />}
         <span aria-hidden className="shelf-shadow absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
       </span>
-      {shelved ? <ShelfEdgeLabel label={label} named /> : <span className="truncate text-xs text-ink-muted">{labelWords(label)}</span>}
+      {edge === "labels" ? <ShelfEdgeLabel label={label} named /> : <span className="truncate text-xs text-ink-muted">{labelWords(label)}</span>}
     </Link>
   );
 }
@@ -61,6 +62,7 @@ export default async function LendingPage({ searchParams }: PageProps<"/friends/
   const only = friends.find((f) => f.person.username === params.friend) ?? null;
   const shelves = friendShelves(only ? copies.filter((c) => c.owner.id === only.person.id) : copies);
   const shelved = look.shelf !== "none";
+  const edge = shelved ? look.edge : null;
   const choices = [{ key: "all", name: "All friends", count: copies.length, href: "/friends/lending" }, ...friends.map((f) => ({ key: f.person.id, name: f.person.display_name, count: f.count, href: `/friends/lending?friend=${encodeURIComponent(f.person.username)}` }))];
   const now = choices.find((c) => c.key === only?.person.id) ?? choices[0];
   return (
@@ -116,7 +118,7 @@ export default async function LendingPage({ searchParams }: PageProps<"/friends/
               {shelf.copies.map((copy) => (
                 <li key={copy.user_book_id}>
                   {shelved && <ShelfPlank />}
-                  <CopyTile copy={copy} today={today} shelved={shelved} />
+                  <CopyTile copy={copy} today={today} edge={edge} />
                 </li>
               ))}
             </ul>

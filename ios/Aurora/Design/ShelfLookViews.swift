@@ -64,11 +64,14 @@ struct ShelfBoard: View {
 }
 
 /// A short run of shelf for the editor: whatever stands on it, with the board under it (no
-/// board for the plain look) and the shelf's back behind it, if it has one.
+/// board for the plain look), a label set into that when given one, and the shelf's back behind
+/// it, if it has one.
 struct ShelfSample<Content: View>: View {
     let style: ShelfLook.Style
     var back: ShelfLook.Back = .plain
+    var label: ShelfLabel?
     @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 0) {
@@ -82,7 +85,13 @@ struct ShelfSample<Content: View>: View {
                 .padding(.top, 6)
                 .background { ShelfPanelHere() }
             if let material = style.material {
-                ShelfBoard(material: material)
+                if let label, let face = ShelfFace(style: style, edge: .labels, typeSize: typeSize) {
+                    ShelfEdgeLabel(label: label, face: face)
+                        .padding(.horizontal, 6)
+                        .background { ShelfBoard(material: material, height: face.height) }
+                } else {
+                    ShelfBoard(material: material)
+                }
             } else {
                 Color.clear.frame(height: ShelfLook.boardHeight)
             }
@@ -298,10 +307,12 @@ private struct ShelfPanelHere: View {
 
 // MARK: In a cover grid
 
-/// The front of a board with labels on it: their colors, and how tall both are at a text size.
-/// The labels end each tile of a cover grid, as tall as the board, so the next row starts right
-/// under it and the rows make one bookcase.
+/// The front of a board under a row of covers (ShelfLook.Edge). With labels: their colors, and how
+/// tall both are at a text size. The labels end each tile of a cover grid, as tall as the board, so
+/// the next row starts right under it and the rows make one bookcase. Thin: a slim board, with
+/// stars and progress on the page under it, so rows stand apart.
 struct ShelfFace: Equatable {
+    let edge: ShelfLook.Edge
     let colors: ShelfLook.LabelColors
     let labelHeight: CGFloat
     /// Glass: what stands on the board is mirrored in it (`CoverReflection`).
@@ -313,12 +324,22 @@ struct ShelfFace: Equatable {
     /// Labels grow with the text up to here; past it a cover's width holds no more than a few letters.
     static let largestType = DynamicTypeSize.accessibility1
 
-    var height: CGFloat { Self.above + labelHeight + Self.below }
+    var height: CGFloat { edge == .labels ? Self.above + labelHeight + Self.below : ShelfLook.boardHeight }
+
+    /// Between two rows of covers: only the room over the next row's covers under a board with
+    /// labels, and enough for a back to clear the stars above it under a thin one.
+    func rowSpacing(back: ShelfBackPaint?) -> CGFloat {
+        switch edge {
+        case .labels: back?.rise ?? 14
+        case .thin: back == nil ? 22 : 30
+        }
+    }
 
     /// Nil without a shelf style, which has no edge to put labels on.
     @MainActor
-    init?(style: ShelfLook.Style, typeSize: DynamicTypeSize) {
+    init?(style: ShelfLook.Style, edge: ShelfLook.Edge, typeSize: DynamicTypeSize) {
         guard let colors = style.labelColors else { return nil }
+        self.edge = edge
         self.colors = colors
         mirrors = style == .glass
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(min(typeSize, Self.largestType)))
@@ -400,8 +421,8 @@ private struct CoverGridColumnsKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// The board under each row of this cover grid: its tiles end in a label set into it. Nil
-    /// without boards, where they end in a progress bar or stars on the page.
+    /// The board under each row of this cover grid. With labels its tiles end in one set into it;
+    /// on a thin one, or without boards (nil), they end in a progress bar or stars on the page.
     var shelfFace: ShelfFace? {
         get { self[ShelfFaceKey.self] }
         set { self[ShelfFaceKey.self] = newValue }
@@ -451,6 +472,20 @@ struct CoverReflection: View {
 }
 
 extension View {
+    /// What stands in a cover grid: on a thin board, leaves room for the board under it, and
+    /// mirrors the book there on a shelf that does (glass). A board with labels is as tall as them.
+    @ViewBuilder
+    func stands(on face: ShelfFace?, mirroring picture: CoverPicture? = nil) -> some View {
+        if let face, face.edge == .thin {
+            VStack(spacing: 0) {
+                self
+                Color.clear.frame(height: face.height + 2).mirrors(picture, in: face)
+            }
+        } else {
+            self
+        }
+    }
+
     /// On a book's label: mirrors the book in its board, on a shelf that does (glass).
     func mirrors(_ picture: CoverPicture?, in face: ShelfFace) -> some View {
         background(alignment: .top) {
@@ -529,12 +564,14 @@ extension View {
 /// The boards under a cover grid: one per row, right under what stands there, running the
 /// grid's whole width and a little past it. With a back, it goes behind everything: a soft shade
 /// around each cover, or a panel from a little above the first row's tallest tile down to the last
-/// board, with no gap between rows. Between the two, the glow of the books being read. Without a
+/// board, with no gap between rows; on thin boards each row has a panel of its own, so what's
+/// under them stays on the page. Between the two, the glow of the books being read. Without a
 /// shelf style only that is drawn.
 struct ShelfBoards: View {
     let material: ShelfLook.Material?
     /// How tall each board is (ShelfFace.height).
     let height: CGFloat
+    var edge: ShelfLook.Edge = .labels
     let tiles: [ShelfTileKey.Tile]
     var back: ShelfBackPaint? = nil
     /// How far a board reaches past the grid on each side.
@@ -554,10 +591,10 @@ struct ShelfBoards: View {
                     return CGRect(x: rect.minX, y: rect.minY + tall * (1 - share.height), width: rect.width * share.width, height: tall * share.height)
                 }, color: shade)
             } else if let back {
-                let rows = Self.backs(standing, rise: back.rise, board: height)
+                let rows = Self.backs(standing, rise: back.rise, board: height, joined: edge == .labels)
                 ForEach(rows, id: \.line) { row in
                     // Behind its board too, so glass shows it.
-                    ShelfBackView(paint: back, joined: row != rows.first)
+                    ShelfBackView(paint: back, joined: edge == .labels && row != rows.first)
                         .frame(width: proxy.size.width + bleed * 2, height: row.line - row.top + height)
                         .offset(x: -bleed, y: row.top)
                 }
@@ -581,12 +618,13 @@ struct ShelfBoards: View {
         let line: CGFloat
     }
 
-    /// One back per row: the first from `rise` above its tallest tile, each one after it from
-    /// the bottom of the board above, so the rows join into one bookcase.
-    static func backs(_ tiles: [Standing], rise: CGFloat, board: CGFloat) -> [Standing] {
+    /// One back per row, from `rise` above its tallest tile. `joined`: each one after the first
+    /// starts at the bottom of the board above instead, so the rows join into one bookcase.
+    static func backs(_ tiles: [Standing], rise: CGFloat, board: CGFloat, joined: Bool = true) -> [Standing] {
         grouped(tiles, by: \.line).reduce(into: []) { rows, row in
             let line = row[0].line.rounded()
-            let top = rows.last.map { $0.line + board } ?? (row.map(\.top).min() ?? line) - rise
+            let above = joined ? rows.last.map { $0.line + board } : nil
+            let top = above ?? (row.map(\.top).min() ?? line) - rise
             rows.append(Standing(top: min(top, line), line: line))
         }
     }
@@ -633,8 +671,8 @@ struct KeepsakeTile: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            drawing
-            if let face { ShelfEdgeLabel(label: .keepsake(keepsake), face: face) }
+            drawing.stands(on: face)
+            if let face, face.edge == .labels { ShelfEdgeLabel(label: .keepsake(keepsake), face: face) }
         }
         .contentShape(Rectangle())
         .keepsakeTap(keepsake, onTap: onTap)

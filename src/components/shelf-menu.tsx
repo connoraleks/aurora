@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { deleteShelfAction, reorderShelvesAction } from "@/app/(app)/shelf/actions";
 import { MakeShelfForm, RenameShelfForm } from "@/components/shelf-forms";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { menuItem } from "@/components/ui/menu";
 import { Books, Check, PickOne } from "@/components/ui/menu-icons";
 import { MoreMenuDivider, MoreMenuItem } from "@/components/ui/more-menu";
@@ -198,11 +199,7 @@ function ReorderShelves({ shelves, onClose }: { shelves: { id: string; name: str
           </li>
         ))}
       </ol>
-      {failed && (
-        <p role="alert" className="text-sm text-danger">
-          Couldn&apos;t save. Try again.
-        </p>
-      )}
+      {failed && <ErrorText>Couldn&apos;t save. Try again.</ErrorText>}
       <div className="flex justify-end gap-2">
         <Button type="button" size="sm" variant="ghost" onClick={onClose}>
           Cancel

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { MorphCover } from "@/components/cover-morph";
 import { cn } from "@/lib/cn";
 import { BookMenu } from "@/components/book-menu";
+import { Forward } from "@/components/ui/menu-icons";
 
 /**
  * A book's cover that opens its page, beside a title that links there too. Screen readers and
@@ -34,16 +35,7 @@ export function BookTitleLink({ book, className }: { book: { id: string; title: 
       {book.title}
       {/* The no-break space keeps the chevron on the last word's line. */}
       {"\u00a0"}
-      <svg
-        aria-hidden
-        viewBox="0 0 20 20"
-        className="-mt-0.5 inline size-4 align-middle text-ink-faint"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-      >
-        <path d="m8 5 5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <Forward className="-mt-0.5 inline align-middle" />
     </Link>
   );
 }

@@ -181,7 +181,7 @@ private struct FriendShelfSection: View {
                 RowDivider()
             }
             // The Library's own cover sizes (BookcaseSectionsView).
-            CoverGrid(minimum: sizeClass == .regular ? 124 : 92, maximum: sizeClass == .regular ? 180 : 150, eager: true, shelf: look.shelf) {
+            CoverGrid(minimum: sizeClass == .regular ? 124 : 92, maximum: sizeClass == .regular ? 180 : 150, eager: true, shelf: look.shelf, edge: look.edge) {
                 ForEach(shelf.copies) { copy in
                     FriendCopyTile(copy: copy, today: today).shelfTile()
                 }
@@ -209,12 +209,14 @@ private struct FriendCopyTile: View {
 
     private var tile: some View {
         let label = Lending.label(copy, today: today), book = copy.book
-        return VStack(alignment: .leading, spacing: face == nil ? 8 : 0) {
+        let picture = CoverPicture(title: book.title, image: nil, url: book.coverURL)
+        return VStack(alignment: .leading, spacing: face?.edge == .labels ? 0 : 8) {
             BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, lit: true)
                 .opacity(copy.isAway ? Theme.fadedOpacity(scheme) : 1)
-            if let face {
+                .stands(on: face, mirroring: picture)
+            if let face, face.edge == .labels {
                 ShelfEdgeLabel(label: label, face: face)
-                    .mirrors(CoverPicture(title: book.title, image: nil, url: book.coverURL), in: face)
+                    .mirrors(picture, in: face)
             } else {
                 Text(label.words).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
             }

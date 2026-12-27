@@ -9,6 +9,7 @@ import { ACHIEVEMENTS } from "./achievements";
 import { clubGoalPath, clubGoalTitle } from "./club-goals";
 import { planAmount } from "./finish-by";
 import { duelTitle, questTitle, type DuelMetric } from "./competition";
+import { formatDay } from "./days";
 import { formatMeetingTime } from "./meetings";
 import { displayText } from "./moderation";
 import { reachPercent } from "./progress";
@@ -242,8 +243,8 @@ function people(data: NotificationData): number {
   return Math.max(1, data.actor_ids?.length ?? 1);
 }
 
-/** "January 9" for a date-only value, whatever the time zone. */
-const utcDay = (date: string) => new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+/** "January 9" */
+const longDay = (date: string) => formatDay(date, { month: "long", day: "numeric" });
 
 function meetingWhen(data: NotificationData, opts: DescribeOptions): string | null {
   if (!data.starts_at) return null;
@@ -310,13 +311,13 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       return { title: who <= 1 ? `${actor} joined your buddy read of ${book}` : `${actor} and ${others(who - 1)} joined your buddy read of ${book}`, body: null, href: buddyPath };
     }
     case "buddy_week": {
-      const by = d.ends_on ? `by ${new Date(`${d.ends_on.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}` : "";
+      const by = d.ends_on ? `by ${formatDay(d.ends_on, { weekday: "short", month: "short", day: "numeric" })}` : "";
       const which = d.week && d.weeks ? `Week ${d.week} of ${d.weeks}` : "A new week";
       const body = [d.label, by].filter(Boolean).join(", ");
       return { title: `${which} starts in your buddy read of ${book}`, body: body ? `${body}.` : null, href: buddyPath };
     }
     case "finish_behind": {
-      const by = d.finish_by ? utcDay(d.finish_by) : null;
+      const by = d.finish_by ? longDay(d.finish_by) : null;
       return {
         // "Behind" is wrong for a book that isn't started (a date on a Want to read book).
         title: d.started === false ? `Time to start ${book}` : `You're a little behind in ${book}`,
@@ -328,15 +329,15 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
     case "loan_request":
       return { title: `${actor} would like to borrow ${book}`, body: snippet ? `“${snippet}”` : "Say yes when you're ready to hand it over.", href: lendPath };
     case "loan_lent":
-      return { title: `${actor} is lending you ${book}`, body: d.due_on ? `It goes back by ${utcDay(d.due_on)}.` : "There's no return date.", href: borrowPath };
+      return { title: `${actor} is lending you ${book}`, body: d.due_on ? `It goes back by ${longDay(d.due_on)}.` : "There's no return date.", href: borrowPath };
     case "loan_asked_back":
       return { title: `${actor} would like ${book} back`, body: snippet ? `“${snippet}”` : "Give it back when you next see each other.", href: borrowPath };
     case "loan_due":
-      return { title: `${book} goes back to ${actor} soon`, body: d.due_on ? `By ${utcDay(d.due_on)}. Still reading? You can keep it two more weeks.` : null, href: borrowPath };
+      return { title: `${book} goes back to ${actor} soon`, body: d.due_on ? `By ${longDay(d.due_on)}. Still reading? You can keep it two more weeks.` : null, href: borrowPath };
     case "loan_past_due":
-      return { title: `${actor} still has ${book}`, body: d.due_on ? `It was due back ${utcDay(d.due_on)}.` : null, href: lendPath };
+      return { title: `${actor} still has ${book}`, body: d.due_on ? `It was due back ${longDay(d.due_on)}.` : null, href: lendPath };
     case "loan_more_time":
-      return { title: `${actor} is keeping ${book} a little longer`, body: d.due_on ? `Now due back ${utcDay(d.due_on)}. You can still ask for it back.` : null, href: lendPath };
+      return { title: `${actor} is keeping ${book} a little longer`, body: d.due_on ? `Now due back ${longDay(d.due_on)}. You can still ask for it back.` : null, href: lendPath };
     case "loan_returned":
       return { title: `${actor} gave ${book} back`, body: d.next_name ? `${d.next_name} is next on the waitlist.` : null, href: lendPath };
     case "club_invite":

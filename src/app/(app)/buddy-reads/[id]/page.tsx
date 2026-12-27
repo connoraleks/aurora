@@ -8,13 +8,14 @@ import { MorphCover } from "@/components/cover-morph";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
 import { BuddySchedule } from "@/components/buddy-schedule";
-import { datesLine, localToday } from "@/domain/buddy-schedule";
+import { datesLine } from "@/domain/buddy-schedule";
 import { BUDDY_READ_MAX, buddySummary, isBuddyHost } from "@/domain/friend-notes";
 import { getFriendsOverview, getMyProfile } from "@/lib/data";
 import { getBookFriendNotes, getBuddyRead, getBuddyScheduleSource } from "@/lib/friend-notes";
 import { getViewer } from "@/lib/supabase/server";
 import { BackLink } from "@/components/ui/back-link";
 import { BookMenu } from "@/components/book-menu";
+import { localToday } from "@/domain/days";
 
 export const metadata: Metadata = { title: "Buddy read" };
 

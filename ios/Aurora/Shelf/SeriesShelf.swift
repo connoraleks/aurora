@@ -405,7 +405,7 @@ struct MissingSeriesTile: View {
     @Environment(\.shelfBackPaint) private var back
 
     var body: some View {
-        VStack(alignment: .leading, spacing: face == nil ? 8 : 0) {
+        VStack(alignment: .leading, spacing: face?.edge == .labels ? 0 : 8) {
             VStack(spacing: 4) {
                 if let p = book.position { Text("#\(seriesNumber(p))").font(.caption2).foregroundStyle(back == nil ? Theme.inkFaint : ShelfBackPaint.ink(AppTheme.shelfBackFaint)) }
                 Text(book.title).font(.caption).foregroundStyle(back == nil ? Theme.inkMuted : ShelfBackPaint.ink(0.88)).multilineTextAlignment(.center).lineLimit(3)
@@ -416,7 +416,8 @@ struct MissingSeriesTile: View {
             .aspectRatio(2 / 3, contentMode: .fit)
             .background { if let back { RoundedRectangle(cornerRadius: 6).fill(back.from) } }
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(back == nil ? Theme.line : ShelfBackPaint.ink(0.62), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
-            if let face {
+            .stands(on: face)
+            if let face, face.edge == .labels {
                 ShelfEdgeLabel(label: .missing(book.title, position: book.position), face: face)
             } else {
                 Text("Not in your library").font(.caption2).foregroundStyle(Theme.inkFaint)

@@ -9,6 +9,7 @@ import { YourBooksBackdrop } from "@/components/your-books-backdrop";
 import { FriendsBar } from "@/components/friends-bar";
 import { distinctBooks } from "@/components/social-hero";
 import { ProgressBar } from "@/components/ui/progress";
+import { Forward } from "@/components/ui/menu-icons";
 import { SectionCard } from "@/components/ui/section-card";
 import { groupCheers } from "@/domain/social";
 import { BookCover } from "@/components/ui/book-cover";
@@ -76,9 +77,7 @@ function SocialRow({ href, title, detail, answer = false, icon }: { href: string
         <span className="truncate text-sm font-semibold text-ink">{title}</span>
         <span className={answer ? "truncate text-xs font-semibold text-accent" : "truncate text-xs text-ink-muted"}>{detail}</span>
       </span>
-      <svg viewBox="0 0 20 20" className="size-4 shrink-0 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="m7.5 4.5 5.5 5.5-5.5 5.5" />
-      </svg>
+      <Forward />
     </Link>
   );
 }

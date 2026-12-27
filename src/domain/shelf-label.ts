@@ -10,6 +10,7 @@
 import { countLabel } from "./bookcase";
 import { percentText } from "./progress";
 import { KEEPSAKE_INFO, keepsakeStampName, type Keepsake } from "./shelf-look";
+import { firstName } from "./words";
 
 export interface ShelfLabel {
   /** The book's number in its series ("#2"), before the title. */
@@ -27,7 +28,7 @@ export interface ShelfLabel {
 export function labelWords({ second, who }: ShelfLabel): string {
   if (second.kind !== "progress") return second.kind === "text" ? second.text : "";
   const percent = percentText(second.percent);
-  return who ? `With ${who.display_name.split(" ")[0]}, ${percent}` : percent;
+  return who ? `With ${firstName(who.display_name)}, ${percent}` : percent;
 }
 
 export function bookShelfLabel(book: {

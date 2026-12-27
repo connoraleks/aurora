@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { MorphCover } from "@/components/cover-morph";
 import { LitBook, smallerCover } from "@/components/ui/book-cover";
+import { withAlpha } from "@/domain/color";
 import { displayText } from "@/domain/moderation";
 import { storedCoverSrc } from "@/domain/stored-covers";
 import { CoverBackdrop, GlowLayers } from "@/components/cover-backdrop";
@@ -39,7 +40,7 @@ export function themeStyle(theme: PageTheme): CSSProperties {
     if (page) style[`--wash-${mode}`] = `linear-gradient(140deg, ${page.join(", ")})`;
     const haze = shelfHaze(theme, mode);
     // "initial" on a page of the app's own look, so the haze of the theme around it doesn't reach in.
-    style[`--haze-${mode}`] = haze ? `${haze.color}${Math.round(haze.alpha * 255).toString(16).padStart(2, "0")}` : "initial";
+    style[`--haze-${mode}`] = haze ? withAlpha(haze.color, haze.alpha) : "initial";
     const card = cardFill(theme, mode);
     if (card) {
       style[`--card-${mode}`] = card;
@@ -57,17 +58,15 @@ function trueColorStyle(theme: PageTheme, own: string): Record<string, string> {
   const mode = textMode(own);
   const tones = textTones(theme, "page")!;
   const accent = resolveAccent(theme)?.page ?? tones.ink;
-  // The color at that strength, as #rrggbbaa.
-  const share = (color: string, alpha: number) => color + Math.round(alpha * 255).toString(16).padStart(2, "0");
   // softOn() in app-theme.ts, as a see-through color.
-  const soft = (color: string) => share(mode === "night" ? mix("#000000", color, 0.3) : color, tones.soft);
+  const soft = (color: string) => withAlpha(mode === "night" ? mix("#000000", color, 0.3) : color, tones.soft);
   const style: Record<string, string> = {
     "--on-scheme": mode === "night" ? "dark" : "light",
     "--on-ink": tones.ink,
-    "--on-ink-muted": share(tones.ink, tones.muted),
-    "--on-ink-faint": share(tones.ink, tones.faint),
-    "--on-field-edge": share(tones.ink, tones.edge),
-    "--on-surface-sunken": share(SUNKEN_COLOR[mode], tones.sunken),
+    "--on-ink-muted": withAlpha(tones.ink, tones.muted),
+    "--on-ink-faint": withAlpha(tones.ink, tones.faint),
+    "--on-field-edge": withAlpha(tones.ink, tones.edge),
+    "--on-surface-sunken": withAlpha(SUNKEN_COLOR[mode], tones.sunken),
     "--on-success": tones.success,
     "--on-success-soft": soft(tones.success),
     "--on-warning": tones.warning,
@@ -83,7 +82,7 @@ function trueColorStyle(theme: PageTheme, own: string): Record<string, string> {
   };
   // A pane of Night's or Paper's own card color, so the cover glow still shows through.
   if (theme.cards === "match")
-    for (const m of ["night", "paper"] as const) style[`--card-${m}`] = share(CARD_BASE[m], 1 - cardTint(own, m));
+    for (const m of ["night", "paper"] as const) style[`--card-${m}`] = withAlpha(CARD_BASE[m], 1 - cardTint(own, m));
   return style;
 }
 

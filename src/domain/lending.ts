@@ -5,10 +5,11 @@
  * wording. Mirrored on iPhone in ios/Aurora/Domain/Lending.swift.
  */
 
+import { addDays, formatDay } from "./days";
 import type { NoteBook, NotePerson } from "./friend-notes";
 import { percentText } from "./progress";
 import type { ShelfLabel } from "./shelf-label";
-import { addDays } from "./stats";
+import { firstName as first } from "./words";
 
 export const LEND_NOTE_MAX = 140;
 export const LOAN_MESSAGE_MAX = 200;
@@ -216,12 +217,11 @@ export function parseFreeBooks(raw: unknown): FreeBook[] {
 
 // --- Words ------------------------------------------------------------------
 
-export const firstName = (p: Pick<NotePerson, "display_name"> | null, unknown = "A friend"): string => p?.display_name.split(" ")[0] || unknown;
+export const firstName = (p: Pick<NotePerson, "display_name"> | null, unknown = "A friend"): string => (p && first(p.display_name)) || unknown;
 
 /** "Jan 9", with the year when it isn't this one. Both are YYYY-MM-DD. */
 export function loanDay(date: string, today: string): string {
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
-    timeZone: "UTC",
+  return formatDay(date, {
     month: "short",
     day: "numeric",
     ...(date.slice(0, 4) === today.slice(0, 4) || date < addDays(today, 180) ? {} : { year: "numeric" }),

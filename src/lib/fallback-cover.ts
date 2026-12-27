@@ -23,18 +23,8 @@ interface Book {
 async function fromHardcover(isbn: string | null): Promise<string | null> {
   const token = process.env.HARDCOVER_API_TOKEN?.trim();
   if (!token || !isbn) return null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const data = await Promise.race([
-      call<{ editions: HardcoverEdition[] }>(token, QUERY, { isbn }),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS);
-      }),
-    ]);
-    return hardcoverCover(data.editions);
-  } finally {
-    clearTimeout(timer);
-  }
+  const data = await call<{ editions: HardcoverEdition[] }>(token, QUERY, { isbn }, { timeoutMs: TIMEOUT_MS });
+  return hardcoverCover(data.editions);
 }
 
 async function fromGoogle(book: Book): Promise<string | null> {

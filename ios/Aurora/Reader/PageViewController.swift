@@ -3,11 +3,7 @@ import UIKit
 
 /// What VoiceOver can ask of the reader from a page.
 @MainActor
-protocol PageAccessibilityHost: AnyObject {
-    /// Turns the page. False when there is no page that way.
-    func accessibilityTurnPage(forward: Bool) -> Bool
-    /// Shows or hides the reader's controls, like a tap in the middle of the page.
-    func accessibilityShowControls()
+protocol PageAccessibilityHost: ReaderPageTurning {
     /// Opens what clubmates said at a spot on the page.
     func accessibilityOpenClubMark(_ id: UUID)
 }
@@ -92,7 +88,7 @@ final class PageViewController: UIViewController {
         footerLabel.text = footer
         // "3 of 12" alone doesn't say of what.
         footerLabel.accessibilityLabel = footer.isEmpty ? nil : "Page \(footer) in this chapter"
-        footerLabel.font = .preferredFont(forTextStyle: .caption2)
+        footerLabel.font = MarginText.font
         footerLabel.textColor = theme.marginInk.platformColor
         footerLabel.textAlignment = .center
         root.addSubview(footerLabel)
@@ -117,11 +113,10 @@ final class PageViewController: UIViewController {
         let room = view.bounds.width - insets.left - insets.right
         let x = (insets.left + max(0, room - size.width) / 2).rounded()
         pageView.frame = CGRect(x: x, y: insets.top, width: size.width, height: size.height)
-        let footerHeight: CGFloat = 16
-        let footerTop = insets.top + size.height + max(4, (insets.bottom - footerHeight) / 2 - 6)
-        footerLabel.frame = CGRect(x: x, y: footerTop, width: size.width, height: footerHeight)
+        let lineHeight = MarginText.height(of: footerLabel.font)
+        footerLabel.frame = MarginText.pageNumber(text: pageView.frame, margin: insets.bottom, height: lineHeight)
         if let titleInset, !header.isEmpty {
-            headerLabel.frame = RunningTitle.frame(text: pageView.frame, inset: titleInset)
+            headerLabel.frame = RunningTitle.frame(text: pageView.frame, inset: titleInset, height: lineHeight)
             headerLabel.isHidden = false
         } else {
             headerLabel.isHidden = true
@@ -444,20 +439,7 @@ final class PageTextView: UIView {
     /// The same turns in VoiceOver's Actions rotor, for anyone who finds the three-finger swipe hard.
     override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
         get {
-            guard accessibilityHost != nil else { return nil }
-            return [
-                UIAccessibilityCustomAction(name: "Next page") { [weak self] _ in
-                    self?.accessibilityHost?.accessibilityTurnPage(forward: true) ?? false
-                },
-                UIAccessibilityCustomAction(name: "Previous page") { [weak self] _ in
-                    self?.accessibilityHost?.accessibilityTurnPage(forward: false) ?? false
-                },
-                UIAccessibilityCustomAction(name: "Show reader controls") { [weak self] _ in
-                    guard let host = self?.accessibilityHost else { return false }
-                    host.accessibilityShowControls()
-                    return true
-                },
-            ]
+            accessibilityHost.map { ReaderPageInput.accessibilityActions($0) }
         }
         set {}
     }

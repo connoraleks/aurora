@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import type { BookRow, PersonSummary } from "@/lib/data";
 import { BookMenu } from "@/components/book-menu";
 import { FriendMenu } from "@/components/friend-menu";
+import { firstName } from "@/domain/words";
 
 export type StatusBook = Pick<BookRow, "id" | "title" | "authors" | "cover_url">;
 export type FriendStatuses = Map<string, FriendStatus<StatusBook>>;
@@ -54,7 +55,7 @@ export function FriendsBar({ friends, statuses }: { friends: PersonSummary[]; st
                       </span>
                     )}
                   </span>
-                  <span className="mt-1 max-w-full truncate px-1 text-xs font-medium text-ink">{p.display_name.split(" ")[0]}</span>
+                  <span className="mt-1 max-w-full truncate px-1 text-xs font-medium text-ink">{firstName(p.display_name)}</span>
                   <span className={cn("max-w-full truncate px-0.5 text-[11px] leading-4 tabular-nums", status.reading ? "font-medium text-success" : "text-ink-faint")}>
                     {caption ?? "\u00a0"}
                   </span>

@@ -48,7 +48,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-27b",
     // The lending shelf: about when its pull request merges.
-    liveAt: "2026-12-27T18:30:00Z",
+    liveAt: "2026-12-27T19:30:00Z",
     items: [
       {
         title: "Borrow paper books and comics from friends",
@@ -68,6 +68,19 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         how: "Books out of copyright are on the lending shelf too. Send one to a friend and they get a link to the free edition.",
         icon: "sparkles",
         action: { label: "Open Friends", to: "friends" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-27a",
+    // Shelf edge: about when its pull request merges.
+    liveAt: "2026-12-27T19:00:00Z",
+    items: [
+      {
+        title: "Labels or a thin shelf, your pick",
+        how: "Under Shelf edge in Make it yours, keep the labels with titles and stars, or go back to slim shelves with the stars below. Your profile shows the one you pick.",
+        icon: "book",
+        action: { label: "Make it yours", to: "make-it-yours" },
       },
     ],
   },

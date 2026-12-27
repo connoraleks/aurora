@@ -101,6 +101,54 @@ enum BookModeText {
     }
 }
 
+/// The art on a closed book or comic: the cover the reader sees everywhere else, which is their
+/// pick for this copy, else the file's own. With a pick, never the file's own while the pick
+/// loads (it showed first and then swapped, Connor 2026-12-16): the copy Home or the Library
+/// already drew stands in, or a plain dark cover until it comes.
+struct ClosedCoverArt {
+    /// Decoded at screen size (list covers are decoded at 900 px, which looks soft full screen).
+    private var full: UIImage?
+    /// Their pick couldn't be loaded (offline, say): the file's own cover instead.
+    private var pickFailed = false
+
+    @MainActor
+    func image(pick: URL?, own: UIImage?) -> UIImage? {
+        if let full { return full }
+        if let pick, !pickFailed { return CoverImages.cachedAnySize(pick) }
+        return own
+    }
+
+    /// The pick is still loading, with nothing to stand in for it.
+    @MainActor
+    func isWaiting(for pick: URL?) -> Bool {
+        full == nil && pick != nil && !pickFailed && image(pick: pick, own: nil) == nil
+    }
+
+    /// Loads the full-screen art. `own` is the file's cover at that size, for a copy without a pick.
+    @MainActor
+    static func load(into art: Binding<ClosedCoverArt>, pick: URL?, own: @MainActor () async -> UIImage?) async {
+        guard art.wrappedValue.full == nil else { return }
+        if let pick {
+            let image = await CoverImages.image(for: pick, maxPixels: 2400)
+            withAnimation(.easeInOut(duration: 0.2)) {
+                art.wrappedValue.full = image
+                art.wrappedValue.pickFailed = image == nil
+            }
+        } else {
+            let image = await own()
+            art.wrappedValue.full = image
+        }
+    }
+}
+
+extension ShelfModel {
+    /// The reader's own pick of cover art for a copy, if any.
+    func pickedCoverURL(entry id: UUID?) -> URL? {
+        guard let id else { return nil }
+        return entries.first(where: { $0.id == id })?.ownCoverUrl.flatMap(URL.init(string:))
+    }
+}
+
 /// The closed book: its cover filling the whole folded screen, edge to edge, like holding
 /// the book itself. A tap shows where the reader is and how to open it along the bottom,
 /// for a few seconds.
@@ -112,6 +160,8 @@ struct BookCoverScreen: View {
     let percent: Double
     /// Set when the book closed on a sitting (folded mid-read).
     let sittingText: String?
+    /// What VoiceOver calls the way out: "Close comic" for a comic.
+    var closeLabel = "Close book"
     /// The reader's chosen cover art is still on its way: a plain dark cover, not a stand-in.
     var waitsForArt = false
     /// The controls came or went: the reader shows the status bar only with them (Connor,
@@ -218,7 +268,7 @@ struct BookCoverScreen: View {
             // they began off screen and the first half second of taps missed).
             if hasColumn {
                 VStack(spacing: ReaderRailFit.pairGap) {
-                    ReaderBarButton(systemImage: "xmark", label: "Close book", size: 48, action: onClose)
+                    ReaderBarButton(systemImage: "xmark", label: closeLabel, size: 48, action: onClose)
                     ReaderBarButton(systemImage: "book.pages", label: "Open to your page", size: 48, action: onReadHere)
                 }
                 // Under the status items, lower when a Live Activity pushes them down; at the
@@ -238,7 +288,7 @@ struct BookCoverScreen: View {
         .onReaderPage(isDark: true)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Read here", onReadHere)
-        .accessibilityAction(named: "Close book", onClose)
+        .accessibilityAction(named: closeLabel, onClose)
         // Show the controls for a moment, so how to read or leave is there to find.
         .onAppear {
             onControlsChange(showsDetails)
@@ -286,7 +336,7 @@ struct BookCoverScreen: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.quietInk)
                         .accessibilityHidden(true)
-                } else if sittingText == nil {
+                } else {
                     Label("Unfold to read", systemImage: "book")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.quietInk)
@@ -296,11 +346,7 @@ struct BookCoverScreen: View {
                         .buttonStyle(.pillSecondary)
                     Button("Close", action: onClose)
                         .buttonStyle(.pillSecondary)
-                } else {
-                    Button("Keep reading here", action: onReadHere)
-                        .buttonStyle(.pillSecondary)
-                    Button("Done", action: onClose)
-                        .buttonStyle(.pillSecondary)
+                        .accessibilityLabel(closeLabel)
                 }
             }
         }

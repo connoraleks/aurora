@@ -27,5 +27,15 @@ export async function isSiteJob(request: Request): Promise<boolean> {
   return !error && data === true;
 }
 
-/** The answer for anyone else. */
-export const notAJob = () => NextResponse.json({ error: "unauthorized" }, { status: 401 });
+/**
+ * A job's route: anyone else is turned away, and the caller gets the job's report (503 when the
+ * server has no key to do it with). `dynamic` and `maxDuration` stay in the route file, where
+ * Next reads them.
+ */
+export function siteJob(work: (request: Request) => Promise<{ configured: boolean }>) {
+  return async (request: Request): Promise<NextResponse> => {
+    if (!(await isSiteJob(request))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    const report = await work(request);
+    return NextResponse.json(report, { status: report.configured ? 200 : 503 });
+  };
+}

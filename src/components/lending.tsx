@@ -4,17 +4,14 @@ import { useActionState, useId, useState, useTransition } from "react";
 import { askToBorrowAction, loanAction, setLendingAction, type LoanState } from "@/app/(app)/friends/lending/actions";
 import { AskFirst } from "@/components/ui/ask-first";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { SwitchKnob } from "@/components/ui/menu-icons";
 import { LEND_NOTE_MAX, LOAN_MESSAGE_MAX, REMIND_CHOICES } from "@/domain/lending";
 
 function Problem({ text }: { text?: string }) {
   if (!text) return null;
-  return (
-    <p role="alert" className="basis-full text-sm text-danger">
-      {text}
-    </p>
-  );
+  return <ErrorText className="basis-full">{text}</ErrorText>;
 }
 
 export type LoanOp = "lend" | "not_now" | "return" | "more_time" | "cancel" | "ready";
