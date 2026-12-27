@@ -1,8 +1,9 @@
 import ReaderKit
 import SwiftUI
 
-/// Size, layout, appearance, typeface and spacing for the reader, and the setups saved by name.
-/// The text size comes first: it's what gets changed in the middle of a book.
+/// Size, appearance, layout, typeface and spacing for the reader, and the setups saved by name.
+/// The text size and page color come first, in one card that shows without scrolling: they're what
+/// gets changed in the middle of a book. The setups come last.
 struct ReaderSettingsSheet: View {
     @Bindable var model: ReaderModel
     @Environment(\.dismiss) private var dismiss
@@ -13,10 +14,9 @@ struct ReaderSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextSizeRow(preferences: $model.preferences) }
-                ReaderPresetsSection(preferences: $model.preferences)
-                Section("Page color") {
-                    AppearanceSwatches(selection: $model.preferences.appearance, systemIsDark: model.systemIsDark)
+                Section {
+                    TextSizeRow(preferences: $model.preferences)
+                    PageColorRow(selection: $model.preferences.appearance, systemIsDark: model.systemIsDark)
                 }
                 Section {
                     Picker("Layout", selection: $model.preferences.layoutMode) {
@@ -82,8 +82,10 @@ struct ReaderSettingsSheet: View {
                         Text("The Story So Far is made in the background from the pages you've read, on this \(DeviceName.model). It waits in Low Power Mode.")
                     }
                 }
+                ReaderPresetsSection(preferences: $model.preferences)
             }
             .themedForm()
+            .fillsSideColumnAtHalfHeight()
             .navigationTitle("Themes and settings")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(.trailing)
@@ -97,12 +99,27 @@ struct ReaderSettingsSheet: View {
 }
 
 /// The page colours as round "Aa" swatches, like Apple Books' themes.
-private struct AppearanceSwatches: View {
+private struct PageColorRow: View {
     @Binding var selection: ReaderPreferences.Appearance
     let systemIsDark: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 8) {
+            // The icon makes room at the largest text sizes, as in the text size's row.
+            Group {
+                if typeSize.isAccessibilitySize { Text("Page color") } else { Label("Page color", systemImage: "circle.lefthalf.filled") }
+            }
+            .font(.subheadline)
+            .themedInk()
+            .accessibilityAddTraits(.isHeader)
+            swatches
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var swatches: some View {
+        HStack(alignment: .top, spacing: 0) {
             ForEach(ReaderPreferences.Appearance.allCases) { option in
                 let theme = Self.theme(option, systemIsDark: systemIsDark)
                 let selected = option == selection
@@ -131,6 +148,11 @@ private struct AppearanceSwatches: View {
                         .overlay(Circle().strokeBorder(Theme.accent, lineWidth: selected ? 2.5 : 0).padding(-4))
                         Text(option.label)
                             .font(.caption.weight(selected ? .semibold : .regular))
+                            // A name gets smaller before it breaks in the middle, at the largest text.
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            // Room between the names, so they don't run into one word there.
+                            .padding(.horizontal, 4)
                             .foregroundStyle(selected ? AnyShapeStyle(.primary) : Theme.quietInk)
                             .themedInk()
                     }
@@ -142,7 +164,6 @@ private struct AppearanceSwatches: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(.vertical, 6)
     }
 
     private static func theme(_ appearance: ReaderPreferences.Appearance, systemIsDark: Bool) -> ReaderTheme {
@@ -176,14 +197,16 @@ private struct TextSizeRow: View {
             .font(.subheadline)
             .themedInk()
             .accessibilityHidden(true)
-            HStack(spacing: 8) {
-                arrow("chevron.down", label: "Smaller text", steps: -1)
+            HStack(spacing: 3) {
+                arrow("chevron.backward", label: "Smaller text", steps: -1)
                 Slider(value: $preferences.fontSize, in: ReaderPreferences.fontSizeRange, step: ReaderPreferences.fontSizeStep) {
                     Text("Text size")
                 }
                 .accessibilityValue(percent)
-                arrow("chevron.up", label: "Larger text", steps: 1)
+                arrow("chevron.forward", label: "Larger text", steps: 1)
             }
+            // The circles are smaller than what can be tapped: line them up with the words above.
+            .padding(.horizontal, -5)
         }
     }
 
@@ -195,14 +218,15 @@ private struct TextSizeRow: View {
             preferences.fontSize = next
         } label: {
             Image(systemName: symbol)
-                .font(.body.weight(.semibold))
+                .font(.footnote.weight(.bold))
                 // The circle keeps its size, so the arrow stops growing before it spills out.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(Theme.accent)
-                .frame(width: 44, height: 44)
+                .frame(width: 34, height: 34)
                 .background(Theme.surfaceSunken, in: Circle())
                 .opacity(isAtEnd ? Theme.fadedOpacity(scheme) : 1)
-                .contentShape(Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         // Not the form's own style, which makes the whole row one button.
         .buttonStyle(.borderless)

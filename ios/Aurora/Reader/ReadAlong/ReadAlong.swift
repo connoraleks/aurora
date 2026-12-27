@@ -55,6 +55,8 @@ enum NarrationEarEvent: Equatable {
     case heard(String, isFinal: Bool, spokenAt: TimeInterval? = nil)
     /// It ended by itself, with why (nil when the reader called it off).
     case ended(String?)
+    /// It can't hear this book on this device, and trying again wouldn't change that.
+    case unavailable(String)
 }
 
 /// Keeps the pages with an audiobook playing in another app, in one of two ways: listening
@@ -129,6 +131,8 @@ final class ReadAlong {
     private(set) var timing: NarrationPace.Source?
     /// The device can listen, and Listening hasn't been switched off.
     private(set) var canListen: Bool
+    /// Listening can't hear this book on this device.
+    private(set) var cannotHear = false
     /// The reader has seen what sharing covers (`SharingExplainer`), which comes before iOS asks.
     private(set) var knowsAboutSharing: Bool
 
@@ -315,6 +319,10 @@ final class ReadAlong {
         knowsAboutSharing = true
         defaults.set(true, forKey: Self.knowsAboutSharingKey)
     }
+
+    /// After listening stopped by itself, one tap starts it again (Connor, 2026-12-26). Not when
+    /// it was switched off or can't work here: Follow along is what's left.
+    var offersListening: Bool { version == .listen && canListen && !cannotHear }
 
     /// After listening stopped by itself: carry on without it.
     func followInstead() {
@@ -620,7 +628,9 @@ final class ReadAlong {
     // MARK: - Listening
 
     private func startListening() {
+        cannotHear = false
         guard let book, let ear = book.makeEar() else {
+            cannotHear = true
             phase = .stopped("Listening isn't available on this device.")
             return
         }
@@ -652,10 +662,17 @@ final class ReadAlong {
             if heard.total > 0, !hasHeardWords { hasHeardWords = true }
             find(spokenAt: spokenAt)
         case .ended(let reason):
-            endWork()
-            phase = reason.map(Phase.stopped) ?? .off
-            onActiveChange?(false)
+            listeningEnded(reason)
+        case .unavailable(let reason):
+            cannotHear = true
+            listeningEnded(reason)
         }
+    }
+
+    private func listeningEnded(_ reason: String?) {
+        endWork()
+        phase = reason.map(Phase.stopped) ?? .off
+        onActiveChange?(false)
     }
 
     /// Looks for what was heard last in the book.

@@ -10,7 +10,8 @@
  *
  * One more, worked out across a whole library (titleSeries): a book named after a series the
  * reader has other books of ("The Three-Body Problem") is that series' first book, even when
- * the catalog doesn't say so. Only the reader's own fix outranks it.
+ * the catalog doesn't say so, and brings along the books filed under another name for the
+ * same series. Only the reader's own fix outranks it.
  */
 
 import { seriesHint, seriesKey } from "./discovery";
@@ -39,6 +40,8 @@ export interface SeriesSource {
 export interface TitleSeries {
   name: string;
   position: number | null;
+  /** How many books the catalog gives the series under its other name. */
+  count?: number | null;
 }
 
 export interface SeriesPlacement {
@@ -62,7 +65,7 @@ export function seriesOf(entry: SeriesSource): SeriesPlacement | null {
   const named = entry.series_name == null ? entry.title_series : null;
   if (named) {
     const key = seriesKey(named.name);
-    if (key) return { key, name: named.name, position: named.position, count: null, confirmed: false };
+    if (key) return { key, name: named.name, position: named.position, count: named.count ?? null, confirmed: false };
   }
   return statedSeriesOf(entry);
 }
@@ -112,8 +115,10 @@ function statedSeriesOf(entry: SeriesSource): SeriesPlacement | null {
  * name, "Remembrance of Earth's Past"), so it went missing from the series' shelf.
  *
  * A book joins when its title is the name of a series the library has other books of, one of
- * them by the same author, unless the reader fixed its series themselves or it already sits
- * in another series with more of the reader's books. It becomes book 1 if nothing else is.
+ * them by the same author, unless the reader fixed its series themselves. It becomes book 1 if
+ * nothing else is. When it already sits in another series with more of the reader's books, the
+ * two are one series under two names if it is book 1 there and no number is taken twice: all of
+ * those books join. Otherwise the catalog's series stands.
  * By entry id. Mirrored by SeriesShelf.titleSeries in ios/Aurora/Shelf/SeriesShelf.swift.
  */
 export function titleSeries<T extends SeriesSource & { id: string }>(entries: readonly T[]): Map<string, TitleSeries> {
@@ -129,15 +134,32 @@ export function titleSeries<T extends SeriesSource & { id: string }>(entries: re
     const key = seriesKey(entry.book.title);
     const members = key ? groups.get(key) : undefined;
     if (!members || placement?.key === key) continue;
-    if (placement && (groups.get(placement.key)?.length ?? 0) > 1) continue;
     const mine = authors(entry);
     if (!members.some((m) => authors(m.entry).some((a) => mine.includes(a)))) continue;
-    found.set(entry.id, {
-      name: (members.find((m) => m.placement.confirmed) ?? members[0]).placement.name,
-      position: members.some((m) => m.placement.position === 1) ? null : 1,
-    });
+    const name = (members.find((m) => m.placement.confirmed) ?? members[0]).placement.name;
+    const filed = placement ? (groups.get(placement.key) ?? []) : [];
+    if (placement && filed.length > 1) {
+      if (!sameSeries(placement, filed, members)) continue;
+      const count = Math.max(0, ...filed.map((f) => f.placement.count ?? 0)) || null;
+      for (const f of filed) found.set(f.entry.id, { name, position: f.placement.position, count });
+      continue;
+    }
+    found.set(entry.id, { name, position: members.some((m) => m.placement.position === 1) ? null : 1 });
   }
   return found;
+}
+
+type Filed = { entry: SeriesSource; placement: SeriesPlacement };
+
+/**
+ * Whether the series a book is filed in (`filed`) is the one named after that book (`members`)
+ * under another name: the book is its first, every book in it has a number of its own, none of
+ * them taken in the other, and the reader hasn't put a copy in it themselves.
+ */
+function sameSeries(first: SeriesPlacement, filed: readonly Filed[], members: readonly Filed[]): boolean {
+  if (first.position !== 1 || filed.some((f) => f.placement.position == null || f.entry.series_name != null)) return false;
+  const numbers = [...filed, ...members].map((f) => f.placement.position).filter((p) => p != null);
+  return new Set(numbers).size === numbers.length;
 }
 
 /** A library's entries, each marked with the series it's named after (see titleSeries). */
@@ -174,6 +196,8 @@ export interface MissingBook {
 
 export interface SeriesShelf<T> {
   key: string;
+  /** Every key its books go by, its own first: more than one when the catalog has two names for it. */
+  keys: string[];
   name: string;
   /** In reading order: by number, unnumbered last, then by title. */
   entries: T[];
@@ -200,7 +224,7 @@ export function seriesSummary<T extends SeriesSource>(
     entries.length + missing.length,
   );
   const parts = [`${read} of ${total} read`];
-  if (read >= total) return `${parts[0]} · Series finished`;
+  if (read >= total) return `${parts[0]} · All caught up`;
 
   type Slot = { position: number | null; title: string; entry?: T };
   const slots: Slot[] = [
@@ -231,6 +255,7 @@ export function seriesShelves<T extends SeriesSource>(
     string,
     {
       names: { name: string; confirmed: boolean }[];
+      keys: Set<string>;
       count: number | null;
       items: { entry: T; position: number | null }[];
     }
@@ -242,8 +267,9 @@ export function seriesShelves<T extends SeriesSource>(
       standalone.push(entry);
       continue;
     }
-    const group = groups.get(placement.key) ?? { names: [], count: null, items: [] };
+    const group = groups.get(placement.key) ?? { names: [], keys: new Set([placement.key]), count: null, items: [] };
     group.names.push({ name: placement.name, confirmed: placement.confirmed });
+    group.keys.add(statedSeriesOf(entry)?.key ?? placement.key);
     group.count = Math.max(group.count ?? 0, placement.count ?? 0) || null;
     group.items.push({ entry, position: placement.position });
     groups.set(placement.key, group);
@@ -255,7 +281,9 @@ export function seriesShelves<T extends SeriesSource>(
     );
     const owned = new Set(items.map((i) => i.position).filter((p): p is number => p != null));
     const ownedTitles = new Set(items.map((i) => i.entry.book.title.toLowerCase()));
-    const gaps = (missing[key] ?? [])
+    const keys = [...group.keys];
+    const gaps = keys
+      .flatMap((k) => missing[k] ?? [])
       .filter((m) => !(m.position != null && owned.has(m.position)) && !ownedTitles.has(m.title.toLowerCase()))
       .sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || byTitle(a.title, b.title));
     const name = (group.names.find((n) => n.confirmed) ?? group.names[0]).name;
@@ -263,6 +291,7 @@ export function seriesShelves<T extends SeriesSource>(
     return {
       shelf: {
         key,
+        keys,
         name,
         entries: items.map((i) => i.entry),
         missing: gaps,

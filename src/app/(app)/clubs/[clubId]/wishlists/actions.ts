@@ -55,17 +55,22 @@ const nominateSchema = z.object({
   clubId: z.uuid(),
   roundId: z.uuid(),
   bookId: z.uuid(),
-  count: z.coerce.number().int().min(2).max(500),
+  count: z.coerce.number().int().min(1).max(500),
 });
 
-/** A member nominates one overlap with their own nomination. */
+/** A member nominates a book from the wishlists with their own nomination. */
 export async function nominateOverlapAction(_prev: WishlistFormState, formData: FormData): Promise<WishlistFormState> {
   const parsed = nominateSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: "Couldn't nominate that book." };
   const supabase = await createClient();
   const { error } = await supabase
     .from("round_nominations")
-    .insert({ round_id: parsed.data.roundId, book_id: parsed.data.bookId, pitch: `On ${parsed.data.count} wishlists` });
+    .insert({
+      round_id: parsed.data.roundId,
+      book_id: parsed.data.bookId,
+      // On one list, their name says enough.
+      pitch: parsed.data.count > 1 ? `On ${parsed.data.count} wishlists` : null,
+    });
   if (error) {
     return {
       error:

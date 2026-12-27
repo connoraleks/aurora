@@ -16,6 +16,35 @@ export function pickSeries(links: readonly HardcoverSeriesLink[] | null | undefi
   return usable.find((l) => l.featured) ?? usable.find((l) => l.position != null) ?? usable[0] ?? null;
 }
 
+/** A series as Hardcover lists it, to count the books that are out. */
+export interface HardcoverSeries {
+  id: number;
+  books_count: number | null;
+  primary_books_count: number | null;
+  book_series: { position: number | null; book: { release_date: string | null; release_year: number | null } | null }[] | null;
+}
+
+/**
+ * How many books a series has so far. Hardcover's own number takes in announced ones ("9 books"
+ * with eight out), so the numbered places after the last book that's out come off it. A book
+ * with no date counts as announced there, but not earlier in the series, where it's only a gap
+ * in the catalog. `today` is "2026-12-27".
+ */
+export function booksOut(series: HardcoverSeries, today: string): number | null {
+  const total = series.primary_books_count || series.books_count || null;
+  const places = new Map<number, boolean>();
+  for (const { position, book } of series.book_series ?? []) {
+    if (!book || position == null || position < 1 || !Number.isInteger(position)) continue;
+    const out = book.release_date ? book.release_date <= today : book.release_year != null && book.release_year <= Number(today.slice(0, 4));
+    places.set(position, out || (places.get(position) ?? false));
+  }
+  const last = Math.max(0, ...[...places].filter(([, out]) => out).map(([position]) => position));
+  if (!total || !last) return total;
+  const announced = [...places.keys()].filter((position) => position > last).length;
+  // Not below the last one out: Hardcover's number may leave the announced ones out already.
+  return Math.min(total, Math.max(last, total - announced));
+}
+
 /**
  * The ways a title may be written on Hardcover, which is asked for exact titles: with either
  * apostrophe ("The Butcher’s Masquerade", "The Butcher's Masquerade"), and without a series

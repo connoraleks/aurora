@@ -33,6 +33,7 @@ import {
   type Suggestion,
   type SuggestionRow,
 } from "@/domain/discovery";
+import { isoLanguage } from "@/domain/covers";
 import { genre, genresFromSubjects, slugsForGenres } from "@/domain/genres";
 import {
   parseSimilarWorks,
@@ -61,9 +62,11 @@ import {
 } from "@/domain/series-next";
 import { seriesOfTitles } from "@/lib/book-series";
 import { saveToCatalog } from "@/lib/catalog-writes";
+import { readerLanguage } from "@/lib/covers";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
 import { loadPicks, schedulePicks, weeklyPicksOn } from "@/lib/picks";
 import { OPEN_ROUND_COLUMNS } from "@/lib/reads";
+import { wearLibraryCovers } from "@/lib/suggested-covers";
 
 const TIMEOUT_MS = 5000;
 const DAY = 86_400;
@@ -92,12 +95,13 @@ export async function quietly<T>(work: PromiseLike<T>, fallback: T, what: string
   }
 }
 
-function searchUrl(q: string, opts: { sort?: string; limit?: number; fields?: string } = {}) {
+/** `lang` is the reader's language: the edition each work comes with is in it when there is one. */
+function searchUrl(q: string, opts: { sort?: string; limit?: number; fields?: string; lang?: string } = {}) {
   const params = new URLSearchParams({
     q,
     fields: opts.fields ?? OPEN_LIBRARY_DISCOVER_FIELDS,
     limit: String(opts.limit ?? 30),
-    lang: "en",
+    lang: isoLanguage(opts.lang ?? "eng"),
   });
   if (opts.sort) params.set("sort", opts.sort);
   return `https://openlibrary.org/search.json?${params}`;
@@ -215,10 +219,16 @@ const fromWork = (w: OpenLibraryWork, reason: string): Suggestion => ({
 });
 
 /** Open Library's weekly trending list. Refreshed every few hours. */
-async function trending(): Promise<OpenLibraryWork[]> {
-  const works = parseOpenLibraryWorks(await getJson("https://openlibrary.org/trending/weekly.json?limit=60", 6 * 3600));
-  // Trending entries don't carry ratings or subjects; fill them in with one search.
-  return fillFacts(works);
+async function trending(lang: string): Promise<OpenLibraryWork[]> {
+  const works = parseOpenLibraryWorks(await getJson("https://openlibrary.org/trending/weekly.json?limit=60", 6 * 3600), lang);
+  if (works.length === 0) return works;
+  // Trending entries carry no ratings, subjects or editions, so ask the search about them.
+  const q = `key:(${works.map((w) => `/works/${w.candidate.openLibraryId}`).join(" OR ")})`;
+  const json = await quietly(getJson(searchUrl(q, { limit: works.length, lang })), null, "trending lookup");
+  const asked = new Set(((json as { docs?: { key?: unknown }[] } | null)?.docs ?? []).map((d) => String(d.key ?? "").replace(/^\/works\//, "")));
+  const full = new Map(parseOpenLibraryWorks(json, lang).map((w) => [w.candidate.openLibraryId, w]));
+  // One the search knows but the parse left out is in another language, or an odd copy.
+  return works.flatMap((w) => full.get(w.candidate.openLibraryId) ?? (asked.has(w.candidate.openLibraryId ?? "") ? [] : [w]));
 }
 
 /** Adds Open Library ratings and genres to works that lack them, in one search call. */
@@ -248,11 +258,12 @@ async function fillFacts(works: OpenLibraryWork[]): Promise<OpenLibraryWork[]> {
 }
 
 /** Well-rated books in one genre, best first. */
-async function bestInGenre(slug: string): Promise<OpenLibraryWork[]> {
+async function bestInGenre(slug: string, lang: string): Promise<OpenLibraryWork[]> {
   const g = genre(slug);
   if (!g) return [];
   const works = parseOpenLibraryWorks(
-    await getJson(searchUrl(`subject:"${g.subject}"`, { sort: "rating", limit: 50 })),
+    await getJson(searchUrl(`subject:"${g.subject}"`, { sort: "rating", limit: 50, lang })),
+    lang,
   );
   return works
     .map((w) => ({ ...w, genres: w.genres.includes(slug) ? w.genres : [slug, ...w.genres] }))
@@ -260,9 +271,10 @@ async function bestInGenre(slug: string): Promise<OpenLibraryWork[]> {
 }
 
 /** An author's best-rated books. */
-async function byAuthor(author: string): Promise<OpenLibraryWork[]> {
+async function byAuthor(author: string, lang: string): Promise<OpenLibraryWork[]> {
   const works = parseOpenLibraryWorks(
-    await getJson(searchUrl(`author:"${author.replace(/"/g, "")}"`, { sort: "rating", limit: 30 })),
+    await getJson(searchUrl(`author:"${author.replace(/"/g, "")}"`, { sort: "rating", limit: 30, lang })),
+    lang,
   );
   return authorsOwnWorks(
     works.sort((a, b) => bayesianScore(b.rating, b.wantToRead) - bayesianScore(a.rating, a.wantToRead)),
@@ -305,7 +317,7 @@ type SeriesFinder = (
 ) => Promise<Suggestion | null>;
 
 /** Looks each place up once, however many rows ask for it. */
-function seriesFinder(supabase: SupabaseClient, thorough: boolean): SeriesFinder {
+function seriesFinder(supabase: SupabaseClient, thorough: boolean, lang: string): SeriesFinder {
   const inCatalog = new Map<string, Promise<Suggestion | null>>();
   const elsewhere = new Map<string, Promise<Suggestion | null>>();
   const once = (kept: typeof inCatalog, key: string, look: () => Promise<Suggestion | null>) => {
@@ -317,7 +329,7 @@ function seriesFinder(supabase: SupabaseClient, thorough: boolean): SeriesFinder
     const key = `${stepKey(step)}|${author ? personKey(author) : ""}`;
     const ours = await once(inCatalog, key, () => seriesBookInCatalog(supabase, step.name, step.position, author));
     if (ours || !outside) return ours;
-    return once(elsewhere, key, () => seriesBookElsewhere(step.name, step.position, author, thorough));
+    return once(elsewhere, key, () => seriesBookElsewhere(step.name, step.position, author, thorough, lang));
   };
 }
 
@@ -378,6 +390,7 @@ async function seriesBookElsewhere(
   position: number,
   author: string | null,
   thorough: boolean,
+  lang: string,
 ): Promise<Suggestion | null> {
   const key = seriesKey(name);
   const reason = `Book ${position} of ${name}`;
@@ -389,15 +402,15 @@ async function seriesBookElsewhere(
   };
   const works = await quietly(
     getJson(
-      searchUrl(`"${name.replace(/"/g, "")}"${author ? ` author:"${author.replace(/"/g, "")}"` : ""}`, { limit: 20 }),
-    ).then(parseOpenLibraryWorks),
+      searchUrl(`"${name.replace(/"/g, "")}"${author ? ` author:"${author.replace(/"/g, "")}"` : ""}`, { limit: 20, lang }),
+    ).then((json) => parseOpenLibraryWorks(json, lang)),
     [] as OpenLibraryWork[],
     "series search",
   );
   const hit = works.find(fits);
   if (hit) return fromWork(hit, reason);
   if (!thorough || !author) return null;
-  const theirs = await quietly(byAuthor(author), [] as OpenLibraryWork[], "author");
+  const theirs = await quietly(byAuthor(author, lang), [] as OpenLibraryWork[], "author");
   const places = await seriesOfTitles(author, theirs.map((w) => w.candidate.title));
   const placed = theirs.find((w) => {
     const p = places[w.candidate.title];
@@ -447,7 +460,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 /** What every row needs to know about the reader: their shelf, dismissals, taste, series and people. */
 export async function readerContext(supabase: SupabaseClient, userId: string) {
-  const [signals, shelf, dismissals, tuned, favorites] = await Promise.all([
+  const [lang, signals, shelf, dismissals, tuned, favorites] = await Promise.all([
+    readerLanguage(),
     quietly(
       supabase.rpc("people_signals").then(({ data, error }) => {
         if (error) throw error;
@@ -517,6 +531,8 @@ export async function readerContext(supabase: SupabaseClient, userId: string) {
   };
 
   return {
+    /** Their language, as Open Library writes it ("eng"). */
+    lang,
     shelf,
     known,
     muted,
@@ -599,7 +615,7 @@ async function profiled(book: SeedBook): Promise<ProfiledSeed> {
  */
 async function similarToSeeds(
   seeds: ProfiledSeed[],
-  ctx: Pick<ReaderContext, "seriesProgress">,
+  ctx: Pick<ReaderContext, "seriesProgress" | "lang">,
   dislikedSubjects: Set<string>,
   genreSlug: string | null = null,
 ): Promise<{ items: Suggestion[]; note: string; seeds: string[] } | null> {
@@ -610,11 +626,11 @@ async function similarToSeeds(
   // What the seeds themselves are about never counts against a match.
   const own = new Set(usable.flatMap((s) => s.profile.specific));
   const disliked = new Set([...dislikedSubjects].filter((s) => !own.has(s)));
-  const json = await getJson(searchUrl(similarQuery(searchSubjects(profile), profile.fiction), { limit: 100 }));
+  const json = await getJson(searchUrl(similarQuery(searchSubjects(profile), profile.fiction), { limit: 100, lang: ctx.lang }));
   const exclude = new Set(
     seeds.map((s) => s.book.open_library_id).filter((id): id is string => !!id && WORK_ID.test(id)),
   );
-  const matches = similarBooks(profile, parseSimilarWorks(json), { exclude, disliked })
+  const matches = similarBooks(profile, parseSimilarWorks(json, ctx.lang), { exclude, disliked })
     .filter((m) => !genreSlug || m.work.genres.includes(genreSlug))
     .slice(0, 24);
 
@@ -695,7 +711,7 @@ export async function subjectsByWork(books: SeedBook[]): Promise<Map<string, Sub
 /** "More like this" for one book. */
 async function similarTo(
   seed: SeedBook,
-  ctx: Pick<ReaderContext, "seriesProgress">,
+  ctx: Pick<ReaderContext, "seriesProgress" | "lang">,
   dislikedSubjects: Set<string>,
 ): Promise<{ items: Suggestion[]; note: string } | null> {
   return similarToSeeds([await profiled(seed)], ctx, dislikedSubjects);
@@ -762,7 +778,7 @@ export async function loadDiscover(
     opts.quick ? Promise.resolve([] as ClubWantRow[]) : rpcRows<ClubWantRow>("club_wants", { p_limit: 20 }),
     readerContext(supabase, userId),
   ]);
-  const { shelf, known, muted, seen, taste, learned, seriesProgress, seriesInfo, signalByKey, annotate } = ctx;
+  const { lang, shelf, known, muted, seen, taste, learned, seriesProgress, seriesInfo, signalByKey, annotate } = ctx;
   const seed = `${userId}|${today()}`;
   const maxPages = minLength(taste.maxPages, learned.maxPages);
   // Genres the reader keeps turning down stay out of rows from outside sources;
@@ -786,7 +802,7 @@ export async function loadDiscover(
 
   const rows: SuggestionRow[] = [];
 
-  const findInSeries = seriesFinder(supabase, !opts.quick);
+  const findInSeries = seriesFinder(supabase, !opts.quick, lang);
   /**
    * Books that skip ahead become the one this reader would read next (src/domain/series-next.ts).
    * Rows from people look further for it, except on Home, which shouldn't wait; the rest make do
@@ -963,7 +979,7 @@ export async function loadDiscover(
         : null;
       if (similar) return similar.items;
       const label = genre(g)?.label ?? g;
-      const works = await quietly(bestInGenre(g), [], `genre ${g}`);
+      const works = await quietly(bestInGenre(g, ctx.lang), [], `genre ${g}`);
       return works.map((w) => fromWork(w, `Well-loved ${label.toLowerCase()}`));
     }),
   );
@@ -978,7 +994,7 @@ export async function loadDiscover(
   pushRow(rows, "clubs", "Your clubs want these", "On 2 or more members' wishlists", tidy(clubOrdered, false, false));
 
   // 7. Trending.
-  const trend = await quietly(trending(), [], "trending");
+  const trend = await quietly(trending(lang), [], "trending");
   pushRow(
     rows,
     "trending",
@@ -996,7 +1012,7 @@ export async function loadDiscover(
   // General rows first; rows were built in the order their data arrives.
   rows.sort((a, b) => ROW_ORDER.indexOf(a.id) - ROW_ORDER.indexOf(b.id));
   const kept = await withoutCollections(supabase, rows);
-  await addOutsideRatings(kept);
+  await Promise.all([addOutsideRatings(kept), wearRowCovers(supabase, kept, ctx.lang)]);
   return kept;
 }
 
@@ -1035,7 +1051,7 @@ export async function loadMoreLike(
   const name = shortTitle(book.title);
   const [similar, authorWorks] = await Promise.all([
     dislikedSubjectsFor(ctx).then((d) => quietly(similarTo(book, ctx, d), null, `similar ${book.title}`)),
-    author ? quietly(byAuthor(author), [], "author") : Promise.resolve([] as OpenLibraryWork[]),
+    author ? quietly(byAuthor(author, ctx.lang), [], "author") : Promise.resolve([] as OpenLibraryWork[]),
   ]);
 
   const maxPages = minLength(taste.maxPages, learned.maxPages);
@@ -1060,7 +1076,7 @@ export async function loadMoreLike(
     const g = genres.find((x) => !avoid.includes(x));
     if (g) {
       const label = genre(g)?.label ?? g;
-      const works = await quietly(bestInGenre(g), [], `genre ${g}`);
+      const works = await quietly(bestInGenre(g, ctx.lang), [], `genre ${g}`);
       pushRow(
         rows,
         "more",
@@ -1079,7 +1095,7 @@ export async function loadMoreLike(
       tidy(authorWorks.map((w) => fromWork(w, `Also by ${author}`))),
     );
   const kept = await withoutCollections(supabase, rows);
-  await addOutsideRatings(kept);
+  await Promise.all([addOutsideRatings(kept), wearRowCovers(supabase, kept, ctx.lang)]);
   return kept;
 }
 
@@ -1111,6 +1127,15 @@ function pushRow(
   items: Suggestion[],
 ) {
   if (items.length > 0) rows.push({ id, title, note, items: items.slice(0, ROW_SIZE) });
+}
+
+/**
+ * Every row's books in the covers they'd have in the reader's library. The start of each row
+ * is on screen first, so those are looked up first. "Read it together" is their own copies.
+ */
+export function wearRowCovers(supabase: SupabaseClient, rows: SuggestionRow[], lang: string): Promise<void> {
+  const inOrder = rows.flatMap((r) => r.items.map((s, place) => ({ s, place }))).sort((a, b) => a.place - b.place);
+  return wearLibraryCovers(supabase, inOrder.filter(({ s }) => !s.onShelf).map(({ s }) => s.candidate), lang);
 }
 
 export async function addOutsideRatings(rows: SuggestionRow[]) {

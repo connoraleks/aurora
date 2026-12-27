@@ -184,7 +184,7 @@ export function Bookcase({
   const filter: LibraryFilter = { status: search?.status ?? null, kind, tag: search?.tag ?? null };
   const openStack = stackId && stacks?.[stackId] != null ? { id: stackId, name: stacks[stackId] } : null;
   const openSeries =
-    seriesKey && !openStack && !selected ? (seriesShelves(entries, missing).series.find((s) => s.key === seriesKey) ?? null) : null;
+    seriesKey && !openStack && !selected ? (seriesShelves(entries, missing).series.find((s) => s.keys.includes(seriesKey)) ?? null) : null;
   // The whole bookcase, arranged your way or the owner's (not one shelf, stack or series).
   const arranged = !selected && !openStack && !openSeries ? (arrangement ?? null) : null;
   // Fold sections on the whole Library; a search shows every match, folded or not.
@@ -456,7 +456,7 @@ export function Bookcase({
                       ? (selected || menus ? (["custom", ...GENERAL_SORTS] as const) : GENERAL_SORTS).map((s) => ({ label: SORT_LABELS[s], href: href({ sort: s }), on: s === sort }))
                       : undefined
                   }
-                  look={menus}
+                  look={menus ? shelfLook : undefined}
                   select={menus}
                   // A profile: the owner chose the arrangement.
                   note={arranged && !menus && !profileSettings ? `Grouped by ${ARRANGE_LABELS[arranged.by].toLowerCase()}` : undefined}

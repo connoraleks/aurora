@@ -924,7 +924,7 @@ export interface NominationRow {
   id: string;
   book_id: string;
   nominated_by: string | null;
-  /** Put in from the wishlists, which doesn't use up the admin's own nominations. */
+  /** The club's, from the wishlists: nobody's own nomination. `pitch` says how many lists it's on. */
   from_overlap: boolean;
   pitch: string | null;
   book: BookRow;

@@ -4,6 +4,7 @@ import {
   authorKey,
   authorLine,
   authorMatch,
+  authorPortraitUrl,
   authorYears,
   booksByAuthor,
   libraryAuthors,
@@ -143,5 +144,13 @@ describe("booksByAuthor", () => {
     expect(booksByAuthor(shelf, "peter straub").map((e) => e.book.title)).toEqual(["The Talisman"]);
     expect(booksByAuthor(shelf, "STEPHEN KING")).toHaveLength(2);
     expect(booksByAuthor(shelf, "  ")).toEqual([]);
+  });
+});
+
+describe("authorPortraitUrl", () => {
+  it("is the first photo still up in the author's record", () => {
+    expect(authorPortraitUrl({ photos: [8137363, 14631002] })).toBe("https://covers.openlibrary.org/a/id/8137363-L.jpg");
+    expect(authorPortraitUrl({ photos: [-1, 14631002] })).toBe("https://covers.openlibrary.org/a/id/14631002-L.jpg");
+    for (const none of [null, {}, { photos: [] }, { photos: [-1] }, { photos: ["8137363"] }]) expect(authorPortraitUrl(none)).toBeNull();
   });
 });

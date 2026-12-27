@@ -273,7 +273,7 @@ private struct ThemedRows: ViewModifier {
     func body(content: Content) -> some View {
         let store = AppThemeStore.shared
         let own = scheme == .light ? Theme.baseSurfaceRaised : nil
-        let fill = store.fillsForms ? store.card ?? Theme.baseSurface : own
+        let fill = store.fillsForms ? store.card ?? store.wash?.surface ?? Theme.baseSurface : own
         content.listRowBackground(fill.map { $0.padding(.horizontal, edgeToEdge ? -120 : 0).onCard() }).onCard()
     }
 }

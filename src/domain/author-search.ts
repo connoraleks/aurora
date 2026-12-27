@@ -64,6 +64,16 @@ export function authorPhotoUrl(openLibraryKey: string): string {
 }
 
 /**
+ * The portrait in an author's own Open Library record (/authors/<key>.json), large enough for a
+ * profile: the first of its photos (a taken-down one is -1). Null when the record has none.
+ */
+export function authorPortraitUrl(record: unknown): string | null {
+  const photos = (record as { photos?: unknown } | null)?.photos;
+  const id = Array.isArray(photos) ? photos.find((p) => typeof p === "number" && Number.isInteger(p) && p > 0) : undefined;
+  return id ? `https://covers.openlibrary.org/a/id/${id}-L.jpg` : null;
+}
+
+/**
  * Open Library's author search (/search/authors.json) to the authors that fit what was typed,
  * the exact name first, then the most read (the catalog's own order isn't by popularity:
  * "tolkien" lists J.R.R. third; and "king" should find Stephen King before King Publishing). The catalog often has several records for one person; the one with the

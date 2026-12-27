@@ -250,8 +250,8 @@ struct PageColumns<Leading: View, Trailing: View>: View {
                 switch flat {
                 case .side(let width, let spacing):
                     HStack(alignment: .top, spacing: spacing) {
-                        leading.frame(width: width)
-                        trailing.frame(maxWidth: .infinity)
+                        leading.frame(width: width).keepsOwnHeight()
+                        trailing.frame(maxWidth: .infinity).keepsOwnHeight()
                     }
                 case .stacked(let spacing):
                     VStack(alignment: .leading, spacing: spacing) {
@@ -305,6 +305,12 @@ private struct ReadableColumn: ViewModifier {
 }
 
 extension View {
+    /// For a column beside another in an HStack. The stack offers both the height of the taller
+    /// one, and anything that can grow takes it, from the cards below too (a Spacer in a row made
+    /// with `AnyLayout` can grow downward as well as sideways): opening a long summary on the
+    /// right stretched the card on the left.
+    func keepsOwnHeight() -> some View { fixedSize(horizontal: false, vertical: true) }
+
     /// Caps the content at a readable width and centers it in a wider window. Phones are
     /// narrower than the cap, so nothing changes there. On a Duo half open like a book the
     /// column keeps to one side of the crease (the wider pane) instead.

@@ -2,14 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { KEEPSAKES, MAX_BEFORE_LENGTH, MAX_SPOT_LENGTH, MAX_SPOT_ORDER, cleanSpots, earnedKeepsakes, moveKeepsake, parseShelfLook, toggleKeepsake, type KeepsakeSpot } from "@/domain/shelf-look";
+import { KEEPSAKES, MAX_BEFORE_LENGTH, MAX_SPOT_LENGTH, MAX_SPOT_ORDER, cleanSpots, earnedKeepsakes, moveKeepsake, SHELF_STYLES, parseShelfLook, toggleKeepsake, type KeepsakeSpot, type ShelfStyle } from "@/domain/shelf-look";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 /**
- * Keepsakes from the bookcase itself: drag one anywhere, pick a shelf or put it away from its menu,
- * and set one out from its stamp in your trophy case. Customize your page still has the
- * whole Bookcase look (style and every keepsake). The iPhone app does the same through
- * ProfileSpaceAPI (moveKeepsake, setKeepsake).
+ * Your bookcase's look from the bookcase itself: drag a keepsake anywhere, pick a shelf or put it
+ * away from its menu, set one out from its stamp in your trophy case, and pick the shelf style in
+ * the Library's options. Bookcase look still has all of it (style, back and every keepsake). The
+ * iPhone app does the same through ProfileSpaceAPI (moveKeepsake, setKeepsake, setShelfStyle).
  */
 
 const keepsakeSchema = z.enum(KEEPSAKES);
@@ -26,6 +26,20 @@ async function refreshBookcases(supabase: Awaited<ReturnType<typeof createClient
   revalidatePath("/shelf");
   const { data: me } = await supabase.from("profiles").select("username").eq("id", userId).maybeSingle();
   if (me?.username) revalidatePath(`/people/${me.username}`);
+}
+
+/** Stand your books on other boards, leaving the back and your keepsakes as they are. */
+export async function setShelfStyleAction(shelf: ShelfStyle): Promise<{ error?: string }> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in again to change your shelves." };
+  const s = z.enum(SHELF_STYLES).safeParse(shelf);
+  if (!s.success) return { error: "Choose a shelf style." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("user_settings").upsert({ user_id: viewer.id, bookcase_shelf: s.data }, { onConflict: "user_id" });
+  if (error) return { error: "Couldn't change your shelves. Try again." };
+  await refreshBookcases(supabase, viewer.id);
+  return {};
 }
 
 /** Move one of your keepsakes to a spot on a shelf, or back to finding its own (null). */

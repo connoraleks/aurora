@@ -46,6 +46,19 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-27b",
+    // Shelf style in the Library's options: about when its pull request merges.
+    liveAt: "2026-12-27T20:00:00Z",
+    items: [
+      {
+        title: "Change your shelves from the Library",
+        how: "Open the options button beside search and tap a shelf style to change your shelves at once. Bookcase look is in Settings, under Theme and colors, too.",
+        icon: "book",
+        action: { label: "Open your Library", to: "library" },
+      },
+    ],
+  },
+  {
     id: "2026-12-27a",
     // Shelf edge: about when its pull request merges.
     liveAt: "2026-12-27T19:00:00Z",

@@ -420,6 +420,24 @@ enum ShowcaseFixtures {
                 "nominator": ["username": people.first { $0.0 == n.1 }!.1, "display_name": people.first { $0.0 == n.1 }!.2],
             ]
         }
+        // `-showcaseHome sociable,nominating`: a round taking nominations, one of them yours and one
+        // from two wishlists, and a last round that closed with one book and no votes.
+        if Showcase.homeState.contains("nominating") {
+            let last = id(565)
+            t["book_rounds"] = [(round, "February pick", "nominating"), (last, "January pick", "closed")].enumerated().map { i, r in
+                [
+                    "id": s(r.0), "club_id": s(club), "title": r.1, "status": r.2, "nominations_per_member": 2,
+                    "winner_book_id": i == 1 ? s(rivers) as Any : NSNull(), "created_at": ago(minutes: Double(60 * 24 * (4 + i * 30))), "closed_at": NSNull(),
+                ] as [String: Any]
+            }
+            t["round_nominations"] = [(round, tide, me, false), (round, ember, me, true), (last, rivers, me, false)].enumerated().map { i, n in
+                [
+                    "id": s(id(566 + i)), "round_id": s(n.0), "book_id": s(n.1), "nominated_by": s(n.2), "from_overlap": n.3,
+                    "pitch": n.3 ? "On 2 wishlists" as Any : NSNull(), "created_at": ago(minutes: Double(5000 - i * 100)), "book": book(n.1),
+                    "nominator": ["username": people.first { $0.0 == n.2 }!.1, "display_name": people.first { $0.0 == n.2 }!.2],
+                ] as [String: Any]
+            }
+        }
         t["round_ballots"] = []
         t["polls"] = [[
             "id": s(id(571)), "club_id": s(club), "question": "Snack theme for Thursday?", "allow_multiple": false,
@@ -644,9 +662,12 @@ enum ShowcaseFixtures {
                     "wanted_by": wanted.map(s), "wanted_count": wanted.count, "in_club": inClub, "nominated": !inClub,
                 ] as [String: Any]
             }
+        case "round_results":
+            return [["nomination_id": s(id(568)), "book_id": s(rivers), "points": 0, "first_place": 0, "ballots": 0]]
         case "club_vote_books":
             guard sociable else { return [Any]() }
-            return [(ember, [me, leo]), (orchard, [priya, leo]), (salt, [priya]), (tide, [me])].map { b, wanted in
+            let nominated = Showcase.homeState.contains("nominating") ? [ember, tide] : []
+            return [(ember, [me, leo]), (orchard, [priya, leo]), (salt, [priya]), (tide, [me])].filter { !nominated.contains($0.0) }.map { b, wanted in
                 let row = book(b)
                 return [
                     "match_key": s(b), "book_id": s(b), "title": row["title"] ?? "", "authors": row["authors"] ?? [String](), "cover_url": NSNull(),
@@ -722,7 +743,7 @@ enum ShowcaseFixtures {
             return [
                 "shows_books": true,
                 "favorites": [
-                    "authors": stacked ? ["Mara Lindqvist", "Tobias Reed", "Suri Venkat", "Mara Ellison", "Marguerite Vale"] : ["Mara Ellison", "Theo Vance", "Ines Calder"],
+                    "authors": stacked ? ["Mara Lindqvist", "Mara Ellison", "Tobias Reed", "Suri Venkat", "Marguerite Vale"] : ["Mara Ellison", "Theo Vance", "Ines Calder"],
                     "series": stacked ? [extraSeries] : [],
                 ],
                 // An eighth, made-up book only for the Top 8, so all eight places are filled.
@@ -783,6 +804,9 @@ enum ShowcaseFixtures {
              [("nature", "Nature"), ("memoir", "Memoir")], 2023, 248, nil),
             (orchard, "Three sisters, one failing orchard and a glasshouse nobody remembers building.",
              [("literary-fiction", "Literary fiction")], 2022, 412, 11 * 3600 + 20 * 60),
+            // Several paragraphs, for the whole of it opened (`book-summary`).
+            (ember, "Every autumn the hills above Carrow burn, and every autumn the same nine people climb up to meet the fire.\n\nThis year there are eight. Wren Aldous has led the crew for two decades and has never lost anyone to the smoke, until the morning her oldest friend walks into it and does not come back. The county calls it an accident. His notebook, left open on her kitchen table, calls it something else.\n\nWith three weeks left in the season and the wind turning, Wren has to hold together a crew that no longer trusts her, train the newcomer nobody asked for, and follow a trail of small fires that somebody has been setting for years.\n\nTold in short, bright chapters, one for each day of the burn, this is a story about work that is never finished, the towns that depend on it, and what people owe the ones who stand between them and the hill.\n\nIt is also, in the end, a love story, though nobody in it would thank you for saying so.",
+             [("literary-fiction", "Literary fiction")], 2024, 318, nil),
         ]
         guard let row = known.first(where: { s($0.0) == bookId.lowercased() }) else {
             return ["description": NSNull(), "descriptionSource": NSNull(), "genres": [Any](), "publishedYear": NSNull(), "pageCount": NSNull(), "audioSeconds": NSNull()]
@@ -945,6 +969,11 @@ enum ShowcaseFixtures {
             // `-showcaseHome noauthor`: the catalog is down.
             if Showcase.homeState.contains("noauthor") { return nil }
             return authorPage(items.first { $0.name == "name" }?.value ?? "")
+        // Two favorites with a photo (the drawn one), the others without.
+        case "/api/v1/authors/portraits":
+            let named = items.filter { $0.name == "name" }.compactMap(\.value)
+            let photo: Any = Showcase.covers ? "https://showcase.invalid/showcase-covers/author.jpg" : NSNull()
+            return ["portraits": Dictionary(uniqueKeysWithValues: named.map { ($0, ["Mara Lindqvist", "Suri Venkat"].contains($0) ? photo : NSNull()) })]
         case "/api/v1/authors/favorite": return ["favorite": true]
         case "/api/v1/comics/search":
             // `-showcaseHome nocomics`: the comic database isn't answering.
@@ -1265,10 +1294,11 @@ enum ShowcaseFixtures {
         // The reading history, on today; `-showcaseDay -3` opens it three days back.
         case "history": return .history(Showcase.historyDay.map(day))
         case "reader": return .book(lantern)
-        // The book page: a club read in progress, a finished book, and one not in the library.
+        // The book page: a club read in progress, a finished book, one not in the library, and one on Want to read.
         case "book": return .notification("books/\(s(lantern))")
         case "book-finished": return .notification("books/\(s(pines))")
         case "book-new": return .notification("books/\(s(tide))")
+        case "book-want": return .notification("books/\(s(ember))")
         case "library": return .shelf
         // The Search tab, searching for `-showcaseSearch <words>` ("ma" without it; "none" = before typing).
         case "search": return .search(Showcase.searchWords)
