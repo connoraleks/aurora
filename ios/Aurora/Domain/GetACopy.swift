@@ -134,22 +134,22 @@ enum CopyStorefront {
     }
 }
 
-/// Where the app will fetch a free ebook from: the two public-domain libraries, nowhere else,
-/// whatever address the server sends.
+/// Where the app will fetch a free ebook from: Standard Ebooks, nowhere else, whatever address the
+/// server sends. Project Gutenberg asks apps to link to a book's page there, not to its files, so
+/// its books open in the browser.
 enum FreeEbookSource {
-    static let hosts: Set<String> = ["standardebooks.org", "www.gutenberg.org"]
-    private static let sites = ["standardebooks.org", "gutenberg.org"]
+    static let hosts: Set<String> = ["standardebooks.org"]
 
-    /// The address to ask: https on one of the two hosts.
+    /// The address to ask: https on that host.
     static func canDownload(_ url: URL) -> Bool {
         guard url.scheme == "https", let host = url.host()?.lowercased() else { return false }
         return hosts.contains(host)
     }
 
-    /// The address that answered, after any redirect: still one of the two sites.
+    /// The address that answered, after any redirect: still that site.
     static func isTrusted(_ url: URL?) -> Bool {
         guard let url, url.scheme == "https", let host = url.host()?.lowercased() else { return false }
-        return sites.contains { host == $0 || host.hasSuffix(".\($0)") }
+        return hosts.contains { host == $0 || host.hasSuffix(".\($0)") }
     }
 
     /// EPUBs are zip files, which start "PK". A web page saying "not found" doesn't.

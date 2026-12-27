@@ -45,7 +45,7 @@ enum UsageStats {
     static let screens: [String] = [
         "Landing", "Sign in", "Welcome", "Join a club", "Home", "Library", "Find a book", "Search", "Author", "Book", "Give a book",
         "Discover", "Help me pick", "Import", "Stats", "Reading history", "Goals", "Clubs", "Club", "Club discussion", "Club meetings",
-        "Club vote", "Club polls", "Club settings", "Club wishlists", "Club goal", "Club books", "Club members", "Friends", "League", "Lending shelf", "Buddy read",
+        "Club vote", "Club polls", "Club settings", "Club wishlists", "Club library", "Club goal", "Club books", "Club members", "Friends", "League", "Lending shelf", "Buddy read",
         "Messages", "Chat", "People", "Profile", "Customize page", "Make it yours", "Widgets", "Notifications", "Settings", "Send feedback", "Acknowledgements",
         "What's new", "Reports inbox", "Reader", "Story so far", "Book places", "Other",
     ]

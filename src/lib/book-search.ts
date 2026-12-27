@@ -26,6 +26,7 @@ import {
   type KnownBook,
   type Popularity,
 } from "@/domain/book-search";
+import { sourcesFromOpenLibrary, type BookSources } from "@/domain/get-a-copy";
 import { hardcoverBookSearch } from "@/lib/hardcover-search";
 import { catalogUserAgent, inBackground, openLibraryJson } from "@/lib/open-library";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -374,18 +375,14 @@ async function writeSavedSearch(key: string, results: BookCandidate[]) {
 }
 
 /**
- * Which of these search results are already in Book Worms, as this reader sees them: on their
- * own shelf, or on the shelf of someone they can see (friends, club members; RLS decides).
- * Keyed as candidateKeys() does. Lets search tag them and keep everyone on the same book.
+ * The catalog's entry for each of these results that has one (`idx` is its place in the list, at
+ * most 50). By id, then by title and author, so another edition of a book lands on the same
+ * entry. The same rules decide where it goes when you add it (upsert_book).
  */
-export async function knownBooks(supabase: SupabaseClient, userId: string, candidates: readonly BookCandidate[]): Promise<Map<string, KnownBook>> {
-  const out = new Map<string, KnownBook>();
-  const asked = candidates.filter((c) => candidateKeys(c).length).slice(0, 50);
-  if (!asked.length) return out;
-  // By id, then by title and author, so a result that is another edition of a book on your
-  // shelf says so. The same rules decide where it lands when you add it (upsert_book).
-  const { data: matches } = await supabase.rpc("match_books", {
-    p_books: asked.map((c) => ({
+export async function catalogMatches(supabase: SupabaseClient, candidates: readonly BookCandidate[]): Promise<{ idx: number; book_id: string }[]> {
+  if (!candidates.length) return [];
+  const { data } = await supabase.rpc("match_books", {
+    p_books: candidates.slice(0, 50).map((c) => ({
       title: c.title,
       subtitle: c.subtitle,
       authors: c.authors,
@@ -395,7 +392,52 @@ export async function knownBooks(supabase: SupabaseClient, userId: string, candi
       google_books_id: c.googleBooksId,
     })),
   });
-  const found = (matches ?? []) as { idx: number; book_id: string }[];
+  return (data ?? []) as { idx: number; book_id: string }[];
+}
+
+/**
+ * Free books matching what was typed: Open Library's own search, keeping the ones it knows a
+ * Standard Ebooks or LibriVox edition of. Throws SearchUnavailableError when it can't be reached.
+ */
+export async function searchFreeBooks(query: string, lang = "eng", limit = 12): Promise<{ candidate: BookCandidate; sources: BookSources }[]> {
+  const q = query.trim().slice(0, 200);
+  if (q.length < 2) return [];
+  const fields = `${OPEN_LIBRARY_FIELDS},id_standard_ebooks,id_librivox`;
+  const params = new URLSearchParams({ q, limit: "50", fields, lang: isoLanguage(lang) });
+  let docs: unknown[];
+  try {
+    const json = (await getJson(`https://openlibrary.org/search.json?${params}`)) as { docs?: unknown[] } | null;
+    docs = Array.isArray(json?.docs) ? json.docs : [];
+  } catch (error) {
+    if (refusedQuery(error)) return [];
+    console.warn("Free book search failed", q, error);
+    throw new SearchUnavailableError("Open Library is not responding");
+  }
+  const seen = new Set<string>();
+  const out: { candidate: BookCandidate; sources: BookSources }[] = [];
+  for (const doc of docs) {
+    const sources = sourcesFromOpenLibrary(doc);
+    const key = sources.standardEbooksId ?? sources.librivoxId;
+    const [candidate] = key ? parseOpenLibrary({ docs: [doc] }, lang) : [];
+    // Two records of one work can both point at the same free edition: the first is the main one.
+    if (!key || !candidate || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ candidate, sources });
+    if (out.length === limit) break;
+  }
+  return out;
+}
+
+/**
+ * Which of these search results are already in Book Worms, as this reader sees them: on their
+ * own shelf, or on the shelf of someone they can see (friends, club members; RLS decides).
+ * Keyed as candidateKeys() does. Lets search tag them and keep everyone on the same book.
+ */
+export async function knownBooks(supabase: SupabaseClient, userId: string, candidates: readonly BookCandidate[]): Promise<Map<string, KnownBook>> {
+  const out = new Map<string, KnownBook>();
+  const asked = candidates.filter((c) => candidateKeys(c).length).slice(0, 50);
+  if (!asked.length) return out;
+  const found = await catalogMatches(supabase, asked);
   if (!found.length) return out;
 
   const { data: shelves } = await supabase

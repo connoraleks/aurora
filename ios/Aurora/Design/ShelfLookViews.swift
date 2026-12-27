@@ -354,8 +354,8 @@ struct ShelfFace: Equatable {
 /// What stands under a tile on a thin edge with names: its name on the page, and a small count for
 /// a stack.
 struct ThinName: View {
-    /// The book's number in its series, where the shelf shows them.
-    var number: Double?
+    /// The book's number in its series ("#2"), where the shelf shows them.
+    var number: String?
     let title: String
     var count: Int?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -364,7 +364,7 @@ struct ThinName: View {
         // The largest text gets a second line, kept free under a short name too, so the row stays even.
         let large = typeSize.isAccessibilitySize
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            if let number { Text("#\(seriesNumber(number))").font(.caption).foregroundStyle(Theme.inkFaint).fixedSize() }
+            if let number { Text(number).font(.caption).foregroundStyle(Theme.inkFaint).fixedSize() }
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(large ? 2 : 1, reservesSpace: large)
             Spacer(minLength: 0)
             if let count { Text("\(count)").font(.caption2).foregroundStyle(Theme.inkFaint).fixedSize() }

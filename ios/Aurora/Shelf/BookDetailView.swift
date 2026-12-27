@@ -926,34 +926,13 @@ struct BookDetailView: View {
     @ViewBuilder
     private func getCopyCard(_ book: PageBook) -> some View {
         if showsCopyCard(book) {
-            GetACopyCard(card: copies, offers: model.borrowOffers, style: .short) { try await addFreeEbook($0, for: book) }
+            GetACopyCard(card: copies, offers: model.borrowOffers, style: .short) { try await addFreeEbook($0, for: book.id) }
         }
-    }
-
-    private func addFreeEbook(_ ebook: GetACopy.FreeEbook, for book: PageBook) async throws {
-        if let entry = book.entry {
-            try await addFreeEbook(ebook, to: entry)
-        } else {
-            try await addFreeEbook(ebook, bookId: book.id)
-        }
-    }
-
-    /// Downloads the free ebook, puts the book on the reader's list and ties the two together.
-    /// Once the shelf reloads, this page shows the book as yours.
-    private func addFreeEbook(_ ebook: GetACopy.FreeEbook, bookId: UUID) async throws {
-        let file = try await FreeEbookDownloader.add(ebook, to: library)
-        _ = try await api.shelve(bookId: bookId, status: "want_to_read", via: .bookPage)
-        let entry = try await api.ensureShelfEntry(bookId: bookId)
-        if file.shelfEntryId == nil { library.link(file.id, to: entry, api: api) }
-        await shelf.refresh()
     }
 
     /// Downloads the free ebook and ties it to this book, so the page offers "Start reading".
-    private func addFreeEbook(_ ebook: GetACopy.FreeEbook, to entry: ShelfEntry) async throws {
-        let file = try await FreeEbookDownloader.add(ebook, to: library)
-        guard file.shelfEntryId != entry.id else { return }
-        guard file.shelfEntryId == nil else { throw FreeEbookDownloader.Failure.linkedElsewhere(file.title) }
-        library.link(file.id, to: entry, api: api)
+    private func addFreeEbook(_ ebook: GetACopy.FreeEbook, for bookId: UUID) async throws {
+        _ = try await FreeEbookDownloader.add(ebook, for: bookId, via: .bookPage, shelf: shelf, library: library, api: api)
     }
 
     // MARK: More
@@ -1041,7 +1020,7 @@ struct BookDetailView: View {
             isOn: Binding(get: { entry.spoilerShield }, set: { setSpoilerShield(entry, $0) })
         )
         if entry.status != "want_to_read", hasCopies {
-            GetACopyCard(card: copies, offers: model.borrowOffers, style: .row) { try await addFreeEbook($0, to: entry) }
+            GetACopyCard(card: copies, offers: model.borrowOffers, style: .row) { try await addFreeEbook($0, for: entry.bookId) }
         }
         // Before then, "Add your file" is by the main buttons.
         if local != nil || audio != nil || entry.status == "finished" || entry.status == "did_not_finish" {

@@ -12,6 +12,7 @@ import type { SpaceBook } from "@/domain/profile-space";
 import { COMIC_KINDS, SERIES_ADD_STATUSES, seriesAddedMessage } from "@/domain/comics";
 import { genre } from "@/domain/genres";
 import { seriesEdit, type SeriesSource } from "@/domain/series-shelf";
+import { candidateSchema, httpsOrNull, upsertCandidate } from "@/lib/catalog-add";
 import { getBookChapters } from "@/lib/data";
 import { addComicIssue, addSeries, catchUpSeries } from "@/lib/comics";
 import { MetronError } from "@/lib/metron";
@@ -26,23 +27,6 @@ export interface FormState {
   error?: string;
   ok?: string;
 }
-
-const httpsOrNull = z
-  .string()
-  .nullable()
-  .transform((url) => (url && /^https:\/\//.test(url) ? url.slice(0, 1000) : null));
-
-const candidateSchema = z.object({
-  title: z.string().trim().min(1).max(500),
-  subtitle: z.string().trim().max(500).nullable(),
-  authors: z.array(z.string().trim().min(1).max(200)).max(10),
-  coverUrl: httpsOrNull,
-  publishedYear: z.number().int().min(1).max(3000).nullable(),
-  pageCount: z.number().int().min(1).max(50_000).nullable(),
-  isbn13: z.string().regex(/^\d{13}$/).nullable(),
-  openLibraryId: z.string().max(40).nullable(),
-  googleBooksId: z.string().max(40).nullable(),
-});
 
 const comicSchema = z.object({
   metronId: z.string().regex(/^\d{1,12}$/),
@@ -75,30 +59,13 @@ const placementSchema = z.object({
   pitch: z.string().trim().max(500).default(""),
 });
 
-async function upsertBook(c: z.infer<typeof candidateSchema>) {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("upsert_book", {
-    p_title: c.title,
-    p_authors: c.authors,
-    p_subtitle: c.subtitle,
-    p_cover_url: c.coverUrl,
-    p_published_year: c.publishedYear,
-    p_page_count: c.pageCount,
-    p_isbn13: c.isbn13,
-    p_open_library_id: c.openLibraryId,
-    p_google_books_id: c.googleBooksId,
-  });
-  if (error || !data) return null;
-  return data as string;
-}
-
 /** A search result as one of your favorites (Top 8): in the catalog, never on your shelf. Whoever called saves the Top 8. */
 export async function favoriteBookAction(input: BookCandidate): Promise<{ book: SpaceBook } | { error: string }> {
   const failed = { error: "Couldn't add that book. Try again." };
   const candidate = candidateSchema.safeParse(input);
   if (!candidate.success) return failed;
   if (!(await getViewer())) return { error: "Sign in again to add books." };
-  const id = await upsertBook(candidate.data);
+  const id = await upsertCandidate(await createClient(), candidate.data);
   if (!id) return failed;
   const supabase = await createClient();
   const { data } = await supabase.from("books").select(BOOK_CARD_COLUMNS).eq("id", id).maybeSingle<SpaceBook>();
@@ -181,7 +148,7 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
   });
   if (!place.success) return { error: "Invalid choice." };
 
-  const bookId = comicBookId ?? (await upsertBook(candidate));
+  const bookId = comicBookId ?? (await upsertCandidate(await createClient(), candidate));
   if (!bookId) return { error: "Couldn't save that book. Try again." };
 
   const supabase = await createClient();

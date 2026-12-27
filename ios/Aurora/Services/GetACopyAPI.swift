@@ -30,8 +30,8 @@ extension CopyStorefront {
     }
 }
 
-/// Fetches a free public-domain ebook straight from Standard Ebooks or Project Gutenberg into
-/// the reader's own library on this device. Book Worms' servers never see or keep the file.
+/// Fetches a free public-domain ebook straight from Standard Ebooks into the reader's own library
+/// on this device. Book Worms' servers never see or keep the file.
 @MainActor
 enum FreeEbookDownloader {
     enum Failure: LocalizedError {
@@ -58,7 +58,27 @@ enum FreeEbookDownloader {
     /// Illustrated editions run to tens of megabytes; nothing real is near this.
     static let maxBytes = 200 * 1024 * 1024
 
-    static func add(_ ebook: GetACopy.FreeEbook, to library: LibraryStore) async throws -> LocalBook {
+    /// Downloads the ebook and ties it to this book, putting the book on the reader's list when it
+    /// isn't in their library yet. The file comes back ready to open.
+    static func add(_ ebook: GetACopy.FreeEbook, for bookId: UUID, via: UsageStats.BookVia,
+                    shelf: ShelfModel, library: LibraryStore, api: AuroraAPI) async throws -> LocalBook {
+        let file = try await add(ebook, to: library)
+        let known = shelf.entry(bookId: bookId)
+        if let known, file.shelfEntryId == known.id { return file }
+        // A link to a book since taken out of the library doesn't count.
+        if let other = file.shelfEntryId, shelf.entries.contains(where: { $0.id == other }) { throw Failure.linkedElsewhere(file.title) }
+        if let known {
+            library.link(file.id, to: known, api: api)
+        } else {
+            _ = try await api.shelve(bookId: bookId, status: "want_to_read", via: via)
+            let entry = try await api.ensureShelfEntry(bookId: bookId)
+            library.link(file.id, to: entry, api: api)
+            await shelf.refresh()
+        }
+        return library.book(id: file.id) ?? file
+    }
+
+    private static func add(_ ebook: GetACopy.FreeEbook, to library: LibraryStore) async throws -> LocalBook {
         guard let url = URL(string: ebook.downloadUrl), FreeEbookSource.canDownload(url) else { throw Failure.notAllowed }
         var request = URLRequest(url: url)
         request.timeoutInterval = 60

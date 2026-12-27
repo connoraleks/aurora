@@ -202,9 +202,6 @@ private struct FriendShelfSection: View {
 private struct FriendCopyTile: View {
     let copy: FriendCopy
     let today: String
-    @Environment(\.shelfFace) private var face
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if copy.withMe {
@@ -217,20 +214,9 @@ private struct FriendCopyTile: View {
 
     private var tile: some View {
         let label = Lending.label(copy, today: today), book = copy.book
-        let picture = CoverPicture(title: book.title, image: nil, url: book.coverURL)
-        return VStack(alignment: .leading, spacing: face?.edge == .labels ? 0 : 8) {
-            BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, lit: true)
-                .opacity(copy.isAway ? Theme.fadedOpacity(scheme) : 1)
-                .stands(on: face, mirroring: picture)
-            if let face, face.edge == .labels {
-                ShelfEdgeLabel(label: label, face: face)
-                    .mirrors(picture, in: face)
-            } else {
-                Text(label.words).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                    .dynamicTypeSize(...ShelfFace.largestType)
-            }
+        return LabeledCover(title: book.title, author: book.authors.first, url: book.coverURL, label: label, faded: copy.isAway, overName: true) {
+            LoanWords(label: label)
         }
-        .hoverEffect(.lift)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([book.title, "\(Lending.firstName(copy.owner))'s copy", label.words].joined(separator: ", "))
         .accessibilityAddTraits(.isButton)

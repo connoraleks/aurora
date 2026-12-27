@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LendIcon } from "@/components/lending-sections";
-import { MorphCover } from "@/components/cover-morph";
-import { CoverReflection, ShelfEdgeLabel, ShelfPlank, shelfProps } from "@/components/shelf-look";
-import { BookCover, LitBook } from "@/components/ui/book-cover";
+import { ShelfPlank } from "@/components/shelf-look";
+import { CoverShelf, ShelfTile } from "@/components/shelf-tile";
+import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { menuItem } from "@/components/ui/menu";
@@ -17,7 +17,6 @@ import { LENDING_COPY, firstName, freeFormats, friendCopyLabel, friendShelves, l
 import { labelWords } from "@/domain/shelf-label";
 import type { ShelfEdge } from "@/domain/shelf-look";
 import { dayKey } from "@/domain/stats";
-import { cn } from "@/lib/cn";
 import { getFreeToShare, getFriendsLending, getMyLending } from "@/lib/lending";
 import { markSeen } from "@/lib/notifications";
 import { getMyBookcaseLook } from "@/lib/profile-space";
@@ -30,20 +29,16 @@ function CopyTile({ copy, today, edge }: { copy: FriendCopy; today: string; edge
   const { book } = copy;
   const label = friendCopyLabel(copy, today);
   return (
-    <Link
+    <ShelfTile
       href={copy.with_me ? `/books/${book.id}` : `/friends/lending/${copy.user_book_id}`}
-      className={cn("group flex flex-col", edge !== "labels" && "gap-2")}
       title={`${book.title}, ${firstName(copy.owner)}'s copy`}
-    >
-      <span className="shelf-stand relative block">
-        <LitBook className={cn("transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1", copy.state !== "home" && !copy.with_me && "opacity-(--faded)")}>
-          <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-full" />
-        </LitBook>
-        {edge && <CoverReflection title={book.title} src={book.cover_url} />}
-        <span aria-hidden className="shelf-shadow absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
-      </span>
-      {edge === "labels" ? <ShelfEdgeLabel label={label} named /> : <span className="truncate text-xs text-ink-muted">{labelWords(label)}</span>}
-    </Link>
+      book={book}
+      label={label}
+      edge={edge}
+      faded={copy.state !== "home" && !copy.with_me}
+      overName
+      below={<span className="truncate text-xs text-ink-muted">{labelWords(label)}</span>}
+    />
   );
 }
 
@@ -114,14 +109,14 @@ export default async function LendingPage({ searchParams }: PageProps<"/friends/
               </h2>
               <span className="text-sm text-ink-faint">{countLabel(shelf.copies.length)}</span>
             </header>
-            <ul className={cn("cover-shelf grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6", shelved && "shelved")} {...shelfProps(look)}>
+            <CoverShelf look={look}>
               {shelf.copies.map((copy) => (
                 <li key={copy.user_book_id}>
                   {shelved && <ShelfPlank />}
                   <CopyTile copy={copy} today={today} edge={edge} />
                 </li>
               ))}
-            </ul>
+            </CoverShelf>
           </section>
         ))}
         {mine.length > 0 && (
