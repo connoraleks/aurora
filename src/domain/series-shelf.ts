@@ -224,7 +224,7 @@ export function seriesSummary<T extends SeriesSource>(
     entries.length + missing.length,
   );
   const parts = [`${read} of ${total} read`];
-  if (read >= total) return `${parts[0]} · Series finished`;
+  if (read >= total) return `${parts[0]} · All caught up`;
 
   type Slot = { position: number | null; title: string; entry?: T };
   const slots: Slot[] = [

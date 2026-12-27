@@ -101,7 +101,7 @@ describe("seriesShelves", () => {
         m("The Well of Ascension", 2, "finished"),
         m("The Hero of Ages", 3, "finished"),
       ]).series[0].summary,
-    ).toBe("3 of 3 read · Series finished");
+    ).toBe("3 of 3 read · All caught up");
   });
 
   it("puts a series being read first", () => {
@@ -164,7 +164,7 @@ describe("titleSeries", () => {
     expect(standalone).toEqual([]);
     expect(series).toHaveLength(1);
     expect(series[0].entries.map((e) => e.id)).toEqual(["one", "two", "three", "four"]);
-    expect(series[0].summary).toBe("4 of 4 read · Series finished");
+    expect(series[0].summary).toBe("4 of 4 read · All caught up");
   });
 
   it("also when the catalog files it under another name, alone", () => {

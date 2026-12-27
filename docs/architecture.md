@@ -114,6 +114,10 @@ them) asks about books on anyone's shelf, each at most once a month. A book that
 its reader's stack of the same series by itself, or later, once its series is known: a stack is of a
 series when it is named after it or when every book in it belongs to it. The database does this
 (`app.series_stack()`), so neither app has to, and a book taken out of a stack stays out.
+`books.series_count` is how many of the series' books are out, announced ones left off
+(`booksOut()` in `src/domain/hardcover.ts`): the same job counts each series once a week, and when
+the catalog gets another book of it (`series_to_count()`, `save_series_counts()`,
+`app.series_counts`).
 
 Covers come from an Open Library edition, chosen in `src/domain/covers.ts`: the reader's
 language (Accept-Language), no audiobook tiles, large print or study guides, the work's own

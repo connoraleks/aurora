@@ -266,7 +266,7 @@ enum SeriesShelf {
         let highest = (items.map { $0.position ?? 0 } + missing.map { $0.position ?? 0 }).max() ?? 0
         let total = max(count ?? 0, Int(highest.rounded(.down)), items.count + missing.count)
         let head = "\(read) of \(total) read"
-        if read >= total { return "\(head) · Series finished" }
+        if read >= total { return "\(head) · All caught up" }
 
         let slots = (items.map { SeriesSlot(position: $0.position, title: $0.entry.bookcaseTitle, status: $0.entry.status, percent: $0.entry.progressPercent) }
             + missing.map { SeriesSlot(position: $0.position, title: $0.title, status: nil, percent: 0) })

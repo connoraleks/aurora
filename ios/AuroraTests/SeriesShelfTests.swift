@@ -86,7 +86,7 @@ final class SeriesShelfTests: XCTestCase {
         XCTAssertTrue(standalone.isEmpty)
         XCTAssertEqual(series.count, 1)
         XCTAssertEqual(series[0].entries.map(\.bookcaseTitle).first, "The Three-Body Problem")
-        XCTAssertEqual(series[0].summary, "4 of 4 read · Series finished")
+        XCTAssertEqual(series[0].summary, "4 of 4 read · All caught up")
 
         // Filed alone under another name by the catalog: still joins. With company there: stays.
         let filed = liu("The Three-Body Problem", catalog: "Remembrance of Earth's Past", catalogPosition: 1)
@@ -145,7 +145,7 @@ final class SeriesShelfTests: XCTestCase {
         XCTAssertEqual(SeriesShelf.shelves([m("The Final Empire", 1, "finished"), m("The Well of Ascension", 2, "want_to_read")]).series[0].summary,
                        "1 of 3 read · Next up: #2 The Well of Ascension")
         XCTAssertEqual(SeriesShelf.shelves([m("The Final Empire", 1, "finished"), m("The Well of Ascension", 2, "finished"), m("The Hero of Ages", 3, "finished")]).series[0].summary,
-                       "3 of 3 read · Series finished")
+                       "3 of 3 read · All caught up")
     }
 
     func testSectionsKeepBooksOutsideASeries() {

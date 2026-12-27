@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
-import { pickSeries, titleSpellings, type HardcoverSeriesLink } from "@/domain/hardcover";
+import { booksOut, pickSeries, titleSpellings, type HardcoverSeries, type HardcoverSeriesLink } from "@/domain/hardcover";
 import { pause } from "@/domain/wait";
 import { audibleProductOrThrow } from "@/lib/audible";
 import { call } from "@/lib/hardcover";
@@ -19,6 +19,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * nobody could answer for (a timeout) stays due. Only catalog fields are written, with the
  * service role, because readers can't edit the shared catalog. Saving a series also puts
  * copies already read into their reader's stack of it (the books_series_found trigger).
+ *
+ * How many books a series has is asked separately (countSeries), because it changes: a book
+ * counts once it's out. Until then "Book 6 in Dungeon Crawler Carl" has no total.
  */
 
 const RECHECK_MS = 30 * 86_400_000;
@@ -28,7 +31,7 @@ const MAX_BOOKS = 20;
 const JOB_TIMEOUT_MS = 8000;
 const AT_ONCE = 5;
 
-const SERIES = "book_series { position featured series { id name slug books_count primary_books_count } }";
+const SERIES = "book_series { position featured series { id name slug } }";
 
 const BY_ISBN = `query SeriesByIsbn($isbns: [String!]!) {
   editions(where: {isbn_13: {_in: $isbns}}, limit: 100) { isbn_13 book { ${SERIES} } }
@@ -53,7 +56,6 @@ interface CatalogBook {
 interface FoundSeries {
   series_name: string;
   series_position: number | null;
-  series_count: number | null;
   series_slug: string | null;
   hardcover_series_id: string | null;
 }
@@ -67,7 +69,6 @@ function fromHardcover(link: HardcoverSeriesLink | null): FoundSeries | null {
   return {
     series_name: name,
     series_position: link.position ?? null,
-    series_count: series.primary_books_count || series.books_count || null,
     series_slug: series.slug && /^[a-z0-9-]{1,200}$/.test(series.slug) ? series.slug : null,
     hardcover_series_id: String(series.id),
   };
@@ -108,7 +109,7 @@ async function fromAudible(asin: string, ms: number): Promise<FoundSeries | null
   const product = await audibleProductOrThrow(asin, ms);
   const name = product?.seriesName?.trim();
   if (!product || !name) return null;
-  return { series_name: name, series_position: product.seriesPosition, series_count: null, series_slug: null, hardcover_series_id: null };
+  return { series_name: name, series_position: product.seriesPosition, series_slug: null, hardcover_series_id: null };
 }
 
 interface Looked {
@@ -223,18 +224,57 @@ const askSeriesOfTitles = unstable_cache(
   { revalidate: 7 * 86_400 },
 );
 
+const SERIES_AT_ONCE = 25;
+
+const BOOKS_OUT = `query SeriesBooksOut($ids: [Int!]!) {
+  series(where: {id: {_in: $ids}}, limit: ${SERIES_AT_ONCE}) {
+    id books_count primary_books_count
+    book_series(where: {book: {canonical_id: {_is_null: true}}}) { position book { release_date release_year } }
+  }
+}`;
+
+/**
+ * Counts the books that are out in the series nobody has counted for a week, or that got a new
+ * book in the catalog, in one question. Returns how many were counted. Never throws.
+ */
+async function countSeries(admin: SupabaseClient): Promise<number> {
+  const key = process.env.HARDCOVER_API_TOKEN?.trim();
+  if (!key) return 0;
+  try {
+    const { data: due, error } = await admin.rpc("series_to_count", { p_limit: SERIES_AT_ONCE });
+    if (error) throw new Error(error.message);
+    const ids = ((due ?? []) as { hardcover_series_id: string }[]).map((s) => s.hardcover_series_id);
+    if (!ids.length) return 0;
+    const answer = await call<{ series: HardcoverSeries[] }>(key, BOOKS_OUT, { ids: ids.map(Number) }, { timeoutMs: JOB_TIMEOUT_MS });
+    const today = new Date().toISOString().slice(0, 10);
+    const counts = new Map((answer.series ?? []).map((s) => [String(s.id), booksOut(s, today)]));
+    // A series Hardcover no longer has keeps the number it had.
+    const { error: failed } = await admin.rpc("save_series_counts", {
+      p_counts: ids.map((id) => ({ id, known: counts.has(id), books_out: counts.get(id) ?? null })),
+    });
+    if (failed) throw new Error(failed.message);
+    return counts.size;
+  } catch (error) {
+    console.warn("Counting series failed", error instanceof Error ? error.message : error);
+    return 0;
+  }
+}
+
 export interface SeriesCatchUp extends Looked {
   configured: boolean;
+  /** Series whose books were counted. */
+  counted: number;
 }
 
 /**
  * The job: up to `limit` books, a few at a time with a pause between (Hardcover takes 60
  * questions a minute from us, covers included), until `budgetMs` runs out or two groups
- * in a row go unanswered. The next run picks up where this one stopped.
+ * in a row go unanswered. The next run picks up where this one stopped. Then it counts series,
+ * the ones it just found included.
  */
 export async function catchUpSeries({ budgetMs = 45_000, limit = 40 } = {}): Promise<SeriesCatchUp> {
   const admin = createAdminClient();
-  const report: SeriesCatchUp = { configured: !!admin, checked: 0, found: 0, failed: 0 };
+  const report: SeriesCatchUp = { configured: !!admin, checked: 0, found: 0, failed: 0, counted: 0 };
   if (!admin) return report;
 
   const { data, error } = await admin.rpc("series_catch_up_batch", { p_limit: limit });
@@ -253,5 +293,6 @@ export async function catchUpSeries({ budgetMs = 45_000, limit = 40 } = {}): Pro
     report.failed += group.failed;
     unanswered = group.checked === 0 ? unanswered + 1 : 0;
   }
+  report.counted = await countSeries(admin);
   return report;
 }
