@@ -1,5 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  CLUB_SHARE,
+  MEMBERS_SHARE,
+  SHOWING_JOIN,
+  SHOWING_OPEN,
   SHOWING_COVERS,
   clubShareProblem,
   clubShowingCard,
@@ -112,5 +118,14 @@ describe("the picture", () => {
     expect(card.more).toBe("and 3 more");
     expect(clubShowingCard("Owls", null, showing("up_next", []))).toBeNull();
     expect(clubShowingCard("Owls", null, null)).toBeNull();
+  });
+});
+
+describe("the iPhone app's copy", () => {
+  const swift = readFileSync(join(__dirname, "../../ios/Aurora/Domain/ClubShowing.swift"), "utf8");
+  it("says the same things", () => {
+    // `on` and `off` are the website's alone: the app's switch says it by itself.
+    const { title, body, label, problem } = MEMBERS_SHARE;
+    for (const line of [...Object.values(CLUB_SHARE), title, body, label, problem, ...Object.values(SHOWING_JOIN), ...Object.values(SHOWING_OPEN)]) expect(swift).toContain(`"${line}"`);
   });
 });

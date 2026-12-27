@@ -116,8 +116,8 @@ extension AuroraAPI {
     /// can't be asked: the Share button is simply not there.
     func clubShowing(_ clubId: UUID) async -> ClubShowing? {
         struct Params: Encodable { let p_club: UUID }
-        let answer: ClubShowing?? = try? await client.rpc("club_showing", params: Params(p_club: clubId)).execute().value
-        return answer ?? nil
+        let answer: ClubShowing? = try? await client.rpc("club_showing", params: Params(p_club: clubId)).execute().value
+        return answer
     }
 
     /// The picture and link that share what a club shows. The link is made here, or your last one
@@ -128,7 +128,7 @@ extension AuroraAPI {
             let code: String = try await client.rpc("share_club_link", params: Params(p_club: clubId)).execute().value
             return ShareCard.Request(.clubShowing(clubId: clubId, clubName: name, stage: showing.stage, code: code))
         } catch {
-            throw SocialError.message(ClubShowing.Share.problem("\(error)"))
+            throw SocialError.message(ClubShowing.Share.refusal("\(error)"))
         }
     }
 

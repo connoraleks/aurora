@@ -147,7 +147,7 @@ struct ClubShowing: Decodable, Equatable {
         static let problem = "The link couldn't be made. Check your connection and try again."
         static let notAllowed = "Only the owner and admins can share this. An admin can let everyone in Club settings."
 
-        static func problem(_ message: String) -> String {
+        static func refusal(_ message: String) -> String {
             message.contains("club_share_not_allowed") ? notAllowed : problem
         }
 
