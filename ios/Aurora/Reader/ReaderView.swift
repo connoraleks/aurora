@@ -286,7 +286,7 @@ struct ReaderView: View {
             if isReady {
                 VStack(spacing: 1) {
                     Text(model.title)
-                        .font(Theme.display(14))
+                        .font(Theme.readerTitle(14))
                         .lineLimit(1)
                     if let chapter = model.chapter {
                         Text(chapter)
@@ -575,7 +575,7 @@ struct ReaderView: View {
                 if isReady {
                     VStack(spacing: 1) {
                         Text(model.title)
-                            .font(Theme.display(15))
+                            .font(Theme.readerTitle(15))
                             .lineLimit(1)
                         if let chapter = model.chapter {
                             Text(chapter)

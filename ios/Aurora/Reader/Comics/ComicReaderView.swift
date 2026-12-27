@@ -260,7 +260,7 @@ struct ComicReaderView: View {
 
     private var titleCapsule: some View {
         Text(model.title)
-            .font(Theme.display(14))
+            .font(Theme.readerTitle(14))
             .lineLimit(1)
             .readerControlsText()
             .padding(.horizontal, 16)
@@ -478,7 +478,7 @@ struct ComicReaderView: View {
             ZStack(alignment: .topLeading) {
                 if isReady {
                     Text(model.title)
-                        .font(Theme.display(15))
+                        .font(Theme.readerTitle(15))
                         .lineLimit(1)
                         .readerControlsText()
                         .frame(height: button)

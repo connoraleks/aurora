@@ -393,6 +393,14 @@ extension View {
     func readerControlsText() -> some View { dynamicTypeSize(...DynamicTypeSize.xxLarge) }
 }
 
+extension Theme {
+    /// The book's or comic's title among the controls. `readerControlsText` doesn't reach display
+    /// type, which reads the phone's text size itself.
+    static func readerTitle(_ size: CGFloat) -> Font {
+        display(size, design: AppThemeStore.shared.headingDesign, upTo: .extraExtraLarge)
+    }
+}
+
 /// "Back to page 212", after a jump: tap to go back, or the x to dismiss it.
 struct ReaderJumpBackPill: View {
     let title: String
