@@ -54,14 +54,21 @@ struct SelectionPanel: View {
             }
             HStack(spacing: 0) {
                 Button { act(.comment) } label: {
-                    Label("Comment", systemImage: "bubble.left")
-                        .labelStyle(.titleAndIcon)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.accentInk)
-                        .padding(.horizontal, 15)
-                        .frame(minHeight: 44)
-                        .background(Capsule().fill(Theme.accent))
-                        .contentShape(Capsule())
+                    // Unhighlight is the longer word: the bubble makes room for it.
+                    Group {
+                        if highlighted == nil {
+                            Label("Comment", systemImage: "bubble.left").labelStyle(.titleAndIcon)
+                        } else {
+                            Text("Comment")
+                        }
+                    }
+                    .fixedSize()
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accentInk)
+                    .padding(.horizontal, 15)
+                    .frame(minHeight: 44)
+                    .background(Capsule().fill(Theme.accent))
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 Spacer(minLength: 0)
@@ -111,7 +118,7 @@ struct SelectionPanel: View {
                 .accessibilityAddTraits(isCurrent ? .isSelected : [])
             }
             if highlighted.noteTarget != nil {
-                word(highlighted.hasNote ? "Note" : "Add note", .note)
+                word(highlighted.hasNote ? "Note" : "Add note", .note).fixedSize()
             }
         }
         .lineLimit(1)
@@ -147,7 +154,7 @@ struct SelectionPanel: View {
                     }
                 }
             }
-            Button(canSharePicture ? "Share Text" : "Share", systemImage: "square.and.arrow.up") { act(.shareText) }
+            Button(canSharePicture ? "Share Text" : "Share", systemImage: canSharePicture ? "text.quote" : "square.and.arrow.up") { act(.shareText) }
             if canSharePicture { Button("Share as Picture", systemImage: "photo") { act(.sharePicture) } }
         } label: {
             Image(systemName: "ellipsis")
