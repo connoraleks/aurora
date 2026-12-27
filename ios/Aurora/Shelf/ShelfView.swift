@@ -20,8 +20,11 @@ struct ShelfView: View {
     /// Library sections folded shut on this phone (a JSON list of section ids).
     @AppStorage("library.collapsed") private var collapsedSections = "[]"
     /// Your shelf style and keepsakes as last loaded ("oak|plant,cat"), so the boards are
-    /// there from the first frame. Chosen in Customize your page.
+    /// there from the first frame. Chosen in Customize your page, the style from the options too.
     @AppStorage(ShelfLook.storageKey) private var shelfLookStored = ""
+    /// The last shelf style picked in the options, being saved: it ends with the one that's saved.
+    @State private var shelfStyleSave: Task<ShelfLook.Style, Never>?
+    @State private var shelfStyleError: String?
     /// The Library's pushed screens, so a second tap on its rail tab can go back to the top.
     @State private var path = NavigationPath()
     @State private var arrangingShelves = false
@@ -334,6 +337,8 @@ struct ShelfView: View {
                 view: LibraryViewOptions(layout: $layout,
                                          arrangement: selectedShelf == nil ? $arrangement : nil,
                                          sort: selectedShelf == nil ? nil : $shelfSort, ownOrder: true,
+                                         shelfStyle: Binding(get: { ShelfLook(stored: shelfLookStored).shelf }, set: { pickShelfStyle($0) }),
+                                         shelfStyleError: shelfStyleError,
                                          bookcaseLook: { afterOptions = .bookcaseLook },
                                          selectBooks: shelf.entries.isEmpty || selecting != nil ? nil : { afterOptions = .select })
             )
@@ -533,9 +538,42 @@ struct ShelfView: View {
         .onTapGesture { searchFocused = true }
     }
 
+    /// A shelf style from the options: your books stand on it at once, and go back to the last one
+    /// that was saved if this one can't be. One save at a time, so quick taps end on the last.
+    private func pickShelfStyle(_ style: ShelfLook.Style) {
+        let before = ShelfLook(stored: shelfLookStored).shelf
+        guard style != before else { return }
+        shelfStyleError = nil
+        UISelectionFeedbackGenerator().selectionChanged()
+        showShelfStyle(style)
+        let earlier = shelfStyleSave
+        shelfStyleSave = Task {
+            let saved = await earlier?.value ?? before
+            // Another one was picked while this waited.
+            guard ShelfLook(stored: shelfLookStored).shelf == style else { return saved }
+            do {
+                try await api.setShelfStyle(style)
+                return style
+            } catch {
+                if ShelfLook(stored: shelfLookStored).shelf == style {
+                    showShelfStyle(saved)
+                    shelfStyleError = "Couldn't change your shelves. Try again."
+                }
+                return saved
+            }
+        }
+    }
+
+    private func showShelfStyle(_ style: ShelfLook.Style) {
+        var look = ShelfLook(stored: shelfLookStored)
+        look.shelf = style
+        Motion.run { shelfLookStored = look.stored }
+    }
+
     /// The options have slid away: open what they were closed for.
     private func finishOptions() {
         defer { afterOptions = nil }
+        shelfStyleError = nil
         switch afterOptions {
         case .bookcaseLook: showsBookcaseLook = true
         case .select: selecting = []

@@ -182,7 +182,7 @@ export function AppearanceSettings({ initial, theme, finishMoment }: { initial: 
         href="/profile/customize/theme"
         title="Theme and colors"
         value={theme}
-        detail="Night or Paper, your colors and the glow."
+        detail="Night or Paper, your colors, the glow and your bookcase."
         action="Change"
       />
       <PageLinkRow href="/make-it-yours" title="Make it yours" detail="A few quick picks: a theme, your picture, a bookcase, and where to find the rest." action="Open" />

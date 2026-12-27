@@ -1,7 +1,7 @@
 import SwiftUI
 
 // The parts of the Bookcase look step (Customize your page) that the Make it yours walkthrough
-// shows too.
+// shows too, and the shelf styles in the Library's options.
 
 /// A titled group of choices in one row of a form or on a card.
 struct ChoiceGroup<Content: View>: View {
@@ -49,17 +49,30 @@ struct ShelfStyleChoices: View {
     @Binding var look: ShelfLook
 
     var body: some View {
-        ChoiceGroup(title: "Shelf style") {
-            // Three across and then two: five would squeeze the names on a phone.
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                ForEach(ShelfLook.Style.allCases) { style in
-                    OutlinedChoice(label: style.label, selected: look.shelf == style, action: { look.shelf = style }) {
-                        VStack(spacing: 6) {
-                            ShelfSample(style: style) { ShelfSpines() }.padding(.horizontal, 8)
-                            Text(style.label).font(.caption).foregroundStyle(look.shelf == style ? Theme.ink : Theme.inkMuted)
-                        }
-                        .padding(.top, 4)
+        // Three across and then two: beside a form's margins five would squeeze the names on a phone.
+        ChoiceGroup(title: "Shelf style") { ShelfStyleTiles(style: $look.shelf, across: 3) }
+    }
+}
+
+/// The boards your books can stand on, each drawn with a few books on it. The website's are in
+/// src/components/shelf-style-tiles.tsx.
+struct ShelfStyleTiles: View {
+    @Binding var style: ShelfLook.Style
+    let across: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Larger text needs the room for the names.
+        let columns = typeSize > .xLarge ? min(across, 3) : across
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
+            ForEach(ShelfLook.Style.allCases) { choice in
+                OutlinedChoice(label: choice.label, selected: style == choice, action: { style = choice }) {
+                    VStack(spacing: 6) {
+                        ShelfSample(style: choice) { ShelfSpines() }.padding(.horizontal, across > 3 ? 0 : 8)
+                        Text(choice.label).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundStyle(style == choice ? Theme.ink : Theme.inkMuted)
                     }
+                    .padding(.top, 4)
                 }
             }
         }

@@ -82,7 +82,7 @@ export function PageEditor({
   username: string;
   name: string;
   genres: string[];
-  /** Just this step (Bookcase look from your bookcase, Theme from Settings): saving goes back to where it was opened. */
+  /** Just this step (Bookcase look from your bookcase, Theme from Settings, with Bookcase look over it): saving goes back to where it was opened. */
   only?: "shelf-look" | "theme";
 }) {
   const router = useRouter();
@@ -295,12 +295,16 @@ export function PageEditor({
     </Section>
   );
 
+  const shelfLookStep = page.shelfLookReady && (
+    <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} backReady={page.shelfBackReady} onChange={setShelfLook} />
+  );
+
   if (only) {
     return (
       <div className="flex flex-col gap-6">
-        <SingleStep>
-          {only === "theme" ? themeStep : <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} backReady={page.shelfBackReady} onChange={setShelfLook} />}
-        </SingleStep>
+        {/* Theme and colors in Settings has your bookcase's look too, folded so the theme isn't pushed down. */}
+        {only === "theme" && shelfLookStep && <StepList>{shelfLookStep}</StepList>}
+        <SingleStep>{only === "theme" ? themeStep : shelfLookStep}</SingleStep>
         {result.error && <Alert tone="danger">{result.error}</Alert>}
         <div className={saveBar}>
           <Button type="button" onClick={save} disabled={pending}>
@@ -343,7 +347,7 @@ export function PageEditor({
 
         {themeStep}
 
-        {page.shelfLookReady && <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} backReady={page.shelfBackReady} onChange={setShelfLook} />}
+        {shelfLookStep}
 
         <Section id="top8" title="Top 8" value={top.length > 0 ? `${top.length} of ${TOP_BOOKS_MAX}` : "None"} hint={`Up to ${TOP_BOOKS_MAX} all-time favorites, in your order. Friends who can see your library see them.`}>
           {top.length > 0 && (

@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
+import { setShelfStyleAction } from "@/app/(app)/keepsake-actions";
 import { useLibrary } from "@/components/library-dnd";
+import { ShelfStyleTiles } from "@/components/shelf-style-tiles";
 import { ChipGroup } from "@/components/ui/chip-group";
 import { menuChip, menuItem } from "@/components/ui/menu";
 import { Forward, SwitchKnob } from "@/components/ui/menu-icons";
@@ -18,6 +20,7 @@ import {
   serializeArrangement,
   type LibraryArrangement,
 } from "@/domain/arrangement";
+import type { ShelfLook, ShelfStyle } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
 
 /** What each view is called, and its little picture. */
@@ -32,9 +35,10 @@ const VIEWS: { view: BookcaseView; label: string; icon: string }[] = [
 ];
 
 /**
- * The rest of the Library's options: how the books look. Covers, spines or a list; which shelves your
+ * The rest of the Library's options: how the books look. Covers, spines or a list; the boards they
+ * stand on, and the way to the rest of your bookcase's look; which shelves your
  * Library is cut into (Group by) and the order inside each (Sort by); each series as one
- * stack; the boards and keepsakes; and picking several books. A shelf opened on its own, or
+ * stack; and picking several books. A shelf opened on its own, or
  * someone's profile, shows only the rows that apply to it. Which books show is LibraryFilterPanel's job.
  * Matches the iPhone Library's options sheet.
  */
@@ -43,7 +47,7 @@ export function LibraryViewPanel({
   viewHrefs,
   arrangement,
   sorts,
-  look = false,
+  look,
   select = false,
   note,
 }: {
@@ -53,8 +57,8 @@ export function LibraryViewPanel({
   arrangement?: LibraryArrangement;
   /** One shelf opened on its own: its sorts, each a link. */
   sorts?: { label: string; href: string; on: boolean }[];
-  /** Your own bookcase: a way to its boards and keepsakes. */
-  look?: boolean;
+  /** Your own bookcase: its look now, to change here. */
+  look?: ShelfLook;
   /** Your own Library: pick several books to move, shelve, stack or remove. */
   select?: boolean;
   /** Someone's profile: how they arranged it ("Grouped by year"). */
@@ -119,6 +123,7 @@ export function LibraryViewPanel({
           ))}
         </div>
       </ChipGroup>
+      {look && <BookcaseLookRows look={look} list={view === "list"} />}
       {shown && (
         <>
           <ChipGroup label="Group by">
@@ -188,7 +193,6 @@ export function LibraryViewPanel({
           </button>
         </div>
       )}
-      {look && <BookcaseLookLink />}
       {select && lib && (
         <div className="mt-1 border-t border-line pt-1">
           <button
@@ -212,19 +216,53 @@ export function LibraryViewPanel({
 }
 
 /**
- * A row of the menus of your own bookcase (View, and "How others see it"): the boards your
+ * How your own bookcase is built, right in its options: a tap on a shelf style changes the shelves
+ * behind the panel at once, and the row under them goes to the rest. A list has no boards to change.
+ */
+function BookcaseLookRows({ look, list }: { look: ShelfLook; list: boolean }) {
+  const [, start] = useTransition();
+  const [shelf, setShelf] = useOptimistic(look.shelf);
+  const [error, setError] = useState<string | null>(null);
+
+  function pick(next: ShelfStyle) {
+    if (next === shelf) return;
+    setError(null);
+    start(async () => {
+      setShelf(next);
+      const result = await setShelfStyleAction(next).catch(() => ({ error: "Couldn't change your shelves. Check your connection and try again." }));
+      if (result.error) setError(result.error);
+    });
+  }
+
+  return (
+    <>
+      {!list && (
+        <ChipGroup label="Shelf style">
+          <ShelfStyleTiles compact value={shelf} onPick={pick} />
+          {error && (
+            <p role="alert" className="px-1.5 text-sm text-danger">
+              {error}
+            </p>
+          )}
+        </ChipGroup>
+      )}
+      <BookcaseLookLink detail={list ? undefined : "Shelf back, keepsakes and more"} />
+    </>
+  );
+}
+
+/**
+ * A row of the menus of your own bookcase (its options, and "How others see it"): the boards your
  * books stand on and the keepsakes set out among them. Its page leads back to where you were.
  */
-export function BookcaseLookLink() {
+export function BookcaseLookLink({ detail = "Shelf style and keepsakes" }: { detail?: string }) {
   return (
-    <div className="mt-1 border-t border-line pt-1">
-      <Link href="/profile/customize/bookcase" className={menuItem}>
-        <span className="flex flex-col">
-          <span>Bookcase look</span>
-          <span className="text-xs text-ink-faint">Shelf style and keepsakes</span>
-        </span>
-        <Forward />
-      </Link>
-    </div>
+    <Link href="/profile/customize/bookcase" className={menuItem}>
+      <span className="flex flex-col">
+        <span>Bookcase look</span>
+        <span className="text-xs text-ink-faint">{detail}</span>
+      </span>
+      <Forward />
+    </Link>
   );
 }

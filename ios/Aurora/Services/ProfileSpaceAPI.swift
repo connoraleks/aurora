@@ -260,6 +260,17 @@ extension AuroraAPI {
         try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
     }
 
+    /// Stands your books on other boards, leaving the back and your keepsakes as they are.
+    /// Matches the website's setShelfStyleAction.
+    func setShelfStyle(_ style: ShelfLook.Style) async throws {
+        struct Row: Encodable {
+            let user_id: UUID
+            let bookcase_shelf: String
+        }
+        let row = Row(user_id: try await currentUserId(), bookcase_shelf: style.rawValue)
+        try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
+    }
+
     /// Moves one of your keepsakes to a spot on a shelf, or back to finding its own (nil).
     /// The same on your Library and your profile. Matches the website's moveKeepsakeAction.
     func moveKeepsake(_ keepsake: Keepsake, to spot: ShelfLook.Spot?) async throws {
