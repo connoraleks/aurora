@@ -131,9 +131,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
         return ForEach(sections) { section in
             let isFolded = folded?.wrappedValue.contains(section.id) == true
             VStack(alignment: .leading, spacing: 14) {
-                if titled { sectionHeader(section, isFolded: isFolded) }
+                // Over the shelf: the glow and soft shade behind its first row reach up to here.
+                if titled { sectionHeader(section, isFolded: isFolded).zIndex(1) }
                 if let summary = section.summary {
-                    Text(summary).font(.footnote).foregroundStyle(Theme.inkMuted).padding(.top, -8)
+                    Text(summary).font(.footnote).foregroundStyle(Theme.inkMuted).padding(.top, -8).zIndex(1)
                 }
                 if isFolded {
                     // Folded: the title and count stand on an empty shelf.
@@ -448,7 +449,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                     "\(number.map { "#\(seriesNumber($0)) " } ?? "")\(item.bookcaseTitle)\(item.bookcaseAuthors.first.map { " by \($0)" } ?? "")",
                     item.rating.map { "rated \(Double($0) / 2) of 5" },
                 ].compactMap { $0 }.joined(separator: ", ")
-                return SpinePiece(id: item.id.uuidString, width: shelf * layout.width, content: AnyView(
+                return SpinePiece(id: item.id.uuidString, width: shelf * layout.width, height: shelf * layout.height, content: AnyView(
                     bookLink(item, in: section, keepsakes: target) {
                         SpineView(layout: layout, palette: spineColors.palette(for: item), shelf: shelf)
                             .coverZoomSource()
@@ -461,7 +462,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 let shown = Array(entries.prefix(12))
                 let layouts = shown.map(layoutOf)
                 let width = layouts.reduce(0) { $0 + shelf * $1.width } + CGFloat(max(0, shown.count - 1))
-                return SpinePiece(id: "stack-\(piece.id)", width: width, content: AnyView(
+                return SpinePiece(id: "stack-\(piece.id)", width: width, height: shelf * (layouts.map(\.height).max() ?? 0), content: AnyView(
                     stackLink(ref, name: name, count: entries.count, tile: piece.tile, keepsakes: target) {
                         HStack(alignment: .bottom, spacing: 1) {
                             ForEach(shown.indices, id: \.self) { i in
@@ -475,7 +476,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 ))
             case .missing(let book):
                 let layout = Spines.layout(title: book.title, author: nil, pages: Spines.defaultPages, genre: nil, series: section.seriesKey)
-                return SpinePiece(id: piece.id, width: shelf * max(layout.width, 0.16), content: AnyView(
+                return SpinePiece(id: piece.id, width: shelf * max(layout.width, 0.16), height: shelf * layout.height, content: AnyView(
                     NavigationLink(value: BookRoute(bookId: book.id)) {
                         MissingSpineView(title: book.title, layout: layout, shelf: shelf)
                             .contentShape(Rectangle())
@@ -491,10 +492,11 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 // Between two books a keepsake has a width of its own. After the last one it squeezes
                 // into what's left of the row (down to 15% of the shelf's height, drawn smaller), so it
                 // rarely drops onto a board of its own. Same rule as `.spine-keepsake` on the web.
-                return SpinePiece(id: piece.id, width: shelf * (last ? 0.15 : 0.4), content: AnyView(
+                return SpinePiece(id: piece.id, width: shelf * (last ? 0.15 : 0.4), height: 0, content: AnyView(
                     KeepsakeView(keepsake: keepsake, decorative: true)
                         .frame(minWidth: shelf * (last ? 0.15 : 0.4), maxWidth: shelf * (last ? 0.5 : 0.4))
                         .frame(height: shelf * 0.75)
+                        .shelfShade()
                         .frame(height: shelf, alignment: .bottom)
                         .contentShape(ReachRight())
                         .keepsakeTap(keepsake, onTap: selection == nil ? { inspecting = keepsake } : nil)
@@ -523,7 +525,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                 .shelfTile(glow: item.status == "reading" ? item.coverPicture(localCover(item)) : nil)
             case .item(.stack(let ref, let name, let entries)):
                 stackLink(ref, name: name, count: entries.count, tile: tile.tile, keepsakes: target) { StackTile(name: name, entries: entries, image: localCover) }
-                    .shelfTile()
+                    .shelfTile(shade: Bookcase.stackOutline)
             case .missing(let book):
                 NavigationLink(value: BookRoute(bookId: book.id)) { MissingSeriesTile(book: book) }
                     .buttonStyle(.plain)
@@ -538,7 +540,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                     .keepsakeFrame(tile.tile, on: target)
             }
         }
-        CoverGrid(minimum: coverMin, maximum: coverMax, eager: eager, shelf: shelfLook.shelf) { tiles }
+        CoverGrid(minimum: coverMin, maximum: coverMax, eager: eager, shelf: shelfLook.shelf, edge: shelfLook.edge) { tiles }
     }
 }
 
@@ -550,8 +552,9 @@ struct CoverGrid<Tiles: View>: View {
     let maximum: CGFloat
     var eager = false
     /// Shelf look: with a style, a board under every row (the tiles say where they stand with
-    /// `shelfTile`) that their labels are set into (`shelfFace`).
+    /// `shelfTile`), with their labels set into it or a thin edge (`shelfFace`).
     var shelf: ShelfLook.Style = .plain
+    var edge: ShelfLook.Edge = .labels
     @ViewBuilder var tiles: Tiles
     @Environment(\.foldPosture) private var posture
     /// Shelf back: behind every row that has a board.
@@ -560,10 +563,9 @@ struct CoverGrid<Tiles: View>: View {
     @State private var frame: CGRect = .zero
 
     var body: some View {
-        let face = ShelfFace(style: shelf, typeSize: typeSize)
+        let face = ShelfFace(style: shelf, edge: edge, typeSize: typeSize)
         let back = face == nil ? nil : shelfBack
-        // On boards the next row starts right under the one above: only the room over its covers.
-        let rowSpacing: CGFloat = face == nil ? 22 : back?.rise ?? 14
+        let rowSpacing = face?.rowSpacing(back: back) ?? 22
         let crease = CreaseGridColumns(posture, in: frame, minimum: minimum, maximum: maximum, spacing: 14)
         // How many columns there are, for tiles that need to know their row (0 before the first measure).
         let columns = crease?.xs.count ?? (frame.width > 0 ? Self.columns(width: frame.width, minimum: minimum, spacing: 14) : 0)
@@ -581,7 +583,7 @@ struct CoverGrid<Tiles: View>: View {
         .environment(\.shelfFace, face)
         .frame(maxWidth: .infinity, alignment: .leading)
         .backgroundPreferenceValue(ShelfTileKey.self) { standing in
-            ShelfBoards(material: face == nil ? nil : shelf.material, height: face?.height ?? 0, tiles: standing, back: back)
+            ShelfBoards(material: face == nil ? nil : shelf.material, height: face?.height ?? 0, edge: edge, tiles: standing, back: back)
         }
         // Room above the first row for its back.
         .padding(.top, back?.rise ?? 0)
@@ -823,7 +825,7 @@ private struct StackTile<Item: BookcaseItem>: View {
     @Environment(\.shelfFace) private var face
 
     var body: some View {
-        VStack(alignment: .leading, spacing: face == nil ? 8 : 0) {
+        VStack(alignment: .leading, spacing: face?.edge == .labels ? 0 : 8) {
             ZStack {
                 let shown = Array(entries.prefix(3))
                 ForEach(Array(shown.enumerated().reversed()), id: \.element.id) { i, item in
@@ -838,9 +840,10 @@ private struct StackTile<Item: BookcaseItem>: View {
                         .visualEffect { content, proxy in content.offset(x: proxy.size.width * fan.shift) }
                 }
             }
+            .stands(on: face, mirroring: entries.first.map { $0.coverPicture(image($0)) })
             // Read over more than one year: "2024–26".
             let years = Bookcase.stackYears(entries)
-            if let face {
+            if let face, face.edge == .labels {
                 ShelfEdgeLabel(label: .stack(name, count: entries.count, years: years), face: face)
                     .mirrors(entries.first.map { $0.coverPicture(image($0)) }, in: face)
             } else {
@@ -965,10 +968,11 @@ private struct CoverTile<Item: BookcaseItem>: View {
     @Environment(\.shelfFace) private var face
 
     var body: some View {
-        VStack(alignment: .leading, spacing: face == nil ? 8 : 0) {
+        VStack(alignment: .leading, spacing: face?.edge == .labels ? 0 : 8) {
             BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image, url: item.bookcaseCoverURL, lit: true)
                 .overlay(alignment: .topTrailing) { if inApp { InAppBadge().padding(5) } }
-            if let face {
+                .stands(on: face, mirroring: item.coverPicture(image))
+            if let face, face.edge == .labels {
                 ShelfEdgeLabel(label: .book(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, status: item.status,
                                             percent: item.progressPercent, rating: item.rating, note: note), face: face)
                     .mirrors(item.coverPicture(image), in: face)

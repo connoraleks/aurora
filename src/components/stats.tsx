@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { formatDay } from "@/domain/days";
 import { cn } from "@/lib/cn";
 import { dayEffort, describeAmount, shortAmount, type DayActivity, type HeatmapCell } from "@/domain/stats";
 import { amountPercent } from "@/domain/progress";
@@ -26,12 +27,8 @@ export function StatTile({
 
 export const LEVEL_CLASS = ["bg-surface-sunken", "bg-accent/25", "bg-accent/45", "bg-accent/70", "bg-accent"] as const;
 
-function dateLabel(date: string, opts: Intl.DateTimeFormatOptions) {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", ...opts });
-}
-
 function cellTitle(cell: HeatmapCell): string {
-  const when = dateLabel(cell.date, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  const when = formatDay(cell.date, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
   if (!cell.day) return `${when}: nothing logged`;
   const amount =
     cell.day.pages > 0 || cell.day.seconds > 0
@@ -113,7 +110,7 @@ export function WeekBars({
       {days.map((d) => {
         const effort = dayEffort(d);
         const isToday = d.date === today;
-        const words = `${dateLabel(d.date, { weekday: "long" })}: ${describeAmount(d)}`;
+        const words = `${formatDay(d.date, { weekday: "long" })}: ${describeAmount(d)}`;
         const column = cn("flex h-full w-full flex-col items-center gap-2 rounded-xl pt-1 pb-1.5", isToday && "bg-surface-sunken/60");
         const bar = (
           <>
@@ -139,7 +136,7 @@ export function WeekBars({
               </span>
             </div>
             <span aria-hidden={dayHref ? true : undefined} className={cn("text-xs", isToday ? "font-semibold text-accent" : "text-ink-faint")}>
-              {dateLabel(d.date, { weekday: "narrow" })}
+              {formatDay(d.date, { weekday: "narrow" })}
             </span>
             {!dayHref && <span className="sr-only">{words}</span>}
           </>
@@ -195,7 +192,7 @@ export function MonthBars({ counts, currentMonth }: { counts: number[]; currentM
 export function streakText(current: number, atRisk: boolean, lastSevenDays: DayActivity[] = []): string {
   if (current === 0) {
     const last = lastSevenDays.filter((d) => dayEffort(d) > 0).at(-1);
-    if (last) return `Last read ${dateLabel(last.date, { weekday: "long" })}. Read today to start a new streak.`;
+    if (last) return `Last read ${formatDay(last.date, { weekday: "long" })}. Read today to start a new streak.`;
     return "Log some reading today to start a streak.";
   }
   const days = `${current}-day streak`;

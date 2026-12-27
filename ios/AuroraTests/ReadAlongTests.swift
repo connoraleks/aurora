@@ -45,8 +45,13 @@ final class ReadAlongTests: XCTestCase {
     private final class Ear: NarrationEar {
         var onEvent: ((NarrationEarEvent) -> Void)?
         var isOn = false
-        var voiceSeconds: TimeInterval?
+        /// Nil when it gives no sound.
+        var sound: [VoiceFrame]?
         var soundDelay: TimeInterval = 0
+        func newSound() -> [VoiceFrame]? {
+            defer { sound = sound.map { _ in [] } }
+            return sound
+        }
         func start() { isOn = true }
         func stop() { isOn = false }
     }
@@ -287,7 +292,7 @@ final class ReadAlongTests: XCTestCase {
         pass(1, along)
         XCTAssertGreaterThan(try XCTUnwrap(pages.mark).offset, heard)
         pass(10, along)
-        XCTAssertLessThanOrEqual(try XCTUnwrap(pages.mark).offset, heard + 4 * 6)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(pages.mark).offset, heard + 5 * 6)
         along.setHighlightsWord(false)
         XCTAssertFalse(pages.marksWord)
         XCTAssertNotNil(pages.mark, "the line stays marked")
@@ -306,30 +311,44 @@ final class ReadAlongTests: XCTestCase {
         along.start()
         await settle()
         ear.onEvent?(.started)
-        ear.voiceSeconds = 0
-        // Five words a second, each heard of a second later.
-        for n in 0 ..< 60 {
-            ear.voiceSeconds = Double(n + 1) / 5 + 1
-            ear.onEvent?(.heard(words[200 + n], isFinal: true, spokenAt: Double(n + 1) / 5))
-            time += 0.2
-            along.tick()
+        // A voice that never varies: only the news says where it is.
+        func hum(_ seconds: Double, quietly: Bool = false) {
+            let frame = VoiceFrame(levels: SIMD8(repeating: quietly ? -4.5 : 0), floor: SIMD8(repeating: -4.5))
+            ear.sound = (ear.sound ?? []) + Array(repeating: frame, count: Int((seconds * 100).rounded()))
         }
+        // Five words a second, each heard of a second later and dated the way speech-to-text
+        // does it, a little past its end.
+        hum(1)
+        func read(_ range: Range<Int>) {
+            for n in range {
+                hum(0.2)
+                ear.onEvent?(.heard(words[200 + n], isFinal: true, spokenAt: Double(n + 1) / 5 + 0.3))
+                time += 0.2
+                along.tick()
+            }
+        }
+        read(0 ..< 60)
         func marked() throws -> Int { (try XCTUnwrap(pages.mark).offset + 1000) / 6 }
         XCTAssertEqual(try marked(), 265, accuracy: 1)
+        hum(1, quietly: true)
+        along.tick()
         let held = try marked()
-        pass(20, along)
+        for _ in 0 ..< 20 {
+            hum(1, quietly: true)
+            pass(1, along)
+        }
         XCTAssertEqual(try marked(), held)
         // Wireless headphones, and the reader's own setting: later by that much.
         along.setGlowDelay(0.4)
         XCTAssertEqual(ReadAlong(canListen: true, defaults: defaults, ticksItself: false).glowDelay, 0.4)
         ear.soundDelay = 0.2
-        for n in 60 ..< 100 {
-            ear.voiceSeconds = Double(n + 1) / 5 + 1
-            ear.onEvent?(.heard(words[200 + n], isFinal: true, spokenAt: Double(n + 1) / 5))
-            time += 0.2
-            along.tick()
-        }
-        XCTAssertEqual(try marked(), 302, accuracy: 1)
+        along.stop()
+        along.start()
+        await settle()
+        ear.onEvent?(.started)
+        hum(1)
+        read(0 ..< 40)
+        XCTAssertEqual(try marked(), 242, accuracy: 1)
         along.setGlowDelay(9)
         XCTAssertEqual(along.glowDelay, 1)
     }

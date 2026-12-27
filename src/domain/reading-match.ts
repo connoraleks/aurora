@@ -10,6 +10,7 @@
  */
 
 import { keysFor } from "./discovery";
+import { firstName } from "./words";
 
 /** One reader's rating of one book. */
 export interface RatedCopy {
@@ -101,8 +102,7 @@ export function readingMatchData(people: { me: string; friend: string }, books: 
 
 /** Who is on each half: first names, or nobody's. */
 export function matchNames(d: Pick<ReadingMatchData, "me" | "friend">, named: boolean): { me: string; friend: string } {
-  const first = (name: string) => name.trim().split(/\s+/)[0];
-  return named ? { me: first(d.me), friend: first(d.friend) } : { me: "Me", friend: "A friend" };
+  return named ? { me: firstName(d.me), friend: firstName(d.friend) } : { me: "Me", friend: "A friend" };
 }
 
 export const matchBooksLine = (books: number) => `from ${books} books`;

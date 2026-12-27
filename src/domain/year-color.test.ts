@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { contrast, parseHex, type SpinePalette } from "./spines";
+import { contrast, parseHex } from "./color";
+import type { SpinePalette } from "./spines";
 import type { DayActivity } from "./stats";
 import { YEAR_COLOR, YEAR_COLOR_MIN_BOOKS, YEAR_COLOR_MIN_DAYS, squareColor, yearColorBooks, yearColorData, yearColorDays, yearColorYears, type ColorCopy } from "./year-color";
 

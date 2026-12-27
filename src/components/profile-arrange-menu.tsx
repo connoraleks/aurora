@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { saveProfileBookcaseAction } from "@/app/(app)/profile-bookcase-actions";
 import { BookcaseLookLink } from "@/components/library-view-panel";
+import { ErrorText } from "@/components/ui/error-text";
 import { Check, Chevron, SwitchKnob } from "@/components/ui/menu-icons";
 import { menuHeading, menuItem } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
@@ -145,11 +146,7 @@ export function ProfileArrangeMenu({
           })
         )}
       </div>
-      {error && (
-        <p role="alert" className="px-3 py-2 text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText className="px-3 py-2">{error}</ErrorText>}
     </Popover>
   );
 }

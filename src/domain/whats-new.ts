@@ -46,7 +46,7 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
-    id: "2026-12-27a",
+    id: "2026-12-27d",
     // Home servers and "Where your books live": about when their pull request merges.
     liveAt: "2026-12-27T22:00:00Z",
     items: [
@@ -75,6 +75,37 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     ],
   },
   {
+    id: "2026-12-27a",
+    // Shelf edge: about when its pull request merges.
+    liveAt: "2026-12-27T19:00:00Z",
+    items: [
+      {
+        title: "Labels or a thin shelf, your pick",
+        how: "Under Shelf edge in Make it yours, keep the labels with titles and stars, or go back to slim shelves with the stars below. Your profile shows the one you pick.",
+        icon: "book",
+        action: { label: "Make it yours", to: "make-it-yours" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-26c",
+    // The author page: about when its pull request merges.
+    liveAt: "2026-12-27T18:00:00Z",
+    items: [
+      {
+        title: "See your place in an author's books",
+        how: "Tap an author's name on any book. Each series is in order with the ones you've read ticked off, and Up next is the book after the one you're on.",
+        icon: "book",
+        action: { label: "Find an author", to: "search" },
+      },
+      {
+        title: "Favorite an author from their page",
+        how: "Tap Favorite and they join the favorite authors on your profile. You can also see your average rating and which friends read them.",
+        icon: "star",
+      },
+    ],
+  },
+  {
     id: "2026-12-26b",
     // iCloud library and exact place: about when their pull request merges.
     liveAt: "2026-12-27T18:00:00Z",
@@ -91,6 +122,12 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         title: "Pick up on the exact page",
         how: "Close a book on one device and it opens at the same page on the other, with a way back to where you were.",
         icon: "book",
+        platforms: ["ios"],
+      },
+      {
+        title: "Highlights in your theme's color",
+        how: "New highlights in a book match your theme. Tap one, or select its words again, to change its color or choose Unhighlight.",
+        icon: "sparkles",
         platforms: ["ios"],
       },
     ],

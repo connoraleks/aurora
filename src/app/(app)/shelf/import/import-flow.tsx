@@ -8,6 +8,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { readExportFile } from "@/domain/export-file";
 import { applyOptions, ImportFileError, NOT_AN_EXPORT, SOURCE_LABEL, summarize, type ImportOptions, type ImportRow, type ImportSource } from "@/domain/imports";
 import { AUDIBLE_SHELF } from "@/domain/audible-export";
+import { counted, formatCount } from "@/domain/words";
 import { finishImportAction, importChunkAction, startImportAction } from "./actions";
 
 const CHUNK = 20;
@@ -19,7 +20,6 @@ type Stage =
   | { kind: "running"; done: number; total: number }
   | { kind: "done"; added: number; merged: number; unsure: number; failed: number };
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 const SOURCES: ImportSource[] = ["goodreads", "storygraph", "hardcover", "audible"];
 
@@ -135,7 +135,7 @@ export function ExportImport() {
     return (
       <div className="flex flex-col gap-3" aria-live="polite">
         <p className="text-sm text-ink">
-          Bringing in your books… {stage.done.toLocaleString()} of {plural(stage.total, "book")}
+          Bringing in your books… {formatCount(stage.done)} of {counted(stage.total, "book")}
         </p>
         <ProgressBar value={(stage.done / Math.max(stage.total, 1)) * 100} label="Import progress" />
         <p className="text-sm text-ink-muted">Keep this page open. Books without an ISBN take a moment longer to find.</p>
@@ -147,13 +147,13 @@ export function ExportImport() {
     return (
       <div className="flex flex-col gap-4">
         <Alert tone={stage.failed ? "info" : "success"}>
-          Added {plural(stage.added, "book")} to your library
-          {stage.merged ? `, and filled in details on ${plural(stage.merged, "book")} you already had` : ""}.
-          {stage.failed ? ` ${plural(stage.failed, "book")} couldn't be added; importing the same file again picks them up.` : ""}
+          Added {counted(stage.added, "book")} to your library
+          {stage.merged ? `, and filled in details on ${counted(stage.merged, "book")} you already had` : ""}.
+          {stage.failed ? ` ${counted(stage.failed, "book")} couldn't be added; importing the same file again picks them up.` : ""}
         </Alert>
         {stage.unsure > 0 && (
           <p className="text-sm text-ink-muted">
-            We weren&apos;t sure about {plural(stage.unsure, "match", "matches")}. Check them below.
+            We weren&apos;t sure about {counted(stage.unsure, "match", "matches")}. Check them below.
           </p>
         )}
         <div className="flex flex-wrap gap-2">
@@ -174,16 +174,16 @@ export function ExportImport() {
         {error && <Alert tone="danger">{error}</Alert>}
         <div>
           <p className="font-medium text-ink">
-            {plural(s.total, "book")} in your {SOURCE_LABEL[stage.source]} export
+            {counted(s.total, "book")} in your {SOURCE_LABEL[stage.source]} export
           </p>
           <p className="text-xs text-ink-faint">{stage.fileName}</p>
           <p className="text-sm text-ink-muted">
             {[
-              s.finished && `${s.finished.toLocaleString()} read`,
-              s.reading && `${s.reading.toLocaleString()} reading`,
-              s.wantToRead && `${s.wantToRead.toLocaleString()} want to read`,
-              s.didNotFinish && `${s.didNotFinish.toLocaleString()} did not finish`,
-              s.shelves && plural(s.shelves, "custom shelf", "custom shelves"),
+              s.finished && `${formatCount(s.finished)} read`,
+              s.reading && `${formatCount(s.reading)} reading`,
+              s.wantToRead && `${formatCount(s.wantToRead)} want to read`,
+              s.didNotFinish && `${formatCount(s.didNotFinish)} did not finish`,
+              s.shelves && counted(s.shelves, "custom shelf", "custom shelves"),
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -196,8 +196,8 @@ export function ExportImport() {
               onChange={(wantToRead) => setOptions({ ...options, wantToRead })}
               label={
                 stage.source === "audible"
-                  ? `Include books you haven't started (${s.wantToRead.toLocaleString()})`
-                  : `Include your want-to-read list (${s.wantToRead.toLocaleString()})`
+                  ? `Include books you haven't started (${formatCount(s.wantToRead)})`
+                  : `Include your want-to-read list (${formatCount(s.wantToRead)})`
               }
               hint={
                 stage.source === "audible"
@@ -210,7 +210,7 @@ export function ExportImport() {
             <Toggle
               checked={options.reviews}
               onChange={(reviews) => setOptions({ ...options, reviews })}
-              label={`Bring your reviews (${s.reviews.toLocaleString()})`}
+              label={`Bring your reviews (${formatCount(s.reviews)})`}
               hint="They're seen by the same people who can see your library."
             />
           )}
@@ -221,7 +221,7 @@ export function ExportImport() {
         </p>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => run(stage.source, stage.rows, stage.fileName)} disabled={count === 0}>
-            Import {plural(count, "book")}
+            Import {counted(count, "book")}
           </Button>
           <Button variant="ghost" onClick={() => setStage({ kind: "pick" })}>
             Choose another file

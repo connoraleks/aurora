@@ -241,15 +241,12 @@ struct VoteView: View {
             let rounds = try await api.rounds(clubId: clubId)
             // Both are swapped in once they're here: clearing them first flashed "No round open"
             // after every vote.
-            var current: RoundDetail?, previous: RoundDetail?
-            if let o = rounds.first(where: { $0.status != "closed" }) { current = try await api.round(o.id) }
-            if let l = rounds.first(where: { $0.status == "closed" }) { previous = try await api.round(l.id) }
-            if current == nil {
-                async let sharesTask = api.clubWishlists(clubId: clubId)
-                wanted = (try? await api.voteBooks(clubId: clubId)) ?? wanted
-                lists = (try? await sharesTask) ?? lists
-                if picked == nil { picked = Set(wanted.filter { $0.wantedCount > 1 }.map(\.bookId)) }
-            }
+            let running = rounds.first { $0.status != "closed" }
+            async let currentTask = api.roundDetail(running)
+            async let previousTask = api.roundDetail(rounds.first { $0.status == "closed" })
+            // With no round open, the books to start one with, loaded beside the last result.
+            if running == nil { await loadWishlists() }
+            let (current, previous) = try await (currentTask, previousTask)
             open = current
             last = previous
             if let open, open.round.status == "voting" {
@@ -265,6 +262,13 @@ struct VoteView: View {
         }
         club = (try? await clubTask) ?? club
         loaded = true
+    }
+
+    private func loadWishlists() async {
+        async let sharesTask = api.clubWishlists(clubId: clubId)
+        wanted = (try? await api.voteBooks(clubId: clubId)) ?? wanted
+        lists = (try? await sharesTask) ?? lists
+        if picked == nil { picked = Set(wanted.filter { $0.wantedCount > 1 }.map(\.bookId)) }
     }
 
     private func act(_ work: @escaping () async throws -> Void) {
@@ -338,6 +342,7 @@ private struct RoundResults: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
+                        .bookMenu(bookId: n.bookId, title: n.book.title, author: n.book.authors.first, coverURL: n.book.coverURL)
                     }
                 }
             }

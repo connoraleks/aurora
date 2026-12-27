@@ -119,6 +119,26 @@ enum DuoFrontCamera {
     #endif
 }
 
+/// The small text in a page's margins: the page number and the running title.
+enum MarginText {
+    /// It follows the phone's text size up to here (three steps over the usual one). The page's
+    /// margins stay the same at every text size, and larger letters were cut off in them.
+    static let largest: CGFloat = 17
+
+    static var font: UIFont {
+        let font = UIFont.preferredFont(forTextStyle: .caption2)
+        return font.pointSize > largest ? font.withSize(largest) : font
+    }
+
+    /// A line's height: whole letters, whatever the text size.
+    static func height(of font: UIFont) -> CGFloat { max(RunningTitle.height, font.lineHeight.rounded(.up)) }
+
+    /// Where the page number goes under text in `text`, with `margin` below it.
+    static func pageNumber(text: CGRect, margin: CGFloat, height: CGFloat) -> CGRect {
+        CGRect(x: text.minX, y: text.maxY + max(4, (margin - height) / 2 - 6), width: text.width, height: height)
+    }
+}
+
 /// The line over a page of text, where the screen has room for one (see
 /// `DuoFrontCamera.titleInset`), like the running head of a printed book.
 enum RunningTitle {
@@ -135,7 +155,7 @@ enum RunningTitle {
     }
 
     /// Where the title goes over text in `text` (the page's text area, in the page's view).
-    static func frame(text: CGRect, inset: CGFloat) -> CGRect {
+    static func frame(text: CGRect, inset: CGFloat, height: CGFloat = RunningTitle.height) -> CGRect {
         CGRect(
             x: text.minX + inset,
             y: text.minY - gapToText - height,

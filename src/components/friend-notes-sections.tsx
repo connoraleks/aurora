@@ -4,7 +4,7 @@ import { FriendNoteItem, RecommendationCard, WaitingNoteRow } from "@/components
 import { BookCover } from "@/components/ui/book-cover";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { MORE_ICON, MoreRow } from "@/app/(app)/books/[bookId]/more-list";
-import { localToday } from "@/domain/buddy-schedule";
+import { localToday } from "@/domain/days";
 import { buddySummary, buddyWeekLine, friendsRowValue, type BuddyRead } from "@/domain/friend-notes";
 import type { BookFriendNotes, FriendInbox } from "@/lib/friend-notes";
 import { percentText } from "@/domain/progress";

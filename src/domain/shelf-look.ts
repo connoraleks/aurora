@@ -1,14 +1,14 @@
 /**
  * Shelf look and keepsakes: the boards your bookcase stands on (oak, walnut, white or glass;
- * none keeps the plain look), what's behind them (the shelf back) and up to seven small keepsakes
+ * none keeps the plain look), what's behind them (the shelf back), their front edge and up to seven small keepsakes
  * set out among your books. Each keepsake comes with a stamp, and can only be set out once that
  * stamp is earned.
  *
- * Stored in user_settings.bookcase_shelf, bookcase_back, bookcase_keepsakes and bookcase_keepsake_spots (where
+ * Stored in user_settings.bookcase_shelf, bookcase_back, bookcase_edge, bookcase_keepsakes and bookcase_keepsake_spots (where
  * each keepsake was moved to); other people get them from profile_bookcase(), which
  * leaves out any keepsake whose stamp isn't held. The lists here match the migrations
  * (20270216000100_shelf_look.sql, 20270309000100_keepsake_spots.sql, 20270321000700_shelf_back.sql,
- * 20270321000900_bookend_pair.sql) and
+ * 20270321000900_bookend_pair.sql, 20270330000100_shelf_edge.sql) and
  * ios/Aurora/Domain/ShelfLook.swift; tests on both sides compare them. Pure TypeScript.
  */
 
@@ -51,8 +51,8 @@ export const SHELF_LABEL_COLORS: Record<Exclude<ShelfStyle, "none">, { fill: str
 
 /**
  * The shelf back: what's behind the books and keepsakes of each row, so pale ones stand out from
- * the page. Blur is a soft haze in a deep shade of the page's color (shelfBackColor in
- * app-theme.ts); Color is a panel in your cards' color, or the page's while cards are see-through
+ * the page. Blur is a soft shade around each of them, in a deep shade of the page's color
+ * (shelfBackColor in app-theme.ts), never a panel; Color is a panel in your cards' color, or the page's while cards are see-through
  * (shelfColorBack); Wood is a panel in the shelf's own wood. It comes with a
  * shelf style: with none there is no back.
  */
@@ -72,6 +72,17 @@ export const SHELF_BACK_WOOD: Record<Exclude<ShelfStyle, "none">, { from: string
   white: { from: "#544d44", to: "#5f574d" },
   glass: { from: "#2b190d", to: "#3a2414" },
 };
+
+/**
+ * The shelf edge, in a bookcase of covers. Labels: a board tall enough for a label under each
+ * book, with the next row right under it. Thin: a slim board, with stars and progress on the page
+ * under it and room between the rows. It comes with a shelf style, like the back. Rows of spines
+ * always have a thin edge.
+ */
+export const SHELF_EDGES = ["labels", "thin"] as const;
+export type ShelfEdge = (typeof SHELF_EDGES)[number];
+
+export const SHELF_EDGE_LABELS: Record<ShelfEdge, string> = { labels: "Labels", thin: "Thin" };
 
 /** How thick a board is drawn, in px or pt, and the lit line along its top. */
 export const SHELF_BOARD = { height: 11, top: 2, edge: 1 } as const;
@@ -118,13 +129,14 @@ export type KeepsakeSpots = Partial<Record<Keepsake, KeepsakeSpot>>;
 export interface ShelfLook {
   shelf: ShelfStyle;
   back: ShelfBack;
+  edge: ShelfEdge;
   /** The keepsakes set out, in order. */
   keepsakes: Keepsake[];
   /** Where keepsakes were moved to; one without a spot finds its own (see keepsakeSpots). */
   spots: KeepsakeSpots;
 }
 
-export const DEFAULT_SHELF_LOOK: ShelfLook = { shelf: "none", back: "blur", keepsakes: [], spots: {} };
+export const DEFAULT_SHELF_LOOK: ShelfLook = { shelf: "none", back: "blur", edge: "labels", keepsakes: [], spots: {} };
 
 /** The longest section key a spot can name (series and author keys come from names). */
 export const MAX_SPOT_LENGTH = 200;
@@ -163,18 +175,20 @@ export function cleanSpots(raw: unknown): KeepsakeSpots {
 }
 
 /**
- * The profile_bookcase() row (shelf, keepsakes, keepsake_spots) or the user_settings columns
- * (bookcase_shelf, bookcase_back, bookcase_keepsakes, bookcase_keepsake_spots) as a ShelfLook;
+ * The profile_bookcase() row (shelf, back, edge, keepsakes, keepsake_spots) or the user_settings columns
+ * (bookcase_shelf, bookcase_back, bookcase_edge, bookcase_keepsakes, bookcase_keepsake_spots) as a ShelfLook;
  * anything unreadable is the plain look.
  */
 export function parseShelfLook(row: Record<string, unknown> | null | undefined): ShelfLook {
   if (!row) return DEFAULT_SHELF_LOOK;
   const shelf = row.shelf ?? row.bookcase_shelf;
   const back = row.back ?? row.bookcase_back;
+  const edge = row.edge ?? row.bookcase_edge;
   const keepsakes = row.keepsakes ?? row.bookcase_keepsakes;
   return {
     shelf: SHELF_STYLES.includes(shelf as ShelfStyle) ? (shelf as ShelfStyle) : "none",
     back: SHELF_BACKS.includes(back as ShelfBack) ? (back as ShelfBack) : DEFAULT_SHELF_LOOK.back,
+    edge: SHELF_EDGES.includes(edge as ShelfEdge) ? (edge as ShelfEdge) : DEFAULT_SHELF_LOOK.edge,
     keepsakes: cleanKeepsakes(Array.isArray(keepsakes) ? keepsakes : []),
     spots: cleanSpots(row.keepsake_spots ?? row.bookcase_keepsake_spots),
   };
@@ -365,13 +379,14 @@ export function keepsakeStand(keepsakes: readonly Keepsake[]): number {
   return Math.round(Math.min(1.5, Math.max(0.5, tallest * KEEPSAKE_WIDTH + 0.06)) * 100) / 100;
 }
 
-/** The editor's choice as the user_settings columns, or an error message. Without a back (its migration isn't live yet) that column is left as it is. */
+/** The editor's choice as the user_settings columns, or an error message. Without a back or an edge (its migration isn't live yet) that column is left as it is. */
 export function shelfLookToStore(
-  input: { shelf: unknown; back?: unknown; keepsakes: readonly unknown[] },
+  input: { shelf: unknown; back?: unknown; edge?: unknown; keepsakes: readonly unknown[] },
   stamps: Iterable<string>,
-): { bookcase_shelf: ShelfStyle; bookcase_back?: ShelfBack; bookcase_keepsakes: Keepsake[] } | { error: string } {
+): { bookcase_shelf: ShelfStyle; bookcase_back?: ShelfBack; bookcase_edge?: ShelfEdge; bookcase_keepsakes: Keepsake[] } | { error: string } {
   if (!SHELF_STYLES.includes(input.shelf as ShelfStyle)) return { error: "Choose a shelf style." };
   if (input.back !== undefined && !SHELF_BACKS.includes(input.back as ShelfBack)) return { error: "Choose a shelf back." };
+  if (input.edge !== undefined && !SHELF_EDGES.includes(input.edge as ShelfEdge)) return { error: "Choose a shelf edge." };
   if (input.keepsakes.some((k) => !isKeepsake(k))) return { error: "That keepsake isn't one we know." };
   if (new Set(input.keepsakes).size > MAX_KEEPSAKES) return { error: `You can set out ${MAX_KEEPSAKES} keepsakes.` };
   const earned = earnedKeepsakes(stamps);
@@ -380,6 +395,7 @@ export function shelfLookToStore(
   return {
     bookcase_shelf: input.shelf as ShelfStyle,
     ...(input.back !== undefined && { bookcase_back: input.back as ShelfBack }),
+    ...(input.edge !== undefined && { bookcase_edge: input.edge as ShelfEdge }),
     bookcase_keepsakes: cleanKeepsakes(input.keepsakes),
   };
 }

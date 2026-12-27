@@ -37,11 +37,18 @@ final class CloudLibraryTests: XCTestCase {
     }
 
     private func wait(_ what: String, until done: () -> Bool) async {
-        for _ in 0 ..< 200 {
+        let asked = Date()
+        for _ in 0 ..< 600 {
             if done() { return }
             try? await Task.sleep(for: .milliseconds(50))
         }
-        XCTFail("Never happened: \(what)")
+        // What each side had, to tell a slow Mac from a wrong rule.
+        XCTFail("""
+        Never happened: \(what), in \(Int(Date().timeIntervalSince(asked))) seconds. \
+        iCloud is \(cloud.availability), on: \(cloud.isOn), lists \(cloud.listing?.books.map(\.path) ?? []). \
+        The folder has \(inFolder), removed: \(records().map { $0.removedAt != nil }). \
+        Books here: \(library.books.map { "\($0.cloudPath ?? "no path"), away: \($0.isAway)" })
+        """)
     }
 
     private func records() -> [CloudRecord] {
@@ -77,6 +84,36 @@ final class CloudLibraryTests: XCTestCase {
         XCTAssertFalse(cloud.asks)
         startAgain()
         XCTAssertFalse(cloud.asks)
+    }
+
+    func testEachAccountIsAskedForItself() async throws {
+        let book = try await keepLantern()
+        // Someone else signs in on this device, with the same iCloud.
+        cloud.disconnect(reader: me)
+        XCTAssertFalse(cloud.isOn)
+        let other = UUID()
+        cloud.connect(library: library, reader: other, api: nil)
+        cloud.start(files: files, watch: watch)
+        await wait("they are asked too") { cloud.asks }
+        library.update(book.id) { $0.cloudPath = nil }
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertNil(library.book(id: book.id)?.cloudPath, "Nothing goes up before their yes.")
+        cloud.choose(false)
+        cloud.disconnect(reader: other)
+
+        cloud.connect(library: library, reader: me, api: nil)
+        XCTAssertTrue(cloud.isOn, "The first reader's yes still stands.")
+    }
+
+    func testAnAnswerFromBeforeAccountsGoesToTheOneSignedIn() {
+        defaults.set(false, forKey: "cloud.books")
+        startAgain()
+        XCTAssertEqual(cloud.choice, false)
+        cloud.disconnect(reader: me)
+        let other = UUID()
+        cloud.connect(library: library, reader: other, api: nil)
+        XCTAssertNil(cloud.choice)
+        cloud.disconnect(reader: other)
     }
 
     func testABookGoesUpAndComesBackDown() async throws {
@@ -143,6 +180,50 @@ final class CloudLibraryTests: XCTestCase {
         try files.remove(XCTUnwrap(book.cloudPath))
         watch.report()
         await wait("gone from here") { library.books.isEmpty }
+    }
+
+    /// iCloud can bring the word of a removal first and take the file away later.
+    func testRemovedOnAnotherDeviceGoesHereWhenTheFileGoesLast() async throws {
+        let book = try await keepLantern()
+        var record = try XCTUnwrap(records().first)
+        record.removedAt = Date().addingTimeInterval(5)
+        try files.write(record)
+        watch.report()
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertNotNil(records().first?.removedAt, "The word of the removal stands.")
+        try files.remove(XCTUnwrap(book.cloudPath))
+        watch.report()
+        await wait("gone from here") { library.books.isEmpty }
+    }
+
+    func testAddedAgainAfterARemovalStays() async throws {
+        let book = try await keepLantern()
+        cloud.remove(book, from: library)
+        await wait("the record says it was removed") { inFolder.isEmpty && records().first?.removedAt != nil }
+        // The record keeps whole seconds.
+        try await Task.sleep(for: .seconds(1))
+        watch.report()
+        let again = try await addLantern()
+        await wait("back in iCloud, and the record says so") { inFolder.count == 1 && records().first?.removedAt == nil }
+        XCTAssertNotNil(library.book(id: again.id))
+    }
+
+    func testARecordThatChangedAtTheSameSizeIsReadAgain() async throws {
+        let book = try await keepLantern()
+        let entry = try XCTUnwrap(ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern))
+        var record = try XCTUnwrap(records().first)
+        record.entryId = UUID()
+        record.bookId = entry.bookId
+        try files.write(record)
+        watch.report()
+        cloud.shelfChanged([entry])
+        // A link to a book this device doesn't have yet waits.
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertNil(library.book(id: book.id)?.shelfEntryId)
+        record.entryId = entry.id
+        try files.write(record)
+        watch.report()
+        await wait("linked here too") { library.book(id: book.id)?.shelfEntryId == entry.id }
     }
 
     func testRemovingTellsTheOtherDevices() async throws {

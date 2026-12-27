@@ -9,6 +9,7 @@
 
 import { ASIN } from "./audible";
 import { CSV_LIMITS, csvRecords, CsvTooLargeError } from "./csv";
+import { daysBetween } from "./days";
 import { ImportFileError, splitAuthors, stripSampleLabel, type ImportRow, type ParsedExport } from "./imports";
 import { decodeText, isZip, readZip, ZipError } from "./zip";
 
@@ -240,8 +241,6 @@ function addListening(books: Books, records: Record<string, string>[]): number {
   }
   return skipped;
 }
-
-const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
 
 /** A book's import row: finished, reading (heard lately), or want to read (owned, not started). */
 function toRow(book: Book, newestDay: string | null): ImportRow {

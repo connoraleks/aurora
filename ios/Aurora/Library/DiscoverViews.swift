@@ -615,7 +615,9 @@ struct SuggestionCardView: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                QuickAddButton(item: item, busy: busy, added: added, action: onWant)
+                CoverAddButton(symbol: item.onShelf ? "play.fill" : "plus", busy: busy, added: added,
+                               spoken: added ? "On your list" : item.onShelf ? "Start reading \(item.candidate.title)" : "Want to read \(item.candidate.title)",
+                               action: onWant)
             }
             // The rest behind a ⋯ you can see, in the same corner as on the website. Holding
             // the card still opens the same menu.
@@ -672,11 +674,13 @@ struct SuggestionCardView: View {
     }
 }
 
-/// The round "+" on a cover: Want to read, or ▶ Start reading for a book already on the list.
-private struct QuickAddButton: View {
-    let item: Suggestion
+/// The round button on a cover, in Discover and on an author's page: "+" for Want to read, or
+/// ▶ Start reading for a book already on the list.
+struct CoverAddButton: View {
+    var symbol = "plus"
     let busy: Bool
-    let added: Bool
+    var added = false
+    let spoken: String
     let action: () -> Void
 
     var body: some View {
@@ -686,7 +690,7 @@ private struct QuickAddButton: View {
                 if busy {
                     ProgressView().controlSize(.small).tint(Theme.primaryInk)
                 } else {
-                    Image(systemName: added ? "checkmark" : item.onShelf ? "play.fill" : "plus")
+                    Image(systemName: added ? "checkmark" : symbol)
                         .font(.system(size: 13, weight: .bold))
                         .transition(.scale(scale: 0.4).combined(with: .opacity))
                 }
@@ -703,7 +707,7 @@ private struct QuickAddButton: View {
         }
         .buttonStyle(.plain)
         .disabled(busy || added)
-        .accessibilityLabel(added ? "On your list" : item.onShelf ? "Start reading \(item.candidate.title)" : "Want to read \(item.candidate.title)")
+        .accessibilityLabel(spoken)
     }
 }
 

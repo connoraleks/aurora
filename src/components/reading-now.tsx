@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FriendMenu } from "@/components/friend-menu";
 import { Avatar } from "@/components/ui/avatar";
 import { presenceCaption } from "@/domain/social";
+import { firstName } from "@/domain/words";
 import { cn } from "@/lib/cn";
 import type { ReadingNowRow } from "@/lib/data";
 
@@ -49,7 +50,7 @@ export function ReadingNowStrip({ rows, className }: { rows: ReadingNowRow[]; cl
               >
                 <PresenceAvatar name={r.user.display_name} src={r.user.avatar_url} reading />
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-sm font-semibold text-ink">{r.user.display_name.split(" ")[0]}</span>
+                  <span className="truncate text-sm font-semibold text-ink">{firstName(r.user.display_name)}</span>
                   <span className="truncate text-xs text-ink-muted">{r.book.title}</span>
                   <span className="text-[11px] text-ink-faint">{presenceCaption(r)}</span>
                 </span>

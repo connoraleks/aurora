@@ -42,19 +42,31 @@ final class ShelfLabelTests: XCTestCase {
 
     @MainActor
     func testTheBoardGrowsWithTheTextUpToALimit() {
-        XCTAssertEqual(ShelfFace(style: .plain, typeSize: .large), nil)
-        let heights = [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility5].map { ShelfFace(style: .oak, typeSize: $0)!.height }
+        XCTAssertEqual(ShelfFace(style: .plain, edge: .labels, typeSize: .large), nil)
+        let heights = [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility5].map { ShelfFace(style: .oak, edge: .labels, typeSize: $0)!.height }
         XCTAssertEqual(heights[0], ShelfFace.above + 32 + ShelfFace.below)
         XCTAssertLessThan(heights[0], heights[1])
         XCTAssertLessThan(heights[1], heights[2])
         XCTAssertEqual(heights[2], heights[3])
     }
 
+    /// A thin board holds no words, so it's as slim at every text size, and its rows stand apart.
+    @MainActor
+    func testAThinBoardStaysSlim() {
+        XCTAssertEqual(ShelfFace(style: .plain, edge: .thin, typeSize: .large), nil)
+        let blur = ShelfBackPaint(ShelfLook(shelf: .oak, back: .blur), on: nil)
+        for typeSize in [DynamicTypeSize.large, .accessibility5] {
+            let thin = ShelfFace(style: .oak, edge: .thin, typeSize: typeSize)!, labels = ShelfFace(style: .oak, edge: .labels, typeSize: typeSize)!
+            XCTAssertEqual(thin.height, ShelfLook.boardHeight)
+            for back in [nil, blur] { XCTAssertGreaterThan(thin.rowSpacing(back: back), labels.rowSpacing(back: back)) }
+        }
+    }
+
     /// A label wider than its cover widens the whole tile, which then stands on a board of its own.
     @MainActor
     func testALabelIsNeverWiderThanItsCover() {
         for typeSize in [DynamicTypeSize.large, .accessibility1, .accessibility5] {
-            let face = ShelfFace(style: .walnut, typeSize: typeSize)!
+            let face = ShelfFace(style: .walnut, edge: .labels, typeSize: typeSize)!
             let labels = [label(rating: 10), label(rating: 10, note: BookNote(number: 12, year: "2025")), label(), label(status: "reading", percent: 57)]
             for label in labels {
                 let host = UIHostingController(rootView: ShelfEdgeLabel(label: label, face: face).dynamicTypeSize(typeSize))

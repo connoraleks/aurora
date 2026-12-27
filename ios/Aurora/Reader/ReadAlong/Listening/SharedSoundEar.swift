@@ -41,7 +41,7 @@ enum NarrationEars {
 final class SharedSoundEar: NSObject, NarrationEar {
     var onEvent: ((NarrationEarEvent) -> Void)?
 
-    var voiceSeconds: TimeInterval? { transcriber.voiceSeconds }
+    func newSound() -> [VoiceFrame]? { transcriber.newSound() }
     /// The sound is caught before it goes out to the headphones.
     private(set) var soundDelay: TimeInterval = 0
 

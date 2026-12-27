@@ -116,7 +116,11 @@ enum ShowcaseFixtures {
             return (id(10_000 + i), extraTitle(i), (UIColor(hue: hue, saturation: 0.55, brightness: 0.85, alpha: 1), UIColor(hue: hue, saturation: 0.8, brightness: 0.3, alpha: 1)))
         }
         let known = books.map { b -> (UUID, String, (UIColor, UIColor)) in (b.0, b.1, palettes[b.0] ?? (.gray, .darkGray)) }
-        for (u, title, colors) in known + extras {
+        let ines = inesBooks.enumerated().map { i, b -> (UUID, String, (UIColor, UIColor)) in
+            let hue = (0.08 + CGFloat(i) * 0.137).truncatingRemainder(dividingBy: 1)
+            return (inesBookId(i), b.title, (UIColor(hue: hue, saturation: 0.6, brightness: 0.88, alpha: 1), UIColor(hue: hue, saturation: 0.85, brightness: 0.28, alpha: 1)))
+        }
+        for (u, title, colors) in known + extras + ines {
             let (top, bottom) = colors
             let size = CGSize(width: 300, height: 450)
             let image = UIGraphicsImageRenderer(size: size).image { ctx in
@@ -208,6 +212,64 @@ enum ShowcaseFixtures {
         }
     }
 
+    /// Ines Calder's books, for the author page: what the catalog says, most read first. Only The
+    /// Mapmaker's Daughter is in book searches too, so those stay as they were. `at` is a book's
+    /// number in the made-up series; `shelf` how Sam has it with `-showcaseCovers -showcaseBooks 24`.
+    private static let inesBooks: [(title: String, year: Int, at: Double?, shelf: String?, rating: Int?)] = [
+        ("The Mapmaker's Daughter", 2017, 2, "finished", 8), ("Small Cartographies", 2014, 1, "finished", 9), ("River Grammar", 2009, nil, "finished", 10),
+        ("The Ferryman's Atlas", 2019, 3, "reading", nil), ("The Quiet Meridian", 2021, 4, nil, nil), ("Letters to a Dry Country", 2011, nil, nil, nil),
+        ("Night Survey", 2023, 5, nil, nil), ("The Long Tributary", 2022, nil, nil, nil), ("An Hour of Rain", 2006, nil, nil, nil), ("Weather for Beginners", 2016, nil, nil, nil),
+    ]
+
+    private static func inesBookId(_ i: Int) -> UUID { id(35_000 + i) }
+
+    private static func inesCover(_ i: Int) -> Any {
+        Showcase.covers ? "https://showcase.invalid/showcase-covers/\(s(inesBookId(i))).jpg" as Any : NSNull()
+    }
+
+    /// Sam's own books by Ines Calder, in a Library that is already asked to be bigger.
+    private static func inesEntries() -> [[String: Any]] {
+        guard Showcase.covers, Showcase.extraBooks > 0 else { return [] }
+        return inesBooks.enumerated().compactMap { i, b in
+            guard let shelf = b.shelf else { return nil }
+            var row = entry(id(36_000 + i), book: rivers, status: shelf, format: "physical", percent: shelf == "finished" ? 100 : 35, pages: 310 + i * 12,
+                            rating: b.rating, finished: shelf == "finished" ? day(-60 - i * 20) : nil, updated: 60 * 24 * Double(2 + i))
+            row["book_id"] = s(inesBookId(i))
+            row["book"] = [
+                "id": s(inesBookId(i)), "title": b.title, "authors": ["Ines Calder"], "cover_url": inesCover(i), "isbn13": NSNull(), "subtitle": NSNull(),
+                "series_name": NSNull(), "series_position": NSNull(), "series_count": NSNull(), "hardcover_series_id": NSNull(), "published_year": b.year,
+            ] as [String: Any]
+            return row
+        }
+    }
+
+    /// An author's page. Ines Calder's has everything on it; without Sam's own copies, the
+    /// catalog says Sam read the first of the series, so there is a book up next.
+    private static func authorPage(_ name: String) -> [String: Any] {
+        let key = SearchMatch.authorKey(name)
+        let isInes = key == SearchMatch.authorKey("Ines Calder")
+        let author = authors.first { SearchMatch.authorKey($0.name) == key }
+        let found = catalog.filter { SearchMatch.authorKey($0.author) == key }
+        let ines: [[String: Any]] = inesBooks.enumerated().map { i, b in
+            var row = candidate((b.title, "Ines Calder", b.year, b.at == 1 ? "finished" : nil, 0))
+            row["coverUrl"] = inesCover(i)
+            if let at = b.at {
+                row["seriesName"] = "The Meridian Books"
+                row["seriesPosition"] = at
+            }
+            return row
+        }
+        let others = found.filter { b in !inesBooks.contains { $0.title == b.title } }.map(candidate)
+        let friends: [String: Any] = ["people": [priya, leo].map(person), "line": "2 friends read Ines Calder. They rate River Grammar highest."]
+        return [
+            "author": author.map(authorJSON) ?? NSNull(),
+            "bio": isInes ? "Ines Calder surveyed rivers for twenty years before writing about them. Her Meridian books follow a family of mapmakers across a country that keeps redrawing itself. She lives by the sea with two dogs and a great many maps." as Any : NSNull(),
+            "books": isInes ? ines + others : found.map(candidate),
+            "friends": isInes ? friends as Any : NSNull(),
+            "favorite": isInes,
+        ]
+    }
+
     static func authUser() -> [String: Any] {
         [
             "id": s(me), "aud": "authenticated", "role": "authenticated", "email": "sam@example.com",
@@ -228,7 +290,7 @@ enum ShowcaseFixtures {
             entry(eEmber, book: ember, status: "want_to_read", format: "ebook", percent: 0, updated: 60 * 72),
             entry(ePines, book: pines, status: "finished", format: "physical", percent: 100, pages: 296, rating: 8, finished: day(-9), started: day(-20), updated: 60 * 24 * 9),
             entry(eSalt, book: salt, status: "finished", format: "ebook", percent: 100, pages: 352, rating: 10, finished: day(-30), updated: 60 * 24 * 30),
-        ] + extraEntries(Showcase.extraBooks)
+        ] + inesEntries() + extraEntries(Showcase.extraBooks)
         if Showcase.spines {
             t["user_books"] = spineEntries()
             t["book_stacks"] = [["id": s(spineStack), "user_id": s(me), "name": "Hyperion Cantos"]]
@@ -406,7 +468,8 @@ enum ShowcaseFixtures {
         ]
         t["comment_reactions"] = []
         t["reading_goals"] = [["user_id": s(me), "year": Calendar.current.component(.year, from: Date()), "books": 30]]
-        t["user_settings"] = sociable ? [["user_id": s(me), "league_joined_at": ago(minutes: 60 * 24 * 30), "public_page": false, "shelf_visibility": "friends_and_clubs"]] : []
+        // The theme too: a row without one reads as Night, over the Paper that was asked for.
+        t["user_settings"] = sociable ? [["user_id": s(me), "theme": Showcase.theme, "league_joined_at": ago(minutes: 60 * 24 * 30), "public_page": false, "shelf_visibility": "friends_and_clubs"]] : []
         t["notifications"] = []
         t["achievements"] = []
         t["blocks"] = []
@@ -881,12 +944,8 @@ enum ShowcaseFixtures {
         case "/api/v1/authors/books":
             // `-showcaseHome noauthor`: the catalog is down.
             if Showcase.homeState.contains("noauthor") { return nil }
-            let key = SearchMatch.authorKey(items.first { $0.name == "name" }?.value ?? "")
-            let author = authors.first { SearchMatch.authorKey($0.name) == key }
-            return [
-                "author": author.map(authorJSON) ?? NSNull(),
-                "books": (catalog + authorOnly).filter { SearchMatch.authorKey($0.author) == key }.map(candidate),
-            ] as [String: Any]
+            return authorPage(items.first { $0.name == "name" }?.value ?? "")
+        case "/api/v1/authors/favorite": return ["favorite": true]
         case "/api/v1/comics/search":
             // `-showcaseHome nocomics`: the comic database isn't answering.
             if Showcase.homeState.contains("nocomics") { return nil }
@@ -927,12 +986,6 @@ enum ShowcaseFixtures {
             ("Margins", "Theo Vance", 2024, nil, 0), ("Madder Lake", "June Hartley", 2018, nil, 0),
         ]
     }()
-
-    /// Books only an author's page finds, so book searches stay as they were.
-    private static let authorOnly: [CatalogBook] = [
-        ("Small Cartographies", "Ines Calder", 2014, nil, 0), ("The Ferryman's Atlas", "Ines Calder", 2019, nil, 1),
-        ("River Grammar", "Ines Calder", 2009, nil, 0), ("Letters to a Dry Country", "Ines Calder", 2011, nil, 0),
-    ]
 
     /// The club's wishlists under the overlaps: two that suit Sam, then Priya's list and Leo's.
     private static func clubWishlistPage() -> [String: Any] {

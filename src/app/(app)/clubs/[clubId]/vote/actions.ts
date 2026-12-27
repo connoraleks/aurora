@@ -9,6 +9,13 @@ export interface ActivityFormState {
   ok?: string;
 }
 
+/** Why a round didn't start, by the database's code. The iPhone says the same (SocialAPI.startRound). */
+function startRoundError(code: string): string {
+  if (code === "23505") return "Finish the open round first.";
+  if (code === "42501") return "Only club admins can start a round.";
+  return "Couldn't start the round. Try again.";
+}
+
 const startSchema = z.object({
   clubId: z.uuid(),
   // Left empty, the database names it by the month ("January pick").
@@ -33,7 +40,7 @@ export async function startRoundAction(_prev: ActivityFormState, formData: FormD
     p_books: parsed.data.books,
   });
   if (error) {
-    return { error: error.code === "23505" ? "Finish the open round first." : "Only club admins can start a round." };
+    return { error: startRoundError(error.code) };
   }
   revalidatePath(`/clubs/${parsed.data.clubId}/vote`);
   revalidatePath(`/clubs/${parsed.data.clubId}/wishlists`);

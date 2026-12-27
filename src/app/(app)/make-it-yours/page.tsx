@@ -26,7 +26,7 @@ export default async function MakeItYoursPage({ searchParams }: PageProps<"/make
       appWide={page.appWide}
       look={page.look}
       shelfLook={page.shelfLook}
-      ready={{ cards: page.cardsReady, shelf: page.shelfLookReady, back: page.shelfBackReady }}
+      ready={{ cards: page.cardsReady, shelf: page.shelfLookReady, back: page.shelfBackReady, edge: page.shelfEdgeReady }}
       status={page.status.text}
       themeCover={page.themeBook?.cover_url ?? null}
       library={page.library}

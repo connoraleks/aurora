@@ -8,11 +8,18 @@ struct SelectionPanel: View {
         case comment
         /// Nil is the color used last.
         case highlight(HighlightColour?)
+        case unhighlight
+        /// A color for the highlight the words are in, or its note.
+        case recolour(HighlightColour)
+        case note
         case quote, copy, lookUp, shareText, sharePicture
     }
 
     /// One word: Look Up takes Quote's place in the row, and Quote goes under More.
     let isWord: Bool
+    /// Every word is highlighted already: Highlight becomes Unhighlight, and the highlight's
+    /// colors and note have a row.
+    let highlighted: HighlightedWords?
     let isDarkPage: Bool
     /// The picture is drawn by the website, so it's only offered when signed in.
     let canSharePicture: Bool
@@ -41,20 +48,35 @@ struct SelectionPanel: View {
                 .frame(maxWidth: .infinity)
             }
             Divider().overlay(Theme.line)
+            if let highlighted {
+                highlightRow(highlighted)
+                Divider().overlay(Theme.line)
+            }
             HStack(spacing: 0) {
                 Button { act(.comment) } label: {
-                    Label("Comment", systemImage: "bubble.left")
-                        .labelStyle(.titleAndIcon)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.accentInk)
-                        .padding(.horizontal, 15)
-                        .frame(minHeight: 44)
-                        .background(Capsule().fill(Theme.accent))
-                        .contentShape(Capsule())
+                    // Unhighlight is the longer word: the bubble and some space make room for it.
+                    Group {
+                        if highlighted == nil {
+                            Label("Comment", systemImage: "bubble.left").labelStyle(.titleAndIcon)
+                        } else {
+                            Text("Comment")
+                        }
+                    }
+                    .fixedSize()
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accentInk)
+                    .padding(.horizontal, highlighted == nil ? 15 : 11)
+                    .frame(minHeight: 44)
+                    .background(Capsule().fill(Theme.accent))
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 Spacer(minLength: 0)
-                word("Highlight", .highlight(nil))
+                if highlighted != nil {
+                    word("Unhighlight", .unhighlight)
+                } else {
+                    word("Highlight", .highlight(nil))
+                }
                 Spacer(minLength: 0)
                 if isWord {
                     word("Look Up", .lookUp)
@@ -78,12 +100,36 @@ struct SelectionPanel: View {
         .accessibilityLabel("Selected text")
     }
 
+    private func highlightRow(_ highlighted: HighlightedWords) -> some View {
+        HStack(spacing: 0) {
+            ForEach(HighlightColour.allCases) { colour in
+                let isCurrent = colour == highlighted.colour
+                Button { act(.recolour(colour)) } label: {
+                    Circle()
+                        .fill(Color(uiColor: colour.swatch))
+                        .frame(width: 24, height: 24)
+                        .padding(4)
+                        .overlay { if isCurrent { Circle().strokeBorder(Theme.ink, lineWidth: 2) } }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Highlight color: \(colour.label)")
+                .accessibilityAddTraits(isCurrent ? .isSelected : [])
+            }
+            if highlighted.noteTarget != nil {
+                word(highlighted.hasNote ? "Note" : "Add note", .note).fixedSize()
+            }
+        }
+        .lineLimit(1)
+    }
+
     private func word(_ title: String, _ choice: Choice) -> some View {
         Button { act(choice) } label: {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, 6)
+                .padding(.horizontal, highlighted == nil ? 6 : 4)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -97,16 +143,18 @@ struct SelectionPanel: View {
             } else {
                 Button("Look Up", systemImage: "character.book.closed") { act(.lookUp) }
             }
-            Menu("Highlight color", systemImage: "paintpalette") {
-                ForEach(HighlightColour.allCases) { colour in
-                    Button { act(.highlight(colour)) } label: {
-                        Label { Text(colour.label) } icon: {
-                            Image(uiImage: UIImage(systemName: "circle.fill")?.withTintColor(colour.swatch, renderingMode: .alwaysOriginal) ?? UIImage())
+            if highlighted == nil {
+                Menu("Highlight color", systemImage: "paintpalette") {
+                    ForEach(HighlightColour.allCases) { colour in
+                        Button { act(.highlight(colour)) } label: {
+                            Label { Text(colour.label) } icon: {
+                                Image(uiImage: UIImage(systemName: "circle.fill")?.withTintColor(colour.swatch, renderingMode: .alwaysOriginal) ?? UIImage())
+                            }
                         }
                     }
                 }
             }
-            Button(canSharePicture ? "Share Text" : "Share", systemImage: "square.and.arrow.up") { act(.shareText) }
+            Button(canSharePicture ? "Share Text" : "Share", systemImage: canSharePicture ? "text.quote" : "square.and.arrow.up") { act(.shareText) }
             if canSharePicture { Button("Share as Picture", systemImage: "photo") { act(.sharePicture) } }
         } label: {
             Image(systemName: "ellipsis")
@@ -128,7 +176,11 @@ enum SelectionPanelPlace {
     /// Clear of the handles at the selection's ends, with the room a finger needs to take hold.
     static let gap: CGFloat = 24
 
-    static func frame(size: CGSize, selection: CGRect, isWord: Bool = false, in bounds: CGRect, insets: UIEdgeInsets) -> CGRect {
+    /// `camera` is the corner the folded Duo's camera takes (`DuoFrontCamera`), in the same
+    /// coordinates: a panel level with it slides sideways until it's clear.
+    static func frame(
+        size: CGSize, selection: CGRect, isWord: Bool = false, in bounds: CGRect, insets: UIEdgeInsets, camera: CGRect? = nil
+    ) -> CGRect {
         let top = bounds.minY + max(margin, insets.top)
         let bottom = bounds.maxY - max(margin, insets.bottom)
         let left = bounds.minX + margin
@@ -137,6 +189,9 @@ enum SelectionPanelPlace {
         let under = selection.maxY + gap, over = selection.minY - gap - size.height
         let fitsUnder = under + size.height <= bottom, fitsOver = over >= top
         let y = fitsUnder && !(isWord && fitsOver) ? under : fitsOver ? over : bottom - size.height
-        return CGRect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height)
+        let frame = CGRect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height)
+        guard let camera, frame.intersects(camera.insetBy(dx: -DuoFrontCamera.gap, dy: -DuoFrontCamera.gap)) else { return frame }
+        let clear = camera.midX > bounds.midX ? camera.minX - DuoFrontCamera.gap - size.width : camera.maxX + DuoFrontCamera.gap
+        return CGRect(origin: CGPoint(x: min(max(clear, left), right).rounded(), y: frame.minY), size: size)
     }
 }

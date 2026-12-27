@@ -1,3 +1,5 @@
+import { pause } from "./wait";
+
 /**
  * Runs `work` shortly after it's asked for. A burst of asks (three cheers in a row) becomes one
  * run, and an ask that arrives while `work` is running gets one more run after it, so nothing
@@ -10,7 +12,7 @@ export function soon(work: () => Promise<void>, waitMs: number): () => void {
   async function run() {
     running = true;
     do {
-      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      await pause(waitMs);
       askedAgain = false;
       // A failed run is quiet: the next ask tries again.
       await work().catch(() => {});

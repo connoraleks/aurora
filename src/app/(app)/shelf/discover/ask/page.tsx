@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BookCoverLink } from "@/components/book-links";
 import { VoteCount } from "@/components/pick-vote";
 import { ShareLinkButton } from "@/components/share-link-button";
 import { SharePictureButton } from "@/components/share-picture";
 import { AskFirstButton } from "@/components/ui/ask-first";
-import { BookCover } from "@/components/ui/book-cover";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
@@ -66,9 +66,7 @@ function Standing({ vote }: { vote: PickVote }) {
       <ul className="flex flex-col gap-4">
         {vote.books.map((book) => (
           <li key={book.id} className="flex items-center gap-4">
-            <Link href={`/books/${book.id}`} className="shrink-0 rounded-[6px]" tabIndex={-1} aria-hidden>
-              <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-14" />
-            </Link>
+            <BookCoverLink book={book} className="w-14" />
             <div className="min-w-0 flex-1">
               <Link href={`/books/${book.id}`} className="line-clamp-2 font-display leading-tight font-semibold text-ink hover:text-accent">
                 {book.title}

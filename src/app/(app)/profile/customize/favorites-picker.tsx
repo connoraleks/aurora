@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { favoriteBookAction } from "@/app/(app)/books/actions";
 import { Alert } from "@/components/ui/alert";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { Cross } from "@/components/ui/menu-icons";
+import { useCatalogSearch } from "@/components/use-catalog-search";
 import type { BookCandidate } from "@/domain/book-search";
 import { TOP_BOOKS_MAX, type SpaceBook } from "@/domain/profile-space";
 import { MAX_GENRES, SUGGESTED_GENRES, parseGenres } from "@/domain/settings";
@@ -71,30 +73,11 @@ const CATALOG_SHOWN = 8;
  */
 export function FavoriteBookPicker({ library, picked, onPick }: { library: SpaceBook[]; picked: SpaceBook[]; onPick: (book: SpaceBook) => void }) {
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<{ q: string; books: BookCandidate[]; failed: boolean }>({ q: "", books: [], failed: false });
   const [adding, setAdding] = useState<BookCandidate | null>(null);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const q = query.trim();
-
-  useEffect(() => {
-    if (q.length < 2) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/v1/books/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
-        if (!res.ok) throw new Error(String(res.status));
-        setFound({ q, books: ((await res.json()) as { results: BookCandidate[] }).results, failed: false });
-      } catch (e) {
-        // Typing on cancels the last search; that isn't a failure.
-        if ((e as Error).name !== "AbortError") setFound({ q, books: [], failed: true });
-      }
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q]);
+  const search = useCatalogSearch("books", q, { waitMs: 250 });
 
   const mine = useMemo(() => {
     const needle = q.toLowerCase();
@@ -103,9 +86,9 @@ export function FavoriteBookPicker({ library, picked, onPick }: { library: Space
       .filter((b) => !needle || b.title.toLowerCase().includes(needle) || b.authors.some((a) => a.toLowerCase().includes(needle)))
       .slice(0, LIBRARY_SHOWN);
   }, [library, picked, q]);
-  const searching = q.length >= 2 && found.q !== q;
-  const others =
-    q.length < 2 ? [] : found.books.filter((c) => !mine.some((b) => sameBook(b, c)) && !picked.some((b) => sameBook(b, c))).slice(0, CATALOG_SHOWN);
+  const searching = q.length >= 2 && search.settled !== q;
+  const catalog = search.status === "error" ? [] : (search.found?.results ?? []);
+  const others = catalog.filter((c) => !mine.some((b) => sameBook(b, c)) && !picked.some((b) => sameBook(b, c))).slice(0, CATALOG_SHOWN);
 
   const done = (book: SpaceBook) => {
     setQuery("");
@@ -141,7 +124,7 @@ export function FavoriteBookPicker({ library, picked, onPick }: { library: Space
           ? ""
           : searching && others.length === 0
             ? "Searching…"
-            : found.failed && !searching
+            : search.status === "error" && !searching
               ? "Search isn’t responding. Try again in a moment."
               : !searching && mine.length + others.length === 0
                 ? "No matches. Try fewer words."
@@ -184,9 +167,7 @@ export function FavoriteCovers({ books, onRemove }: { books: SpaceBook[]; onRemo
           <button type="button" onClick={() => onRemove(b)} aria-label={`Remove ${b.title}`} className="relative block w-full rounded-lg">
             <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-full" />
             <span aria-hidden className="absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full border border-line bg-surface-raised text-ink shadow-md">
-              <svg viewBox="0 0 20 20" className="size-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-                <path d="M5 5l10 10M15 5 5 15" />
-              </svg>
+              <Cross className="size-3" />
             </span>
           </button>
         </li>

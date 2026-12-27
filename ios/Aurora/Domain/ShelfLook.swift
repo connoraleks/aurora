@@ -174,7 +174,7 @@ struct ShelfLook: Equatable {
     }
 
     /// The shelf back: what's behind the books and keepsakes of each row, so pale ones stand
-    /// out from the page. Blur is a soft haze and Color a panel, both in a deep shade of the
+    /// out from the page. Blur is a soft shade around each and Color a panel, both in a deep shade of the
     /// page's color (AppTheme.shelfBackColor); Wood is a panel in the shelf's own wood
     /// (Style.backWood). It comes with a shelf style: with none there is no back.
     enum Back: String, CaseIterable, Identifiable {
@@ -190,6 +190,23 @@ struct ShelfLook: Equatable {
             case .blur: "Blur"
             case .wood: "Wood"
             case .color: "Color"
+            }
+        }
+    }
+
+    /// The shelf edge, in a bookcase of covers. Labels: a board tall enough for a label under each
+    /// book, with the next row right under it. Thin: a slim board, with stars and progress on the
+    /// page under it and room between the rows. It comes with a shelf style, like the back. Rows
+    /// of spines always have a thin edge.
+    enum Edge: String, CaseIterable, Identifiable {
+        case labels, thin
+
+        var id: String { rawValue }
+
+        var label: String {
+            switch self {
+            case .labels: "Labels"
+            case .thin: "Thin"
             }
         }
     }
@@ -224,6 +241,7 @@ struct ShelfLook: Equatable {
 
     var shelf: Style = .plain
     var back: Back = .blur
+    var edge: Edge = .labels
     /// The keepsakes set out, in order.
     var keepsakes: [Keepsake] = []
     /// Where keepsakes were moved to. One without a spot finds its own (see
@@ -457,15 +475,16 @@ extension Keepsake {
     static func comingWith(stamp: String) -> Keepsake? { allCases.first { $0.stamp == stamp } }
 }
 
-/// The profile_bookcase() row (shelf, back, keepsakes, keepsake_spots), or the user_settings
-/// columns (bookcase_shelf, bookcase_back, bookcase_keepsakes, bookcase_keepsake_spots).
+/// The profile_bookcase() row (shelf, back, edge, keepsakes, keepsake_spots), or the user_settings
+/// columns (bookcase_shelf, bookcase_back, bookcase_edge, bookcase_keepsakes, bookcase_keepsake_spots).
 /// Anything unreadable is the plain look.
 extension ShelfLook: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case shelf, back, keepsakes
+        case shelf, back, edge, keepsakes
         case keepsakeSpots = "keepsake_spots"
         case bookcaseShelf = "bookcase_shelf"
         case bookcaseBack = "bookcase_back"
+        case bookcaseEdge = "bookcase_edge"
         case bookcaseKeepsakes = "bookcase_keepsakes"
         case bookcaseKeepsakeSpots = "bookcase_keepsake_spots"
     }
@@ -474,10 +493,11 @@ extension ShelfLook: Decodable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let style = (try? c.decode(String.self, forKey: .shelf)) ?? (try? c.decode(String.self, forKey: .bookcaseShelf))
         let back = (try? c.decode(String.self, forKey: .back)) ?? (try? c.decode(String.self, forKey: .bookcaseBack))
+        let edge = (try? c.decode(String.self, forKey: .edge)) ?? (try? c.decode(String.self, forKey: .bookcaseEdge))
         let list = (try? c.decode([String].self, forKey: .keepsakes)) ?? (try? c.decode([String].self, forKey: .bookcaseKeepsakes))
         let spots = (try? c.decode([String: Lenient].self, forKey: .keepsakeSpots)) ?? (try? c.decode([String: Lenient].self, forKey: .bookcaseKeepsakeSpots))
         self.init(shelf: style.flatMap(Style.init(rawValue:)) ?? .plain, back: back.flatMap(Back.init(rawValue:)) ?? .blur,
-                  keepsakes: Self.clean(list ?? []), spots: spots.map(Self.cleanSpots) ?? [:])
+                  edge: edge.flatMap(Edge.init(rawValue:)) ?? .labels, keepsakes: Self.clean(list ?? []), spots: spots.map(Self.cleanSpots) ?? [:])
     }
 }
 
@@ -488,8 +508,10 @@ extension ShelfLook {
     /// "oak|plant,cat": the look as one line, for remembering it on this phone between launches.
     /// Spots follow as JSON after a second bar: "oak|plant,cat|{"cat":{"section":"reading"}}".
     /// A back other than Blur, the one everyone starts with, follows the shelf: "oak:wood|plant".
+    /// So does a thin edge, always after the back: "oak:wood:thin|plant".
     var stored: String {
-        let line = "\(shelf.rawValue)\(back == .blur ? "" : ":\(back.rawValue)")|\(keepsakes.map(\.rawValue).joined(separator: ","))"
+        let extras = edge == .thin ? ":\(back.rawValue):thin" : back == .blur ? "" : ":\(back.rawValue)"
+        let line = "\(shelf.rawValue)\(extras)|\(keepsakes.map(\.rawValue).joined(separator: ","))"
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         guard !spots.isEmpty,
@@ -500,11 +522,12 @@ extension ShelfLook {
 
     init(stored: String) {
         let parts = stored.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
-        let first = (parts.first ?? "").split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        let first = (parts.first ?? "").split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
         let style = first.first.flatMap(Style.init(rawValue:)) ?? .plain
         let back = first.count > 1 ? Back(rawValue: first[1]) ?? .blur : .blur
+        let edge = first.count > 2 ? Edge(rawValue: first[2]) ?? .labels : .labels
         let list = parts.count > 1 ? parts[1].split(separator: ",").map(String.init) : []
         let spots = parts.count > 2 ? (try? JSONDecoder().decode([String: Lenient].self, from: Data(parts[2].utf8))) : nil
-        self.init(shelf: style, back: back, keepsakes: Self.clean(list), spots: spots.map(Self.cleanSpots) ?? [:])
+        self.init(shelf: style, back: back, edge: edge, keepsakes: Self.clean(list), spots: spots.map(Self.cleanSpots) ?? [:])
     }
 }

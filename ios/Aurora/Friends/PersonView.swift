@@ -358,8 +358,7 @@ struct PersonView: View {
                 BigNumbers(numbers: BigNumber.header(summary: page.summary, statuses: page.shelf.map(\.status)))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // A little over half of the picture is on the covers; the name starts below them.
-            .padding(.top, overBanner ? CoverBanner.height - HeaderPicture.sizeOverBanner * 0.55 - inset : 0)
+            .padding(.top, HeaderPictureFrame.top(overBanner: overBanner, inset: inset))
             .padding(inset)
             if page.isMe {
                 ProfileHeaderActions(
@@ -370,7 +369,7 @@ struct PersonView: View {
                 ProfileActionRow(actions: friendActions(page))
             }
         }
-        .background(ThemedHeaderBackground(theme: space.theme, banner: favorites.banner))
+        .background(ThemedHeaderBackground(tint: space.theme.tint, banner: favorites.banner))
         .onCard()
     }
 

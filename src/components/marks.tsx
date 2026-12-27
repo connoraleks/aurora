@@ -8,10 +8,12 @@ import { Textarea } from "@/components/ui/field";
 import { MoreMenu, MoreMenuDivider, MoreMenuItem } from "@/components/ui/more-menu";
 import { openOwnMenu } from "@/components/ui/right-click-menu";
 import { MARK_NOTE_MAX, markColor, markShareText, type BookMark, type MarkColor } from "@/domain/marks";
+import { formatCount } from "@/domain/words";
 import { cn } from "@/lib/cn";
 
 /** The bar beside a highlight, in the color it has in the reader. */
 const BAR: Record<MarkColor, string> = {
+  theme: "border-accent",
   yellow: "border-mark-yellow",
   green: "border-mark-green",
   blue: "border-mark-blue",
@@ -44,7 +46,7 @@ function NoteForm({ mark, bookId, onDone }: { mark: BookMark; bookId: string; on
       />
       {over && (
         <p className="self-end text-xs text-danger tabular-nums">
-          {length.toLocaleString("en")} / {MARK_NOTE_MAX.toLocaleString("en")}
+          {formatCount(length)} / {formatCount(MARK_NOTE_MAX)}
         </p>
       )}
       {state.error && <Alert tone="danger">{state.error}</Alert>}

@@ -13,7 +13,9 @@ import {
   fromList,
   layoutForWidth,
   screenName,
+  USAGE_STATS_OPT_OUT,
   usageCookieOff,
+  usageOffIn,
 } from "./usage-stats";
 
 describe("usage stats", () => {
@@ -105,6 +107,10 @@ describe("usage stats", () => {
     expect(usageCookieOff(undefined)).toBe(false);
     expect(usageCookieOff("")).toBe(false);
     expect(usageCookieOff("on")).toBe(false);
+    expect(usageOffIn(`theme=night; ${USAGE_STATS_OPT_OUT}=${USAGE_OFF_ON_ACCOUNT}; z=1`)).toBe(true);
+    expect(usageOffIn(`${USAGE_STATS_OPT_OUT}=${USAGE_OFF_ON_DEVICE};z=1`)).toBe(true);
+    expect(usageOffIn(`not-${USAGE_STATS_OPT_OUT}=${USAGE_OFF_ON_DEVICE}`)).toBe(false);
+    expect(usageOffIn("")).toBe(false);
   });
 
   it("sends only the details it was given", () => {

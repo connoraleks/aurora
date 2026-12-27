@@ -174,6 +174,20 @@ final class AnnotationStore {
         save(changedHere: true)
     }
 
+    /// Shortens, takes out and puts in highlights, saving once (taking a highlight off some words).
+    func apply(_ change: HighlightEdit.Change) {
+        for mark in change.changed {
+            guard let index = annotations.firstIndex(where: { $0.id == mark.id }) else { continue }
+            let before = annotations[index].updatedAt
+            annotations[index] = mark
+            annotations[index].updatedAt = AnnotationTime.stamp(after: before)
+            unsynced.insert(mark.id)
+        }
+        drop(Set(change.removed.map(\.id)))
+        change.added.forEach(insert)
+        save(changedHere: true)
+    }
+
     func remove(ids: Set<UUID>) {
         guard !ids.isEmpty else { return }
         drop(ids)

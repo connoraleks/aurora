@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BookMenu } from "@/components/book-menu";
 import { HistoryCalendar, type CalendarDay } from "@/components/history-calendar";
 import { ReadingLogEntry, ReadingLogList } from "@/components/reading-log-row";
 import { BookCover } from "@/components/ui/book-cover";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { formatDay } from "@/domain/days";
 import { addMonths, dayToShow, monthGrid, type HistoryDay } from "@/domain/history";
 import { loadHistoryMonth } from "@/lib/history";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -12,12 +14,11 @@ import { getViewerTimeZone } from "@/lib/time-zone";
 
 export const metadata: Metadata = { title: "Reading history" };
 
-const utc = (date: string, opts: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", ...opts });
 /** "December 2026" */
-const monthTitle = (month: string) => utc(`${month}-01`, { month: "long", year: "numeric" });
+const monthTitle = (month: string) => formatDay(`${month}-01`, { month: "long", year: "numeric" });
 /** "Thursday, December 3", with the year when it isn't this one. */
 const dayTitle = (date: string, today: string) =>
-  utc(date, { weekday: "long", month: "long", day: "numeric", ...(date.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) });
+  formatDay(date, { weekday: "long", month: "long", day: "numeric", ...(date.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) });
 
 /** A day of the month: its books, each with what it counted and the entries behind it. */
 function DayPanel({ date, day, today, time }: { date: string; day: HistoryDay | undefined; today: string; time: Intl.DateTimeFormat }) {
@@ -29,13 +30,15 @@ function DayPanel({ date, day, today, time }: { date: string; day: HistoryDay | 
       </div>
       {day?.books.map((book) => (
         <Card key={book.userBookId} className="flex flex-col gap-3 p-card">
-          <Link href={`/books/${book.bookId}`} className="group flex items-center gap-4">
-            <BookCover title={book.title} src={book.coverUrl} className="w-12" />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="font-display text-lg leading-snug font-semibold text-ink group-hover:underline">{book.title}</span>
-              {book.summary && <span className="text-sm text-ink-muted">{book.summary}</span>}
-            </span>
-          </Link>
+          <BookMenu bookId={book.bookId} title={book.title} compact>
+            <Link href={`/books/${book.bookId}`} className="group flex items-center gap-4">
+              <BookCover title={book.title} src={book.coverUrl} className="w-12" />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-display text-lg leading-snug font-semibold text-ink group-hover:underline">{book.title}</span>
+                {book.summary && <span className="text-sm text-ink-muted">{book.summary}</span>}
+              </span>
+            </Link>
+          </BookMenu>
           <div className="border-t border-line pt-3">
             <ReadingLogList
               rows={book.entries.map((entry) => (
@@ -67,7 +70,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       if (!date) return null;
       const day = days.get(date);
       const future = date > today;
-      const label = utc(date, { weekday: "long", month: "long", day: "numeric" });
+      const label = formatDay(date, { weekday: "long", month: "long", day: "numeric" });
       return { date, level: day?.level ?? 0, fixed: day?.fixed ?? false, future, label: future ? label : `${label}: ${day?.summary ?? "Nothing logged"}` };
     }),
   );

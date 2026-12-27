@@ -3,6 +3,7 @@
 import { useId, useState, useTransition } from "react";
 import { setClubFinishByAction } from "@/app/(app)/clubs/actions";
 import { Button } from "@/components/ui/button";
+import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/field";
 import { CLUB_FINISH_DAYS, finishByStatus } from "@/domain/club-hub";
 import { latestFinishBy } from "@/domain/finish-by";
@@ -96,11 +97,7 @@ export function ClubFinishBy({
         />
         <p className="text-sm text-ink-muted">The whole club sees this day. Members with the book also see it in their goals.</p>
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText>{error}</ErrorText>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Saving…" : "Save"}

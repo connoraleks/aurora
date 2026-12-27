@@ -21,8 +21,7 @@ struct ComicReaderView: View {
     /// Book mode on a foldable: the closed comic shown over the pages, if any.
     @State private var bookCover: BookCoverState?
     @State private var fold: FoldState = .unknown
-    /// The cover art the reader chose for this copy, else the first page, at screen size.
-    @State private var fullCover: UIImage?
+    @State private var closedCoverArt = ClosedCoverArt()
     @State private var coverControlsShown = false
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -72,20 +71,7 @@ struct ComicReaderView: View {
         // A ribbon in the corner of a bookmarked page, as in the book reader.
         .overlay(alignment: .topTrailing) {
             if isReady, !showsChrome || laptopCrease != nil, model.isBookmarked {
-                Color.clear
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .overlay(alignment: .topTrailing) {
-                        Image(systemName: "bookmark.fill")
-                            .font(.system(size: 20))
-                            .foregroundStyle(Theme.accent)
-                            .shadow(color: .black.opacity(0.4), radius: 2)
-                            .padding(.top, 10)
-                            .padding(.trailing, 28)
-                            .accessibilityLabel("Bookmarked page")
-                    }
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
+                ReaderBookmarkRibbon(fold: fold, isOverArt: true)
             }
         }
         .usageScreen("Reader")
@@ -122,6 +108,13 @@ struct ComicReaderView: View {
                 }
             }
             .ignoresSafeArea()
+        }
+        // The controls are away when a book opens, so the offer has its own spot over the page.
+        .overlay(alignment: .bottom) {
+            ZStack { if !showsChrome, laptopCrease == nil { placeOfferPill } }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 44)
+                .settles(on: model.placeOffer)
         }
         // Book mode: the closed comic, over everything else.
         .overlay { bookCoverOverlay }
@@ -175,6 +168,8 @@ struct ComicReaderView: View {
                 place: BookModeText.place(chapter: nil, bookPage: model.shownPage, bookPageCount: model.pageCount, percent: model.percent),
                 percent: model.percent,
                 sittingText: closedSittingText,
+                closeLabel: "Close comic",
+                waitsForArt: closedCoverArt.isWaiting(for: pickedCoverURL),
                 onControlsChange: { coverControlsShown = $0 },
                 onReadHere: readFolded,
                 onClose: {
@@ -183,26 +178,12 @@ struct ComicReaderView: View {
                 }
             )
             .transition(.opacity)
-            .task { await loadFullCover() }
+            .task { await ClosedCoverArt.load(into: $closedCoverArt, pick: pickedCoverURL) { await model.fullCoverImage() } }
         }
     }
 
-    /// The reader's pick of cover art for this copy, else the comic's own cover.
-    private var coverArt: UIImage? { fullCover ?? model.coverImage }
-
-    private var chosenCoverURL: URL? {
-        guard let entryId = model.shelfEntryId else { return nil }
-        return shelf?.entries.first(where: { $0.id == entryId })?.ownCoverUrl.flatMap(URL.init(string:))
-    }
-
-    private func loadFullCover() async {
-        guard fullCover == nil else { return }
-        if let url = chosenCoverURL, let image = await CoverImages.image(for: url, maxPixels: 2400) {
-            fullCover = image
-        } else {
-            fullCover = await model.fullCoverImage()
-        }
-    }
+    private var pickedCoverURL: URL? { shelf?.pickedCoverURL(entry: model.shelfEntryId) }
+    private var coverArt: UIImage? { closedCoverArt.image(pick: pickedCoverURL, own: model.coverImage) }
 
     private var closedSittingText: String? {
         guard case .closed(let sitting) = bookCover else { return nil }
@@ -236,10 +217,14 @@ struct ComicReaderView: View {
         withAnimation(.easeInOut(duration: 0.25)) { bookCover = .closed(sitting) }
     }
 
-    /// "Read here": keep reading on the folded screen.
+    /// "Read here": keep reading on the folded screen, with the controls as they were on the
+    /// cover, as in the book reader.
     private func readFolded() {
         if case .closed = bookCover { model.resume() }
-        withAnimation(.easeOut(duration: 0.25)) { bookCover = nil }
+        withAnimation(.easeOut(duration: 0.25)) {
+            showsChrome = coverControlsShown
+            bookCover = nil
+        }
     }
 
     private func toggleChrome() {
@@ -282,8 +267,9 @@ struct ComicReaderView: View {
 
     private var titleCapsule: some View {
         Text(model.title)
-            .font(Theme.display(14))
+            .font(Theme.readerTitle(14))
             .lineLimit(1)
+            .readerControlsText()
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
             .readerGlass(in: Capsule())
@@ -320,6 +306,9 @@ struct ComicReaderView: View {
     private func bottomBar(width: CGFloat) -> some View {
         let sideBySide = width >= Self.sideBySideWidth
         return VStack(alignment: .leading, spacing: 10) {
+            placeOfferPill
+            ReaderPlaceNotice(text: model.placeNotice)
+            placeUndoPill
             jumpBackPill
             if sideBySide {
                 HStack(alignment: .center, spacing: 10) {
@@ -335,7 +324,10 @@ struct ComicReaderView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 14)
         .padding(.bottom, 6)
-        .animation(.easeInOut(duration: 0.2), value: model.jumpBackTitle)
+        .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
+        .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
+        .animation(.easeInOut(duration: 0.2), value: model.placeUndo)
+        .animation(.easeInOut(duration: 0.2), value: model.placeOffer)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
@@ -350,28 +342,16 @@ struct ComicReaderView: View {
                     .monospacedDigit()
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                syncIcon
+                ReaderSyncIcon(isLinked: model.isLinked)
             }
             scrubber
-            Text(model.timeLeftText ?? " ")
-                .font(.caption)
-                .foregroundStyle(Theme.quietInk)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .opacity(scrubPage == nil && model.timeLeftText != nil ? 1 : 0)
-                .accessibilityHidden(model.timeLeftText == nil)
+            ReaderTimeLeftLine(timeLeft: model.timeLeftText, isScrubbing: scrubPage != nil)
         }
+        .readerControlsText()
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
         .readerGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-    }
-
-    private var syncIcon: some View {
-        Image(systemName: model.isLinked ? "checkmark.icloud" : "icloud.slash")
-            .font(.caption)
-            .foregroundStyle(.tertiary)
-            .accessibilityLabel(model.isLinked ? "Syncing to Book Worms" : "Not linked to Book Worms")
     }
 
     /// On a short screen (a phone on its side) the scrubber alone keeps the page in view.
@@ -430,8 +410,20 @@ struct ComicReaderView: View {
 
     /// "Back to page 12", after a jump.
     @ViewBuilder private var jumpBackPill: some View {
-        if let back = model.jumpBackTitle {
+        if let back = model.jumpBack.title {
             ReaderJumpBackPill(title: back, onBack: { model.goBack() }, onDismiss: { model.dismissJumpBack() })
+        }
+    }
+
+    /// "Go to page 212", for a page read later on another device.
+    private var placeOfferPill: some View {
+        ReaderPlaceOffer(title: model.placeOffer.offerTitle, onGo: { model.takePlaceOffer() }, onDismiss: { model.dismissPlaceOffer() })
+    }
+
+    /// "Undo, back to page 12", after "Set my place here" moved the place.
+    @ViewBuilder private var placeUndoPill: some View {
+        if let undo = model.placeUndo.undoTitle {
+            ReaderJumpBackPill(title: undo, onBack: { model.undoSetPlace() }, onDismiss: { model.dismissPlaceUndo() })
         }
     }
 
@@ -454,6 +446,7 @@ struct ComicReaderView: View {
             })
         }
         tools.append(ReaderTool(systemImage: "slider.horizontal.3", label: "Comic settings") { showsSettings = true })
+        tools.append(.setPlace { model.setPlaceHere() })
         return tools
     }
 
@@ -499,8 +492,9 @@ struct ComicReaderView: View {
             ZStack(alignment: .topLeading) {
                 if isReady {
                     Text(model.title)
-                        .font(Theme.display(15))
+                        .font(Theme.readerTitle(15))
                         .lineLimit(1)
+                        .readerControlsText()
                         .frame(height: button)
                         .padding(.leading, 20 + button + 12)
                         .padding(.trailing, rail.spread ? 20 + button + 12 : rail.column + 12)
@@ -543,6 +537,9 @@ struct ComicReaderView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Spacer(minLength: 0)
                     scrubPreview(maxHeight: size.height)
+                    placeOfferPill
+                    ReaderPlaceNotice(text: model.placeNotice)
+                    placeUndoPill
                     jumpBackPill
                     VStack(spacing: 8) {
                         if showsStrip { thumbnailStrip }
@@ -557,7 +554,10 @@ struct ComicReaderView: View {
                 .padding(.leading, 20)
                 .padding(.trailing, rail.spread ? 20 : rail.column + 12)
                 .padding(.bottom, bottomInset)
-                .animation(.easeInOut(duration: 0.2), value: model.jumpBackTitle)
+                .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
+                .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
+                .animation(.easeInOut(duration: 0.2), value: model.placeUndo)
+                .animation(.easeInOut(duration: 0.2), value: model.placeOffer)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -575,14 +575,9 @@ struct ComicReaderView: View {
                 .foregroundStyle(Theme.quietInk)
                 .monospacedDigit()
                 .lineLimit(1)
-            if scrubPage == nil, let time = model.timeLeftText {
-                Text(time)
-                    .font(.caption)
-                    .foregroundStyle(Theme.quietInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
+            ReaderTimeLeftLine(timeLeft: model.timeLeftText, isScrubbing: scrubPage != nil)
         }
+        .readerControlsText()
     }
 }
 
@@ -645,6 +640,8 @@ struct ComicThumbnail: View {
             Text("\(page + 1)")
                 .font(.caption2.weight(.semibold).monospacedDigit())
                 .foregroundStyle(Self.numberInk)
+                .lineLimit(1)
+                .readerControlsText()
                 .padding(.horizontal, 5)
                 .background(Self.numberPill, in: Capsule())
                 .padding(.bottom, 3)

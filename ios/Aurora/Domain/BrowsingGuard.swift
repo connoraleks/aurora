@@ -12,6 +12,14 @@ struct BrowsingGuard: Equatable {
     var turnsToResume = 3
     private(set) var turnsSinceJump: Int?
 
+    /// For a comic, where one page can be several points: two pages on is still reading.
+    static func comic(pageCount: Int) -> BrowsingGuard {
+        var guardrail = BrowsingGuard()
+        guard pageCount > 1 else { return guardrail }
+        guardrail.jumpThreshold = max(guardrail.jumpThreshold, 2.01 / Double(pageCount - 1) * 100)
+        return guardrail
+    }
+
     var isBrowsing: Bool { turnsSinceJump != nil }
 
     /// Records a move and says whether it counts as reading (so it may be saved and synced).

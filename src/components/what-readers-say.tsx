@@ -1,6 +1,7 @@
 import { FoldArrow } from "@/app/(app)/books/[bookId]/more-list";
 import { OpenWhenLinked } from "@/app/(app)/books/[bookId]/open-when-linked";
 import { compactCount } from "@/domain/book-page";
+import { formatCount } from "@/domain/words";
 import { getBookRatings } from "@/lib/book-details";
 
 const PACE: Record<string, string> = { slow: "slow-paced", medium: "medium-paced", fast: "fast-paced" };
@@ -82,7 +83,7 @@ export async function ReadersFold({ bookId, id }: { bookId: string; id: string }
                 <Source
                   value={openLibrary.average.toFixed(1)}
                   name="Open Library"
-                  note={`${openLibrary.count.toLocaleString()} ratings`}
+                  note={`${formatCount(openLibrary.count)} ratings`}
                   href={openLibrary.url}
                 />
               ) : (
@@ -95,13 +96,13 @@ export async function ReadersFold({ bookId, id }: { bookId: string; id: string }
                 />
               ))}
             {google && (
-              <Source value={google.average.toFixed(1)} name="Google Books" note={`${google.count.toLocaleString()} ratings`} href={google.url} />
+              <Source value={google.average.toFixed(1)} name="Google Books" note={`${formatCount(google.count)} ratings`} href={google.url} />
             )}
           </ul>
           {((openLibrary && openLibrary.count > 0 && openLibrary.wantToRead) || google) && (
             <p className="text-xs text-ink-faint">
               {openLibrary && openLibrary.count > 0 && openLibrary.wantToRead
-                ? `${openLibrary.wantToRead.toLocaleString()} want to read it on Open Library. `
+                ? `${formatCount(openLibrary.wantToRead)} want to read it on Open Library. `
                 : ""}
               {google && "Google rating powered by Google."}
             </p>

@@ -14,73 +14,60 @@ struct DictionaryView: UIViewControllerRepresentable {
 
 /// The sentence with the word in bold.
 func sentenceText(_ sentence: String, word: String) -> Text {
-    guard let range = sentence.range(of: word, options: [.caseInsensitive]) else { return Text(sentence) }
+    guard let range = WordDefinitions.range(of: word, in: sentence) else { return Text(sentence) }
     return Text(sentence[..<range.lowerBound])
         + Text(sentence[range]).bold().foregroundStyle(Theme.ink)
         + Text(sentence[range.upperBound...])
 }
 
-/// What Look Up on one selected word opens: the word in its sentence, Look Up, Save, and a way
-/// on to selecting a passage from it.
+/// What Look Up on one selected word opens: what the word means, the sentence it is in, Save, and
+/// Apple's dictionary for more.
 struct WordSheet: View {
     let model: ReaderModel
     let picked: PickedWord
     @State private var showsDictionary = false
-    @Environment(\.dismiss) private var dismiss
 
     private var saved: Annotation? { model.savedEntry(for: picked.word) }
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(picked.word)
-                    .font(Theme.display(30))
-                    .foregroundStyle(Theme.ink)
-                if !picked.sentence.isEmpty {
-                    sentenceText(picked.sentence, word: picked.word)
-                        .font(.callout)
-                        .foregroundStyle(Theme.inkMuted)
-                        .lineLimit(6)
+            VStack(alignment: .leading, spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(picked.word)
+                            .font(Theme.display(30))
+                            .foregroundStyle(Theme.ink)
+                            .accessibilityAddTraits(.isHeader)
+                        WordMeanings(word: picked.word, sentence: picked.sentence)
+                        if !picked.sentence.isEmpty {
+                            sentenceText(picked.sentence, word: picked.word)
+                                .font(.callout)
+                                .foregroundStyle(Theme.inkMuted)
+                                .lineLimit(6)
+                        }
+                        Text("Saved words are under Contents and in Stats.")
+                            .font(.caption)
+                            .foregroundStyle(Theme.inkFaint)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                // Under the text, not in it: they stay in reach however much a word means.
                 HStack(spacing: 10) {
+                    saveButton
                     Button {
                         showsDictionary = true
                     } label: {
-                        Label("Look Up", systemImage: "character.book.closed")
+                        Label("Dictionary", systemImage: "character.book.closed")
                     }
                     .buttonStyle(.pillSecondary)
-                    if let saved {
-                        Button {
-                            model.remove([saved])
-                        } label: {
-                            Label("Saved", systemImage: "checkmark")
-                        }
-                        .buttonStyle(.pillSecondary)
-                        .accessibilityHint("Removes it from your saved words")
-                    } else {
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            model.saveWord(picked)
-                        } label: {
-                            Label("Save word", systemImage: "plus")
-                        }
-                        .buttonStyle(.pill)
-                    }
+                    .accessibilityHint("Opens your iPhone's dictionary")
                 }
-                Button {
-                    model.selectText(from: picked)
-                } label: {
-                    Label("Select text", systemImage: "text.cursor")
-                }
-                .buttonStyle(.pillSecondary)
-                .accessibilityHint("Selects this word on the page so you can stretch the selection")
-                Text("To select a passage, hold a word and drag. Saved words are under Contents and in Stats.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.inkFaint)
-                Spacer(minLength: 0)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .themedForm()
             .sheetCloseToolbarItem(.trailing)
             .sheet(isPresented: $showsDictionary) {
@@ -88,7 +75,79 @@ struct WordSheet: View {
             }
         }
         .sheetClose("Done")
-        .presentationDetents([.height(350), .medium])
+        .presentationDetents([.height(400), .large])
+        .presentationContentInteraction(.scrolls)
+    }
+
+    @ViewBuilder
+    private var saveButton: some View {
+        if let saved {
+            Button {
+                model.remove([saved])
+            } label: {
+                Label("Saved", systemImage: "checkmark")
+            }
+            .buttonStyle(.pillSecondary)
+            .accessibilityHint("Removes it from your saved words")
+        } else {
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                model.saveWord(picked)
+            } label: {
+                Label("Save word", systemImage: "plus")
+            }
+            .buttonStyle(.pill)
+        }
+    }
+}
+
+/// What a word means, looked up by itself in the dictionary inside the app.
+struct WordMeanings: View {
+    let word: String
+    let sentence: String
+    /// Nil until it has been looked up.
+    @State private var entries: [WordDefinitions.Entry]?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let entries {
+                if entries.isEmpty {
+                    Text("No definition here for this word. Your iPhone's dictionary may have it.")
+                        .font(.body)
+                        .foregroundStyle(Theme.inkMuted)
+                        .accessibilityIdentifier("word-not-found")
+                }
+                ForEach(Array(entries.prefix(4).enumerated()), id: \.element.id) { place, entry in
+                    // The kind of word it is in this sentence comes first, and says more.
+                    meanings(of: entry, most: place == 0 ? 3 : 2)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: word) {
+            let asked = (word: word, sentence: sentence)
+            entries = await Task.detached(priority: .userInitiated) {
+                WordDefinitions.bundled?.entries(for: asked.word, in: asked.sentence) ?? []
+            }.value
+        }
+    }
+
+    private func meanings(of entry: WordDefinitions.Entry, most: Int) -> some View {
+        let shown = Array(entry.meanings.prefix(most))
+        let kind: Text = Text(entry.kind.label).italic().foregroundStyle(Theme.inkMuted)
+        return VStack(alignment: .leading, spacing: 4) {
+            // "lummox's" is under lummox, so it says so.
+            (entry.word == word ? kind : Text(entry.word).bold().foregroundStyle(Theme.ink) + Text("  ") + kind)
+                .font(.subheadline)
+            ForEach(Array(shown.enumerated()), id: \.offset) { number, meaning in
+                Text(shown.count > 1 ? "\(number + 1). \(meaning)" : meaning)
+                    .font(.body)
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("word-meaning")
     }
 }
 

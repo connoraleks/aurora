@@ -38,13 +38,16 @@ final class ReaderModel {
     /// This book's bookmarks (and later highlights), once the book is open.
     private(set) var annotations: AnnotationStore?
     /// "Back to page 212" after a jump.
-    private(set) var jumpBack = JumpBack()
+    private(set) var jumpBack = JumpBack<Position>()
     /// A short confirmation after "Set my place here" ("Your place is now Chapter 51").
-    private(set) var placeNotice: String?
+    var placeNotice: String? { placeSender.notice }
     /// The place before the last "Set my place here", to undo it.
-    private(set) var placeUndo = JumpBack()
+    private(set) var placeUndo = JumpBack<Position>()
     /// Places are sent one at a time, so an undo always lands after the place it takes back.
-    @ObservationIgnored private var placeSend: Task<Void, Never>?
+    @ObservationIgnored private let placeSender = PlaceSender()
+
+    /// A page read later on another device, when the account said so after the book had opened.
+    private(set) var placeOffer = JumpBack<ReadingPlace>()
 
     struct VisibleText: Equatable {
         var chapter: Int
@@ -147,7 +150,7 @@ final class ReaderModel {
     func load() async {
         guard case .loading = loadState, let book = library.book(id: bookId) else { return }
         // The page read last on another device, asked for while the file opens.
-        let place = Task { [bookId] in await PlaceSync.shared.freshen(bookId) }
+        let place = PlaceSync.shared.ask(book)
         do {
             let document = try await BookOpener.open(library.fileURL(for: book))
             let session = BookSession(document: document)
@@ -163,8 +166,9 @@ final class ReaderModel {
             marks.onRemoteChange = { [weak self] in self?.controller?.reloadHighlights() }
             annotations = marks
             tableOfContents = ReaderTOCItem.flatten(document.tableOfContents, in: document)
-            await place.value
-            initialPosition = await resolveInitialPosition(book: library.book(id: bookId) ?? book, session: session)
+            let isPlaceKnown = await place.answersInTime()
+            let unopened = library.book(id: bookId) ?? book
+            initialPosition = await resolveInitialPosition(book: unopened, session: session)
             loadState = .ready(session)
             keepAwakeIfNeeded()
             setUpReadAlong(session)
@@ -175,6 +179,7 @@ final class ReaderModel {
                 shareChapterMap()
                 prepareRecaps()
                 startClubMarks(session)
+                if !isPlaceKnown, let late = await place.place() { offer(late, unopened: unopened) }
             }
         } catch {
             loadState = .failed(ErrorText.reason(error))
@@ -195,12 +200,12 @@ final class ReaderModel {
         case .shelf(let target):
             await session.prepare()
             guard let progress = session.progress, abs(target - progress.percent(at: saved)) > 1 else { return saved }
-            jumpBack.willJump(from: JumpBack.Place(position: saved, label: "your last page"))
+            jumpBack.willJump(from: .init(position: saved, label: "your last page"))
             return progress.position(atPercent: target)
         case .other(let place):
             guard let there = await position(of: place, session: session) else { return saved }
             if PlaceRules.offersWayBack(from: book, to: place) {
-                jumpBack.willJump(from: JumpBack.Place(position: saved, label: "your last page here"))
+                jumpBack.willJump(from: .init(position: saved, label: "your last page here"))
             }
             // This device's place from now on, even if the reader closes the book right away.
             library.update(bookId) {
@@ -255,6 +260,7 @@ final class ReaderModel {
         if !info.isJump {
             jumpBack.didTurnPage()
             placeUndo.didTurnPage()
+            placeOffer.didTurnPage()
         }
         selectSearchHit(on: info)
         if let progress = session?.progress { percent = progress.percent(at: position) }
@@ -564,7 +570,7 @@ final class ReaderModel {
     func willJump() {
         guard let position = lastPosition else { return }
         let label = bookPage.map { "page \($0 + 1)" } ?? chapter ?? "where you were"
-        jumpBack.willJump(from: JumpBack.Place(position: position, label: label))
+        jumpBack.willJump(from: .init(position: position, label: label))
     }
 
     /// Returns to the place before the last jump (which then offers the way back again).
@@ -575,8 +581,28 @@ final class ReaderModel {
 
     func dismissJumpBack() { jumpBack.clear() }
 
-    /// Whether "Set my place here" can share the place (the file is linked to the shelf).
-    var canSetPlace: Bool { syncer != nil && library.book(id: bookId)?.shelfEntryId != nil }
+    /// Offers the page read on another device, over the page the book opened on.
+    func offer(_ place: ReadingPlace, unopened: LocalBook) {
+        guard PlaceRules.offersLate(place, for: unopened) else { return }
+        let page = bookPageCount.flatMap { $0 > 0 ? "page \(min($0, Int(place.percent / 100 * Double($0)) + 1))" : nil }
+        placeOffer.willJump(from: .init(position: place, label: page ?? Percent.text(place.percent)))
+    }
+
+    /// Turns to the page read on another device, which is this device's place from now on. The
+    /// page left behind gets the "Back to" pill.
+    func takePlaceOffer() async {
+        guard let place = placeOffer.place?.position, let session else { return }
+        placeOffer.clear()
+        guard let there = await position(of: place, session: session) else { return }
+        library.update(bookId) {
+            $0.lastLocatorJSON = PositionCodec.encode(there)
+            $0.went(to: place)
+        }
+        PlaceSync.shared.changed()
+        controller?.go(to: there, animated: false)
+    }
+
+    func dismissPlaceOffer() { placeOffer.clear() }
 
     /// Makes the page on screen the reader's place, even when it's behind where they were:
     /// saved here, and sent to their shelf, spoiler gate and clubs. Progress otherwise only
@@ -589,7 +615,7 @@ final class ReaderModel {
         // One tap moves the place, so a stray one needs a way back.
         guard let old, let json = old.lastLocatorJSON, let session,
               let was = PositionCodec.decode(json, in: session.document) else { return placeUndo.clear() }
-        placeUndo.placeMoved(from: JumpBack.Place(position: was, label: Percent.text(old.percent)),
+        placeUndo.placeMoved(from: .init(position: was, label: Percent.text(old.percent)),
                              percent: old.percent, to: percent)
     }
 
@@ -620,25 +646,7 @@ final class ReaderModel {
         PlaceSync.shared.changed()
         // The place may have moved back: recaps must stop at the new place too.
         prepareRecaps()
-        let place = chapter ?? Percent.text(percent)
-        let earlier = placeSend
-        placeSend = Task {
-            await earlier?.value
-            do {
-                try await syncer?.setPlace()
-                showPlaceNotice("Your place is now \(place)")
-            } catch {
-                showPlaceNotice("Couldn't update your place. Try again when you're online.")
-            }
-        }
-    }
-
-    private func showPlaceNotice(_ text: String) {
-        placeNotice = text
-        Task {
-            try? await Task.sleep(for: .seconds(3))
-            if placeNotice == text { placeNotice = nil }
-        }
+        placeSender.send(chapter ?? Percent.text(percent), with: syncer)
     }
 
     /// Where `percent` of the way through the book is, once every chapter is measured.
@@ -722,23 +730,7 @@ final class ReaderModel {
     // MARK: - Saved words
 
     /// The word being looked up, for the word sheet.
-    var pickedWord: PickedWord? {
-        didSet {
-            // "Select text" on the word sheet: once the sheet is closing, the word is
-            // selected on the page with handles to stretch it.
-            guard pickedWord == nil, let word = wordToSelect else { return }
-            wordToSelect = nil
-            controller?.select(word)
-        }
-    }
-
-    @ObservationIgnored private var wordToSelect: PickedWord?
-
-    /// Closes the word sheet and selects its word on the page instead.
-    func selectText(from picked: PickedWord) {
-        wordToSelect = picked
-        pickedWord = nil
-    }
+    var pickedWord: PickedWord?
 
     var savedWords: [Annotation] { annotations?.words ?? [] }
 
@@ -777,7 +769,7 @@ final class ReaderModel {
             HighlightSpan(
                 id: mark.id,
                 range: NSRange(location: mark.position.offset, length: mark.length),
-                colour: mark.colour.flatMap(HighlightColour.init) ?? .yellow
+                colour: highlightColour(of: mark)
             )
         }
     }
@@ -787,17 +779,19 @@ final class ReaderModel {
         switch action {
         case .highlight(let selected, let colour):
             addHighlight(selected, colour: colour)
+        case .unhighlight(let selected):
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            annotations?.apply(clearing(selected))
         case .resize(let id, let selected):
-            annotations?.update(id: id) { mark in
-                mark.position.offset = selected.offset
-                mark.length = selected.length
-                mark.excerpt = selected.text
-            }
-        case .recolour(let id, let colour):
+            let marks = annotations?.highlights(inChapter: selected.chapter) ?? []
+            guard let mark = marks.first(where: { $0.id == id }) else { return }
+            annotations?.apply(HighlightEdit.resize(
+                mark, to: NSRange(location: selected.offset, length: selected.length), words: selected.text,
+                among: marks, in: chapterText(selected.chapter)
+            ))
+        case .recolour(let ids, let colour):
             HighlightColour.lastUsed = colour
-            annotations?.update(id: id) { $0.colour = colour.rawValue }
-        case .removeHighlight(let id):
-            annotations?.remove(ids: [id])
+            for id in ids { annotations?.update(id: id) { $0.colour = colour.rawValue } }
         case .note(let id):
             // Opens the note sheet; the highlight itself is untouched.
             noteTarget = annotations?.annotations.first { $0.id == id }
@@ -819,6 +813,40 @@ final class ReaderModel {
         controller?.reloadHighlights()
     }
 
+    /// The highlights these words are in, when every one of them is highlighted already.
+    func highlighted(_ selected: SelectedText) -> HighlightedWords? {
+        let range = NSRange(location: selected.offset, length: selected.length)
+        let marks = (annotations?.highlights(inChapter: selected.chapter) ?? [])
+            .filter { NSIntersectionRange(HighlightEdit.range(of: $0), range).length > 0 }
+        guard HighlightEdit.covers(range, with: marks.map(HighlightEdit.range(of:)), in: chapterText(selected.chapter)) else { return nil }
+        let colours = Set(marks.map(highlightColour(of:)))
+        return HighlightedWords(
+            ids: marks.map(\.id), colour: colours.count == 1 ? colours.first : nil,
+            hasNote: marks.contains { $0.note?.isEmpty == false }
+        )
+    }
+
+    /// Whether taking the highlight off these words deletes a note the reader wrote.
+    func losesNote(_ selected: SelectedText) -> Bool { clearing(selected).losesNote }
+
+    /// The color a highlight is drawn in: yellow for one this version doesn't know.
+    private func highlightColour(of mark: Annotation) -> HighlightColour {
+        mark.colour.flatMap(HighlightColour.init) ?? .yellow
+    }
+
+    private func clearing(_ selected: SelectedText) -> HighlightEdit.Change {
+        HighlightEdit.clear(
+            NSRange(location: selected.offset, length: selected.length),
+            from: annotations?.highlights(inChapter: selected.chapter) ?? [],
+            in: chapterText(selected.chapter)
+        )
+    }
+
+    /// A chapter's text, which highlights' places count along.
+    private func chapterText(_ chapter: Int) -> NSString? {
+        session?.cachedContent(at: chapter)?.canonicalText as NSString?
+    }
+
     /// Highlights a passage. Highlights it overlaps or touches become part of it, so the
     /// same words are never highlighted twice.
     private func addHighlight(_ selected: SelectedText, colour: HighlightColour) {
@@ -827,14 +855,12 @@ final class ReaderModel {
         let existing = annotations.highlights(inChapter: selected.chapter)
         let merged = SelectionMath.merged(
             NSRange(location: selected.offset, length: selected.length),
-            with: existing.map { NSRange(location: $0.position.offset, length: $0.length) }
+            with: existing.map(HighlightEdit.range(of:))
         )
         let range = merged.range
         let absorbed = merged.absorbed.map { existing[$0] }
         var text = selected.text
-        if !absorbed.isEmpty, let canonical = session?.cachedContent(at: selected.chapter)?.canonicalText as NSString?,
-           NSMaxRange(range) <= canonical.length
-        {
+        if !absorbed.isEmpty, let canonical = chapterText(selected.chapter), NSMaxRange(range) <= canonical.length {
             text = QuoteText.clean(canonical.substring(with: range))
         }
         let order = session?.document.readingOrder ?? []
@@ -843,7 +869,7 @@ final class ReaderModel {
         let now = Date()
         annotations.replace(ids: Set(absorbed.map(\.id)), with: Annotation(
             id: UUID(), kind: .highlight, position: position, length: range.length, colour: colour.rawValue,
-            excerpt: text, note: nil, chapterTitle: chapterTitle(for: position),
+            excerpt: text, note: HighlightEdit.note(joining: absorbed), chapterTitle: chapterTitle(for: position),
             createdAt: absorbed.map(\.createdAt).min() ?? now, updatedAt: now, bookTitle: title
         ))
     }
