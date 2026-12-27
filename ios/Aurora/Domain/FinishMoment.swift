@@ -182,7 +182,7 @@ final class FinishMoment {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard let self, !Task.isCancelled else { return }
             self.playing = play
-            if self.buzzes { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+            if self.buzzes { Haptics.success() }
             UIAccessibility.post(notification: .announcement, argument: "Finished.")
             try? await Task.sleep(for: .seconds(style.seconds + 0.1))
             if self.playing?.id == play.id { self.playing = nil }

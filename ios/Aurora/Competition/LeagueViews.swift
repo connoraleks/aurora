@@ -9,7 +9,7 @@ struct LeagueRoute: Hashable, Codable {
 }
 
 private func firstName(_ person: Person) -> String {
-    person.displayName.split(separator: " ").first.map(String.init) ?? person.displayName
+    Words.firstName(person.displayName)
 }
 
 /// A club and the quests it has running.
@@ -266,7 +266,7 @@ struct LeagueBoardView: View {
 
     private var points: some View {
         ranking("Points", league.rows) { entry in
-            (entry.row.rank, Competition.n(entry.row.points), entry.row.detail)
+            (entry.row.rank, Words.formatCount(entry.row.points), entry.row.detail)
         }
     }
 
@@ -341,14 +341,14 @@ struct PodiumView: View {
                                 .foregroundStyle(Theme.ink)
                                 .lineLimit(1)
                             Spacer(minLength: 8)
-                            Text(Competition.n(entry.row.points)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.inkFaint)
+                            Text(Words.formatCount(entry.row.points)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.inkFaint)
                         }
                         .accessibilityElement(children: .combine)
-                        .accessibilityLabel("\(Competition.ordinal(entry.row.rank)): \(entry.row.userId == me ? "You" : firstName(entry.person)), \(Competition.n(entry.row.points)) points")
+                        .accessibilityLabel("\(Competition.ordinal(entry.row.rank)): \(entry.row.userId == me ? "You" : firstName(entry.person)), \(Words.formatCount(entry.row.points)) points")
                     }
                 }
                 if let mine = league.rows.first(where: { $0.row.userId == me }), mine.row.rank > 3 {
-                    Text("You came \(Competition.ordinal(mine.row.rank)) with \(Competition.n(mine.row.points)) points.")
+                    Text("You came \(Competition.ordinal(mine.row.rank)) with \(Words.formatCount(mine.row.points)) points.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkMuted)
                 }
@@ -713,7 +713,7 @@ struct ClubQuestBars: View {
                             Text(quest.progressText)
                             if !ax { Spacer(minLength: 8) }
                             if quest.isPages, let mine = quest.myPages, mine > 0 {
-                                Text("\(Competition.n(mine)) from you")
+                                Text("\(Words.formatCount(mine)) from you")
                             }
                         }
                         .font(.caption)

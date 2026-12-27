@@ -230,7 +230,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
         }
         if let folded {
             Button {
-                UISelectionFeedbackGenerator().selectionChanged()
+                Haptics.select()
                 Motion.run {
                     folded.wrappedValue = Bookcase.toggleCollapsed(folded.wrappedValue, section.id, collapsed: !isFolded)
                 }
@@ -260,7 +260,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
             let on = selection.wrappedValue.contains(item.id)
             Button {
                 if on { selection.wrappedValue.remove(item.id) } else { selection.wrappedValue.insert(item.id) }
-                UISelectionFeedbackGenerator().selectionChanged()
+                Haptics.select()
             } label: {
                 label()
                     .opacity(on ? 1 : 0.6)
@@ -723,7 +723,7 @@ private struct BookDropTarget: ViewModifier {
                         return .at(x: point.x / size.width, y: point.y / size.height, vertical: vertical, canStack: canStack)
                     },
                     show: { new in
-                        if new != intent, new != nil { UISelectionFeedbackGenerator().selectionChanged() }
+                        if new != intent, new != nil { Haptics.select() }
                         intent = new
                     },
                     drop: drop
@@ -811,7 +811,7 @@ private struct StackDropTarget: ViewModifier {
                         let on = intent != nil
                         guard on != targeted else { return }
                         targeted = on
-                        if on { UISelectionFeedbackGenerator().selectionChanged() }
+                        if on { Haptics.select() }
                     },
                     drop: { urls, _ in _ = drop(urls) }
                 ))

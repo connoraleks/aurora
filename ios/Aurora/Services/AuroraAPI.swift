@@ -258,15 +258,7 @@ struct AuroraAPI {
 
     /// Streaks, totals, goal and estimates from the website's API (bearer token).
     func stats() async throws -> ReadingStats {
-        let token = try await client.auth.session.accessToken
-        var components = URLComponents(url: AppConfig.webURL.appending(path: "api/v1/stats"), resolvingAgainstBaseURL: false)!
-        components.queryItems = [URLQueryItem(name: "tz", value: TimeZone.current.identifier)]
-        var request = URLRequest(url: components.url!)
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
-            throw URLError(.badServerResponse)
-        }
+        let data = try await webRequest("api/v1/stats", query: [URLQueryItem(name: "tz", value: TimeZone.current.identifier)])
         return try JSONDecoder().decode(ReadingStats.self, from: data)
     }
 

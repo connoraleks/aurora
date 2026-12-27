@@ -62,7 +62,7 @@ struct PickVote: Decodable, Equatable {
     }
 
     static func votesLabel(_ n: Int) -> String {
-        n == 0 ? "No votes" : n == 1 ? "1 vote" : "\(n.formatted(.number.locale(Locale(identifier: "en_US")))) votes"
+        n == 0 ? "No votes" : Words.counted(n, "vote")
     }
 
     // MARK: This vote

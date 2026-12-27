@@ -2,7 +2,8 @@ import ReaderKit
 import SwiftUI
 
 /// What reading along is doing, in a small glass pill at the foot of the page: a word on what
-/// to do next while it's starting, then only the button the version needs.
+/// to do next while it's starting, then only the buttons the version needs, which for Listening
+/// is none (see `ReadAlong.hasPill`).
 struct ReadAlongPill: View {
     let readAlong: ReadAlong
     /// Over the bare page, taps on the text pick a line, so the way to the reader's controls is
@@ -34,6 +35,8 @@ struct ReadAlongPill: View {
             switch readAlong.phase {
             case .off:
                 EmptyView()
+            case .running where readAlong.version == .listen:
+                EmptyView()
             case .needsLine:
                 message("Tap the line you hear", systemImage: "hand.tap")
                 controlsButton
@@ -47,8 +50,6 @@ struct ReadAlongPill: View {
             case .finding:
                 textButton(readAlong.hasHeardWords ? "Finding your place…" : "Play your audiobook", systemImage: "waveform", action: onOpen)
                     .accessibilityHint("Opens Read along")
-            case .running where readAlong.version == .listen:
-                iconButton("waveform", label: "Listening along", tint: Theme.accent, action: onOpen)
             case .running where isPacing:
                 iconButton("pause.fill", label: "Pause") { readAlong.pause() }
                 if onShowControls == nil { slower }
@@ -126,11 +127,10 @@ struct ReadAlongPill: View {
         }
     }
 
-    private func iconButton(_ systemImage: String, label: String, tint: Color = .primary, action: @escaping () -> Void) -> some View {
+    private func iconButton(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(tint)
                 .frame(width: 44, height: Self.height)
                 .contentShape(Rectangle().inset(by: Self.reach))
         }

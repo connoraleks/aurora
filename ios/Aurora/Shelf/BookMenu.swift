@@ -165,11 +165,16 @@ final class BookActions {
     }
 }
 
+/// The taps a reader feels. Every one comes from here, so the same thing feels the same everywhere.
 enum Haptics {
+    /// Something is done: a book finished, a picture saved.
     @MainActor static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    /// Something is lifted to be moved.
     @MainActor static func pickUp() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
     /// A light tap for a small mark given or taken back (a cheer, a reaction).
     @MainActor static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    /// The tick of moving from one choice to the next: a slider's stop, a place to drop a book.
+    @MainActor static func select() { UISelectionFeedbackGenerator().selectionChanged() }
 }
 
 /// The long-press menu for one book on the reader's own shelf.

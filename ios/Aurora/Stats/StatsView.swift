@@ -78,9 +78,9 @@ struct StatsView: View {
 
         factRow {
             StatTile(label: "Streak", value: "\(stats.streaks.current)", hint: "Longest \(stats.streaks.longest)")
-            StatTile(label: "This week", value: stats.thisWeek.pages > 0 ? stats.thisWeek.pages.formatted() : DateFormatting.hours(stats.thisWeek.seconds),
+            StatTile(label: "This week", value: stats.thisWeek.pages > 0 ? Words.formatCount(stats.thisWeek.pages) : DateFormatting.hours(stats.thisWeek.seconds),
                      hint: stats.thisWeek.pages > 0 ? "pages" : "listened")
-            StatTile(label: "In \(String(stats.year.year))", value: "\(stats.year.booksFinished)", hint: (stats.year.booksFinished == 1 ? "book" : "books") + ((stats.year.issuesFinished ?? 0) > 0 ? " + \(Competition.plural(stats.year.issuesFinished!, "issue"))" : ""))
+            StatTile(label: "In \(String(stats.year.year))", value: "\(stats.year.booksFinished)", hint: (stats.year.booksFinished == 1 ? "book" : "books") + ((stats.year.issuesFinished ?? 0) > 0 ? " + \(Words.counted(stats.year.issuesFinished!, "issue"))" : ""))
         }
         // Equal-height tiles: each fills the row's tallest.
         .fixedSize(horizontal: false, vertical: true)
@@ -154,7 +154,7 @@ struct StatsView: View {
             Text("The year").font(Theme.display(20)).foregroundStyle(Theme.ink)
             MonthBars(counts: stats.year.finishedByMonth, currentMonth: Calendar.current.component(.month, from: Date()) - 1)
             factRow {
-                yearFact("\(stats.year.finishedPages.formatted())", "pages finished")
+                yearFact(Words.formatCount(stats.year.finishedPages), "pages finished")
                 yearFact(DateFormatting.hours(stats.year.finishedSeconds), "listened")
                 yearFact("\(stats.year.activeDays)", "reading days")
             }
@@ -176,7 +176,7 @@ struct StatsView: View {
 
         VStack(alignment: .leading, spacing: 6) {
             Overline("All time")
-            Text("\(Competition.plural(stats.allTime.booksFinished, "book"))\((stats.allTime.issuesFinished ?? 0) > 0 ? " · \(Competition.plural(stats.allTime.issuesFinished!, "comic issue"))" : "") · \(DateFormatting.amount(pages: stats.allTime.pages, seconds: stats.allTime.seconds)) · \(Competition.plural(stats.allTime.activeDays, "day"))")
+            Text("\(Words.counted(stats.allTime.booksFinished, "book"))\((stats.allTime.issuesFinished ?? 0) > 0 ? " · \(Words.counted(stats.allTime.issuesFinished!, "comic issue"))" : "") · \(DateFormatting.amount(pages: stats.allTime.pages, seconds: stats.allTime.seconds)) · \(Words.counted(stats.allTime.activeDays, "day"))")
                 .font(.footnote).foregroundStyle(Theme.inkMuted)
         }
         .padding(.horizontal, 4)

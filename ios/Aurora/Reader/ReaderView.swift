@@ -356,6 +356,7 @@ struct ReaderView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 14)
         .padding(.bottom, 6)
+        .animation(.easeInOut(duration: 0.2), value: model.readAlong.hasPill)
         .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
         .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
         .animation(.easeInOut(duration: 0.2), value: model.placeUndo)
@@ -420,7 +421,7 @@ struct ReaderView: View {
             isOn: model.isBookmarked,
             size: size
         ) {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.tap()
             model.toggleBookmark()
         }
     }
@@ -440,7 +441,7 @@ struct ReaderView: View {
             label: isDarkPage ? "Light pages" : "Dark pages",
             size: size
         ) {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.tap()
             withAnimation(.easeInOut(duration: 0.25)) { model.toggleDarkPages() }
         }
     }
@@ -463,12 +464,12 @@ struct ReaderView: View {
             .padding(.bottom, max(4, margin - ReadAlongPill.height - 4))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             // Fading from one message to the next would show both at once.
-            .animation(.easeInOut(duration: 0.2), value: model.readAlong.phase == .off)
+            .animation(.easeInOut(duration: 0.2), value: model.readAlong.hasPill)
     }
 
     @ViewBuilder
     private func readAlongPill(onShowControls: (() -> Void)?) -> some View {
-        if model.readAlong.phase != .off {
+        if model.readAlong.hasPill {
             ReadAlongPill(readAlong: model.readAlong, onShowControls: onShowControls) { showsReadAlong = true }
         }
     }
@@ -666,6 +667,7 @@ struct ReaderView: View {
                 .padding(.leading, 70)
                 .padding(.trailing, spread ? 70 : column + 12)
                 .padding(.bottom, max(insets.bottom, 14) + 2)
+                .animation(.easeInOut(duration: 0.2), value: model.readAlong.hasPill)
                 .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
                 .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
                 .animation(.easeInOut(duration: 0.2), value: model.placeUndo)
@@ -772,7 +774,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         guard picksLines else { return nil }
         return { [weak model] position in
             guard let model, model.readAlong.tapped(line: position) else { return false }
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.tap()
             return true
         }
     }

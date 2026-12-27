@@ -71,7 +71,7 @@ struct SetPasswordView: View {
                 } else if text.contains("weak") {
                     self.error = "Pick a less common password."
                 } else {
-                    self.error = error.localizedDescription
+                    self.error = SignInErrors.message(for: error, action: .other)
                 }
             }
             isWorking = false

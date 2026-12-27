@@ -573,17 +573,7 @@ struct WidgetWeekBars: View {
     }
 
     /// "M", "T", "W" for a YYYY-MM-DD day.
-    static func letter(_ day: String) -> String {
-        guard let date = WidgetSnapshot.Streak.dayFormatter.date(from: day) else { return "" }
-        return letterFormatter.string(from: date)
-    }
-
-    private static let letterFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.dateFormat = "EEEEE"
-        return f
-    }()
+    static func letter(_ day: String) -> String { DateFormatting.weekdayLetter(day) }
 }
 
 #Preview("Book and stats small", as: .systemSmall) {

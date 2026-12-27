@@ -113,7 +113,7 @@ struct FriendNoteRowView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(mine
-                    ? "\(FriendNoteCopy.sentStatus(note, firstName: FriendNoteCopy.firstName(name))) · \(ProfileSpaceRules.noteTime(note.createdAt))"
+                    ? "\(FriendNoteCopy.sentStatus(note, firstName: Words.firstName(name))) · \(ProfileSpaceRules.noteTime(note.createdAt))"
                     : ProfileSpaceRules.noteTime(note.createdAt))
                     .font(.caption).foregroundStyle(Theme.inkFaint)
             }
@@ -139,7 +139,7 @@ struct FriendNoteRowView: View {
         .confirmationDialog(mine ? "Take this back?" : "Remove this?", isPresented: $confirmingRemove, titleVisibility: .visible) {
             Button(mine ? "Take back" : "Remove", role: .destructive, action: remove)
         } message: {
-            Text(mine ? "It's deleted, and \(FriendNoteCopy.firstName(name)) won't see it anymore." : "It's deleted for both of you.")
+            Text(mine ? "It's deleted, and \(Words.firstName(name)) won't see it anymore." : "It's deleted for both of you.")
         }
     }
 

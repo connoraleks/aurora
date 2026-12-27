@@ -122,8 +122,6 @@ enum LayoutHarness {
         let args = ProcessInfo.processInfo.arguments
         var settings = MyPageSettings()
         if atThemeBook { settings.themeBook = shelfBooks.first }
-        settings.showcaseReady = true
-        settings.cardsReady = true
         settings.look = AppearancePrefs.deviceLook
         settings.theme = Showcase.appTheme ?? PageTheme(backdrop: .night, accent: .lilac, font: .serif)
         settings.panels = showcaseSpace.panels
@@ -131,14 +129,10 @@ enum LayoutHarness {
         settings.favoriteSeries = showcaseSpace.favorites.series
         settings.favoriteGenres = ["Fantasy", "Science fiction"]
         settings.topBooks = Array(shelfBooks.prefix(3))
-        settings.bookplateReady = true
         // "-noBookplate" shows the section before you've made one.
         settings.bookplate = args.contains("-noBookplate") ? nil : bookplate
         settings.displayName = page.person.displayName
         // Oak boards with four keepsakes out, and two more earned but put away.
-        settings.shelfLookReady = true
-        settings.shelfBackReady = true
-        settings.shelfEdgeReady = true
         settings.shelfLook = ShelfLook(shelf: .oak, keepsakes: [.plant, .bookend_left, .bookends, .cat])
         settings.keepsakesEarned = [.bookend_left, .bookends, .plant, .mug, .cat, .tome]
         settings.prompts = Array(showcaseSpace.prompts.prefix(2))

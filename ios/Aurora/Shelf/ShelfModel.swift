@@ -127,7 +127,7 @@ final class ShelfModel {
             readOrder = loaded.library.placement.readOrder
             stackOf = loaded.library.placement.stackOf
             stackOrder = loaded.library.placement.stackOrder
-            if let name = loaded.me?.displayName.split(separator: " ").first { firstName = String(name) }
+            if let name = loaded.me?.displayName, !name.isEmpty { firstName = Words.firstName(name) }
             username = loaded.me?.username
             displayName = loaded.me?.displayName
             avatarUrl = loaded.me?.avatarUrl
@@ -278,7 +278,7 @@ final class ShelfModel {
         let moving = Set(ids)
         var changed = Set<UUID>()
         // Starting a book makes it Home's main book, as the database will (last_active_at).
-        let now = ISO8601DateFormatter().string(from: Date())
+        let now = Timestamp.string(Date())
         for i in entries.indices where moving.contains(entries[i].id) && entries[i].status != status {
             entries[i].status = status
             libraryOrder[entries[i].id] = nil
@@ -428,7 +428,7 @@ final class ShelfModel {
         for (i, id) in ids.enumerated() { libraryOrder[id] = i + 1 }
         if let first = ids.first, first != wasFirst, stackOf[first] == nil,
            let i = entries.firstIndex(where: { $0.id == first }), entries[i].status == "reading" {
-            entries[i].lastActiveAt = ISO8601DateFormatter().string(from: Date())
+            entries[i].lastActiveAt = Timestamp.string(Date())
         }
         saveSnapshot()
     }
