@@ -111,6 +111,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     /// Where a running title fits above the text (see `DuoFrontCamera.titleInset`); nil on
     /// most screens, where there isn't one.
     private var titleInset: CGFloat?
+    /// The folded Duo's camera corner the pages were laid out around, in this view.
+    private var cameraCorner: CGRect?
     /// The smallest safe area seen at the current screen size. Showing the reader's menu also
     /// shows the status bar, which grows the safe area on some devices (beside the pages in
     /// landscape); laying out against the live value would reflow the text, with wider margins,
@@ -306,12 +308,19 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         // Pages on screen laid out for another size (a rotation or fold the pager swallowed)
         // are stale even when the stored size is current.
         let stale = !isShowing && visiblePages().map { $0.first.layout.pageSize != size } == true
+        let camera = frontCameraCorner()
+        if camera != cameraCorner {
+            // Only the club's chips move for it (the insets below do the text), so the pages stay.
+            cameraCorner = camera
+            curlTextures.removeAll()
+            for (key, page) in pages { page.camera = cornerOnPage(key.page) }
+        }
         // A running title only over a single page with a band beside the camera above it.
         let newTitleInset = spread ? nil : DuoFrontCamera.titleInset(
             top: newInsets.top,
             margin: newInsets.right,
             bounds: view.bounds.size,
-            camera: frontCameraCorner()
+            camera: camera
         )
         guard force || stale || newMode != mode || size != pageSize || newInsets != insets
             || newTitleInset != titleInset else { return }
@@ -1026,15 +1035,23 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         return (mode?.spread ?? false) ? count + count % 2 : count
     }
 
+    private func isRightHand(_ page: Int) -> Bool { (mode?.spread ?? false) && page % 2 == 1 }
+
+    /// The camera's corner in a page's own coordinates: a right-hand page starts at the gutter.
+    private func cornerOnPage(_ page: Int) -> CGRect? {
+        cameraCorner?.offsetBy(dx: isRightHand(page) ? -(view.bounds.width / 2).rounded(.down) : 0, dy: 0)
+    }
+
     private func pageController(chapter: Int, page: Int, layout: ChapterLayout) -> PageViewController {
         // Right-hand pages of a spread mirror the margins: gutter on the left.
-        let pageInsets = (mode?.spread ?? false) && page % 2 == 1
+        let pageInsets = isRightHand(page)
             ? UIEdgeInsets(top: insets.top, left: insets.right, bottom: insets.bottom, right: insets.left)
             : insets
         let key = PageKey(layout: ObjectIdentifier(layout), page: page)
         if let cached = pages[key], cached.layout === layout {
             cached.insets = pageInsets
             cached.titleInset = titleInset
+            cached.camera = cornerOnPage(page)
             cached.accessibilityHost = self
             cached.hidesFooter = hidesPageNumbers
             cached.setClubChips(hidden: hidesClubChips, animated: false)
@@ -1050,6 +1067,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             insets: pageInsets,
             titleInset: titleInset
         )
+        controller.camera = cornerOnPage(page)
         controller.setHighlights(highlightsProvider?(chapter) ?? [])
         controller.setClubMarks(clubMarksProvider?(chapter) ?? [])
         controller.accessibilityHost = self
