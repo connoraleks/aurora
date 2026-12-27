@@ -1,13 +1,13 @@
 import Foundation
-import ReaderKit
 
 /// The "Back to page 212" pill: after a jump (contents, scrubber, bookmark, link) it offers
 /// the place the reader left. Tapping it goes back and offers the jump's target instead, so
 /// the reader can flip between the two. It goes away once they turn a few pages, which
-/// means they're reading in the new place.
-struct JumpBack: Equatable {
+/// means they're reading in the new place. `Spot` is how the reader names a place: a
+/// `Position` in a book, a page in a comic.
+struct JumpBack<Spot: Equatable>: Equatable {
     struct Place: Equatable {
-        var position: Position
+        var position: Spot
         /// "page 212", or the chapter's title when the page number isn't known yet.
         var label: String
     }
