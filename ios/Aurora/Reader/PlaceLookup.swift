@@ -1,4 +1,5 @@
 import Foundation
+import ReaderKit
 
 /// The account being asked where a book was read last, while the book opens. A quick answer
 /// decides the page it opens on; a later one is offered over the open page ("Go to page 212"),
