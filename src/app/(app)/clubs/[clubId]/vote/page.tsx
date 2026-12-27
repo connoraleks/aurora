@@ -3,27 +3,30 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PersonLink } from "@/components/person-link";
 import { BookCoverLink } from "@/components/book-links";
+import { AskFirstButton } from "@/components/ui/ask-first";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { ClubShareHeader } from "@/components/club-share";
 import { WishedBook } from "@/components/wished-book";
+import { sharesOn, type ClubShowing } from "@/domain/club-showing";
 import {
   getClub,
-  getClubWishlists,
   getRoundDetail,
   getRounds,
-  getVoteBooks,
+  getVoteWishes,
   type ClubDetail,
   type RoundDetail,
   type WishlistOverlap,
 } from "@/lib/data";
+import { getClubShowing } from "@/lib/club-showing";
 import { getViewer } from "@/lib/supabase/server";
-import { cancelRoundAction, withdrawNominationAction } from "./actions";
+import { advanceRoundAction, cancelRoundAction, withdrawNominationAction } from "./actions";
 import { Ballot } from "./ballot";
-import { NominateOverlapButton } from "../wishlists/wishlist-forms";
-import { AdvanceRoundButton, StartRoundForm } from "./round-controls";
+import { ChooseFromWishlists, WishedBooks, WishlistsLink } from "./from-wishlists";
+import { OpenVotingButton, StartRoundForm } from "./round-controls";
 import { z } from "zod";
 
 export const metadata: Metadata = { title: "Vote" };
@@ -40,7 +43,7 @@ const STATUS_COPY = {
 function Results({ detail }: { detail: RoundDetail }) {
   const byId = new Map(detail.nominations.map((n) => [n.id, n]));
   const chosen = detail.nominations.find((n) => n.book_id === detail.round.winner_book_id);
-  // Closed with no votes: an admin chose the book, so there are no points or places to show.
+  // Closed with no votes: there are no points or places to show. On its own, an admin chose it.
   if (chosen && detail.results[0]?.ballots === 0) {
     return (
       <div className="flex items-center gap-3">
@@ -49,7 +52,9 @@ function Results({ detail }: { detail: RoundDetail }) {
           <Link href={`/books/${chosen.book.id}`} className="font-medium hover:text-accent">
             {chosen.book.title}
           </Link>
-          <span className="text-sm text-ink-muted">Chosen without a vote</span>
+          <span className="text-sm text-ink-muted">
+            {detail.nominations.length === 1 ? "Chosen without a vote" : "Closed before anyone voted"}
+          </span>
         </span>
       </div>
     );
@@ -91,35 +96,30 @@ function Results({ detail }: { detail: RoundDetail }) {
   );
 }
 
-/** Books the club wants, from the wishlists, each with what you can do about it. */
-function WishedBooks({
-  books,
-  club,
-  lists,
-  action,
-}: {
-  books: WishlistOverlap[];
-  club: ClubDetail;
-  lists: number;
-  action?: (book: WishlistOverlap) => React.ReactNode;
-}) {
+/** The open round's name and stage, with "Share" for whoever may show it to people outside the club. */
+function RoundHeader({ club, round, showing }: { club: ClubDetail; round: RoundDetail["round"]; showing: ClubShowing | null }) {
+  const stage = STATUS_COPY[round.status];
+  if (showing && sharesOn("vote", showing)) {
+    return (
+      <ClubShareHeader clubId={club.id} clubName={club.name} showing={showing}>
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          <CardTitle>{round.title}</CardTitle>
+          <p className="text-sm text-ink-muted">{stage.help}</p>
+          <Badge tone="accent" className="mt-1">
+            {stage.badge}
+          </Badge>
+        </div>
+      </ClubShareHeader>
+    );
+  }
   return (
-    <ul className="grid grid-cols-1 gap-x-8 lg:grid-cols-2">
-      {books.map((b) => (
-        <li key={b.book_id} className="flex min-w-0 items-center gap-3 border-b border-line py-3">
-          <WishedBook book={b} club={club} lists={lists} />
-          {action?.(b)}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function WishlistsLink({ club, mine }: { club: ClubDetail; mine: boolean }) {
-  return (
-    <ButtonLink href={`/clubs/${club.id}/wishlists`} size="sm" variant="ghost" edge="start" className="self-start">
-      {mine ? "See everyone's wishlists" : "Bring your wishlist, and its books show here"}
-    </ButtonLink>
+    <CardHeader>
+      <div className="flex flex-col gap-1">
+        <CardTitle>{round.title}</CardTitle>
+        <p className="text-sm text-ink-muted">{stage.help}</p>
+      </div>
+      <Badge tone="accent">{stage.badge}</Badge>
+    </CardHeader>
   );
 }
 
@@ -195,14 +195,12 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
   // Until voting opens there are books to choose, so the wishlists' books stay on the page.
   const choosing = open?.status !== "voting";
   // Together: these were up to four trips to the database, one after another.
-  const [openDetail, lastDetail, books, shares] = await Promise.all([
+  const [openDetail, lastDetail, { books, lists }, showing] = await Promise.all([
     open ? getRoundDetail(open) : null,
     lastClosed ? getRoundDetail(lastClosed) : null,
-    choosing ? getVoteBooks(clubId) : [],
-    choosing ? getClubWishlists(clubId) : [],
+    choosing ? getVoteWishes(club) : { books: [], lists: [] },
+    open ? getClubShowing(clubId) : null,
   ]);
-  // Shares from people who left don't count.
-  const lists = shares.filter((s) => club.members.some((m) => m.user_id === s.user_id));
   const mine = lists.some((s) => s.user_id === viewer?.id);
   const myNominations =
     openDetail?.nominations.filter((n) => n.nominated_by === viewer?.id && !n.from_overlap).length ?? 0;
@@ -221,13 +219,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
           <NoRound club={club} isAdmin={isAdmin} books={books} lists={lists.length} mine={mine} />
         ) : (
           <Card>
-            <CardHeader>
-              <div className="flex flex-col gap-1">
-                <CardTitle>{openDetail.round.title}</CardTitle>
-                <p className="text-sm text-ink-muted">{STATUS_COPY[openDetail.round.status].help}</p>
-              </div>
-              <Badge tone="accent">{STATUS_COPY[openDetail.round.status].badge}</Badge>
-            </CardHeader>
+            <RoundHeader club={club} round={openDetail.round} showing={showing} />
             <CardBody className="flex flex-col gap-6">
               {openDetail.round.status === "nominating" && (
                 <>
@@ -236,7 +228,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
                   ) : (
                     <ul className="flex flex-col divide-y divide-line">
                       {openDetail.nominations.map((n) => (
-                        <li key={n.id} className="flex items-center gap-3 py-3">
+                        <li key={n.id} className="flex flex-wrap items-center gap-3 py-3">
                           <BookCoverLink book={n.book} className="w-10" />
                           <span className="flex min-w-0 flex-1 flex-col">
                             <Link href={`/books/${n.book.id}`} className="truncate font-medium hover:text-accent">
@@ -260,14 +252,33 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
                               <span className="text-sm text-ink-muted italic">“{n.pitch}”</span>
                             )}
                           </span>
-                          {(n.nominated_by === viewer?.id || isAdmin) && (
+                          {n.nominated_by === viewer?.id && !n.from_overlap ? (
                             <form action={withdrawNominationAction}>
                               <input type="hidden" name="clubId" value={club.id} />
                               <input type="hidden" name="nominationId" value={n.id} />
                               <Button type="submit" size="sm" variant="ghost" edge="end">
-                                {n.nominated_by === viewer?.id && !n.from_overlap ? "Withdraw" : "Remove"}
+                                Withdraw
                               </Button>
                             </form>
+                          ) : (
+                            // Someone else's, or the club's: only an admin can, and it asks first.
+                            isAdmin && (
+                              <AskFirstButton
+                                label="Remove"
+                                ariaLabel={`Remove ${n.book.title}`}
+                                edge="end"
+                                question={`Remove ${n.book.title}?`}
+                                detail={
+                                  n.from_overlap
+                                    ? "It's here from the club's wishlists."
+                                    : `${n.nominator?.display_name ?? "Another member"} nominated it.`
+                                }
+                                confirmLabel="Remove"
+                                danger
+                                action={withdrawNominationAction}
+                                fields={{ clubId: club.id, nominationId: n.id }}
+                              />
+                            )
                           )}
                         </li>
                       ))}
@@ -301,18 +312,28 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
 
               {isAdmin && (
                 <div className="flex flex-wrap items-start gap-3 border-t border-line pt-5">
-                  <AdvanceRoundButton
-                    clubId={club.id}
-                    roundId={openDetail.round.id}
-                    label={openDetail.round.status === "nominating" ? "Open voting" : "Close and pick the winner"}
+                  {openDetail.round.status === "nominating" ? (
+                    <OpenVotingButton clubId={club.id} roundId={openDetail.round.id} />
+                  ) : (
+                    <AskFirstButton
+                      label="Close and pick the winner"
+                      variant="primary"
+                      question="Close voting and pick the winner?"
+                      detail="Nobody can vote after this, and the winner becomes one of the club's books."
+                      confirmLabel="Close voting"
+                      action={advanceRoundAction}
+                      fields={{ clubId: club.id, roundId: openDetail.round.id, from: "voting" }}
+                    />
+                  )}
+                  <AskFirstButton
+                    label="Cancel round"
+                    question="Cancel this round?"
+                    detail="Its nominations and votes are deleted."
+                    confirmLabel="Cancel round"
+                    danger
+                    action={cancelRoundAction}
+                    fields={{ clubId: club.id, roundId: openDetail.round.id }}
                   />
-                  <form action={cancelRoundAction}>
-                    <input type="hidden" name="clubId" value={club.id} />
-                    <input type="hidden" name="roundId" value={openDetail.round.id} />
-                    <Button type="submit" size="sm" variant="ghost">
-                      Cancel round
-                    </Button>
-                  </form>
                 </div>
               )}
             </CardBody>
@@ -320,40 +341,14 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
         )}
 
         {openDetail?.round.status === "nominating" && (
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {books.length > 0 && canNominate ? "Choose from your wishlists" : "On your wishlists"}
-              </CardTitle>
-            </CardHeader>
-            <CardBody className="flex flex-col gap-4">
-              {books.length > 0 ? (
-                <WishedBooks
-                  books={books}
-                  club={club}
-                  lists={lists.length}
-                  action={(b) =>
-                    canNominate && (
-                      <NominateOverlapButton
-                        clubId={club.id}
-                        roundId={openDetail.round.id}
-                        bookId={b.book_id}
-                        title={b.title}
-                        count={b.wanted_count}
-                      />
-                    )
-                  }
-                />
-              ) : (
-                <p className="text-sm text-ink-muted">
-                  {lists.length > 0
-                    ? "Every book on them is already here or a club book."
-                    : "When members bring a list, its books show here."}
-                </p>
-              )}
-              <WishlistsLink club={club} mine={mine} />
-            </CardBody>
-          </Card>
+          <ChooseFromWishlists
+            club={club}
+            roundId={openDetail.round.id}
+            books={books}
+            lists={lists.length}
+            mine={mine}
+            canNominate={canNominate}
+          />
         )}
 
         {lastDetail && (

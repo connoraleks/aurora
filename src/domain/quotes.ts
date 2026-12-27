@@ -149,11 +149,14 @@ export const COVERED_ON_PROFILE = "A quote from a book you haven't started.";
  * A quote as text for the clipboard or a message:
  * “Beware; for I am fearless, and therefore powerful.”
  * Mary Shelley, Frankenstein
+ *
+ * With `link`, the book's page goes on a line of its own at the end, where chats turn it into a
+ * card that people can tap to join.
  */
-export function quoteShareText(body: string, title: string, authors: readonly string[] = []): string {
+export function quoteShareText(body: string, title: string, authors: readonly string[] = [], link?: string): string {
   const source = [authors[0], title].map((s) => s?.trim()).filter(Boolean).join(", ");
   const passage = `“${body}”`;
-  return source ? `${passage}\n${source}` : passage;
+  return [source ? `${passage}\n${source}` : passage, link].filter(Boolean).join("\n\n");
 }
 
 /** A club reading the quote's book, where the quote can be posted to the discussion. */

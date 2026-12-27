@@ -7,20 +7,22 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { canChangeRole, canEditClub, canLeave, canRemove, isOwner } from "@/domain/club-roles";
+import { MEMBERS_SHARE } from "@/domain/club-showing";
 import { countOpenReports, getClub } from "@/lib/data";
 import { getClubChatOn } from "@/lib/chat";
+import { getMembersShare } from "@/lib/club-showing";
 import { getClubSuperlatives } from "@/lib/club-superlatives";
 import { getViewer } from "@/lib/supabase/server";
 import { removeMemberAction, setMemberRoleAction } from "./actions";
 import { ReportClub } from "./report-club";
-import { ClubChatSwitch, ClubDetailsForm, ClubLookForm, ClubSuperlativesSwitch, DeleteClub, LeaveClub, TransferOwnership } from "./forms";
+import { ClubChatSwitch, ClubDetailsForm, ClubLookForm, ClubSuperlativesSwitch, DeleteClub, LeaveClub, MembersShareSwitch, TransferOwnership } from "./forms";
 
 export const metadata: Metadata = { title: "Club settings" };
 
 /** Everything about running a club: its name, members and roles, leaving, handing over, deleting. */
 export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[clubId]/settings">) {
   const { clubId } = await params;
-  const [club, viewer, superlatives, chatOn] = await Promise.all([getClub(clubId), getViewer(), getClubSuperlatives(clubId), getClubChatOn(clubId)]);
+  const [club, viewer, superlatives, chatOn, membersShare] = await Promise.all([getClub(clubId), getViewer(), getClubSuperlatives(clubId), getClubChatOn(clubId), getMembersShare(clubId)]);
   if (!club || !viewer) notFound();
   const me = club.myRole;
   const openReports = canEditClub(me) ? await countOpenReports(club.id) : 0;
@@ -59,6 +61,17 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
           </CardHeader>
           <CardBody>
             <ClubChatSwitch clubId={club.id} saved={chatOn} />
+          </CardBody>
+        </Card>
+      )}
+
+      {canEditClub(me) && (
+        <Card id="sharing" className="scroll-mt-24">
+          <CardHeader>
+            <CardTitle>{MEMBERS_SHARE.title}</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <MembersShareSwitch clubId={club.id} saved={membersShare} />
           </CardBody>
         </Card>
       )}

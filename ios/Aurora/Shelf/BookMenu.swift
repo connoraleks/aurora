@@ -230,7 +230,7 @@ struct BookMenuItems: View {
         Button("Choose cover art", systemImage: "photo") { actions.sheet = .cover(entry) }
         Button("Recommend to a friend", systemImage: "paperplane") { actions.sheet = .recommend(entry.bookId, entry.book.title) }
         if let gift { GiveBookButton(gift: gift) }
-        ShareLink(item: AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())")) {
+        ShareLink(item: AppConfig.bookURL(entry.bookId)) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
         Divider()
@@ -262,7 +262,7 @@ struct AddBookMenuItems: View {
         Divider()
         Button("Recommend to a friend", systemImage: "paperplane") { actions.sheet = .recommend(bookId, title) }
         if let gift { GiveBookButton(gift: gift) }
-        ShareLink(item: AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")) {
+        ShareLink(item: AppConfig.bookURL(bookId)) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
     }

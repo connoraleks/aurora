@@ -27,9 +27,9 @@ struct SharePictureSheet: View {
     var isCutOut = false
     /// The look this picture opens in, when it isn't the one last used for the others.
     var startLook: QuoteCard.Look? = nil
-    /// Your page's plain link, to send without the picture (the library card). Last on the
-    /// sheet, and there even when the picture can't be drawn.
-    var pageLink: URL? = nil
+    /// The link on its own, to send without the picture (the library card, a club's vote). Last on
+    /// the sheet, and there even when the picture can't be drawn.
+    var plainLink: ShareCard.PlainLink? = nil
     let draw: (QuoteCard.Shape, QuoteCard.Look) async throws -> Data
     @Environment(\.dismiss) private var dismiss
     @AppStorage("quoteCard.shape") private var shapeName = QuoteCard.Shape.square.rawValue
@@ -112,11 +112,11 @@ struct SharePictureSheet: View {
                         .foregroundStyle(Theme.inkFaint)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let extra { extra.glassPanel() }
-                    if let pageLink {
+                    if let plainLink {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(ShareCard.profileLinkPrompt).font(.subheadline).foregroundStyle(Theme.inkMuted)
-                            ShareLink(item: pageLink) {
-                                Label(ShareCard.profileLinkLabel, systemImage: "link").frame(maxWidth: .infinity)
+                            Text(plainLink.prompt).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                            ShareLink(item: plainLink.url) {
+                                Label(plainLink.label, systemImage: "link").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.pillSecondaryWide)
                         }
@@ -264,7 +264,8 @@ struct ShareCardSheet: View {
             fileName: request.fileName,
             accessibilityLabel: request.accessibilityLabel,
             link: request.link,
-            isCutOut: request.isCutOut
+            isCutOut: request.isCutOut,
+            plainLink: request.plainLink
         ) { shape, look in
             try await api.shareCard(request, shape: shape, look: look)
         }
@@ -318,7 +319,7 @@ struct LibraryCardSheet: View {
                 if walletOffered { WalletCardButton(api: api) }
             }) : nil,
             startLook: appScheme.value == .light ? .paper : .night,
-            pageLink: ShareCard.profileLink(username: username)
+            plainLink: ShareCard.profilePlainLink(username: username)
         ) { shape, look in
             try await api.shareCard(request, shape: shape, look: look)
         }

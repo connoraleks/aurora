@@ -59,8 +59,7 @@ struct ClubLook: Equatable, Hashable {
         var parts: [String] = []
         if let motif = emblem.motif { parts.append(motif.label.lowercased()) }
         if !emblem.initials.isEmpty { parts.append("initials " + emblem.initials.map(String.init).joined(separator: " ")) }
-        var whose = "Club emblem"
-        if let clubName { whose = clubName + (clubName.hasSuffix("s") ? "'" : "'s") + " emblem" }
+        let whose = clubName.map { "\(Words.possessive($0)) emblem" } ?? "Club emblem"
         return whose + ": " + parts.joined(separator: ", ")
     }
 }

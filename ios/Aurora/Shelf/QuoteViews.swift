@@ -146,7 +146,7 @@ struct QuoteRowView: View {
 
     /// What the ⋯ offers; holding the quote opens the same menu.
     @ViewBuilder private var menuItems: some View {
-            ShareLink(item: shareText) { Label("Share", systemImage: "square.and.arrow.up") }
+            ShareLink(item: QuoteCopy.withLink(shareText, bookId: quote.bookId)) { Label("Share", systemImage: "square.and.arrow.up") }
             if let onShareCard { Button("Share as picture", systemImage: "photo", action: onShareCard) }
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = shareText }
             if quote.mine {
@@ -542,7 +542,7 @@ struct BookQuotesRow: View {
     }
 
     private func cardRequest(_ quote: SavedQuote) -> QuoteCard.Request {
-        QuoteCard.Request(body: quote.body, title: title, author: authors.first, coverUrl: coverUrl)
+        QuoteCard.Request(body: quote.body, title: title, author: authors.first, coverUrl: coverUrl, bookId: bookId)
     }
 
     private func postMessage(_ quote: SavedQuote) -> String {
@@ -657,7 +657,7 @@ struct ProfileQuotesSection: View {
             onDelete: { change { try await api.deleteQuote(id: quote.id) } },
             onReport: { reporting = ReportTarget(id: quote.id) },
             onShareCard: {
-                card = QuoteCard.Request(body: quote.body, title: quote.bookTitle ?? "", author: quote.bookAuthors?.first, coverUrl: quote.bookCoverUrl)
+                card = QuoteCard.Request(body: quote.body, title: quote.bookTitle ?? "", author: quote.bookAuthors?.first, coverUrl: quote.bookCoverUrl, bookId: quote.bookId)
             }
         )
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -695,10 +695,11 @@ struct QuoteCardSheet: View {
     var body: some View {
         SharePictureSheet(
             title: "Share as picture",
-            footnote: "The card names the book and its author, not you.",
+            footnote: "The card names the book and its author, not you. \(QuoteCard.linkNote)",
             fileName: QuoteCard.fileName(title: request.title),
             accessibilityLabel: "The quote on a card",
-            problem: { QuoteCard.problem(body: QuoteCopy.clean(request.body), shape: $0) }
+            problem: { QuoteCard.problem(body: QuoteCopy.clean(request.body), shape: $0) },
+            link: QuoteCopy.link(bookId: request.bookId)
         ) { shape, look in
             try await api.quoteCard(request, shape: shape, look: look)
         }

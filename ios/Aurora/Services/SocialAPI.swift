@@ -447,9 +447,12 @@ struct ClubInvite: Decodable, Identifiable {
     let expiresAt: String
     let maxUses: Int?
     let useCount: Int
+    /// Made with Share on the club's vote or Up next: it also shows the books.
+    let forShare: Bool
 
     enum CodingKeys: String, CodingKey {
         case id, code, role
+        case forShare = "for_share"
         case expiresAt = "expires_at"
         case maxUses = "max_uses"
         case useCount = "use_count"
@@ -457,7 +460,7 @@ struct ClubInvite: Decodable, Identifiable {
 
     /// XXXXX-XXXXX, easier to read aloud (src/domain/invites.ts).
     var formattedCode: String { InviteCode.format(code) }
-    var link: URL { AppConfig.webURL.appending(path: "join/\(code)") }
+    var link: URL { InviteCode.link(code) }
 }
 
 enum InviteCode {
@@ -471,6 +474,8 @@ enum InviteCode {
         guard c.count == 10 else { return c }
         return "\(c.prefix(5))-\(c.suffix(5))"
     }
+
+    static func link(_ code: String) -> URL { AppConfig.webURL.appending(path: "join/\(code)") }
 
     /// The code from a pasted invite link (…/join/CODE) or the code itself.
     static func extract(from input: String) -> String {
@@ -486,12 +491,15 @@ struct ClubBook: Decodable, Identifiable, Hashable {
     let id: UUID
     let status: String
     let bookId: UUID
+    /// When the club made it the current book; nil until then, and where it isn't asked for.
+    var startedAt: String?
     let finishBy: String?
     let book: BookSummary
 
     enum CodingKeys: String, CodingKey {
         case id, status, book
         case bookId = "book_id"
+        case startedAt = "started_at"
         case finishBy = "finish_by"
     }
 }
@@ -1545,19 +1553,22 @@ extension AuroraAPI {
         let role: ClubRole
         /// The club's emblem and motto, so the invite looks like the club.
         let look: ClubLook
+        /// What the club is voting on or has up next, for a link made with Share; nil for an ordinary invite.
+        let showing: ClubShowing?
         enum CodingKeys: String, CodingKey {
             case clubId = "club_id"
             case clubName = "club_name"
             case memberCount = "member_count"
-            case role
+            case role, showing
         }
 
-        init(clubId: UUID, clubName: String, memberCount: Int, role: ClubRole, look: ClubLook = .empty) {
+        init(clubId: UUID, clubName: String, memberCount: Int, role: ClubRole, look: ClubLook = .empty, showing: ClubShowing? = nil) {
             self.clubId = clubId
             self.clubName = clubName
             self.memberCount = memberCount
             self.role = role
             self.look = look
+            self.showing = showing
         }
 
         init(from decoder: Decoder) throws {
@@ -1568,6 +1579,7 @@ extension AuroraAPI {
             role = try c.decode(ClubRole.self, forKey: .role)
             // The emblem and motto ride on the same row; none before they're live.
             look = (try? ClubLook(from: decoder)) ?? .empty
+            showing = try? c.decodeIfPresent(ClubShowing.self, forKey: .showing)
         }
     }
 
@@ -1781,8 +1793,9 @@ extension AuroraAPI {
     func chooseClubBook(clubId: UUID, bookId: UUID, status: String) async throws {
         struct Status: Encodable { let status: String }
         if status == "current" {
+            // Picking the current book again leaves it be, or its "Reading since" would start over.
             try await client.from("club_books").update(Status(status: "finished"), returning: .minimal)
-                .eq("club_id", value: clubId.uuidString).eq("status", value: "current").execute()
+                .eq("club_id", value: clubId.uuidString).eq("status", value: "current").neq("book_id", value: bookId.uuidString).execute()
         }
         struct Row: Encodable {
             let club_id: UUID
@@ -2174,13 +2187,21 @@ extension AuroraAPI {
         }
     }
 
-    /// Nominating → voting → closed (picks the winner).
-    func advanceRound(_ id: UUID) async throws {
-        struct Params: Encodable { let p_round: UUID }
+    /// Nominating → voting → closed (picks the winner). `from` is the step the page showed, so a
+    /// repeat tap can't skip one.
+    func advanceRound(_ id: UUID, from status: String) async throws {
+        struct Params: Encodable {
+            let p_round: UUID
+            let p_from: String
+        }
         do {
-            try await client.rpc("advance_round", params: Params(p_round: id)).execute()
+            try await client.rpc("advance_round", params: Params(p_round: id, p_from: status)).execute()
         } catch let error as PostgrestError {
-            throw SocialError.message(error.message.contains("at least one") ? "Nominate at least one book first." : "Couldn't move the round on.")
+            // The website says the same (advanceRoundError in the vote page's actions.ts).
+            throw SocialError.message(
+                error.message.contains("at least one") ? "Nominate at least one book first."
+                    : error.message.contains("nobody has voted") ? "Nobody has voted yet, so there's no winner to pick."
+                    : "Couldn't move the round on.")
         }
     }
 

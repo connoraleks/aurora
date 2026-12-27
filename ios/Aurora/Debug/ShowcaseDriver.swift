@@ -203,6 +203,17 @@ enum ShowcaseDriver {
             return [.wait(2), .tap("Books…"), .wait(2), .tap("A Map of Quiet Rivers…"), .wait(2.5)]
         case "club-vote":
             return [.wait(2), .tap("Next book vote…"), .wait(2.5)]
+        // Sharing the vote, or Up next (`-showcaseHome clubadmin`, or `clubadmin+novote` for Up next),
+        // and the switch that lets members (from `showcase-club`).
+        case "club-vote-share":
+            return [.wait(2.5), .tap("Share"), .wait(2.5)]
+        case "club-upnext-share":
+            return [.wait(2.5), .scroll(620, 0.6), .wait(1)]
+        case "club-sharing":
+            return [.wait(2.5), .tap("Club settings"), .wait(2.5), .scroll(900, 0.6), .wait(1)]
+        // With `-showcaseHome sociable,nominating`: what to choose from before you type.
+        case "club-vote-nominate":
+            return [.wait(2.5), .tap("Nominate a book"), .wait(2.5)]
         case "club-vote-book":
             return [.wait(2), .tap("Next book vote…"), .wait(2), .tap("Ember Season…"), .wait(2.5)]
         case "club-discussion":

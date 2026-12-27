@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 /// when a drag is over it, which book that is, and when it leaves. The shelves show only in between.
 extension BookActions {
     static func dragURL(_ entry: ShelfEntry) -> URL {
-        AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())")
+        AppConfig.bookURL(entry.bookId)
     }
 
     /// The shelf entry behind a dropped book link, if it's one of yours.

@@ -261,7 +261,6 @@ describe("every function that reads past the tables' rules", () => {
       "book_reader_stats",
       "club_leaderboard",
       "club_superlatives",
-      "owner_is_reading", // of a file its owner shared with a club: it takes one of their copies
       "competition_pages",
       "duel_score",
       "reader_goals",

@@ -173,9 +173,15 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
 
   if (place.data.clubId) {
     const clubId = place.data.clubId;
-    // Only one current read per club: moving a new book to current finishes the old one.
+    // Only one current read per club: moving a new book to current finishes the old one. Picking
+    // the current book again leaves it be, or its "Reading since" would start over.
     if (place.data.clubStatus === "current") {
-      await supabase.from("club_books").update({ status: "finished" }).eq("club_id", clubId).eq("status", "current");
+      await supabase
+        .from("club_books")
+        .update({ status: "finished" })
+        .eq("club_id", clubId)
+        .eq("status", "current")
+        .neq("book_id", bookId);
     }
     const { error } = await supabase
       .from("club_books")

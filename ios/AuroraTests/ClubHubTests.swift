@@ -70,6 +70,25 @@ final class ClubHubTests: XCTestCase {
         XCTAssertEqual(ClubHub.finishBy("2026-12-20", today: "2026-12-26"), "December 20 · 6 days ago")
     }
 
+    func testReadingSince() throws {
+        let now = try XCTUnwrap(Timestamp.date("2026-12-27T17:00:00Z"))
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        func since(_ startedAt: String?) -> String? { ClubHub.readingSince(startedAt, now: now, zone: zone) }
+        XCTAssertNil(since(nil))
+        XCTAssertEqual(since("2026-12-27T15:00:00Z"), "Started today")
+        // Still the 26th in New York.
+        XCTAssertEqual(since("2026-12-27T03:00:00Z"), "Reading since December 26 · 1 day")
+        XCTAssertEqual(since("2026-12-19T15:08:39.509496+00:00"), "Reading since December 19 · 8 days")
+        XCTAssertEqual(since("2026-12-14T17:00:00Z"), "Reading since December 14 · 13 days")
+        XCTAssertEqual(since("2026-12-13T17:00:00Z"), "Reading since December 13 · 2 weeks")
+        XCTAssertEqual(since("2026-10-28T17:00:00Z"), "Reading since October 28 · 8 weeks")
+        XCTAssertEqual(since("2026-10-27T17:00:00Z"), "Reading since October 27 · 2 months")
+        XCTAssertEqual(since("2025-12-28T17:00:00Z"), "Reading since December 28, 2025 · 11 months")
+        XCTAssertEqual(since("2025-12-27T17:00:00Z"), "Reading since December 27, 2025 · 1 year")
+        // A clock that runs ahead.
+        XCTAssertEqual(since("2026-12-28T17:00:00Z"), "Started today")
+    }
+
     func testNoMeeting() {
         XCTAssertEqual(ClubHub.noMeeting(isAdmin: true), "Nothing scheduled. Optional.")
         XCTAssertEqual(ClubHub.noMeeting(isAdmin: false), "Nothing scheduled yet.")

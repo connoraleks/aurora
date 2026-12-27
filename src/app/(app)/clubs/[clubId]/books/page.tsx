@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Chevron } from "@/components/ui/menu-icons";
 import { BookCoverLink, BookTitleLink } from "@/components/book-links";
+import { ClubShareHeader } from "@/components/club-share";
 import { ClubFinishBy } from "@/components/club-finish-by";
 import { ClubFinishShare } from "@/components/club-finish-share";
 import { ClubQuestBars } from "@/components/league";
@@ -17,9 +18,12 @@ import { Popover } from "@/components/ui/popover";
 import { ProgressBar } from "@/components/ui/progress";
 import { menuItem } from "@/components/ui/menu";
 import { describeInMyFormat } from "@/domain/chapters";
+import { sharesOn } from "@/domain/club-showing";
+import { readingSince } from "@/domain/club-hub";
 import { describeProgress } from "@/domain/progress";
 import { shareCardFileName } from "@/domain/share-card";
 import { dayKey } from "@/domain/stats";
+import { getClubShowing } from "@/lib/club-showing";
 import { getClubQuests } from "@/lib/competition";
 import {
   getBookChapters,
@@ -51,7 +55,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
   const current = club.currentBooks.find((cb) => cb.status === "current");
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
-  const [viewer, progress, chapterData, race, readingNow, quests, finished, unread, timeZone] = await Promise.all([
+  const [viewer, progress, chapterData, race, readingNow, quests, finished, unread, timeZone, showing] = await Promise.all([
     getViewer(),
     current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
     current ? getBookChapters(current.book_id) : Promise.resolve(null),
@@ -61,7 +65,12 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
     getFinishedClubBooks(club.id, 200),
     getClubDiscussionUnread(club.id),
     getViewerTimeZone(),
+    upNext.length > 0 ? getClubShowing(club.id) : Promise.resolve(null),
   ]);
+  // While a round is open its own page shares it, and a link would show the round, not these.
+  const shares = sharesOn("up_next", showing);
+  const today = dayKey(new Date(), timeZone);
+  const since = readingSince(current?.started_at ?? null, today, timeZone);
   const myProgress = progress.find((p) => p.user_id === viewer?.id);
   const chapters = chapterData?.chapters ?? [];
   // Where others are, in the viewer's own format ("Ch. 12 · about p. 210 in yours").
@@ -140,6 +149,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                   <div className="flex min-w-0 flex-col gap-1">
                     <BookTitleLink book={current.book} className="text-xl" />
                     <span className="text-sm text-ink-muted">{current.book.authors.join(", ")}</span>
+                    {since && <span className="text-xs text-ink-muted">{since}</span>}
                     <div className="mt-2 flex flex-wrap gap-2">
                       <ButtonLink href={`/clubs/${club.id}/books/${current.id}`} size="sm">
                         Discussion
@@ -161,7 +171,7 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                   clubBookId={current.id}
                   title={current.book.title}
                   finishBy={current.finish_by}
-                  today={dayKey(new Date(), timeZone)}
+                  today={today}
                   canEdit={isAdmin}
                 />
 
@@ -211,14 +221,31 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Up next</CardTitle>
-            {isAdmin && (
-              <ButtonLink href={`/books/add?club=${club.id}&as=upcoming`} variant="ghost" edge="end" size="sm">
-                Add a book
-              </ButtonLink>
-            )}
-          </CardHeader>
+          {showing && shares ? (
+            <ClubShareHeader
+              clubId={club.id}
+              clubName={club.name}
+              showing={showing}
+              aside={
+                isAdmin && (
+                  <ButtonLink href={`/books/add?club=${club.id}&as=upcoming`} variant="ghost" size="sm">
+                    Add a book
+                  </ButtonLink>
+                )
+              }
+            >
+              <CardTitle>Up next</CardTitle>
+            </ClubShareHeader>
+          ) : (
+            <CardHeader>
+              <CardTitle>Up next</CardTitle>
+              {isAdmin && (
+                <ButtonLink href={`/books/add?club=${club.id}&as=upcoming`} variant="ghost" edge="end" size="sm">
+                  Add a book
+                </ButtonLink>
+              )}
+            </CardHeader>
+          )}
           <CardBody className="flex flex-col gap-3">
             {upNext.length === 0 ? (
               <p className="text-sm text-ink-muted">
@@ -262,17 +289,20 @@ export default async function ClubBooksPage({ params }: PageProps<"/clubs/[clubI
                     </li>
                   ))}
                 </ul>
-                <SharePictureButton
-                  label={upNext.length > 1 ? `Share ${upNext[0].book.title} as our next pick` : "Share our next pick"}
-                  variant="ghost"
-                  request={{
-                    endpoint: "/api/v1/share-card",
-                    payload: { kind: "club_pick", clubBookId: upNext[0].id },
-                    linkPath: `/books/${upNext[0].book.id}`,
-                    fileName: shareCardFileName("club_pick", club.name),
-                    alt: `${club.name}'s next pick, ${upNext[0].book.title}, on a picture to share`,
-                  }}
-                />
+                {/* Everyone else can still share the next book by itself. */}
+                {!shares && (
+                  <SharePictureButton
+                    label={upNext.length > 1 ? `Share ${upNext[0].book.title} as our next pick` : "Share our next pick"}
+                    variant="ghost"
+                    request={{
+                      endpoint: "/api/v1/share-card",
+                      payload: { kind: "club_pick", clubBookId: upNext[0].id },
+                      linkPath: `/books/${upNext[0].book.id}`,
+                      fileName: shareCardFileName("club_pick", club.name),
+                      alt: `${club.name}'s next pick, ${upNext[0].book.title}, on a picture to share`,
+                    }}
+                  />
+                )}
               </>
             )}
           </CardBody>

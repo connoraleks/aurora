@@ -2,8 +2,8 @@ import Foundation
 
 /// Reading moments as pictures to share: a finished book, a reading streak, a club's pick, a
 /// club's finish (ClubFinish), a year in books, a month in books (MonthWrap), a reader portrait, a library card, the bookmark,
-/// stack and top shelf (ReadingPicture), a year in color (YearColor), a reading match with a friend (ReadingMatch), and the books up for a
-/// vote (PickVote). The website draws them (POST /api/v1/share-card) from the reader's own data,
+/// stack and top shelf (ReadingPicture), a year in color (YearColor), a reading match with a friend (ReadingMatch), the books up for a
+/// vote (PickVote), and what a club is voting on or has up next (ClubShowing). The website draws them (POST /api/v1/share-card) from the reader's own data,
 /// square or tall, Night or Paper, the same shapes and looks as the quote card (QuoteCard), so
 /// a picture looks the same from the app and the site. Mirrors src/domain/share-card.ts.
 /// Each picture carries bookworms.live and never the reader's name. The one exception is the
@@ -35,11 +35,22 @@ enum ShareCard {
         case readingMatch(friendId: UUID, named: Bool)
         /// The books up for your vote, with its address; once it's over, the count.
         case pickVote(code: String)
+        /// What a club is voting on or has up next (ClubShowing). Its link lets people join.
+        case clubShowing(clubId: UUID, clubName: String, stage: ClubShowing.Stage, code: String)
     }
 
-    /// Sharing your page's plain link, under the library card: the line and its button.
-    static let profileLinkPrompt = "Or send only the link to your page."
-    static let profileLinkLabel = "Share my profile"
+    /// A link to send without the picture, last on the sheet: its address, the line over the
+    /// button and the button.
+    struct PlainLink: Equatable {
+        let url: URL
+        let prompt: String
+        let label: String
+    }
+
+    /// Your page's, under the library card.
+    static func profilePlainLink(username: String) -> PlainLink {
+        PlainLink(url: profileLink(username: username), prompt: "Or send only the link to your page.", label: "Share my profile")
+    }
 
     static func profileLink(username: String) -> URL {
         AppConfig.webURL.appending(path: "people/\(username)")
@@ -71,6 +82,7 @@ enum ShareCard {
             case .readingMatch(let friendId, _): ["kind": "reading_match", "friendId": friendId.uuidString.lowercased()]
             // The website draws your latest vote: the only one the app ever shows.
             case .pickVote: ["kind": "pick_vote"]
+            case .clubShowing(let clubId, _, _, _): ["kind": "club_showing", "clubId": clubId.uuidString.lowercased()]
             }
         }
 
@@ -91,6 +103,7 @@ enum ShareCard {
             case .yearColor(let year): YearColor.fileName(year)
             case .readingMatch: ReadingMatch.fileName
             case .pickVote: PickVote.Picture.fileName
+            case .clubShowing(_, let clubName, _, _): ClubShowing.Share.fileName(clubName: clubName)
             }
         }
 
@@ -100,14 +113,22 @@ enum ShareCard {
         var link: URL {
             switch moment {
             case .finished(let bookId, _), .clubPick(_, let bookId, _, _), .clubFinish(_, let bookId, _):
-                AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")
+                AppConfig.bookURL(bookId)
             case .libraryCard(let username, true), .checkoutCard(let username, true):
                 ShareCard.profileLink(username: username)
             case .pickVote(let code):
                 PickVote.link(code: code)
+            case .clubShowing(_, _, _, let code):
+                InviteCode.link(code)
             case .streak, .year, .month, .portrait, .libraryCard, .checkoutCard, .reading, .yearColor, .readingMatch:
                 AppConfig.webURL
             }
+        }
+
+        /// The link alone, for a picture whose link is worth sending without it.
+        var plainLink: PlainLink? {
+            guard case .clubShowing = moment else { return nil }
+            return PlainLink(url: link, prompt: ClubShowing.Share.linkPrompt, label: ClubShowing.Share.linkButton)
         }
 
         /// Read out for the picture.
@@ -126,6 +147,7 @@ enum ShareCard {
             case .yearColor: YearColor.alt
             case .readingMatch: ReadingMatch.alt
             case .pickVote: PickVote.Picture.alt
+            case .clubShowing(_, let clubName, let stage, _): ClubShowing.Share.alt(clubName: clubName, stage: stage)
             }
         }
 
@@ -146,6 +168,7 @@ enum ShareCard {
             case .yearColor: YearColor.note
             case .readingMatch(_, let named): ReadingMatch.note(named: named)
             case .pickVote: PickVote.Picture.note
+            case .clubShowing: ClubShowing.Share.note
             }
         }
 

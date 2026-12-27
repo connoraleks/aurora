@@ -3,16 +3,18 @@ import { createTestDb, type TestDb } from "./harness";
 
 /** Lending book files in a club (20270404000300_book_file_lending.sql): the copies are counted right, and the switch turns it all off. */
 
+type Reader = { user_id: string | null; name: string | null; offline_until: string | null; wanted: boolean };
 type SharedFile = {
   id: string;
   copies: number;
   free: number;
-  back_by: string | null;
-  my_loan: { id: string; open: boolean } | null;
-  loans: { id: string; user_id: string; recalled: boolean }[] | null;
+  readers: Reader[];
+  my_request: { days: number; status: string } | null;
+  requests: { id: string; user_id: string; days: number }[] | null;
   book: { title: string };
 };
-type Lending = { can_lend: boolean; servers: { id: string }[]; loans: { id: string; open: boolean; title: string }[]; lent: { out: number; copies: number }[] };
+type Opened = { open: boolean; why?: string; readers?: Reader[]; way_in?: { ticket: string; address: string } | null };
+type Lending = { can_lend: boolean; servers: { id: string }[]; offline: { file_id: string; phone: string; until: string; keep: boolean }[]; lent: { copies: number; readers: Reader[] }[] };
 
 const KEY = "0123456789abcdef0123456789abcdef";
 let db: TestDb;
@@ -29,12 +31,26 @@ let fileId: string;
 const one = async <T>(user: string | null, sql: string, params: unknown[] = []) => (await db.as(user, (q) => q<{ v: T }>(`select ${sql} as v`, params)))[0].v;
 const share = (copies = 1, club = clubId, book = bookId) => one<string>(owner, "public.share_book_file($1, $2, $3, $4, 'ebook', $5)", [club, server.id, KEY, book, copies]);
 const files = async (user: string, club = clubId) => (await one<{ can_lend: boolean; files: SharedFile[] }>(user, "public.club_book_files($1)", [club])).files;
-const borrow = (user: string, club = clubId) => one<string>(user, "public.borrow_book_file($1, $2)", [fileId, club]);
 const PHONE = "11111111-1111-4111-8111-111111111111";
 const IPAD = "22222222-2222-4222-8222-222222222222";
-/** From a phone or iPad whose file is gone, or from the website (`null`). */
-const giveBack = (user: string, loan: string, phone: string | null) => one(user, "public.return_book_file($1, $2)", [loan, phone]);
-const ticket = (user: string, loan: string, phone = PHONE) => one<{ ticket: string; address: string } | null>(user, "public.loan_ticket($1, $2)", [loan, phone]);
+const open = (user: string, phone = PHONE) => one<Opened>(user, "public.open_book_file($1, $2)", [fileId, phone]);
+const stillOpen = (user: string, phone = PHONE) => one<Opened>(user, "public.keep_book_open($1, $2)", [fileId, phone]);
+const close = (user: string, phone = PHONE) => one(user, "public.close_book_file($1, $2)", [fileId, phone]);
+const ticket = (user: string, phone = PHONE) => one<{ ticket: string } | null>(user, "public.book_file_ticket($1, $2)", [fileId, phone]);
+/** This much later, as far as somebody's open book is concerned. */
+const later = (user: string, time: string) => db.admin("update public.file_readers set seen_at = seen_at - $2::interval, offline_until = offline_until - $2::interval where reader_id = $1", [user, time]);
+const ask = (user: string, days = 3) => one(user, "public.ask_for_offline($1, $2)", [fileId, days]);
+async function answer(yes: boolean) {
+  const [{ requests }] = await files(owner);
+  await one(owner, "public.answer_offline_request($1, $2)", [requests![0].id, yes]);
+}
+const takeOffline = (user: string, phone = PHONE) => one<Opened>(user, "public.take_book_offline($1, $2)", [fileId, phone]);
+async function goOffline(user: string, days = 3) {
+  await ask(user, days);
+  await answer(true);
+  expect(await takeOffline(user)).toMatchObject({ open: true });
+}
+const told = async (user: string) => (await db.admin<{ kind: string }>("select kind from public.notifications where user_id = $1 and kind like 'file_%' order by created_at", [user])).map((n) => n.kind);
 const check = (t: string, secret = server.secret) =>
   db.asServer(async (q) => (await q<{ v: unknown }>("select public.check_book_ticket($1, $2, $3) as v", [server.id, secret, t]))[0].v);
 const lending = (user: string) => one<Lending>(user, "public.my_book_lending()");
@@ -65,6 +81,8 @@ afterAll(() => db?.close());
 
 beforeEach(async () => {
   await db.admin("delete from public.shared_files");
+  await db.admin("delete from public.notifications");
+  await db.admin("delete from app.notify_log");
   await db.admin("update app.book_lending set is_on = true, every_club = false");
   await db.admin("update public.user_books set status = 'want_to_read', private = false where user_id = $1", [owner]);
   fileId = await share();
@@ -107,112 +125,219 @@ describe("connecting a computer", () => {
 });
 
 describe("the copies", () => {
-  it("lends one copy to one reader at a time", async () => {
-    expect(await files(ana)).toMatchObject([{ copies: 1, free: 1, my_loan: null, loans: null, book: { title: "Ours to Lend" } }]);
-    const loan = await borrow(ana);
-    expect(await borrow(ana)).toBe(loan);
-    await expect(borrow(ben)).rejects.toThrow(/all_out/);
-    expect(await files(ben)).toMatchObject([{ free: 0, back_by: expect.any(String), my_loan: null, loans: null }]);
-    expect(await files(owner)).toMatchObject([{ loans: [{ user_id: ana, recalled: false }] }]);
-    await giveBack(ana, loan, PHONE);
-    await borrow(ben);
+  it("one copy is open for one reader at a time, and free the moment they close it", async () => {
+    expect(await files(ana)).toMatchObject([{ copies: 1, free: 1, readers: [], my_request: null, requests: null, book: { title: "Ours to Lend" } }]);
+    expect(await open(ana)).toMatchObject({ open: true, way_in: { address: "https://books.example.com" } });
+    expect(await open(ben)).toMatchObject({ open: false, why: "in_use", readers: [{ user_id: ana, offline_until: null }] });
+    expect(await files(ben)).toMatchObject([{ free: 0, readers: [{ user_id: ana, name: expect.any(String) }] }]);
+    await close(ana);
+    expect(await open(ben)).toMatchObject({ open: true });
   });
 
-  it("lends as many as its owner has", async () => {
+  it("as many can read as its owner has copies", async () => {
     await share(2);
-    await borrow(ana);
-    await borrow(ben);
+    expect(await open(ana)).toMatchObject({ open: true });
+    expect(await open(ben)).toMatchObject({ open: true });
     expect(await files(owner)).toMatchObject([{ copies: 2, free: 0 }]);
   });
 
-  it("keeps one for its owner while they read it", async () => {
-    await db.admin("update public.user_books set status = 'reading' where user_id = $1", [owner]);
-    expect(await files(ana)).toMatchObject([{ free: 0, back_by: null }]);
-    await expect(borrow(ana)).rejects.toThrow(/all_out/);
+  it("is free after a minute without a word, and theirs again when they come back to it", async () => {
+    await open(ana);
+    await later(ana, "50 seconds");
+    expect(await stillOpen(ana)).toMatchObject({ open: true });
+    await later(ana, "50 seconds");
+    expect(await open(ben)).toMatchObject({ why: "in_use" });
+    await later(ana, "20 seconds");
+    expect(await ticket(ana)).toBeNull();
+    expect(await files(ben)).toMatchObject([{ free: 1, readers: [] }]);
+    expect(await stillOpen(ana)).toMatchObject({ open: true });
+    await later(ana, "2 minutes");
+    await open(ben);
+    expect(await stillOpen(ana)).toMatchObject({ open: false, why: "in_use", readers: [{ user_id: ben }] });
+  });
+
+  it("its owner always gets in, and the borrower is closed at once", async () => {
+    const { way_in } = await open(ana);
+    expect(await open(owner)).toMatchObject({ open: true, way_in: null });
+    expect(await check(way_in!.ticket)).toBeNull();
+    expect(await stillOpen(ana)).toMatchObject({ open: false, why: "owner" });
+    expect(await open(ana)).toMatchObject({ open: false, why: "in_use", readers: [{ user_id: owner }] });
+    await close(owner);
+    expect(await open(ana)).toMatchObject({ open: true });
+  });
+
+  it("closes only as many as the owner needs: the last to open one", async () => {
     await share(2);
-    await borrow(ana);
-    await expect(borrow(ben)).rejects.toThrow(/all_out/);
+    await open(ana);
+    await db.admin("update public.file_readers set opened_at = opened_at - interval '1 minute'");
+    await open(ben);
+    await open(owner);
+    expect(await stillOpen(ana)).toMatchObject({ open: true });
+    expect(await stillOpen(ben)).toMatchObject({ open: false, why: "owner" });
+  });
+
+  it("the owner's phone and iPad are one reader, and neither closes the other", async () => {
+    await share(2);
+    await open(owner);
+    await open(owner, IPAD);
+    expect(await stillOpen(owner)).toMatchObject({ open: true });
+    expect(await stillOpen(owner, IPAD)).toMatchObject({ open: true });
+    expect(await open(ana)).toMatchObject({ open: true });
+  });
+
+  it("follows a borrower to another of their devices", async () => {
+    const { way_in } = await open(ana);
+    expect(await open(ana, IPAD)).toMatchObject({ open: true });
+    expect(await stillOpen(ana)).toMatchObject({ open: false, why: "other_phone" });
+    expect(await check(way_in!.ticket)).toBeNull();
+    await close(ana);
+    expect(await stillOpen(ana, IPAD)).toMatchObject({ open: true });
   });
 
   it("counts a book once however many clubs it is shared with", async () => {
     await db.admin("update app.book_lending set every_club = true");
     expect(await share(1, otherClub)).toBe(fileId);
-    await borrow(ana);
-    await expect(borrow(ben, otherClub)).rejects.toThrow(/all_out/);
+    await open(ana);
+    expect(await files(ben, otherClub)).toMatchObject([{ free: 0 }]);
+    // Out of the one club, and still in the other.
+    await one(owner, "public.stop_sharing_file($1, $2)", [fileId, clubId]);
+    expect(await stillOpen(ana)).toMatchObject({ open: false, why: "not_shared" });
+    expect(await open(ben)).toMatchObject({ open: true });
   });
 
-  it("still counts a copy that was asked for back, until the phone says it is gone or its day has passed", async () => {
-    const loan = await borrow(ana);
-    await ticket(ana, loan);
-    await one(owner, "public.recall_book_file($1)", [loan]);
-    expect((await lending(ana)).loans).toMatchObject([{ id: loan, open: false }]);
-    expect((await lending(owner)).lent).toMatchObject([{ out: 1, copies: 1, loans: [{ id: loan, user_id: ana, recalled: true }] }]);
-    expect(await ticket(ana, loan)).toBeNull();
-    await expect(borrow(ben)).rejects.toThrow(/all_out/);
-    await expect(borrow(ana)).rejects.toThrow(/going_back/);
-    await db.admin("update public.file_loans set due_at = now() - interval '1 second' where id = $1", [loan]);
-    await borrow(ben);
+  it("says who has it, but no name to somebody they blocked", async () => {
+    await share(2);
+    await open(ana);
+    await db.admin("insert into public.blocks (blocker_id, blocked_id) values ($1, $2)", [ana, ben]);
+    expect(await files(ben)).toMatchObject([{ free: 1, readers: [{ user_id: null, name: null }] }]);
+    await db.admin("delete from public.blocks");
   });
 
-  it("a loan nobody's phone fetched is over at once", async () => {
-    const loan = await borrow(ana);
-    await giveBack(ana, loan, null);
-    await borrow(ben);
+  it("nobody closes, or changes, what isn't theirs", async () => {
+    await open(ana);
+    await close(ben);
+    await one(ben, "public.ask_for_file_back($1, $2)", [fileId, ana]);
+    await one(ana, "public.set_shared_copies($1, 9)", [fileId]);
+    await one(ana, "public.stop_sharing_file($1, $2)", [fileId, clubId]);
+    expect(await stillOpen(ana)).toMatchObject({ open: true });
+    expect(await files(owner)).toMatchObject([{ copies: 1 }]);
+    expect(await db.as(ben, (q) => q("select * from public.file_readers"))).toEqual([]);
+  });
+});
+
+describe("taking one offline", () => {
+  it("takes the owner's yes, and then counts for its owner too", async () => {
+    expect(await takeOffline(ana)).toMatchObject({ open: false, why: "not_allowed" });
+    await ask(ana, 3);
+    expect(await files(ana)).toMatchObject([{ my_request: { days: 3, status: "asked" }, requests: null, free: 1 }]);
+    expect(await files(ben)).toMatchObject([{ my_request: null, requests: null }]);
+    expect(await told(owner)).toEqual(["file_request"]);
+    await answer(true);
+    expect(await told(owner)).toEqual([]);
+    expect(await told(ana)).toEqual(["file_lent"]);
+    // Nothing is out before they save it.
+    expect(await files(ana)).toMatchObject([{ my_request: { status: "allowed" }, free: 1 }]);
+    const { way_in } = await takeOffline(ana);
+    expect(await check(way_in!.ticket)).toEqual({ for: "reader", file: KEY });
+    await later(ana, "2 days");
+    expect(await open(owner)).toMatchObject({ open: false, why: "offline", readers: [{ user_id: ana, offline_until: expect.any(String) }] });
+    expect(await open(ben)).toMatchObject({ why: "in_use" });
+    expect((await lending(ana)).offline).toMatchObject([{ file_id: fileId, phone: PHONE, keep: true }]);
+    // Reading it doesn't end it, and neither does closing it.
+    expect(await stillOpen(ana)).toMatchObject({ open: true });
+    await close(ana);
+    expect(await open(ana, IPAD)).toMatchObject({ open: false, why: "other_phone" });
+    await later(ana, "1 day");
+    expect((await lending(ana)).offline).toEqual([]);
+    expect(await open(owner)).toMatchObject({ open: true });
   });
 
-  it("a book on two of a reader's devices is back when it is gone from both", async () => {
-    const loan = await borrow(ana);
-    await ticket(ana, loan);
-    await ticket(ana, loan, IPAD);
-    await giveBack(ana, loan, PHONE);
-    await giveBack(ana, loan, null);
-    expect((await lending(ana)).loans).toMatchObject([{ id: loan, open: false }]);
-    await expect(borrow(ben)).rejects.toThrow(/all_out/);
-    await giveBack(ana, loan, IPAD);
-    await borrow(ben);
+  it("a no is kept to itself, and can't be asked again that day", async () => {
+    await ask(ana);
+    await answer(false);
+    expect(await told(ana)).toEqual([]);
+    expect(await files(ana)).toMatchObject([{ my_request: { status: "declined" } }]);
+    expect(await takeOffline(ana)).toMatchObject({ why: "not_allowed" });
+    await expect(ask(ana)).rejects.toThrow(/said_no/);
+    await db.admin("update public.file_requests set answered_at = now() - interval '25 hours'");
+    await ask(ana, 7);
+    expect(await files(owner)).toMatchObject([{ requests: [{ user_id: ana, days: 7 }] }]);
   });
 
-  it("lets no more than five of them in", async () => {
-    const loan = await borrow(ana);
-    for (const n of [1, 2, 3, 4, 5]) expect(await ticket(ana, loan, `${n}`.repeat(8) + "-0000-4000-8000-000000000000")).not.toBeNull();
-    expect(await ticket(ana, loan, IPAD)).toBeNull();
-    expect(await ticket(ana, loan, "11111111-0000-4000-8000-000000000000")).not.toBeNull();
+  it("can be taken back before the answer, and a yes is good for a week", async () => {
+    await ask(ana);
+    await one(ana, "public.cancel_offline_request($1)", [fileId]);
+    expect(await told(owner)).toEqual([]);
+    expect(await files(owner)).toMatchObject([{ requests: [] }]);
+    await ask(ana);
+    await answer(true);
+    await db.admin("update public.file_requests set answered_at = now() - interval '8 days'");
+    expect(await takeOffline(ana)).toMatchObject({ why: "not_allowed" });
+    await expect(ask(ana, 30)).rejects.toThrow(/file_requests_days/);
   });
 
-  it("still counts them when the computer is disconnected, and when the book is shared again", async () => {
-    const loan = await borrow(ana);
-    await ticket(ana, loan);
+  it("goes back early when the phone says it is gone", async () => {
+    await goOffline(ana);
+    await one(ana, "public.return_book_file($1, $2)", [fileId, IPAD]);
+    expect(await open(ben)).toMatchObject({ why: "in_use" });
+    await one(ana, "public.return_book_file($1, $2)", [fileId, PHONE]);
+    expect(await open(ben)).toMatchObject({ open: true });
+  });
+
+  it("asked back, it is still out until the phone hears", async () => {
+    await goOffline(ana);
+    const back = await ticket(ana);
+    await one(owner, "public.ask_for_file_back($1, $2)", [fileId, ana]);
+    expect(await told(ana)).toEqual(["file_lent", "file_asked_back"]);
+    expect(await check(back!.ticket)).toBeNull();
+    expect((await lending(ana)).offline).toMatchObject([{ keep: false }]);
+    expect(await stillOpen(ana)).toMatchObject({ open: false, why: "owner" });
+    expect(await open(owner)).toMatchObject({ why: "offline", readers: [{ user_id: ana, wanted: true }] });
+    await one(ana, "public.return_book_file($1, $2)", [fileId, PHONE]);
+    expect(await open(owner)).toMatchObject({ open: true });
+  });
+
+  it("another yes adds its days", async () => {
+    await goOffline(ana, 1);
+    await ask(ana, 3);
+    const before = Date.parse((await lending(ana)).offline[0].until);
+    await answer(true);
+    expect(Date.parse((await lending(ana)).offline[0].until) - before).toBe(3 * 86_400_000);
+    expect(await files(ana)).toMatchObject([{ my_request: null }]);
+  });
+
+  it("still counts when the computer is disconnected and the book shared again", async () => {
+    await goOffline(ana);
     const second = (await connect(owner))!;
     await db.admin("update public.shared_files set server_id = $1", [second.id]);
     await one(owner, "public.forget_book_server($1)", [second.id]);
     expect(await files(ana)).toEqual([]);
-    expect((await lending(ana)).loans).toMatchObject([{ open: false }]);
+    expect((await lending(ana)).offline).toMatchObject([{ keep: false }]);
     await share();
-    await expect(borrow(ben)).rejects.toThrow(/all_out/);
+    expect(await open(ben)).toMatchObject({ why: "in_use" });
   });
 
-  it("nobody returns, recalls or changes what isn't theirs", async () => {
-    const loan = await borrow(ana);
-    await giveBack(ben, loan, PHONE);
-    await one(ben, "public.recall_book_file($1)", [loan]);
-    await one(ana, "public.set_shared_copies($1, 9)", [fileId]);
-    await one(ana, "public.stop_sharing_file($1, $2)", [fileId, clubId]);
-    expect((await lending(ana)).loans).toMatchObject([{ id: loan, open: true }]);
-    expect(await files(owner)).toMatchObject([{ copies: 1 }]);
+  it("the owner is only closed out by offline copies", async () => {
+    await share(2);
+    await goOffline(ana);
+    await open(ben);
+    expect(await open(owner)).toMatchObject({ open: true });
+    expect(await stillOpen(ben)).toMatchObject({ why: "owner" });
+    expect(await stillOpen(ana)).toMatchObject({ open: true });
   });
 });
 
 describe("who gets in", () => {
-  it("a ticket opens the one file that was borrowed, on that computer, while the loan is open", async () => {
-    const loan = await borrow(ana);
-    expect(await ticket(ben, loan)).toBeNull();
-    const t = (await ticket(ana, loan))!;
-    expect(t.address).toBe("https://books.example.com");
-    expect(await check(t.ticket)).toEqual({ for: "loan", file: KEY });
-    expect(await check(t.ticket, "wrong")).toBeNull();
+  it("a ticket opens the one file, on that computer, for the device that has it open", async () => {
+    const { way_in } = await open(ana);
+    expect(await ticket(ben)).toBeNull();
+    expect(await ticket(ana, IPAD)).toBeNull();
+    expect(await check(way_in!.ticket)).toEqual({ for: "reader", file: KEY });
+    expect(await check((await ticket(ana))!.ticket)).toEqual({ for: "reader", file: KEY });
+    expect(await check(way_in!.ticket, "wrong")).toBeNull();
     expect(await check("wrong")).toBeNull();
-    await one(owner, "public.recall_book_file($1)", [loan]);
-    expect(await check(t.ticket)).toBeNull();
+    await close(ana);
+    expect(await check(way_in!.ticket)).toBeNull();
   });
 
   it("its owner gets in to all of it", async () => {
@@ -224,19 +349,20 @@ describe("who gets in", () => {
 
   it("only the club sees it, and not someone blocked", async () => {
     expect(await files(outsider)).toEqual([]);
-    await expect(borrow(outsider)).rejects.toThrow(/not_shared/);
-    const loan = await borrow(ana);
+    expect(await open(outsider)).toEqual({ open: false, why: "not_shared", readers: [] });
+    await expect(ask(outsider)).rejects.toThrow(/not_shared/);
+    await open(ana);
     await db.admin("insert into public.blocks (blocker_id, blocked_id) values ($1, $2)", [owner, ana]);
     expect(await files(ana)).toEqual([]);
-    expect(await ticket(ana, loan)).toBeNull();
+    expect(await stillOpen(ana)).toMatchObject({ open: false, why: "not_shared" });
     await db.admin("delete from public.blocks");
   });
 
-  it("a loan ends when the borrower leaves the club", async () => {
-    const loan = await borrow(ana);
-    const t = (await ticket(ana, loan))!;
+  it("a book closes when its reader leaves the club", async () => {
+    const { way_in } = await open(ana);
     await db.admin("delete from public.club_memberships where club_id = $1 and user_id = $2", [clubId, ana]);
-    expect(await check(t.ticket)).toBeNull();
+    expect(await check(way_in!.ticket)).toBeNull();
+    expect(await stillOpen(ana)).toMatchObject({ why: "not_shared" });
     await db.admin("insert into public.club_memberships (club_id, user_id, role) values ($1, $2, 'member')", [clubId, ana]);
   });
 
@@ -253,17 +379,19 @@ describe("who gets in", () => {
 describe("the switch", () => {
   it("starts on, for every club", () => expect(atFirst).toEqual([{ is_on: true, every_club: true }]));
 
-  it("ends every loan at once and hides it all, and only operators turn it", async () => {
-    const loan = await borrow(ana);
-    const t = (await ticket(ana, loan))!;
+  it("closes every book at once and hides it all, and only operators turn it", async () => {
+    await share(2);
+    await goOffline(ben);
+    const { way_in } = await open(ana);
     await expect(one(owner, "public.operator_set_book_lending(false, false)")).rejects.toThrow(/operators only/);
     await db.admin("insert into app.operators (user_id) values ($1)", [ben]);
+    expect(await one(ben, "public.operator_book_lending()")).toMatchObject({ open: 2 });
     await one(ben, "public.operator_set_book_lending(false, true)");
-    expect(await check(t.ticket)).toBeNull();
-    expect(await ticket(ana, loan)).toBeNull();
-    expect((await lending(ana)).loans).toMatchObject([{ open: false }]);
+    expect(await check(way_in!.ticket)).toBeNull();
+    expect(await stillOpen(ana)).toMatchObject({ open: false, why: "not_shared" });
+    expect((await lending(ben)).offline).toMatchObject([{ keep: false }]);
     expect(await one(ana, "public.club_book_files($1)", [clubId])).toEqual({ can_lend: false, files: [] });
-    await expect(borrow(ben)).rejects.toThrow(/not_shared/);
+    expect(await open(ana)).toMatchObject({ why: "not_shared" });
   });
 
   it("is only on for the clubs that were chosen", async () => {

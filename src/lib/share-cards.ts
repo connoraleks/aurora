@@ -37,6 +37,8 @@ import { CLUB_FINISH_MIN_RATINGS, type ClubFinishCardData } from "@/domain/club-
 import { matchedBooks, readingMatchData, type RatedCopy, type ReadingMatchData } from "@/domain/reading-match";
 import { loadClubLook } from "@/lib/club-look";
 import type { PageTheme } from "@/domain/profile-space";
+import { clubShowingCard, type ClubShowingCardData } from "@/domain/club-showing";
+import { loadClubShowing } from "@/lib/club-showing";
 import { pickVoteCard, type PickVoteCardData } from "@/domain/pick-vote";
 import { loadMyPickVote } from "@/lib/pick-vote";
 import { loadPrivateBookIds } from "@/lib/private-books";
@@ -567,4 +569,14 @@ export async function loadReadingMatchCard(supabase: SupabaseClient, userId: str
 export async function loadPickVoteCard(supabase: SupabaseClient): Promise<PickVoteCardData | null> {
   const { vote } = await loadMyPickVote(supabase);
   return vote && pickVoteCard(vote);
+}
+
+/** Null for someone who may not share the club's vote, as well as when there are no books in it. */
+export async function loadClubShowingCard(supabase: SupabaseClient, clubId: string): Promise<ClubShowingCardData | null> {
+  const [showing, look, { data: club }] = await Promise.all([
+    loadClubShowing(supabase, clubId),
+    loadClubLook(supabase, clubId),
+    supabase.from("clubs").select("name").eq("id", clubId).maybeSingle<{ name: string }>(),
+  ]);
+  return club && showing?.canShare ? clubShowingCard(club.name, look, showing) : null;
 }

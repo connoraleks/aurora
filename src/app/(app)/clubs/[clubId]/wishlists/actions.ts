@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
@@ -56,6 +57,7 @@ const nominateSchema = z.object({
   roundId: z.uuid(),
   bookId: z.uuid(),
   count: z.coerce.number().int().min(1).max(500),
+  returns: z.literal("vote").optional(),
 });
 
 /** A member nominates a book from the wishlists with their own nomination. */
@@ -82,6 +84,7 @@ export async function nominateOverlapAction(_prev: WishlistFormState, formData: 
     };
   }
   refresh(parsed.data.clubId);
+  if (parsed.data.returns) redirect(`/clubs/${parsed.data.clubId}/vote`);
   return { ok: "Nominated." };
 }
 

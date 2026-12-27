@@ -436,7 +436,7 @@ struct BookPeopleCard: View {
                 .foregroundStyle(Theme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            ShareLink(item: AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")) {
+            ShareLink(item: AppConfig.bookURL(bookId)) {
                 Label("Share it", systemImage: "square.and.arrow.up")
             }
             .buttonStyle(.smallPill)

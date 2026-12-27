@@ -357,8 +357,8 @@ begin
   from _sample_books b where b.key = 'frank'
   returning id into v_club_frank;
 
-  insert into public.club_books (club_id, book_id, status, start_on, finish_by, added_by, created_at)
-  select c_club, b.book_id, 'current', (v_now - interval '9 days')::date, (v_now + interval '30 days')::date,
+  insert into public.club_books (club_id, book_id, status, started_at, finish_by, added_by, created_at)
+  select c_club, b.book_id, 'current', v_now - interval '9 days', (v_now + interval '30 days')::date,
     v_me, v_now - interval '10 days'
   from _sample_books b where b.key = 'dracula'
   returning id into v_club_dracula;

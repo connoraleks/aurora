@@ -535,6 +535,32 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["Update my vote"].waitForExistence(timeout: 20))
     }
 
+    func testShareWhatTheClubIsVotingOn() {
+        open("club-vote", ["-showcaseHome", "clubadmin"])
+        let share = app.buttons["Share"].firstMatch
+        reach(share)
+        share.tap()
+        XCTAssertTrue(app.navigationBars["Share as picture"].waitForExistence(timeout: 20))
+        reach(app.buttons["Share the link"].firstMatch)
+    }
+
+    func testOnlyAdminsShareTheVoteToBeginWith() {
+        open("club-vote")
+        XCTAssertTrue(app.buttons["Cast my vote"].firstMatch.waitForExistence(timeout: 40))
+        XCTAssertFalse(app.buttons["Share"].exists)
+    }
+
+    /// A link somebody shared from their club's vote: the books are there before you join.
+    func testASharedLinkShowsTheBooksBeforeYouJoin() {
+        open("join")
+        XCTAssertTrue(text("Vote on our next book").waitForExistence(timeout: 40))
+        reach(app.buttons["Join and vote"].firstMatch)
+        let book = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Salt and Starlight")).firstMatch
+        reach(book)
+        book.tap()
+        XCTAssertTrue(app.navigationBars["Join a club"].waitForNonExistence(timeout: 20), "the book didn't open")
+    }
+
     // MARK: Every screen
 
     /// Each screen opens, draws what it should and scrolls. With a phone's stack, a page too big

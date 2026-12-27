@@ -122,10 +122,10 @@ export const MY_CLUB_COLUMNS = "role, clubs!inner(id, name, description, club_me
 export const CLUB_MEMBER_COLUMNS = "user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)";
 
 /** An invite link of a club. */
-export const CLUB_INVITE_COLUMNS = "id, code, role, expires_at, max_uses, use_count";
+export const CLUB_INVITE_COLUMNS = "id, code, role, expires_at, max_uses, use_count, for_share";
 
 /** A book a club is reading or has read, wearing the club's cover. */
-export const CLUB_BOOK_COLUMNS = `id, status, book_id, finish_by, ${SHOWN_BOOK}`;
+export const CLUB_BOOK_COLUMNS = `id, status, book_id, started_at, finish_by, ${SHOWN_BOOK}`;
 
 /** A free book in a club's library, wearing the club's cover when it reads the book too, with where its free editions are. */
 export const CLUB_LIBRARY_COLUMNS =
