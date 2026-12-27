@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ShelfPlank } from "@/components/shelf-look";
 import { CoverShelf, ShelfTile } from "@/components/shelf-tile";
+import { Stars } from "@/components/star-rating";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { ProgressBar } from "@/components/ui/progress";
 import { countLabel } from "@/domain/bookcase";
 import { clubReadLabel, editionsOf, freeBookLabel, LIBRARY_NOTE } from "@/domain/club-library";
 import type { ShelfLabel } from "@/domain/shelf-label";
@@ -43,13 +45,21 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
   const freeBook = free.find((f) => f.book.id === openId) ?? null;
   const open = read || freeBook;
 
-  // The labels need a shelf's edge to sit on: walnut for someone whose own bookcase has none.
-  const look = myLook.shelf === "none" ? { shelf: "walnut" as const, back: "none" as const } : myLook;
+  // A library has shelves: walnut for someone whose own bookcase has none.
+  const look = myLook.shelf === "none" ? { shelf: "walnut" as const, back: "none" as const, edge: "labels" as const } : myLook;
   const library = `/clubs/${club.id}/library`;
   const tile = (book: { id: string; title: string; authors: string[]; cover_url: string | null }, label: ShelfLabel) => (
     <li key={book.id}>
       <ShelfPlank />
-      <ShelfTile href={`${library}?book=${book.id}`} book={book} label={label} glow={mine(book.id)?.status === "reading"} current={book.id === openId} />
+      <ShelfTile
+        href={`${library}?book=${book.id}`}
+        book={book}
+        label={label}
+        edge={look.edge}
+        glow={mine(book.id)?.status === "reading"}
+        current={book.id === openId}
+        below={<UnderTheBoard {...label} />}
+      />
     </li>
   );
   const columns = open ? "lg:grid-cols-4" : undefined;
@@ -106,6 +116,13 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
       </div>
     </>
   );
+}
+
+/** On a thin shelf edge the label's second line stands on the page, under the board. */
+function UnderTheBoard({ title, second }: ShelfLabel) {
+  if (second.kind === "progress") return <ProgressBar value={second.percent} label={`${title} progress`} className="h-1" />;
+  if (second.kind === "stars") return <Stars rating={second.rating} starClassName="size-3" />;
+  return <span className="text-xs text-ink-muted">{second.text}</span>;
 }
 
 function Section({ id, title, count, children }: { id: string; title: string; count: number; children: React.ReactNode }) {

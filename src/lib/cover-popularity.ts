@@ -45,14 +45,12 @@ async function fetchBatch(isbns: string[]) {
   if (!key || !isbns.length) return;
   const now = Date.now();
   try {
-    const data = await Promise.race([
-      call<{ editions: { isbn_13: string | null; users_count: number | null; language: { code3: string | null } | null }[] }>(
-        key,
-        QUERY,
-        { isbns },
-      ),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS)),
-    ]);
+    const data = await call<{ editions: { isbn_13: string | null; users_count: number | null; language: { code3: string | null } | null }[] }>(
+      key,
+      QUERY,
+      { isbns },
+      { timeoutMs: TIMEOUT_MS },
+    );
     const found = new Map<string, Popularity>();
     for (const e of data.editions ?? []) {
       if (!e.isbn_13) continue;

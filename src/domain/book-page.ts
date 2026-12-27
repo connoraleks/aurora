@@ -1,4 +1,6 @@
+import { daysBetween } from "./days";
 import { percentText } from "./progress";
+import { counted, firstName, listed, listedShort } from "./words";
 
 // The book page: shared rules for the website and the iPhone app
 // (ios/Aurora/Domain/BookPage.swift mirrors these).
@@ -170,9 +172,8 @@ export function personNote(p: Pick<BookPerson, "status" | "format">): string | n
 export function peopleSummary(people: readonly Pick<BookPerson, "is_friend">[]): string | null {
   const friends = people.filter((p) => p.is_friend).length;
   const mates = people.length - friends;
-  const f = friends > 0 ? `${friends} ${friends === 1 ? "friend" : "friends"}` : null;
-  const m = mates > 0 ? `${mates} ${mates === 1 ? "clubmate" : "clubmates"}` : null;
-  return f && m ? `${f} and ${m}` : (f ?? m);
+  const groups = [friends > 0 && counted(friends, "friend"), mates > 0 && counted(mates, "clubmate")].filter((g) => g !== false);
+  return groups.length > 0 ? listed(groups) : null;
 }
 
 /**
@@ -181,10 +182,8 @@ export function peopleSummary(people: readonly Pick<BookPerson, "is_friend">[]):
  */
 export function peopleFoldLine(people: readonly Pick<BookPerson, "display_name" | "status">[]): string | null {
   if (people.length === 0) return null;
-  const names = people.map((p) => p.display_name.trim().split(/\s+/)[0] || p.display_name);
-  const one = names.length === 1;
-  const who =
-    names.length <= 2 ? names.join(" and ") : names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]}` : `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+  const one = people.length === 1;
+  const who = listedShort(people.map((p) => firstName(p.display_name)));
   const all = (status: PersonStatus) => people.every((p) => p.status === status);
   if (all("reading")) return `${who} ${one ? "is" : "are"} reading it`;
   if (all("finished")) return `${who} ${one ? "has" : "have"} read it`;
@@ -199,7 +198,7 @@ export function peopleFoldLine(people: readonly Pick<BookPerson, "display_name" 
 export function readingSpan(startedOn: string | null, finishedOn: string | null, eventDays: readonly string[]): string | null {
   const parts: string[] = [];
   if (startedOn && finishedOn) {
-    const days = Math.round((Date.parse(`${finishedOn}T00:00:00Z`) - Date.parse(`${startedOn}T00:00:00Z`)) / 86_400_000) + 1;
+    const days = daysBetween(startedOn, finishedOn) + 1;
     if (Number.isFinite(days) && days >= 1 && days < 3650) parts.push(days === 1 ? "Read in a day" : `Read in ${days} days`);
   }
   const sittings = new Set(eventDays).size;

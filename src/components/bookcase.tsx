@@ -49,7 +49,7 @@ import { ProfileArrangeMenu } from "@/components/profile-arrange-menu";
 import { genreOf, needsGenreLookup } from "@/domain/genres";
 import { pinChoices, pinSections, type ProfileBookcase } from "@/domain/profile-bookcase";
 import type { TagCount } from "@/domain/book-tags";
-import { DEFAULT_SHELF_LOOK, keepsakeGaps, keepsakeSpots, keepsakeStand, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
+import { DEFAULT_SHELF_LOOK, keepsakeGaps, keepsakeSpots, keepsakeStand, type Keepsake, type ShelfEdge, type ShelfLook } from "@/domain/shelf-look";
 import { seriesGenres, seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
@@ -323,6 +323,7 @@ export function Bookcase({
   // the books of the whole bookcase (where they were put, else one at the end of each section
   // that has books), not in a search or inside one shelf, stack or series.
   const shelved = !!shelfLook && shelfLook.shelf !== "none";
+  const edge = shelved ? shelfLook.edge : null;
   const plank = shelved ? <ShelfPlank /> : null;
   const standing = shelfLook && arranged && !filtering ? sections.filter((s) => itemsOf(s).length > 0 || !!s.series?.missing.length) : [];
   const keepsakesOf = new Map(
@@ -606,21 +607,21 @@ export function Bookcase({
                         >
                           {plank}
                           {keepsakeButton(tile.keepsake, section.key)}
-                          {shelved && <ShelfEdgeLabel label={keepsakeShelfLabel(tile.keepsake)} named />}
+                          {edge === "labels" && <ShelfEdgeLabel label={keepsakeShelfLabel(tile.keepsake)} named />}
                         </li>
                       );
                     if (tile.kind === "missing")
                       return (
                         <li key={tile.id} data-tile={tile.id}>
                           {plank}
-                          {missingMenu(tile.book, <MissingTile book={tile.book} shelved={shelved} />)}
+                          {missingMenu(tile.book, <MissingTile book={tile.book} edge={edge} />)}
                         </li>
                       );
                     const { item } = tile;
                     return item.kind === "stack" ? (
                       <li key={item.id} data-tile={tile.id}>
                         {plank}
-                        {stackTile(item, <StackTile href={tileHref(item)} name={item.name} entries={item.entries} shelved={shelved} />)}
+                        {stackTile(item, <StackTile href={tileHref(item)} name={item.name} entries={item.entries} edge={edge} />)}
                       </li>
                     ) : (
                       <li key={item.entry.id} data-tile={tile.id}>
@@ -630,7 +631,7 @@ export function Bookcase({
                           <CoverTile
                             entry={item.entry}
                             note={section.series ? { number: seriesNumber(item.entry), year: null } : noteOf(item.entry)}
-                            shelved={shelved}
+                            edge={edge}
                           />,
                           arrangeFor(section),
                         )}
@@ -726,24 +727,24 @@ function seriesNumber(entry: Entry): number | null {
 }
 
 /** A book of the series you don't have yet: a faint slot that opens the book to add it. */
-function MissingTile({ book, shelved }: { book: MissingBook; shelved: boolean }) {
+function MissingTile({ book, edge }: { book: MissingBook; edge: ShelfEdge | null }) {
   return (
-    <Link href={`/books/${book.id}`} className={cn("group flex flex-col", !shelved && "gap-2")} title={`Add ${book.title}`}>
+    <Link href={`/books/${book.id}`} className={cn("group flex flex-col", edge !== "labels" && "gap-2")} title={`Add ${book.title}`}>
       <span className="shelf-stand shelf-empty relative flex aspect-[2/3] w-full flex-col items-center justify-center gap-1.5 rounded-md border-[1.5px] border-dashed border-line-strong p-2 text-center text-xs text-ink-muted transition-colors group-hover:border-ink-muted group-hover:text-ink">
         {book.position != null && <span className="text-ink-faint">#{book.position}</span>}
         <span className="line-clamp-3">{book.title}</span>
         <span className="font-semibold text-ink">+ Add</span>
       </span>
-      {shelved ? <ShelfEdgeLabel label={missingShelfLabel(book.title, book.position)} named /> : <span className="text-xs text-ink-faint">Not in your library</span>}
+      {edge === "labels" ? <ShelfEdgeLabel label={missingShelfLabel(book.title, book.position)} named /> : <span className="text-xs text-ink-faint">Not in your library</span>}
     </Link>
   );
 }
 
 /**
- * One book standing on the shelf: its cover, then its label on the shelf's edge. With no shelf
- * style: a soft shadow below it, then progress or rating.
+ * One book standing on the shelf: its cover, then its label on the shelf's edge. On a thin edge,
+ * or with no shelf style (a soft shadow instead of a board): its progress or rating below it.
  */
-function CoverTile({ entry, note, shelved }: { entry: Entry; note: BookNote; shelved: boolean }) {
+function CoverTile({ entry, note, edge }: { entry: Entry; note: BookNote; edge: ShelfEdge | null }) {
   const { book } = entry;
   const caption = noteText(note);
   return (
@@ -751,11 +752,8 @@ function CoverTile({ entry, note, shelved }: { entry: Entry; note: BookNote; she
       href={`/books/${book.id}`}
       book={book}
       glow={entry.status === "reading"}
-      label={
-        shelved
-          ? bookShelfLabel({ title: book.title, author: book.authors[0], status: entry.status, percent: entry.progress_percent, rating: entry.rating, ...note })
-          : null
-      }
+      edge={edge}
+      label={bookShelfLabel({ title: book.title, author: book.authors[0], status: entry.status, percent: entry.progress_percent, rating: entry.rating, ...note })}
       below={
         <>
           {caption && <span className="-mb-1 text-xs text-ink-faint">{caption}</span>}
@@ -771,13 +769,13 @@ function CoverTile({ entry, note, shelved }: { entry: Entry; note: BookNote; she
 }
 
 /** A stack in the Library: its first covers fanned out, its name and how many books. */
-function StackTile({ href, name, entries, shelved }: { href: string; name: string; entries: Entry[]; shelved: boolean }) {
+function StackTile({ href, name, entries, edge }: { href: string; name: string; entries: Entry[]; edge: ShelfEdge | null }) {
   const shown = entries.slice(0, 3);
   const years = stackYears(entries);
   return (
     <Link
       href={href}
-      className={cn("group flex flex-col", !shelved && "gap-2")}
+      className={cn("group flex flex-col", edge !== "labels" && "gap-2")}
       title={`${name}: ${countLabel(entries.length)}${years ? `, read ${years}` : ""}`}
     >
       <span className="shelf-stand shelf-stack relative block aspect-[2/3]">
@@ -797,10 +795,10 @@ function StackTile({ href, name, entries, shelved }: { href: string; name: strin
             </span>
           ))
           .reverse()}
-        {shelved && shown[0] && <CoverReflection title={shown[0].book.title} src={shown[0].book.cover_url} />}
+        {edge && shown[0] && <CoverReflection title={shown[0].book.title} src={shown[0].book.cover_url} />}
         <span aria-hidden className="shelf-shadow absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
       </span>
-      {shelved ? (
+      {edge === "labels" ? (
         <ShelfEdgeLabel label={stackShelfLabel(name, entries.length, years)} />
       ) : (
         <>

@@ -25,10 +25,7 @@ struct ReaderView: View {
     /// Book mode on a foldable: the closed book shown over the pages, if any.
     @State private var bookCover: BookCoverState?
     @State private var fold: FoldState = .unknown
-    /// The cover art the reader chose for this copy, when it isn't the file's own.
-    @State private var chosenCover: UIImage?
-    /// Their chosen cover art couldn't be loaded (offline, say): the file's own cover instead.
-    @State private var chosenCoverFailed = false
+    @State private var coverArt = ClosedCoverArt()
     /// The closed book's controls are up (the status bar shows with them).
     @State private var coverControlsShown = false
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
@@ -114,20 +111,7 @@ struct ReaderView: View {
         // A ribbon in the corner of a bookmarked page, like a real one.
         .overlay(alignment: .topTrailing) {
             if isReady, !showsChrome || laptopCrease != nil, model.isBookmarked {
-                // Pinned to the screen's top corner, above the text's top margin.
-                Color.clear
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .overlay(alignment: .topTrailing) {
-                        Image(systemName: "bookmark.fill")
-                            .font(.system(size: 20))
-                            .foregroundStyle(Theme.accent)
-                            .padding(.top, 10)
-                            .padding(.trailing, bookmarkRibbonTrailing)
-                            .accessibilityLabel("Bookmarked page")
-                    }
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
+                ReaderBookmarkRibbon(fold: fold)
             }
         }
         .onGeometryChange(for: EdgeInsets.self, of: { $0.safeAreaInsets }) { safeInsets = $0 }
@@ -209,14 +193,6 @@ struct ReaderView: View {
         }
     }
 
-    /// How far the bookmark ribbon sits from the trailing edge: 28pt, or beside the camera on
-    /// the folded Duo, whose camera is in that corner (see DuoFrontCamera). Read again
-    /// whenever `fold` changes.
-    private var bookmarkRibbonTrailing: CGFloat {
-        guard fold == .folded, let camera = DuoFrontCamera.current() else { return 28 }
-        return DuoFrontCamera.topTrailingInset(28, bounds: camera.window, camera: camera.corner)
-    }
-
     // MARK: - Book mode (foldables)
 
     private func bookCoverChanged(_ cover: BookCoverState?) {
@@ -245,51 +221,18 @@ struct ReaderView: View {
                 ),
                 percent: model.percent,
                 sittingText: closedSittingText,
-                waitsForArt: waitsForChosenCover,
+                waitsForArt: coverArt.isWaiting(for: pickedCoverURL),
                 onControlsChange: { coverControlsShown = $0 },
                 onReadHere: readFolded,
                 onClose: { dismiss() }
             )
             .transition(.opacity)
-            .task { await loadChosenCover() }
+            .task { await ClosedCoverArt.load(into: $coverArt, pick: pickedCoverURL) { await model.fullCoverImage() } }
         }
     }
 
-    /// The cover the reader sees everywhere else: their pick for this copy, else the file's.
-    /// With a pick, never the file's own while the pick loads (it showed first and then
-    /// swapped, Connor 2026-12-16): the copy Home or the Library already drew stands in.
-    private var bookModeCover: UIImage? {
-        if let chosenCover { return chosenCover }
-        if let url = chosenCoverURL, !chosenCoverFailed { return CoverImages.cachedAnySize(url) }
-        return model.coverImage
-    }
-
-    /// The reader's own pick of cover art for this copy, if any.
-    private var chosenCoverURL: URL? {
-        guard let entryId = model.shelfEntryId else { return nil }
-        return shelf?.entries.first(where: { $0.id == entryId })?.ownCoverUrl.flatMap(URL.init(string:))
-    }
-
-    /// Their pick is still loading with nothing to stand in: a plain dark cover until it
-    /// comes, rather than the file's own cover for a moment.
-    private var waitsForChosenCover: Bool {
-        chosenCover == nil && chosenCoverURL != nil && !chosenCoverFailed && bookModeCover == nil
-    }
-
-    /// The full-screen cover: the reader's pick for this copy, else the file's own, decoded
-    /// at screen size (list covers are decoded at 900 px, which looks soft full screen).
-    private func loadChosenCover() async {
-        guard chosenCover == nil else { return }
-        if let url = chosenCoverURL {
-            let image = await CoverImages.image(for: url, maxPixels: 2400)
-            withAnimation(.easeInOut(duration: 0.2)) {
-                chosenCover = image
-                chosenCoverFailed = image == nil
-            }
-        } else {
-            chosenCover = await model.fullCoverImage()
-        }
-    }
+    private var pickedCoverURL: URL? { shelf?.pickedCoverURL(entry: model.shelfEntryId) }
+    private var bookModeCover: UIImage? { coverArt.image(pick: pickedCoverURL, own: model.coverImage) }
 
     private var closedSittingText: String? {
         guard case .closed(let sitting) = bookCover else { return nil }
@@ -344,7 +287,7 @@ struct ReaderView: View {
             if isReady {
                 VStack(spacing: 1) {
                     Text(model.title)
-                        .font(Theme.display(14))
+                        .font(Theme.readerTitle(14))
                         .lineLimit(1)
                     if let chapter = model.chapter {
                         Text(chapter)
@@ -353,6 +296,7 @@ struct ReaderView: View {
                             .lineLimit(1)
                     }
                 }
+                .readerControlsText()
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
                 .readerGlass(in: Capsule())
@@ -378,7 +322,7 @@ struct ReaderView: View {
         let sideBySide = width >= Self.sideBySideWidth
         return VStack(alignment: .leading, spacing: 10) {
             readAlongPill(onShowControls: nil)
-            placeNoticeView
+            ReaderPlaceNotice(text: model.placeNotice)
             placeUndoPill
             if model.jumpBack.title != nil { jumpBackPill }
             if sideBySide {
@@ -430,21 +374,13 @@ struct ReaderView: View {
                         .monospacedDigit()
                         .lineLimit(1)
                     Spacer(minLength: 4)
-                    Image(systemName: model.isLinked ? "checkmark.icloud" : "icloud.slash")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .accessibilityLabel(model.isLinked ? "Syncing to Book Worms" : "Not linked to Book Worms")
+                    ReaderSyncIcon(isLinked: model.isLinked)
                 }
             }
             scrubber
-            Text(timeLeftText ?? " ")
-                .font(.caption)
-                .foregroundStyle(Theme.quietInk)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .opacity(scrubPercent == nil && timeLeftText != nil ? 1 : 0)
-                .accessibilityHidden(timeLeftText == nil)
+            ReaderTimeLeftLine(timeLeft: timeLeftText, isScrubbing: scrubPercent != nil)
         }
+        .readerControlsText()
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
@@ -497,21 +433,6 @@ struct ReaderView: View {
         ) {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             withAnimation(.easeInOut(duration: 0.25)) { model.toggleDarkPages() }
-        }
-    }
-
-    /// "Your place is now Chapter 51", after Set My Place Here.
-    @ViewBuilder
-    private var placeNoticeView: some View {
-        if let notice = model.placeNotice {
-            Label(notice, systemImage: "mappin.and.ellipse")
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 11)
-                .readerGlass(in: Capsule())
-                .transition(.opacity)
-                .accessibilityAddTraits(.updatesFrequently)
         }
     }
 
@@ -657,7 +578,7 @@ struct ReaderView: View {
                 if isReady {
                     VStack(spacing: 1) {
                         Text(model.title)
-                            .font(Theme.display(15))
+                            .font(Theme.readerTitle(15))
                             .lineLimit(1)
                         if let chapter = model.chapter {
                             Text(chapter)
@@ -666,6 +587,7 @@ struct ReaderView: View {
                                 .lineLimit(1)
                         }
                     }
+                    .readerControlsText()
                     .accessibilityElement(children: .combine)
                     .frame(height: button)
                     .padding(.leading, 20 + corner + 12)
@@ -719,7 +641,7 @@ struct ReaderView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Spacer(minLength: 0)
                     readAlongPill(onShowControls: nil)
-                    placeNoticeView
+                    ReaderPlaceNotice(text: model.placeNotice)
                     placeUndoPill
                     if model.jumpBack.title != nil { jumpBackPill }
                     sideRailProgress
@@ -749,14 +671,10 @@ struct ReaderView: View {
                 .foregroundStyle(Theme.quietInk)
                 .monospacedDigit()
                 .lineLimit(1)
-            if scrubPercent == nil, let timeLeftText {
-                Text(timeLeftText)
-                    .font(.caption)
-                    .foregroundStyle(Theme.quietInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
+            ReaderTimeLeftLine(timeLeft: timeLeftText, isScrubbing: scrubPercent != nil,
+                               landing: scrubPercent.flatMap { model.scrubPreview(atPercent: $0).chapter })
         }
+        .readerControlsText()
     }
 
     // MARK: - Reading tools
@@ -781,12 +699,7 @@ struct ReaderView: View {
         tools.append(ReaderTool(systemImage: "list.bullet", label: "Contents, bookmarks, highlights, quotes and words") { showsContents = true })
         tools.append(ReaderTool(systemImage: "magnifyingglass", label: "Search this book") { showsSearch = true })
         tools.append(ReaderTool(systemImage: "textformat.size", label: Self.themesLabel) { showsSettings = true })
-        if model.canSetPlace {
-            tools.append(ReaderTool(systemImage: "mappin.and.ellipse", label: "Set my place here") {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                model.setPlaceHere()
-            })
-        }
+        tools.append(.setPlace { model.setPlaceHere() })
         return tools
     }
 

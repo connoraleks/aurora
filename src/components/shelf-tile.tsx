@@ -3,7 +3,7 @@ import Link from "next/link";
 import { MorphCover } from "@/components/cover-morph";
 import { LitBook } from "@/components/ui/book-cover";
 import type { ShelfLabel } from "@/domain/shelf-label";
-import type { ShelfLook } from "@/domain/shelf-look";
+import type { ShelfEdge, ShelfLook } from "@/domain/shelf-look";
 import { cn } from "@/lib/cn";
 import { BookGlow, CoverReflection, ShelfEdgeLabel, shelfProps } from "./shelf-look";
 
@@ -11,7 +11,7 @@ import { BookGlow, CoverReflection, ShelfEdgeLabel, shelfProps } from "./shelf-l
  * Covers standing on boards, as many to a row as fit: your bookcase and a club's library. Each
  * `<li>` in it starts with a `<ShelfPlank />` when the look has a shelf style.
  */
-export function CoverShelf({ look, className, ...props }: { look?: Pick<ShelfLook, "shelf" | "back"> | null } & ComponentProps<"ul">) {
+export function CoverShelf({ look, className, ...props }: { look?: Pick<ShelfLook, "shelf" | "back" | "edge"> | null } & ComponentProps<"ul">) {
   return (
     <ul
       className={cn(
@@ -27,20 +27,22 @@ export function CoverShelf({ look, className, ...props }: { look?: Pick<ShelfLoo
 }
 
 /**
- * One book standing on the shelf: its cover, then its label on the shelf's edge. With no shelf
- * style there's no edge: pass `below` for what stands under the cover instead.
+ * One book standing on the shelf: its cover, then its label on the shelf's edge. On a thin edge,
+ * or with no shelf style (`edge` null), `below` stands under the cover instead.
  */
 export function ShelfTile({
   href,
   book,
   label,
+  edge,
   glow = false,
   below,
   current = false,
 }: {
   href: string;
   book: { id: string; title: string; authors: string[]; cover_url: string | null };
-  label: ShelfLabel | null;
+  label: ShelfLabel;
+  edge: ShelfEdge | null;
   /** What you're in the middle of lights up in its cover's own colors. */
   glow?: boolean;
   below?: ReactNode;
@@ -50,7 +52,7 @@ export function ShelfTile({
   return (
     <Link
       href={href}
-      className={cn("group flex flex-col", !label && "gap-2")}
+      className={cn("group flex flex-col", edge !== "labels" && "gap-2")}
       title={`${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`}
       aria-current={current || undefined}
     >
@@ -59,10 +61,10 @@ export function ShelfTile({
         <LitBook className="transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1">
           <MorphCover bookId={book.id} title={book.title} authors={book.authors} src={book.cover_url} className="w-full" />
         </LitBook>
-        {label && <CoverReflection title={book.title} src={book.cover_url} />}
+        {edge && <CoverReflection title={book.title} src={book.cover_url} />}
         <span aria-hidden className="shelf-shadow absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
       </span>
-      {label ? <ShelfEdgeLabel label={label} named /> : below}
+      {edge === "labels" ? <ShelfEdgeLabel label={label} named /> : below}
     </Link>
   );
 }

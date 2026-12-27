@@ -5,7 +5,9 @@ import { StoreRow } from "@/components/store-row";
 import { AskFirstButton } from "@/components/ui/ask-first";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
+import { Cross } from "@/components/ui/menu-icons";
 import { FREE_NOTE, placesIn, placeText, yourPlaceText, type LibraryCopy } from "@/domain/club-library";
+import { dayKey, shortDay } from "@/domain/days";
 import { librivoxPage, standardEbooksPage } from "@/domain/get-a-copy";
 import type { ClubLibraryBook } from "@/lib/club-library";
 import type { ClubDetail } from "@/lib/data";
@@ -54,9 +56,7 @@ export async function LibraryPanel({
           aria-label="Close"
           className="tap-target hidden size-9 shrink-0 place-items-center self-start rounded-full border border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink lg:grid"
         >
-          <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="m5 5 10 10M15 5 5 15" />
-          </svg>
+          <Cross />
         </Link>
       </div>
 
@@ -135,7 +135,7 @@ function YourCopies({ bookId, mine }: { bookId: string; mine: LibraryCopy | null
 /** "Ana added it Dec 20", with Remove for her and the admins. */
 async function Added({ club, free, viewerId }: { club: ClubDetail; free: ClubLibraryBook; viewerId: string }) {
   const by = club.members.find((m) => m.user_id === free.added_by);
-  const day = new Date(free.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: await getViewerTimeZone() });
+  const day = shortDay(dayKey(free.created_at, await getViewerTimeZone()));
   const who = free.added_by === viewerId ? "You" : by?.profile?.display_name;
   const canRemove = free.added_by === viewerId || club.myRole !== "member";
   return (

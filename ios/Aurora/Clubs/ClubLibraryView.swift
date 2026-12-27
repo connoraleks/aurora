@@ -18,7 +18,7 @@ struct ClubLibraryView: View {
         _model = State(initialValue: ClubLibraryModel(api: api, clubId: clubId))
     }
 
-    /// Your bookcase's boards. The labels need one to sit on: walnut when your own bookcase has none.
+    /// Your bookcase's boards and their edge. A library has shelves: walnut when your own bookcase has none.
     private var look: ShelfLook {
         let mine = ShelfLook(stored: shelfLookStored)
         return mine.shelf == .plain ? ShelfLook(shelf: .walnut, back: .plain) : mine
@@ -110,19 +110,29 @@ struct ClubLibraryView: View {
 
     private func grid<Tiles: View>(@ViewBuilder _ tiles: () -> Tiles) -> some View {
         let size = CoverSize(sizeClass)
-        return CoverGrid(minimum: size.minimum, maximum: size.maximum, eager: true, shelf: look.shelf, tiles: tiles)
+        return CoverGrid(minimum: size.minimum, maximum: size.maximum, eager: true, shelf: look.shelf, edge: look.edge, tiles: tiles)
             .shelfBack(look)
     }
 
     private func tile(_ book: BookSummary, label: ShelfLabel) -> some View {
         Button { opened = OpenedBook(id: book.id) } label: {
-            LabeledCover(title: book.title, author: book.authors.first, url: book.coverURL, label: label) { EmptyView() }
+            LabeledCover(title: book.title, author: book.authors.first, url: book.coverURL, label: label) { under(label.second) }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel([book.title, book.authors.first, spoken(label.second)].compactMap { $0 }.joined(separator: ", "))
         }
         .buttonStyle(.plain)
         .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverURL)
         .shelfTile(glow: model.mine(book.id)?.status == "reading" ? CoverPicture(title: book.title, image: nil, url: book.coverURL) : nil)
+    }
+
+    /// On a thin shelf edge the label's second line stands on the page, under the board.
+    @ViewBuilder
+    private func under(_ second: ShelfLabel.Second) -> some View {
+        switch second {
+        case .progress(let percent): AuroraProgressBar(fraction: percent / 100, height: 3)
+        case .stars(let rating): Stars(rating: rating, size: 10)
+        case .text(let words): Text(words).font(.caption2).foregroundStyle(Theme.inkMuted).lineLimit(2)
+        }
     }
 
     private func spoken(_ second: ShelfLabel.Second) -> String {

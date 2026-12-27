@@ -7,7 +7,7 @@ import { FAVORITES_MAX, PANELS, PROMPTS, PROMPTS_MAX, cleanNames, panelsToStore,
 import { BOOKPLATE_FRAMES, BOOKPLATE_INKS, BOOKPLATE_MOTIFS, bookplateProblem, bookplateToStore, type Bookplate } from "@/domain/bookplate";
 import { MAX_GENRES, parseGenres } from "@/domain/settings";
 import { appLookSchema } from "@/domain/settings-schema";
-import { KEEPSAKES, SHELF_BACKS, SHELF_STYLES, shelfLookToStore } from "@/domain/shelf-look";
+import { KEEPSAKES, SHELF_BACKS, SHELF_EDGES, SHELF_STYLES, shelfLookToStore } from "@/domain/shelf-look";
 import { refreshBookplatePicture } from "@/lib/profile-picture";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
@@ -34,8 +34,8 @@ const themeShape = {
   appWide: z.boolean(),
 };
 
-/** Shelf style, its back and keepsakes; left out before that migration is live (the back before its own is). */
-const shelfLookSchema = z.object({ shelf: z.enum(SHELF_STYLES), back: z.enum(SHELF_BACKS).optional(), keepsakes: z.array(z.enum(KEEPSAKES)).max(KEEPSAKES.length) });
+/** Shelf style, its back and edge, and keepsakes; left out before that migration is live (the back and the edge before their own are). */
+const shelfLookSchema = z.object({ shelf: z.enum(SHELF_STYLES), back: z.enum(SHELF_BACKS).optional(), edge: z.enum(SHELF_EDGES).optional(), keepsakes: z.array(z.enum(KEEPSAKES)).max(KEEPSAKES.length) });
 
 const topBooksSchema = z.array(z.uuid()).max(TOP_BOOKS_MAX, `Pick up to ${TOP_BOOKS_MAX} books.`);
 const genresSchema = z.array(z.string().max(100)).max(MAX_GENRES, `Pick up to ${MAX_GENRES} genres.`);

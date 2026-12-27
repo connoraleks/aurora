@@ -1,3 +1,4 @@
+import { counted } from "./words";
 /**
  * Club superlatives: a few friendly titles a club hands out for its last 90 days. Off until
  * the owner or an admin switches them on (clubs.superlatives). The database works out who
@@ -68,21 +69,20 @@ export function parseClubSuperlatives(raw: unknown): ClubSuperlatives {
   };
 }
 
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 /** Why someone holds a title: "12 comments", or "12 comments each" when two share it. */
 export function superlativeReason(title: Superlative): string {
   const n = title.amount;
   const line =
     title.key === "talker"
-      ? plural(n, "comment", "comments")
+      ? counted(n, "comment", "comments")
       : title.key === "regular"
-        ? `Going to ${plural(n, "meeting", "meetings")}`
+        ? `Going to ${counted(n, "meeting", "meetings")}`
         : title.key === "finisher"
-          ? `Finished ${plural(n, "club book", "club books")}`
+          ? `Finished ${counted(n, "club book", "club books")}`
           : title.key === "page_turner"
-            ? `Read ${plural(n, "page", "pages")}`
-            : plural(n, "pick the club voted in", "picks the club voted in");
+            ? `Read ${counted(n, "page", "pages")}`
+            : counted(n, "pick the club voted in", "picks the club voted in");
   return title.holders.length > 1 ? `${line} each` : line;
 }
 

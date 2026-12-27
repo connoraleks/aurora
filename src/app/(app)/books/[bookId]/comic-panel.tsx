@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { localToday } from "@/domain/days";
 import { catchUpSeriesAction, type FormState } from "../actions";
 
 const selectClass = "h-10 rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink";
@@ -15,7 +16,7 @@ const selectClass = "h-10 rounded-xl border border-line bg-surface-sunken px-3 t
 export function CatchUpForm({ bookId, defaultThrough }: { bookId: string; defaultThrough: number | null }) {
   const [state, action, pending] = useActionState<FormState, FormData>(catchUpSeriesAction, {});
   const [when, setWhen] = useState("earlier");
-  const [today] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const [today] = useState(() => localToday());
   return (
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="bookId" value={bookId} />

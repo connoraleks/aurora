@@ -34,6 +34,12 @@ export function usageCookieOff(value: string | null | undefined): boolean {
   return value === USAGE_OFF_ON_DEVICE || value === USAGE_OFF_ON_ACCOUNT;
 }
 
+/** The same, from all of a browser's cookies in one string ("a=1; b=2"), as a page or a request has them. */
+export function usageOffIn(cookies: string): boolean {
+  const cookie = cookies.split(/; */).find((part) => part.startsWith(`${USAGE_STATS_OPT_OUT}=`));
+  return usageCookieOff(cookie?.slice(USAGE_STATS_OPT_OUT.length + 1));
+}
+
 /**
  * Every signal, and the details each one carries. The plan and the questions they answer are in
  * `.telemetry/tracking-plan.yaml`. Every value comes from a fixed list below, never from

@@ -72,10 +72,12 @@ async function hardcoverArt(isbn: string): Promise<CoverArt[]> {
   const token = hardcoverToken();
   if (!token) return [];
   try {
-    const data = await Promise.race([
-      call<{ editions: { image: { url: unknown; width: unknown; height: unknown } | null }[] }>(token, QUERY, { isbn }),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS)),
-    ]);
+    const data = await call<{ editions: { image: { url: unknown; width: unknown; height: unknown } | null }[] }>(
+      token,
+      QUERY,
+      { isbn },
+      { timeoutMs: TIMEOUT_MS },
+    );
     return hardcoverCandidates(data.editions);
   } catch (error) {
     // Thrown, not cached: the next request tries again.

@@ -1,3 +1,4 @@
+import { counted } from "./words";
 /**
  * Comics: issue numbers, kinds, and Metron (https://metron.cloud) responses turned into the
  * shapes the app uses. Pure functions, so they're unit-tested without the network.
@@ -383,3 +384,13 @@ export function collectsReadLine(read: number, total: number): string | null {
   if (read >= total) return total === 1 ? "You've read this one as a single issue." : `You've read all ${total} of these as single issues.`;
   return `You've read ${read} of these ${total} as single issues.`;
 }
+
+/** Under a series' name in search: "Image Comics · 2012–2019 · 54 issues". */
+export const comicSeriesLine = (s: ComicSeries): string =>
+  [
+    s.publisher,
+    s.yearBegan && (s.yearEnd === s.yearBegan ? `${s.yearBegan}` : `${s.yearBegan}–${s.yearEnd ?? ""}`),
+    s.issueCount != null && counted(s.issueCount, s.kind === "issue" ? "issue" : "volume"),
+  ]
+    .filter(Boolean)
+    .join(" · ");

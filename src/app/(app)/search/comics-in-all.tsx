@@ -1,19 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { SectionCard } from "@/components/ui/section-card";
-import { type ComicSeries } from "@/domain/comics";
+import { useCatalogSearch } from "@/components/use-catalog-search";
+import { comicSeriesLine } from "@/domain/comics";
 import { useTally } from "./tally";
-
-export const comicSeriesLine = (s: ComicSeries) =>
-  [
-    s.publisher,
-    s.yearBegan && (s.yearEnd === s.yearBegan ? `${s.yearBegan}` : s.yearEnd ? `${s.yearBegan}–${s.yearEnd}` : `${s.yearBegan}–`),
-    s.issueCount != null && `${s.issueCount} ${s.kind === "issue" ? "issue" : "volume"}${s.issueCount === 1 ? "" : "s"}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
 /**
  * Comic series in the All view: the first few that fit, once you've stopped typing (the comic
@@ -22,31 +13,11 @@ export const comicSeriesLine = (s: ComicSeries) =>
  * the old "Search comics for …" row stands in, so comics are never out of reach.
  */
 export function ComicsInAll({ q, comicsHref, limit = 3 }: { q: string; comicsHref: string; limit?: number }) {
-  const [found, setFound] = useState<{ q: string; series: ComicSeries[]; failed: boolean }>({ q: "", series: [], failed: false });
+  const search = useCatalogSearch("comics", q, { waitMs: 700, minLetters: 3 });
   const asks = q.trim().length >= 3;
-
-  useEffect(() => {
-    if (!asks) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/v1/comics/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
-        if (!res.ok) return setFound({ q, series: [], failed: true });
-        const body = (await res.json()) as { series?: ComicSeries[] };
-        setFound({ q, series: Array.isArray(body.series) ? body.series : [], failed: false });
-      } catch (error) {
-        if ((error as Error).name !== "AbortError") setFound({ q, series: [], failed: true });
-      }
-    }, 700);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q, asks]);
-
-  const answered = found.q === q;
-  const series = answered ? found.series : [];
-  const failed = answered && found.failed;
+  const answered = search.settled === q.trim();
+  const failed = answered && search.status === "error";
+  const series = answered && !failed ? (search.found?.series ?? []) : [];
   useTally("comics", series.length > 0 ? "some" : asks && !answered ? "loading" : "none");
 
   if (failed) {

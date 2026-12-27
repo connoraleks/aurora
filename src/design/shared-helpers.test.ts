@@ -1,0 +1,92 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Small things the website has one shared way to do (see "Small helpers" in AGENTS.md). Each was
+ * written again five to fifteen times before it was shared, and the copies had drifted apart: a
+ * first name that was blank after a leading space, a date drawn one day off, a timeout that left
+ * the request running. A new hand-written one fails here and is told what to use instead.
+ */
+const root = fileURLToPath(new URL("..", import.meta.url));
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return sources(path);
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+/** Comments may name the old way; only code counts. */
+const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
+
+const files = sources(root).map((path) => ({ name: path.slice(root.length), text: code(readFileSync(path, "utf8")) }));
+
+const RULES: { what: string; handMade: RegExp; like: string; use: string; home: string[] }[] = [
+  {
+    what: "a first name",
+    handMade: /\.split\((?:" "|\/\\s\+?\/)\)(?:\[0\]|\.at\(0\))/,
+    like: 'reader.display_name.split(" ")[0]',
+    use: "firstName in src/domain/words.ts",
+    home: ["domain/words.ts"],
+  },
+  {
+    what: "a count with commas",
+    handMade: /\.toLocaleString\(\)|new Intl\.NumberFormat\(/,
+    like: 'pages.toLocaleString()',
+    use: "formatCount or counted in src/domain/words.ts",
+    home: ["domain/words.ts"],
+  },
+  {
+    // The reader's language, or no time zone, draws one thing on the server and another in the browser.
+    what: "a date in whatever language and time zone runs the code",
+    handMade: /\.toLocale(?:Date|Time)String\((?:\)|undefined|\[\])/,
+    like: 'at.toLocaleDateString(undefined, { month: "short" })',
+    use: "formatDay or shortDay in src/domain/days.ts, with dayKey for a moment",
+    home: [],
+  },
+  {
+    what: "a race against a timer",
+    handMade: /Promise\.race\(/,
+    like: 'await Promise.race([lookup, late])',
+    use: "inTime in src/domain/wait.ts, or a request's own timeout",
+    home: ["domain/wait.ts"],
+  },
+  {
+    what: "color math",
+    handMade: /0\.2126|0\.7152/,
+    like: '0.2126 * r + 0.7152 * g',
+    use: "src/domain/color.ts",
+    home: ["domain/color.ts"],
+  },
+  {
+    what: "the ✕",
+    handMade: /\bd="[Mm]\s*(\d+(?:\.\d+)?)[ ,]?\1\s*[lL]?\s*-?\d+(?:\.\d+)?[ ,]?-?\d+(?:\.\d+)?\s*M\s*\d+(?:\.\d+)?[ ,]\1\s*[lL]?\s*-?\d/,
+    like: '<path d="M5 5l10 10M15 5 5 15" />',
+    use: "Cross in src/components/ui/menu-icons.tsx",
+    // Drawn in one set with its three neighbors.
+    home: ["components/ui/menu-icons.tsx", "components/friend-actions.tsx"],
+  },
+  {
+    what: "a line that says why something didn't work",
+    handMade: /<p\s[^>]*role="alert"[^>]*\btext-sm\b/,
+    like: '<p role="alert" className="mt-2 text-sm text-danger">',
+    use: "ErrorText in src/components/ui/error-text.tsx (or Alert)",
+    home: ["components/ui/error-text.tsx"],
+  },
+];
+
+describe("small things with one shared way to do them", () => {
+  for (const rule of RULES) {
+    it(`${rule.what} comes from ${rule.use}`, () => {
+      const again = files.filter((f) => !rule.home.includes(f.name) && rule.handMade.test(f.text)).map((f) => f.name);
+      expect(again, `use ${rule.use}`).toEqual([]);
+    });
+  }
+
+  it("finds what it looks for, so a rule can't quietly stop working", () => {
+    for (const rule of RULES) expect(rule.like, rule.what).toMatch(rule.handMade);
+  });
+});

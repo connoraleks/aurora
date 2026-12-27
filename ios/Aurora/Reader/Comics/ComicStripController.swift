@@ -5,7 +5,7 @@ import UIKit
 /// Vertical scroll ("webtoon") reading: every page at the screen's width in one long
 /// strip, scrolled like a web page, with pinch and double-tap zoom. Only the pages near
 /// the screen are decoded and on screen at a time.
-final class ComicStripController: UIViewController, UIScrollViewDelegate, UIGestureRecognizerDelegate, ComicPageJumping {
+final class ComicStripController: UIViewController, UIScrollViewDelegate, UIGestureRecognizerDelegate, ComicPageJumping, ReaderPageTurning {
     var onShowPage: ((Int) -> Void)?
     var onTapCenter: (() -> Void)?
 
@@ -163,6 +163,7 @@ final class ComicStripController: UIViewController, UIScrollViewDelegate, UIGest
         for page in wanted where tiles[page] == nil {
             let tile = ComicStripTile(frame: layout.frame(of: page))
             tile.accessibilityLabel = "Page \(page + 1)"
+            tile.accessibilityCustomActions = ReaderPageInput.accessibilityActions(self)
             content.addSubview(tile)
             tiles[page] = tile
             cache.image(page: page, maxPixels: maxPixels(for: page), crop: false) { [weak self, weak tile] image in
@@ -257,17 +258,29 @@ final class ComicStripController: UIViewController, UIScrollViewDelegate, UIGest
         scrollView.zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height), animated: true)
     }
 
-    // MARK: - Keyboard
+    // MARK: - Keyboard and accessibility
 
     override var canBecomeFirstResponder: Bool { true }
 
-    override var keyCommands: [UIKeyCommand]? {
-        [
-            UIKeyCommand(input: UIKeyCommand.inputDownArrow, modifierFlags: [], action: #selector(keyDown)),
-            UIKeyCommand(input: UIKeyCommand.inputUpArrow, modifierFlags: [], action: #selector(keyUp)),
-            UIKeyCommand(input: " ", modifierFlags: [], action: #selector(keyDown)),
-        ]
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // Take the keyboard so its keys scroll without tapping the page first.
+        becomeFirstResponder()
     }
+
+    override var keyCommands: [UIKeyCommand]? {
+        ReaderPageInput.keyCommands(forward: #selector(keyDown), backward: #selector(keyUp))
+    }
+
+    /// A whole page at a time, whatever is on screen.
+    func accessibilityTurnPage(forward: Bool) -> Bool {
+        let target = current + (forward ? 1 : -1)
+        guard target >= 0, target < pageCount else { return false }
+        jump(toPage: target)
+        return true
+    }
+
+    func accessibilityShowControls() { onTapCenter?() }
 
     @objc private func keyDown() { scroll(byScreens: 0.8) }
     @objc private func keyUp() { scroll(byScreens: -0.8) }

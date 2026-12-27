@@ -7,6 +7,7 @@
  * the reader's to read yet, and `state` says why.
  */
 
+import { dayKey, daysBetween } from "./days";
 import type { ReactionKind } from "./discussion";
 import { formatMeetingTime } from "./meetings";
 import { displayText } from "./moderation";
@@ -233,15 +234,12 @@ export function linkParts(text: string): { text: string; href?: string }[] {
 // Rows
 // ---------------------------------------------------------------------------
 
-const dayIn = (at: number, timeZone: string) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
-
 /** "Today", "Yesterday", "Sunday" within the week, then the date. */
 export function dayLabel(iso: string, timeZone: string, now: number = Date.now()): string {
   const at = new Date(iso).getTime();
-  const day = dayIn(at, timeZone);
-  const today = dayIn(now, timeZone);
-  const ago = Math.round((Date.parse(today) - Date.parse(day)) / 86_400_000);
+  const day = dayKey(at, timeZone);
+  const today = dayKey(now, timeZone);
+  const ago = daysBetween(day, today);
   if (ago <= 0) return "Today";
   if (ago === 1) return "Yesterday";
   const format = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone, ...opts }).format(at);
@@ -262,7 +260,7 @@ export type ChatRow =
 /** Messages, oldest first, with a heading on each day and one person's run joined up. */
 export function chatRows(messages: readonly ChatMessage[], { timeZone, now = Date.now() }: { timeZone: string; now?: number }): ChatRow[] {
   const rows: ChatRow[] = [];
-  const day = (m: ChatMessage) => dayIn(new Date(m.created_at).getTime(), timeZone);
+  const day = (m: ChatMessage) => dayKey(new Date(m.created_at).getTime(), timeZone);
   const joins = (a: ChatMessage | undefined, b: ChatMessage | undefined) =>
     !!a && !!b && a.kind === "text" && b.kind === "text" && a.author?.id === b.author?.id && day(a) === day(b) &&
     new Date(b.created_at).getTime() - new Date(a.created_at).getTime() < RUN_MS;

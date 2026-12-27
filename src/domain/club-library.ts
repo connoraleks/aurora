@@ -12,6 +12,7 @@
 import { sameTitle } from "./get-a-copy";
 import { percentText } from "./progress";
 import type { ShelfLabel } from "./shelf-label";
+import { firstName } from "./words";
 
 /** Someone's copy of a book in the library, as far as you may see it. */
 export interface LibraryCopy {
@@ -46,8 +47,6 @@ export function openText({ ebook, audiobook }: Editions): string {
   return audiobook ? "Listen" : "Read";
 }
 
-const firstWord = (name: string) => name.trim().split(/\s+/)[0] || name;
-
 /** Your place in a book comes first on its label, wherever it stands: your bar, then your stars. */
 function yours(copy: LibraryCopy | null): ShelfLabel["second"] | null {
   if (copy?.status === "reading") return { kind: "progress", percent: copy.progress_percent };
@@ -70,7 +69,7 @@ export function clubReadLabel(title: string, mine: LibraryCopy | null, files: Ed
 /** A free book: your place, else who in the club is reading it (by name), else how it opens. */
 export function freeBookLabel(title: string, mine: LibraryCopy | null, readers: readonly string[], editions: Editions): ShelfLabel {
   const others =
-    readers.length === 0 ? openText(editions) : readers.length === 1 ? `${firstWord(readers[0])} is reading` : `${readers.length} reading it`;
+    readers.length === 0 ? openText(editions) : readers.length === 1 ? `${firstName(readers[0])} is reading` : `${readers.length} reading it`;
   return label(title, yours(mine) ?? { kind: "text", text: others });
 }
 

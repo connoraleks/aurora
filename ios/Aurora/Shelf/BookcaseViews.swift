@@ -539,7 +539,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
             }
         }
         let size = CoverSize(sizeClass)
-        CoverGrid(minimum: size.minimum, maximum: size.maximum, eager: eager, shelf: shelfLook.shelf) { tiles }
+        CoverGrid(minimum: size.minimum, maximum: size.maximum, eager: eager, shelf: shelfLook.shelf, edge: shelfLook.edge) { tiles }
     }
 }
 
@@ -562,8 +562,9 @@ struct CoverGrid<Tiles: View>: View {
     let maximum: CGFloat
     var eager = false
     /// Shelf look: with a style, a board under every row (the tiles say where they stand with
-    /// `shelfTile`) that their labels are set into (`shelfFace`).
+    /// `shelfTile`), with their labels set into it or a thin edge (`shelfFace`).
     var shelf: ShelfLook.Style = .plain
+    var edge: ShelfLook.Edge = .labels
     @ViewBuilder var tiles: Tiles
     @Environment(\.foldPosture) private var posture
     /// Shelf back: behind every row that has a board.
@@ -572,10 +573,9 @@ struct CoverGrid<Tiles: View>: View {
     @State private var frame: CGRect = .zero
 
     var body: some View {
-        let face = ShelfFace(style: shelf, typeSize: typeSize)
+        let face = ShelfFace(style: shelf, edge: edge, typeSize: typeSize)
         let back = face == nil ? nil : shelfBack
-        // On boards the next row starts right under the one above: only the room over its covers.
-        let rowSpacing: CGFloat = face == nil ? 22 : back?.rise ?? 14
+        let rowSpacing = face?.rowSpacing(back: back) ?? 22
         let crease = CreaseGridColumns(posture, in: frame, minimum: minimum, maximum: maximum, spacing: 14)
         // How many columns there are, for tiles that need to know their row (0 before the first measure).
         let columns = crease?.xs.count ?? (frame.width > 0 ? Self.columns(width: frame.width, minimum: minimum, spacing: 14) : 0)
@@ -593,7 +593,7 @@ struct CoverGrid<Tiles: View>: View {
         .environment(\.shelfFace, face)
         .frame(maxWidth: .infinity, alignment: .leading)
         .backgroundPreferenceValue(ShelfTileKey.self) { standing in
-            ShelfBoards(material: face == nil ? nil : shelf.material, height: face?.height ?? 0, tiles: standing, back: back)
+            ShelfBoards(material: face == nil ? nil : shelf.material, height: face?.height ?? 0, edge: edge, tiles: standing, back: back)
         }
         // Room above the first row for its back.
         .padding(.top, back?.rise ?? 0)
@@ -835,7 +835,7 @@ private struct StackTile<Item: BookcaseItem>: View {
     @Environment(\.shelfFace) private var face
 
     var body: some View {
-        VStack(alignment: .leading, spacing: face == nil ? 8 : 0) {
+        VStack(alignment: .leading, spacing: face?.edge == .labels ? 0 : 8) {
             ZStack {
                 let shown = Array(entries.prefix(3))
                 ForEach(Array(shown.enumerated().reversed()), id: \.element.id) { i, item in
@@ -850,9 +850,10 @@ private struct StackTile<Item: BookcaseItem>: View {
                         .visualEffect { content, proxy in content.offset(x: proxy.size.width * fan.shift) }
                 }
             }
+            .stands(on: face, mirroring: entries.first.map { $0.coverPicture(image($0)) })
             // Read over more than one year: "2024–26".
             let years = Bookcase.stackYears(entries)
-            if let face {
+            if let face, face.edge == .labels {
                 ShelfEdgeLabel(label: .stack(name, count: entries.count, years: years), face: face)
                     .mirrors(entries.first.map { $0.coverPicture(image($0)) }, in: face)
             } else {
@@ -969,7 +970,7 @@ private extension BookcaseItem {
 }
 
 /// A book standing on a shelf: its cover, with a label set into the board under it. `plain` is what
-/// goes under the cover instead when there is no board.
+/// goes under the cover instead, on a thin board or with none.
 struct LabeledCover<Plain: View>: View {
     let title: String
     let author: String?
@@ -982,12 +983,14 @@ struct LabeledCover<Plain: View>: View {
     @Environment(\.shelfFace) private var face
 
     var body: some View {
-        VStack(alignment: .leading, spacing: face == nil ? 8 : 0) {
+        let picture = CoverPicture(title: title, image: image, url: url)
+        VStack(alignment: .leading, spacing: face?.edge == .labels ? 0 : 8) {
             BookCoverView(title: title, author: author, image: image, url: url, lit: true)
                 .overlay(alignment: .topTrailing) { if inApp { InAppBadge().padding(5) } }
-            if let face {
+                .stands(on: face, mirroring: picture)
+            if let face, face.edge == .labels {
                 ShelfEdgeLabel(label: label, face: face)
-                    .mirrors(CoverPicture(title: title, image: image, url: url), in: face)
+                    .mirrors(picture, in: face)
             } else {
                 plain
             }

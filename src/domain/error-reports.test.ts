@@ -170,7 +170,7 @@ describe("how it is sent", () => {
       expect(readFileSync(file, "utf8"), file).not.toMatch(/localStorage|sessionStorage|document\.cookie\s*=/);
     }
     for (const file of ["src/lib/browser-error-reports.ts", "src/lib/server-error-reports.ts"]) {
-      expect(readFileSync(file, "utf8"), file).toContain("if (!settings.environment || switchedOff(");
+      expect(readFileSync(file, "utf8"), file).toMatch(/if \(!settings\.environment \|\| (?:switchedOff|usageOffIn)\(/);
     }
   });
 

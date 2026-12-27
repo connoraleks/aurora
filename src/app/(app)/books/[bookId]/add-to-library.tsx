@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { localToday } from "@/domain/days";
 import { shelveAsReadAction, shelveBookAction, type FormState } from "../actions";
 import { RatingInput } from "./review-form";
 
@@ -44,7 +45,7 @@ export function AddToLibrary({ bookId }: { bookId: string }) {
 function AlreadyReadForm({ bookId }: { bookId: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(shelveAsReadAction, {});
   const [rating, setRating] = useState<number | null>(null);
-  const [today] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const [today] = useState(() => localToday());
   return (
     <form action={action} className="flex w-full flex-col gap-3 text-left">
       <input type="hidden" name="bookId" value={bookId} />

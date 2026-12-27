@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
+import { ErrorText } from "@/components/ui/error-text";
 import { Field, Input } from "@/components/ui/field";
+import { useCatalogSearch } from "@/components/use-catalog-search";
 import { editionsText, LIBRARY_ADD_ERRORS, type FreeBook } from "@/domain/club-library";
 import { useNoResultsSignal } from "@/lib/usage-client";
 import { addFreeBookAction } from "../actions";
@@ -15,34 +17,12 @@ export function FreeBookSearch({ clubId, suggestions }: { clubId: string; sugges
   // The ones the page opened with: adding one marks it here rather than swapping the list.
   const [classics] = useState(suggestions);
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<FreeBook[]>([]);
-  const [searchStatus, setStatus] = useState<"loading" | "error" | "done">("loading");
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
 
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      setStatus("loading");
-      try {
-        const res = await fetch(`/api/v1/books/free?club=${clubId}&q=${encodeURIComponent(q)}`, { signal: controller.signal });
-        if (!res.ok) throw new Error(String(res.status));
-        setFound(((await res.json()) as { results: FreeBook[] }).results);
-        setStatus("done");
-      } catch (error) {
-        if ((error as Error).name !== "AbortError") setStatus("error");
-      }
-    }, 350);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query, clubId]);
-
+  const { status, found } = useCatalogSearch("free", query, { waitMs: 350, club: clubId });
   const searching = query.trim().length >= 2;
-  const books = searching ? (searchStatus === "error" ? [] : found) : classics;
-  const nothing = searching && searchStatus === "done" && found.length === 0;
+  const books = searching ? (status === "error" ? [] : (found?.results ?? [])) : classics;
+  const nothing = searching && status === "done" && found?.results.length === 0;
   useNoResultsSignal("book", nothing);
 
   return (
@@ -51,8 +31,8 @@ export function FreeBookSearch({ clubId, suggestions }: { clubId: string; sugges
         {(props) => <Input {...props} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Sherlock Holmes, Jane Austen…" />}
       </Field>
       <div aria-live="polite" className="flex flex-col gap-3">
-        {searching && searchStatus === "loading" && <p className="text-sm text-ink-muted">Searching…</p>}
-        {searching && searchStatus === "error" && <Alert tone="danger">{LIBRARY_ADD_ERRORS.unreachable}</Alert>}
+        {searching && status === "loading" && <p className="text-sm text-ink-muted">Searching…</p>}
+        {searching && status === "error" && <Alert tone="danger">{LIBRARY_ADD_ERRORS.unreachable}</Alert>}
         {nothing && <p className="text-sm text-ink-muted">No free edition found. Try fewer words, or the original title.</p>}
         {books.length > 0 && (
           <Card>
@@ -106,11 +86,7 @@ function FreeBookRow({ clubId, book, inLibrary, onAdded }: { clubId: string; boo
           </Button>
         )}
       </div>
-      {problem && (
-        <p role="alert" className="text-sm text-danger">
-          {problem}
-        </p>
-      )}
+      {problem && <ErrorText>{problem}</ErrorText>}
     </li>
   );
 }
