@@ -1,8 +1,9 @@
 import ReaderKit
 import SwiftUI
 
-/// Size, layout, appearance, typeface and spacing for the reader, and the setups saved by name.
-/// The text size comes first: it's what gets changed in the middle of a book.
+/// Size, appearance, layout, typeface and spacing for the reader, and the setups saved by name.
+/// The text size and page color come first, in one card that shows without scrolling: they're what
+/// gets changed in the middle of a book. The setups come last.
 struct ReaderSettingsSheet: View {
     @Bindable var model: ReaderModel
     @Environment(\.dismiss) private var dismiss
@@ -13,10 +14,9 @@ struct ReaderSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextSizeRow(preferences: $model.preferences) }
-                ReaderPresetsSection(preferences: $model.preferences)
-                Section("Page color") {
-                    AppearanceSwatches(selection: $model.preferences.appearance, systemIsDark: model.systemIsDark)
+                Section {
+                    TextSizeRow(preferences: $model.preferences)
+                    PageColorRow(selection: $model.preferences.appearance, systemIsDark: model.systemIsDark)
                 }
                 Section {
                     Picker("Layout", selection: $model.preferences.layoutMode) {
@@ -82,6 +82,7 @@ struct ReaderSettingsSheet: View {
                         Text("The Story So Far is made in the background from the pages you've read, on this \(DeviceName.model). It waits in Low Power Mode.")
                     }
                 }
+                ReaderPresetsSection(preferences: $model.preferences)
             }
             .themedForm()
             .navigationTitle("Themes and settings")
@@ -97,11 +98,26 @@ struct ReaderSettingsSheet: View {
 }
 
 /// The page colours as round "Aa" swatches, like Apple Books' themes.
-private struct AppearanceSwatches: View {
+private struct PageColorRow: View {
     @Binding var selection: ReaderPreferences.Appearance
     let systemIsDark: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // The icon makes room at the largest text sizes, as in the text size's row.
+            Group {
+                if typeSize.isAccessibilitySize { Text("Page color") } else { Label("Page color", systemImage: "circle.lefthalf.filled") }
+            }
+            .font(.subheadline)
+            .themedInk()
+            .accessibilityAddTraits(.isHeader)
+            swatches
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var swatches: some View {
         HStack(spacing: 0) {
             ForEach(ReaderPreferences.Appearance.allCases) { option in
                 let theme = Self.theme(option, systemIsDark: systemIsDark)
@@ -142,7 +158,6 @@ private struct AppearanceSwatches: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(.vertical, 6)
     }
 
     private static func theme(_ appearance: ReaderPreferences.Appearance, systemIsDark: Bool) -> ReaderTheme {

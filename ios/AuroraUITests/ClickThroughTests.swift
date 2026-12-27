@@ -153,7 +153,8 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("reader-club-marks")
     }
 
-    /// The text size is at the top of the reader's settings, with an arrow either side for 10% at a time.
+    /// The text size and page color are at the top of the reader's settings, with no scrolling. The
+    /// arrows either side of the size's slider move it 10% at a time.
     func testChangeTheTextSizeByTheArrows() {
         open("reader")
         let settings = app.buttons["Themes and settings"].firstMatch
@@ -163,6 +164,7 @@ final class ClickThroughTests: XCTestCase {
         let larger = app.buttons["Larger text"].firstMatch, smaller = app.buttons["Smaller text"].firstMatch
         XCTAssertTrue(size.waitForExistence(timeout: 20), "no text size in the settings")
         XCTAssertTrue(larger.isHittable && smaller.isHittable, "the arrows need a scroll")
+        XCTAssertTrue(app.buttons["Sepia"].firstMatch.isHittable, "the page colors need a scroll")
         func percent() -> Int { Int((size.value as? String ?? "").filter(\.isNumber)) ?? 0 }
         let before = percent()
         XCTAssertGreaterThan(before, 0, "the slider says \(String(describing: size.value))")
