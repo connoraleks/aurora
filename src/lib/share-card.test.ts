@@ -70,11 +70,25 @@ const pickVotes: ShareCardInput[] = [
   { kind: "pick_vote", data: { eyebrow: "The votes are in", title: "My next read, picked by friends", books: [choice("Dune", 4, true), choice("The Left Hand of Darkness", 1), choice("Frankenstein; or, The Modern Prometheus", 0), choice("It", 4, true)], address: "bookworms.live/pick/k7mq2xwp" } },
 ];
 
+/** What a club is voting on: one book to more than there's room for, with an emblem and without. */
+const clubShowings: ShareCardInput[] = [1, 2, 4, 5, 8].map((count) => ({
+  kind: "club_showing",
+  data: {
+    clubName: count === 5 ? "The Thursday Evening Slow Readers of Lower Manhattan" : "The Night Owls",
+    look: count % 2 ? null : { emblem: { frame: "round", ink: "navy", motif: "moon", initials: "NO" }, motto: "One more chapter" },
+    title: count === 1 ? "Read with us next" : "Help us pick our next book",
+    books: ["The Tidewater Almanac", "Ember Season", "The Glass Orchard", "Night Ferry", "Frankenstein; or, The Modern Prometheus", "Dune", "It", "Emma"].slice(0, count).map((title) => ({ title, coverUrl: null })),
+    more: count === 8 ? "and 3 more" : null,
+    address: "Join and vote at bookworms.live",
+  },
+}));
+
 const TEAL = parseTheme({ backdrop: "custom", backdrop_color: "#005871", accent: "custom", accent_color: "#c1fffe" });
 
 const cards: ShareCardInput[] = [
   ...yearsInColor,
   ...pickVotes,
+  ...clubShowings,
   {
     kind: "finished",
     data: { title: "Piranesi", author: "Susanna Clarke", coverUrl: null, format: "physical", startedOn: "2026-12-02", finishedOn: "2026-12-16", rating: 7, pages: 272, seconds: null, bookOfYear: 4, isIssue: false },

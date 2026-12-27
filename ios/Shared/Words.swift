@@ -16,6 +16,9 @@ enum Words {
         name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? name
     }
 
+    /// "Ana's", and "The Night Owls'" for a name that ends in s.
+    static func possessive(_ name: String) -> String { name + (name.hasSuffix("s") ? "'" : "'s") }
+
     /// "Piranesi", "Piranesi and Circe", "Piranesi, Circe and Emma": all of them.
     static func listed(_ items: [String], _ word: String = "and") -> String {
         guard let last = items.last, items.count > 1 else { return items.first ?? "" }

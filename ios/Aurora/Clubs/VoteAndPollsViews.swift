@@ -27,6 +27,10 @@ struct VoteView: View {
     /// The books an admin picked to start the round with; nil until they're loaded, when the ones
     /// on more than one list start picked.
     @State private var picked: Set<UUID>?
+    /// What the club shows people who aren't in it, to share while a round is open.
+    @State private var showing: ClubShowing?
+    @State private var picture: ShareCard.Request?
+    @State private var sharing = false
     @State private var error: String?
 
     private var isAdmin: Bool { club?.myRole.isAdmin == true }
@@ -94,6 +98,7 @@ struct VoteView: View {
         .asksFirst("Remove \(removing?.book.title ?? "this book")?", about: $removing, confirm: "Remove", message: removing.map(whoseNomination)) { n in
             act { try await api.withdrawNomination(n.id) }
         }
+        .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .errorAlert($error)
     }
 
@@ -209,6 +214,7 @@ struct VoteView: View {
                 : "Rank the books, favorite first. Results stay hidden until the round closes."
         ) {
             TagBadge(text: d.round.status == "nominating" ? "Nominating" : "Voting", accent: true)
+            if let showing, showing.shares(on: .vote) { ClubShareButton(busy: sharing) { share(showing) } }
         } content: {
             VStack(alignment: .leading, spacing: 16) {
                 if d.round.status == "nominating" {
@@ -294,6 +300,15 @@ struct VoteView: View {
         }
     }
 
+    private func share(_ showing: ClubShowing) {
+        guard let club, !sharing else { return }
+        sharing = true
+        Task {
+            await perform($error) { picture = try await api.shareClub(clubId, name: club.name, showing: showing) }
+            sharing = false
+        }
+    }
+
     private func move(_ index: Int, by delta: Int) {
         let target = index + delta
         guard ranking.indices.contains(target) else { return }
@@ -304,6 +319,7 @@ struct VoteView: View {
     private func load() async {
         me = try? await api.currentUserId()
         async let clubTask = api.club(clubId)
+        async let showingTask = api.clubShowing(clubId)
         do {
             let rounds = try await api.rounds(clubId: clubId)
             // Both are swapped in once they're here: clearing them first flashed "No round open"
@@ -328,6 +344,7 @@ struct VoteView: View {
             if !loaded { self.error = "Couldn't load the vote. Pull to try again." }
         }
         club = (try? await clubTask) ?? club
+        showing = await showingTask
         loaded = true
     }
 

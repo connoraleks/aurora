@@ -31,6 +31,7 @@ import {
 } from "@/domain/share-card";
 import { BOOKPLATE_PAPER, INK_COLORS, type Bookplate } from "@/domain/bookplate";
 import { clubFinishAverage, clubFinishEyebrow, clubFinishNext, clubFinishVerdict, dotSize, ratingDots, type ClubFinishCardData } from "@/domain/club-finish";
+import { type ClubShowingCardData } from "@/domain/club-showing";
 import { cardTheme, type CardTheme } from "@/domain/card-theme";
 import { clubInk } from "@/domain/club-look";
 import { WRAP_COVERS, WRAP_EYEBROW, wrapMonthTitle, wrapTile, type MonthWrapData, type WrapStat, type WrapTile } from "@/domain/month-wrap";
@@ -63,6 +64,7 @@ export type ShareCardInput =
   | { kind: "library_card"; data: LibraryCardData; named: boolean; theme?: PageTheme | null }
   /** Its address is the vote's, to be typed off the picture. */
   | { kind: "pick_vote"; data: PickVoteCardData }
+  | { kind: "club_showing"; data: ClubShowingCardData }
   /** Drawn as things, with their own walls and shelves: src/lib/reading-pictures.tsx. */
   | ReadingPictureInput;
 
@@ -740,6 +742,60 @@ function PickVoteCard({ frame, data, covers }: { frame: Frame; data: PickVoteCar
   );
 }
 
+/** How a club's covers stand: up to four in a row (two on a tall picture), more in rows of the same length. */
+export function showingRows(count: number, tall: boolean): number {
+  if (tall) return count <= 1 ? 1 : count <= 4 ? 2 : 3;
+  return count <= 4 ? Math.max(1, count) : Math.ceil(count / 2);
+}
+
+/**
+ * The books a club is voting on, or has up next, for people who aren't in it: the club's emblem
+ * and name, what it asks, and every book with its title. No votes and no names.
+ */
+function ClubShowingCard({ frame, data, covers }: { frame: Frame; data: ClubShowingCardData; covers: (string | null)[] }) {
+  const inner = frame.width - 96 * 2;
+  const books = data.books.map((book, i) => ({ ...book, cover: covers[i] ?? null }));
+  const perRow = showingRows(books.length, frame.tall);
+  const rows = Array.from({ length: Math.ceil(books.length / perRow) }, (_, r) => books.slice(r * perRow, r * perRow + perRow));
+  const gap = rows.length > 1 ? 26 : 36;
+  // As big as the row allows, and small enough that every row fits between the title and the foot.
+  const most = frame.tall ? (rows.length > 2 ? 148 : rows.length > 1 ? (perRow > 2 ? 220 : 236) : 380) : rows.length > 1 ? 126 : 290;
+  const width = Math.min(most, Math.floor((inner - gap * (perRow - 1)) / perRow));
+  const crowded = width < 200;
+  return (
+    <Body frame={frame}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start", width: inner }}>
+        <div style={{ display: "flex", alignItems: "center" }}>
+          {data.look?.emblem ? (
+            <div style={{ display: "flex", marginRight: 22 }}>
+              <CardBookplate plate={data.look.emblem} size={frame.tall ? 104 : 84} />
+            </div>
+          ) : null}
+          <div style={{ display: "flex", fontSize: frame.tall ? 44 : 38, fontWeight: 600, color: frame.look.mark }}>{clip(data.clubName.trim(), 34)}</div>
+        </div>
+        <div style={{ ...gradientText(frame.tall ? 92 : 66, { marginTop: frame.tall ? 32 : 20 }), lineHeight: 1.06, letterSpacing: "-0.02em", textAlign: frame.tall ? "center" : "left" }}>
+          {data.title}
+        </div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: inner }}>
+        {rows.map((row, r) => (
+          <div key={r} style={{ display: "flex", justifyContent: "center", marginTop: r ? gap : 0 }}>
+            {row.map((book, i) => (
+              <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", width, marginLeft: i ? gap : 0 }}>
+                <CoverTile look={frame.look} src={book.cover} title={book.title} width={width} />
+                <div style={{ display: "flex", marginTop: crowded ? 10 : 18, fontSize: crowded ? 20 : 27, lineHeight: 1.2, fontWeight: 600, textAlign: "center", color: frame.look.ink }}>
+                  {clip(book.title, crowded ? 22 : 32)}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+        {data.more ? <div style={{ display: "flex", marginTop: 20, fontSize: 28, color: frame.look.soft }}>{data.more}</div> : null}
+      </div>
+    </Body>
+  );
+}
+
 /** A cover as it goes on a card: the picture, or null when it wouldn't load. */
 interface DrawnCover {
   title: string;
@@ -794,7 +850,7 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
         : Promise.resolve(null);
   // A library card keeps every favorite in its place, so its covers are loaded one for one.
   // So does a vote: every book in it is one of the choices.
-  const placed = input.kind === "library_card" ? input.data.favorites.slice(0, LIBRARY_CARD_COVERS) : input.kind === "pick_vote" ? input.data.books : [];
+  const placed = input.kind === "library_card" ? input.data.favorites.slice(0, LIBRARY_CARD_COVERS) : input.kind === "pick_vote" || input.kind === "club_showing" ? input.data.books : [];
   const shelfArt = Promise.all(placed.map((book) => loadCover(book.coverUrl)));
   const [fonts, loaded, shelf] = await Promise.all([cardFonts(), art, shelfArt]);
   const cover = typeof loaded === "string" ? loaded : null;
@@ -814,6 +870,8 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
       <LibraryCard frame={frame} data={input.data} named={input.named} covers={shelf} plate={plate} />
     ) : input.kind === "pick_vote" ? (
       <PickVoteCard frame={frame} data={input.data} covers={shelf} />
+    ) : input.kind === "club_showing" ? (
+      <ClubShowingCard frame={frame} data={input.data} covers={shelf} />
     ) : input.kind === "month" ? (
       <Month frame={frame} data={input.data} show={input.show} covers={Array.isArray(loaded) ? loaded : []} />
     ) : (
@@ -857,13 +915,16 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
           />
         )}
         {body}
-        <div style={{ display: "flex", justifyContent: frame.tall ? "center" : "flex-end" }}>
+        <div style={{ display: "flex", justifyContent: frame.tall ? "center" : input.kind === "club_showing" ? "flex-start" : "flex-end" }}>
           {input.kind === "library_card" ? (
             // The bookplate sits at the card's head, so the foot carries only the address: the reader's page, or the site.
             <CardBrand look={frame.look} size={frame.tall ? 34 : 28} address={libraryCardAddress(input.data, input.named)} />
           ) : input.kind === "pick_vote" ? (
             // Larger than on other pictures: this address is the point of it.
             <CardBrand look={{ ...frame.look, soft: frame.look.ink }} size={frame.tall ? 42 : 38} plate={plate} address={input.data.address} />
+          ) : input.kind === "club_showing" ? (
+            // The emblem is at the head, beside the club's name; the foot says what to do and where.
+            <CardBrand look={{ ...frame.look, soft: frame.look.ink }} size={frame.tall ? 38 : 32} address={input.data.address} />
           ) : (
             <CardBrand look={frame.look} size={frame.tall ? 34 : 28} plate={plate} />
           )}

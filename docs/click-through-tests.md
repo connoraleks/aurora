@@ -16,7 +16,7 @@ npx supabase stop                             # when done: the script leaves Sup
 | `sign-in.spec.ts` | Sign up with an emailed code, close Make it yours, then come back with a password |
 | `make-it-yours.spec.ts` | The walkthrough opens by itself once, and never over a link; genres and favorites picked in it stay on your page and out of your Library |
 | `reading.spec.ts` | Add a book, log progress, finish it |
-| `club.spec.ts` | Comments that wait for a reader's place, a vote and its winner, meetings and answers |
+| `club.spec.ts` | Comments that wait for a reader's place, a vote and its winner, a vote shared with a link that somebody new joins from, meetings and answers |
 | `friends.spec.ts` | Ask, accept, see each other |
 | `shared-link.spec.ts` | A shared quote takes its book's link along; someone without an account opens it, sees the book and how to join, and the chat's card is drawn |
 | `picture.spec.ts` | Pick a ready-made profile picture, come back to it, remove it; pick one in Make it yours |

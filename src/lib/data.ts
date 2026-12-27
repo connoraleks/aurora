@@ -195,7 +195,7 @@ export interface ClubDetail {
   look: ClubLook;
   myRole: ClubRole;
   members: { user_id: string; role: ClubRole; joined_at: string; profile: Pick<Profile, "username" | "display_name" | "avatar_url"> | null }[];
-  invites: { id: string; code: string; role: ClubRole; expires_at: string; max_uses: number | null; use_count: number }[];
+  invites: { id: string; code: string; role: ClubRole; expires_at: string; max_uses: number | null; use_count: number; for_share: boolean }[];
   meetings: {
     id: string;
     title: string;

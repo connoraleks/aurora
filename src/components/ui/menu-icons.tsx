@@ -116,3 +116,12 @@ export function Books() {
     </svg>
   );
 }
+
+/** An arrow out of a tray: share. */
+export function ShareIcon({ className = "size-5" }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 14.5V3.5M8 7l4-3.8L16 7M7.5 10.5H6.7A1.7 1.7 0 0 0 5 12.2v6.6a1.7 1.7 0 0 0 1.7 1.7h10.6a1.7 1.7 0 0 0 1.7-1.7v-6.6a1.7 1.7 0 0 0-1.7-1.7h-.8" />
+    </svg>
+  );
+}

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { bookplateProblem, parseBookplate } from "@/domain/bookplate";
 import { clubLookToStore } from "@/domain/club-look";
+import { MEMBERS_SHARE } from "@/domain/club-showing";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface ClubSettingsState {
@@ -81,6 +82,16 @@ export async function saveClubChatAction(clubId: string, on: boolean): Promise<C
   if (error || !data?.length) return { error: "Couldn't save. Only the owner and admins can switch the chat on or off." };
   revalidatePath(`/clubs/${clubId}`, "layout");
   return { ok: on ? "The chat is on." : "The chat is off." };
+}
+
+/** Let every member share the vote and Up next, or only admins (admins; RLS on clubs decides). */
+export async function saveMembersShareAction(clubId: string, on: boolean): Promise<ClubSettingsState> {
+  if (!z.uuid().safeParse(clubId).success || typeof on !== "boolean") return { error: MEMBERS_SHARE.problem };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("clubs").update({ members_share: on }).eq("id", clubId).select("id");
+  if (error || !data?.length) return { error: MEMBERS_SHARE.problem };
+  revalidatePath(`/clubs/${clubId}`, "layout");
+  return { ok: on ? MEMBERS_SHARE.on : MEMBERS_SHARE.off };
 }
 
 const memberSchema = z.object({ clubId: z.uuid(), userId: z.uuid() });

@@ -8,6 +8,7 @@ import { UsageStatsMount } from "@/components/usage-stats-mount";
 import { ClubEmblem, ClubMotto } from "@/components/club-look";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { parseClubLook } from "@/domain/club-look";
+import { SHOWING_JOIN, showingPath, showingPreview } from "@/domain/club-showing";
 import { Card, CardBody } from "@/components/ui/card";
 import {
   inviteDevice,
@@ -19,10 +20,11 @@ import {
 import { APP_STORE_URL, appStoreBanner } from "@/domain/site";
 import { SITE_OPEN_GRAPH } from "@/lib/link-preview";
 import { getMyProfile } from "@/lib/data";
-import { isClubMember, previewInvite } from "@/lib/club-invite-preview";
+import { inviteShowing, isClubMember, previewInvite } from "@/lib/club-invite-preview";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { trackUsage } from "@/lib/usage-stats";
 import { AutoJoin } from "./auto-join";
+import { ShowingPage } from "./showing";
 
 // Invite links get shared in group chats, so the preview names the club. Only someone holding
 // the code sees it, the same as opening the link.
@@ -32,6 +34,20 @@ export async function generateMetadata({ params }: PageProps<"/join/[code]">): P
   if (!invite) return { title: "Join a club" };
   // With the app installed, Safari's banner opens this invite in it.
   const itunes = appStoreBanner(`/join/${code}`);
+  const showing = inviteShowing(invite);
+  if (showing) {
+    const { title, description } = showingPreview(invite.club_name, showing);
+    const images = showing.books.length ? [{ url: `/join/${code}/picture`, width: 1080, height: 1080, alt: title }] : undefined;
+    return {
+      title: { absolute: `${title} · Book Worms` },
+      description,
+      // Meant for the people it's sent to, not for search results.
+      robots: { index: false, follow: false },
+      openGraph: { ...SITE_OPEN_GRAPH, title, description, url: `/join/${code}`, ...(images && { images }) },
+      twitter: { card: "summary_large_image", title, description, ...(images && { images }) },
+      itunes,
+    };
+  }
   const members = Number(invite.member_count);
   const title = `Join ${invite.club_name} on Book Worms`;
   const description = `You're invited to read along with ${invite.club_name} (${members} ${members === 1 ? "member" : "members"}). Track your progress in any format and chat without spoilers.`;
@@ -49,13 +65,16 @@ async function join(formData: FormData) {
   const code = normalizeInviteCode(String(formData.get("code") ?? ""));
   (await cookies()).delete(JOIN_INTENT_COOKIE);
   const supabase = await createClient();
+  // Asked before joining: a link with one place left has none after.
+  const showing = inviteShowing(await previewInvite(code));
   const { data, error } = await supabase.rpc("redeem_club_invite", { p_code: code });
   if (error || !data) redirect(`/join/${code}?failed=1`);
   await trackUsage("Club.joined", { "Club.via": "invite link" });
-  // New members pick a name first, then land in the club they just joined.
+  // New members pick a name first, then land in the club they just joined, or on the vote they came for.
+  const landing = showingPath(String(data), showing);
   const me = await getMyProfile();
-  if (me && !me.onboarded_at) redirect(`/welcome?next=${encodeURIComponent(`/clubs/${data}`)}`);
-  redirect(`/clubs/${data}`);
+  if (me && !me.onboarded_at) redirect(`/welcome?next=${encodeURIComponent(landing)}`);
+  redirect(landing);
 }
 
 /**
@@ -85,7 +104,28 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
   const look = parseClubLook(invite);
   const members = Number(invite?.member_count ?? 0);
   // Asked to join while signed out and now signed in: join without a second tap.
-  const autoJoin = usable && viewer && !member && cookieStore.get(JOIN_INTENT_COOKIE)?.value === code;
+  const autoJoin = Boolean(usable && viewer && !member && cookieStore.get(JOIN_INTENT_COOKIE)?.value === code);
+  const showing = usable ? inviteShowing(invite) : null;
+
+  if (invite && showing) {
+    return (
+      <>
+        {viewer && <UsageStatsMount />}
+        <ShowingPage
+          code={code}
+          clubId={invite.club_id}
+          clubName={invite.club_name}
+          look={look}
+          members={members}
+          showing={showing}
+          signedIn={Boolean(viewer)}
+          isMember={member}
+          joinForm={<JoinForm code={code} clubName={invite.club_name} label={SHOWING_JOIN[showing.stage]} signedIn={Boolean(viewer)} autoJoin={autoJoin} />}
+          appLine={<AppLine device={device} code={code} />}
+        />
+      </>
+    );
+  }
 
   return (
     <main id="main" tabIndex={-1} className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
@@ -123,28 +163,7 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
                   {members} {members === 1 ? "member" : "members"}
                   {invite.role === "admin" ? " · you'll join as an admin" : ""}
                 </p>
-                {viewer ? (
-                  <form action={join}>
-                    <input type="hidden" name="code" value={code} />
-                    {autoJoin ? (
-                      <AutoJoin clubName={invite.club_name} />
-                    ) : (
-                      <Button type="submit" size="lg" className="w-full">
-                        Join club
-                      </Button>
-                    )}
-                  </form>
-                ) : (
-                  <form action={signInToJoin} className="flex flex-col gap-3">
-                    <input type="hidden" name="code" value={code} />
-                    <Button type="submit" size="lg" className="w-full">
-                      Join club
-                    </Button>
-                    <p className="text-center text-sm text-ink-muted">
-                      New to Book Worms? You&rsquo;ll make an account with your email first. It takes a minute.
-                    </p>
-                  </form>
-                )}
+                <JoinForm code={code} clubName={invite.club_name} label="Join club" signedIn={Boolean(viewer)} autoJoin={autoJoin} />
               </>
             )}
           </CardBody>
@@ -152,6 +171,27 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
         {usable && !member && <AppLine device={device} code={code} />}
       </div>
     </main>
+  );
+}
+
+/** The button that joins: straight away signed in, by way of signing in or making an account signed out. */
+function JoinForm({ code, clubName, label, signedIn, autoJoin }: { code: string; clubName: string; label: string; signedIn: boolean; autoJoin: boolean }) {
+  return (
+    <form action={signedIn ? join : signInToJoin} className="flex flex-col gap-3">
+      <input type="hidden" name="code" value={code} />
+      {autoJoin ? (
+        <AutoJoin clubName={clubName} label={label} />
+      ) : (
+        <Button type="submit" size="lg" className="w-full">
+          {label}
+        </Button>
+      )}
+      {!signedIn && (
+        <p className="text-center text-sm text-ink-muted">
+          New to Book Worms? You&rsquo;ll make an account with your email first. It takes a minute.
+        </p>
+      )}
+    </form>
   );
 }
 

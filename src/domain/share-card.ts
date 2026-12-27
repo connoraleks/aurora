@@ -3,7 +3,8 @@
  * year in books, a month in books (the monthly wrap, src/domain/month-wrap.ts), a reader
  * portrait and a library card; and three drawn as things, a bookmark, a stack and a top shelf
  * (src/domain/reading-pictures.ts); and a vote on what to read
- * next (src/domain/pick-vote.ts). Square for feeds or tall for stories, Night or Paper, the same sizes and looks
+ * next (src/domain/pick-vote.ts), and one on what a club is choosing or has up next
+ * (src/domain/club-showing.ts). Square for feeds or tall for stories, Night or Paper, the same sizes and looks
  * as the quote card (src/domain/quote-card.ts). The website draws them (src/lib/share-card.tsx,
  * POST /api/v1/share-card) from the reader's own data, so the numbers on a picture are the
  * ones the app shows; this module holds the wording, so the web and iPhone ask for the same
@@ -22,7 +23,7 @@ import { hasPortrait, portraitFacts, portraitHeadline, type ReaderPortrait } fro
 import { addDays, daysBetween, formatCount, formatHours, type DayActivity, type Streaks } from "./stats";
 import { counted } from "./words";
 
-export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "club_finish", "year", "month", "portrait", "library_card", "checkout_card", "bookmark", "stack", "top_shelf", "year_color", "reading_match", "pick_vote"] as const;
+export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "club_finish", "club_showing", "year", "month", "portrait", "library_card", "checkout_card", "bookmark", "stack", "top_shelf", "year_color", "reading_match", "pick_vote"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
 
 /** Days of the streak picture's strip: four weeks. */
@@ -377,7 +378,7 @@ function slug(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "the-night-owls-ratings.png", "2026-in-books.png", "november-2026-in-books.png", "reader-portrait.png", "library-card.png", "checkout-card.png", "bookmark.png", "book-stack.png", "top-shelf.png", "help-me-pick.png" */
+/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "the-night-owls-ratings.png", "the-night-owls-next-book.png", "2026-in-books.png", "november-2026-in-books.png", "reader-portrait.png", "library-card.png", "checkout-card.png", "bookmark.png", "book-stack.png", "top-shelf.png", "help-me-pick.png" */
 export function shareCardFileName(kind: ShareCardKind, name: string | number = ""): string {
   switch (kind) {
     case "finished":
@@ -388,6 +389,8 @@ export function shareCardFileName(kind: ShareCardKind, name: string | number = "
       return `${slug(String(name)) || "club"}-pick.png`;
     case "club_finish":
       return `${slug(String(name)) || "club"}-ratings.png`;
+    case "club_showing":
+      return `${slug(String(name)) || "club"}-next-book.png`;
     case "year":
       return `${name || "year"}-in-books.png`;
     case "month":
@@ -423,6 +426,7 @@ export const SHARE_CARD_EMPTY: Record<ShareCardKind, string> = {
   streak: "Read today to start a streak you can share.",
   club_pick: "That book isn't on the club's list anymore.",
   club_finish: "Two of you need to rate it first. Rate it on the book's page.",
+  club_showing: "There are no books to show yet.",
   year: "Nothing finished that year yet.",
   month: "Nothing was logged or finished that month.",
   portrait: "Finish three books to get your reader portrait.",
