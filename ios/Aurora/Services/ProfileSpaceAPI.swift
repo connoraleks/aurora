@@ -287,8 +287,8 @@ extension AuroraAPI {
     /// Sets one of your keepsakes out on your shelf, or puts it away, keeping the rest as they
     /// are. Only earned ones, six at most. Matches the website's setKeepsakeAction.
     func setKeepsake(_ keepsake: Keepsake, on: Bool) async throws {
-        let (look, earned, _) = try await myShelfLookSettings(userId: try await currentUserId())
-        switch look.toggling(keepsake, on: on, earned: earned) {
+        let found = try await myShelfLookSettings(userId: try await currentUserId())
+        switch found.look.toggling(keepsake, on: on, earned: found.earned) {
         case .failure(let why): throw SocialError.message(why.message)
         case .success(let next):
             struct Row: Encodable {
