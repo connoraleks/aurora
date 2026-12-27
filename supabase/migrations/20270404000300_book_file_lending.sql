@@ -505,13 +505,13 @@ as $$
                     where l.file_id = f.id and l.borrower_id = auth.uid() and l.returned_at is null and l.due_at > now()),
         'loans', case when f.owner_id = auth.uid() then app.who_has_it(f.id) end,
         'book', jsonb_build_object('id', b.id, 'title', b.title, 'authors', b.authors, 'published_year', b.published_year,
-          'cover_url', coalesce(cb.cover_url, case when cb.id is null then ub.cover_url end, b.cover_url))
+          'cover_url', b.cover_url)
       ) order by fc.created_at desc)
       from public.shared_file_clubs fc
       join public.shared_files f on f.id = fc.file_id
-      join public.books b on b.id = f.book_id
-      left join public.club_books cb on cb.club_id = p_club and cb.book_id = b.id
-      left join public.user_books ub on ub.user_id = auth.uid() and ub.book_id = b.id
+      -- With the cover the rest of the club's library shows it with.
+      cross join lateral public.shown_book(pg_catalog.jsonb_populate_record(null::public.club_library_books,
+        pg_catalog.jsonb_build_object('club_id', p_club, 'book_id', f.book_id))) b
       where fc.club_id = p_club and app.file_offered(f.id, p_club, auth.uid())
     ), '[]')
   );

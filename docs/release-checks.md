@@ -40,5 +40,12 @@ On the development build, signed in to a real account, folded and then unfolded:
     connect a real Dropbox, put an EPUB and a folder of MP3s in Apps > Book Worms on a computer, and
     open both. Then take the app out at dropbox.com/account/connected_apps: the place says "Sign in
     again" and does. The tests have only a pretend Dropbox (`SampleDropbox`).
+12. If borrowing changed (`home-server/`, `BookLending*.swift`, `MyComputer.swift`,
+    `ComputerClient.swift`): run Book Worms at home on a real computer from the download at
+    `/at-home` and connect it. See the iCloud books arrive on it, share one with a club, and borrow
+    it from a second account on another phone, away from home. With one copy, your own file waits.
+    Give it back: the file is gone from that phone and your own opens. Borrow it again, turn
+    borrowing off on `/reports`, and see it go. The tests have only a pretend computer
+    (`SampleComputer`).
 
 Anything that closes the app, or loses what somebody typed or logged, stops the release.

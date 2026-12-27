@@ -40,6 +40,8 @@ final class MyComputer: FetchingPlace {
     func refresh() async {
         if let asking { return await asking.value }
         let task = Task {
+            // Here, and not once it is awaited: whoever waited too may ask again before that.
+            defer { asking = nil }
             do {
                 let found = try await client.books()
                 reach = .ready
@@ -60,7 +62,6 @@ final class MyComputer: FetchingPlace {
         }
         asking = task
         await task.value
-        asking = nil
     }
 
     private func note(_ error: Error) {
