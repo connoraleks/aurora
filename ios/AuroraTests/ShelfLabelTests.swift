@@ -62,6 +62,15 @@ final class ShelfLabelTests: XCTestCase {
         }
     }
 
+    /// The stars under a stack on a thin shelf. The same cases as shelf-label.test.ts.
+    func testAStacksStarsAreItsAverage() {
+        XCTAssertEqual(ShelfLabel.stackRating([9, 8]), 9)
+        XCTAssertEqual(ShelfLabel.stackRating([10, nil, 7]), 9)
+        XCTAssertEqual(ShelfLabel.stackRating([6, 7, 6]), 6)
+        XCTAssertNil(ShelfLabel.stackRating([nil, nil]))
+        XCTAssertNil(ShelfLabel.stackRating([]))
+    }
+
     /// A label wider than its cover widens the whole tile, which then stands on a board of its own.
     @MainActor
     func testALabelIsNeverWiderThanItsCover() {

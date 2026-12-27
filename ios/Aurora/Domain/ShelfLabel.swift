@@ -32,6 +32,13 @@ struct ShelfLabel: Equatable {
         ShelfLabel(title: name, second: .text(Bookcase.countLabel(count)), end: years)
     }
 
+    /// The stars under a stack on a thin edge (1 to 10 halves): the average of the ratings its
+    /// books have, to the nearest half star. Nil when none is rated.
+    static func stackRating(_ ratings: [Int?]) -> Int? {
+        let rated = ratings.compactMap { $0 }
+        return rated.isEmpty ? nil : Int((Double(rated.reduce(0, +)) / Double(rated.count)).rounded())
+    }
+
     /// A book of a series that isn't in the library.
     static func missing(_ title: String, position: Double? = nil) -> ShelfLabel {
         ShelfLabel(number: position.map { "#\(seriesNumber($0))" }, title: title, second: .text("Not in your library"))

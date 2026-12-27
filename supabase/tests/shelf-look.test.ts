@@ -102,7 +102,7 @@ describe("shelf look and keepsakes", () => {
   it("starts every shelf with labels on its edge, and shows the thin one to whoever sees the bookcase", async () => {
     const edgeAs = (viewer: string) => db.as(viewer, (q) => q<{ edge: string }>("select edge from public.profile_bookcase($1)", [reader]));
     expect(await edgeAs(friend)).toEqual([{ edge: "labels" }]);
-    for (const edge of ["thin", "labels"]) {
+    for (const edge of ["thin", "names", "labels"]) {
       await settings(reader, { bookcase_edge: edge });
       expect(await edgeAs(friend)).toEqual([{ edge }]);
       expect(await edgeAs(reader)).toEqual([{ edge }]);

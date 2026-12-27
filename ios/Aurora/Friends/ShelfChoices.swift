@@ -66,15 +66,26 @@ struct ShelfStyleChoices: View {
     }
 }
 
-/// The front of each shelf: labels set into a tall board, or a thin board with the stars under it.
+extension ShelfLabel {
+    /// What the big sample shelf's label says when that edge is picked: what goes there, as it
+    /// stands for every book on it. Nil on a thin edge.
+    static func sample(_ look: ShelfLook) -> ShelfLabel? {
+        look.edge == .labels ? .book(title: "Book title", author: nil, status: "finished", percent: 100, rating: 9) : nil
+    }
+}
+
+/// The front of each shelf: labels set into a tall board, or a thin board with the stars or the name under it.
 /// Only offered with a shelf style.
 struct ShelfEdgeChoices: View {
     @Binding var look: ShelfLook
+    @Environment(\.dynamicTypeSize) private var typeSize
     private static let rating = 9
 
     var body: some View {
+        // The largest text needs a choice's whole width, or its words break in the middle.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
         ChoiceGroup(title: "Shelf edge") {
-            HStack(alignment: .top, spacing: 8) {
+            layout {
                 ForEach(ShelfLook.Edge.allCases) { edge in
                     OutlinedChoice(label: edge.label, selected: look.edge == edge, action: { look.edge = edge }) {
                         VStack(spacing: 6) {
@@ -82,19 +93,23 @@ struct ShelfEdgeChoices: View {
                                 ShelfSample(style: look.shelf, label: edge == .labels ? .book(title: "Dune", author: nil, status: "finished", percent: 100, rating: Self.rating) : nil) {
                                     ShelfSpines().frame(maxWidth: .infinity)
                                 }
-                                if edge == .thin { Stars(rating: Self.rating, size: 10).padding(.leading, 6) }
+                                switch edge {
+                                case .labels: EmptyView()
+                                case .thin: Stars(rating: Self.rating, size: 10).padding(.leading, 6)
+                                case .names: ThinName(title: "Dune").padding(.leading, 6)
+                                }
                             }
                             .frame(maxWidth: 140)
                             .accessibilityHidden(true)
                             Spacer(minLength: 0)
-                            Text(edge.label).font(.caption).foregroundStyle(look.edge == edge ? Theme.ink : Theme.inkMuted)
+                            Text(edge.label).font(.caption).multilineTextAlignment(.center).foregroundStyle(look.edge == edge ? Theme.ink : Theme.inkMuted)
                         }
                         .padding(.top, 4)
                     }
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            Text("Labels put each book's title and stars on the shelf. Thin keeps the shelf slim, with stars and progress below it.")
+            Text("Labels put each book’s title and stars on the shelf. Thin shelves show one thing below every book: its rating, with progress for what you’re reading, or its name.")
                 .font(.footnote)
                 .foregroundStyle(Theme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
