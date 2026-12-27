@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { BookMenu } from "@/components/book-menu";
 import { ShelfPlank } from "@/components/shelf-look";
 import { CoverShelf, ShelfTile } from "@/components/shelf-tile";
 import { Stars } from "@/components/star-rating";
@@ -51,15 +52,17 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
   const tile = (book: { id: string; title: string; authors: string[]; cover_url: string | null }, label: ShelfLabel) => (
     <li key={book.id}>
       <ShelfPlank />
-      <ShelfTile
-        href={`${library}?book=${book.id}`}
-        book={book}
-        label={label}
-        edge={look.edge}
-        glow={mine(book.id)?.status === "reading"}
-        current={book.id === openId}
-        below={<UnderTheBoard {...label} />}
-      />
+      <BookMenu bookId={book.id} title={book.title}>
+        <ShelfTile
+          href={`${library}?book=${book.id}`}
+          book={book}
+          label={label}
+          edge={look.edge}
+          glow={mine(book.id)?.status === "reading"}
+          current={book.id === openId}
+          below={<UnderTheBoard {...label} />}
+        />
+      </BookMenu>
     </li>
   );
   const columns = open ? "lg:grid-cols-4" : undefined;

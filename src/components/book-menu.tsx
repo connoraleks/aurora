@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { updateShelfAction } from "@/app/(app)/books/actions";
 import { bookMenuStateAction, quickLendAction, quickRemoveAction } from "@/app/(app)/books/menu-actions";
 import { toggleShelfBookAction, unstackBooksAction } from "@/app/(app)/shelf/actions";
@@ -286,13 +286,16 @@ export function BookMenu({
 /**
  * "Lend this copy": one press puts it on the lending shelf. Once it's there, or out with a
  * friend, the same row says so and goes to the book's own Lend row, with everything about it.
+ * Undo takes it back off right after, like the iPhone app's.
  */
 function LendItem({ entryId, bookId, lend, close }: { entryId: string; bookId: string; lend: LendMenu; close: () => void }) {
   const router = useRouter();
   const [note, setNote] = useState<string | null>(null);
-  const [lent, setLent] = useState(false);
+  // What was done here since it opened, ahead of the page's own answer.
+  const [lent, setLent] = useState<boolean | null>(null);
   const [saving, start] = useTransition();
-  const on = lend.on || lent;
+  const row = useRef<HTMLButtonElement>(null);
+  const on = lent ?? lend.on;
 
   function press() {
     if (saving) return;
@@ -302,16 +305,27 @@ function LendItem({ entryId, bookId, lend, close }: { entryId: string; bookId: s
       return;
     }
     start(async () => {
-      const { error, hidden } = await quickLendAction(entryId, bookId);
-      setLent(!error);
+      const { error, hidden } = await quickLendAction(entryId, bookId, true);
+      setLent(error ? null : true);
       setNote(error ?? (hidden ? LENDING_COPY.lentHidden : LENDING_COPY.lentNow));
+    });
+  }
+
+  function undo() {
+    if (saving) return;
+    // The button goes away with the note: the keyboard's place moves up to the row.
+    row.current?.focus();
+    start(async () => {
+      const { error } = await quickLendAction(entryId, bookId, false);
+      setLent(!!error);
+      setNote(error ?? null);
     });
   }
 
   return (
     <>
       {/* Never disabled: it keeps the keyboard's place while it saves and turns into the way there. */}
-      <button role="menuitem" type="button" aria-busy={saving} onClick={press} className={menuItemClass}>
+      <button ref={row} role="menuitem" type="button" aria-busy={saving} onClick={press} className={menuItemClass}>
         <span className="flex min-w-0 flex-col">
           Lend this copy
           {on && !note && <span className="text-xs text-ink-muted">{lend.value}</span>}
@@ -319,9 +333,16 @@ function LendItem({ entryId, bookId, lend, close }: { entryId: string; bookId: s
         {on && <Forward />}
       </button>
       {(note || saving) && (
-        <p className="px-3 pb-1 text-xs text-ink-muted" role="status">
-          {saving ? "Saving…" : note}
-        </p>
+        <div className="flex items-center gap-2 px-3 pb-1">
+          <p className="flex-1 text-xs text-ink-muted" role="status">
+            {saving ? "Saving…" : note}
+          </p>
+          {lent && !saving && (
+            <button role="menuitem" type="button" onClick={undo} className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-semibold text-accent hover:bg-surface-sunken focus-visible:bg-surface-sunken">
+              Undo
+            </button>
+          )}
+        </div>
       )}
     </>
   );

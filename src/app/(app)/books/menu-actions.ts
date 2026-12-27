@@ -21,7 +21,7 @@ export async function bookMenuStateAction(bookId: string): Promise<BookMenuState
   if (!id.success || !viewer) return { entry: null, shelves: [] };
   const supabase = await createClient();
   const [{ data: row }, collections, lending, borrowing] = await Promise.all([
-    supabase.from("user_books").select("id, status, stack_id").eq("user_id", viewer.id).eq("book_id", id.data).maybeSingle(),
+    supabase.from("user_books").select("id, status, format, stack_id").eq("user_id", viewer.id).eq("book_id", id.data).maybeSingle(),
     getMyCollections(),
     getMyLending(),
     getMyBorrowing(),
@@ -38,7 +38,7 @@ export async function bookMenuStateAction(bookId: string): Promise<BookMenuState
     inStack = (count ?? 0) > 1;
   }
   return {
-    entry: { id: row.id as string, status: row.status as string, inStack, lend: lendMenu({ id: row.id as string, bookId: id.data }, lending, borrowing) },
+    entry: { id: row.id as string, status: row.status as string, inStack, lend: lendMenu({ id: row.id as string, bookId: id.data, status: row.status as string, format: row.format as string | null }, lending, borrowing) },
     shelves: collections.map((c) => ({ id: c.id, name: c.name, on: c.entryIds.includes(row.id as string) })),
   };
 }
@@ -71,19 +71,19 @@ export async function quickShelveAction(bookId: string, status: "want_to_read" |
 
 /**
  * From the book menu: put your copy on the lending shelf, with the reminder every copy starts
- * with. `hidden`: your library is set to Only me, so no friend sees it yet.
+ * with, or take it off again (its Undo). `hidden`: your library is set to Only me, so no friend sees it yet.
  */
-export async function quickLendAction(entryId: string, bookId: string): Promise<{ error?: string; hidden?: boolean }> {
+export async function quickLendAction(entryId: string, bookId: string, on: boolean): Promise<{ error?: string; hidden?: boolean }> {
   const form = new FormData();
   form.set("copy", entryId);
   form.set("bookId", bookId);
-  form.set("on", "true");
+  form.set("on", String(on));
   form.set("days", String(REMIND_FIRST));
   const { error } = await setLendingAction(form);
   if (error) return { error };
   // The page the menu was opened on (Home, a profile, search) shows it too.
   refresh();
-  return { hidden: (await getMySettings()).shelf_visibility === "only_me" };
+  return { hidden: on && (await getMySettings()).shelf_visibility === "only_me" };
 }
 
 /** From the book menu: take a book out of your library, staying on the page you're on. */

@@ -426,9 +426,13 @@ enum Lending {
         let value: String
     }
 
-    /// What the menu behind a book of yours offers. nil for a friend's copy: that isn't yours to lend on.
-    static func menuChoice(_ copy: MyCopy?, borrowed: Bool) -> MenuChoice? {
-        if copy == nil && borrowed { return nil }
+    /// What the menu behind a book of yours offers. nil when there's no paper copy of yours to
+    /// lend: a friend's copy, one you only want to read, an ebook or an audiobook. A copy that's
+    /// already on the lending shelf keeps its row, whatever it is. A book's own Lend row is there
+    /// for the rest.
+    static func menuChoice(_ copy: MyCopy?, status: String, format: String?, borrowed: Bool) -> MenuChoice? {
+        let paper = status != "want_to_read" && (format ?? "physical") == "physical"
+        if copy == nil && (!paper || borrowed) { return nil }
         return MenuChoice(on: copy.map { $0.on || $0.loan != nil } ?? false, value: rowValue(copy))
     }
 

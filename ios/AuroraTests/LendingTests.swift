@@ -70,12 +70,23 @@ final class LendingTests: XCTestCase {
     }
 
     func testTheMenuBehindABook() {
-        XCTAssertEqual(Lending.menuChoice(nil, borrowed: false), .init(on: false, value: "Off"))
-        XCTAssertEqual(Lending.menuChoice(mine(waiting: [asked()]), borrowed: false), .init(on: true, value: "Leo asked"))
-        XCTAssertEqual(Lending.menuChoice(mine(loan: out()), borrowed: false), .init(on: true, value: "With Priya"))
+        func menu(_ copy: MyCopy?, status: String = "finished", format: String? = "physical", borrowed: Bool = false) -> Lending.MenuChoice? {
+            Lending.menuChoice(copy, status: status, format: format, borrowed: borrowed)
+        }
+        XCTAssertEqual(menu(nil), .init(on: false, value: "Off"))
+        XCTAssertEqual(menu(mine(waiting: [asked()])), .init(on: true, value: "Leo asked"))
+        XCTAssertEqual(menu(mine(loan: out())), .init(on: true, value: "With Priya"))
         // A friend's copy isn't yours to lend on; your own of the same book still is.
-        XCTAssertNil(Lending.menuChoice(nil, borrowed: true))
-        XCTAssertEqual(Lending.menuChoice(mine(), borrowed: true)?.on, true)
+        XCTAssertNil(menu(nil, borrowed: true))
+        XCTAssertEqual(menu(mine(), borrowed: true)?.on, true)
+        // Only a paper copy you have, or one already on the lending shelf.
+        for (status, format) in [("want_to_read", "physical"), ("finished", "ebook"), ("reading", "audiobook")] {
+            XCTAssertNil(menu(nil, status: status, format: format), "\(status) \(format)")
+            XCTAssertEqual(menu(mine(), status: status, format: format)?.on, true, "\(status) \(format)")
+        }
+        for (status, format) in [("reading", "physical"), ("did_not_finish", "physical"), ("finished", nil)] as [(String, String?)] {
+            XCTAssertEqual(menu(nil, status: status, format: format), .init(on: false, value: "Off"), status)
+        }
     }
 
     func testHowFarTheyAreOnlyWhenItMaySay() {

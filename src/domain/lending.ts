@@ -256,10 +256,15 @@ export interface LendMenu {
   value: string;
 }
 
-/** What the menu behind a book of yours offers. Null for a friend's copy: that isn't yours to lend on. */
-export function lendMenu(entry: { id: string; bookId: string }, lending: MyCopy[], borrowing: Borrowing[]): LendMenu | null {
+/**
+ * What the menu behind a book of yours offers. Null when there's no paper copy of yours to lend: a
+ * friend's copy, one you only want to read, an ebook or an audiobook. A copy that's already on the
+ * lending shelf keeps its row, whatever it is. A book's own Lend row is there for the rest.
+ */
+export function lendMenu(entry: { id: string; bookId: string; status: string; format: string | null }, lending: MyCopy[], borrowing: Borrowing[]): LendMenu | null {
   const copy = lending.find((c) => c.user_book_id === entry.id) ?? null;
-  if (!copy && borrowing.some((b) => b.status === "lent" && b.my_book_id === entry.bookId)) return null;
+  const paper = entry.status !== "want_to_read" && (entry.format ?? "physical") === "physical";
+  if (!copy && (!paper || borrowing.some((b) => b.status === "lent" && b.my_book_id === entry.bookId))) return null;
   return { on: !!copy && (copy.on || !!copy.loan), value: lendRowValue(copy) };
 }
 

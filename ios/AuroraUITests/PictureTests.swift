@@ -15,7 +15,7 @@ final class PictureTests: XCTestCase {
             // "you:you-theme" plays a script on the screen first (ShowcaseDriver), to open a sheet.
             // "reader::-readerChrome 0" adds arguments for that one picture, after a second colon.
             // "library:hold=Lantern_Keeper" holds the book with those words, for its menu, and
-            // "library:hold=Lantern_Keeper>Lend_this_copy" then taps that in it.
+            // "library:hold=Hollow_Pines>Lend_this_copy" then taps that in it.
             // An underscore is a space inside one: "reader:reader-search:-readerSearch harbor_master".
             let parts = item.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
             let hold = parts.count > 1 && parts[1].hasPrefix("hold=") ? parts[1].dropFirst("hold=".count).replacingOccurrences(of: "_", with: " ").split(separator: ">").map(String.init) : []

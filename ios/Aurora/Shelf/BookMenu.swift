@@ -259,7 +259,7 @@ struct BookMenuItems: View {
     /// friend, the same row says so and opens everything about it.
     @ViewBuilder private var lend: some View {
         let copy = shelf.lending.first { $0.userBookId == entry.id }
-        if let choice = Lending.menuChoice(copy, borrowed: shelf.borrowed(bookId: entry.bookId) != nil) {
+        if let choice = Lending.menuChoice(copy, status: entry.status, format: entry.format, borrowed: shelf.borrowed(bookId: entry.bookId) != nil) {
             Button {
                 if choice.on { actions.sheet = .lend(entry) } else { actions.lend(entry) }
             } label: {

@@ -102,12 +102,23 @@ test("a book is lent from its menu in the Library, and a friend can ask for it",
       await then();
     }).toPass({ timeout: 25_000 });
   await sage.goto("/shelf");
-  await inMenu(async () => {
+  const lent = sage.getByText("Friends can now borrow your paper copy");
+  const lendIt = async () => {
     // Already lent, when a card closed the menu right after the press.
     if ((await lend.innerText({ timeout: 1000 })).includes("Friends can borrow it")) return;
     await lend.click({ timeout: 2000 });
-    await expect(sage.getByText("Friends can now borrow your paper copy")).toBeVisible({ timeout: 4000 });
-  });
+    await expect(lent).toBeVisible({ timeout: 4000 });
+  };
+  await inMenu(lendIt);
+  // Undo takes it back off. A card that closed the menu took the Undo along: the book is lent then.
+  const undo = sage.getByRole("menuitem", { name: "Undo" });
+  if (await undo.isVisible()) {
+    await undo.click();
+    await expect(lend).toHaveAttribute("aria-busy", "false");
+    await expect(lent).toHaveCount(0);
+    await expect(lend).not.toContainText("Friends can borrow it");
+  }
+  await inMenu(lendIt);
   // It says so from now on, and goes to everything about it.
   await sage.reload();
   await inMenu(async () => {
@@ -118,7 +129,16 @@ test("a book is lent from its menu in the Library, and a friend can ask for it",
   await expect(sage.getByRole("switch", { name: "Friends can borrow it" })).toBeChecked();
 
   await robin.goto("/friends/lending");
-  await robin.getByRole("main").getByRole("link", { name: /The Lantern Keeper/ }).first().click();
+  const copy = robin.getByRole("main").getByRole("link", { name: /The Lantern Keeper/ }).first();
+  // A friend's copy has the book's menu too. It isn't Robin's to lend.
+  const menu = robin.getByRole("menu", { name: "The Lantern Keeper" });
+  await expect(async () => {
+    if (!(await menu.isVisible())) await copy.click({ button: "right", timeout: 2000 });
+    await expect(menu.getByRole("menuitem", { name: "Want to read" })).toBeVisible({ timeout: 1000 });
+    await expect(menu.getByRole("menuitem", { name: "Lend this copy" })).toHaveCount(0);
+  }).toPass({ timeout: 25_000 });
+  await robin.keyboard.press("Escape");
+  await copy.click();
   await robin.getByRole("button", { name: "Ask to borrow" }).click();
   await expect(robin.getByRole("button", { name: "Ask to borrow" })).toHaveCount(0);
   await sage.goto("/shelf");

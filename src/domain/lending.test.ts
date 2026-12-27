@@ -184,7 +184,7 @@ describe("reading what the database hands over", () => {
 });
 
 describe("the menu behind a book", () => {
-  const entry = { id: "c1", bookId: "b1" };
+  const entry = { id: "c1", bookId: "b1", status: "finished", format: "physical" };
   it("lends it, or says how it's lent", () => {
     expect(lendMenu(entry, [], [])).toEqual({ on: false, value: "Off" });
     expect(lendMenu(entry, [mine({ waiting: [asked("r1")] })], [])).toEqual({ on: true, value: "Leo asked" });
@@ -194,5 +194,14 @@ describe("the menu behind a book", () => {
     expect(lendMenu(entry, [], [held()])).toBeNull();
     expect(lendMenu(entry, [], [held({ status: "asked" })])).toEqual({ on: false, value: "Off" });
     expect(lendMenu(entry, [mine()], [held()])?.on).toBe(true);
+  });
+  it("is only for a paper copy you have, or one already on the lending shelf", () => {
+    for (const other of [{ status: "want_to_read" }, { format: "ebook" }, { format: "audiobook" }]) {
+      expect(lendMenu({ ...entry, ...other }, [], [])).toBeNull();
+      expect(lendMenu({ ...entry, ...other }, [mine()], [])?.on).toBe(true);
+    }
+    for (const other of [{ status: "reading" }, { status: "did_not_finish" }, { format: null }]) {
+      expect(lendMenu({ ...entry, ...other }, [], [])).toEqual({ on: false, value: "Off" });
+    }
   });
 });

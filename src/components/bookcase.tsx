@@ -256,7 +256,7 @@ export function Bookcase({
           bookId={entry.book.id}
           title={entry.book.title}
           known={{
-            entry: { id: entry.id, status: entry.status, inStack: !!entry.stack_id && !!stacks?.[entry.stack_id], lend: lendMenu({ id: entry.id, bookId: entry.book.id }, lends.lending, lends.borrowing) },
+            entry: { id: entry.id, status: entry.status, inStack: !!entry.stack_id && !!stacks?.[entry.stack_id], lend: lendMenu({ id: entry.id, bookId: entry.book.id, status: entry.status, format: entry.format }, lends.lending, lends.borrowing) },
             shelves: collections.map((c) => ({ id: c.id, name: c.name, on: c.entryIds.includes(entry.id) })),
           }}
           compact={compact}

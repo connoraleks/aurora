@@ -116,10 +116,19 @@ final class ClickThroughTests: XCTestCase {
 
     func testLendABookByHoldingIt() {
         open("library")
-        let book = app.button("The Lantern Keeper")
+        let lend = app.button("Lend this copy")
+        // An ebook isn't a paper copy to lend.
+        let ebook = app.button("The Lantern Keeper")
+        reach(ebook)
+        ebook.press(forDuration: 1.2)
+        let recommend = app.button("Recommend to a friend")
+        XCTAssertTrue(recommend.waitForExistence(timeout: 20), "holding a book doesn't open its menu")
+        XCTAssertFalse(lend.exists, "it offers to lend an ebook")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.97)).tap()
+        XCTAssertTrue(recommend.waitForNonExistence(timeout: 20))
+        let book = app.button("Hollow Pines")
         reach(book)
         book.press(forDuration: 1.2)
-        let lend = app.button("Lend this copy")
         XCTAssertTrue(lend.waitForExistence(timeout: 20), "the menu doesn't offer to lend it")
         keepPicture("lend-menu")
         lend.tap()

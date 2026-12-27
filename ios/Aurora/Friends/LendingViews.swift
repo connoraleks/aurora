@@ -471,6 +471,7 @@ struct LoanInboxRow: View {
             BookPageLink(bookId: bookId, fromCover: true) {
                 BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 40)
             }
+            .bookMenu(bookId: bookId, title: book.title, author: book.authors.first, coverURL: book.coverURL)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 8) {
                 BookPageLink(bookId: bookId) {
