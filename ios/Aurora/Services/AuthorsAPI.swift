@@ -59,7 +59,48 @@ struct AuthorPage: Decodable {
     }
 }
 
+/// The photos of favorite authors, remembered while the app runs so a profile opened again has
+/// them at once.
+@MainActor
+enum AuthorPortraits {
+    enum Answer: Equatable {
+        case waiting
+        case photo(URL)
+        /// The catalog has no photo of them, or isn't answering.
+        case noPhoto
+    }
+
+    /// By the name asked for.
+    private(set) static var known: [String: Answer] = [:]
+
+    /// Asks for the ones not known yet. One the catalog didn't answer about is asked for again next time.
+    static func look(for names: [String], api: AuroraAPI) async {
+        let missing = names.filter { known[$0] == nil || unanswered.contains($0) }
+        guard !missing.isEmpty else { return }
+        let found = (try? await api.authorPortraits(missing)) ?? [:]
+        guard !Task.isCancelled else { return }
+        for name in missing {
+            if let address = found[name] {
+                unanswered.remove(name)
+                known[name] = address.flatMap { URL(string: $0) }.map { .photo($0) } ?? .noPhoto
+            } else {
+                unanswered.insert(name)
+                known[name] = .noPhoto
+            }
+        }
+    }
+
+    private static var unanswered: Set<String> = []
+}
+
 extension AuroraAPI {
+    /// A photo address for each author, nil when the catalog has none. One it didn't answer about is left out.
+    func authorPortraits(_ names: [String]) async throws -> [String: String?] {
+        struct Body: Decodable { let portraits: [String: String?] }
+        let query = names.map { URLQueryItem(name: "name", value: $0) }
+        return try JSONDecoder().decode(Body.self, from: try await webRequest("api/v1/authors/portraits", query: query)).portraits
+    }
+
     /// Authors whose name fits the words, best first (up to 8).
     func searchAuthors(_ query: String) async throws -> [AuthorSummary] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)

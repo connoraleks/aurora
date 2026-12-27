@@ -1,8 +1,8 @@
 import { catchUpCovers } from "@/lib/covers";
 import { siteJob } from "@/lib/job-auth";
 
-// Woken once an hour by the database (pg_cron). It looks again for covers of books that have
-// none, a bounded number per call. Only for callers with the jobs' secret: see
+// Woken every ten minutes by the database (pg_cron). It looks for covers of books that have none
+// or one nobody checked, and of books that were suggested, a bounded number per call. Only for callers with the jobs' secret: see
 // src/lib/job-auth.ts.
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

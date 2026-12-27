@@ -750,7 +750,7 @@ enum ShowcaseFixtures {
             return [
                 "shows_books": true,
                 "favorites": [
-                    "authors": stacked ? ["Mara Lindqvist", "Tobias Reed", "Suri Venkat", "Mara Ellison", "Marguerite Vale"] : ["Mara Ellison", "Theo Vance", "Ines Calder"],
+                    "authors": stacked ? ["Mara Lindqvist", "Mara Ellison", "Tobias Reed", "Suri Venkat", "Marguerite Vale"] : ["Mara Ellison", "Theo Vance", "Ines Calder"],
                     "series": stacked ? [extraSeries] : [],
                 ],
                 // An eighth, made-up book only for the Top 8, so all eight places are filled.
@@ -811,6 +811,9 @@ enum ShowcaseFixtures {
              [("nature", "Nature"), ("memoir", "Memoir")], 2023, 248, nil),
             (orchard, "Three sisters, one failing orchard and a glasshouse nobody remembers building.",
              [("literary-fiction", "Literary fiction")], 2022, 412, 11 * 3600 + 20 * 60),
+            // Several paragraphs, for the whole of it opened (`book-summary`).
+            (ember, "Every autumn the hills above Carrow burn, and every autumn the same nine people climb up to meet the fire.\n\nThis year there are eight. Wren Aldous has led the crew for two decades and has never lost anyone to the smoke, until the morning her oldest friend walks into it and does not come back. The county calls it an accident. His notebook, left open on her kitchen table, calls it something else.\n\nWith three weeks left in the season and the wind turning, Wren has to hold together a crew that no longer trusts her, train the newcomer nobody asked for, and follow a trail of small fires that somebody has been setting for years.\n\nTold in short, bright chapters, one for each day of the burn, this is a story about work that is never finished, the towns that depend on it, and what people owe the ones who stand between them and the hill.\n\nIt is also, in the end, a love story, though nobody in it would thank you for saying so.",
+             [("literary-fiction", "Literary fiction")], 2024, 318, nil),
         ]
         guard let row = known.first(where: { s($0.0) == bookId.lowercased() }) else {
             return ["description": NSNull(), "descriptionSource": NSNull(), "genres": [Any](), "publishedYear": NSNull(), "pageCount": NSNull(), "audioSeconds": NSNull()]
@@ -973,6 +976,11 @@ enum ShowcaseFixtures {
             // `-showcaseHome noauthor`: the catalog is down.
             if Showcase.homeState.contains("noauthor") { return nil }
             return authorPage(items.first { $0.name == "name" }?.value ?? "")
+        // Two favorites with a photo (the drawn one), the others without.
+        case "/api/v1/authors/portraits":
+            let named = items.filter { $0.name == "name" }.compactMap(\.value)
+            let photo: Any = Showcase.covers ? "https://showcase.invalid/showcase-covers/author.jpg" : NSNull()
+            return ["portraits": Dictionary(uniqueKeysWithValues: named.map { ($0, ["Mara Lindqvist", "Suri Venkat"].contains($0) ? photo : NSNull()) })]
         case "/api/v1/authors/favorite": return ["favorite": true]
         case "/api/v1/comics/search":
             // `-showcaseHome nocomics`: the comic database isn't answering.
@@ -1293,10 +1301,11 @@ enum ShowcaseFixtures {
         // The reading history, on today; `-showcaseDay -3` opens it three days back.
         case "history": return .history(Showcase.historyDay.map(day))
         case "reader": return .book(lantern)
-        // The book page: a club read in progress, a finished book, and one not in the library.
+        // The book page: a club read in progress, a finished book, one not in the library, and one on Want to read.
         case "book": return .notification("books/\(s(lantern))")
         case "book-finished": return .notification("books/\(s(pines))")
         case "book-new": return .notification("books/\(s(tide))")
+        case "book-want": return .notification("books/\(s(ember))")
         case "library": return .shelf
         // The Search tab, searching for `-showcaseSearch <words>` ("ma" without it; "none" = before typing).
         case "search": return .search(Showcase.searchWords)

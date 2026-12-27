@@ -5,10 +5,10 @@
  * src/domain/author-page.ts.
  */
 import { parseOpenLibrary, type BookCandidate } from "./book-search";
-import { searchResultEdition } from "./covers";
 import { genresFromSubjects } from "./genres";
-import { isOddEdition, seriesKey } from "./discovery";
-import { bookKey, searchWords } from "./search";
+import { EDITION_FIELDS, isOddEdition, seriesKey } from "./discovery";
+import { bookKey } from "./search";
+import { inLanguage, titlesOf } from "./work-language";
 
 /** A book on an author's page: a search result, plus its series and your own copy of it. */
 export interface AuthorBook extends BookCandidate {
@@ -21,32 +21,7 @@ export interface AuthorBook extends BookCandidate {
 /** The search fields an author's page needs: the title in the reader's language, and the series. */
 export const AUTHOR_WORK_FIELDS =
   "key,title,subtitle,author_name,first_publish_year,isbn,cover_i,number_of_pages_median,subject,series_name,series_position," +
-  "editions,editions.key,editions.title,editions.cover_i,editions.language,editions.isbn,editions.publisher";
-
-// Words every other English title has and titles in other languages don't.
-const ENGLISH = new Set(["the", "of", "and", "in", "to", "for", "on", "at", "with", "from", "by", "my", "is", "who", "when", "s"]);
-const englishWords = (title: string) => title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => ENGLISH.has(w)).length;
-/** Letters English titles don't use: another script, or accents. */
-const foreignLetters = (title: string) => /[^\p{Script=Latin}\p{N}\p{P}\p{S}\p{Z}\p{M}]/u.test(title) || /[ąćęłńśźżščřžůěőűğışãõñß¿¡]/i.test(title);
-
-/**
- * The title to list a work under. The catalog files works under their first title in any
- * language ("A Torre Negra") and offers an edition in the reader's ("The Waste Lands"), but that
- * edition is often named after the series or cut short ("The Dark Tower" for The Gunslinger), so
- * an English work keeps its own title unless the edition's reads as English and its own doesn't.
- */
-export function workTitle(own: string, edition: string | null, lang: string): string {
-  if (!edition || bookKey(own) === bookKey(edition)) return own;
-  if (lang !== "eng") return edition;
-  if (foreignLetters(own) && !foreignLetters(edition)) return edition;
-  return englishWords(edition) > 0 && englishWords(own) === 0 && !within(own, edition) ? edition : own;
-}
-
-/** One title is the other with words around it: "Danse Macabre", "Stephen King's Danse Macabre". */
-function within(a: string, b: string): boolean {
-  const [x, y] = [searchWords(a).join(" "), searchWords(b).join(" ")].map((t) => ` ${t} `);
-  return x.includes(y) || y.includes(x);
-}
+  EDITION_FIELDS;
 
 // Half a book sold on its own, and things to color in.
 const PART = /(?:[,:(–-]|\s)\s*part\s+(?:one|two|three|four|\d+)(?:\s+of\s+\w+)?\)?\s*$/i;
@@ -82,9 +57,7 @@ export function parseAuthorWorks(json: unknown, lang = "eng"): AuthorBook[] {
     const doc = raw as Record<string, unknown>;
     const [candidate] = parseOpenLibrary({ docs: [doc] }, lang);
     if (!candidate?.openLibraryId || !/^OL\d+W$/.test(candidate.openLibraryId)) continue;
-    const own = String(doc.title).replace(/\s+/g, " ").trim().slice(0, 500);
-    const edition = searchResultEdition(doc, lang).title;
-    const title = workTitle(own, edition, lang);
+    const { own, edition, title } = titlesOf(doc, lang);
     const series = seriesOfWork(doc);
     if (series.range || NOT_A_BOOK.test(title) || PART.test(own) || SET.test(title)) continue;
     // A work called "Mistborn" whose editions are all "Mistborn Trilogy". The New York Trilogy is a book.
@@ -97,13 +70,6 @@ export function parseAuthorWorks(json: unknown, lang = "eng"): AuthorBook[] {
   }
   const readable = kept.filter((k) => k.readable);
   return (readable.length ? readable : kept).map((k) => k.book);
-}
-
-/** False when the best edition the catalog has for this reader is in another language. */
-function inLanguage(doc: Record<string, unknown>, lang: string): boolean {
-  const edition = (doc.editions as { docs?: { language?: unknown }[] } | undefined)?.docs?.[0];
-  const languages = Array.isArray(edition?.language) ? edition.language : [];
-  return languages.length === 0 || languages.includes(lang) || languages.includes("und") || languages.includes("mul");
 }
 
 const BIO_MAX = 700;

@@ -3,6 +3,9 @@ import { z } from "zod";
 import { loadMoreLike } from "@/lib/discovery";
 import { authenticateRequest } from "@/lib/supabase/request";
 
+// Covers nobody picked yet are looked up after the answer is sent (src/lib/suggested-covers.ts).
+export const maxDuration = 60;
+
 /**
  * GET /api/v1/discover/more?title=…&author=…[&author=…][&book=<uuid>][&ol=OL123W] —
  * "More like this": { rows } in the same shape as /api/v1/discover.

@@ -94,6 +94,40 @@ describe("parseOpenLibraryWorks", () => {
     expect(parseOpenLibraryWorks({ docs: [{ ...doc, key: "/books/OL1M" }] })).toEqual([]);
     expect(parseOpenLibraryWorks("nope")).toEqual([]);
   });
+
+  // Matt Dinniman's list as Open Library had it on 2026-12-27.
+  const dinniman = (key: string, title: string, edition?: { title?: string; cover_i?: number; language?: string[] }) => ({
+    ...doc, key: `/works/${key}`, title, author_name: ["Matt Dinniman"], cover_i: 15260319, editions: { docs: edition ? [{ key: "/books/OL1M", ...edition }] : [] },
+  });
+
+  it("leaves out translations filed as books of their own", () => {
+    const works = parseOpenLibraryWorks({
+      docs: [
+        dinniman("OL1W", "Dungeon Crawler Carl", { title: "Dungeon Crawler Carl", language: ["eng"] }),
+        dinniman("OL46085792W", "Carl el Mazmorrero", { title: "Carl el Mazmorrero" }),
+        dinniman("OL3W", "Der gefräßige Grinder", { title: "Der gefräßige Grinder" }),
+        dinniman("OL4W", "Carl", { title: "Carl", language: ["spa"] }),
+        dinniman("OL5W", "__None__"),
+        dinniman("OL6W", "The Grinding"),
+        dinniman("OL7W", "Kaiju: Battlefield Surgeon", { title: "Kaiju: Battlefield Surgeon" }),
+      ],
+    });
+    expect(works.map((w) => w.candidate.title)).toEqual(["Dungeon Crawler Carl", "The Grinding", "Kaiju: Battlefield Surgeon"]);
+  });
+
+  it("shows a work by its edition in the reader's language, not by its first cover", () => {
+    const docs = [dinniman("OL44660264W", "Operation Bounce House", { title: "Operation Bounce House", cover_i: 15154427, language: ["eng"] })];
+    expect(parseOpenLibraryWorks({ docs })[0].candidate.coverUrl).toContain("15154427");
+  });
+
+  it("names a work in the reader's language, and keeps English books for everybody", () => {
+    const torre = dinniman("OL8W", "A Torre Negra", { title: "The Waste Lands", language: ["eng"] });
+    expect(parseOpenLibraryWorks({ docs: [torre] })[0].candidate.title).toBe("The Waste Lands");
+    const prince = dinniman("OL10263W", "Le petit prince", { title: "El Principito / The Little Prince", language: ["spa", "eng"] });
+    expect(parseOpenLibraryWorks({ docs: [prince] })[0].candidate.title).toBe("Le petit prince");
+    expect(parseOpenLibraryWorks({ docs: [dinniman("OL9W", "The Grinding", { title: "The Grinding", language: ["eng"] })] }, "spa")).toHaveLength(1);
+    expect(parseOpenLibraryWorks({ docs: [dinniman("OL46085792W", "Carl el Mazmorrero", { title: "Carl el Mazmorrero" })] }, "spa")).toHaveLength(1);
+  });
 });
 
 describe("parseGoogleRating", () => {

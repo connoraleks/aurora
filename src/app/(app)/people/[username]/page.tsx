@@ -26,13 +26,13 @@ import { FriendActions, hasFriendActions } from "@/components/friend-actions";
 import { HeaderPictureSlot } from "@/components/header-picture";
 import { PublicPageBooks } from "@/components/public-page";
 import { ReaderPortraitPanel } from "@/components/reader-portrait";
+import { authorPortraits } from "@/lib/authors";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { findPerson, getMyProfile, getMySettings, getPerson } from "@/lib/data";
 import { preload } from "@/lib/preload";
 import { getPublicPage, loadPublicPageChoice } from "@/lib/public-page";
 import { getGuestbook, getMyAppTheme, getProfileSpace, type GuestbookNote } from "@/lib/profile-space";
 import { washStops } from "@/domain/app-theme";
-import { seriesKey as keyOfSeries } from "@/domain/discovery";
 import { formatCount } from "@/domain/stats";
 import type { ReaderQuotes } from "@/domain/quotes";
 import { getReaderQuotes } from "@/lib/quotes";
@@ -88,6 +88,9 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const panels = visiblePanels(space.panels);
   // A panel the owner hid adds nothing to the covers behind their name either.
   const banner = bannerBooks(panels.includes("top_books") ? space.top_books : [], panels.includes("favorites") ? space.favorites : { authors: [], series: [] }, shelf);
+  const stacks = favoriteStacks(space.favorites, shelf);
+  // The page doesn't wait for the catalog: each author's place fills in when it answers.
+  const portraits = panels.includes("favorites") ? authorPortraits(stacks.authors.map((a) => a.name)) : Promise.resolve({});
   // Every panel this page can show; the owner's order and hidden list decide what's drawn.
   const panel: Record<PanelKey, ReactNode> = {
     theme_book: space.theme_book && <ThemeBook book={space.theme_book} isMe={isMe} filterProfanity={filterProfanity} />,
@@ -95,10 +98,11 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
     favorites: (
       <FavoritesPanel
         favorites={space.favorites}
-        stacks={favoriteStacks(space.favorites, shelf)}
+        stacks={stacks}
+        portraits={portraits}
         genres={person.favorite_genres}
         isMe={isMe}
-        seriesHref={panels.includes("bookcase") ? (name) => `/people/${person.username}?series=${encodeURIComponent(keyOfSeries(name))}#bookcase-title` : null}
+        seriesHref={panels.includes("bookcase") ? (key) => `/people/${person.username}?series=${encodeURIComponent(key)}#bookcase-title` : null}
         filterProfanity={filterProfanity}
       />
     ),

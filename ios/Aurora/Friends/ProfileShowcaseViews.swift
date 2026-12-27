@@ -162,9 +162,62 @@ private struct CoverStack: View {
     }
 }
 
-/// Favorite authors and series as stacks of the reader's own books by them, then the genres as
-/// one quiet line. A favorite with no book on the shelf (or a shelf you can't see) is a name.
+/// A favorite author's portrait, or their books when the catalog has no photo of them. Both are as
+/// tall, so a row with some of each lines up.
+private struct AuthorPortrait: View {
+    let author: FavoriteBooks.Stack
+    let answer: AuthorPortraits.Answer
+    @State private var photo: UIImage?
+    @State private var failed = false
+
+    private static let size: CGFloat = 84
+    private var url: URL? { if case .photo(let url) = answer { url } else { nil } }
+    private var showsBooks: Bool { answer == .noPhoto || failed }
+
+    var body: some View {
+        // Smaller where the column can't hold four books at full size.
+        ViewThatFits(in: .horizontal) {
+            piece(cover: 56, step: 14)
+            piece(cover: 48, step: 12)
+        }
+        .task(id: url) {
+            guard let url else { return }
+            let pixels = CoverImages.maxPixels(forWidth: Self.size)
+            failed = false
+            photo = CoverImages.cached(url, maxPixels: pixels, detail: .catalog)
+            guard photo == nil else { return }
+            let loaded = await CoverImages.image(for: url, maxPixels: pixels, detail: .catalog)
+            guard !Task.isCancelled else { return }
+            photo = loaded
+            failed = loaded == nil
+        }
+    }
+
+    private func piece(cover: CGFloat, step: CGFloat) -> some View {
+        Group {
+            if showsBooks {
+                CoverStack(books: author.books, width: cover, step: step)
+            } else {
+                Color.clear
+                    .frame(width: cover * 1.5, height: cover * 1.5)
+                    .background { Circle().fill(Theme.accentSoft) }
+                    // A tall photo is cut at the bottom: the face is near the top.
+                    .overlay(alignment: .top) {
+                        if let photo { Image(uiImage: photo).resizable().scaledToFill() }
+                    }
+                    .pictureCircle()
+                    .accessibilityHidden(true)
+            }
+        }
+        // As wide as four books whatever it shows, so everyone in a row gets the same size.
+        .frame(width: cover + 3 * step, alignment: .leading)
+    }
+}
+
+/// Favorite authors as portraits (or a stack of the reader's own books by them), series as
+/// stacks of the reader's own books, then the genres as one quiet line. A favorite with no book on the shelf (or a shelf you can't see) is a name.
 struct FavoritesPanelView: View {
+    let api: AuroraAPI
     let favorites: Favorites
     /// The books behind them.
     let books: FavoriteBooks
@@ -176,6 +229,8 @@ struct FavoritesPanelView: View {
     var seriesPage: ((String) -> AnyView)?
     var onEdit: () -> Void = {}
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// What the catalog said about the authors' photos.
+    @State private var portraits = AuthorPortraits.known
 
     private var hasAny: Bool { !(favorites.authors.isEmpty && favorites.series.isEmpty && genres.isEmpty) }
 
@@ -208,6 +263,10 @@ struct FavoritesPanelView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassPanel()
+            .task(id: books.authors.map(\.name)) {
+                await AuthorPortraits.look(for: books.authors.map(\.name), api: api)
+                if !Task.isCancelled { portraits = AuthorPortraits.known }
+            }
         }
     }
 
@@ -232,11 +291,7 @@ struct FavoritesPanelView: View {
             ForEach(books.authors) { author in
                 NavigationLink(value: AuthorRoute(name: author.name)) {
                     VStack(alignment: .leading, spacing: 8) {
-                        // Smaller where the column can't hold four at full size.
-                        ViewThatFits(in: .horizontal) {
-                            CoverStack(books: author.books, width: 56, step: 14)
-                            CoverStack(books: author.books, width: 48, step: 12)
-                        }
+                        AuthorPortrait(author: author, answer: portraits[author.name] ?? .waiting)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(shown(author.name)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                                 .multilineTextAlignment(.leading)
@@ -258,7 +313,7 @@ struct FavoritesPanelView: View {
         CoverGridLayout(minimum: 250, maximum: .infinity, spacing: 16, rowSpacing: 16) {
             ForEach(books.series) { series in
                 if let seriesPage {
-                    NavigationLink { seriesPage(series.name) } label: { seriesRow(series) }
+                    NavigationLink { seriesPage(series.key) } label: { seriesRow(series) }
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens this series")
                 } else {

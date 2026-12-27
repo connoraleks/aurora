@@ -408,14 +408,29 @@ final class ReadAlongTests: XCTestCase {
         XCTAssertEqual(along.phase, .stopped("Screen sharing ended."))
         XCTAssertFalse(along.isActive)
         XCTAssertEqual(active, [true, false])
-        // Called off in iOS's own sheet: no message.
+        // Connor, 2026-12-26: one tap listens again, rather than offering Follow along.
+        XCTAssertTrue(along.offersListening)
         along.start()
+        XCTAssertTrue(ear.isOn)
+        XCTAssertEqual(along.phase, .starting)
+        // Called off in iOS's own sheet: no message.
         ear.onEvent?(.ended(nil))
         XCTAssertEqual(along.phase, .off)
         // A long time later, follow-along asks for the line again.
         time += 600
         along.followInstead()
         XCTAssertEqual(along.phase, .needsLine)
+    }
+
+    /// Trying again wouldn't help, so Follow along is offered.
+    func testWhenListeningCannotWorkHere() async {
+        let along = make(.listen)
+        along.start()
+        await settle()
+        ear.onEvent?(.unavailable("Listening doesn't know this book's language yet."))
+        XCTAssertEqual(along.phase, .stopped("Listening doesn't know this book's language yet."))
+        XCTAssertFalse(along.offersListening)
+        XCTAssertFalse(ear.isOn)
     }
 
     // MARK: Listening with the book closed
@@ -712,6 +727,7 @@ final class ReadAlongTests: XCTestCase {
         XCTAssertFalse(readAlong.isActive)
         XCTAssertEqual(readAlong.version, .follow)
         guard case .stopped = readAlong.phase else { return XCTFail("\(readAlong.phase)") }
+        XCTAssertFalse(readAlong.offersListening)
 
         readAlong.choose(.listen)
         XCTAssertEqual(readAlong.version, .follow)

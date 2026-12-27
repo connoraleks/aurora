@@ -137,23 +137,30 @@ struct ReadAlongPill: View {
         .accessibilityLabel(label)
     }
 
+    private func nextStep(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .fontWeight(.semibold)
+                .foregroundStyle(Theme.accent)
+                .padding(.horizontal, 10)
+                .frame(minHeight: Self.height)
+                .contentShape(Rectangle().inset(by: Self.reach))
+        }
+        .fixedSize()
+    }
+
     private func stopped(_ reason: String) -> some View {
         HStack(alignment: .center, spacing: 0) {
             Text(reason)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 14)
                 .padding(.vertical, 6)
-            if !isPacing {
-                Button { readAlong.followInstead() } label: {
-                    Text("Follow along")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Theme.accent)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: Self.height)
-                        .contentShape(Rectangle().inset(by: Self.reach))
-                }
-                .fixedSize()
-                .accessibilityHint("Carries on by the audiobook's times instead of listening")
+            if readAlong.offersListening {
+                nextStep("Listen again") { readAlong.start() }
+                    .accessibilityHint("iOS asks about sharing your screen first")
+            } else if !isPacing {
+                nextStep("Follow along") { readAlong.followInstead() }
+                    .accessibilityHint("Carries on by the audiobook's times instead of listening")
             }
             iconButton("xmark", label: "Dismiss") { readAlong.stop() }
         }

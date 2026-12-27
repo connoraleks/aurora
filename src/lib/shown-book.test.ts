@@ -24,6 +24,7 @@ const CATALOG_COVER_READS: Record<string, { reads: number; why: string }> = {
   "src/lib/covers.ts": { reads: 1, why: "cover repair: finds catalog rows with no cover and fills them in" },
   "src/lib/data.ts": { reads: 1, why: "series gaps: books of your series that you do not have (up to 1,000 rows)" },
   "src/lib/discovery.ts": { reads: 2, why: "Discover and For you: books you do not have, straight from the catalog" },
+  "src/lib/suggested-covers.ts": { reads: 1, why: "suggested books you do not have: shows the cover adding one would give you" },
   "ios/Aurora/Services/AuroraAPI.swift": {
     reads: 1,
     why: "your own library on the phone needs your pick and the catalog's cover apart: a book file you added shows its own cover between the two (ShelfEntry.coverUrl, WidgetSync.coverSource)",

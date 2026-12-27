@@ -1,6 +1,6 @@
 /**
  * The books behind a profile's favorites: a stack of covers for each favorite author and
- * series, how many of them are read, and the band of covers behind the reader's name (the
+ * series, how many of them there are, and the band of covers behind the reader's name (the
  * banner). Worked out from the shelf the viewer may already see, so nothing here shows a book
  * the bookcase below wouldn't; where the shelf isn't shared, favorites are names and the banner
  * is the Top 8 the database sends for that viewer.
@@ -30,13 +30,18 @@ export interface FavoriteStack {
   /** The favorite as its owner wrote it. */
   name: string;
   books: SpaceBook[];
-  /** "12 read", "3 of 3 read", or how many are on the shelf when none is read yet. */
+  /** An author's "12 read", or how many are on the shelf when none is read yet; a series' "4 in library". */
   detail: string;
+}
+
+export interface FavoriteSeriesStack extends FavoriteStack {
+  /** Its key in the bookcase, which can be of another name for the same series. */
+  key: string;
 }
 
 export interface FavoriteStacks {
   authors: FavoriteStack[];
-  series: FavoriteStack[];
+  series: FavoriteSeriesStack[];
   /** Favorites with no book on the shelf: shown by name. */
   otherAuthors: string[];
   otherSeries: string[];
@@ -64,12 +69,10 @@ function byAuthor(shelf: readonly ShelvedBook[], name: string): ShelvedBook[] {
 
 const read = (entries: readonly ShelvedBook[]) => entries.filter((e) => e.status === "finished").length;
 
-/** A favorite series' books in reading order, and "3 of 5 read". */
-function inSeries(shelf: readonly ShelvedBook[], name: string): { entries: ShelvedBook[]; detail: string } | null {
+/** A favorite series' books in reading order, whichever of the catalog's names for it was picked. */
+function inSeries(shelf: readonly ShelvedBook[], name: string): { key: string; entries: ShelvedBook[] } | null {
   const key = seriesKey(name);
-  const found = key ? seriesShelves(shelf).series.find((s) => s.key === key) : undefined;
-  // The first part of "3 of 5 read · Next up: …": what's next belongs to the bookcase.
-  return found ? { entries: found.entries, detail: found.summary.split(" · ")[0] } : null;
+  return (key && seriesShelves(shelf).series.find((s) => s.keys.includes(key))) || null;
 }
 
 export function favoriteStacks(favorites: Favorites, shelf: readonly ShelvedBook[]): FavoriteStacks {
@@ -86,7 +89,7 @@ export function favoriteStacks(favorites: Favorites, shelf: readonly ShelvedBook
   for (const name of favorites.series) {
     const found = inSeries(shelf, name);
     if (!found) out.otherSeries.push(name);
-    else out.series.push({ name, books: found.entries.slice(0, FAVORITE_STACK).map(spaceBook), detail: found.detail });
+    else out.series.push({ name, key: found.key, books: found.entries.slice(0, FAVORITE_STACK).map(spaceBook), detail: `${found.entries.length} in library` });
   }
   return out;
 }

@@ -154,3 +154,48 @@ describe("the series catch-up job", () => {
     expect(await titles(1)).toEqual(["Read"]);
   });
 });
+
+describe("counting the books of a series that are out", () => {
+  const filed = (title: string, id: string | null, count: number | null, comic: string | null = null) =>
+    db.admin(
+      "insert into public.books (title, series_name, hardcover_series_id, series_count, comic_kind) values ($1, 'A series', $2, $3, $4::public.comic_kind)",
+      [title, id, count, comic],
+    );
+  const due = async () => (await db.asServer((q) => q<{ hardcover_series_id: string }>("select * from public.series_to_count(10)"))).map((r) => r.hardcover_series_id);
+  const save = (counts: unknown) => db.asServer((q) => q("select public.save_series_counts($1::jsonb)", [JSON.stringify(counts)]));
+  const saved = () => db.admin("select title, series_count from public.books order by title");
+
+  beforeEach(async () => {
+    await db.admin("delete from app.series_counts");
+  });
+
+  it("is the service's alone", async () => {
+    await expect(db.as(reader, (q) => q("select * from public.series_to_count(10)"))).rejects.toThrow();
+    await expect(db.as(reader, (q) => q("select public.save_series_counts('[]')"))).rejects.toThrow();
+    await expect(db.as(reader, (q) => q("select * from app.series_counts"))).rejects.toThrow();
+  });
+
+  it("gives every book of the series the number, then again after a week or for a new book", async () => {
+    await filed("a", "7", 9);
+    await filed("b", "7", null);
+    await filed("c", "8", 3);
+    await filed("d", null, null);
+    await filed("e", "9", null, "issue");
+    expect(await due()).toEqual(["7", "8"]);
+    await save([{ id: "7", known: true, books_out: 8 }, { id: "8", known: false, books_out: null }]);
+    expect(await saved()).toEqual([
+      { title: "a", series_count: 8 },
+      { title: "b", series_count: 8 },
+      { title: "c", series_count: 3 },
+      { title: "d", series_count: null },
+      { title: "e", series_count: null },
+    ]);
+    expect(await due()).toEqual([]);
+    await filed("f", "7", null);
+    expect(await due()).toEqual(["7"]);
+    await save([{ id: "7", known: true, books_out: null }]);
+    expect(await due()).toEqual([]);
+    await db.admin("update app.series_counts set counted_at = now() - interval '8 days' where hardcover_series_id = '8'");
+    expect(await due()).toEqual(["8"]);
+  });
+});

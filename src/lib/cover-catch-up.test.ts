@@ -2,10 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
+/** Suggested books waiting for a cover: none here (suggested-covers.test.ts covers those). */
+const nothingWaiting = (): unknown => {
+  const q: Record<string, unknown> = { then: (done: (r: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(done) };
+  for (const step of ["select", "or", "order", "limit", "eq", "in", "not"]) q[step] = () => q;
+  return q;
+};
 const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
 let due: Record<string, unknown>[] = [];
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
+    from: nothingWaiting,
     rpc: async (fn: string, args: Record<string, unknown>) => {
       rpcCalls.push({ fn, args });
       if (fn === "cover_catch_up_batch") return { data: due, error: null };
@@ -72,7 +79,7 @@ describe("looking again for missing covers", () => {
   it("takes Open Library's cover when it has one, and asks nobody else", async () => {
     const seen = stubCatalogs({ openLibraryCover: 77, hardcover: [{ image: { url: HARDCOVER, width: 400, height: 600 } }] });
     const { catchUpCovers } = await import("./covers");
-    expect(await catchUpCovers()).toEqual({ configured: true, checked: 1, found: 1, failed: 0 });
+    expect(await catchUpCovers()).toEqual({ configured: true, checked: 1, found: 1, failed: 0, suggested: 0 });
     expect(saved()[0]).toMatchObject({ p_book: "b1", p_cover_url: "https://covers.openlibrary.org/b/id/77-L.jpg" });
     expect(seen).not.toContain("www.googleapis.com");
   });
@@ -117,14 +124,14 @@ describe("looking again for missing covers", () => {
   it("records a check that found nothing, and never renames the book", async () => {
     stubCatalogs({});
     const { catchUpCovers } = await import("./covers");
-    expect(await catchUpCovers()).toEqual({ configured: true, checked: 1, found: 0, failed: 0 });
+    expect(await catchUpCovers()).toEqual({ configured: true, checked: 1, found: 0, failed: 0, suggested: 0 });
     expect(saved()).toEqual([{ p_book: "b1", p_cover_url: null, p_open_library_id: "OL42434411W", p_title: null }]);
   });
 
   it("leaves a book for the next run when Open Library is down", async () => {
     stubCatalogs({ openLibraryStatus: 500 });
     const { catchUpCovers } = await import("./covers");
-    expect(await catchUpCovers()).toEqual({ configured: true, checked: 0, found: 0, failed: 1 });
+    expect(await catchUpCovers()).toEqual({ configured: true, checked: 0, found: 0, failed: 1, suggested: 0 });
     expect(saved()).toEqual([]);
   });
 });

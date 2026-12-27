@@ -1,7 +1,7 @@
 import Foundation
 
 /// The books behind a profile's favorites: a stack of covers for each favorite author and
-/// series, how many of them are read, and the band of covers behind the reader's name (the
+/// series, how many of them there are, and the band of covers behind the reader's name (the
 /// banner). Worked out from the shelf the viewer may already see, so nothing here shows a book
 /// the bookcase below wouldn't; where the shelf isn't shared, favorites are names and the banner
 /// is the Top 8 the database sends for that viewer.
@@ -17,8 +17,11 @@ struct FavoriteBooks: Equatable {
         /// The favorite as its owner wrote it.
         let name: String
         let books: [SpaceBook]
-        /// "12 read", "3 of 3 read", or how many are on the shelf when none is read yet.
+        /// An author's "12 read", or how many are on the shelf when none is read yet; a series'
+        /// "4 in library".
         let detail: String
+        /// A series' key in the bookcase, which can be of another name for the same series.
+        var key = ""
         var id: String { name }
     }
 
@@ -45,10 +48,9 @@ struct FavoriteBooks: Equatable {
         let shelves = favorites.series.isEmpty ? [] : SeriesShelf.shelves(shelf).series
         for name in favorites.series {
             let key = SeriesShelf.key(name)
-            guard !key.isEmpty, let found = shelves.first(where: { $0.key == key }) else { otherSeries.append(name); continue }
-            // The first part of "3 of 5 read · Next up: …": what's next belongs to the bookcase.
-            let detail = found.summary.components(separatedBy: " · ")[0]
-            series.append(Stack(name: name, books: found.entries.prefix(Self.stackSize).map(Self.spaceBook), detail: detail))
+            guard !key.isEmpty, let found = shelves.first(where: { $0.keys.contains(key) }) else { otherSeries.append(name); continue }
+            series.append(Stack(name: name, books: found.entries.prefix(Self.stackSize).map(Self.spaceBook),
+                                detail: "\(found.entries.count) in library", key: found.key))
             groups.append(found.entries)
         }
 

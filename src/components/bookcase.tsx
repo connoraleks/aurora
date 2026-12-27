@@ -192,7 +192,7 @@ export function Bookcase({
   const filter: LibraryFilter = { status: search?.status ?? null, kind, tag: search?.tag ?? null };
   const openStack = stackId && stacks?.[stackId] != null ? { id: stackId, name: stacks[stackId] } : null;
   const openSeries =
-    seriesKey && !openStack && !openId ? (seriesShelves(entries, missing).series.find((s) => s.key === seriesKey) ?? null) : null;
+    seriesKey && !openStack && !openId ? (seriesShelves(entries, missing).series.find((s) => s.keys.includes(seriesKey)) ?? null) : null;
   // The whole bookcase, arranged your way or the owner's (not one shelf, stack or series).
   const arranged = !openId && !openStack && !openSeries ? (arrangement ?? null) : null;
   // Fold sections on the whole Library; a search shows every match, folded or not.
