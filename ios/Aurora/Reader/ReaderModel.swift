@@ -150,7 +150,7 @@ final class ReaderModel {
     func load() async {
         guard case .loading = loadState, let book = library.book(id: bookId) else { return }
         // The page read last on another device, asked for while the file opens.
-        let place = PlaceSync.shared.ask(bookId)
+        let place = PlaceSync.shared.ask(book)
         do {
             let document = try await BookOpener.open(library.fileURL(for: book))
             let session = BookSession(document: document)

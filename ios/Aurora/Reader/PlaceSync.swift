@@ -76,9 +76,12 @@ final class PlaceSync {
 
     /// Just before a book opens: asks the account for its place. An answer in time is where the
     /// book opens (it is with the library by then); see `PlaceLookup` for a late one.
-    func ask(_ bookId: UUID) -> PlaceLookup {
+    func ask(_ book: LocalBook) -> PlaceLookup {
+        #if DEBUG
+        if let late = PlaceLookup.rehearsal(for: book) { return late }
+        #endif
         PlaceLookup { [self] in
-            guard AnnotationSync.isEnabled, let api, let library, let userId, let key = library.book(id: bookId)?.bookKey,
+            guard AnnotationSync.isEnabled, let api, let library, let userId, let key = book.bookKey,
                   let row = try? await api.readingPlace(bookKey: key), self.userId == userId else { return nil }
             take([row], in: library)
             return row.place

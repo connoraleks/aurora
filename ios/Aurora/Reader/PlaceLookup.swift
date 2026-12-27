@@ -45,3 +45,19 @@ final class PlaceLookup {
         waiting = nil
     }
 }
+
+#if DEBUG
+extension PlaceLookup {
+    /// `-latePlace 60`: as on a slow connection, the account says a second after the question
+    /// that the book was read later on another device, that far in. For looking at the offer.
+    static func rehearsal(for book: LocalBook) -> PlaceLookup? {
+        let percent = UserDefaults.standard.double(forKey: "latePlace")
+        guard percent > 0 else { return nil }
+        let page = book.comic.map { ComicLayout.page(atPercent: percent, pageCount: $0.pageCount) }
+        return PlaceLookup {
+            try? await Task.sleep(for: .seconds(1))
+            return ReadingPlace(page: page, percent: percent, readAt: Date())
+        }
+    }
+}
+#endif

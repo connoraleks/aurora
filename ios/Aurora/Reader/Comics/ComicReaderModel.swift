@@ -183,7 +183,7 @@ final class ComicReaderModel {
     func load() async {
         guard case .loading = loadState, var book = library.book(id: bookId) else { return }
         // The page read last on another device, asked for while the file opens.
-        let place = PlaceSync.shared.ask(bookId)
+        let place = PlaceSync.shared.ask(book)
         do {
             let document = try await ComicOpener.open(library.fileURL(for: book))
             let isPlaceKnown = await place.answersInTime()
