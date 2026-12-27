@@ -35,7 +35,7 @@ struct ShelfLookEditorSection: View {
 
     /// A run of shelf with what you've set out standing on it.
     private var preview: some View {
-        ShelfSample(style: look.shelf, back: backReady ? look.back : .plain) {
+        ShelfSample(style: look.shelf, back: backReady ? look.back : .plain, label: ShelfLabel.sample(look), labelAlignment: .leading) {
             ShelfSpines()
             ForEach(look.keepsakes) { keepsake in
                 KeepsakeView(keepsake: keepsake).frame(width: 34, height: 51)

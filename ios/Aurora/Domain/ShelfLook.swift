@@ -195,20 +195,25 @@ struct ShelfLook: Equatable {
     }
 
     /// The shelf edge, in a bookcase of covers. Labels: a board tall enough for a label under each
-    /// book, with the next row right under it. Thin: a slim board, with stars and progress on the
-    /// page under it and room between the rows. It comes with a shelf style, like the back. Rows
-    /// of spines always have a thin edge.
+    /// book, with the next row right under it. The other two are thin: a slim board with room
+    /// between the rows, and the same kind of thing on the page under every book, never a name
+    /// beside a rating. Thin: its stars, or how far you are while you read it. Names: its name. It
+    /// comes with a shelf style, like the back. Rows of spines always have a thin edge.
     enum Edge: String, CaseIterable, Identifiable {
-        case labels, thin
+        case labels, thin, names
 
         var id: String { rawValue }
 
         var label: String {
             switch self {
             case .labels: "Labels"
-            case .thin: "Thin"
+            case .thin: "Thin with ratings"
+            case .names: "Thin with names"
             }
         }
+
+        /// A slim board, with room between the rows.
+        var isThin: Bool { self != .labels }
     }
 
     /// A color with how see-through it is.
@@ -510,7 +515,7 @@ extension ShelfLook {
     /// A back other than Blur, the one everyone starts with, follows the shelf: "oak:wood|plant".
     /// So does a thin edge, always after the back: "oak:wood:thin|plant".
     var stored: String {
-        let extras = edge == .thin ? ":\(back.rawValue):thin" : back == .blur ? "" : ":\(back.rawValue)"
+        let extras = edge.isThin ? ":\(back.rawValue):\(edge.rawValue)" : back == .blur ? "" : ":\(back.rawValue)"
         let line = "\(shelf.rawValue)\(extras)|\(keepsakes.map(\.rawValue).joined(separator: ","))"
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]

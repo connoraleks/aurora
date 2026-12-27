@@ -443,7 +443,7 @@ struct MakeItYoursView: View {
     /// your Library is still empty, the favorites you just picked stand there.
     private var shelfSample: some View {
         let look = model.settings.shelfLook
-        return ShelfSample(style: look.shelf, back: model.settings.shelfBackReady ? look.back : .plain) {
+        return ShelfSample(style: look.shelf, back: model.settings.shelfBackReady ? look.back : .plain, label: ShelfLabel.sample(look)) {
             if layout == .spines || (shelf.entries.isEmpty && model.settings.topBooks.isEmpty) {
                 ShelfSpines()
                 ShelfSpines()

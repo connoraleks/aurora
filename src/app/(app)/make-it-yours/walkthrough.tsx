@@ -26,7 +26,7 @@ import { cn } from "@/lib/cn";
 import { savePicksAction, type PicksInput } from "../profile/customize/actions";
 import { FavoriteBookPicker, FavoriteCovers, GenreChips } from "../profile/customize/favorites-picker";
 import { ModePicker, useLookPreview } from "../profile/customize/look-editor";
-import { ShelfBackPicker, ShelfEdgePicker, ShelfStylePicker, Spines } from "../profile/customize/shelf-look-editor";
+import { ShelfBackPicker, sampleShelfLabel, ShelfEdgePicker, ShelfStylePicker, Spines } from "../profile/customize/shelf-look-editor";
 import { ColorField, PresetPicker, ThemeSample } from "../profile/customize/theme-picker";
 import { markMakeItYoursSeenAction } from "./actions";
 
@@ -212,7 +212,7 @@ export function Walkthrough({
 
         {step === "bookcase" && (
           <>
-            <ShelfSample shelf={shelfLook.shelf} back={ready.back ? shelfLook.back : "none"} className="min-h-32 self-stretch rounded-2xl border border-line px-4 pt-5">
+            <ShelfSample shelf={shelfLook.shelf} back={ready.back ? shelfLook.back : "none"} label={sampleShelfLabel(shelfLook)} className="min-h-32 self-stretch rounded-2xl border border-line px-4 pt-5">
               {books.length > 0 ? (
                 <span className="flex min-w-0 items-end gap-3">
                   {books.map((b) => (
