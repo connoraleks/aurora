@@ -472,6 +472,7 @@ struct TopEightView: View {
                                     }
                             }
                             .zoomsFromCover(of: book.id)
+                            .bookMenu(bookId: book.id, title: book.title, author: book.authors.first, coverURL: book.coverURL)
                             .accessibilityLabel("Number \(index + 1): \(book.title)")
                         }
                     }
@@ -496,6 +497,7 @@ struct ThemeBookView: View {
                               url: themeBook.book.coverURL, width: 92, lit: true)
             }
             .zoomsFromCover(of: themeBook.book.id)
+            .bookMenu(bookId: themeBook.book.id, title: themeBook.book.title, author: themeBook.book.authors.first, coverURL: themeBook.book.coverURL)
             VStack(alignment: .leading, spacing: 6) {
                 Text("THEME BOOK").font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(theme.tint)
                 Text(themeBook.book.title).font(theme.font.font(22)).foregroundStyle(Theme.ink).lineLimit(3)

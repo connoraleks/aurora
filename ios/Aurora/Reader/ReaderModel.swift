@@ -46,6 +46,9 @@ final class ReaderModel {
     /// Places are sent one at a time, so an undo always lands after the place it takes back.
     @ObservationIgnored private let placeSender = PlaceSender()
 
+    /// A page read later on another device, when the account said so after the book had opened.
+    private(set) var placeOffer = JumpBack<ReadingPlace>()
+
     struct VisibleText: Equatable {
         var chapter: Int
         var range: Range<Int>
@@ -147,7 +150,7 @@ final class ReaderModel {
     func load() async {
         guard case .loading = loadState, let book = library.book(id: bookId) else { return }
         // The page read last on another device, asked for while the file opens.
-        let place = Task { [bookId] in await PlaceSync.shared.freshen(bookId) }
+        let place = PlaceSync.shared.ask(book)
         do {
             let document = try await BookOpener.open(library.fileURL(for: book))
             let session = BookSession(document: document)
@@ -163,8 +166,9 @@ final class ReaderModel {
             marks.onRemoteChange = { [weak self] in self?.controller?.reloadHighlights() }
             annotations = marks
             tableOfContents = ReaderTOCItem.flatten(document.tableOfContents, in: document)
-            await place.value
-            initialPosition = await resolveInitialPosition(book: library.book(id: bookId) ?? book, session: session)
+            let isPlaceKnown = await place.answersInTime()
+            let unopened = library.book(id: bookId) ?? book
+            initialPosition = await resolveInitialPosition(book: unopened, session: session)
             loadState = .ready(session)
             keepAwakeIfNeeded()
             setUpReadAlong(session)
@@ -175,6 +179,7 @@ final class ReaderModel {
                 shareChapterMap()
                 prepareRecaps()
                 startClubMarks(session)
+                if !isPlaceKnown, let late = await place.place() { offer(late, unopened: unopened) }
             }
         } catch {
             loadState = .failed(ErrorText.reason(error))
@@ -255,6 +260,7 @@ final class ReaderModel {
         if !info.isJump {
             jumpBack.didTurnPage()
             placeUndo.didTurnPage()
+            placeOffer.didTurnPage()
         }
         selectSearchHit(on: info)
         if let progress = session?.progress { percent = progress.percent(at: position) }
@@ -574,6 +580,29 @@ final class ReaderModel {
     }
 
     func dismissJumpBack() { jumpBack.clear() }
+
+    /// Offers the page read on another device, over the page the book opened on.
+    func offer(_ place: ReadingPlace, unopened: LocalBook) {
+        guard PlaceRules.offersLate(place, for: unopened) else { return }
+        let page = bookPageCount.flatMap { $0 > 0 ? "page \(min($0, Int(place.percent / 100 * Double($0)) + 1))" : nil }
+        placeOffer.willJump(from: .init(position: place, label: page ?? Percent.text(place.percent)))
+    }
+
+    /// Turns to the page read on another device, which is this device's place from now on. The
+    /// page left behind gets the "Back to" pill.
+    func takePlaceOffer() async {
+        guard let place = placeOffer.place?.position, let session else { return }
+        placeOffer.clear()
+        guard let there = await position(of: place, session: session) else { return }
+        library.update(bookId) {
+            $0.lastLocatorJSON = PositionCodec.encode(there)
+            $0.went(to: place)
+        }
+        PlaceSync.shared.changed()
+        controller?.go(to: there, animated: false)
+    }
+
+    func dismissPlaceOffer() { placeOffer.clear() }
 
     /// Makes the page on screen the reader's place, even when it's behind where they were:
     /// saved here, and sent to their shelf, spoiler gate and clubs. Progress otherwise only

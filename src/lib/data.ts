@@ -958,12 +958,12 @@ export async function getRounds(clubId: string): Promise<RoundRow[]> {
   return (data ?? []) as RoundRow[];
 }
 
-export async function getRound(roundId: string): Promise<RoundDetail | null> {
+/** What's in a round (one of getRounds): its books, your ballot, and the count once it's closed. */
+export async function getRoundDetail(round: RoundRow): Promise<RoundDetail | null> {
   const viewer = await getViewer();
   if (!viewer) return null;
   const supabase = await createClient();
-  const { data: round } = await supabase.from("book_rounds").select(ROUND_COLUMNS).eq("id", roundId).maybeSingle();
-  if (!round) return null;
+  const roundId = round.id;
   const [noms, ballot, results] = await Promise.all([
     supabase
       .from("round_nominations")
@@ -974,7 +974,7 @@ export async function getRound(roundId: string): Promise<RoundDetail | null> {
     round.status === "closed" ? supabase.rpc("round_results", { p_round: roundId }) : Promise.resolve({ data: [] }),
   ]);
   return {
-    round: round as RoundRow,
+    round,
     nominations: (noms.data ?? []) as unknown as NominationRow[],
     myBallot: (ballot.data?.ranking as string[] | undefined) ?? null,
     results: ((results.data ?? []) as RoundResult[]).map((r) => ({

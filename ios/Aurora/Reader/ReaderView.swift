@@ -142,6 +142,13 @@ struct ReaderView: View {
         .overlay(alignment: .bottom) {
             ClubMarkNotice(marks: model.clubMarks).padding(.horizontal, 24).padding(.bottom, showsChrome ? 150 : 44)
         }
+        // The controls are away when a book opens, so the offer has its own spot over the page.
+        .overlay(alignment: .bottom) {
+            ZStack { if !showsChrome, laptopCrease == nil { placeOfferPill } }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 44)
+                .settles(on: model.placeOffer)
+        }
         // Book mode: the closed book, over everything else.
         .overlay { bookCoverOverlay }
         .onGeometryChange(for: CGSize.self, of: { $0.size }) { _ in foldChanged() }
@@ -324,6 +331,7 @@ struct ReaderView: View {
             readAlongPill(onShowControls: nil)
             ReaderPlaceNotice(text: model.placeNotice)
             placeUndoPill
+            placeOfferPill
             if model.jumpBack.title != nil { jumpBackPill }
             if sideBySide {
                 HStack(alignment: .center, spacing: 10) {
@@ -351,6 +359,7 @@ struct ReaderView: View {
         .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
         .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
         .animation(.easeInOut(duration: 0.2), value: model.placeUndo)
+        .animation(.easeInOut(duration: 0.2), value: model.placeOffer)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
@@ -486,6 +495,11 @@ struct ReaderView: View {
         if let back = model.jumpBack.title {
             ReaderJumpBackPill(title: back, onBack: { model.goBack() }, onDismiss: { model.dismissJumpBack() })
         }
+    }
+
+    /// "Go to page 212", for a page read later on another device.
+    private var placeOfferPill: some View {
+        ReaderPlaceOffer(title: model.placeOffer.offerTitle, onGo: { Task { await model.takePlaceOffer() } }, onDismiss: { model.dismissPlaceOffer() })
     }
 
     /// "Undo, back to 14%", after Set My Place Here moved the place.
@@ -643,6 +657,7 @@ struct ReaderView: View {
                     readAlongPill(onShowControls: nil)
                     ReaderPlaceNotice(text: model.placeNotice)
                     placeUndoPill
+                    placeOfferPill
                     if model.jumpBack.title != nil { jumpBackPill }
                     sideRailProgress
                         .frame(maxWidth: 280)
@@ -654,6 +669,7 @@ struct ReaderView: View {
                 .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
                 .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
                 .animation(.easeInOut(duration: 0.2), value: model.placeUndo)
+                .animation(.easeInOut(duration: 0.2), value: model.placeOffer)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }

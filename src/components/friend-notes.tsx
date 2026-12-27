@@ -13,6 +13,7 @@ import {
   type FriendNoteState,
 } from "@/app/(app)/books/friend-note-actions";
 import { shelveBookAction } from "@/app/(app)/books/actions";
+import { BookMenu } from "@/components/book-menu";
 import { ReportForm } from "@/components/report-button";
 import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
 import { openOwnMenu } from "@/components/ui/right-click-menu";
@@ -383,9 +384,11 @@ export function RecommendationCard({ note, filterProfanity }: { note: FriendNote
   if (gone || !note.book) return null;
   return (
     <li className="flex gap-3 py-3">
-      <Link href={`/books/${note.book.id}#friends`} className="shrink-0">
-        <BookCover title={note.book.title} authors={note.book.authors} src={note.book.cover_url} className="w-14" />
-      </Link>
+      <BookMenu bookId={note.book.id} title={note.book.title} compact className="shrink-0">
+        <Link href={`/books/${note.book.id}#friends`} className="block">
+          <BookCover title={note.book.title} authors={note.book.authors} src={note.book.cover_url} className="w-14" />
+        </Link>
+      </BookMenu>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Link href={`/books/${note.book.id}#friends`} className="font-medium text-ink hover:underline">
           {note.book.title}

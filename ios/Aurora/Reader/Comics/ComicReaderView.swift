@@ -109,6 +109,13 @@ struct ComicReaderView: View {
             }
             .ignoresSafeArea()
         }
+        // The controls are away when a book opens, so the offer has its own spot over the page.
+        .overlay(alignment: .bottom) {
+            ZStack { if !showsChrome, laptopCrease == nil { placeOfferPill } }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 44)
+                .settles(on: model.placeOffer)
+        }
         // Book mode: the closed comic, over everything else.
         .overlay { bookCoverOverlay }
         .onChange(of: bookCover) { _, cover in model.isBookClosed = cover != nil && cover != .opening }
@@ -299,6 +306,7 @@ struct ComicReaderView: View {
     private func bottomBar(width: CGFloat) -> some View {
         let sideBySide = width >= Self.sideBySideWidth
         return VStack(alignment: .leading, spacing: 10) {
+            placeOfferPill
             ReaderPlaceNotice(text: model.placeNotice)
             placeUndoPill
             jumpBackPill
@@ -319,6 +327,7 @@ struct ComicReaderView: View {
         .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
         .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
         .animation(.easeInOut(duration: 0.2), value: model.placeUndo)
+        .animation(.easeInOut(duration: 0.2), value: model.placeOffer)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
@@ -404,6 +413,11 @@ struct ComicReaderView: View {
         if let back = model.jumpBack.title {
             ReaderJumpBackPill(title: back, onBack: { model.goBack() }, onDismiss: { model.dismissJumpBack() })
         }
+    }
+
+    /// "Go to page 212", for a page read later on another device.
+    private var placeOfferPill: some View {
+        ReaderPlaceOffer(title: model.placeOffer.offerTitle, onGo: { model.takePlaceOffer() }, onDismiss: { model.dismissPlaceOffer() })
     }
 
     /// "Undo, back to page 12", after "Set my place here" moved the place.
@@ -523,6 +537,7 @@ struct ComicReaderView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Spacer(minLength: 0)
                     scrubPreview(maxHeight: size.height)
+                    placeOfferPill
                     ReaderPlaceNotice(text: model.placeNotice)
                     placeUndoPill
                     jumpBackPill
@@ -542,6 +557,7 @@ struct ComicReaderView: View {
                 .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
                 .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
                 .animation(.easeInOut(duration: 0.2), value: model.placeUndo)
+                .animation(.easeInOut(duration: 0.2), value: model.placeOffer)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }

@@ -287,12 +287,13 @@ export function wishNote(rows: SuggestionRow[], otherSharers: number): string | 
 
 /**
  * What bringing a list shows of it, by the reader's own "Who can see my reading": a list says no
- * more than their library already does (app.club_wishes in the database holds to this).
+ * more than their library already does (app.club_wishes in the database holds to this). A book
+ * several want names everyone who wants it (WishedBook), so the words say that too.
  */
 export function listPrivacy(shelfVisibility: string): string {
   if (shelfVisibility === "only_me")
-    return "Your reading is hidden from everyone, so your list only counts toward books several of you want. The rest stays hidden.";
+    return "Your reading is hidden from everyone, so the club only sees your name on books several of you want. The rest of your list stays hidden.";
   if (shelfVisibility === "friends")
-    return "Friends in the club see what's on it. For everyone else it only counts toward books several of you want. Private books never show.";
+    return "Friends in the club see what's on it. Everyone else only sees your name on books several of you want. Private books never show.";
   return "The club sees what's on it, as they can in your library. Private books never show.";
 }
