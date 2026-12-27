@@ -228,6 +228,11 @@ final class ClickThroughTests: XCTestCase {
         }
 
         word.press(forDuration: 0.8)
+        // Highlights are kept between runs: one that stopped halfway leaves its own.
+        if !highlight.waitForExistence(timeout: 10), unhighlight.exists {
+            unhighlight.tap()
+            word.press(forDuration: 0.8)
+        }
         XCTAssertTrue(highlight.waitForExistence(timeout: 10))
         highlight.tap()
         word.press(forDuration: 0.8)

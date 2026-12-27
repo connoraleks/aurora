@@ -54,7 +54,7 @@ struct SelectionPanel: View {
             }
             HStack(spacing: 0) {
                 Button { act(.comment) } label: {
-                    // Unhighlight is the longer word: the bubble makes room for it.
+                    // Unhighlight is the longer word: the bubble and some space make room for it.
                     Group {
                         if highlighted == nil {
                             Label("Comment", systemImage: "bubble.left").labelStyle(.titleAndIcon)
@@ -65,7 +65,7 @@ struct SelectionPanel: View {
                     .fixedSize()
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.accentInk)
-                    .padding(.horizontal, 15)
+                    .padding(.horizontal, highlighted == nil ? 15 : 11)
                     .frame(minHeight: 44)
                     .background(Capsule().fill(Theme.accent))
                     .contentShape(Capsule())
@@ -129,7 +129,7 @@ struct SelectionPanel: View {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, 6)
+                .padding(.horizontal, highlighted == nil ? 6 : 4)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
