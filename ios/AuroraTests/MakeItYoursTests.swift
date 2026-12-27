@@ -15,8 +15,8 @@ final class MakeItYoursTests: XCTestCase {
     }
 
     func testStepsLeaveOutWhatThereIsnt() {
-        XCTAssertEqual(MakeItYoursStep.steps(genres: true, shelfLook: true, icons: true), [.genres, .books, .theme, .picture, .bookcase, .icon, .widgets, .more])
-        XCTAssertEqual(MakeItYoursStep.steps(genres: false, shelfLook: false, icons: false), [.books, .theme, .picture, .widgets, .more])
+        XCTAssertEqual(MakeItYoursStep.steps(icons: true), [.genres, .books, .theme, .picture, .bookcase, .icon, .widgets, .more])
+        XCTAssertEqual(MakeItYoursStep.steps(icons: false), [.genres, .books, .theme, .picture, .bookcase, .widgets, .more])
     }
 
     /// The website's rules too (addFavorite in src/domain/profile-space.ts).
@@ -56,7 +56,6 @@ final class MakeItYoursTests: XCTestCase {
         struct Offline: Error {}
 
         init() {
-            settings.shelfLookReady = true
             settings.look = AppLook(theme: "night", backdropStyle: "cover", backdropIntensity: 100)
         }
     }

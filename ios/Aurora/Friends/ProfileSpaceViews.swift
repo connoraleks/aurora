@@ -706,6 +706,7 @@ struct CustomizePageSheet: View {
     @State private var authorNames: [String] = []
     @State private var seriesNames: [String] = []
     @State private var loaded = false
+    @State private var couldNotLoad = false
     @State private var saving = false
     @State private var error: String?
     @State private var picking: Picking?
@@ -773,12 +774,7 @@ struct CustomizePageSheet: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                // Should the account not have the step after all, the list says what it does have.
-                if let startStep, !loaded || steps.contains(startStep) {
-                    stepPage(startStep)
-                } else {
-                    stepList
-                }
+                if let startStep { stepPage(startStep) } else { stepList }
             }
             .sheetCloseToolbarItem()
         }
@@ -826,7 +822,7 @@ struct CustomizePageSheet: View {
         Form {
             if loaded {
                 Section {
-                    ForEach(steps, id: \.self) { step in
+                    ForEach(Step.allCases, id: \.self) { step in
                         NavigationLink(value: step) {
                             LabeledContent(step.title) {
                                 Text(summary(step)).lineLimit(1)
@@ -838,7 +834,7 @@ struct CustomizePageSheet: View {
                 }
                 .themedRows()
             } else {
-                ProgressView().frame(maxWidth: .infinity)
+                waiting
             }
         }
         .scrollContentBackground(.hidden)
@@ -849,11 +845,23 @@ struct CustomizePageSheet: View {
         .navigationDestination(for: Step.self) { stepPage($0) }
     }
 
+    /// Before your page is here. Nothing can be changed without it: a page that didn't load would
+    /// be saved as an empty one.
+    @ViewBuilder private var waiting: some View {
+        if couldNotLoad {
+            TryAgainView(message: "Couldn't load your page. Check your connection and try again.") { await load() }
+                .frame(maxWidth: .infinity)
+                .themedRows()
+        } else {
+            ProgressView().frame(maxWidth: .infinity)
+        }
+    }
+
     /// One step's choices: pushed from the list, or the whole sheet when it was opened for that step.
     private func stepPage(_ step: Step) -> some View {
         ScrollViewReader { proxy in
             Form {
-                if loaded { Group { stepSections(step) }.themedRows() } else { ProgressView().frame(maxWidth: .infinity) }
+                if loaded { Group { stepSections(step) }.themedRows() } else { waiting }
             }
             .task(id: loaded) {
                 guard loaded, startsAtThemeBook else { return }
@@ -869,18 +877,6 @@ struct CustomizePageSheet: View {
         .navigationTitle(step.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { saveToolbarItem }
-    }
-
-    /// The steps this account has (some wait on a migration being live).
-    private var steps: [Step] {
-        Step.allCases.filter { step in
-            switch step {
-            case .bookplate: settings.bookplateReady
-            case .shelfLook: settings.shelfLookReady
-            case .favorites, .questions, .featured, .arrange: settings.showcaseReady
-            default: true
-            }
-        }
     }
 
     /// What a step's row says is chosen now.
@@ -921,8 +917,7 @@ struct CustomizePageSheet: View {
         case .theme:
             themeSection
             themeBookSection
-        case .shelfLook: ShelfLookEditorSection(look: $settings.shelfLook, earned: settings.keepsakesEarned, showsTitle: false, backReady: settings.shelfBackReady,
-                                                     edgeReady: settings.shelfEdgeReady)
+        case .shelfLook: ShelfLookEditorSection(look: $settings.shelfLook, earned: settings.keepsakesEarned, showsTitle: false)
         case .topEight: topEightSection
         case .favorites: favoritesSection
         case .questions: promptsSection
@@ -980,7 +975,7 @@ struct CustomizePageSheet: View {
                 Text(ProfileSpaceRules.coverGlowLine(title: coverBook?.title, appWide: settings.appWide))
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
-            if settings.cardsReady { cardsGrid }
+            cardsGrid
             if let look = settings.look { glowGrid(look) }
 
             colorChoice("Accent", hex: AppTheme.accentTone(settings.theme, .night), hint: accentHint) {
@@ -1317,6 +1312,7 @@ struct CustomizePageSheet: View {
             if let step = preview.scrollTo.flatMap(Step.init(rawValue:)) { path = [step] }
             return
         }
+        couldNotLoad = false
         async let page = api.myPageSettings()
         async let shelf = api.shelf()
         async let collections = api.myCollections()
@@ -1328,9 +1324,11 @@ struct CustomizePageSheet: View {
             AppThemeStore.shared.update(theme: fresh.theme, appWide: fresh.appWide, books: ProfileSpaceRules.backdropBooks(fresh))
             if let look = fresh.look { AppearancePrefs.store(look) }
         } catch {
-            self.error = "Couldn't load your page. Try again."
+            couldNotLoad = true
+            return
         }
-        let entries = (try? await shelf) ?? []
+        let read = try? await shelf
+        let entries = read ?? []
         library = entries
             .sorted { $0.updatedAt > $1.updatedAt }
             .map { SpaceBook($0) }
@@ -1348,13 +1346,15 @@ struct CustomizePageSheet: View {
         authorNames = entries.flatMap(\.book.authors)
         // The reader's own series fix wins ("" means "not in a series").
         seriesNames = entries.compactMap { $0.seriesName ?? $0.book.seriesName }.filter { !$0.isEmpty }
-        shelves = ((try? await collections) ?? []).map { ShelfChoice(id: $0.id, name: $0.name, count: $0.entryIds.count) }
-        // A featured shelf or review that's gone since (deleted, review cleared) reads as none.
-        if let id = settings.featuredShelfId, !shelves.contains(where: { $0.id == id }) {
+        let myShelves = try? await collections
+        shelves = (myShelves ?? []).map { ShelfChoice(id: $0.id, name: $0.name, count: $0.entryIds.count) }
+        // A featured shelf or review that's gone since (deleted, review cleared) reads as none. One
+        // that only couldn't be looked up stays.
+        if myShelves != nil, let id = settings.featuredShelfId, !shelves.contains(where: { $0.id == id }) {
             settings.featuredShelfId = nil
             original.featuredShelfId = nil
         }
-        if let id = settings.featuredReviewId, !reviews.contains(where: { $0.id == id }) {
+        if read != nil, let id = settings.featuredReviewId, !reviews.contains(where: { $0.id == id }) {
             settings.featuredReviewId = nil
             original.featuredReviewId = nil
         }
@@ -1375,7 +1375,7 @@ struct CustomizePageSheet: View {
                 AppThemeStore.shared.update(theme: settings.theme, appWide: settings.appWide, books: ProfileSpaceRules.backdropBooks(settings))
                 if let look = settings.look { AppearancePrefs.store(look) }
                 // Your Library stands on the same boards: show them there right away.
-                if settings.shelfLookReady { UserDefaults.standard.set(settings.shelfLook.stored, forKey: ShelfLook.storageKey) }
+                UserDefaults.standard.set(settings.shelfLook.stored, forKey: ShelfLook.storageKey)
                 NotificationCenter.default.post(name: .auroraProfileChanged, object: nil)
                 onSaved(settings)
                 dismiss()
