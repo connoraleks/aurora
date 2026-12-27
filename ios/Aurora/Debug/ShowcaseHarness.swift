@@ -58,7 +58,7 @@ enum Showcase {
     /// checks. Each drops that part of the fixtures (onebook keeps one of the books you're
     /// reading); longtitle gives the current book a long title and a chapter line; invite shows
     /// the invite card; suggestions fills Library > Discover.
-    static let homeState = Set((argument("-showcaseHome") ?? "").split(separator: ",").map(String.init))
+    static let homeState = Set((argument("-showcaseHome") ?? "").split { $0 == "," || $0 == "+" }.map(String.init))
 
     /// `-showcaseDay <days from today>` (`-3`, `-40`): the day `showcase-history` opens on. Today without it.
     static let historyDay = argument("-showcaseDay").flatMap { Int($0) }
