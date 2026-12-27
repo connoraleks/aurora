@@ -1,4 +1,4 @@
-import { addToLibrary, chooseBook, expect, startClub, test, yourPage } from "./readers";
+import { addToLibrary, chooseBook, expect, logPage, startClub, test, yourPage } from "./readers";
 import type { Page } from "@playwright/test";
 
 /** Opens each page and checks that it is the page, not one of the app's "couldn't load" ones. */
@@ -31,6 +31,19 @@ test("every main page opens", async ({ reader }) => {
     "/home", "/shelf", "/shelf/discover", "/shelf/import", "/friends", "/friends/people", "/clubs", you, "/stats", "/goals", "/notifications",
     "/settings", "/search?q=salt", "/whats-new", "/profile/customize", "/make-it-yours", book, `${book}/cover`, club, discussion,
     ...["books", "meetings", "meetings/new", "people", "polls", "settings", "vote", "wishlists", "library", "library/add", "goal"].map((part) => `${club}/${part}`),
+  ]);
+});
+
+test("the pages one step further in open", async ({ reader }) => {
+  test.setTimeout(120_000);
+  const { page } = await reader("Robin Tester");
+  await addToLibrary(page, "The Salt Road");
+  const book = new URL(page.url()).pathname;
+  await logPage(page, 41, 10);
+  await openEach(page, [
+    "/friends/lending", "/friends/league", "/messages", "/messages/new", "/stats/history", "/home/arrange", "/clubs/new", "/books/add",
+    "/shelf/discover/ask", "/shelf/discover/tune", "/profile/customize/bookcase", "/profile/customize/theme",
+    "/authors/Idris%20Okonjo", "/search?q=okonjo&type=authors", `${book}/details`, `${book}/share`,
   ]);
 });
 

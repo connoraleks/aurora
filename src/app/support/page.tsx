@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LegalSection as Section, MailLink } from "@/components/legal";
+import { AMAZON_DISCLOSURE } from "@/domain/referrals";
 import { DATA_CREDITS, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Support" };
@@ -68,9 +69,9 @@ export default function SupportPage() {
       <Section title="How Book Worms is paid for" id="paid-for">
         <p>
           Book Worms is free, with no ads, and we never sell your data. Some links in a book&rsquo;s &ldquo;Get a
-          copy&rdquo; card may earn us a small commission from the store when you buy or sign up through them. You pay the same
-          price, the links carry nothing that identifies you, and commissions never decide which store is listed
-          first: free and DRM-free copies always come before the rest.
+          copy&rdquo; card may earn us a small commission from the store when you buy or sign up through them.{" "}
+          {AMAZON_DISCLOSURE} You pay the same price, the links carry nothing that identifies you, and commissions
+          never decide which store is listed first: free and DRM-free copies always come before the rest.
         </p>
       </Section>
 
