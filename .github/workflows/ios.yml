@@ -65,7 +65,9 @@ jobs:
           df -h / | tail -1
           xcrun simctl list devices available | grep -A3 "iOS 27"
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      # The saved packages hold paths of the Mac that saved them. Connor's keeps its own downloads.
       - uses: actions/cache@v4
+        if: runner.environment == 'github-hosted'
         with:
           path: ios/build/check/SourcePackages
           key: ios-packages-${{ hashFiles('ios/Aurora.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
