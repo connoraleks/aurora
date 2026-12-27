@@ -2174,13 +2174,21 @@ extension AuroraAPI {
         }
     }
 
-    /// Nominating → voting → closed (picks the winner).
-    func advanceRound(_ id: UUID) async throws {
-        struct Params: Encodable { let p_round: UUID }
+    /// Nominating → voting → closed (picks the winner). `from` is the step the page showed, so a
+    /// repeat tap can't skip one.
+    func advanceRound(_ id: UUID, from status: String) async throws {
+        struct Params: Encodable {
+            let p_round: UUID
+            let p_from: String
+        }
         do {
-            try await client.rpc("advance_round", params: Params(p_round: id)).execute()
+            try await client.rpc("advance_round", params: Params(p_round: id, p_from: status)).execute()
         } catch let error as PostgrestError {
-            throw SocialError.message(error.message.contains("at least one") ? "Nominate at least one book first." : "Couldn't move the round on.")
+            // The website says the same (advanceRoundError in the vote page's actions.ts).
+            throw SocialError.message(
+                error.message.contains("at least one") ? "Nominate at least one book first."
+                    : error.message.contains("nobody has voted") ? "Nobody has voted yet, so there's no winner to pick."
+                    : "Couldn't move the round on.")
         }
     }
 

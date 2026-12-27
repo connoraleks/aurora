@@ -50,11 +50,21 @@ export async function startRoundAction(_prev: ActivityFormState, formData: FormD
 
 const roundRef = z.object({ clubId: z.uuid(), roundId: z.uuid() });
 
-export async function advanceRoundAction(_prev: ActivityFormState, formData: FormData): Promise<ActivityFormState> {
-  const { clubId, roundId } = roundRef.parse({ clubId: formData.get("clubId"), roundId: formData.get("roundId") });
+/** Why a round didn't move on. The iPhone says the same (SocialAPI.advanceRound). */
+function advanceRoundError(message: string): string {
+  if (message.includes("at least one")) return "Nominate at least one book first.";
+  if (message.includes("nobody has voted")) return "Nobody has voted yet, so there's no winner to pick.";
+  return "Couldn't move the round on.";
+}
+
+/** Opens voting, or closes it. `from` is the step the page showed, so a repeat tap can't skip one. */
+export async function advanceRoundAction(formData: FormData): Promise<ActivityFormState> {
+  const { clubId, roundId, from } = roundRef
+    .extend({ from: z.enum(["nominating", "voting"]) })
+    .parse({ clubId: formData.get("clubId"), roundId: formData.get("roundId"), from: formData.get("from") });
   const supabase = await createClient();
-  const { error } = await supabase.rpc("advance_round", { p_round: roundId });
-  if (error) return { error: error.message.includes("at least one") ? "Nominate at least one book first." : "Couldn't move the round on." };
+  const { error } = await supabase.rpc("advance_round", { p_round: roundId, p_from: from });
+  if (error) return { error: advanceRoundError(error.message) };
   revalidatePath(`/clubs/${clubId}/vote`);
   revalidatePath(`/clubs/${clubId}`);
   return {};

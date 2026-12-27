@@ -83,7 +83,7 @@ export function AskFirstButton({
   label: string;
   /** Starts with `label`, then says what it's for ("Remove Dune from Up next"). */
   ariaLabel?: string;
-  variant?: "ghost" | "secondary";
+  variant?: "ghost" | "secondary" | "primary";
   /** For the ghost look at the edge of a row: see `Edge` in button.tsx. */
   edge?: "start" | "end";
 }) {

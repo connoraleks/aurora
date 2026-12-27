@@ -28,6 +28,8 @@ struct BookSearchSheet: View {
     /// Opens with the by-hand form filled in with `initialQuery` as the title, above the results
     /// (the Search tab's "Can't find it? Add it by hand").
     var startsByHand = false
+    /// For a nomination: what the club wants to read, to choose from before you type.
+    var wished: ClubWishes? = nil
     var onDone: () async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var showsByHand = false
@@ -65,6 +67,13 @@ struct BookSearchSheet: View {
     @State private var seriesNotice: String?
     /// Issues a trade on the reader's shelf already collects: Metron id → that trade's title.
     @State private var inTrades: [String: String] = [:]
+
+    /// The books on the club's wishlists, with what their rows say about who wants them.
+    struct ClubWishes {
+        let books: [WishlistOverlap]
+        let club: AuroraAPI.ClubDetail?
+        let lists: Int
+    }
 
     enum Mode: String { case books, comics }
     enum ComicStart: Equatable {
@@ -152,6 +161,9 @@ struct BookSearchSheet: View {
                     .submitLabel(.search)
             }
             .glassField()
+            if !hasQuery, case .nominate(let roundId) = purpose, let wished, !wished.books.isEmpty {
+                fromWishlists(wished, roundId: roundId)
+            }
             if searching && results.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(.top, 20) }
             if !results.isEmpty {
                 VStack(spacing: 0) {
@@ -172,6 +184,39 @@ struct BookSearchSheet: View {
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             if !startsByHand { byHand }
+        }
+    }
+
+    private func fromWishlists(_ wished: ClubWishes, roundId: UUID) -> some View {
+        SectionCard(title: "Choose from your wishlists") {
+            VStack(alignment: .leading, spacing: 14) {
+                if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+                ForEach(wished.books) { book in
+                    HStack(spacing: 12) {
+                        WishedBookLabel(book: book, club: wished.club, lists: wished.lists)
+                        Button("Nominate") { nominate(book, roundId: roundId) }
+                            .buttonStyle(.smallPill)
+                            .disabled(saving)
+                            .accessibilityLabel("Nominate \(book.title)")
+                    }
+                    if book.id != wished.books.last?.id { RowDivider() }
+                }
+            }
+        }
+    }
+
+    private func nominate(_ book: WishlistOverlap, roundId: UUID) {
+        saving = true
+        error = nil
+        Task {
+            do {
+                try await api.nominateWished(roundId: roundId, book: book)
+                await onDone()
+                dismiss()
+            } catch {
+                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't nominate that book. Try again."
+            }
+            saving = false
         }
     }
 

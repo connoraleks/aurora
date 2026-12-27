@@ -192,6 +192,9 @@ enum ShowcaseDriver {
             return [.wait(2), .tap("Books…"), .wait(2), .tap("A Map of Quiet Rivers…"), .wait(2.5)]
         case "club-vote":
             return [.wait(2), .tap("Next book vote…"), .wait(2.5)]
+        // With `-showcaseHome sociable,nominating`: what to choose from before you type.
+        case "club-vote-nominate":
+            return [.wait(2.5), .tap("Nominate a book"), .wait(2.5)]
         case "club-vote-book":
             return [.wait(2), .tap("Next book vote…"), .wait(2), .tap("Ember Season…"), .wait(2.5)]
         case "club-discussion":

@@ -56,12 +56,15 @@ export function NominateOverlapButton({
   bookId,
   title,
   count,
+  returns = false,
 }: {
   clubId: string;
   roundId: string;
   bookId: string;
   title: string;
   count: number;
+  /** Go back to the vote once it's in, from a page you came to for this. */
+  returns?: boolean;
 }) {
   const [state, action] = useActionState<WishlistFormState, FormData>(nominateOverlapAction, {});
   return (
@@ -70,6 +73,7 @@ export function NominateOverlapButton({
       <input type="hidden" name="roundId" value={roundId} />
       <input type="hidden" name="bookId" value={bookId} />
       <input type="hidden" name="count" value={count} />
+      {returns && <input type="hidden" name="returns" value="vote" />}
       <Button type="submit" size="sm" variant="secondary" aria-label={`Nominate ${title}`}>
         Nominate
       </Button>

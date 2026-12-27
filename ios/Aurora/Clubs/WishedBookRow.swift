@@ -11,27 +11,38 @@ struct WishedBookRow: View {
 
     var body: some View {
         NavigationLink(value: BookRoute(bookId: book.bookId)) {
-            HStack(spacing: 12) {
-                BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 40)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                        .lineLimit(2).multilineTextAlignment(.leading)
-                    Text(book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                    HStack(spacing: 6) {
-                        HStack(spacing: -6) {
-                            ForEach(book.wantedBy.prefix(5), id: \.self) { id in
-                                MiniAvatar(url: avatar(of: id), name: name(of: id), size: 20)
-                            }
-                        }
-                        whoWants
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .contentShape(Rectangle())
+            WishedBookLabel(book: book, club: club, lists: lists)
         }
         .zoomsFromCover(of: book.bookId)
         .bookMenu(bookId: book.bookId, title: book.title, author: book.authors.first, coverURL: book.coverURL)
+    }
+}
+
+/// What the row shows, on its own where it can't open the book's page ("Nominate a book").
+struct WishedBookLabel: View {
+    let book: WishlistOverlap
+    let club: AuroraAPI.ClubDetail?
+    let lists: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 40)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                Text(book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                HStack(spacing: 6) {
+                    HStack(spacing: -6) {
+                        ForEach(book.wantedBy.prefix(5), id: \.self) { id in
+                            MiniAvatar(url: avatar(of: id), name: name(of: id), size: 20)
+                        }
+                    }
+                    whoWants
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
     }
 
     /// "3 of 3 · Sam, Priya": first names, so every row reads the same, and only the count where

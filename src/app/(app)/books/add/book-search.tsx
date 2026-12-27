@@ -129,9 +129,22 @@ function ShelfFields() {
 
 /**
  * `byHand` opens the by-hand form straight away (Search's "Add it by hand" already searched),
- * with `byHandTitle`, the words that found nothing, as the title.
+ * with `byHandTitle`, the words that found nothing, as the title. `suggestions` fill the page
+ * until you type.
  */
-export function BookSearch({ clubId, roundId, byHand = false, byHandTitle = "" }: { clubId?: string; roundId?: string; byHand?: boolean; byHandTitle?: string }) {
+export function BookSearch({
+  clubId,
+  roundId,
+  byHand = false,
+  byHandTitle = "",
+  suggestions,
+}: {
+  clubId?: string;
+  roundId?: string;
+  byHand?: boolean;
+  byHandTitle?: string;
+  suggestions?: React.ReactNode;
+}) {
   const [query, setQuery] = useState("");
   const [state, action, pending] = useActionState<FormState, FormData>(addBookAction, {});
 
@@ -156,7 +169,9 @@ export function BookSearch({ clubId, roundId, byHand = false, byHandTitle = "" }
         )}
       </Field>
 
-      <div aria-live="polite" className="flex flex-col gap-3">
+      {!query.trim() && suggestions}
+
+      <div aria-live="polite" className="flex flex-col gap-3 empty:hidden">
         {status === "loading" && <p className="text-sm text-ink-muted">Searching…</p>}
         {status === "error" && <Alert tone="danger">Search isn&apos;t responding. Add the book by hand below.</Alert>}
         {status === "done" && results.length === 0 && (
