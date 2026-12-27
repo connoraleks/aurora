@@ -367,7 +367,8 @@ struct ReadAlongSheet: View {
 
     static let independence = "Works with audiobook apps such as Audible. Book Worms isn't connected with or endorsed by Audible."
 
-    static let listeningNote = "Sound is turned into words on this device. It's never saved or sent. iOS asks each time, and shows that sharing is on.\n\nListening goes on when you leave this book, and your place moves with it. It ends when you stop it here, open another book, or go \(Int(ReadAlong.quietLimit / 60)) minutes without your audiobook. Switching to Follow along ends sharing too."
+    /// The first paragraph is all the folded Duo shows before the panel is pulled up.
+    static let listeningNote = "Sound is turned into words on this device, never saved or sent. Listening goes on when you leave this book, until you stop it here.\n\nIt also ends when you open another book, or go \(Int(ReadAlong.quietLimit / 60)) minutes without your audiobook. Switching to Follow along ends sharing too. iOS asks each time, and shows that sharing is on."
 
     static func speedLabel(_ speed: Double) -> String {
         speed.formatted(.number.precision(.fractionLength(1 ... 2))) + "×"
