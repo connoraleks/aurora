@@ -9,6 +9,7 @@ import {
   peopleStatus,
   pollsStatus,
   reportsStatus,
+  libraryStatus,
   voteStatus,
   wishlistStatus,
 } from "./club-hub";
@@ -134,5 +135,13 @@ describe("row statuses", () => {
   it("Chat says the latest message, or invites the first one", () => {
     expect(chatStatus("Maya: See you Saturday")).toBe("Maya: See you Saturday");
     expect(chatStatus(null)).toBe("Say hello to the club");
+  });
+
+  it("Club library counts the free books and names the latest", () => {
+    expect(libraryStatus(0, null)).toBe("Free books everyone can open");
+    expect(libraryStatus(1, { title: "Dracula", by: "You" })).toBe("1 free book · You added Dracula");
+    expect(libraryStatus(6, { title: "Frankenstein", by: "Ana" })).toBe("6 free books · Ana added Frankenstein");
+    expect(libraryStatus(2, { title: "Emma", by: null })).toBe("2 free books · Latest: Emma");
+    expect(libraryStatus(2, null)).toBe("2 free books");
   });
 });

@@ -4,30 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { GENRES } from "@/domain/genres";
+import { candidateSchema, upsertCandidate } from "@/lib/catalog-add";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { trackUsage } from "@/lib/usage-stats";
 
 const GENRE_SLUGS = GENRES.map((g) => g.slug) as [string, ...string[]];
-
-const httpsOrNull = z
-  .string()
-  .nullable()
-  .transform((url) => (url && /^https:\/\//.test(url) ? url.slice(0, 1000) : null));
-
-const candidateSchema = z.object({
-  title: z.string().trim().min(1).max(500),
-  subtitle: z.string().trim().max(500).nullable(),
-  authors: z.array(z.string().trim().min(1).max(200)).max(10),
-  coverUrl: httpsOrNull,
-  publishedYear: z.number().int().min(1).max(3000).nullable(),
-  pageCount: z.number().int().min(1).max(50_000).nullable(),
-  isbn13: z
-    .string()
-    .regex(/^\d{13}$/)
-    .nullable(),
-  openLibraryId: z.string().max(40).nullable(),
-  googleBooksId: z.string().max(40).nullable(),
-});
 
 /** The catalog id for a suggestion: the one it came with, else found or created from its details. */
 async function bookIdFor(formData: FormData): Promise<string | null> {
@@ -41,19 +22,7 @@ async function bookIdFor(formData: FormData): Promise<string | null> {
   }
   const c = candidateSchema.safeParse(json);
   if (!c.success) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("upsert_book", {
-    p_title: c.data.title,
-    p_authors: c.data.authors,
-    p_subtitle: c.data.subtitle,
-    p_cover_url: c.data.coverUrl,
-    p_published_year: c.data.publishedYear,
-    p_page_count: c.data.pageCount,
-    p_isbn13: c.data.isbn13,
-    p_open_library_id: c.data.openLibraryId,
-    p_google_books_id: c.data.googleBooksId,
-  });
-  return error || !data ? null : (data as string);
+  return upsertCandidate(await createClient(), c.data);
 }
 
 /** The pages that show suggestions, and the ones that show the shelf they go on. */

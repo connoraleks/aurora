@@ -72,10 +72,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
     /// iPad (and other regular-width windows): bigger covers, so a wide shelf isn't a row of
     /// thumbnails in one corner.
     @Environment(\.horizontalSizeClass) private var sizeClass
-    private var coverMin: CGFloat { sizeClass == .regular ? 124 : 92 }
     private var spineShelf: CGFloat { Spines.shelfHeight(regular: sizeClass == .regular) }
     private var spineColors = SpineColors.shared
-    private var coverMax: CGFloat { sizeClass == .regular ? 180 : 150 }
 
     var body: some View {
         Group {
@@ -540,7 +538,19 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable & Codable>: View
                     .keepsakeFrame(tile.tile, on: target)
             }
         }
-        CoverGrid(minimum: coverMin, maximum: coverMax, eager: eager, shelf: shelfLook.shelf, edge: shelfLook.edge) { tiles }
+        let size = CoverSize(sizeClass)
+        CoverGrid(minimum: size.minimum, maximum: size.maximum, eager: eager, shelf: shelfLook.shelf, edge: shelfLook.edge) { tiles }
+    }
+}
+
+/// How wide a cover stands on a shelf: bigger on iPad (and other regular-width windows).
+struct CoverSize {
+    let minimum: CGFloat
+    let maximum: CGFloat
+
+    init(_ sizeClass: UserInterfaceSizeClass?) {
+        minimum = sizeClass == .regular ? 124 : 92
+        maximum = sizeClass == .regular ? 180 : 150
     }
 }
 
@@ -964,39 +974,63 @@ private extension BookcaseItem {
     }
 }
 
+/// A book standing on a shelf: its cover, with a label set into the board under it. `plain` is what
+/// goes under the cover instead, on a thin board without names or with no board.
+struct LabeledCover<Plain: View>: View {
+    let title: String
+    let author: String?
+    var image: UIImage? = nil
+    let url: URL?
+    let label: ShelfLabel
+    /// It opens in the app.
+    var inApp = false
+    @ViewBuilder var plain: Plain
+    @Environment(\.shelfFace) private var face
+
+    var body: some View {
+        let picture = CoverPicture(title: title, image: image, url: url)
+        VStack(alignment: .leading, spacing: face?.edge == .labels ? 0 : 8) {
+            BookCoverView(title: title, author: author, image: image, url: url, lit: true)
+                .overlay(alignment: .topTrailing) { if inApp { InAppBadge().padding(5) } }
+                .stands(on: face, mirroring: picture)
+            if let face, face.edge == .labels {
+                ShelfEdgeLabel(label: label, face: face)
+                    .mirrors(picture, in: face)
+            } else if face?.edge == .names {
+                ThinName(number: label.number, title: label.title)
+            } else {
+                plain
+            }
+        }
+        .contentShape(Rectangle())
+        // A pointer (iPad trackpad or mouse) lifts the cover it's over.
+        .hoverEffect(.lift)
+    }
+}
+
 private struct CoverTile<Item: BookcaseItem>: View {
     let item: Item
     let image: UIImage?
     var inApp = false
     /// Its number in the series, when sorting by series or inside a stack, and there the year it was read.
     var note = BookNote()
-    @Environment(\.shelfFace) private var face
 
     var body: some View {
-        VStack(alignment: .leading, spacing: face?.edge == .labels ? 0 : 8) {
-            BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image, url: item.bookcaseCoverURL, lit: true)
-                .overlay(alignment: .topTrailing) { if inApp { InAppBadge().padding(5) } }
-                .stands(on: face, mirroring: item.coverPicture(image))
-            if let face, face.edge == .labels {
-                ShelfEdgeLabel(label: .book(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, status: item.status,
-                                            percent: item.progressPercent, rating: item.rating, note: note), face: face)
-                    .mirrors(item.coverPicture(image), in: face)
-            } else if face?.edge == .names {
-                ThinName(number: note.number, title: item.bookcaseTitle)
-            } else {
-                if let caption = note.text {
-                    Text(caption).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)
-                }
-                if item.status == "reading" {
-                    AuroraProgressBar(fraction: item.progressPercent / 100, height: 3)
-                } else if let rating = item.rating {
-                    Stars(rating: rating, size: 10)
-                }
+        LabeledCover(
+            title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image, url: item.bookcaseCoverURL,
+            label: .book(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, status: item.status,
+                         percent: item.progressPercent, rating: item.rating, note: note),
+            inApp: inApp
+        ) {
+            if let caption = note.text {
+                Text(caption).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)
+            }
+            if item.status == "reading" {
+                AuroraProgressBar(fraction: item.progressPercent / 100, height: 3)
+            } else if let rating = item.rating {
+                Stars(rating: rating, size: 10)
             }
         }
-        .contentShape(Rectangle())
-        // A pointer (iPad trackpad or mouse) lifts the cover it's over.
-        .hoverEffect(.lift)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibility)
         .accessibilityAddTraits(.isButton)

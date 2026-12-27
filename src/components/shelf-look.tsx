@@ -54,11 +54,11 @@ export function ShelfPlank() {
 }
 
 /** What stands under a tile on a thin edge with names: its name on the page, and a small count for a stack. */
-export function ThinName({ number, title, count }: { number?: number | null; title: string; count?: number }) {
+export function ThinName({ number, title, count }: { number?: string | null; title: string; count?: number }) {
   return (
     <span className="flex items-baseline justify-between gap-2 text-xs">
       <span className="truncate font-medium text-ink">
-        {number != null && <span className="font-normal text-ink-faint">#{number} </span>}
+        {number && <span className="font-normal text-ink-faint">{number} </span>}
         {title}
       </span>
       {count !== undefined && <span className="shrink-0 text-ink-faint">{count}</span>}

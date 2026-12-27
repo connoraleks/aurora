@@ -6,6 +6,7 @@ type CatalogWrite =
   | "set_book_details"
   | "set_book_subjects"
   | "set_book_sources"
+  | "add_free_editions"
   | "set_book_apple_books"
   | "refresh_book_cover"
   | "set_comic_collects";

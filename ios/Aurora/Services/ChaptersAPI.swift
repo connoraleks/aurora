@@ -77,7 +77,8 @@ extension AuroraAPI {
             .execute()
     }
 
-    func webRequest(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil) async throws -> Data {
+    /// With `failure`, a refusal is told in the website's own words, or in those when it sent none.
+    func webRequest(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil, failure: String? = nil) async throws -> Data {
         let token = try await client.auth.session.accessToken
         var components = URLComponents(url: AppConfig.webURL.appending(path: path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { components.queryItems = query }
@@ -90,7 +91,11 @@ extension AuroraAPI {
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
-            throw URLError(.badServerResponse)
+            guard let failure else { throw URLError(.badServerResponse) }
+            struct Refusal: Decodable { let error: String }
+            // A sentence for the reader; "bad_request" and the like are for the app.
+            let said = (try? JSONDecoder().decode(Refusal.self, from: data))?.error
+            throw SocialError.message(said.flatMap { $0.contains(" ") ? $0 : nil } ?? failure)
         }
         return data
     }
@@ -117,22 +122,11 @@ extension AuroraAPI {
             let totalPages: Int?
             let audioLength: String?
         }
-        struct Reply: Decodable {
-            let saved: Int?
-            let error: String?
-        }
-        let token = try await client.auth.session.accessToken
-        var request = URLRequest(url: AppConfig.webURL.appending(path: "api/v1/books/\(bookId.uuidString.lowercased())/chapters"))
-        request.httpMethod = "POST"
-        request.httpBody = try JSONEncoder().encode(Body(kind: kind, lines: lines, totalPages: totalPages, audioLength: audioLength))
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let reply = try? JSONDecoder().decode(Reply.self, from: data)
-        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
-            throw SocialError.message(reply?.error ?? "Couldn't save the chapters. Try again.")
-        }
-        return reply?.saved ?? 0
+        struct Reply: Decodable { let saved: Int? }
+        let body = try JSONEncoder().encode(Body(kind: kind, lines: lines, totalPages: totalPages, audioLength: audioLength))
+        let data = try await webRequest("api/v1/books/\(bookId.uuidString.lowercased())/chapters", method: "POST", body: body,
+                                        failure: "Couldn't save the chapters. Try again.")
+        return (try? JSONDecoder().decode(Reply.self, from: data))?.saved ?? 0
     }
 
     /// Logs progress read or listened to outside the app, remembering the copy's size.

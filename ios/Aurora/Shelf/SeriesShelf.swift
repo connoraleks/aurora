@@ -438,7 +438,7 @@ struct MissingSeriesTile: View {
             if let face, face.edge == .labels {
                 ShelfEdgeLabel(label: .missing(book.title, position: book.position), face: face)
             } else if face?.edge == .names {
-                ThinName(number: book.position, title: book.title)
+                ThinName(number: book.position.map { "#\(seriesNumber($0))" }, title: book.title)
             } else if face == nil {
                 Text("Not in your library").font(.caption2).foregroundStyle(Theme.inkFaint)
             }

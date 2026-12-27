@@ -46,9 +46,28 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-27f",
+    // Club library: about when its pull request merges.
+    liveAt: "2026-12-27T18:30:00Z",
+    items: [
+      {
+        title: "A library for your club",
+        headline: true,
+        how: "Your club's page has a Club library now: what you're reading together, and free classics everyone can open. Tap one to see who's reading it.",
+        icon: "book",
+        action: { label: "Open Clubs", to: "clubs" },
+      },
+      {
+        title: "Add a free book",
+        how: "Any member can put a book in the club library. Search for one with a free ebook or audiobook, or start with a classic we picked.",
+        icon: "sparkles",
+      },
+    ],
+  },
+  {
     id: "2026-12-27d",
-    // Home servers and "Where your books live": about when their pull request merges.
-    liveAt: "2026-12-27T22:00:00Z",
+    // Home servers and "Where your books live": when their pull request merged.
+    liveAt: "2026-12-27T16:50:00Z",
     items: [
       {
         title: "Your home server's books, in the app",
@@ -76,8 +95,8 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-27b",
-    // Shelf style in the Library's options: about when its pull request merges.
-    liveAt: "2026-12-27T20:00:00Z",
+    // Shelf style in the Library's options: when its pull request merged.
+    liveAt: "2026-12-27T03:45:00Z",
     items: [
       {
         title: "Change your shelves from the Library",
@@ -89,8 +108,8 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-27a",
-    // Shelf edge: about when its pull request merges.
-    liveAt: "2026-12-27T19:00:00Z",
+    // Shelf edge: when the last of its pull requests merged.
+    liveAt: "2026-12-27T03:07:00Z",
     items: [
       {
         title: "Labels or thin shelves, your pick",
@@ -102,8 +121,8 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-26c",
-    // The author page: about when its pull request merges.
-    liveAt: "2026-12-27T18:00:00Z",
+    // The author page: when its pull request merged.
+    liveAt: "2026-12-27T00:56:00Z",
     items: [
       {
         title: "See your place in an author's books",
@@ -120,8 +139,8 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-26b",
-    // iCloud library and exact place: about when their pull request merges.
-    liveAt: "2026-12-27T18:00:00Z",
+    // iCloud library and exact place: when their pull request merged.
+    liveAt: "2026-12-26T22:59:00Z",
     items: [
       {
         title: "Your ebooks and comics on every device",
@@ -147,8 +166,8 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-26a",
-    // Profile banner and lit shelves: about when their pull request merges.
-    liveAt: "2026-12-26T22:00:00Z",
+    // Profile banner and lit shelves: when their pull request merged.
+    liveAt: "2026-12-26T20:45:00Z",
     items: [
       {
         title: "Your books are the banner on your profile",

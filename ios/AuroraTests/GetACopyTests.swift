@@ -116,11 +116,12 @@ final class GetACopyTests: XCTestCase {
         }
     }
 
-    func testFreeEbooksComeOnlyFromTheTwoLibraries() throws {
+    func testFreeEbooksComeOnlyFromStandardEbooks() throws {
         func url(_ s: String) -> URL { URL(string: s)! }
         XCTAssertTrue(FreeEbookSource.canDownload(url("https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub")))
-        XCTAssertTrue(FreeEbookSource.canDownload(url("https://www.gutenberg.org/ebooks/1342.epub3.images")))
         for bad in [
+            // Project Gutenberg asks for links to its pages, not its files.
+            "https://www.gutenberg.org/ebooks/1342.epub3.images",
             "http://standardebooks.org/ebooks/a/b/downloads/a_b.epub",
             "https://standardebooks.org.evil.example/a.epub",
             "https://evil.example/standardebooks.org/a.epub",
@@ -131,10 +132,10 @@ final class GetACopyTests: XCTestCase {
             XCTAssertFalse(FreeEbookSource.canDownload(url(bad)), bad)
         }
         // Where the answer came from, after a redirect.
-        XCTAssertTrue(FreeEbookSource.isTrusted(url("https://www.gutenberg.org/cache/epub/1342/pg1342-images-3.epub")))
-        XCTAssertTrue(FreeEbookSource.isTrusted(url("https://aleph.gutenberg.org/cache/epub/1342/pg1342-images-3.epub")))
-        XCTAssertFalse(FreeEbookSource.isTrusted(url("https://notgutenberg.org/a.epub")))
-        XCTAssertFalse(FreeEbookSource.isTrusted(url("http://www.gutenberg.org/a.epub")))
+        XCTAssertTrue(FreeEbookSource.isTrusted(url("https://standardebooks.org/a.epub")))
+        XCTAssertTrue(FreeEbookSource.isTrusted(url("https://files.standardebooks.org/a.epub")))
+        XCTAssertFalse(FreeEbookSource.isTrusted(url("https://notstandardebooks.org/a.epub")))
+        XCTAssertFalse(FreeEbookSource.isTrusted(url("http://standardebooks.org/a.epub")))
         XCTAssertFalse(FreeEbookSource.isTrusted(nil))
 
         XCTAssertTrue(FreeEbookSource.looksLikeEPUB(Data([0x50, 0x4B, 0x03, 0x04])))
