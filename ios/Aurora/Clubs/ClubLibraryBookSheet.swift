@@ -112,22 +112,32 @@ struct ClubLibraryBookSheet: View {
         return read == nil ? nil : ClubLibrary.ownCopyNote
     }
 
-    /// The free ebook and audiobook. One you have already opens from where you keep it.
+    /// The free ebook and audiobook. One you have already opens from where you keep it. The ebook
+    /// downloads from Project Gutenberg in one tap when it's there; Standard Ebooks' nicer edition
+    /// is a link to its page.
     private func freeEditions(_ free: ClubLibraryBook) -> some View {
-        let reads = ebook != nil || free.book.standardEbooksId != nil
+        let reads = ebook != nil || free.book.standardEbooksPage != nil
         let listens = audiobook != nil || free.book.librivoxId != nil
         return VStack(spacing: 0) {
             if let ebook {
                 ownRow(ebook, primary: true)
-            } else if free.book.standardEbooksId != nil {
-                CopyRow(symbol: "book", title: "Ebook", detail: "Standard Ebooks") {
-                    Button { download() } label: {
-                        if downloading { ProgressView().controlSize(.small).tint(Theme.primaryInk) } else { Text("Read") }
+            } else if let page = free.book.standardEbooksPage {
+                let inOneTap = free.book.gutenbergId != nil
+                if inOneTap {
+                    CopyRow(symbol: "book", title: "Ebook", detail: "Project Gutenberg") {
+                        Button { download() } label: {
+                            if downloading { ProgressView().controlSize(.small).tint(Theme.primaryInk) } else { Text("Read") }
+                        }
+                        .buttonStyle(.smallPill(selected: true))
+                        .disabled(downloading)
+                        .accessibilityLabel(downloading ? "Downloading" : "Read the ebook")
+                        .accessibilityHint("Downloads it from Project Gutenberg and opens it here")
                     }
-                    .buttonStyle(.smallPill(selected: true))
-                    .disabled(downloading)
-                    .accessibilityLabel(downloading ? "Downloading" : "Read the ebook")
-                    .accessibilityHint("Downloads it from Standard Ebooks and opens it here")
+                    RowDivider()
+                }
+                CopyRow(symbol: "book", title: inOneTap ? "Nicer edition" : "Ebook", detail: "Standard Ebooks · download it there") {
+                    linkButton("Get it", store: "standard_ebooks", page: page, primary: !inOneTap)
+                        .accessibilityLabel("Get the ebook from Standard Ebooks")
                 }
             }
             if reads, listens { RowDivider() }
@@ -135,23 +145,28 @@ struct ClubLibraryBookSheet: View {
                 ownRow(audiobook, primary: !reads)
             } else if let page = free.book.librivoxPage {
                 CopyRow(symbol: "headphones", title: "Audiobook", detail: "LibriVox · read by volunteers") {
-                    Button {
-                        UsageStats.storeOpened("librivox")
-                        openURL(page)
-                    } label: {
-                        HStack(spacing: 5) {
-                            Text("Listen")
-                            Image(systemName: "arrow.up.right").imageScale(.small)
-                        }
-                    }
-                    .buttonStyle(.smallPill(selected: !reads))
-                    .accessibilityLabel("Listen on LibriVox")
-                    .accessibilityHint("Opens in your browser")
-                    .accessibilityAddTraits(.isLink)
+                    linkButton("Listen", store: "librivox", page: page, primary: !reads)
+                        .accessibilityLabel("Listen on LibriVox")
                 }
             }
         }
         .glassPanel(padding: 14)
+    }
+
+    /// A button to a free edition's own page, in the browser.
+    private func linkButton(_ title: String, store: String, page: URL, primary: Bool) -> some View {
+        Button {
+            UsageStats.storeOpened(store)
+            openURL(page)
+        } label: {
+            HStack(spacing: 5) {
+                Text(title)
+                Image(systemName: "arrow.up.right").imageScale(.small)
+            }
+        }
+        .buttonStyle(.smallPill(selected: primary))
+        .accessibilityHint("Opens in your browser")
+        .accessibilityAddTraits(.isLink)
     }
 
     /// Your own files of the club's book, or how to get one.
@@ -267,11 +282,11 @@ struct ClubLibraryBookSheet: View {
 
     private func download() {
         downloading = true
-        UsageStats.storeOpened("standard_ebooks")
+        UsageStats.storeOpened("gutenberg")
         Task {
             await perform($error) {
                 guard let ebook = try await api.getACopy(bookId: bookId, usStorefront: false)?.freeEbook else {
-                    throw FreeEbookDownloader.Failure.unavailable("Standard Ebooks")
+                    throw FreeEbookDownloader.Failure.unavailable("Project Gutenberg")
                 }
                 openBook = try await FreeEbookDownloader.add(ebook, for: bookId, via: .club, shelf: shelf, library: library, api: api)
             }

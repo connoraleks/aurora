@@ -14,7 +14,7 @@ final class GetACopyTests: XCTestCase {
     // Exactly what GET /api/v1/books/:id/copies sends for a public-domain classic that Apple
     // Books has, and for a Tor book it doesn't.
     private static let classic = """
-    {"card":{"note":{"tone":"good","lead":"Free to read.","text":"This book is in the public domain in the US.","purchase":false},"freeEbook":{"source":"standard_ebooks","name":"Standard Ebooks","pageUrl":"https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice","downloadUrl":"https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub"},"groups":[{"key":"free","title":"Also free","purchase":false,"note":null,"links":[{"id":"gutenberg","name":"Project Gutenberg","monogram":"PG","detail":"Ebook · plainer edition","url":"https://www.gutenberg.org/ebooks/1342","tag":"free","tagLabel":"Free","tagTone":"good","allowedEverywhere":false},{"id":"librivox","name":"LibriVox","monogram":"LV","detail":"Audiobook · read by volunteers","url":"https://librivox.org/253","tag":"free","tagLabel":"Free","tagTone":"good","allowedEverywhere":false}]},{"key":"ebook","title":"Ebook","purchase":true,"note":null,"links":[{"id":"bookshop","name":"Bookshop.org","monogram":"B","detail":"Supports local bookshops","url":"https://bookshop.org/search?keywords=Pride%20and%20Prejudice%20Jane%20Austen","tag":"check","tagLabel":"Check store","tagTone":"warn","allowedEverywhere":false},{"id":"kobo","name":"Kobo","monogram":"K","detail":"Biggest catalog","url":"https://www.kobo.com/search?query=Pride%20and%20Prejudice%20Jane%20Austen","tag":"check","tagLabel":"Check store","tagTone":"warn","allowedEverywhere":false},{"id":"ebooks_com","name":"eBooks.com","monogram":"e","detail":"Labels DRM‑free clearly","url":"https://www.ebooks.com/en-us/searchapp/searchresults.net?term=Pride%20and%20Prejudice%20Jane%20Austen","tag":"check","tagLabel":"Check store","tagTone":"warn","allowedEverywhere":false}]},{"key":"audiobook","title":"Audiobook","purchase":true,"note":null,"links":[{"id":"libro_fm","name":"Libro.fm","monogram":"L","detail":"Every audiobook is DRM‑free","url":"https://libro.fm/search?q=Pride%20and%20Prejudice%20Jane%20Austen","tag":"drm_free","tagLabel":"DRM-free","tagTone":"good","allowedEverywhere":false}]},{"key":"apps","title":"Popular stores","purchase":true,"note":{"tone":"plain","lead":null,"purchase":true,"text":"These stores lock books to their own apps, so they won't open in Book Worms. Read or listen there and log your progress here."},"links":[{"id":"kindle","name":"Kindle","monogram":"Ki","detail":"Read in the Kindle app","url":"https://www.amazon.com/s?k=Pride%20and%20Prejudice%20Jane%20Austen&i=digital-text","tag":"locked","tagLabel":"Has DRM","tagTone":"plain","allowedEverywhere":false},{"id":"audible","name":"Audible","monogram":"Au","detail":"Listen in the Audible app","url":"https://www.audible.com/search?keywords=Pride%20and%20Prejudice%20Jane%20Austen","tag":"locked","tagLabel":"Has DRM","tagTone":"plain","allowedEverywhere":false},{"id":"apple_books","name":"Apple Books","monogram":"AB","detail":"Read in Apple Books","url":"https://books.apple.com/us/book/id395545366","tag":"locked","tagLabel":"Has DRM","tagTone":"plain","allowedEverywhere":true}]}],"foldPurchases":true,"purchaseFootnote":"Bought a DRM‑free ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store."}}
+    {"card":{"note":{"tone":"good","lead":"Free to read.","text":"This book is in the public domain in the US.","purchase":false},"freeEbook":{"source":"gutenberg","name":"Project Gutenberg","pageUrl":"https://www.gutenberg.org/ebooks/1342","catalogUrl":"https://www.gutenberg.org/ebooks/1342.opds"},"groups":[{"key":"free","title":"Also free","purchase":false,"note":null,"links":[{"id":"standard_ebooks","name":"Standard Ebooks","monogram":"SE","detail":"Ebook · nicer edition","url":"https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice","tag":"free","tagLabel":"Free","tagTone":"good","allowedEverywhere":false},{"id":"librivox","name":"LibriVox","monogram":"LV","detail":"Audiobook · read by volunteers","url":"https://librivox.org/253","tag":"free","tagLabel":"Free","tagTone":"good","allowedEverywhere":false}]},{"key":"ebook","title":"Ebook","purchase":true,"note":null,"links":[{"id":"bookshop","name":"Bookshop.org","monogram":"B","detail":"Supports local bookshops","url":"https://bookshop.org/search?keywords=Pride%20and%20Prejudice%20Jane%20Austen","tag":"check","tagLabel":"Check store","tagTone":"warn","allowedEverywhere":false},{"id":"kobo","name":"Kobo","monogram":"K","detail":"Biggest catalog","url":"https://www.kobo.com/search?query=Pride%20and%20Prejudice%20Jane%20Austen","tag":"check","tagLabel":"Check store","tagTone":"warn","allowedEverywhere":false},{"id":"ebooks_com","name":"eBooks.com","monogram":"e","detail":"Labels DRM‑free clearly","url":"https://www.ebooks.com/en-us/searchapp/searchresults.net?term=Pride%20and%20Prejudice%20Jane%20Austen","tag":"check","tagLabel":"Check store","tagTone":"warn","allowedEverywhere":false}]},{"key":"audiobook","title":"Audiobook","purchase":true,"note":null,"links":[{"id":"libro_fm","name":"Libro.fm","monogram":"L","detail":"Every audiobook is DRM‑free","url":"https://libro.fm/search?q=Pride%20and%20Prejudice%20Jane%20Austen","tag":"drm_free","tagLabel":"DRM-free","tagTone":"good","allowedEverywhere":false}]},{"key":"apps","title":"Popular stores","purchase":true,"note":{"tone":"plain","lead":null,"purchase":true,"text":"These stores lock books to their own apps, so they won't open in Book Worms. Read or listen there and log your progress here."},"links":[{"id":"kindle","name":"Kindle","monogram":"Ki","detail":"Read in the Kindle app","url":"https://www.amazon.com/s?k=Pride%20and%20Prejudice%20Jane%20Austen&i=digital-text","tag":"locked","tagLabel":"Has DRM","tagTone":"plain","allowedEverywhere":false},{"id":"audible","name":"Audible","monogram":"Au","detail":"Listen in the Audible app","url":"https://www.audible.com/search?keywords=Pride%20and%20Prejudice%20Jane%20Austen","tag":"locked","tagLabel":"Has DRM","tagTone":"plain","allowedEverywhere":false},{"id":"apple_books","name":"Apple Books","monogram":"AB","detail":"Read in Apple Books","url":"https://books.apple.com/us/book/id395545366","tag":"locked","tagLabel":"Has DRM","tagTone":"plain","allowedEverywhere":true}]}],"foldPurchases":true,"purchaseFootnote":"Bought a DRM‑free ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store."}}
     """
 
     private static let tor = """
@@ -25,7 +25,8 @@ final class GetACopyTests: XCTestCase {
         let card = try XCTUnwrap(card(Self.classic))
         XCTAssertEqual(card.note?.lead, "Free to read.")
         XCTAssertEqual(card.note?.look, .good)
-        XCTAssertEqual(card.freeEbook?.name, "Standard Ebooks")
+        XCTAssertEqual(card.freeEbook?.name, "Project Gutenberg")
+        XCTAssertEqual(card.freeEbook?.catalogUrl, "https://www.gutenberg.org/ebooks/1342.opds")
         XCTAssertEqual(card.groups.map(\.key), ["free", "ebook", "audiobook", "apps"])
         XCTAssertEqual(card.freeGroups.map(\.key), ["free"])
         XCTAssertEqual(card.shops.map(\.key), ["ebook", "audiobook", "apps"])
@@ -138,15 +139,15 @@ final class GetACopyTests: XCTestCase {
         }
     }
 
-    func testFreeEbooksComeOnlyFromStandardEbooks() throws {
+    func testFreeEbooksComeOnlyFromProjectGutenberg() throws {
         func url(_ s: String) -> URL { URL(string: s)! }
-        XCTAssertTrue(FreeEbookSource.canDownload(url("https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub")))
+        XCTAssertTrue(FreeEbookSource.canDownload(url("https://www.gutenberg.org/ebooks/1342.opds")))
         for bad in [
-            // Project Gutenberg asks for links to its pages, not its files.
-            "https://www.gutenberg.org/ebooks/1342.epub3.images",
-            "http://standardebooks.org/ebooks/a/b/downloads/a_b.epub",
-            "https://standardebooks.org.evil.example/a.epub",
-            "https://evil.example/standardebooks.org/a.epub",
+            // Standard Ebooks answers a direct link to a file with its donation page.
+            "https://standardebooks.org/ebooks/a/b/downloads/a_b.epub",
+            "http://www.gutenberg.org/ebooks/1342.opds",
+            "https://www.gutenberg.org.evil.example/a.epub",
+            "https://evil.example/www.gutenberg.org/a.epub",
             "https://user@evil.example/a.epub",
             "https://bookworms.live/a.epub",
             "file:///private/var/a.epub",
@@ -154,15 +155,53 @@ final class GetACopyTests: XCTestCase {
             XCTAssertFalse(FreeEbookSource.canDownload(url(bad)), bad)
         }
         // Where the answer came from, after a redirect.
-        XCTAssertTrue(FreeEbookSource.isTrusted(url("https://standardebooks.org/a.epub")))
-        XCTAssertTrue(FreeEbookSource.isTrusted(url("https://files.standardebooks.org/a.epub")))
-        XCTAssertFalse(FreeEbookSource.isTrusted(url("https://notstandardebooks.org/a.epub")))
-        XCTAssertFalse(FreeEbookSource.isTrusted(url("http://standardebooks.org/a.epub")))
+        XCTAssertTrue(FreeEbookSource.isTrusted(url("https://www.gutenberg.org/cache/epub/84/pg84-images-3.epub")))
+        XCTAssertTrue(FreeEbookSource.isTrusted(url("https://gutenberg.org/a.epub")))
+        XCTAssertFalse(FreeEbookSource.isTrusted(url("https://notgutenberg.org/a.epub")))
+        XCTAssertFalse(FreeEbookSource.isTrusted(url("http://www.gutenberg.org/a.epub")))
         XCTAssertFalse(FreeEbookSource.isTrusted(nil))
 
         XCTAssertTrue(FreeEbookSource.looksLikeEPUB(Data([0x50, 0x4B, 0x03, 0x04])))
         XCTAssertFalse(FreeEbookSource.looksLikeEPUB(Data("<!DO".utf8)))
         XCTAssertFalse(FreeEbookSource.looksLikeEPUB(Data()))
+    }
+
+    /// The links of https://www.gutenberg.org/ebooks/84.opds, read on 2026-12-28: one entry
+    /// without pictures, then one with them.
+    func testTheCatalogEntrySaysWhereTheEbookIs() throws {
+        func feed(_ links: String) -> Data {
+            Data(#"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <feed xmlns="http://www.w3.org/2005/Atom" xmlns:opds="http://opds-spec.org/2010/catalog">
+            <link type="text/html" rel="alternate" title="HTML Page" href="/ebooks/84"/>
+            <entry><title>Frankenstein</title>\#(links)</entry></feed>
+            """#.utf8)
+        }
+        func link(_ type: String, _ href: String, rel: String = "http://opds-spec.org/acquisition") -> String {
+            "<link type=\"\(type)\" rel=\"\(rel)\" title=\"EPUB\" length=\"1\" href=\"\(href)\"/>"
+        }
+        let entry = URL(string: "https://www.gutenberg.org/ebooks/84.opds")!
+        let site = "https://www.gutenberg.org/ebooks/84"
+        let plain = link("application/epub+zip", "\(site).epub.noimages")
+        let kindle = link("application/x-mobipocket-ebook", "\(site).kf8.images")
+        let older = link("application/epub+zip", "\(site).epub.images")
+        let epub3 = link("application/epub+zip", "\(site).epub3.images")
+        func found(_ links: String...) -> String? { FreeEbookSource.epub(inCatalog: feed(links.joined()), at: entry)?.absoluteString }
+
+        XCTAssertEqual(found(plain, kindle, older, epub3), "\(site).epub3.images")
+        XCTAssertEqual(found(plain, older, kindle), "\(site).epub.images")
+        XCTAssertEqual(found(plain), "\(site).epub.noimages")
+        XCTAssertEqual(found(link("application/epub+zip", "/ebooks/84.epub3.images")), "\(site).epub3.images")
+        // A recording has no ebook; a file somewhere else isn't fetched; a web page isn't a catalog.
+        XCTAssertNil(found(kindle))
+        XCTAssertNil(found(link("application/epub+zip", "\(site).epub3.images", rel: "related")))
+        XCTAssertNil(found(link("application/epub+zip", "https://evil.example/84.epub3.images")))
+        XCTAssertNil(FreeEbookSource.epub(inCatalog: Data("<!DOCTYPE html><html><body>Not found<br></body></html>".utf8), at: entry))
+        XCTAssertNil(FreeEbookSource.epub(inCatalog: Data(), at: entry))
+    }
+
+    func testSaysWhoIsAsking() {
+        XCTAssertEqual(FreeEbookSource.userAgent(version: "1.4.0"), "BookWorms/1.4.0 (+https://bookworms.live; support@bookworms.live)")
     }
 
     func testLinksThatArentWebLinksDontOpen() throws {

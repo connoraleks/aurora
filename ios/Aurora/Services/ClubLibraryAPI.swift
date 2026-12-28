@@ -10,6 +10,7 @@ struct ClubLibraryBook: Decodable, Identifiable {
         let coverUrl: String?
         let publishedYear: Int?
         let standardEbooksId: String?
+        let gutenbergId: String?
         let librivoxId: String?
 
         enum CodingKeys: String, CodingKey {
@@ -17,11 +18,14 @@ struct ClubLibraryBook: Decodable, Identifiable {
             case coverUrl = "cover_url"
             case publishedYear = "published_year"
             case standardEbooksId = "standard_ebooks_id"
+            case gutenbergId = "gutenberg_id"
             case librivoxId = "librivox_id"
         }
 
         var summary: BookSummary { BookSummary(id: id, title: title, authors: authors, coverUrl: coverUrl) }
         var editions: ClubLibrary.Editions { ClubLibrary.Editions(ebook: standardEbooksId != nil, audiobook: librivoxId != nil) }
+        /// The ebook's page on Standard Ebooks (standardEbooksPage in src/domain/get-a-copy.ts).
+        var standardEbooksPage: URL? { standardEbooksId.flatMap { URL(string: "https://standardebooks.org/ebooks/\($0)") } }
         /// The audiobook's page on LibriVox (librivoxPage in src/domain/get-a-copy.ts).
         var librivoxPage: URL? { librivoxId.flatMap { URL(string: "https://librivox.org/\($0)") } }
     }

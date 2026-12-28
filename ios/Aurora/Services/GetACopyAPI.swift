@@ -6,11 +6,13 @@ extension AuroraAPI {
     /// The website looks the book up on Open Library the first time anyone opens it.
     /// `usStorefront` tells the website this phone is on the US App Store, where the shops and
     /// the note about referral commissions show, so store links may carry referral codes.
+    /// `downloads` says this build fetches a free ebook through Project Gutenberg's catalog.
     func getACopy(bookId: UUID, usStorefront: Bool) async throws -> GetACopy? {
         struct Response: Decodable { let card: GetACopy? }
         let data = try await webRequest(
             "api/v1/books/\(bookId.uuidString.lowercased())/copies",
-            query: usStorefront ? [URLQueryItem(name: "storefront", value: "USA")] : []
+            query: [URLQueryItem(name: "downloads", value: "gutenberg")]
+                + (usStorefront ? [URLQueryItem(name: "storefront", value: "USA")] : [])
         )
         return try JSONDecoder().decode(Response.self, from: data).card
     }
@@ -30,8 +32,9 @@ extension CopyStorefront {
     }
 }
 
-/// Fetches a free public-domain ebook straight from Standard Ebooks into the reader's own library
-/// on this device. Book Worms' servers never see or keep the file.
+/// Fetches a free public-domain ebook straight from Project Gutenberg into the reader's own library
+/// on this device, through its catalog for reading apps (`FreeEbookSource`). Book Worms' servers
+/// never see or keep the file.
 @MainActor
 enum FreeEbookDownloader {
     enum Failure: LocalizedError {
@@ -78,11 +81,21 @@ enum FreeEbookDownloader {
         return library.book(id: file.id) ?? file
     }
 
+    /// Says who is asking, as Gutenberg wants of every app.
+    private static func request(_ url: URL, timeout: TimeInterval) -> URLRequest {
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+        request.setValue(FreeEbookSource.userAgent(version: version), forHTTPHeaderField: "User-Agent")
+        return request
+    }
+
     private static func add(_ ebook: GetACopy.FreeEbook, to library: LibraryStore) async throws -> LocalBook {
-        guard let url = URL(string: ebook.downloadUrl), FreeEbookSource.canDownload(url) else { throw Failure.notAllowed }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 60
-        let (downloaded, response) = try await URLSession.shared.download(for: request)
+        guard let entry = URL(string: ebook.catalogUrl), FreeEbookSource.canDownload(entry) else { throw Failure.notAllowed }
+        let (catalog, answer) = try await URLSession.shared.data(for: request(entry, timeout: 20))
+        guard let page = answer as? HTTPURLResponse, page.statusCode == 200, FreeEbookSource.isTrusted(page.url),
+              let url = FreeEbookSource.epub(inCatalog: catalog, at: entry) else { throw Failure.unavailable(ebook.name) }
+
+        let (downloaded, response) = try await URLSession.shared.download(for: request(url, timeout: 60))
         // The importer reads the file's type from its name.
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).epub")
         do {

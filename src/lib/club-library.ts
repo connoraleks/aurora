@@ -22,6 +22,8 @@ export interface ClubLibraryBook {
     cover_url: string | null;
     published_year: number | null;
     standard_ebooks_id: string | null;
+    /** Where the iPhone app downloads the ebook from in one tap, when we know it. */
+    gutenberg_id: string | null;
     librivox_id: string | null;
   };
 }
