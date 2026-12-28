@@ -45,7 +45,7 @@ export function RaceLine({
   return (
     <div className="flex flex-col gap-3">
       <div
-        className={cn("relative ml-4 h-11", filled ? "mr-4" : "mr-8")}
+        className={cn("relative ml-4 h-11", filled ? "mr-4" : "mr-10")}
         // Only a club too big for the width squeezes them closer than a photo.
         style={{ "--race-gap": `min(${PHOTO_ROOM}px, 100% / ${Math.max(1, spots.length - 1)})` } as CSSProperties}
         // A group, not an image: each photo inside is a link to that member, named with their place.
@@ -56,7 +56,7 @@ export function RaceLine({
         <div className={cn("absolute bottom-[17px] h-1.5 rounded-full bg-surface-sunken", filled ? "-inset-x-4" : "inset-x-0")} />
         {mine ? <div className="absolute bottom-[17px] -left-4 h-1.5 rounded-full bg-accent" style={{ width: `calc(${mine}% + 1rem)` }} /> : null}
         {!filled && (
-          <span className="absolute -right-8 bottom-2 text-base leading-6" aria-hidden>
+          <span className="absolute -right-10 bottom-2 text-base leading-6" aria-hidden>
             🏁
           </span>
         )}
