@@ -35,6 +35,7 @@ private struct TabNotificationsView: View {
         case .book(let bookId): path.append(BookRoute(bookId: bookId))
         case .club(let route): path.append(route)
         case .buddyRead(let id): path.append(BuddyReadRoute(id: id))
+        case .review(let id): path.append(ReviewRoute(id: id))
         case .league: path.append(LeagueRoute())
         case .lending: path.append(LendingRoute())
         case .borrow(let copyId): path.append(BorrowRoute(copyId: copyId))

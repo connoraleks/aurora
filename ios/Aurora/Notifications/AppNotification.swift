@@ -80,6 +80,14 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var nextName: String?
         /// A clubmate's book to read offline: for how long.
         var days: Int?
+        /// A cheer or a reply on a finished, rated or reviewed book: the copy, which part
+        /// ("review", "rating" or "finish"), and whose it is.
+        var userBookId: UUID?
+        var part: String?
+        var reviewerId: String?
+        var reviewerName: String?
+        /// A reply: true for the reviewer, false for somebody else who wrote in the thread.
+        var yours: Bool?
 
         enum CodingKeys: String, CodingKey {
             case actorName = "actor_name", actorIds = "actor_ids", count, username
@@ -97,6 +105,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case label, week, weeks, endsOn = "ends_on"
             case dueOn = "due_on", nextName = "next_name", days
             case finishBy = "finish_by", perDay = "per_day", perDayUnit = "per_day_unit", started
+            case userBookId = "user_book_id", part, reviewerId = "reviewer_id", reviewerName = "reviewer_name", yours
         }
     }
 
@@ -221,8 +230,29 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return Text(title: title, body: nil)
         case "member_joined":
             return Text(title: people <= 1 ? "\(actor) joined \(club)" : "\(actor) and \(others(people - 1)) joined \(club)", body: nil)
+        case "review_reply":
+            let names = people <= 1 ? actor : "\(actor) and \(others(people - 1))"
+            let what = "\(ReviewAnswers.partWord(d.part)) of \(book)"
+            // The reviewer is told about "your review"; somebody else who wrote in the thread
+            // hears whose it is.
+            let byReviewer = people <= 1 && d.reviewerId != nil && d.actorIds?.first?.lowercased() == d.reviewerId?.lowercased()
+            let title: String
+            if d.yours != false {
+                title = "\(names) replied to your \(what)"
+            } else if byReviewer {
+                title = "\(actor) replied on their \(what)"
+            } else {
+                title = "\(names) also replied to \(d.reviewerName ?? "a friend")'s \(what)"
+            }
+            return Text(title: title, body: count <= 1 ? snippet : nil)
+        case "friend_review":
+            return Text(title: count <= 1 ? "\(actor) reviewed \(book)" : "\(actor) reviewed \(count) books", body: nil)
         case "cheer":
             let emoji = ["clap": "👏 ", "fire": "🔥 ", "party": "🎉 "][d.emoji ?? ""] ?? ""
+            if d.userBookId != nil {
+                let what = "\(ReviewAnswers.partWord(d.part)) of \(book)"
+                return Text(title: people <= 1 ? "\(emoji)\(actor) cheered your \(what)" : "\(emoji)\(actor) and \(others(people - 1)) cheered your \(what)", body: nil)
+            }
             if let key = d.achievementKey {
                 let name = Achievements.copy(for: key).name
                 return Text(
@@ -256,7 +286,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             )
         case "report":
             // Only for the people who run Book Worms.
-            let about = d.subjectType == "user" ? "a person" : d.subjectType == "guestbook" ? "a guestbook note" : d.subjectType == "friend_note" ? "a note between friends" : d.subjectType == "message" ? "a message" : d.subjectType.map { "a \($0)" } ?? "something"
+            let about = d.subjectType == "user" ? "a person" : d.subjectType == "review_reply" ? "a reply to a review" : d.subjectType == "guestbook" ? "a guestbook note" : d.subjectType == "friend_note" ? "a note between friends" : d.subjectType == "message" ? "a message" : d.subjectType.map { "a \($0)" } ?? "something"
             let reasons = [
                 "spam": "Spam", "harassment": "Harassment", "hate": "Hate speech", "sexual": "Sexual content",
                 "spoilers": "Unmarked spoilers", "piracy": "Piracy", "other": "Other",
@@ -345,7 +375,15 @@ struct AppNotification: Codable, Identifiable, Hashable {
             if let clubId { return .club(.polls(clubId)) }
         case "member_joined":
             if people <= 1, let username = d.username { return .person(username) }
+        case "review_reply":
+            // The review with its replies.
+            return d.userBookId.map { .review($0) } ?? .cheers
+        case "friend_review":
+            // One review opens; several are in Friend activity.
+            return (d.count ?? 1) <= 1 ? d.userBookId.map { .review($0) } ?? .cheers : .cheers
         case "cheer":
+            // A cheer on what you made of a book opens it, with the replies.
+            if let copy = d.userBookId { return .review(copy) }
             // Social → Friends, Friend activity: every cheer lately, not the book or their profile.
             return .cheers
         case "duel_challenge", "duel_accepted", "duel_result":
@@ -373,6 +411,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case book(UUID)
         /// One buddy read: join it, or see where everyone is.
         case buddyRead(UUID)
+        /// A finished, rated or reviewed book with the replies under it (the website's /reviews/<id>).
+        case review(UUID)
         case friends
         /// Social's Friends half, scrolled to Friend activity (the website's /friends#activity).
         case cheers
@@ -412,6 +452,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             if parts.count > 1 && parts[1] == "lending" { return parts.count > 2 ? UUID(uuidString: parts[2]).map(Destination.borrow) ?? .lending : .lending }
             return fragment == "activity" ? .cheers : .friends
         case "buddy-reads": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.buddyRead) ?? .friends : .friends
+        case "reviews": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.review) ?? .cheers : .cheers
         case "messages": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.chat) ?? .messages : .messages
         case "notifications": return .list
         case "shelf":
@@ -462,12 +503,13 @@ struct NotifyPrefs: Equatable {
 
     static let categories: [(key: String, label: String, hint: String)] = [
         ("messages", "Messages", "From friends, and the first new one in a club's chat. Mute any chat from its menu."),
-        ("replies", "Replies to you", "When someone answers your comment."),
+        ("replies", "Replies to you", "When someone answers your comment or your review."),
         ("discussion", "Club discussions", "New posts you can read without spoilers. Several posts fold into one."),
         ("meetings", "Meetings", "New, moved and canceled meetings, and a reminder the day before."),
         ("clubs", "Club news", "Votes, polls, the next club read, finished quests, club goals, being made a club's owner, and new members (for admins)."),
         ("friends", "Friends and invites", "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, books you lend and borrow, and when someone accepts your request."),
         ("cheers", "Cheers", "When friends cheer your reading."),
+        ("reviews", "Friends' reviews", "When a friend writes a review. Off, their reviews still show in Friends, under Activity."),
         ("goals", "Your goals", "When you fall behind on a book you want to finish by a date."),
     ]
 
@@ -482,6 +524,7 @@ struct NotifyPrefs: Equatable {
         "clubs": .init(push: true, email: false),
         "friends": .init(push: true, email: true),
         "cheers": .init(push: false, email: false),
+        "reviews": .init(push: false, email: false),
         "goals": .init(push: true, email: false),
     ]
 

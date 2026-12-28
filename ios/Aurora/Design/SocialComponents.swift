@@ -464,6 +464,34 @@ struct ReadingNowStrip: View {
     }
 }
 
+/// The cheers on something of yours, as counts: you don't cheer yourself. Only the kinds
+/// somebody gave. Same as CheerButtons with readOnly on the website.
+struct CheerCounts: View {
+    let counts: [CheerCount]
+
+    var body: some View {
+        let given = counts.filter { $0.count > 0 }
+        if !given.isEmpty {
+            HStack(spacing: 6) {
+                ForEach(given) { c in
+                    HStack(spacing: 3) {
+                        Text(c.cheer.emoji)
+                        Text("\(c.count)").font(.caption.monospacedDigit())
+                    }
+                    .font(.subheadline)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .padding(.horizontal, 9)
+                    .frame(minHeight: 28)
+                    .foregroundStyle(Theme.inkMuted)
+                    .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 1))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(c.cheer.label), \(c.count)")
+                }
+            }
+        }
+    }
+}
+
 /// 👏 🔥 🎉 under a friend's progress. Tap to give, tap again to take back.
 struct CheerBar: View {
     let counts: [CheerCount]

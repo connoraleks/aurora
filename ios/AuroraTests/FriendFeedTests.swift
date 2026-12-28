@@ -34,6 +34,20 @@ final class FriendFeedTests: XCTestCase {
         XCTAssertEqual(FriendFeed.collapse(events).map(\.index), [1, 3, 4])
     }
 
+    func testAFinishWithACardStepsAside() {
+        let events = [
+            ev(connor, dcc, 100, "2026-12-13T04:00:00Z"),
+            ev(sam, piranesi, 100, "2026-12-13T03:00:00Z"),
+            ev(connor, dune, 40, "2026-12-13T02:00:00Z"),
+            ev(sam, dune, 100, "2026-12-12T02:00:00Z"),
+        ]
+        // Connor's finish of DCC and Sam's of Dune show as cards. Sam's finish of Piranesi has
+        // none (the copy went back to Reading, say), and progress is never a card.
+        let kept = FriendFeed.withoutCardFinishes(events, cards: [(userId: connor, bookId: dcc), (userId: sam, bookId: dune), (userId: connor, bookId: dune)])
+        XCTAssertEqual(kept, [1, 2])
+        XCTAssertEqual(FriendFeed.withoutCardFinishes(events, cards: []), [0, 1, 2, 3])
+    }
+
     func testLimitAndLabels() {
         let events = (0..<30).map { _ in ev(UUID(), dcc, 10, "2026-12-13T04:00:00Z") }
         XCTAssertEqual(FriendFeed.collapse(events, limit: 5).count, 5)

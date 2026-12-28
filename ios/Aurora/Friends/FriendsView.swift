@@ -16,6 +16,11 @@ import SwiftUI
     var achievements: [AchievementFeedItem] = []
     /// Quotes friends saved lately, one line per friend, book and day, in the same timeline.
     var quoteSaves: [QuoteFeedItem] = []
+    /// Books friends finished, rated or reviewed lately: the rows you can cheer and answer.
+    var reviews: [ReviewCard] = []
+    /// When `reviews` was last loaded, so a cheer or reply made since on the review's own
+    /// page shows here too (ReviewNews).
+    var reviewsLoaded: Date?
     var readingNow: [ReadingNow] = []
     /// When each friend was last active (app open, a cheer...), by id, where they allow it.
     var lastActive: [UUID: String] = [:]
@@ -211,7 +216,7 @@ struct FriendsView: View {
 
     /// What friends are reading right now, then what they read last: the color behind the page.
     private var heroBooks: [BookSummary] {
-        (readingNow.map(\.book) + activity.compactMap(\.book) + quoteSaves.map(\.book)).distinctBooks()
+        (readingNow.map(\.book) + activity.compactMap(\.book) + data.reviews.map(\.book) + quoteSaves.map(\.book)).distinctBooks()
     }
 
     private var friendsBar: some View {
@@ -246,7 +251,7 @@ struct FriendsView: View {
     private var activityCardBody: some View {
         BookPageCard(title: "Activity") {
             if feed.isEmpty {
-                EmptyNote(loaded ? "Quiet for now" : "Loading…", detail: loaded ? "When friends log progress, save a quote or cheer you on, it shows up here." : nil)
+                EmptyNote(loaded ? "Quiet for now" : "Loading…", detail: loaded ? "When friends log progress, finish or review a book, save a quote or cheer you on, it shows up here." : nil)
             } else {
                 let rows = showAllFeed ? feed : Array(feed.prefix(Self.feedShown))
                 VStack(spacing: 0) {
@@ -293,6 +298,10 @@ struct FriendsView: View {
                         }
                     }
                 }
+            }
+        case .review(let card):
+            ReviewActivityRow(card: card, me: me, filterProfanity: data.filterProfanity) { cheer, give in
+                toggleReviewCheer(cheer, on: card, give: give)
             }
         case .achievement(let item):
             AchievementActivityRow(item: item) {
@@ -356,6 +365,7 @@ struct FriendsView: View {
             async let seen = api.lastActive(userIds: ids)
             async let ach = api.achievementFeed(userIds: ids)
             async let saved = api.quoteFeed(friendIds: ids)
+            async let reviewsTask = api.reviewFeed(friendIds: ids)
             async let leagueTask = api.league()
             async let duelsTask = api.myDuels()
             async let inboxTask: Void = loadInbox()
@@ -367,6 +377,11 @@ struct FriendsView: View {
             data.lastActive = (try? await seen) ?? [:]
             achievements = (try? await ach) ?? []
             quoteSaves = (try? await saved) ?? []
+            // A failed load keeps the reviews already showing.
+            if let cards = try? await reviewsTask {
+                data.reviews = cards
+                data.reviewsLoaded = .now
+            }
             if let board = try? await leagueTask { league = board }
             if let mine = try? await duelsTask { duels = mine }
             data.cheers = (try? await cheersTask) ?? []
@@ -389,12 +404,35 @@ struct FriendsView: View {
         await loans
     }
 
-    /// Friends' progress, new achievements and saved quotes, and their cheers on yours, in one
-    /// timeline, newest first.
+    /// Friends' progress, the books they finished, rated or reviewed, new achievements and saved
+    /// quotes, and their cheers on yours, in one timeline, newest first.
     private var feed: [FeedEntry] {
-        (activity.map(FeedEntry.progress) + achievements.map(FeedEntry.achievement) + quoteSaves.map(FeedEntry.quotes)
-            + CheerHistory.group(data.cheers).map(FeedEntry.cheers))
-            .sorted { $0.date > $1.date }
+        let news = ReviewNews.shared
+        let cards = data.reviews.map { news.current($0, loadedAt: data.reviewsLoaded) }
+        // A finish shows once, as the card you can answer, not also as "finished" progress.
+        let kept = FriendFeed.withoutCardFinishes(activity.map(\.feedEvent), cards: cards.map { (userId: $0.user.id, bookId: $0.book.id) })
+        var entries = kept.map { FeedEntry.progress(activity[$0]) }
+        entries += cards.map(FeedEntry.review)
+        entries += achievements.map(FeedEntry.achievement)
+        entries += quoteSaves.map(FeedEntry.quotes)
+        entries += CheerHistory.group(data.cheers).map(FeedEntry.cheers)
+        return entries.sorted { $0.date > $1.date }
+    }
+
+    /// Shows the cheer at once, then saves; loads again only if saving fails.
+    private func toggleReviewCheer(_ cheer: Cheer, on card: ReviewCard, give: Bool) {
+        guard let me else { return }
+        ReviewNews.shared.note(card.cheered(cheer, by: me, given: give))
+        Task {
+            do {
+                try await api.setReviewCheer(cheer, on: card.id, given: give)
+                AchievementCenter.shared.somethingSaved()
+            } catch {
+                self.error = "Couldn't send that cheer."
+                ReviewNews.shared.note(card)
+                await load()
+            }
+        }
     }
 
     private func toggleAchievementCheer(_ cheer: Cheer, on achievementId: Int, give: Bool) {
@@ -451,6 +489,8 @@ struct FriendsView: View {
 /// One line of the friends timeline.
 enum FeedEntry: Identifiable {
     case progress(FriendActivity)
+    /// A book a friend finished, rated or reviewed, which you can cheer and answer.
+    case review(ReviewCard)
     case achievement(AchievementFeedItem)
     case quotes(QuoteFeedItem)
     /// Friends' cheers on your progress or a stamp.
@@ -462,6 +502,7 @@ enum FeedEntry: Identifiable {
     var id: String {
         switch self {
         case .progress(let a): "p\(a.id)"
+        case .review(let card): "r\(card.id.uuidString.lowercased())"
         case .achievement(let item): "a\(item.id)"
         case .quotes(let item): "q\(item.id)"
         case .cheers(let group): "\(Self.cheersPrefix)\(group.id)"
@@ -472,6 +513,7 @@ enum FeedEntry: Identifiable {
     var date: String {
         switch self {
         case .progress(let a): a.createdAt
+        case .review(let card): card.at
         case .achievement(let item): item.earnedAt
         case .quotes(let item): item.createdAt
         case .cheers(let group): group.latest.createdAt
@@ -617,6 +659,9 @@ extension View {
         }
         .navigationDestination(for: BuddyReadRoute.self) { route in
             BuddyReadView(api: api, id: route.id)
+        }
+        .navigationDestination(for: ReviewRoute.self) { route in
+            ReviewView(api: api, route: route)
         }
         .navigationDestination(for: LeagueRoute.self) { route in
             LeagueView(api: api, startsOnLastWeek: route.lastWeek)

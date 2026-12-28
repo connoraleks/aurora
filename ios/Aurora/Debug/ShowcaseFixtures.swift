@@ -876,7 +876,55 @@ enum ShowcaseFixtures {
             ] as [String: Any]
         case "achievement_board": return achievementBoard()
         case "book_people": return bookPeople(params["p_book"] as? String)
+        case "review_feed": return [reviewCards[0], reviewCards[1]]
+        case "book_reviews":
+            let cards: [[String: Any]] = (params["p_book"] as? String)?.lowercased() == s(pines) ? reviewCards : []
+            return cards
+        case "review_thread":
+            let copy = (params["p_user_book"] as? String)?.lowercased()
+            guard let review = reviewCards.first(where: { $0["id"] as? String == copy }) else { return NSNull() }
+            let replies: [[String: Any]] = copy == s(id(214)) ? reviewReplies : []
+            return ["review": review, "replies": replies] as [String: Any]
+        case "uncheer_review": return NSNull()
         default: return nil
+        }
+    }
+
+    /// Hollow Pines as friends finished and reviewed it, and Sam's own copy with the cheers and
+    /// the reply it got: Friends' Activity, the book's page and the review's own page.
+    static var reviewCards: [[String: Any]] {
+        func card(_ copy: UUID, _ user: UUID, rating: Int, review: String?, moods: [String], finished: Int, minutes: Double,
+                  cheers: [(String, UUID)], replies: Int, last: (UUID, String)?) -> [String: Any] {
+            [
+                "id": s(copy), "user": person(user), "book": book(pines), "status": "finished", "rating": rating,
+                "review": review.map { $0 as Any } ?? NSNull(), "review_has_spoilers": false, "moods": moods, "pace": NSNull(),
+                "finished_on": day(finished), "at": ago(minutes: minutes), "waits": false, "my_percent": NSNull(),
+                "cheers": cheers.map { ["emoji": $0.0, "from_user": s($0.1)] }, "reply_count": replies,
+                "last_reply": lastReply(last),
+            ]
+        }
+        func lastReply(_ last: (UUID, String)?) -> Any {
+            guard let last else { return NSNull() }
+            let name = people.first { $0.0 == last.0 }?.2 ?? "A friend"
+            return ["author_id": s(last.0), "author_name": name, "body": last.1, "created_at": ago(minutes: 90)] as [String: Any]
+        }
+        return [
+            card(id(214), priya, rating: 9, review: "The last hundred pages are a sprint. I read them standing up in the kitchen.", moods: ["tense", "mysterious"],
+                 finished: -14, minutes: 60 * 20, cheers: [("fire", me), ("clap", leo), ("fire", ana)], replies: 3, last: (priya, "Right? I burned the rice.")),
+            card(id(215), leo, rating: 7, review: nil, moods: [], finished: -11, minutes: 60 * 24 * 11, cheers: [("party", priya)], replies: 0, last: nil),
+            card(ePines, me, rating: 8, review: nil, moods: [], finished: -9, minutes: 60 * 24 * 9, cheers: [("clap", priya), ("party", ana)], replies: 1,
+                 last: (ana, "Saving this one for the holidays.")),
+        ]
+    }
+
+    static var reviewReplies: [[String: Any]] {
+        let said: [(Int, UUID, String, Double)] = [
+            (771, leo, "The kitchen scene! I had to put it down and walk around.", 60 * 9),
+            (772, me, "Standing up is the only way to read that ending.", 60 * 4),
+            (773, priya, "Right? I burned the rice.", 90),
+        ]
+        return said.map { n, who, words, minutes -> [String: Any] in
+            ["id": s(id(n)), "author": person(who), "body": words, "created_at": ago(minutes: minutes)]
         }
     }
 
@@ -1493,6 +1541,8 @@ enum ShowcaseFixtures {
         // The book page: a club read in progress, a finished book, one not in the library, and one on Want to read.
         case "book": return .notification("books/\(s(lantern))")
         case "book-finished": return .notification("books/\(s(pines))")
+        // A friend's review with the replies under it.
+        case "review": return .notification("reviews/\(s(id(214)))")
         case "book-new": return .notification("books/\(s(tide))")
         case "book-want": return .notification("books/\(s(ember))")
         case "library": return .shelf

@@ -29,6 +29,25 @@ final class CheerHistoryTests: XCTestCase {
         XCTAssertEqual(groups[1].latest.createdAt, "2026-12-12T10:00:00Z")
     }
 
+    func testCheersOnAReviewGroupByTheCopy() throws {
+        let copy = "00000000-0000-4000-8000-0000000000C1"
+        func onCopy(_ emoji: String, from: UUID, at: String) throws -> CheerReceived {
+            let json = """
+            {"id":"\(UUID().uuidString)","emoji":"\(emoji)","created_at":"\(at)","from":{"id":"\(from.uuidString)","username":"u","display_name":"Gavin Hart","avatar_url":null},"event":null,"achievement":null,"copy":{"id":"\(copy)","rating":9,"review":"Loved it","book":{"id":"\(UUID().uuidString)","title":"Dune","authors":["Frank Herbert"],"cover_url":null}}}
+            """
+            return try JSONDecoder().decode(CheerReceived.self, from: Data(json.utf8))
+        }
+        let groups = CheerHistory.group([
+            try onCopy("clap", from: gavin, at: "2026-12-10T10:00:00Z"),
+            try onCopy("fire", from: ana, at: "2026-12-11T10:00:00Z"),
+        ])
+        // Lowercase, as the website writes a copy's id.
+        XCTAssertEqual(groups.map(\.id), ["r:\(copy.lowercased())"])
+        XCTAssertEqual(groups.first?.cheers, [.clap, .fire])
+        XCTAssertEqual(groups.first?.latest.copy?.book?.title, "Dune")
+        XCTAssertNil(groups.first.flatMap(CheerHistory.place))
+    }
+
     func testSkipsHiddenPeopleAndUnknownKinds() throws {
         XCTAssertTrue(CheerHistory.group([
             try cheer("party", from: nil, at: "2026-12-10T10:00:00Z", event: 1),
