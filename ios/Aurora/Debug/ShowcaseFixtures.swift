@@ -880,11 +880,6 @@ enum ShowcaseFixtures {
         case "book_reviews":
             let cards: [[String: Any]] = (params["p_book"] as? String)?.lowercased() == s(pines) ? reviewCards : []
             return cards
-        case "review_thread":
-            let copy = (params["p_user_book"] as? String)?.lowercased()
-            guard let review = reviewCards.first(where: { $0["id"] as? String == copy }) else { return NSNull() }
-            let replies: [[String: Any]] = copy == s(id(214)) ? reviewReplies : []
-            return ["review": review, "replies": replies] as [String: Any]
         case "uncheer_review": return NSNull()
         default: return nil
         }
@@ -1674,6 +1669,16 @@ enum ShowcaseFixtures {
     /// invited`: a club invite waits.
     static func answer(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) -> Any? {
         switch name {
+        // A review with its replies: the sample's, the ones Sam wrote since, less the ones taken down.
+        case "review_thread":
+            let copy = (params["p_user_book"] as? String)?.lowercased()
+            guard var review = reviewCards.first(where: { $0["id"] as? String == copy }) else { return NSNull() }
+            let gone = Set((store["review_replies_gone"] ?? []).compactMap { $0["id"] as? String })
+            let written = (store["review_replies"] ?? []).filter { $0["user_book_id"] as? String == copy }
+            let all: [[String: Any]] = (copy == s(id(214)) ? reviewReplies : []) + written
+            let replies = all.filter { !gone.contains($0["id"] as? String ?? "") }
+            review["reply_count"] = replies.count
+            return ["review": review, "replies": replies] as [String: Any]
         case "my_club_invites":
             return Showcase.homeState.contains("invited") && store["invite_declined"] == nil ? [[
                 "id": s(id(1710)), "club_id": s(id(1711)), "club_name": "The Paper Boats", "club_description": "Short books, long walks.", "member_count": 5,
@@ -1859,6 +1864,19 @@ enum ShowcaseFixtures {
             row["user_id"] = s(me)
             store["round_ballots"] = [row]
             return []
+        }
+        // A reply Sam writes under a review, there when the page reloads, and one taken down, gone.
+        if table == "review_replies", method == "POST", let row = body as? [String: Any] {
+            store["review_replies", default: []].append([
+                "id": s(UUID()), "user_book_id": (row["user_book_id"] as? String ?? "").lowercased(), "author": person(me),
+                "body": row["body"] as? String ?? "", "created_at": ago(minutes: 0),
+            ])
+            return []
+        }
+        if table == "review_replies", method == "DELETE" {
+            let ids = filters.filter { $0.name == "id" }.compactMap(\.value).flatMap(named)
+            store["review_replies_gone", default: []] += ids.map { ["id": $0] }
+            return ids.map { ["id": $0] }
         }
         // Cheers you give, kept apart from the ones you got: they have no sender or event to show.
         if table == "cheers", method == "POST", let row = body as? [String: Any] { store["cheers_given", default: []].append(row) }

@@ -899,6 +899,39 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("make-it-yours-picture-saved")
     }
 
+    // MARK: Reviews
+
+    /// A reply under a friend's review goes up and shows, and can be taken back.
+    func testReplyToAFriendsReviewAndTakeItBack() {
+        open("review")
+        XCTAssertTrue(text("Right? I burned the rice.").waitForExistence(timeout: 40), "the review's replies didn't open")
+        // The reviewer is marked on their own reply.
+        XCTAssertTrue(text("Reviewer").exists)
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", "Reply to Priya")).firstMatch
+        reach(box)
+        box.tap()
+        box.typeText("Reading it again this winter.")
+        let send = app.buttons["Reply"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        send.tap()
+        let posted = text("Reading it again this winter.")
+        reach(posted)
+        keepPicture("review-replied")
+
+        // Sam's two replies each have Delete; the newest is the one just written.
+        let deletes = app.buttons.matching(NSPredicate(format: "label == 'Delete'"))
+        XCTAssertEqual(deletes.count, 2, "your own replies should each offer Delete")
+        let last = deletes.element(boundBy: 1)
+        reach(last)
+        last.tap()
+        XCTAssertTrue(text("Delete this reply?").waitForExistence(timeout: 10), "deleting doesn't ask first")
+        // The question's own Delete comes after the rows' in the page.
+        XCTAssertEqual(deletes.count, 3, "no Delete to confirm with")
+        deletes.element(boundBy: 2).tap()
+        XCTAssertTrue(posted.waitForNonExistence(timeout: 20), "the reply stayed")
+        XCTAssertTrue(text("Standing up is the only way to read that ending.").exists, "the other reply went too")
+    }
+
     // MARK: Clubs
 
     func testCommentInAClubDiscussion() {
