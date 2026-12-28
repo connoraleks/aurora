@@ -10,6 +10,8 @@ import Foundation
 enum ClubLibrary {
     static let freeNote = "Out of copyright in the US. If you live somewhere else, check your country's rules."
     static let libraryNote = "Your own copies open from your own storage. The club never sees which books you have."
+    /// Where the club lends books too.
+    static let lendingLibraryNote = "Your own copies open from your own storage. The club only sees the books you share here."
     static let ownCopyNote = "Everyone opens their own copy. The club only sees your progress."
     static let addNote = "Any member can add one. Only books that are out of copyright in the US show up here, because everyone in the club can open them."
 
@@ -60,9 +62,10 @@ enum ClubLibrary {
         }
     }
 
-    /// A book the club is reading. `files` is what you have of it here.
-    static func clubReadLabel(_ title: String, mine: Copy?, files: Editions = Editions()) -> ShelfLabel {
-        ShelfLabel(title: title, second: yours(mine) ?? .text(files == Editions() ? "Get a copy" : files.openText))
+    /// A book the club is reading. `files` is what you have of it here; `canBorrow`, whether a
+    /// clubmate has a copy free.
+    static func clubReadLabel(_ title: String, mine: Copy?, files: Editions = Editions(), canBorrow: Bool = false) -> ShelfLabel {
+        ShelfLabel(title: title, second: yours(mine) ?? .text(files != Editions() ? files.openText : canBorrow ? "Borrow" : "Get a copy"))
     }
 
     /// A free book: your place, else who in the club is reading it (by name), else how it opens.

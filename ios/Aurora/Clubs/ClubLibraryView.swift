@@ -11,6 +11,7 @@ struct ClubLibraryView: View {
     @AppStorage(ShelfLook.storageKey) private var shelfLookStored = ""
     @State private var opened: OpenedBook?
     @State private var adding = false
+    @State private var sharing = false
 
     private struct OpenedBook: Identifiable { let id: UUID }
 
@@ -34,11 +35,13 @@ struct ClubLibraryView: View {
                         } else {
                             grid {
                                 ForEach(model.reads) { read in
-                                    tile(read.book, label: ClubLibrary.clubReadLabel(read.book.title, mine: model.mine(read.bookId), files: files(read.bookId)))
+                                    tile(read.book, label: ClubLibrary.clubReadLabel(read.book.title, mine: model.mine(read.bookId), files: files(read.bookId),
+                                                                                    canBorrow: BookLending.canBorrow(model.files(of: read.bookId), me: model.me)))
                                 }
                             }
                         }
                     }
+                    if model.lending.canLend { toBorrow }
                     section("Free for everyone", count: model.free.count) {
                         if model.free.isEmpty {
                             VStack(alignment: .leading, spacing: 12) {
@@ -54,7 +57,7 @@ struct ClubLibraryView: View {
                             }
                         }
                     }
-                    Text(ClubLibrary.libraryNote)
+                    Text(model.lending.canLend ? ClubLibrary.lendingLibraryNote : ClubLibrary.libraryNote)
                         .font(.footnote)
                         .foregroundStyle(Theme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -79,9 +82,22 @@ struct ClubLibraryView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if model.club != nil {
-                    Button { adding = true } label: { Image(systemName: "plus").columnGlyph() }
-                        .accessibilityLabel("Add a free book")
-                        .columnToolbarMeasured("club-library-add")
+                    Group {
+                        if model.lending.canLend {
+                            Menu {
+                                Group {
+                                    Button("Share one of your books", systemImage: "person.2") { sharing = true }
+                                    Button("Add a free book", systemImage: "book") { adding = true }
+                                }
+                                .columnMenuItems()
+                            } label: { Image(systemName: "plus").columnGlyph() }
+                                .accessibilityLabel("Add a book")
+                        } else {
+                            Button { adding = true } label: { Image(systemName: "plus").columnGlyph() }
+                                .accessibilityLabel("Add a free book")
+                        }
+                    }
+                    .columnToolbarMeasured("club-library-add")
                 }
             }
         }
@@ -95,11 +111,41 @@ struct ClubLibraryView: View {
             if let look = try? await model.api.myShelfLook() { shelfLookStored = look.stored }
         }
         .refreshable { await model.load() }
+        // One of your books got to your iCloud, or you stopped it on its way.
+        .onChange(of: coming) { was, now in
+            guard now.count < was.count else { return }
+            Task { await model.load() }
+        }
         .sheet(item: $opened) { ClubLibraryBookSheet(model: model, bookId: $0.id) }
         .sheet(isPresented: $adding) { AddFreeBookSheet(model: model) }
+        .sheet(isPresented: $sharing) { ShareBookSheet(model: model) }
         .errorAlert($model.error)
         .usageScreen("Club library")
     }
+
+    /// What members lend each other, from their own iCloud.
+    private var toBorrow: some View {
+        section("To borrow", count: model.toBorrow.count) {
+            if !coming.isEmpty {
+                VStack(spacing: 0) { DividedRows(coming) { SharingRow(item: $0) } }.glassPanel(padding: 14)
+            }
+            if model.toBorrow.isEmpty, coming.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    EmptyNote("No books to borrow yet", detail: "Share a book you own. A clubmate can open it whenever a copy is free.")
+                    Button("Share a book") { sharing = true }.buttonStyle(.smallPill(selected: true))
+                }
+            } else if !model.toBorrow.isEmpty {
+                grid {
+                    ForEach(model.toBorrow, id: \.id) { book in
+                        tile(book.summary, label: ShelfLabel(title: book.title, second: .text(BookLending.label(model.files(of: book.id), me: model.me))))
+                    }
+                }
+            }
+        }
+    }
+
+    /// Your own books on their way to your iCloud, for this club.
+    private var coming: [BookLending.Sharing] { BookPlaces.shared.lending.sharing.filter { $0.clubId == model.clubId } }
 
     private func section<Books: View>(_ title: String, count: Int, @ViewBuilder books: () -> Books) -> some View {
         VStack(alignment: .leading, spacing: 14) {

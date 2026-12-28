@@ -155,7 +155,7 @@ final class ReaderModel {
         // The page read last on another device, asked for while the file opens.
         let place = PlaceSync.shared.ask(book)
         do {
-            let document = try await BookOpener.open(library.fileURL(for: book))
+            let document = try await BookOpener.open(book, in: library)
             let session = BookSession(document: document)
             self.session = session
             library.update(bookId) {

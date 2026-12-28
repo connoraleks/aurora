@@ -5,7 +5,7 @@ import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Privacy" };
 
-const updated = "December 26, 2026";
+const updated = "December 27, 2026";
 
 /** Plain-language privacy policy, linked from the landing page, the App Store and Google/Apple sign-in setup. */
 export default function PrivacyPage() {
@@ -62,6 +62,11 @@ export default function PrivacyPage() {
             Messages you write in a club&rsquo;s chat or to a friend, your reactions, the book and place a message is
             about, which chats you muted and when you last opened each one.
           </li>
+          <li>
+            If you share a book with a club: which book, with which clubs, how many copies you have, and the address of the
+            copy Apple keeps in your iCloud. While somebody has one open, or saved to read offline: who, since when, until
+            when, and a random code for their phone. When somebody asks to take one offline, that and your answer.
+          </li>
           <li>Friends and cheers, plus anyone you block or report.</li>
           <li>Your settings, including your time zone (so meeting times read correctly).</li>
           <li>When you were last active in the app or on the website (one time, kept up to date), and the book you&rsquo;re reading right now.</li>
@@ -79,7 +84,10 @@ export default function PrivacyPage() {
         on, in your own iCloud. Apple keeps them there for you, with a small note of which book in your library each
         file is. If you connect a home server, Dropbox or a folder in the app, your phone talks to it directly: its address,
         your sign-in and the list of books on it stay on your phone and never reach us. We can&rsquo;t see your iCloud,
-        book files are never sent to us, and we never share them between people. Story
+        and book files are never sent to us. When you share a book with a club, the app puts a copy of it in your own
+        iCloud, and a clubmate&rsquo;s phone reads it from there while the book is open. Apple stores it, and it counts toward
+        your iCloud space. We keep only its address, which we give to a clubmate when they open the book. When you stop
+        sharing it, the app deletes that copy the next time it is open. Story
         recaps and questions about a book run on your iPhone with Apple Intelligence; the book&rsquo;s text is not
         sent to us or to anyone else. Screenshots you use to log audiobook progress are read on your device and are
         not uploaded. (On the website, the tool that reads them is downloaded once from a public code host; your
@@ -110,6 +118,13 @@ export default function PrivacyPage() {
         quotes are hidden from members who haven&rsquo;t reached that point in the book. People you block
         can&rsquo;t see you. If someone reports something you posted, the people who run Book Worms can see it in
         order to review the report.
+        <p className="mt-2">
+          Books you share with a club are shown to the club you share them with, under your name. The
+          club sees who has one of the copies open right now, or offline and until when, and that includes you with your own.
+          Closing the book removes that. Only you see who asks to take one offline. To open a
+          book in someone&rsquo;s iCloud, Apple links your Apple Account to that book. We don&rsquo;t ask Apple for your name or
+          email and don&rsquo;t show them to anyone.
+        </p>
         <p className="mt-2">
           Messages to a friend can be read by the two of you, and a club&rsquo;s chat by the club&rsquo;s members, including
           people who join later. We store them so you can read them on any device and look back at them, and they

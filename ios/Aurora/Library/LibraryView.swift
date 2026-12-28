@@ -91,7 +91,7 @@ extension View {
         let from = home != nil ? "your files" : everywhere ? "all your devices" : "this device"
         let files = home.map { "The copy in \($0.yours) stays." } ?? "The file is deleted from \(everywhere ? "your iCloud and every device" : "this \(DeviceName.casual)")."
         return asksFirst("Remove “\(removing.wrappedValue?.title ?? "this book")” from \(from)?", about: removing, confirm: "Remove",
-                         message: "\(files) What you logged in your library stays.") { book in
+                         message: removing.wrappedValue?.isBorrowed == true ? BookLending.removeDetail : "\(files) What you logged in your library stays.") { book in
             BookPlaces.shared.remove(book, from: library)
         }
     }

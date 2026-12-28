@@ -369,7 +369,7 @@ enum Lending {
     static let promise = "It is always your book. You say yes to each person, you can ask for it back at any time, and it comes to you before anyone waiting."
     static let privateBook = "This book is private, so friends can't see it or borrow it. Turn off Private to lend it."
     static let hiddenLibrary = "Your library is set to Only me, so friends won't see this until you share it in Settings."
-    static let paperOnly = "For the paper book or comic on your shelf. Files are never lent."
+    static let paperOnly = "For the paper book or comic on your shelf, not a file."
     static let free = "Out of copyright in the US, so there's no waiting and nothing to give back. Your friend gets a link to the free edition."
     static let lentNow = "Friends can now borrow your paper copy"
     static let lentHidden = "On your lending shelf. Friends will see it once you share your library."

@@ -27,6 +27,11 @@ enum AudiobookImporter {
     /// The folder an audiobook's files are kept in, inside `LibraryStore.booksDirectory`.
     static func folderName(for id: UUID) -> String { "\(id.uuidString).audio" }
 
+    /// What a book's files are called in there, by their endings in playing order.
+    static func trackNames(_ endings: [String]) -> [String] {
+        endings.enumerated().map { String(format: "%04d.%@", $0 + 1, $1) }
+    }
+
     /// Whether a picked or shared item is an audiobook: an audio file, or a folder holding some.
     static func isAudiobook(_ url: URL) -> Bool {
         if AudioFiles.isAudio(url) { return true }
@@ -142,8 +147,7 @@ enum AudiobookImporter {
 
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var staged = Staged(files: [], bytes: 0, folderName: folderName, coverData: coverData)
-        for (index, source) in files.enumerated() {
-            let name = String(format: "%04d.%@", index + 1, source.pathExtension.lowercased())
+        for (source, name) in zip(files, trackNames(files.map { $0.pathExtension.lowercased() })) {
             let destination = folder.appendingPathComponent(name)
             try copy(source, to: destination)
             // The share sheet leaves a copy of its own in the app's Inbox: one copy is enough.
@@ -207,11 +211,34 @@ enum AudiobookImporter {
     static func read(_ staged: Staged) async throws -> Facts {
         var files: [FileFacts] = []
         for file in staged.files {
-            files.append(try await read(file.url))
+            // Exact lengths: MP3s only estimate theirs otherwise, and chapters are placed by them.
+            files.append(try await read(AVURLAsset(url: file.url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])))
         }
-        guard let first = files.first else { throw AudiobookImportError.noAudio }
+        return try facts(files, names: staged.files.map(\.url.lastPathComponent), originalNames: staged.files.map(\.originalName), folderName: staged.folderName)
+    }
 
-        let tracks = zip(staged.files, files).map { AudioTrack(fileName: $0.0.url.lastPathComponent, seconds: $0.1.seconds) }
+    /// The same for a clubmate's audiobook, from their iCloud. A few files at a time: each takes
+    /// some questions there and back, and a book can have hundreds.
+    static func read(_ remote: [RemoteFile], progress: @escaping @Sendable (Double) -> Void) async throws -> Facts {
+        var found: [Int: FileFacts] = [:]
+        try await withThrowingTaskGroup(of: (Int, FileFacts).self) { group in
+            for (index, file) in remote.enumerated() {
+                if index >= 6, let (number, facts) = try await group.next() { found[number] = facts }
+                progress(Double(found.count) / Double(remote.count))
+                group.addTask {
+                    let audio = RemoteAudio(file)
+                    do { return (index, try await read(audio.asset)) } catch { throw audio.problem ?? error }
+                }
+            }
+            for try await (number, facts) in group { found[number] = facts }
+        }
+        let names = trackNames(remote.map(\.ext))
+        return try facts(remote.indices.compactMap { found[$0] }, names: names, originalNames: names, folderName: nil)
+    }
+
+    private static func facts(_ files: [FileFacts], names: [String], originalNames: [String], folderName: String?) throws -> Facts {
+        guard let first = files.first else { throw AudiobookImportError.noAudio }
+        let tracks = zip(names, files).map { AudioTrack(fileName: $0, seconds: $1.seconds) }
         let timeline = AudioTimeline(tracks: tracks)
 
         // One file: its own marks. Several: a chapter per file, or each file's own marks
@@ -232,11 +259,11 @@ enum AudiobookImporter {
             // Tags name the chapters only when every file has its own; rips often repeat the book's name.
             let titles = tagged.count == files.count && Set(tagged).count == files.count
                 ? tagged
-                : AudioFiles.chapterTitles(fileNames: staged.files.map(\.originalName))
+                : AudioFiles.chapterTitles(fileNames: originalNames)
             chapters = titles.enumerated().map { AudioMark(title: $1, start: timeline.starts[$0]) }
         }
 
-        let fallbackName = staged.folderName ?? staged.files.first?.originalName ?? "Audiobook"
+        let fallbackName = folderName ?? originalNames.first ?? "Audiobook"
         let tagTitle = files.count == 1 ? (first.album ?? first.title) : first.album
         let title = tagTitle?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? AudioFiles.bookTitle(from: fallbackName)
         let author = (first.albumArtist ?? first.artist)?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
@@ -259,9 +286,7 @@ enum AudiobookImporter {
             .filter { !$0.isEmpty }
     }
 
-    private static func read(_ url: URL) async throws -> FileFacts {
-        // Exact lengths: MP3s only estimate theirs otherwise, and chapters are placed by them.
-        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    private static func read(_ asset: AVURLAsset) async throws -> FileFacts {
         let duration: CMTime
         let protected: Bool
         let playable: Bool

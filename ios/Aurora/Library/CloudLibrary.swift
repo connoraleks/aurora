@@ -17,7 +17,7 @@ final class CloudLibrary {
     static let shared = CloudLibrary()
 
     /// Info.plist's NSUbiquitousContainers and Aurora.entitlements name the same one.
-    static let container = "iCloud.com.connoraleks.aurora"
+    nonisolated static let container = "iCloud.com.connoraleks.aurora"
     /// Where the answer was kept when it was the device's, not the account's.
     private static let deviceChoiceKey = "cloud.books"
     private static let doublesKey = "cloud.doubles"

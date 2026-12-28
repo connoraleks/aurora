@@ -131,6 +131,13 @@ beforeAll(async () => {
   // Every copy, hidden ones too, is on its reader's lending shelf (written past the function
   // that refuses a private one), and Finn has asked for none of them.
   await db.admin("insert into public.lendable_books (user_book_id, user_id) select id, user_id from public.user_books where user_id in ($1, $2)", [priv, hid]);
+  // And Priv shared the files of all their books with the club, before keeping them private.
+  await db.admin(
+    `with files as (insert into public.shared_files (owner_id, book_id, format, cloud_key, cloud_url)
+                    select $1, ub.book_id, 'ebook', ub.id, 'https://www.icloud.com/share/0abCdEfGhIjK' from public.user_books ub where ub.user_id = $1 returning id)
+     insert into public.shared_file_clubs (file_id, club_id) select id, $2 from files`,
+    [priv, club],
+  );
   const names = await db.admin<{ id: string; username: string }>("select id, username from public.profiles where id in ($1, $2)", [priv, hid]);
   privName = names.find((n) => n.id === priv)!.username;
   hidName = names.find((n) => n.id === hid)!.username;
@@ -283,6 +290,8 @@ describe("every function that reads past the tables' rules", () => {
       "set_lending",
       "set_my_book_cover",
       "set_reading_now",
+      "set_shared_copies", // only its name matches: how many copies of the caller's own shared file
+      "share_book_file", // the caller's own book, in their own iCloud; never a private copy
       "start_pick_vote", // refuses a private copy; pick_vote leaves off one made private later
       "start_reading_timer",
       "undo_import",
@@ -414,6 +423,7 @@ describe("no read-only function shows a hidden book", () => {
     sign_in_method: "which sign-in an email uses",
     operator_feedback: "operators only",
     operator_reports: "operators only",
+    operator_book_lending: "operators only",
     club_passages: "one club book's passages by id, members only: the club's own words about a book on its page; see passages.test.ts",
     passage_thread: "one passage by id, members only; see passages.test.ts",
     club_message_reports: "a club's admins only: reported chat messages; see chat.test.ts",
@@ -424,7 +434,7 @@ describe("no read-only function shows a hidden book", () => {
    * to get the privacy rule right. Kept as a list so the control test below fails when a new
    * one joins them, which is the moment to look at how it decides who may see.
    */
-  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "club_vote_books", "club_wishlist_books", "cover_for", "friends_lending", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes"];
+  const SHOWS_SHARED_BOOKS = ["book_people", "book_quotes", "club_book_files", "club_vote_books", "club_wishlist_books", "cover_for", "friends_lending", "friends_loved", "people_signals", "pick_vote", "profile_shelf", "profile_space", "public_page", "reader_quotes"];
 
   const call = async (viewer: string, name: string, args: { name: string; type: string }[], picked: unknown[]) => {
     const list = args.map((a, i) => `${a.name} => $${i + 1}::${a.type}`).join(", ");

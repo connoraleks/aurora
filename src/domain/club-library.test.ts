@@ -20,6 +20,8 @@ describe("the club library", () => {
     expect(clubReadLabel("Dune", copy({ status: "did_not_finish" })).second).toEqual({ kind: "text", text: "You put it down" });
     expect(clubReadLabel("Dune", null).second).toEqual({ kind: "text", text: "Get a copy" });
     expect(clubReadLabel("Dune", copy({ status: "want_to_read" })).second).toEqual({ kind: "text", text: "Get a copy" });
+    expect(clubReadLabel("Dune", null, undefined, true).second).toEqual({ kind: "text", text: "Borrow" });
+    expect(clubReadLabel("Dune", null, ebook, true).second).toEqual({ kind: "text", text: "Read" });
     expect(clubReadLabel("Dune", null, audio)).toEqual({ number: null, title: "Dune", second: { kind: "text", text: "Listen" }, end: null });
   });
 

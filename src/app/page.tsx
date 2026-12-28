@@ -23,7 +23,7 @@ const formats = [
 const extras = [
   { title: "Bring your library", body: "Import your history from Goodreads, StoryGraph, Hardcover or Audible, so your shelves and stats start full." },
   { title: "Find the next one", body: "Discover rows of picks, More like this on a book you love, and a club wishlist that shows what everyone wants to read." },
-  { title: "Get a copy", body: "Every book page shows where to find it, from free classics to DRM-free stores. Book Worms never sells or shares book files." },
+  { title: "Get a copy", body: "Every book page shows where to find it, from free classics to DRM-free stores. Book Worms never sells or keeps book files." },
   { title: "Run your club", body: "Co-admins, invite links that open straight in the app, and a monthly club quest that needs no setup." },
   { title: "Night and Paper", body: "A cozy dark theme and a bright paper one, with Increase Contrast, VoiceOver and larger text supported." },
   { title: "Safe by default", body: "Private clubs, you choose who sees your reading, and block and report everywhere people can post." },
@@ -459,7 +459,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
       </main>
 
       <footer className="flex flex-wrap justify-between gap-3 border-t border-line py-8 text-sm text-ink-faint">
-        <span>Book Worms never stores or shares book files. Screens show the real app with sample books and people; notifications are an illustration.</span>
+        <span>Book Worms never stores book files. Screens show the real app with sample books and people; notifications are an illustration.</span>
         <span className="flex gap-4">
           <Link href="/support" className="underline-offset-4 hover:underline">
             Support

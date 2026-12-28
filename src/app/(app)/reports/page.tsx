@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import type { OperatorLending } from "@/domain/book-lending-answers";
 import { REPORT_REASONS } from "@/domain/notifications";
 import { getOperatorFeedback, getOperatorReports, type OperatorFeedback, type OperatorReport } from "@/lib/data";
-import { markFeedbackAction, resolveOperatorReportAction } from "./actions";
+import { getOperatorLending } from "@/lib/book-lending";
+import { markFeedbackAction, resolveOperatorReportAction, switchClubLendingAction, switchLendingAction } from "./actions";
 
 export const metadata: Metadata = { title: "Reports inbox" };
 
@@ -40,7 +42,7 @@ const REMOVE: Partial<Record<OperatorReport["subject_type"], string>> = {
  * act on reports within 24 hours). Anyone else gets a 404.
  */
 export default async function OperatorReportsPage() {
-  const [reports, feedback] = await Promise.all([getOperatorReports(), getOperatorFeedback()]);
+  const [reports, feedback, lending] = await Promise.all([getOperatorReports(), getOperatorFeedback(), getOperatorLending()]);
   if (!reports) notFound();
   const open = reports.filter((r) => r.status === "open").length;
 
@@ -117,6 +119,7 @@ export default async function OperatorReportsPage() {
         </ul>
       )}
       <FeedbackList notes={feedback ?? []} />
+      {lending && <LendingSwitch lending={lending} />}
     </div>
   );
 }
@@ -170,6 +173,59 @@ function FeedbackList({ notes }: { notes: OperatorFeedback[] }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Lending book files in clubs: off for everyone, on for every club, or for chosen ones. It takes effect at once, with no app update. */
+function LendingSwitch({ lending }: { lending: OperatorLending }) {
+  const { is_on: isOn, every_club: everyClub, clubs } = lending;
+  const now = !isOn ? "Off for everyone." : everyClub ? "On for every club." : "On for the clubs you chose.";
+  const choice = (label: string, on: boolean, every: boolean) =>
+    on === isOn && (!on || every === everyClub) ? null : (
+      <form action={switchLendingAction}>
+        <input type="hidden" name="on" value={on ? "yes" : "no"} />
+        <input type="hidden" name="everyClub" value={every ? "yes" : "no"} />
+        <Button type="submit" size="sm" variant={on ? "secondary" : "danger"}>
+          {label}
+        </Button>
+      </form>
+    );
+  return (
+    <section id="lending" className="mt-12 flex scroll-mt-24 flex-col gap-4">
+      <div>
+        <h2 className="font-display text-2xl text-ink">Borrowing book files</h2>
+        <p className="text-sm text-ink-muted">
+          {now} Members read each other&rsquo;s files straight from the owner&rsquo;s iCloud. {lending.open === 1 ? "1 copy is" : `${lending.open} copies are`} in
+          use right now. Turning it off hides the books at once, closes the open ones within seconds, and removes the ones saved
+          offline the next time each phone is online.
+        </p>
+      </div>
+      <Card>
+        <CardBody className="flex flex-col gap-4">
+          <div className="flex flex-wrap gap-2">
+            {choice("Turn off for everyone", false, everyClub)}
+            {choice("Turn on for every club", true, true)}
+            {choice("Only clubs I choose", true, false)}
+          </div>
+          {isOn && !everyClub && (
+            <ul className="flex flex-col divide-y divide-line">
+              {clubs.map((club) => (
+                <li key={club.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 truncate font-medium">{club.name}</span>
+                  <form action={switchClubLendingAction}>
+                    <input type="hidden" name="club" value={club.id} />
+                    <input type="hidden" name="allowed" value={club.allowed ? "no" : "yes"} />
+                    <Button type="submit" size="sm" variant="ghost" edge="end" aria-label={`${club.allowed ? "Turn off" : "Turn on"} for ${club.name}`}>
+                      {club.allowed ? "Turn off" : "Turn on"}
+                    </Button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
     </section>
   );
 }
