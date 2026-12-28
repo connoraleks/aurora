@@ -380,7 +380,11 @@ final class ReaderModel {
         readAlong.isAudioPlaying = { AVAudioSession.sharedInstance().isOtherAudioPlaying }
         readAlong.onActiveChange = { [weak self] isActive in
             guard let self else { return }
-            guard readAlong.isPageClosed else { return keepAwakeIfNeeded() }
+            guard readAlong.isPageClosed else {
+                // It ended by itself in another app: nothing else keeps the sitting until they're back.
+                if !isActive, readAlong.isAway { flush() } else { keepAwakeIfNeeded() }
+                return
+            }
             if !isActive { listeningEnded() }
         }
         readAlong.onNarratedWithoutPage = { [weak self] in self?.narrated($0) }
@@ -1204,10 +1208,10 @@ final class ReaderModel {
             sessions.upsert(current)
             reading = nil
         }
+        let paused = readAlong.paused(since: lastActivity, until: now)
         lastActivity = now
         if var current = reading {
-            current.endedAt = now
-            current.endPercent = percent
+            current.goesOn(to: now, percent: percent, paused: paused)
             reading = current
         } else {
             reading = ReadingSession(id: UUID(), bookId: bookId, startedAt: now, endedAt: now, startPercent: percent, endPercent: percent)
@@ -1217,10 +1221,9 @@ final class ReaderModel {
     @discardableResult
     private func endSession() -> ReadingSession? {
         guard var current = reading else { return nil }
-        // Count the time since the last page turn too, capped so a forgotten tab doesn't inflate it.
-        let tail = min(Date().timeIntervalSince(lastActivity), 5 * 60)
-        current.endedAt = lastActivity.addingTimeInterval(tail)
-        current.endPercent = percent
+        let now = Date()
+        current.ends(at: now, lastActivity: lastActivity, percent: percent,
+                     paused: readAlong.paused(since: lastActivity, until: now, withCurrent: true))
         sessions.upsert(current)
         reading = nil
         return current

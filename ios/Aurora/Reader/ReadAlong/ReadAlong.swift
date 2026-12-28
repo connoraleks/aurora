@@ -186,11 +186,24 @@ final class ReadAlong {
     @ObservationIgnored private var narrated: (position: Position, at: Date)?
     /// The reader left the book, and Listening went on without it.
     @ObservationIgnored private(set) var isPageClosed = false
-    /// When the narrator was last followed, or the page closed.
-    @ObservationIgnored private var lastFollowed = Date.distantPast
-    /// With the book closed there's nothing on screen to say Listening is on, so an audiobook
-    /// that was put away mustn't leave the phone sharing for hours.
-    static let quietLimit: TimeInterval = 15 * 60
+    /// The app was left with the book's page open: another app is showing, or the phone is locked.
+    @ObservationIgnored private var isAppAway = false
+    /// Since when nobody can have the page in front of them, either way.
+    @ObservationIgnored private var awaySince: Date?
+    /// When Listening last heard the book, and last heard anyone say anything.
+    @ObservationIgnored private var lastFollowed: Date?
+    @ObservationIgnored private var lastSpoke: Date?
+    /// Stretches with nobody talking, which aren't reading (`paused(since:until:)`).
+    @ObservationIgnored private var pauses: [DateInterval] = []
+    /// Away from the page there's nothing on screen to say Listening is on, so an audiobook that
+    /// was put away mustn't leave the phone sharing for hours. As long as the break that ends a
+    /// sitting (Connor, 2026-12-28).
+    static let quietLimit: TimeInterval = 10 * 60
+    /// The same while somebody is talking, but not from this book: a foreword or an interview
+    /// the file leaves out, or another audiobook altogether.
+    static let elsewhereLimit: TimeInterval = 30 * 60
+    /// Quiet for longer than this is a pause. Narrators take a few seconds between chapters.
+    static let pauseStarts: TimeInterval = 30
     /// Known longer ago than this, the narration could be anywhere: ask for the line again.
     private static let carryOver: TimeInterval = 30
 
@@ -340,6 +353,9 @@ final class ReadAlong {
     }
 
     private func endWork() {
+        notePause()
+        lastSpoke = nil
+        lastFollowed = nil
         run += 1
         ticker?.cancel()
         ticker = nil
@@ -375,14 +391,67 @@ final class ReadAlong {
         }
         isPageClosed = true
         isLookingAway = false
-        lastFollowed = now()
+        updateAway()
         return true
     }
 
     /// Back on the page, which opens where the narration is.
     func pageOpened() {
         isPageClosed = false
+        isAppAway = false
         isLookingAway = false
+        updateAway()
+    }
+
+    /// The app was left with the page open, or came back.
+    func appIsAway(_ isAway: Bool) {
+        isAppAway = isAway
+        updateAway()
+    }
+
+    /// Nobody can have the page in front of them.
+    var isAway: Bool { awaySince != nil }
+
+    private func updateAway() {
+        if !isPageClosed, !isAppAway { awaySince = nil } else if awaySince == nil { awaySince = now() }
+    }
+
+    /// Why Listening is over for a reader who is away from the page, once it is.
+    private func reasonToEnd(_ now: Date) -> String? {
+        guard version == .listen, phase == .finding || phase == .running, let awaySince else { return nil }
+        func isPast(_ limit: TimeInterval, since last: Date?) -> Bool {
+            now.timeIntervalSince(max(last ?? .distantPast, awaySince)) > limit
+        }
+        if isPast(Self.quietLimit, since: lastSpoke) {
+            return "Listening ended after \(Int(Self.quietLimit / 60)) minutes without your audiobook."
+        }
+        if isPast(Self.elsewhereLimit, since: lastFollowed) {
+            return "Listening ended after \(Int(Self.elsewhereLimit / 60)) minutes without hearing this book."
+        }
+        return nil
+    }
+
+    // MARK: - Pauses
+
+    /// The pause under way: nobody has said anything for a while. Nil before the first words.
+    private var currentPause: DateInterval? {
+        guard let lastSpoke, now().timeIntervalSince(lastSpoke) > Self.pauseStarts else { return nil }
+        return DateInterval(start: lastSpoke, end: now())
+    }
+
+    /// The pause under way is over.
+    private func notePause() {
+        if let currentPause { pauses.append(currentPause) }
+    }
+
+    /// How long the audiobook was paused between two times, which isn't reading. A pause that is
+    /// still going on counts only when asked for: until it ends, a page the reader turns
+    /// themselves says they are reading on without the narrator.
+    func paused(since start: Date, until end: Date, withCurrent: Bool = false) -> TimeInterval {
+        pauses.removeAll { $0.end <= start }
+        return (pauses + (withCurrent ? [currentPause].compactMap { $0 } : [])).reduce(0) { sum, pause in
+            sum + max(0, min(end, pause.end).timeIntervalSince(max(start, pause.start)))
+        }
     }
 
     /// Where the narration was last known to be.
@@ -657,7 +726,13 @@ final class ReadAlong {
         switch event {
         case .started:
             if phase == .starting { phase = .finding }
+            // They may have left while iOS was asking: the wait starts with the sharing.
+            if awaySince != nil { awaySince = now() }
         case .heard(let text, let isFinal, let spokenAt):
+            if !SpokenText.words(in: text).isEmpty {
+                notePause()
+                lastSpoke = now()
+            }
             if isFinal { heard.settle(text) } else { heard.guess(text) }
             if heard.total > 0, !hasHeardWords { hasHeardWords = true }
             find(spokenAt: spokenAt)
@@ -751,9 +826,15 @@ final class ReadAlong {
     func tick() {
         guard isActive else { return }
         if version == .listen { hearSound() }
-        if isPageClosed, now().timeIntervalSince(lastFollowed) > Self.quietLimit {
+        if let reason = reasonToEnd(now()) {
+            // Whatever was being said since the book was last heard wasn't the book.
+            if let lastFollowed, now() > lastFollowed {
+                lastSpoke = nil
+                pauses.removeAll { $0.start >= lastFollowed }
+                pauses.append(DateInterval(start: lastFollowed, end: now()))
+            }
             endWork()
-            phase = .stopped("Listening ended after \(Int(Self.quietLimit / 60)) minutes without your audiobook.")
+            phase = .stopped(reason)
             onActiveChange?(false)
             return
         }
