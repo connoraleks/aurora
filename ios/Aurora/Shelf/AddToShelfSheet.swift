@@ -39,7 +39,8 @@ struct AddToShelfSheet: View {
                 .readableColumn(720)
             }
             .ambientBackground()
-            .scrollDismissesKeyboard(.interactively)
+            // At once: on the folded Duo the keyboard leaves room for two books.
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Add to \(collection.name)")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(.trailing)

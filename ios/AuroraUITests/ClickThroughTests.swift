@@ -216,6 +216,12 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 20))
         keepPicture("add-to-shelf")
         let mine = app.buttons["Add Hollow Pines"].firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 20))
+        // Folded, it's under the keyboard: moving the list puts that away.
+        if !mine.isHittable {
+            let finger = app.staticTexts["In your library"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            finger.press(forDuration: 0.05, thenDragTo: finger.withOffset(CGVector(dx: 0, dy: -120)))
+        }
         reach(mine)
         mine.tap()
         XCTAssertTrue(app.buttons["Added. Take Hollow Pines off this shelf"].firstMatch.waitForExistence(timeout: 20))
@@ -763,6 +769,8 @@ final class ClickThroughTests: XCTestCase {
             if element.exists, element.isHittable { return }
             app.swipeUp()
         }
-        XCTAssertTrue(element.exists && element.isHittable, "can't reach \(element)", file: file, line: line)
+        if element.exists, element.isHittable { return }
+        let keyboard = app.keyboards.firstMatch
+        XCTFail("can't reach \(element): \(element.exists ? "it's at \(element.frame)" : "it isn't there"), the app is \(app.frame), the keyboard \(keyboard.exists ? "at \(keyboard.frame)" : "is away")", file: file, line: line)
     }
 }
