@@ -187,12 +187,12 @@ struct RaceLineView: View {
     var body: some View {
         let passed = RaceRow.passedYou(rows, me: me)
         VStack(alignment: .leading, spacing: 10) {
-            RaceTrack(rows: rows, me: me, photo: photo + 4, filled: filled, name: { name($0) }) { avatar(for: $0) }
-                .frame(height: 44)
-                .overlay(alignment: .trailing) {
-                    if !filled { Text("🏁").font(.footnote).offset(x: 14) }
-                }
-                .padding(.trailing, filled ? 0 : 14)
+            // The flag stands after the line, clear of whoever has finished.
+            HStack(spacing: 4) {
+                RaceTrack(rows: rows, me: me, photo: photo + 4, filled: filled, name: { name($0) }) { avatar(for: $0) }
+                if !filled { Text("🏁").font(.footnote).accessibilityHidden(true) }
+            }
+            .frame(height: 44)
 
             if let first = passed.first {
                 Text(passed.count == 1
