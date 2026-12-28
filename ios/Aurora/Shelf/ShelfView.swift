@@ -828,15 +828,16 @@ struct ShelfView: View {
     /// to an order where it can stay, with the book where it was dropped.
     private func explain(_ offer: OrderOffer, _ moved: ShelfEntry, onto target: ShelfEntry, after: Bool, in section: Bookcase.Section<ShelfEntry>) {
         let shelfThen = selected
-        bookActions.show("\(offer.why), so it went back.", button: offer.button) {
+        ShelfUndo.shared.show("\(offer.why), so it went back.", button: offer.button) {
             take(offer)
             // Only on the shelves it was dropped on: another may have been opened meanwhile, or a filter.
             guard offer.places, selected == shelfThen, !isFiltering else { return }
             var home: Bookcase.Section<ShelfEntry>? = section
             if let new = offer.arrangement { home = librarySections(new).first { $0.id == section.id } }
             guard let home, rearranges(home) else { return }
-            reorder(moved, onto: target, after: after, in: home)
-            bookActions.show("Now in My order")
+            // Saved before the note's own reload, which would bring the old order back.
+            await reorder(moved, onto: target, after: after, in: home)?.value
+            if error == nil { ShelfUndo.shared.show("Now in My order", undo: nil) }
         }
     }
 
@@ -856,17 +857,19 @@ struct ShelfView: View {
         return true
     }
 
-    /// My order: the moved book goes just before or after the target in the section (or shelf).
-    private func reorder(_ moved: ShelfEntry, onto target: ShelfEntry, after: Bool, in section: Bookcase.Section<ShelfEntry>) {
+    /// My order: the moved book goes just before or after the target in the section (or shelf),
+    /// at once. Answers with the save.
+    @discardableResult
+    private func reorder(_ moved: ShelfEntry, onto target: ShelfEntry, after: Bool, in section: Bookcase.Section<ShelfEntry>) -> Task<Void, Never>? {
         let collection = selectedShelf ?? shelfShown(in: section)
         let current = collection?.entryIds ?? section.entries.map(\.id)
         bookActions.endDrag()
-        guard current.contains(moved.id) else { return }
+        guard current.contains(moved.id) else { return nil }
         let ids = Self.moving(moved.id, onto: target.id, after: after, in: current)
         if let c = collection {
             Motion.run { shelf.setOrder(of: c.id, entryIds: ids) }
             Haptics.success()
-            Task {
+            return Task {
                 await perform($error) { try await api.reorderCollectionBooks(c.id, entryIds: ids) }
                 if error != nil { await shelf.reloadCollections() }
             }
@@ -874,14 +877,14 @@ struct ShelfView: View {
             // The one Read shelf of "Group by Status" keeps its own order, apart from the year shelves'.
             Motion.run { shelf.setReadOrder(ids) }
             Haptics.success()
-            Task {
+            return Task {
                 await perform($error) { try await api.reorderReadShelf(entryIds: ids) }
                 if error != nil { await shelf.refresh() }
             }
         } else {
             Motion.run { shelf.setLibraryOrder(ids) }
             Haptics.success()
-            Task {
+            return Task {
                 await perform($error) { try await api.reorderLibrary(entryIds: ids) }
                 if error != nil { await shelf.refresh() }
             }
@@ -940,10 +943,10 @@ struct ShelfView: View {
     }
 
     /// Adds files to this phone. One that is surely a book you already track goes straight to
-    /// it, and its page opens. The last of the others offers to be tracked; the rest wait
-    /// under "Not tracked yet".
+    /// it, and its page opens. One it doesn't know offers to be tracked; several wait together
+    /// under "Not tracked yet", where each has its Track button.
     private func add(_ urls: [URL]) async {
-        var unmatched: LocalBook?
+        var unmatched: [LocalBook] = []
         var matched: (file: LocalBook, entry: ShelfEntry)?
         var known: LocalBook?
         for sources in BookImporter.books(in: urls) {
@@ -960,14 +963,16 @@ struct ShelfView: View {
                 if let entry = await track(file) {
                     matched = (file, entry)
                 } else if known?.id != file.id {
-                    unmatched = file
+                    unmatched.append(file)
                 }
             } catch {
                 importError = ErrorText.reason(error)
             }
         }
-        if let unmatched {
-            linkingBook = unmatched
+        if unmatched.count > 1 {
+            showNotTracked(unmatched.count)
+        } else if let one = unmatched.first {
+            linkingBook = one
         } else if let matched {
             show(matched.entry, for: matched.file)
         } else if let known {
@@ -982,6 +987,19 @@ struct ShelfView: View {
         guard let entry = FileMatch.entry(for: file, in: shelf.entries, taken: library.taken(like: file)) else { return nil }
         library.link(file.id, to: entry, api: api)
         return entry
+    }
+
+    /// Several files that are no book you track yet: the top of the Library, where they all wait.
+    private func showNotTracked(_ count: Int) {
+        Haptics.success()
+        selecting = nil
+        mode = .books
+        path = NavigationPath()
+        clearFilters()
+        selected = nil
+        openLoan = nil
+        topJump += 1
+        bookActions.show("\(count) files added. Tap Track on each one to log it.")
     }
 
     /// The page of the book a file was just added to, ready to start.

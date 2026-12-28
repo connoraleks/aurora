@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
+import { useMemo, useTransition } from "react";
 import { ARRANGE_COOKIE, serializeArrangement, type LibraryArrangement } from "@/domain/arrangement";
 import { USE_MY_ORDER } from "@/domain/bookcase";
 
@@ -13,7 +13,7 @@ export function useOrderChoice() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  return {
+  return useMemo(() => ({
     remember(to: OrderChoice) {
       if ("arrangement" in to)
         document.cookie = `${ARRANGE_COOKIE}=${serializeArrangement(to.arrangement)}; path=/; max-age=${60 * 60 * 24 * 400}; samesite=lax`;
@@ -27,7 +27,7 @@ export function useOrderChoice() {
       const query = rest.toString();
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
     },
-  };
+  }), [router, pathname, params]);
 }
 
 /**

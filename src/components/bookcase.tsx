@@ -9,11 +9,13 @@ import { StackMenu } from "@/components/stack-menu";
 import {
   LibraryBook,
   LibraryProvider,
+  PickStack,
   SectionDropTarget,
   StackDropTarget,
   type Arrange,
 } from "@/components/library-dnd";
 import { SortNote } from "@/components/my-order";
+import { QuickAdd } from "@/components/quick-add";
 import { SectionFold } from "@/components/section-fold";
 import { ShelfItem } from "@/components/shelf-item";
 import { Stars } from "@/components/star-rating";
@@ -296,14 +298,20 @@ export function Bookcase({
   );
   /** A stack tile: one you made has a menu to rename it or take its books out, like the stack's own page. */
   const stackTile = (item: Extract<SectionItem<Entry>, { kind: "stack" }>, child: React.ReactNode, compact = false) =>
-    item.series || !menus ? (
+    !menus ? (
       child
     ) : (
-      <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
-        <StackMenu id={item.id} name={item.name} count={item.entries.length} href={tileHref(item)} compact={compact}>
-          {child}
-        </StackMenu>
-      </StackDropTarget>
+      <PickStack entryIds={item.entries.map((e) => e.id)}>
+        {item.series ? (
+          child
+        ) : (
+          <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
+            <StackMenu id={item.id} name={item.name} count={item.entries.length} href={tileHref(item)} compact={compact}>
+              {child}
+            </StackMenu>
+          </StackDropTarget>
+        )}
+      </PickStack>
     );
 
   const sections: BookcaseSection<Entry>[] = openStack
@@ -612,13 +620,13 @@ export function Bookcase({
                     <li key={m.id}>
                       {missingMenu(
                         m,
-                        <Link href={`/books/${m.id}`} className="flex items-center justify-between gap-3 py-3 text-sm text-ink-muted hover:text-ink">
-                          <span>
+                        <div className="flex items-center justify-between gap-3 text-sm">
+                          <Link href={`/books/${m.id}`} className="min-w-0 flex-1 py-3 text-ink-muted hover:text-ink">
                             {m.position != null && <span className="text-ink-faint">#{m.position} </span>}
                             {m.title}
-                          </span>
-                          <span className="shrink-0 font-medium text-ink">+ Add</span>
-                        </Link>,
+                          </Link>
+                          <QuickAdd bookId={m.id} title={m.title} className="tap-target shrink-0 font-medium text-ink" />
+                        </div>,
                         true,
                       )}
                     </li>
@@ -703,6 +711,7 @@ export function Bookcase({
       // Stacks hold books of one status (Read books of any year), whatever the sort. Your
       // profile shows them as others see them: nothing stacks there.
       stackGroupOf={menus && (stacking || openStack) ? Object.fromEntries(entries.map((e) => [e.id, stackGroupKey(e)] as const)) : undefined}
+      stackOf={menus ? Object.fromEntries(entries.flatMap((e) => (e.stack_id && stacks?.[e.stack_id] ? [[e.id, e.stack_id] as const] : []))) : undefined}
       shelves={collections.map((c) => ({ id: c.id, name: c.name }))}
       openStack={
         openStack && menus
@@ -764,14 +773,16 @@ function seriesNumber(entry: Entry): number | null {
   return seriesOf(entry)?.position ?? null;
 }
 
-/** A book of the series you don't have yet: a faint slot that opens the book to add it. */
+/** A book of the series you don't have yet: a faint slot that opens its page, with "+ Add" to put it in your library from here. */
 function MissingTile({ book, edge }: { book: MissingBook; edge: ShelfEdge | null }) {
   return (
-    <Link href={`/books/${book.id}`} className={cn("group flex flex-col", edge !== "labels" && "gap-2")} title={`Add ${book.title}`}>
+    <div className={cn("group relative flex flex-col", edge !== "labels" && "gap-2")}>
       <span className="shelf-stand shelf-empty relative flex aspect-[2/3] w-full flex-col items-center justify-center gap-1.5 rounded-md border-[1.5px] border-dashed border-line-strong p-2 text-center text-xs text-ink-muted transition-colors group-hover:border-ink-muted group-hover:text-ink">
         {book.position != null && <span className="text-ink-faint">#{book.position}</span>}
-        <span className="line-clamp-3">{book.title}</span>
-        <span className="font-semibold text-ink">+ Add</span>
+        <Link href={`/books/${book.id}`} className="line-clamp-3 static after:absolute after:inset-0" title={book.title}>
+          {book.title}
+        </Link>
+        <QuickAdd bookId={book.id} title={book.title} className="tap-target relative z-10 px-2 font-semibold text-ink" />
       </span>
       {edge === "labels" ? (
         <ShelfEdgeLabel label={missingShelfLabel(book.title, book.position)} named />
@@ -781,7 +792,7 @@ function MissingTile({ book, edge }: { book: MissingBook; edge: ShelfEdge | null
         // Under a thin edge only ratings, and it has none.
         !edge && <span className="text-xs text-ink-faint">Not in your library</span>
       )}
-    </Link>
+    </div>
   );
 }
 

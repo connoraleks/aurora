@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// "Share one of your books" with the club: pick one of your files, say which book in your library
-/// it is and how many copies you have. A copy goes to your own iCloud, for clubmates to open there.
+/// it is. A copy goes to your own iCloud, for clubmates to open there. Each member who shares a book
+/// adds one copy for the club, so nobody says a number.
 struct ShareBookSheet: View {
     let model: ClubLibraryModel
     @Environment(\.dismiss) private var dismiss
@@ -81,7 +82,7 @@ struct ShareBookSheet: View {
     }
 }
 
-/// Which book it is, how many copies, and the button that shares it.
+/// Which book it is, and the button that shares it.
 private struct ShareBookDetails: View {
     let model: ClubLibraryModel
     let file: LocalBook
@@ -90,17 +91,17 @@ private struct ShareBookDetails: View {
     /// The reader's own pick, over what the app made of it.
     @State private var picked: ShelfEntry?
     @State private var picking = false
-    @State private var copies = 1
-    @State private var saving = false
     @State private var error: String?
 
     private var entry: ShelfEntry? { picked ?? BookLending.entry(for: file, entries: shelf.entries) }
 
-    /// Shared with this club already: then this only changes how many.
-    private var shared: BookLending.File? {
-        guard let entry else { return nil }
-        return model.files(of: entry.bookId).first { $0.ownerId == model.me && $0.format == file.format }
+    /// This club has your copy already.
+    private var isShared: Bool {
+        guard let entry else { return false }
+        return model.files(of: entry.bookId).contains { $0.ownerId == model.me && $0.format == file.format }
     }
+
+    private var clubName: String { model.club?.name ?? "the club" }
 
     var body: some View {
         ScrollView {
@@ -131,15 +132,13 @@ private struct ShareBookDetails: View {
                 .glassPanel()
                 if entry != nil {
                     VStack(alignment: .leading, spacing: 14) {
-                        NumberStepper(title: "Copies you own", value: $copies, range: 1 ... BookLending.maxCopies)
-                            .foregroundStyle(Theme.ink)
                         Text(BookLending.shareNote)
                             .font(.footnote)
                             .foregroundStyle(Theme.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
-                        Button(saving ? "Saving…" : shared == nil ? "Share with \(model.club?.name ?? "the club")" : "Save") { share() }
+                        Button(isShared ? "You share this with \(clubName)" : "Share with \(clubName)") { share() }
                             .buttonStyle(.pillWide)
-                            .disabled(saving)
+                            .disabled(isShared)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .glassPanel()
@@ -160,31 +159,17 @@ private struct ShareBookDetails: View {
                 picked = shelf.entry(bookId: book.id)
             }
         }
-        .onChange(of: shared?.copies, initial: true) { _, now in if let now { copies = now } }
         .errorAlert($error)
     }
 
     private func share() {
         guard let entry else { return }
-        let copies = min(max(copies, 1), BookLending.maxCopies)
-        guard let shared else {
-            // Known before a long way to iCloud for nothing.
-            if shelf.privateCopies.contains(entry.id) { return error = BookLending.explained("book_is_private") }
-            // Its row in the club's library shows how far it is.
-            BookPlaces.shared.lending.share(file, as: entry.bookId, with: model.clubId, copies: copies)
-            Haptics.success()
-            return done()
-        }
-        saving = true
-        Task {
-            if await performed($error, { try await model.api.setCopies(copies, file: shared.id) }) {
-                Haptics.success()
-                await BookPlaces.shared.lendingChanged()
-                await model.load()
-                done()
-            }
-            saving = false
-        }
+        // Known before a long way to iCloud for nothing.
+        if shelf.privateCopies.contains(entry.id) { return error = BookLending.explained("book_is_private") }
+        // Its row in the club's library shows how far it is.
+        BookPlaces.shared.lending.share(file, as: entry.bookId, with: model.clubId)
+        Haptics.success()
+        done()
     }
 }
 

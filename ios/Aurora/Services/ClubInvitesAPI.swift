@@ -141,6 +141,19 @@ extension AuroraAPI {
         }
     }
 
+    /// Undo after Decline: the invite waits for an answer again.
+    func undoDeclineClubInvite(_ inviteId: UUID) async throws {
+        struct Params: Encodable { let p_invite: UUID }
+        do {
+            try await client.rpc("undo_decline_club_invite", params: Params(p_invite: inviteId)).execute()
+        } catch is PostgrestError {
+            throw SocialError.message("That invite isn't open any more.")
+        }
+    }
+
+    /// Said after declining, next to Undo. Same words as declinedNote in src/domain/club-invites.ts.
+    static func declinedNote(_ clubName: String) -> String { "Declined. \(clubName) can invite you again in a week." }
+
     /// Same words as inviteErrorMessage in src/domain/club-invites.ts.
     static func inviteErrorMessage(_ message: String) -> String {
         let m = message.lowercased()

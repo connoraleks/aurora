@@ -229,7 +229,7 @@ struct BorrowedOpeningView: View {
 }
 
 /// A book that stays closed: a clubmate's that somebody else has now, or the reader's own while
-/// their copies are out.
+/// it is out.
 struct HeldBookView: View {
     let book: LocalBook
     let why: BookLending.Closed
@@ -292,7 +292,7 @@ struct HeldBookView: View {
     }
 }
 
-/// Somebody who has one of the copies. Its owner can ask for it back when it is offline.
+/// Who has one of the copies. Its owner can ask for it back when it is offline.
 struct FileReaderRow: View {
     let reader: BookLending.Reader
     let me: UUID?

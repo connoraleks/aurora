@@ -411,6 +411,7 @@ enum ShowcaseFixtures {
             entry(id(220), user: leo, book: frankenstein, status: "reading", format: "audiobook", percent: 12, updated: 60 * 20),
         ]
         t["books"] = books.map { book($0.0) } + freeBooks.map { book($0.id) }
+        if Showcase.spines { t["books"]! += spineGaps() }
         t["club_library_books"] = freeBooks.enumerated().map { i, b -> [String: Any] in
             [
                 "club_id": s(club), "book_id": s(b.id), "added_by": s([ana, me, priya, leo, ana][i]), "created_at": ago(minutes: 60 * 24 * Double(6 + i * 4)),
@@ -1405,9 +1406,10 @@ enum ShowcaseFixtures {
         }
     }
 
-    static func shelfEntry(_ entryId: UUID) -> ShelfEntry? {
-        guard let row = tables()["user_books"]?.first(where: { ($0["id"] as? String) == s(entryId) }),
-              let data = try? JSONSerialization.data(withJSONObject: row) else { return nil }
+    static func shelfEntry(_ entryId: UUID, moods: [String] = []) -> ShelfEntry? {
+        guard var row = tables()["user_books"]?.first(where: { ($0["id"] as? String) == s(entryId) }) else { return nil }
+        if !moods.isEmpty { row["moods"] = moods }
+        guard let data = try? JSONSerialization.data(withJSONObject: row) else { return nil }
         return try? JSONDecoder().decode(ShelfEntry.self, from: data)
     }
 
@@ -1445,6 +1447,8 @@ enum ShowcaseFixtures {
         case "profile": return .notification("people/samlee")
         case "friend": return .notification("people/leomartins")
         case "league": return .notification("friends/league")
+        // `-showcaseHome suggestions` for something in it.
+        case "discover": return .discover
         case "lending": return .notification("friends/lending")
         // These two need `-showcaseHome lending`: a friend's book you have, and your Lending shelf.
         case "book-borrowed": return .notification("books/\(s(rivers))")
@@ -1532,6 +1536,36 @@ enum ShowcaseFixtures {
         return rows
     }
 
+    /// An invite declined or a request answered "Not now", and Undo for both. `-showcaseHome
+    /// invited`: a club invite waits.
+    static func answer(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) -> Any? {
+        switch name {
+        case "my_club_invites":
+            return Showcase.homeState.contains("invited") && store["invite_declined"] == nil ? [[
+                "id": s(id(1710)), "club_id": s(id(1711)), "club_name": "The Paper Boats", "club_description": "Short books, long walks.", "member_count": 5,
+                "current_book_title": "Hollow Pines", "current_book_cover": NSNull(), "inviter_name": "Priya", "inviter_username": "priya",
+            ] as [String: Any]] : [[String: Any]]()
+        case "respond_to_club_invite" where params["p_accept"] as? Bool == false:
+            store["invite_declined"] = [[:]]
+            return s(id(1711))
+        case "undo_decline_club_invite":
+            store["invite_declined"] = nil
+            return NSNull()
+        case "answer_loan_request" where params["p_lend"] as? Bool == false:
+            let loan = (params["p_loan"] as? String)?.lowercased()
+            let rows = store["my_lending"] ?? (lends ? myLending : [])
+            store["my_lending_before"] = rows
+            store["my_lending"] = rows.map { row in
+                row.merging(["waiting": (row["waiting"] as? [[String: Any]] ?? []).filter { $0["id"] as? String != loan }]) { $1 }
+            }
+            return NSNull()
+        case "undo_loan_not_now":
+            store["my_lending"] = store["my_lending_before"]
+            return NSNull()
+        default: return nil
+        }
+    }
+
     static var myLending: [[String: Any]] {
         [
             [
@@ -1563,6 +1597,17 @@ enum ShowcaseFixtures {
         return new
     }
 
+    /// shelf_undo_point and undo_shelf_move: how one of your books stood, and back to it.
+    static func shelfUndo(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) -> [String: Any]? {
+        guard let entry = (params["p_user_book"] as? String)?.lowercased(),
+              let i = store["user_books"]?.firstIndex(where: { ($0["id"] as? String)?.lowercased() == entry }) else { return nil }
+        guard let point = params["p_point"] as? [String: Any] else {
+            return (store["user_books"]?[i] ?? [:]).filter { ["status", "progress_percent", "finished_on", "updated_at"].contains($0.key) }
+        }
+        store["user_books"]![i].merge(point) { _, was in was }
+        return nil
+    }
+
     /// start_, pause_ and resume_reading_timer, on the one row of `reading_timers`.
     static func timer(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) {
         if name == "start_reading_timer" {
@@ -1592,6 +1637,10 @@ enum ShowcaseFixtures {
             if let i = store["user_books"]?.firstIndex(where: { ($0["id"] as? String)?.lowercased() == entryId.lowercased() }) {
                 store["user_books"]![i]["progress_percent"] = percent
                 store["user_books"]![i]["updated_at"] = ago(minutes: 0)
+                if percent >= 100 {
+                    store["user_books"]![i]["status"] = "finished"
+                    store["user_books"]![i]["finished_on"] = day(0)
+                }
             }
             var saved = row
             saved["id"] = Int.random(in: 1000 ... 9999)
@@ -1636,6 +1685,21 @@ enum ShowcaseFixtures {
             ]) { _, new in new }
             for key in ["parent_id", "passage_id", "anchor_label"] where row[key] == nil { row[key] = NSNull() }
             store["comments", default: []].append(row)
+            return []
+        }
+        // A shelf Sam makes, and what goes on it. The app asks for the new shelf's id back.
+        if table == "collections", method == "POST", let row = body as? [String: Any] {
+            let made = row.merging([
+                "id": s(UUID()), "user_id": s(me), "description": NSNull(), "position": store["collections"]?.count ?? 0,
+                "created_at": ago(minutes: 0), "books": [Any](),
+            ] as [String: Any]) { sent, _ in sent }
+            store["collections", default: []].append(made)
+            return [made]
+        }
+        if table == "collection_books", method == "POST", let row = body as? [String: Any], let shelf = row["collection_id"] as? String,
+           let i = store["collections"]?.firstIndex(where: { ($0["id"] as? String)?.lowercased() == shelf.lowercased() }) {
+            let books = store["collections"]![i]["books"] as? [[String: Any]] ?? []
+            store["collections"]![i]["books"] = books + [["user_book_id": row["user_book_id"] ?? NSNull(), "added_at": ago(minutes: 0), "position": books.count] as [String: Any]]
             return []
         }
         if table == "round_ballots", method == "POST", var row = body as? [String: Any] {
@@ -1743,7 +1807,8 @@ extension ShowcaseFixtures {
             let series = spineSeries[b.2]
             let book: [String: Any] = [
                 "id": bookId, "title": b.2, "authors": [b.3], "cover_url": spineCover(b.1), "isbn13": NSNull(), "subtitle": NSNull(),
-                "series_name": series.map { $0.0 as Any } ?? NSNull(), "series_position": series.map { $0.1 as Any } ?? NSNull(), "series_count": NSNull(), "hardcover_series_id": NSNull(),
+                "series_name": series.map { $0.0 as Any } ?? NSNull(), "series_position": series.map { $0.1 as Any } ?? NSNull(), "series_count": NSNull(),
+                "hardcover_series_id": series?.0 == spineGapSeries ? "1" as Any : NSNull(),
                 "comic_kind": NSNull(), "page_count": b.4, "subjects": [b.5], "subjects_checked_at": NSNull(),
             ]
             return [
@@ -1753,6 +1818,18 @@ extension ShowcaseFixtures {
                 "review": NSNull(), "review_has_spoilers": false, "moods": [String](), "pace": NSNull(), "finished_on": finished,
                 "spoiler_shield": true, "updated_at": ago(minutes: Double(i) * 600), "cover_url": NSNull(), "own_series_name": NSNull(),
                 "own_series_position": NSNull(), "book": book, "started_on": NSNull(), "stack_id": stack,
+            ] as [String: Any]
+        }
+    }
+
+    /// The rest of one series, which Sam doesn't have: the slots with "+ Add" when grouped by series.
+    private static let spineGapSeries = "Hyperion Cantos"
+
+    private static func spineGaps() -> [[String: Any]] {
+        [("Endymion", 3.0), ("The Rise of Endymion", 4.0)].enumerated().map { i, b in
+            [
+                "id": s(id(46_000 + i)), "title": b.0, "authors": ["Dan Simmons"], "cover_url": NSNull(), "isbn13": NSNull(), "subtitle": NSNull(),
+                "series_name": spineGapSeries, "series_position": b.1, "series_count": NSNull(), "hardcover_series_id": "1",
             ] as [String: Any]
         }
     }

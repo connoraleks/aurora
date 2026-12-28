@@ -132,16 +132,19 @@ final class BookPlaces {
     func lendingChanged() async { await lending.changed() }
 
     /// The library's row for a clubmate's book, which keeps the reader's place in it. It goes to the
-    /// very book the club shares it as.
+    /// very book the club shares it as. One row does for every member's copy of it, but for one that
+    /// is saved here.
     func borrowed(_ file: BookLending.File, from owner: String) -> LocalBook? {
         guard let library else { return nil }
         let book = PlaceBook(id: PlaceKey.loans.ref(file.id.uuidString), title: file.book.title, authors: file.book.authors, format: file.format, isCataloged: true)
-        let row = library.books.first { $0.sourceKey == book.id } ?? {
+        let known = library.books.filter { $0.isBorrowed && $0.format == file.format }
+        let row = known.first { $0.sourceKey == book.id } ?? known.first { $0.isAway && $0.auroraBookId == file.book.id } ?? {
             let new = LocalBook(away: book)
             library.add(new)
             return new
         }()
-        if row.lentBy != owner { library.update(row.id) { $0.lentBy = owner } }
+        // One that is open stays the copy it is until it is closed.
+        if row.lentBy != owner || row.borrowedFile != file.id, !lending.isOpen(row) { library.update(row.id) { $0.borrows(file.id, from: owner) } }
         if !row.isLinked, let entry = entries.first(where: { $0.book.id == file.book.id }) { library.link(row.id, to: entry, api: api) }
         return library.book(id: row.id)
     }

@@ -63,9 +63,9 @@ export default function PrivacyPage() {
             about, which chats you muted and when you last opened each one.
           </li>
           <li>
-            If you share a book with a club: which book, with which clubs, how many copies you have, and the address of the
-            copy Apple keeps in your iCloud. While somebody has one open, or saved to read offline: who, since when, until
-            when, and a random code for their phone. When somebody asks to take one offline, that and your answer.
+            If you share a book with a club: which book, with which clubs, and the address of the copy Apple keeps in your
+            iCloud. While somebody has one open, or saved to read offline: who, since when, until when, and a random code
+            for their phone. When somebody asks to take one offline, that and your answer.
           </li>
           <li>Friends and cheers, plus anyone you block or report.</li>
           <li>Your settings, including your time zone (so meeting times read correctly).</li>

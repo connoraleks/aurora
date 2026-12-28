@@ -371,6 +371,7 @@ enum Lending {
     static let hiddenLibrary = "Your library is set to Only me, so friends won't see this until you share it in Settings."
     static let paperOnly = "For the paper book or comic on your shelf, not a file."
     static let free = "Out of copyright in the US, so there's no waiting and nothing to give back. Your friend gets a link to the free edition."
+    static let saidNotNow = "Not now. They can ask again in two weeks."
     static let lentNow = "Friends can now borrow your paper copy"
     static let lentHidden = "On your lending shelf. Friends will see it once you share your library."
     static let emptyTitle = "Nothing to borrow yet"

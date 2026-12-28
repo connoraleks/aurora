@@ -19,6 +19,9 @@ import { localToday } from "@/domain/days";
 import { cn } from "@/lib/cn";
 import { sectionOutline, useKeepsakeDrop } from "./keepsake-dnd";
 import { useOrderChoice, type OrderChoice } from "./my-order";
+import { MakeShelfForm } from "./shelf-forms";
+import { ShelfDialog } from "./shelf-menu";
+import { FootBar, showNote, type Note } from "./ui/note";
 import { useDialogFocus } from "./ui/use-dialog-focus";
 
 /**
@@ -49,29 +52,22 @@ export interface OpenStack {
   ordered: boolean;
 }
 
-/** A note at the bottom of the window, with one thing to do about it. */
-interface Note {
-  text: string;
-  act?: {
-    label: string;
-    run: () => Promise<void>;
-    /** The order the bookcase switches to as it runs. */
-    order?: OrderChoice;
-  };
-}
-
 interface LibraryState {
   dragging: DragBook | null;
   setDragging: (b: DragBook | null) => void;
   selecting: boolean;
   setSelecting: (on: boolean) => void;
   selected: Set<string>;
-  toggle: (entryId: string) => void;
-  toast: (text: string, act?: Note["act"]) => void;
+  /** Pick these books, or drop them again when all of them are picked: a book, or a whole stack. */
+  toggle: (entryIds: string[]) => void;
+  /** Puts the bookcase in another order. */
+  order: ReturnType<typeof useOrderChoice>;
   /** Ask for the day a dropped book was read. */
   pickDate: (book: DragBook, suggested: string) => void;
   /** What each book shown can stack with (entry id -> its status): books that share it. */
   stackGroupOf: Record<string, string>;
+  /** The stack each stacked book is in (entry id -> stack id). */
+  stackOf: Record<string, string>;
   /**
    * The tile a hovering book would stack onto, if any. While set, the section around it
    * doesn't offer to take the book (a book from another year stacks instead of moving).
@@ -111,26 +107,20 @@ export function LibraryProvider({
   shelves,
   stackGroupOf = {},
   openStack = null,
+  stackOf = {},
 }: {
   children: React.ReactNode;
   stackGroupOf?: Record<string, string>;
+  stackOf?: Record<string, string>;
   shelves: { id: string; name: string }[];
   openStack?: OpenStack | null;
 }) {
   const [dragging, setDragging] = useState<DragBook | null>(null);
   const [selecting, setSelectingState] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [message, setMessage] = useState<Note | null>(null);
   const order = useOrderChoice();
-  const [, start] = useTransition();
   const [dating, setDating] = useState<{ book: DragBook; suggested: string } | null>(null);
   const [stackTarget, setStackTarget] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!message) return;
-    const t = setTimeout(() => setMessage(null), message.act ? 6000 : 2500);
-    return () => clearTimeout(t);
-  }, [message]);
 
   // A drag cancelled outside the window never reaches a target; drop the tray anyway.
   useEffect(() => {
@@ -157,54 +147,31 @@ export function LibraryProvider({
         setSelected(new Set());
       },
       selected,
-      toggle: (id) =>
+      toggle: (ids) =>
         setSelected((s) => {
           const next = new Set(s);
-          if (next.has(id)) next.delete(id);
-          else next.add(id);
+          const drop = ids.every((id) => s.has(id));
+          for (const id of ids) if (drop) next.delete(id); else next.add(id);
           return next;
         }),
-      toast: (text, act) => setMessage({ text, act }),
+      order,
       pickDate: (book, suggested) => setDating({ book, suggested }),
       stackGroupOf,
+      stackOf,
       stackTarget,
       setStackTarget,
     }),
-    [dragging, selecting, selected, stackGroupOf, stackTarget],
+    [dragging, selecting, selected, order, stackGroupOf, stackOf, stackTarget],
   );
 
   return (
     <Ctx.Provider value={value}>
       {children}
-      {dating && <FinishDateDialog {...dating} onClose={() => setDating(null)} toast={value.toast} />}
-      {/* On a phone it sits above the tab bar, not on it. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.75rem)] z-40 flex flex-col items-center gap-2 px-3 sm:bottom-4">
-        {message && (
-          <div className="glass pointer-events-auto flex items-center gap-3 rounded-full px-4 py-2 text-sm font-medium text-ink shadow-lg">
-            <p role="status">{message.text}</p>
-            {message.act && (
-              <button
-                type="button"
-                className="shrink-0 font-semibold text-accent"
-                onClick={() => {
-                  const act = message.act!;
-                  setMessage(null);
-                  start(async () => {
-                    // Before it runs, so the page it sends back is already in that order.
-                    if (act.order) order.remember(act.order);
-                    await act.run();
-                    if (act.order) order.show(act.order);
-                  });
-                }}
-              >
-                {message.act.label}
-              </button>
-            )}
-          </div>
-        )}
+      {dating && <FinishDateDialog {...dating} onClose={() => setDating(null)} />}
+      <FootBar>
         {selecting && <SelectionBar shelves={shelves} />}
         {dragging && !selecting && (shelves.length > 0 || openStack) && <ShelfTray shelves={shelves} openStack={openStack} />}
-      </div>
+      </FootBar>
     </Ctx.Provider>
   );
 }
@@ -214,11 +181,10 @@ export function LibraryProvider({
  * On an open stack, the way out of it comes first.
  */
 function ShelfTray({ shelves, openStack }: { shelves: { id: string; name: string }[]; openStack: OpenStack | null }) {
-  const lib = useLibrary()!;
   return (
     <div className="glass pointer-events-auto flex max-w-xl flex-wrap items-center justify-center gap-2 rounded-3xl bg-surface-raised p-2.5 shadow-xl">
       {openStack && (
-        <TrayDrop name="Take out of the stack" id="out" onBook={(book) => takeOut(lib, book, openStack)} />
+        <TrayDrop name="Take out of the stack" id="out" onBook={(book) => takeOut(book, openStack)} />
       )}
       {shelves.length > 0 && <span className="px-1.5 text-sm text-ink-muted">Add to</span>}
       {shelves.map((s) => (
@@ -227,8 +193,8 @@ function ShelfTray({ shelves, openStack }: { shelves: { id: string; name: string
           id={s.id}
           name={s.name}
           onBook={async (book) => {
-            await toggleShelfBookAction(form({ shelfId: s.id, entryId: book.entryId, bookId: book.bookId, on: "true" }));
-            lib.toast(`Added to ${s.name}`);
+            const { error } = await toggleShelfBookAction(form({ shelfId: s.id, entryId: book.entryId, bookId: book.bookId, on: "true" }));
+            showNote(error ? { text: error, problem: true } : { text: `Added to ${s.name}` });
           }}
         />
       ))}
@@ -237,16 +203,19 @@ function ShelfTray({ shelves, openStack }: { shelves: { id: string; name: string
 }
 
 /** Takes a book out of the open stack; Undo puts it back where it stood. */
-async function takeOut(lib: LibraryState, book: DragBook, stack: OpenStack) {
+async function takeOut(book: DragBook, stack: OpenStack) {
   const { ok } = await unstackBooksAction(form({ entryIds: JSON.stringify([book.entryId]) }));
-  if (!ok) return lib.toast("Couldn't take it out. Try again.");
-  lib.toast("Taken out of the stack", {
-    label: "Undo",
-    run: async () => {
-      const back = await restackAction(
-        form({ entryIds: JSON.stringify(stack.ids), stackId: stack.id, name: stack.name, ordered: String(stack.ordered) }),
-      );
-      if (!back.ok) lib.toast("Couldn't put it back. Try again.");
+  if (!ok) return showNote({ text: "Couldn't take it out. Try again.", problem: true });
+  showNote({
+    text: "Taken out of the stack",
+    act: {
+      label: "Undo",
+      run: async () => {
+        const back = await restackAction(
+          form({ entryIds: JSON.stringify(stack.ids), stackId: stack.id, name: stack.name, ordered: String(stack.ordered) }),
+        );
+        if (!back.ok) showNote({ text: "Couldn't put it back. Try again.", problem: true });
+      },
     },
   });
 }
@@ -296,6 +265,8 @@ export interface Arrange {
    */
   off?: { why: string; button: string; order: OrderChoice; places: boolean };
 }
+
+const UNSAVED_ORDER: Note = { text: "Couldn't save that order. Try again.", problem: true };
 
 /** Saves the books' new order, wherever they are arranged. */
 function saveOrder(arrange: Arrange, ids: string[]): Promise<{ ok: boolean }> {
@@ -402,8 +373,11 @@ export function LibraryBook({
             const { ok, made } = await stackBooksAction(
               form({ entryIds: JSON.stringify([book.entryId, moved.entryId]), stackId: book.stackId ?? "" }),
             );
-            if (ok) lib.toast("Stacked", undoStack(lib, made ? [book.entryId, moved.entryId] : [moved.entryId]));
-            else lib.toast("Couldn't stack those. Try again.");
+            showNote(
+              ok
+                ? { text: "Stacked", act: undoStack(made ? [book.entryId, moved.entryId] : [moved.entryId]) }
+                : { text: "Couldn't stack those. Try again.", problem: true },
+            );
           });
           return;
         }
@@ -413,13 +387,19 @@ export function LibraryBook({
         next.splice(it === "after" ? at + 1 : at, 0, moved.entryId);
         if (arrange.off) {
           const { why, button, order, places } = arrange.off;
-          lib.toast(`${why}, so it went back.`, {
-            label: button,
-            order,
-            run: async () => {
-              if (!places) return;
-              const { ok } = await saveOrder(arrange, next);
-              lib.toast(ok ? "Now in My order" : "Couldn't save that order. Try again.");
+          showNote({
+            text: `${why}, so it went back.`,
+            act: {
+              label: button,
+              run: async () => {
+                // Before the save, so the page it sends back is already in that order.
+                lib.order.remember(order);
+                if (places) {
+                  const { ok } = await saveOrder(arrange, next);
+                  showNote(ok ? { text: "Now in My order" } : UNSAVED_ORDER);
+                }
+                lib.order.show(order);
+              },
             },
           });
           return;
@@ -427,14 +407,14 @@ export function LibraryBook({
         if (next.every((id, i) => id === arrange.ids[i])) return;
         start(async () => {
           const { ok } = await saveOrder(arrange, next);
-          if (!ok) lib.toast("Couldn't save that order. Try again.");
+          if (!ok) showNote(UNSAVED_ORDER);
         });
       }}
       onClickCapture={(e) => {
         if (!lib.selecting) return;
         e.preventDefault();
         e.stopPropagation();
-        lib.toggle(book.entryId);
+        lib.toggle([book.entryId]);
       }}
     >
       {(intent === "before" || intent === "after") && (
@@ -449,28 +429,57 @@ export function LibraryBook({
         />
       )}
       {children}
-      {lib.selecting && (
-        <span
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute right-1.5 top-1.5 z-20 grid size-6 place-items-center rounded-full border-2 text-xs font-bold",
-            on ? "border-transparent bg-primary text-primary-ink" : "border-white/85 bg-black/35",
-          )}
-        >
-          {on ? "✓" : ""}
-        </span>
+      {lib.selecting && <PickMark on={on} />}
+    </div>
+  );
+}
+
+/** While picking books: whether this one is picked. */
+function PickMark({ on }: { on: boolean }) {
+  return (
+    <span
+      className={cn(
+        "pointer-events-none absolute right-1.5 top-1.5 z-20 grid size-6 place-items-center rounded-full border-2 text-xs font-bold",
+        on ? "border-transparent bg-primary text-primary-ink" : "border-white/85 bg-black/35",
       )}
+    >
+      {on && (
+        <>
+          <span aria-hidden>✓</span>
+          <span className="sr-only">Picked</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** A stack tile of your Library: while picking books, a tap picks every book in it. */
+export function PickStack({ entryIds, children }: { entryIds: string[]; children: React.ReactNode }) {
+  const lib = useLibrary();
+  if (!lib) return <>{children}</>;
+  return (
+    <div
+      className="relative"
+      onClickCapture={(e) => {
+        if (!lib.selecting) return;
+        e.preventDefault();
+        e.stopPropagation();
+        lib.toggle(entryIds);
+      }}
+    >
+      {children}
+      {lib.selecting && <PickMark on={entryIds.every((id) => lib.selected.has(id))} />}
     </div>
   );
 }
 
 /** Undo for a drop that stacked: the books it put in the stack come out again. */
-function undoStack(lib: LibraryState, entryIds: string[]): Note["act"] {
+function undoStack(entryIds: string[]): Note["act"] {
   return {
     label: "Undo",
     run: async () => {
       const { ok } = await unstackBooksAction(form({ entryIds: JSON.stringify(entryIds) }));
-      if (!ok) lib.toast("Couldn't undo that. Try again.");
+      if (!ok) showNote({ text: "Couldn't undo that. Try again.", problem: true });
     },
   };
 }
@@ -516,8 +525,7 @@ export function StackDropTarget({
         if (moved.stackId === stackId) return;
         start(async () => {
           const { ok } = await stackBooksAction(form({ entryIds: JSON.stringify([moved.entryId]), stackId }));
-          if (ok) lib.toast("Added to the stack", undoStack(lib, [moved.entryId]));
-          else lib.toast("Couldn't add it. Try again.");
+          showNote(ok ? { text: "Added to the stack", act: undoStack([moved.entryId]) } : { text: "Couldn't add it. Try again.", problem: true });
         });
       }}
     >
@@ -526,11 +534,15 @@ export function StackDropTarget({
   );
 }
 
+/** The choice in "Add to shelf…" that makes one. */
+const NEW_SHELF = "new";
+
 /** While picking books (options › View › Select books): what to do with them, and Done. */
 function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) {
   const lib = useLibrary()!;
   const [pending, start] = useTransition();
   const [confirm, setConfirm] = useState(false);
+  const [naming, setNaming] = useState(false);
   const ids = [...lib.selected];
   const count = ids.length;
   const n = `${count} ${count === 1 ? "book" : "books"}`;
@@ -538,10 +550,12 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
   function run(action: (fd: FormData) => Promise<{ ok: boolean }>, fields: Record<string, string>, done: string) {
     start(async () => {
       const { ok } = await action(form({ entryIds: JSON.stringify(ids), ...fields }));
-      lib.toast(ok ? done : "Something went wrong. Try again.");
+      showNote(ok ? { text: done } : { text: "Something went wrong. Try again.", problem: true });
       if (ok) lib.setSelecting(false);
     });
   }
+
+  const addTo = (shelf: { id: string; name: string }) => run(addBooksToShelfAction, { shelfId: shelf.id }, `Added ${n} to ${shelf.name}`);
 
   const select = "glass h-10 rounded-full border border-line px-3 text-sm text-ink disabled:opacity-(--faded)";
   return (
@@ -564,24 +578,35 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
         <option value="finished">Read, date unknown</option>
         <option value="did_not_finish">Didn&apos;t finish</option>
       </select>
-      {shelves.length > 0 && (
-        <select
-          aria-label="Add to shelf"
-          className={select}
-          disabled={!count || pending}
-          value=""
-          onChange={(e) => {
-            const shelf = shelves.find((s) => s.id === e.target.value);
-            if (shelf) run(addBooksToShelfAction, { shelfId: shelf.id }, `Added ${n} to ${shelf.name}`);
-          }}
-        >
-          <option value="">Add to shelf…</option>
-          {shelves.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+      <select
+        aria-label="Add to shelf"
+        className={select}
+        disabled={!count || pending}
+        value=""
+        onChange={(e) => {
+          if (e.target.value === NEW_SHELF) return setNaming(true);
+          const shelf = shelves.find((s) => s.id === e.target.value);
+          if (shelf) addTo(shelf);
+        }}
+      >
+        <option value="">Add to shelf…</option>
+        {shelves.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+        <option value={NEW_SHELF}>New shelf…</option>
+      </select>
+      {naming && (
+        <ShelfDialog title="New shelf" onClose={() => setNaming(false)}>
+          <MakeShelfForm
+            onSaved={({ shelf }) => {
+              setNaming(false);
+              if (shelf) addTo(shelf);
+            }}
+            onCancel={() => setNaming(false)}
+          />
+        </ShelfDialog>
       )}
       <button
         type="button"
@@ -589,10 +614,17 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
         onClick={() => {
           const groups = new Set(ids.map((id) => lib.stackGroupOf[id]));
           if (groups.size !== 1 || groups.has(undefined as never)) {
-            lib.toast("Stacks hold books with one status, like all Read.");
+            showNote({ text: "Stacks hold books with one status, like all Read.", problem: true });
             return;
           }
-          run(stackBooksAction, {}, `Stacked ${n}`);
+          // A stack among them takes the others in.
+          const stacks = new Set(ids.map((id) => lib.stackOf[id]));
+          const into = [...stacks].find(Boolean);
+          if (into && stacks.size === 1) {
+            showNote({ text: "Those are one stack already.", problem: true });
+            return;
+          }
+          run(stackBooksAction, into ? { stackId: into } : {}, into ? "Added to the stack" : `Stacked ${n}`);
         }}
         className="h-10 rounded-full px-3 text-sm font-medium text-ink disabled:opacity-(--faded)"
       >
@@ -679,7 +711,11 @@ export function SectionDropTarget({
         const status = action.kind === "status" ? action.status : "finished";
         start(async () => {
           const { ok } = await moveBooksAction(form({ entryIds: JSON.stringify([book.entryId]), status }));
-          lib.toast(ok ? `Moved to ${action.kind === "status" ? SECTION_LABEL[status] : title}` : "Couldn't move that book. Try again.");
+          showNote(
+            ok
+              ? { text: `Moved to ${action.kind === "status" ? SECTION_LABEL[status] : title}` }
+              : { text: "Couldn't move that book. Try again.", problem: true },
+          );
         });
       }}
     >
@@ -693,12 +729,10 @@ function FinishDateDialog({
   book,
   suggested,
   onClose,
-  toast,
 }: {
   book: DragBook;
   suggested: string;
   onClose: () => void;
-  toast: (text: string) => void;
 }) {
   const [day, setDay] = useState(suggested);
   const [pending, start] = useTransition();
@@ -707,7 +741,11 @@ function FinishDateDialog({
       const { ok } = await moveBooksAction(
         form({ entryIds: JSON.stringify([book.entryId]), status: "finished", finishedOn }),
       );
-      toast(ok ? (finishedOn ? `Moved to Read in ${finishedOn.slice(0, 4)}` : "Moved to Read, date unknown") : "Couldn't save. Try again.");
+      showNote(
+        ok
+          ? { text: finishedOn ? `Moved to Read in ${finishedOn.slice(0, 4)}` : "Moved to Read, date unknown" }
+          : { text: "Couldn't save. Try again.", problem: true },
+      );
       onClose();
     });
   const dialog = useRef<HTMLDivElement>(null);

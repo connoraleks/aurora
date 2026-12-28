@@ -27,6 +27,7 @@ import { cn } from "@/lib/cn";
 import { ReadingTimerBar } from "@/components/reading-timer-bar";
 import { getMyReadingTimer } from "@/lib/reading-timer";
 import { UnsavedTextGuard } from "@/components/unsaved-text-guard";
+import { NoteLayer } from "@/components/ui/note";
 import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -114,6 +115,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </nav>
         <MobileSearchButton />
       </div>
+      <NoteLayer />
     </div>
     </NotificationBadgesProvider>
   );

@@ -62,10 +62,10 @@ export function LogPanel({
     );
   }
   return (
-    <div className="flex flex-col gap-3 border-t border-line pt-4">
+    <div id="log-form" className="flex flex-col gap-3 border-t border-line pt-4">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-semibold text-ink">Log progress</h3>
-        <Button size="sm" variant="ghost" aria-expanded onClick={close}>
+        <Button size="sm" variant="ghost" aria-expanded data-closes="log-form" onClick={close}>
           Close
         </Button>
       </div>
@@ -100,7 +100,7 @@ export function ReviewPanel({
       <div id="review" className="flex scroll-mt-24 flex-col gap-4 border-t border-line pt-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-sm font-semibold text-ink">Your review</h3>
-          <Button size="sm" variant="ghost" aria-expanded onClick={() => setOpen(false)}>
+          <Button size="sm" variant="ghost" aria-expanded data-closes="review" onClick={() => setOpen(false)}>
             Close
           </Button>
         </div>

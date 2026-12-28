@@ -96,22 +96,13 @@ extension BookActions {
         case .pickDate(let day):
             sheet = .finishOn(entry, day)
         case .undated:
-            let previous = entry.status == "finished" ? entry.finishedOn : nil
-            let wasFinished = entry.status == "finished"
             Task {
+                let point = await api.shelfUndoPoint(entry.id)
                 await perform(binding(\.error)) { try await self.api.finishEarlier(shelfEntryId: entry.id, day: nil) }
                 await shelf?.refresh()
                 guard error == nil else { return }
                 Haptics.success()
-                // Undo puts back the date it had; un-finishing would lose more than it saves.
-                var undo: (@MainActor () async -> Void)?
-                if wasFinished {
-                    undo = {
-                        try? await self.api.finishEarlier(shelfEntryId: entry.id, day: previous)
-                        await self.shelf?.refresh()
-                    }
-                }
-                show("Moved to \(title)", undo: undo)
+                ShelfUndo.shared.moved(entry.id, "Moved to \(title)", from: point, api: api)
             }
         }
         return true

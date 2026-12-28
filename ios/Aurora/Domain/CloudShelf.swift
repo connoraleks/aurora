@@ -49,6 +49,8 @@ struct CloudRecord: Codable, Equatable {
     var owner: UUID?
     var entryId: UUID?
     var bookId: UUID?
+    /// `LocalBook.keepsShelfCover`, as it was when the link was made.
+    var keepsShelfCover: Bool?
     /// "Remove from all devices" was chosen then. The other devices let go of their copies.
     var removedAt: Date?
 
@@ -73,6 +75,7 @@ struct CloudRecord: Codable, Equatable {
         self.owner = owner
         entryId = book.shelfEntryId
         bookId = book.auroraBookId
+        keepsShelfCover = book.keepsShelfCover
     }
 
     func isFor(_ reader: UUID) -> Bool { owner == nil || owner == reader }

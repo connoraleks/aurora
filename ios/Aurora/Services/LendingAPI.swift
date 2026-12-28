@@ -73,6 +73,21 @@ extension AuroraAPI {
         try await loan { try await client.rpc("answer_loan_request", params: Params(p_loan: id, p_lend: lend)).execute() }
     }
 
+    /// Undo after "Not now": the friend is back where they were in line.
+    func undoLoanNotNow(_ id: UUID) async throws {
+        try await loan { try await client.rpc("undo_loan_not_now", params: LoanParam(p_loan: id)).execute() }
+    }
+
+    /// "Not now" to a friend who asked, with Undo for a few seconds.
+    @MainActor
+    func sayNotNow(_ id: UUID, shelf: ShelfModel) async throws {
+        try await answerLoanRequest(id, lend: false)
+        ShelfUndo.shared.show(Lending.saidNotNow) {
+            try await self.undoLoanNotNow(id)
+            await shelf.reloadLoans()
+        }
+    }
+
     /// Asks whoever has your book for it back, with a word if you like. It's yours until you lend it again.
     func askForBookBack(_ id: UUID, note: String) async throws {
         struct Params: Encodable { let p_loan: UUID; let p_note: String? }

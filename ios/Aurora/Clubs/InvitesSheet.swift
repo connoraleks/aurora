@@ -12,6 +12,8 @@ struct InvitesSheet: View {
     @State private var role: ClubRole = .member
     @State private var days = 7
     @State private var working = false
+    /// The invite whose link was copied last.
+    @State private var copied: UUID?
     @State private var error: String?
 
     init(api: AuroraAPI, clubId: UUID, invites: [ClubInvite], canGrantAdmin: Bool, onChange: @escaping () async -> Void) {
@@ -71,7 +73,11 @@ struct InvitesSheet: View {
                                     Label("Share", systemImage: "square.and.arrow.up")
                                 }
                                 .buttonStyle(.smallPill(selected: true))
-                                Button("Copy link") { UIPasteboard.general.url = invite.link }
+                                Button(copied == invite.id ? "Copied" : "Copy link") {
+                                    UIPasteboard.general.url = invite.link
+                                    copied = invite.id
+                                    UIAccessibility.post(notification: .announcement, argument: "Copied")
+                                }
                                     .buttonStyle(.smallPill)
                                 Spacer()
                                 Button("Revoke") { revoke(invite) }

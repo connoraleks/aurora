@@ -21,6 +21,8 @@ struct MainTabView: View {
     @State private var insets = EdgeInsets()
     @State private var windowSize = CGSize.zero
     @State private var reselect = TabReselect()
+    /// Where the arrow on a tab that a link opened goes back to.
+    @State private var tabReturn = TabReturn()
     @State private var showsSettings = false
     @State private var makeItYours: MakeItYoursOpening?
     /// Where each tab's toolbar buttons end in the Duo's side column, so the rail keeps clear.
@@ -44,7 +46,19 @@ struct MainTabView: View {
     /// page behind Home's "This week" card and your own profile. Search sits apart from the
     /// four (iOS draws it as its own round button at the end of the bar; the website has a
     /// box in its header and a round button by its phone tab bar).
-    enum Tab: String, Hashable { case home, shelf, social, you, search }
+    enum Tab: String, Hashable {
+        case home, shelf, social, you, search
+
+        var title: String {
+            switch self {
+            case .home: "Home"
+            case .shelf: "Library"
+            case .social: "Social"
+            case .you: "You"
+            case .search: "Search"
+            }
+        }
+    }
 
     init(api: AuroraAPI) {
         self.api = api
@@ -83,6 +97,7 @@ struct MainTabView: View {
             .environment(reselect)
             .environment(columnToolbar)
             .environment(\.usesSideColumn, usesRail)
+            .environment(\.tabBack, tabBack)
             // Nil until `onAppear` below has claimed the place for whoever is signed in now,
             // so a tab that shows before then doesn't bring back someone else's pages.
             .environment(\.lastPlaceOwner, LastPlace.owner(saved: placeOwner, stamp: placeStamp, signedIn: api.placeOwner))
@@ -196,6 +211,7 @@ struct MainTabView: View {
             }
         }
         .onChange(of: links.pending, initial: true) { _, route in
+            let from = selection
             switch route {
             case .stats, .goals, .history:
                 // HomeView pushes the page and clears the link.
@@ -280,7 +296,12 @@ struct MainTabView: View {
             // The tab a link leads to opens the way the link says, not on the pages it had
             // open last time (LastPlace).
             if route != nil { PlaceLinks.shared.followed(to: selection) }
+            if route != nil, links.leavesWayBack {
+                links.leavesWayBack = false
+                tabReturn.followed(from: from, to: selection)
+            }
         }
+        .onChange(of: selection) { _, tab in tabReturn.showing(tab) }
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
     }
 
@@ -491,6 +512,11 @@ struct MainTabView: View {
     private func showFirstScreen(_ tab: Tab) {
         selection = tab
         reselect.reselect(tab)
+    }
+
+    /// Back to the tab a link was tapped on, as it was left.
+    private var tabBack: TabBack? {
+        tabReturn.origin.map { tab in TabBack(title: tab.title) { selection = tab } }
     }
 
     /// Opens the Social tab on Friends, Clubs or Messages.
