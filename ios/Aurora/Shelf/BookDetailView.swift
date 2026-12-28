@@ -198,6 +198,11 @@ struct BookDetailView: View {
             }
             events = (try? await api.progressEvents(shelfEntryId: entryId)) ?? events
         }
+        // A move taken back changes where you are among the readers of this book.
+        .onChange(of: ShelfUndo.shared.undone) {
+            guard let bookId else { return }
+            Task { await model.reloadPeople(api: api, bookId: bookId) }
+        }
         // A friend's copy asked for on the page over this one, or given back here.
         .onChange(of: shelf.borrowing) {
             guard let bookId else { return }
@@ -1173,9 +1178,12 @@ struct BookDetailView: View {
     private func setStatus(_ entry: ShelfEntry, _ status: String) {
         Motion.run { shelf.setStatus(entryId: entry.id, status: status) }
         Task {
+            let point = await api.shelfUndoPoint(entry.id)
             let ok = await performed($error) { try await api.setStatus(shelfEntryId: entry.id, status: status) }
             let settled = Motion.run { shelf.statusAnswered(entryId: entry.id, status: status, saved: ok) }
-            if settled { await shelf.refresh() }
+            guard settled else { return }
+            if ok { ShelfUndo.shared.moved(entry.id, to: status, from: point, api: api) }
+            await shelf.refresh()
         }
     }
 

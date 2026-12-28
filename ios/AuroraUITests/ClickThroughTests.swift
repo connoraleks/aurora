@@ -52,6 +52,26 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(text("47%").waitForExistence(timeout: 20), "the book page doesn't show the new place")
     }
 
+    func testTakeBackABookFinishedByMistake() {
+        open("book")
+        let log = app.buttons["Log progress"].firstMatch
+        reach(log)
+        log.tap()
+        XCTAssertTrue(app.navigationBars["Log progress"].waitForExistence(timeout: 20))
+        let finished = app.buttons["I finished the book"].firstMatch
+        reach(finished)
+        finished.tap()
+        XCTAssertTrue(app.navigationBars["Log progress"].waitForNonExistence(timeout: 20), "the log sheet stayed open")
+        XCTAssertTrue(text("Finished. Nice one!").waitForExistence(timeout: 20), "finishing says nothing")
+        keepPicture("finish-undo")
+        // The note is one element for VoiceOver, with Undo at its end.
+        text("Undo").coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+        // Back where the reader was, and reading it again.
+        XCTAssertTrue(app.buttons["Status: Reading"].firstMatch.waitForExistence(timeout: 20), "the book stayed in Read")
+        XCTAssertTrue(text("42%").waitForExistence(timeout: 20), "the reader's place didn't come back")
+        keepPicture("finish-undone")
+    }
+
     func testKeepBooksInICloudAndOpenOneFromThere() {
         open("library", ["-showcaseCloud", "ask"])
         let yes = app.buttons["Keep in iCloud"].firstMatch

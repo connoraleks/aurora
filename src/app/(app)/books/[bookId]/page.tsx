@@ -64,11 +64,12 @@ import { loadMyFinishMoment } from "@/lib/finish-moment";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { toggleShelfBookAction } from "../../shelf/actions";
-import { removeFromShelfAction, updateShelfAction } from "../actions";
+import { removeFromShelfAction, undoShelfMoveAction, updateShelfAction } from "../actions";
 import { AddToLibrary } from "./add-to-library";
 import { ChaptersPanel } from "./chapters-panel";
 import { CatchUpForm } from "./comic-panel";
 import { Popover } from "@/components/ui/popover";
+import { SaveForm } from "@/components/ui/save-form";
 import { GetACopyCard } from "./get-a-copy";
 import { ProgressLogger } from "./progress-logger";
 import { StartTimerButton } from "./start-timer";
@@ -415,7 +416,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                       const on = c.entryIds.includes(shelf.id);
                       return (
                         <li key={c.id}>
-                          <form action={toggleShelfBookAction}>
+                          <SaveForm action={toggleShelfBookAction}>
                             <input type="hidden" name="shelfId" value={c.id} />
                             <input type="hidden" name="entryId" value={shelf.id} />
                             <input type="hidden" name="bookId" value={book.id} />
@@ -430,7 +431,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                               {on ? "✓ " : "+ "}
                               {c.name}
                             </Button>
-                          </form>
+                          </SaveForm>
                         </li>
                       );
                     })}
@@ -484,14 +485,14 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                     : "Off. Friends and clubmates who can see your library see this book."
                 }
               >
-                <form action={updateShelfAction}>
+                <SaveForm action={updateShelfAction}>
                   <input type="hidden" name="shelfId" value={shelf.id} />
                   <input type="hidden" name="bookId" value={book.id} />
                   <input type="hidden" name="private" value={isPrivate ? "off" : "on"} />
                   <Button type="submit" size="sm" variant="secondary" aria-pressed={isPrivate} className="shrink-0 whitespace-nowrap">
                     {isPrivate ? "Turn off" : "Turn on"}
                   </Button>
-                </form>
+                </SaveForm>
               </MoreControlRow>
             )}
 
@@ -501,14 +502,14 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                 label="Spoiler shield"
                 note={shelf.spoiler_shield ? "On. Club discussion past your place stays hidden." : "Off. You see all club discussion, even what's ahead."}
               >
-                <form action={updateShelfAction}>
+                <SaveForm action={updateShelfAction}>
                   <input type="hidden" name="shelfId" value={shelf.id} />
                   <input type="hidden" name="bookId" value={book.id} />
                   <input type="hidden" name="spoilerShield" value={shelf.spoiler_shield ? "off" : "on"} />
                   <Button type="submit" size="sm" variant="secondary" aria-pressed={shelf.spoiler_shield} className="shrink-0 whitespace-nowrap">
                     {shelf.spoiler_shield ? "Turn off" : "Turn on"}
                   </Button>
-                </form>
+                </SaveForm>
               </MoreControlRow>
             )}
 
@@ -744,20 +745,20 @@ function StateCard({
           status === "reading" ? (
             <>
               {timer !== "this" && comic?.kind !== "issue" && <StartTimerButton shelfId={shelf.id} replacing={timer === "other"} auto={startsTimer} />}
-              <form action={updateShelfAction}>
+              <SaveForm action={updateShelfAction} undo={undoShelfMoveAction}>
                 {ids}
                 <input type="hidden" name="status" value="finished" />
                 <Button type="submit" variant="secondary">
                   {comic?.kind === "issue" ? "I read it" : "I finished it"}
                 </Button>
-              </form>
+              </SaveForm>
             </>
           ) : status === "want_to_read" ? (
-            <form action={updateShelfAction} className="order-first">
+            <SaveForm action={updateShelfAction} undo={undoShelfMoveAction} className="order-first">
               {ids}
               <input type="hidden" name="status" value="reading" />
               <Button type="submit">Start reading</Button>
-            </form>
+            </SaveForm>
           ) : null
         }
       >
@@ -789,37 +790,37 @@ function StatusMenu({ shelf, bookId, issue }: { shelf: ShelfEntry; bookId: strin
       {(["reading", "want_to_read"] as const)
         .filter((s) => s !== shelf.status)
         .map((s) => (
-          <form key={s} action={updateShelfAction}>
+          <SaveForm key={s} action={updateShelfAction} undo={undoShelfMoveAction}>
             {ids}
             <input type="hidden" name="status" value={s} />
             <PendingButton type="submit" className={menuItem}>
               {s === "reading" ? (shelf.status === "finished" ? "Reading it again" : "Reading now") : "Want to read"}
             </PendingButton>
-          </form>
+          </SaveForm>
         ))}
       {shelf.status === "finished" ? (
         <FinishedEarlierForm shelfId={shelf.id} bookId={bookId} label="Change finish date" current={shelf.finished_on} />
       ) : (
         <>
-          <form action={updateShelfAction}>
+          <SaveForm action={updateShelfAction} undo={undoShelfMoveAction}>
             {ids}
             <input type="hidden" name="status" value="finished" />
             <input type="hidden" name="finishedWhen" value="today" />
             <PendingButton type="submit" className={menuItem}>
               {issue ? "Read it today" : "Finished it today"}
             </PendingButton>
-          </form>
+          </SaveForm>
           <FinishedEarlierForm shelfId={shelf.id} bookId={bookId} label={issue ? "Read it before…" : "Finished it before…"} current={null} />
         </>
       )}
       {shelf.status !== "did_not_finish" && (
-        <form action={updateShelfAction}>
+        <SaveForm action={updateShelfAction} undo={undoShelfMoveAction}>
           {ids}
           <input type="hidden" name="status" value="did_not_finish" />
           <PendingButton type="submit" className={menuItem}>
             Did not finish
           </PendingButton>
-        </form>
+        </SaveForm>
       )}
     </Popover>
   );
@@ -856,13 +857,13 @@ function MoreMenu({ shelf, book }: { shelf: ShelfEntry; book: BookRow }) {
       )}
       <details className="group rounded-lg">
         <summary className={cn(menuItem, "cursor-pointer list-none text-danger")}>Remove from library…</summary>
-        <form action={removeFromShelfAction} className="flex flex-col gap-2 px-3 pt-1 pb-2">
+        <SaveForm action={removeFromShelfAction} className="flex flex-col gap-2 px-3 pt-1 pb-2">
           <input type="hidden" name="shelfId" value={shelf.id} />
           <p className="text-xs text-ink-muted">This takes it off your shelves and deletes your log, rating and review for it.</p>
           <Button type="submit" size="sm" variant="danger">
             Remove it
           </Button>
-        </form>
+        </SaveForm>
       </details>
     </Popover>
   );
@@ -949,7 +950,7 @@ function FinishedEarlierForm({
   return (
     <details className="group rounded-xl">
       <summary className={cn(menuItem, "cursor-pointer list-none")}>{label}</summary>
-      <form action={updateShelfAction} className="mt-2 flex flex-col gap-2 px-3 pb-2">
+      <SaveForm action={updateShelfAction} undo={undoShelfMoveAction} className="mt-2 flex flex-col gap-2 px-3 pb-2">
         <input type="hidden" name="shelfId" value={shelfId} />
         <input type="hidden" name="bookId" value={bookId} />
         <input type="hidden" name="status" value="finished" />
@@ -964,7 +965,7 @@ function FinishedEarlierForm({
         <Button type="submit" size="sm" variant="secondary">
           Save
         </Button>
-      </form>
+      </SaveForm>
     </details>
   );
 }

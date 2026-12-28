@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { updateShelfAction } from "@/app/(app)/books/actions";
+import { undoShelfMoveAction, updateShelfAction } from "@/app/(app)/books/actions";
 import { bookMenuStateAction, quickLendAction, quickRemoveAction } from "@/app/(app)/books/menu-actions";
 import { toggleShelfBookAction, unstackBooksAction } from "@/app/(app)/shelf/actions";
 import { HoldMenu, MenuDivider, menuHeadingClass, menuItemClass } from "@/components/ui/hold-menu";
 import { Forward } from "@/components/ui/menu-icons";
 import { PendingButton } from "@/components/ui/pending-button";
+import { save } from "@/components/ui/save-form";
 import { useQuickShelve } from "@/components/use-quick-shelve";
 import { LENDING_COPY, type LendMenu } from "@/domain/lending";
 import { cn } from "@/lib/cn";
@@ -115,8 +116,8 @@ export function BookMenu({
   }
 
   async function moved(fd: FormData) {
-    await updateShelfAction(fd);
-    if (elsewhere) router.refresh();
+    // The menu is on its way out: the note at the foot of the window says how it went, with Undo.
+    if ((await save(() => updateShelfAction(fd), undoShelfMoveAction)) && elsewhere) router.refresh();
   }
 
   const hidden = entry && (
@@ -187,7 +188,7 @@ export function BookMenu({
                 <form
                   key={s.id}
                   action={async (fd) => {
-                    await toggleShelfBookAction(fd);
+                    if (!(await save(() => toggleShelfBookAction(fd)))) return;
                     if (elsewhere) router.refresh();
                     // Asked for when it opened: show the change here too.
                     setLoaded((now) => now && { ...now, shelves: now.shelves.map((x) => (x.id === s.id ? { ...x, on: !s.on } : x)) });
@@ -259,8 +260,7 @@ export function BookMenu({
             (confirmRemove ? (
               <form
                 action={async (fd) => {
-                  await quickRemoveAction(fd);
-                  close();
+                  if (await save(() => quickRemoveAction(fd))) close();
                 }}
                 className="flex items-center gap-2 px-3 py-1.5"
               >

@@ -1,9 +1,11 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Star } from "@/components/star-rating";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
+import { save } from "@/components/ui/save-form";
+import { useKeptForm } from "@/components/use-kept-form";
 import { MAX_MOODS, MOODS, PACES, formatStars, type Mood, type Pace } from "@/domain/reviews";
 import { cn } from "@/lib/cn";
 import { clearReviewAction, removeFromShelfAction, saveReviewAction, type FormState } from "../actions";
@@ -69,26 +71,19 @@ export function ReviewForm({
   const [hasSaved, setHasSaved] = useState(
     initial.rating != null || !!initial.review || initial.moods.length > 0 || initial.pace != null,
   );
-  const formRef = useRef<HTMLFormElement>(null);
-  const [state, action, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
-    const res = await saveReviewAction(prev, fd);
-    if (res.ok) {
-      setHasSaved(
-        !!fd.get("rating") || !!String(fd.get("review") ?? "").trim() || fd.getAll("moods").length > 0 || !!fd.get("pace"),
-      );
-    }
-    return res;
-  }, {});
+  const { state, pending, form } = useKeptForm<FormState>(saveReviewAction, {}, (_result, fd) =>
+    setHasSaved(!!fd.get("rating") || !!String(fd.get("review") ?? "").trim() || fd.getAll("moods").length > 0 || !!fd.get("pace")),
+  );
 
   const onCleared = () => {
     setRating(null);
     setMoods([]);
     setPace(null);
     setHasSaved(false);
-    const form = formRef.current;
-    if (form) {
-      (form.elements.namedItem("review") as HTMLTextAreaElement).value = "";
-      (form.elements.namedItem("spoilers") as HTMLInputElement).checked = false;
+    const el = form.ref.current;
+    if (el) {
+      (el.elements.namedItem("review") as HTMLTextAreaElement).value = "";
+      (el.elements.namedItem("spoilers") as HTMLInputElement).checked = false;
     }
   };
 
@@ -96,7 +91,7 @@ export function ReviewForm({
     setMoods((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : cur.length >= MAX_MOODS ? cur : [...cur, m]));
 
   return (
-    <form ref={formRef} action={action} className="flex flex-col gap-6">
+    <form {...form} className="flex flex-col gap-6">
       <input type="hidden" name="shelfId" value={shelfId} />
       <input type="hidden" name="bookId" value={bookId} />
       <input type="hidden" name="rating" value={rating ?? ""} />
@@ -202,7 +197,7 @@ function RemoveReview({
         onCleared();
       }
     });
-  const removeBook = () => start(() => removeFromShelfAction(ids()));
+  const removeBook = () => start(async () => void (await save(() => removeFromShelfAction(ids()))));
 
   if (!confirming) {
     return (

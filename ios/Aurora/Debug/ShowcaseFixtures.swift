@@ -1533,6 +1533,17 @@ enum ShowcaseFixtures {
         return new
     }
 
+    /// shelf_undo_point and undo_shelf_move: how one of your books stood, and back to it.
+    static func shelfUndo(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) -> [String: Any]? {
+        guard let entry = (params["p_user_book"] as? String)?.lowercased(),
+              let i = store["user_books"]?.firstIndex(where: { ($0["id"] as? String)?.lowercased() == entry }) else { return nil }
+        guard let point = params["p_point"] as? [String: Any] else {
+            return (store["user_books"]?[i] ?? [:]).filter { ["status", "progress_percent", "finished_on", "updated_at"].contains($0.key) }
+        }
+        store["user_books"]![i].merge(point) { _, was in was }
+        return nil
+    }
+
     /// start_, pause_ and resume_reading_timer, on the one row of `reading_timers`.
     static func timer(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) {
         if name == "start_reading_timer" {
@@ -1562,6 +1573,10 @@ enum ShowcaseFixtures {
             if let i = store["user_books"]?.firstIndex(where: { ($0["id"] as? String)?.lowercased() == entryId.lowercased() }) {
                 store["user_books"]![i]["progress_percent"] = percent
                 store["user_books"]![i]["updated_at"] = ago(minutes: 0)
+                if percent >= 100 {
+                    store["user_books"]![i]["status"] = "finished"
+                    store["user_books"]![i]["finished_on"] = day(0)
+                }
             }
             var saved = row
             saved["id"] = Int.random(in: 1000 ... 9999)

@@ -455,6 +455,12 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, Data("null".utf8), [:])
             }
+            // Undo after a book moved.
+            if name == "shelf_undo_point" || name == "undo_shelf_move" {
+                let point = lock.withLock { ShowcaseFixtures.shelfUndo(name, params: params, store: &store) }
+                log("RPC \(name) ok")
+                return (200, point.map { json($0) } ?? Data("null".utf8), [:])
+            }
             // Your lending shelf, kept as you change it.
             if name == "my_lending" || name == "set_lending" {
                 let rows = lock.withLock { ShowcaseFixtures.lending(name, params: params, store: &store) }

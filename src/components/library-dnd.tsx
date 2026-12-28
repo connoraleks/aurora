@@ -201,8 +201,8 @@ function ShelfDrop({ shelf }: { shelf: { id: string; name: string } }) {
         lib.setDragging(null);
         if (!book) return;
         start(async () => {
-          await toggleShelfBookAction(form({ shelfId: shelf.id, entryId: book.entryId, bookId: book.bookId, on: "true" }));
-          lib.toast(`Added to ${shelf.name}`);
+          const { error } = await toggleShelfBookAction(form({ shelfId: shelf.id, entryId: book.entryId, bookId: book.bookId, on: "true" }));
+          lib.toast(error ?? `Added to ${shelf.name}`);
         });
       }}
     >

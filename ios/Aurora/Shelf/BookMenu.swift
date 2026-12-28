@@ -1,3 +1,4 @@
+import Supabase
 import SwiftUI
 
 /// What happens when you hold a book, anywhere it shows: a lifted preview and a menu. One of
@@ -78,35 +79,24 @@ final class BookActions {
             sheet = .finishDate(entry)
             return
         }
-        let previous = entry.status
         // On screen at once; the save follows, and the reload after it puts things right if it failed.
         Motion.run { shelf?.setStatus(status, for: [entry.id]) }
         Haptics.success()
         Task {
+            let point = await api.shelfUndoPoint(entry.id)
             await perform(binding(\.error)) { try await self.api.setStatus(shelfEntryId: entry.id, status: status) }
             await shelf?.refresh()
             guard error == nil else { return }
-            show("Moved to \(Self.statusLabel(status))") {
-                if previous == "finished" {
-                    // Back to Read: the date sheet keeps the finish date honest.
-                    if let fresh = self.shelf?.entry(id: entry.id) { self.sheet = .finishDate(fresh) }
-                } else {
-                    try? await self.api.setStatus(shelfEntryId: entry.id, status: previous)
-                    await self.shelf?.refresh()
-                }
-            }
+            ShelfUndo.shared.moved(entry.id, to: status, from: point, api: api)
         }
     }
 
     func finishToday(_ entry: ShelfEntry) {
-        // The finish moment says it with a stamp and its own buzz; without one, a note does.
+        // The finish moment has its own buzz.
         let stamps = FinishMoment.shared.willPlay(for: entry)
         Task {
             await perform(binding(\.error)) { try await self.api.finishToday(entry, via: .other) }
-            if error == nil, !stamps {
-                Haptics.success()
-                show("Finished. Nice one!")
-            }
+            if error == nil, !stamps { Haptics.success() }
             await shelf?.refresh()
         }
     }
@@ -170,6 +160,7 @@ final class BookActions {
 
     func show(_ text: String, undo: (@MainActor () async -> Void)? = nil) {
         let toast = Toast(text: text, undo: undo)
+        ShelfUndo.shared.clear()
         Motion.run { self.toast = toast }
         Task {
             try? await Task.sleep(for: .seconds(undo == nil ? 2.5 : 5))
@@ -433,6 +424,18 @@ private struct BookActionsHost: ViewModifier {
     @Bindable var actions: BookActions
     @Environment(ShelfModel.self) private var shelf
     @Environment(LibraryStore.self) private var library
+    private var moves: ShelfUndo { .shared }
+
+    private func toast(for note: ShelfUndo.Note) -> BookActions.Toast {
+        guard let undo = note.undo else { return .init(text: note.text) }
+        return .init(text: note.text, undo: { await takeBack(undo) })
+    }
+
+    private func takeBack(_ undo: @escaping ShelfUndo.Undo) async {
+        await perform($actions.error) { try await undo() }
+        await shelf.refresh()
+        moves.takenBack()
+    }
 
     func body(content: Content) -> some View {
         content
@@ -503,7 +506,15 @@ private struct BookActionsHost: ViewModifier {
                     UndoToast(toast: toast) { actions.toast = nil }
                         .padding(.bottom, 12)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if let note = moves.note {
+                    UndoToast(toast: toast(for: note)) { moves.clear() }
+                        .padding(.bottom, 12)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
+            }
+            // One note at a time: the newest.
+            .onChange(of: moves.note?.id) { _, new in
+                if new != nil { actions.toast = nil }
             }
             .errorAlert($actions.error)
     }
@@ -544,8 +555,11 @@ extension BookActions {
         let changing = entries.filter { $0.status != status }
         // On screen at once (a plain status; "Read" also needs the date the save sets).
         if status != "finished" { Motion.run { shelf?.setStatus(status, for: changing.map(\.id)) } }
+        // Every book's place and dates, for Undo; one that can't be had leaves the Undo out.
+        var points: [(UUID, AnyJSON)] = []
         await perform(binding(\.error)) {
             for entry in changing {
+                if let point = await self.api.shelfUndoPoint(entry.id) { points.append((entry.id, point)) }
                 if status == "finished" {
                     // Several at once: read before, date unknown (as after an import). Each
                     // book's page can set the real date.
@@ -559,12 +573,13 @@ extension BookActions {
         guard error == nil else { return }
         Haptics.success()
         let label = status == "finished" ? "Read" : Self.statusLabel(status)
-        let previous = Dictionary(uniqueKeysWithValues: changing.map { ($0.id, $0.status) })
-        // Undo only between plain statuses; un-finishing would lose finish dates.
         var undo: (@MainActor () async -> Void)?
-        if status != "finished" && !previous.values.contains("finished") {
-            undo = {
-                for (id, old) in previous { try? await self.api.setStatus(shelfEntryId: id, status: old) }
+        if !points.isEmpty, points.count == changing.count {
+            undo = { [points] in
+                await perform(self.binding(\.error)) {
+                    // Last moved, first back, so each finds the shelf as it left it.
+                    for (id, point) in points.reversed() { try await self.api.undoShelfMove(id, to: point) }
+                }
                 await self.shelf?.refresh()
             }
         }
