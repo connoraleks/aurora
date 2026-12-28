@@ -686,6 +686,7 @@ final class ReadAlong {
         lastFollowed = now()
         hearSound()
         let at = spokenAt ?? (follower?.seconds ?? 0) - Self.usualLateness
+        if let tag = matcher.lastTag { follower?.hear(tag: tag.words, wasSaid: tag.wasSaid) }
         follower?.hear(word: newest, at: at)
         tick()
     }
