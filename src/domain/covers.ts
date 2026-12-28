@@ -130,6 +130,17 @@ export function titleKey(title: string): string {
     .trim();
 }
 
+/**
+ * The title to save instead of `saved`, or null to keep it: only for a book still under the
+ * work's original title, and never just to drop its first "A" or "The", which Open Library
+ * files apart from the title on some editions ("A Short Stay in Hell" became "Short Stay in Hell").
+ */
+export function titleToSave(saved: string, workTitle: string | null, localTitle: string | null): string | null {
+  const key = titleKey(saved);
+  if (!localTitle || key !== titleKey(workTitle ?? "")) return null;
+  return key.replace(/^(a|an|the) /, "") === titleKey(localTitle) ? null : localTitle;
+}
+
 const AUDIO = /audio|audible|\bmp3\b|\bcd\b|cassette|tantor|recorded books|brilliance|blackstone|podium audio/i;
 const LARGE_PRINT = /large print|large type|thorndike|wheeler publishing|center point/i;
 const STUDY = /study guide|summary of|sparknotes|cliffsnotes|workbook/i;
@@ -273,9 +284,14 @@ export function isTinyCover(facts: CoverFacts | null): boolean {
   return !!facts && facts.height > 0 && facts.height < CLEAN_MIN_HEIGHT;
 }
 
-/** Whether a cover can stand in for a library scan: not a scan itself, book-shaped, not tiny. */
+/** Narrower than this is a phone's screenshot (9:16 or taller), not a book's front. */
+const CLEAN_MIN_SHAPE = 0.58;
+
+/** Whether a cover can stand in for another: not a library scan, book-shaped, not tiny. */
 export function isCleanCover(facts: CoverFacts | null): boolean {
-  return !!facts && facts.height >= CLEAN_MIN_HEIGHT && isPortraitCover(facts) && !isLibraryScan(facts);
+  return (
+    !!facts && facts.height >= CLEAN_MIN_HEIGHT && facts.width / facts.height >= CLEAN_MIN_SHAPE && isPortraitCover(facts) && !isLibraryScan(facts)
+  );
 }
 
 /**
