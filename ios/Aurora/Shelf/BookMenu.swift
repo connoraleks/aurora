@@ -452,7 +452,7 @@ private struct BookActionsHost: ViewModifier {
                 case .cover(let entry):
                     CoverPickerSheet(api: actions.api, bookId: entry.bookId, title: entry.book.title,
                                      onPicked: { shelf.setOwnCover(bookId: entry.bookId, url: $0) },
-                                     epubCover: library.readable(for: entry.id).flatMap(library.coverImage)) {
+                                     file: library.fileCover(for: entry)) {
                         await shelf.refresh()
                     }
                 case .newShelf(let entry):

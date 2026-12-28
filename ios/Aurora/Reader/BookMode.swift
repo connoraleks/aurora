@@ -102,7 +102,8 @@ enum BookModeText {
 }
 
 /// The art on a closed book or comic: the cover the reader sees everywhere else, which is their
-/// pick for this copy, else the file's own. With a pick, never the file's own while the pick
+/// pick for this copy, or the book's from before the file was added (`ShelfModel.coverURL(over:)`,
+/// the `pick` here), else the file's own. With a pick, never the file's own while the pick
 /// loads (it showed first and then swapped, Connor 2026-12-16): the copy Home or the Library
 /// already drew stands in, or a plain dark cover until it comes.
 struct ClosedCoverArt {
@@ -142,10 +143,12 @@ struct ClosedCoverArt {
 }
 
 extension ShelfModel {
-    /// The reader's own pick of cover art for a copy, if any.
-    func pickedCoverURL(entry id: UUID?) -> URL? {
-        guard let id else { return nil }
-        return entries.first(where: { $0.id == id })?.ownCoverUrl.flatMap(URL.init(string:))
+    /// The cover the reader sees everywhere else, when that isn't the one inside `file`: their
+    /// pick of cover art, or the book's own cover from before the file was added.
+    func coverURL(over file: LocalBook?) -> URL? {
+        guard let file, let id = file.shelfEntryId, let entry = entries.first(where: { $0.id == id }),
+              !file.showsItsCover(for: entry) else { return nil }
+        return entry.coverUrl.flatMap(URL.init(string:))
     }
 }
 
