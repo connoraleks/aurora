@@ -1194,14 +1194,18 @@ enum ShowcaseFixtures {
 
     /// Discover's rows: the big cards, then a row of small ones. Books Sam doesn't have.
     private static func suggestionRows() -> [[String: Any]] {
-        let new = catalog.filter { $0.shelf == nil }.map { b -> [String: Any] in
+        let unread: [CatalogBook] = catalog.filter { $0.shelf == nil }
+        let new = unread.dropLast().map { b -> [String: Any] in
             [
                 "key": "tx:\(b.title)", "candidate": candidate(b), "reason": "Because you loved The Lantern Keeper",
                 "pages": 412, "moods": ["dark", "tense"], "genres": ["mystery"], "social": "Priya wants to read it",
             ]
         }
-        // Sam's own books among them: an award's list leaves nobody out.
-        let honored: [CatalogBook] = Array(catalog.filter { $0.shelf == "finished" }) + Array(catalog.filter { $0.shelf == nil }.prefix(4))
+        // Sam's own books among them: an award's list leaves nobody out. None is in the rows above
+        // as well, since turning one down there leaves it on the award's list.
+        var honored: [CatalogBook] = catalog.filter { $0.shelf == "finished" }
+        honored += catalog.filter { $0.shelf == "reading" }
+        honored += unread.suffix(1)
         return [
             ["id": "picked", "title": "Picked for you", "items": Array(new.prefix(3))],
             ["id": "loved", "title": "Because you loved The Lantern Keeper", "items": Array(new.dropFirst(3))],
