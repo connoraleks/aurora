@@ -462,6 +462,11 @@ enum ShowcaseRouter {
                 log("RPC \(name) -> \(stack)")
                 return (200, json(stack), [:])
             }
+            // Your own order, kept as you drag.
+            if lock.withLock({ ShowcaseFixtures.reorder(name, params: params, store: &store) }) {
+                log("RPC \(name) ok")
+                return (200, Data("null".utf8), [:])
+            }
             // Nothing is locked once Sam's spoiler shield is off.
             if name == "discussion_summary", lock.withLock({ (store["user_books"] ?? []).contains { $0["spoiler_shield"] as? Bool == false } }) {
                 log("RPC \(name) -> all of it")
