@@ -16,6 +16,7 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env: { ANDROID_AVD_HOME: /home/runner/avd }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -30,11 +31,12 @@ jobs:
           B=$ANDROID_HOME/cmdline-tools/latest/bin
           (yes | $B/sdkmanager --install emulator platform-tools "system-images;android-36;google_apis;x86_64" >/dev/null) & emu=$!
           (cd android-trial && gradle --console=plain -q :app:assembleRelease -x lintVitalRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease)
-          wait $emu; echo no | $B/avdmanager create avd -n trial -k "system-images;android-36;google_apis;x86_64" -d pixel_7
+          mkdir -p "$ANDROID_AVD_HOME"; wait $emu; echo no | $B/avdmanager create avd -n trial -k "system-images;android-36;google_apis;x86_64" -d pixel_7
       - name: Run it
         run: |
           export PATH=$PATH:$ANDROID_HOME/platform-tools
           ($ANDROID_HOME/emulator/emulator -avd trial -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &)
+          sleep 5; pgrep -f 'avd trial' >/dev/null || { cat emulator.log; exit 1; }
           timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
           timeout 600 android-trial/run.sh
       - name: Leave the pictures
