@@ -5,7 +5,8 @@ import { NewDot, SuggestionActions } from "@/components/suggestion-menu";
 import { BookCover } from "@/components/ui/book-cover";
 import { PendingButton } from "@/components/ui/pending-button";
 import { buttonClasses } from "@/components/ui/button";
-import type { OutsideRating, Suggestion, SuggestionRow } from "@/domain/discovery";
+import type { OutsideRating, RowId, Suggestion, SuggestionRow } from "@/domain/discovery";
+import { LIBRARY_STATUS_LABELS } from "@/domain/search";
 import { formatCount } from "@/domain/words";
 import { cn } from "@/lib/cn";
 import type { OpenRound } from "@/lib/discovery";
@@ -50,6 +51,14 @@ function QuickAdd({ item }: { item: Suggestion }) {
   const c = item.candidate;
   const round =
     "grid size-8 place-items-center rounded-full bg-bg/70 text-ink ring-1 ring-white/25 backdrop-blur-sm transition-colors hover:bg-primary hover:text-primary-ink";
+  // On a page that shows the reader's own books too: past "want to read" there's nothing to add.
+  if (item.shelf && !item.onShelf) {
+    return (
+      <span className="block rounded-full bg-bg/70 px-2.5 py-1 text-xs font-semibold text-ink ring-1 ring-white/25 backdrop-blur-sm">
+        {LIBRARY_STATUS_LABELS[item.shelf]}
+      </span>
+    );
+  }
   if (item.onShelf && item.bookId) {
     return (
       <form action={startReadingAction}>
@@ -106,7 +115,7 @@ export function SuggestionCard({
             />
           </button>
         </form>
-        <NewDot itemKey={item.key} />
+        {!item.whole && <NewDot itemKey={item.key} />}
         <div className="absolute top-2 right-2">
           <QuickAdd item={item} />
         </div>
@@ -118,7 +127,7 @@ export function SuggestionCard({
         <h3 className="line-clamp-2 font-display text-[15px] leading-snug font-semibold text-ink">{c.title}</h3>
         {c.authors.length > 0 && <p className="truncate text-xs text-ink-muted">{c.authors.join(", ")}</p>}
       </div>
-      {item.reason && <p className="line-clamp-2 text-xs font-semibold text-accent">{item.reason}</p>}
+      {item.reason && <p className={cn("line-clamp-2 text-xs font-semibold", item.runnerUp ? "text-ink-muted" : "text-accent")}>{item.reason}</p>}
       {item.social && <p className="line-clamp-2 text-xs text-ink-muted">{item.social}</p>}
       {meta.length > 0 && <p className="text-xs text-ink-faint">{meta.join(" · ")}</p>}
     </article>
@@ -212,11 +221,16 @@ export function FeaturedRow({ row, rounds = [] }: { row: SuggestionRow; rounds?:
 /** How many cards a row shows before "See all". */
 export const ROW_PREVIEW = 8;
 
+/** Rows that are a taste of a page of their own. */
+const MORE: Partial<Record<RowId, { href: string; label: string }>> = {
+  awards: { href: "/shelf/discover/awards", label: "All awards" },
+};
+
 export function SuggestionRowView({ row, rounds = [] }: { row: SuggestionRow; rounds?: OpenRound[] }) {
   // By the title: a page can hold several rows of one kind ("Jonah wants to read").
   const id = `row-${row.id}-${row.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
-    <ExpandableRow id={id} title={row.title} note={row.note} count={row.items.length} preview={ROW_PREVIEW}>
+    <ExpandableRow id={id} title={row.title} note={row.note} count={row.items.length} preview={ROW_PREVIEW} more={MORE[row.id]}>
       {row.items.map((item) => (
         <SuggestionCard key={item.key} item={item} rounds={rounds} />
       ))}

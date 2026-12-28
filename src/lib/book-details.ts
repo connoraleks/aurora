@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { cache } from "react";
 import { cleanDescription, descriptionSourceUrl, sortPeople, type BookPerson, type DescriptionSource } from "@/domain/book-page";
 import { COMICS_GENRE, genre, genresFromSubjects } from "@/domain/genres";
+import { awardsOf, type BookAward } from "@/lib/award-lists";
 import { loadBookRatings, type BookRatings } from "@/lib/discovery";
 import { saveToCatalog } from "@/lib/catalog-writes";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
@@ -36,6 +37,8 @@ export interface BookDetails {
   pageCount: number | null;
   /** Length of the audiobook edition the chapter times come from, when one is known. */
   audioSeconds: number | null;
+  /** What it won, then what it was up for: "Won the Pulitzer Prize for Fiction, 2025". */
+  awards: BookAward[];
 }
 
 interface DetailsRow {
@@ -172,6 +175,7 @@ export async function loadBookDetails(supabase: SupabaseClient, bookId: string):
     publishedYear: book.published_year,
     pageCount: book.page_count,
     audioSeconds: book.audio_seconds,
+    awards: awardsOf(book),
   };
 }
 

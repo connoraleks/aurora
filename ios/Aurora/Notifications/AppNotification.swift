@@ -381,6 +381,9 @@ struct AppNotification: Codable, Identifiable, Hashable {
         /// Friends' lending shelf, a page under Social's Friends half, and one friend's copy on it.
         case lending
         case borrow(UUID)
+        /// Book awards, a page under the Library's Discover, and one award on it.
+        case awards
+        case award(String)
         /// Your own Lending shelf in the Library.
         case myLending
         /// Social's Clubs half itself (a club invite waits there).
@@ -411,7 +414,9 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "buddy-reads": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.buddyRead) ?? .friends : .friends
         case "messages": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.chat) ?? .messages : .messages
         case "notifications": return .list
-        case "shelf": return pieces[0].contains("shelf=lending") ? .myLending : nil
+        case "shelf":
+            if parts.count > 2, parts[1] == "discover", parts[2] == "awards" { return parts.count > 3 ? .award(parts[3]) : .awards }
+            return pieces[0].contains("shelf=lending") ? .myLending : nil
         case "audible": return .audibleSetup
         case "goal": return .club(.goals)
         case "reports": return .web("reports")

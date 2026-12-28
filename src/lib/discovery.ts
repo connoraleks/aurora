@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { awardLine, awardsForReader, type AwardEntry } from "@/domain/awards";
 import type { BookCandidate } from "@/domain/book-search";
 import {
   socialNames,
@@ -61,6 +62,7 @@ import {
   type SeriesStep,
 } from "@/domain/series-next";
 import { seriesOfTitles } from "@/lib/book-series";
+import { awardList } from "@/lib/award-lists";
 import { saveToCatalog } from "@/lib/catalog-writes";
 import { readerLanguage } from "@/lib/covers";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
@@ -73,6 +75,10 @@ const DAY = 86_400;
 const MONTH = 30 * DAY;
 /** Enough for "See all" to be worth opening; a row shows 8 before it. */
 const ROW_SIZE = 20;
+/** Works asked about in one search: the address would get too long past this. */
+const WORKS_AT_ONCE = 60;
+/** Years of an award Discover picks from. Its page has them all. */
+const AWARD_YEARS = 8;
 
 async function getJson(url: string, revalidate = DAY): Promise<unknown> {
   if (new URL(url).host === "openlibrary.org") return openLibraryJson(url, { timeoutMs: TIMEOUT_MS, revalidate });
@@ -223,12 +229,43 @@ async function trending(lang: string): Promise<OpenLibraryWork[]> {
   const works = parseOpenLibraryWorks(await getJson("https://openlibrary.org/trending/weekly.json?limit=60", 6 * 3600), lang);
   if (works.length === 0) return works;
   // Trending entries carry no ratings, subjects or editions, so ask the search about them.
-  const q = `key:(${works.map((w) => `/works/${w.candidate.openLibraryId}`).join(" OR ")})`;
-  const json = await quietly(getJson(searchUrl(q, { limit: works.length, lang })), null, "trending lookup");
-  const asked = new Set(((json as { docs?: { key?: unknown }[] } | null)?.docs ?? []).map((d) => String(d.key ?? "").replace(/^\/works\//, "")));
-  const full = new Map(parseOpenLibraryWorks(json, lang).map((w) => [w.candidate.openLibraryId, w]));
+  const { full, asked } = await worksById(works.flatMap((w) => w.candidate.openLibraryId ?? []), lang);
   // One the search knows but the parse left out is in another language, or an odd copy.
-  return works.flatMap((w) => full.get(w.candidate.openLibraryId) ?? (asked.has(w.candidate.openLibraryId ?? "") ? [] : [w]));
+  return works.flatMap((w) => full.get(w.candidate.openLibraryId ?? "") ?? (asked.has(w.candidate.openLibraryId ?? "") ? [] : [w]));
+}
+
+/**
+ * Works by their id, in one search call: `full` in the reader's language, and every id the search
+ * knew (`asked`). Empty when Open Library doesn't answer.
+ */
+async function worksById(ids: string[], lang: string, revalidate = DAY): Promise<{ full: Map<string, OpenLibraryWork>; asked: Set<string> }> {
+  if (ids.length === 0) return { full: new Map(), asked: new Set() };
+  const q = `key:(${ids.map((id) => `/works/${id}`).join(" OR ")})`;
+  const json = await quietly(getJson(searchUrl(q, { limit: ids.length, lang }), revalidate), null, "works lookup");
+  const docs = (json as { docs?: { key?: unknown }[] } | null)?.docs ?? [];
+  return {
+    full: new Map(parseOpenLibraryWorks(json, lang).map((w) => [w.candidate.openLibraryId ?? "", w])),
+    asked: new Set(docs.map((d) => String(d.key ?? "").replace(/^\/works\//, ""))),
+  };
+}
+
+/**
+ * Books from an award's list as suggestions, in the list's order. The list has the title and
+ * the author, so a book Open Library can't describe right now is still here, only plainer.
+ */
+export async function fromAwards(books: { entry: AwardEntry; reason: string }[], lang: string): Promise<Suggestion[]> {
+  const ids = [...new Set(books.flatMap((b) => b.entry.workId ?? []))];
+  const pages = Array.from({ length: Math.ceil(ids.length / WORKS_AT_ONCE) }, (_, i) => ids.slice(i * WORKS_AT_ONCE, (i + 1) * WORKS_AT_ONCE));
+  // Lists of past years never change, and the covers have their own upkeep.
+  const found = new Map((await Promise.all(pages.map((page) => worksById(page, lang, MONTH)))).flatMap((r) => [...r.full]));
+  return books.map(({ entry: { title, authors, won, workId }, reason }) => {
+    const work = workId ? found.get(workId) : undefined;
+    const plain = { title, subtitle: null, authors, coverUrl: null, publishedYear: null, pageCount: null, isbn13: null, openLibraryId: workId, googleBooksId: null };
+    // The award's own words in English (Open Library often adds a translator to the authors); a
+    // reader of another language gets their edition's.
+    const candidate = work ? { ...work.candidate, ...(lang === "eng" ? { title, authors } : {}) } : plain;
+    return { ...fromWork({ candidate, rating: work?.rating ?? null, wantToRead: null, genres: work?.genres ?? [] }, reason), runnerUp: !won };
+  });
 }
 
 /** Adds Open Library ratings and genres to works that lack them, in one search call. */
@@ -884,6 +921,15 @@ export async function loadDiscover(
     );
   }
 
+  // Asked for early: it waits on nothing above, and has its place further down.
+  const awardItems = opts.quick
+    ? Promise.resolve([])
+    : quietly(
+        awardBooks(taste.genres.length ? taste.genres : genresRead(shelf), outsideAvoid, opts.filters?.genre ?? null, lang).then((items) => inOrder(items, "outside")),
+        [],
+        "awards",
+      );
+
   // Picked for you: the reader's weekly Claude picks, made in the background (see src/lib/picks.ts).
   // Readers can switch them off (Settings → Privacy); then there is no row and nothing is made.
   const [picked, picksOn] = await Promise.all([
@@ -989,6 +1035,10 @@ export async function loadDiscover(
     pushRow(rows, "genre", `More ${label.toLowerCase()} for you`, null, tidy(genreOrdered[i], true));
   });
 
+  // Award winners, from the awards for the reader's genres. Mixed more than the other rows:
+  // the winners at the front stay the same all year.
+  pushRow(rows, "awards", "Award winners", "Winners and finalists you haven't read", tidy(dailyMix(await awardItems, `${seed}|awards`, 24)));
+
   // 6. Your clubs want these.
   const clubOrdered = await clubsInOrder;
   pushRow(rows, "clubs", "Your clubs want these", "On 2 or more members' wishlists", tidy(clubOrdered, false, false));
@@ -1021,11 +1071,37 @@ const ROW_ORDER: SuggestionRow["id"][] = [
   "series",
   "friends",
   "loved",
+  "awards",
   "genre",
   "together",
   "clubs",
   "trending",
 ];
+
+/** The genres somebody reads most, for a reader who never said which they like. */
+function genresRead(shelf: ShelfRow[]): string[] {
+  const counts = new Map<string, number>();
+  for (const e of shelf) if (e.status === "finished" || e.status === "reading") for (const g of (e.book.subjects ?? []).slice(0, 2)) counts.set(g, (counts.get(g) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([g]) => g);
+}
+
+/** Recent winners, then finalists, of the awards that suit these genres, the awards taking turns. */
+async function awardBooks(genres: string[], avoid: string[], filter: string | null, lang: string): Promise<Suggestion[]> {
+  const picked = awardsForReader(genres.filter((g) => !avoid.includes(g)), filter, (award, category) => awardList(award, category).length > 0);
+  // One award at a time, so every reader asks Open Library the same question and shares the answer.
+  const lists = await Promise.all(
+    picked.map(({ award, category }) => {
+      const books = awardList(award.slug, category.slug)
+        .slice(0, AWARD_YEARS)
+        .flatMap(({ year, entries }) =>
+          entries.filter((e) => e.workId).map((entry) => ({ entry, reason: awardLine(award, category, year, entry.won, "short") })),
+        );
+      return fromAwards([...books.filter((b) => b.entry.won), ...books.filter((b) => !b.entry.won)], lang);
+    }),
+  );
+  const longest = Math.max(0, ...lists.map((l) => l.length));
+  return Array.from({ length: longest }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat();
+}
 
 /** "More like this": books about the same things, then the same author. */
 export async function loadMoreLike(
@@ -1135,7 +1211,7 @@ function pushRow(
  */
 export function wearRowCovers(supabase: SupabaseClient, rows: SuggestionRow[], lang: string): Promise<void> {
   const inOrder = rows.flatMap((r) => r.items.map((s, place) => ({ s, place }))).sort((a, b) => a.place - b.place);
-  return wearLibraryCovers(supabase, inOrder.filter(({ s }) => !s.onShelf).map(({ s }) => s.candidate), lang);
+  return wearLibraryCovers(supabase, inOrder.filter(({ s }) => !s.onShelf && !s.shelf).map(({ s }) => s.candidate), lang);
 }
 
 export async function addOutsideRatings(rows: SuggestionRow[]) {

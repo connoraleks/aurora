@@ -666,6 +666,7 @@ struct BookAboutCard: View {
             }
             SeriesLineView(api: api, bookId: bookId, alignment: .leading)
             if let collects { CollectsLine(collects: collects) }
+            if let awards = details.awards, !awards.isEmpty { BookAwardLines(awards: awards) }
             if let ratings, !ratings.isEmpty {
                 BookReadersFold(ratings: ratings, open: $readersOpen)
             }
@@ -717,7 +718,7 @@ struct CollectsLine: View {
 extension BookDetails {
     /// Anything for "About this book" to show.
     var hasAbout: Bool {
-        description?.isEmpty == false || (pageCount ?? 0) > 0 || publishedYear != nil || (audioSeconds ?? 0) > 0
+        description?.isEmpty == false || (pageCount ?? 0) > 0 || publishedYear != nil || (audioSeconds ?? 0) > 0 || awards?.isEmpty == false
     }
 }
 

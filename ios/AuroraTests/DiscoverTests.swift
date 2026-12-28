@@ -71,6 +71,37 @@ final class DiscoverTests: XCTestCase {
         XCTAssertEqual(page.privacy, "The club sees what's on it.")
     }
 
+    /// What /api/v1/awards/<award> sends (src/lib/awards.ts).
+    func testAwardPageDecodes() throws {
+        func item(_ title: String, _ reason: String, _ shelf: String?) -> String {
+            """
+            {"key":"tx:a|b","bookId":null,"candidate":{"title":"\(title)","subtitle":null,"authors":["B"],"coverUrl":null,"publishedYear":null,
+             "pageCount":null,"isbn13":null,"openLibraryId":null,"googleBooksId":null},"reason":"\(reason)","people":[],"rating":null,"pages":null,
+             "moods":[],"genres":[],"social":null,"whole":true,"runnerUp":true\(shelf.map { ",\"shelf\":\"\($0)\",\"onShelf\":\($0 == "want_to_read")" } ?? "")}
+            """
+        }
+        let json = """
+        {"name":"Pulitzer Prize","about":"Since 1917.","site":"https://www.pulitzer.org","category":"fiction","view":"years","decade":2010,
+         "categories":[{"slug":"fiction","name":"Fiction"}],"decades":[2020,2010],"read":1,"total":98,
+         "rows":[{"id":"award","title":"2012","note":"No prize was given this year","items":[\(item("Read", "Finalist", "finished")),\(item("Wanted", "Finalist", "want_to_read")),\(item("New", "Finalist", nil))]}]}
+        """
+        let page = try JSONDecoder().decode(AwardPage.self, from: Data(json.utf8))
+        XCTAssertEqual(page.decades, [2020, 2010])
+        XCTAssertEqual(page.rows[0].note, "No prize was given this year")
+        XCTAssertEqual(page.rows[0].items.map(\.shelfLabel), ["Read", nil, nil])
+        XCTAssertEqual(page.rows[0].items.map(\.onShelf), [false, true, false])
+        XCTAssertTrue(page.rows[0].items.allSatisfy(\.whole))
+        XCTAssertTrue(page.rows[0].items.allSatisfy(\.runnerUp))
+        XCTAssertEqual(Awards.readLine(page.read, of: page.total), "You've read 1 of 98 winners")
+        XCTAssertEqual(Awards.readLine(1, of: 1), "You've read 1 of 1 winner")
+    }
+
+    func testAnAwardsPageOpensFromItsAddress() {
+        XCTAssertEqual(AppNotification.destination(forPath: "/shelf/discover/awards"), .awards)
+        XCTAssertEqual(AppNotification.destination(forPath: "/shelf/discover/awards/hugo?decade=1990"), .award("hugo"))
+        XCTAssertEqual(AppNotification.destination(forPath: "/shelf?shelf=lending"), .myLending)
+    }
+
     func testTasteUsesDatabaseColumnNames() throws {
         let taste = ReaderTaste(genres: ["fantasy"], avoidGenres: ["horror"], maxPages: 450, loved: [])
         let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(taste)) as? [String: Any]

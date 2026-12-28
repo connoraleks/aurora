@@ -920,6 +920,10 @@ enum ShowcaseFixtures {
             "description": row.1, "descriptionSource": "open_library",
             "genres": row.2.map { ["slug": $0.0, "label": $0.1] },
             "publishedYear": row.3, "pageCount": row.4, "audioSeconds": row.5 ?? NSNull(),
+            "awards": row.0 != pines ? [Any]() : [
+                ["text": "Won the Pulitzer Prize for Fiction, 2020", "won": true, "award": "pulitzer", "name": "Pulitzer Prize", "category": "fiction", "year": 2020],
+                ["text": "Shortlisted for the Booker Prize, 2019", "won": false, "award": "booker", "name": "Booker Prize", "category": "fiction", "year": 2019],
+            ],
         ]
     }
 
@@ -1078,6 +1082,8 @@ enum ShowcaseFixtures {
         case "/api/v1/discover":
             if items.contains(where: { $0.name == "quick" }) { return nil }
             return ["rows": Showcase.homeState.contains("suggestions") ? suggestionRows() : [Any]()]
+        case "/api/v1/awards": return ["awards": awardSummaries()]
+        case "/api/v1/awards/pulitzer": return awardPage(winners: items.first { $0.name == "view" }?.value == "winners")
         case "/api/v1/authors/search":
             let q = items.first { $0.name == "q" }?.value ?? ""
             return ["results": SearchMatch.best(authors, limit: 8) { SearchMatch.score(q, title: $0.name) }.map(authorJSON)]
@@ -1199,6 +1205,53 @@ enum ShowcaseFixtures {
         return [
             ["id": "picked", "title": "Picked for you", "items": Array(new.prefix(3))],
             ["id": "loved", "title": "Because you loved The Lantern Keeper", "items": Array(new.dropFirst(3))],
+            [
+                "id": "awards", "title": "Award winners", "note": "Winners and finalists you haven't read",
+                "items": catalog.filter { $0.shelf == nil }.prefix(5).enumerated().map { awardBook($1, "\($0 % 2 == 0 ? "Won" : "Finalist for") the Pulitzer, \(2026 - $0)") },
+            ],
+        ]
+    }
+
+    /// Made-up winners: the sample library's books are made up too.
+    private static func awardBook(_ b: CatalogBook, _ reason: String) -> [String: Any] {
+        [
+            "key": "tx:\(b.title)", "candidate": candidate(b), "reason": reason, "pages": 320, "genres": ["literary-fiction"],
+            "onShelf": b.shelf == "want_to_read", "shelf": b.shelf ?? NSNull(), "whole": true,
+            "runnerUp": reason.hasPrefix("Finalist"),
+        ]
+    }
+
+    private static func awardSummaries() -> [[String: Any]] {
+        func award(_ slug: String, _ name: String, _ about: String, _ group: String, _ at: Int, _ read: Int, _ total: Int) -> [String: Any] {
+            ["slug": slug, "name": name, "about": about, "group": group, "latest": ["year": 2026, "item": awardBook(catalog[at % catalog.count], "")] as [String: Any], "read": read, "total": total]
+        }
+        let books = "Fiction and nonfiction", fantasy = "Science fiction, fantasy and horror"
+        return [
+            award("pulitzer", "Pulitzer Prize", "American writing at its best, chosen every spring since 1917.", books, 4, 3, 98),
+            award("national-book-award", "National Book Award", "The best American books of the year, picked by writers since 1950.", books, 7, 0, 160),
+            award("booker", "Booker Prize", "The best novel in English published in the UK or Ireland, since 1969.", books, 8, 1, 59),
+            award("hugo", "Hugo Award", "The best science fiction or fantasy novel, voted by fans since 1953.", fantasy, 9, 5, 73),
+            award("nebula", "Nebula Award", "The best science fiction or fantasy novel, voted by fellow writers since 1965.", fantasy, 10, 0, 60),
+        ]
+    }
+
+    private static func awardPage(winners: Bool) -> [String: Any] {
+        let years = Array(stride(from: 2026, through: 2020, by: -1))
+        func year(_ y: Int) -> [String: Any] {
+            let books = (0 ..< 4).map { catalog[(2026 - y + $0 * 3) % catalog.count] }
+            let gone = y == 2023
+            return [
+                "id": "award", "title": String(y), "note": gone ? "No prize was given this year" as Any : NSNull(),
+                "items": books.enumerated().map { awardBook($1, $0 == 0 && !gone ? "Winner" : "Finalist") },
+            ]
+        }
+        let decade: [String: Any] = ["id": "award", "title": "2020s", "note": NSNull(), "items": years.map { awardBook(catalog[2026 - $0], String($0)) }]
+        return [
+            "name": "Pulitzer Prize", "about": "American writing at its best, chosen every spring since 1917.", "site": "https://www.pulitzer.org",
+            "category": "fiction", "view": winners ? "winners" : "years", "decade": 2020,
+            "categories": [["slug": "fiction", "name": "Fiction"], ["slug": "history", "name": "History"], ["slug": "poetry", "name": "Poetry"]],
+            "decades": Array(stride(from: 2020, through: 1910, by: -10)), "read": 3, "total": 98,
+            "rows": winners ? [decade] : years.map(year),
         ]
     }
 
@@ -1455,6 +1508,8 @@ enum ShowcaseFixtures {
         case "profile": return .notification("people/samlee")
         case "friend": return .notification("people/leomartins")
         case "league": return .notification("friends/league")
+        case "awards": return .notification("shelf/discover/awards")
+        case "award": return .notification("shelf/discover/awards/pulitzer")
         // `-showcaseHome suggestions` for something in it.
         case "discover": return .discover
         case "lending": return .notification("friends/lending")
