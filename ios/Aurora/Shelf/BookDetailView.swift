@@ -1152,7 +1152,7 @@ struct BookDetailView: View {
     private func coverPicker(_ entry: ShelfEntry) -> some View {
         CoverPickerSheet(api: api, bookId: entry.bookId, title: entry.book.title,
                          onPicked: { shelf.setOwnCover(bookId: entry.bookId, url: $0) },
-                         epubCover: local.flatMap(library.coverImage)) {
+                         file: library.fileCover(for: entry)) {
             await shelf.refresh()
             if let url = shelf.entry(id: entry.id)?.coverUrl.flatMap(URL.init) {
                 backdrop = await CoverLoader.image(for: url)

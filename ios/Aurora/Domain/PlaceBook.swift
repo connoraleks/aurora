@@ -274,6 +274,7 @@ extension LocalBook {
     mutating func takeLink(of other: LocalBook) {
         shelfEntryId = other.shelfEntryId
         auroraBookId = other.auroraBookId
+        keepsShelfCover = other.keepsShelfCover
         lastSyncedPercent = other.lastSyncedPercent
         lastSyncedAt = other.lastSyncedAt
         lastNotedShelfPercent = other.lastNotedShelfPercent

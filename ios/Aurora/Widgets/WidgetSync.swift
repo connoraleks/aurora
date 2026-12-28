@@ -39,7 +39,7 @@ enum WidgetSync {
         for entry in shelf.reading.prefix(6) {
             let estimate = stats?.estimate(for: entry.id)
             let local = library.readable(for: entry.id)
-            let source = coverSource(own: entry.ownCoverUrl, localFile: local?.coverFileName, book: entry.book.coverUrl)
+            let source = coverSource(own: entry.ownCoverUrl, localFile: library.entryCoverFile(for: entry), book: entry.book.coverUrl)
             let cover = await storeCover(for: entry, source: source, local: local, library: library)
             let tint = await tint(for: entry, source: source, coverFile: cover)
             let spineTint = await spineTint(for: entry, source: source, coverFile: cover)
@@ -189,7 +189,7 @@ enum WidgetSync {
 
     /// The file a book's small cover goes in, whether or not it has been saved yet.
     private static func shelfCoverFile(for entry: ShelfEntry, library: LibraryStore) -> String? {
-        coverSource(own: entry.ownCoverUrl, localFile: library.readable(for: entry.id)?.coverFileName, book: entry.book.coverUrl)
+        coverSource(own: entry.ownCoverUrl, localFile: library.entryCoverFile(for: entry), book: entry.book.coverUrl)
             .map { coverKey(bookId: entry.bookId, source: $0) + "-260.jpg" }
     }
 
@@ -207,7 +207,7 @@ enum WidgetSync {
             let url = dir.appendingPathComponent(name)
             if FileManager.default.fileExists(atPath: url.path) { continue }
             let pixels = Int(shelfCoverWidth * 1.6)
-            let source = coverSource(own: entry.ownCoverUrl, localFile: library.readable(for: entry.id)?.coverFileName, book: entry.book.coverUrl)
+            let source = coverSource(own: entry.ownCoverUrl, localFile: library.entryCoverFile(for: entry), book: entry.book.coverUrl)
             var image: UIImage?
             if source?.hasPrefix("file:") == true, let local = library.readable(for: entry.id) {
                 image = await library.fullCoverImage(for: local, maxPixels: pixels)
@@ -384,7 +384,8 @@ enum WidgetSync {
     }
 
     /// Which picture a copy's cover is, as the app shows it: the reader's own pick first, then the
-    /// book file's cover (an imported EPUB or comic), then the book's. Nil when there's none.
+    /// book file's cover where that is what shows (`LibraryStore.entryCoverFile`), then the
+    /// book's. Nil when there's none.
     nonisolated static func coverSource(own: String?, localFile: String?, book: String?) -> String? {
         if let own, !own.isEmpty { return own }
         if let localFile, !localFile.isEmpty { return "file:" + localFile }

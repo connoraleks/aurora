@@ -182,7 +182,7 @@ struct ComicReaderView: View {
         }
     }
 
-    private var pickedCoverURL: URL? { shelf?.pickedCoverURL(entry: model.shelfEntryId) }
+    private var pickedCoverURL: URL? { shelf?.coverURL(over: model.file) }
     private var coverArt: UIImage? { closedCoverArt.image(pick: pickedCoverURL, own: model.coverImage) }
 
     private var closedSittingText: String? {

@@ -11,11 +11,27 @@ struct CoverPickerSheet: View {
     var club: (clubBookId: UUID, name: String, currentUrl: String?)? = nil
     /// Called as soon as the pick is saved, to show it right away (nil: the standard cover).
     var onPicked: ((String?) -> Void)? = nil
-    /// The cover inside the reader's own EPUB, when they uploaded one. With no pick it's what
-    /// their library shows, so it's offered as a tile and marked current (not the book's cover).
-    var epubCover: UIImage? = nil
+    /// The cover inside the reader's own EPUB or comic, when they added one: offered as a tile.
+    var file: FileCover? = nil
     /// Called after the sheet closes, to reload in the background.
     let onChosen: () async -> Void
+
+    struct FileCover {
+        let image: UIImage
+        /// With no pick, their library shows this one (`LocalBook.isDefaultCover`), so it's marked
+        /// current; otherwise the book's cover shows.
+        let isDefault: Bool
+        /// The book has a standard cover to go back to.
+        let hasStandard: Bool
+        /// Makes it the default, or the standard cover.
+        let setDefault: @MainActor (Bool) -> Void
+    }
+
+    /// The reader's library shows something else than the standard cover, and could show that.
+    private var canGoBack: Bool {
+        guard let file, file.isDefault else { return custom }
+        return file.hasStandard
+    }
 
     @Environment(\.dismiss) private var dismiss
     @State private var options: [CoverOption]?
@@ -48,14 +64,18 @@ struct CoverPickerSheet: View {
                                 .foregroundStyle(Theme.inkMuted)
                         }
                     }
-                    if (custom && epubCover == nil) || club != nil {
-                        Button(club == nil ? "Go back to the standard cover" : "Follow the owner's cover art") { save(nil) }
+                    if canGoBack || club != nil {
+                        Button(club == nil ? "Go back to the standard cover" : "Follow the owner's cover art") {
+                            file?.setDefault(false)
+                            save(nil)
+                        }
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Theme.accent)
                             .disabled(saving != nil)
                     }
                     if let options {
-                        if options.isEmpty {
+                        // A comic may have no other editions, and still its file's cover.
+                        if options.isEmpty, file == nil {
                             Text("Open Library doesn't list other editions of this book with covers.")
                                 .font(.subheadline)
                                 .foregroundStyle(Theme.inkMuted)
@@ -63,7 +83,7 @@ struct CoverPickerSheet: View {
                                 .padding(.vertical, 40)
                         } else {
                             LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
-                                if club == nil, let epubCover { epubTile(epubCover) }
+                                if club == nil, let file { fileTile(file) }
                                 ForEach(options) { option in tile(option) }
                             }
                         }
@@ -89,9 +109,9 @@ struct CoverPickerSheet: View {
     }
 
     private func tile(_ option: CoverOption) -> some View {
-        // With an EPUB and no pick, the EPUB's cover is what shows, not the book's cover.
+        // With no pick, the file's cover may be what shows, not the book's cover.
         let isCurrent = club.map { $0.currentUrl == option.coverUrl }
-            ?? (option.current == true && (custom || epubCover == nil))
+            ?? (option.current == true && (custom || file?.isDefault != true))
         return Button {
             save(option.coverUrl)
         } label: {
@@ -133,17 +153,18 @@ struct CoverPickerSheet: View {
         .accessibilityLabel("Use the \(option.label) cover")
     }
 
-    /// The uploaded EPUB's own cover. Choosing it clears the pick; friends still see the
+    /// The cover inside the added file. Choosing it clears the pick; friends still see the
     /// book's cover, since the file never leaves this phone.
-    private func epubTile(_ image: UIImage) -> some View {
-        let isCurrent = !custom
+    private func fileTile(_ file: FileCover) -> some View {
+        let isCurrent = !custom && file.isDefault
         return Button {
+            file.setDefault(true)
             save(nil)
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 Color.clear
                     .aspectRatio(2 / 3, contentMode: .fit)
-                    .overlay { CoverFill(image: image) }
+                    .overlay { CoverFill(image: file.image) }
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -230,6 +251,17 @@ struct CoverPickerSheet: View {
                 // Not saved: the reload below puts the shelf back as the server has it.
             }
             await reload()
+        }
+    }
+}
+
+extension LibraryStore {
+    /// The cover inside the book's EPUB or comic on this phone, for the picker.
+    func fileCover(for entry: ShelfEntry) -> CoverPickerSheet.FileCover? {
+        guard let file = readable(for: entry.id), let image = coverImage(for: file) else { return nil }
+        return CoverPickerSheet.FileCover(image: image, isDefault: file.isDefaultCover(for: entry),
+                                          hasStandard: entry.book.coverUrl != nil) { [weak self] isDefault in
+            self?.update(file.id) { $0.keepsShelfCover = isDefault ? nil : true }
         }
     }
 }
