@@ -386,6 +386,31 @@ extension AuroraAPI {
         try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
     }
 
+    // MARK: Format
+
+    /// How the reader read these books, or nil for "not set".
+    func setFormat(_ format: ReadingFormat?, for entryIds: [UUID]) async throws {
+        struct Update: Encodable {
+            let format: String?
+            enum CodingKeys: String, CodingKey { case format }
+            // Writes nil as null; the synthesized encoder would leave the key out.
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(format, forKey: .format)
+            }
+        }
+        // The ids go in the request's address, so a whole library is saved in parts.
+        let atOnce = 200
+        for start in stride(from: 0, to: entryIds.count, by: atOnce) {
+            let some = entryIds[start ..< min(start + atOnce, entryIds.count)]
+            try await client
+                .from("user_books")
+                .update(Update(format: format?.rawValue), returning: .minimal)
+                .in("id", values: some.map(\.uuidString))
+                .execute()
+        }
+    }
+
     // MARK: Genres
 
     /// The reader's genre for their copy (the shelf it sits on in "Group by Genre"), or nil

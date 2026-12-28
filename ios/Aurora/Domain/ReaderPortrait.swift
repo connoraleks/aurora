@@ -7,17 +7,7 @@ import Foundation
 /// appears once three books are finished, and each line only when there's enough behind it to
 /// say something true. Mirrors src/domain/reader-portrait.ts, line for line.
 struct ReaderPortrait: Decodable, Equatable {
-    enum Format: String, CaseIterable {
-        case physical, ebook, audiobook
-
-        var label: String {
-            switch self {
-            case .physical: "Paper"
-            case .ebook: "Ebook"
-            case .audiobook: "Audiobook"
-            }
-        }
-    }
+    typealias Format = ReadingFormat
 
     enum DayPart: String, CaseIterable {
         case morning, afternoon, evening, night
@@ -91,7 +81,11 @@ struct ReaderPortrait: Decodable, Equatable {
     var genres: [GenreCount] = []
     /// Finished books whose genre is known.
     var genreBooks = 0
+    /// Finished books by the format they're marked with.
     var formats: [Format: Int] = [:]
+    /// The same in thousandths of a book, where a book followed with its audiobook (Listening) is
+    /// half ebook, half audiobook for that part. Nil from a database that doesn't send it yet.
+    var formatParts: [Format: Int]?
     var length: Length?
     var series = Series()
     /// Nil when the reader keeps their reading dates to themselves.
@@ -138,8 +132,11 @@ struct ReaderPortrait: Decodable, Equatable {
                 if Genres.known(slug), n > 0, genres.count < 3 { genres.append(GenreCount(slug: slug, books: n)) }
             }
         }
-        let f = nested("formats")
-        for format in Format.allCases { formats[format] = Self.count(f, format.rawValue) }
+        func byFormat(_ box: KeyedDecodingContainer<Key>?) -> [Format: Int] {
+            Dictionary(uniqueKeysWithValues: Format.allCases.map { ($0, Self.count(box, $0.rawValue)) })
+        }
+        formats = byFormat(nested("formats"))
+        formatParts = nested("format_parts").map { byFormat($0) }
         if let l = nested("length"), Self.count(l, "median_pages") > 0 {
             length = Length(medianPages: Self.count(l, "median_pages"), books: Self.count(l, "books"))
         }
@@ -193,9 +190,11 @@ struct ReaderPortrait: Decodable, Equatable {
 
     /// How they read, biggest share first; formats they never used are left out. Empty under three books.
     var formatShares: [FormatShare] {
-        let counts = Format.allCases.map { (format: $0, books: formats[$0] ?? 0) }
+        let read = formatParts ?? formats
+        let oneBook = formatParts == nil ? 1 : 1000
+        let counts = Format.allCases.map { (format: $0, books: read[$0] ?? 0) }
         let total = counts.reduce(0) { $0 + $1.books }
-        guard total >= Self.minBooks else { return [] }
+        guard total >= Self.minBooks * oneBook else { return [] }
         return counts.enumerated()
             .filter { $0.element.books > 0 }
             // Biggest first; equals keep paper, ebook, audiobook order.

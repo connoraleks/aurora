@@ -297,6 +297,30 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(text("Added 2 books to Far future").waitForExistence(timeout: 20), "the picked books didn't go on the new shelf")
     }
 
+    func testSetHowSeveralBooksWereRead() {
+        open("library", ["-showcaseSpines"])
+        let options = app.buttons["Filter and view"].firstMatch
+        XCTAssertTrue(options.waitForExistence(timeout: 40))
+        options.tap()
+        let select = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Select books")).firstMatch
+        reach(select)
+        select.tap()
+        let stack = app.button("Stack Hyperion Cantos")
+        reach(stack)
+        stack.tap()
+        XCTAssertTrue(app.navigationBars["2 selected"].waitForExistence(timeout: 20))
+        app.buttons["More"].firstMatch.tap()
+        let format = app.button("Format")
+        XCTAssertTrue(format.waitForExistence(timeout: 20), "there's no way to say how they were read")
+        keepPicture("select-more")
+        format.tap()
+        let audiobook = app.button("Audiobook")
+        XCTAssertTrue(audiobook.waitForExistence(timeout: 20))
+        keepPicture("select-format")
+        audiobook.tap()
+        XCTAssertTrue(text("Set 2 books to Audiobook").waitForExistence(timeout: 20), "the books weren't set")
+    }
+
     func testAddAMissingBookOfASeries() {
         open("library", ["-showcaseSpines", "-library.arrange", "series.mine.0"])
         let add = app.buttons["Add Endymion"].firstMatch

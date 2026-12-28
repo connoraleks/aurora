@@ -13,6 +13,7 @@ interface Portrait {
   genres: { slug: string; books: number }[];
   genre_books: number;
   formats: { physical: number; ebook: number; audiobook: number };
+  format_parts: { physical: number; ebook: number; audiobook: number };
   length: { median_pages: number; books: number } | null;
   series: { started: number; continued: number; completed: number; books: number };
   pace: { median_days: number | null; dated_books: number; last_year: number } | null;
@@ -121,6 +122,8 @@ describe("reader_portrait", () => {
     ]);
     expect(p.genre_books).toBe(5);
     expect(p.formats).toEqual({ physical: 3, ebook: 1, audiobook: 1 });
+    // Nothing was followed with its audiobook: the same, in thousandths of a book.
+    expect(p.format_parts).toEqual({ physical: 3000, ebook: 1000, audiobook: 1000 });
     // The reader's own page count wins (320), the comic is left out: 200, 320, 400, 500.
     expect(p.length).toEqual({ median_pages: 360, books: 4 });
     // Dune Saga (read start to finish) and Long Run; the copy marked "not in a series" is in none.
@@ -188,12 +191,49 @@ describe("reader_portrait", () => {
       genres: [],
       genre_books: 0,
       formats: { physical: 0, ebook: 0, audiobook: 0 },
+      format_parts: { physical: 0, ebook: 0, audiobook: 0 },
       length: null,
       series: { started: 0, continued: 0, completed: 0, books: 0 },
       pace: { median_days: null, dated_books: 0, last_year: 0 },
       hours: { morning: 0, afternoon: 0, evening: 0, night: 0, days: 0, weekend_days: 0 },
       dates_hidden: false,
     });
+  });
+});
+
+describe("books followed with their audiobook", () => {
+  let listener: string;
+  const read = async (title: string, format: string | null, entries: [percent: number, readAlong: boolean, source?: string][]) => {
+    const [book] = await db.admin<{ id: string }>("insert into public.books (title) values ($1) returning id", [title]);
+    const [copy] = await db.admin<{ id: string }>("insert into public.user_books (user_id, book_id, status) values ($1, $2, 'reading') returning id", [listener, book.id]);
+    for (const [i, [percent, readAlong, source]] of entries.entries()) {
+      await db.admin(
+        `insert into public.progress_events (user_id, user_book_id, format, percent, source, read_along, created_at)
+         values ($1, $2, 'ebook', $3, $4, $5, now() - interval '1 day' + make_interval(mins => $6))`,
+        [listener, copy.id, percent, source ?? "in_app", readAlong, i],
+      );
+    }
+    await db.admin("update public.user_books set format = $2 where id = $1", [copy.id, format]);
+  };
+
+  it("are half ebook and half audiobook for the part that was", async () => {
+    listener = await db.createUser("portrait-listener@example.com");
+    // All of it, half of it, none of it, and a book marked as nothing with a quarter followed.
+    await read("All Along", "ebook", [[50, true], [100, true]]);
+    await read("Half Along", "ebook", [[50, true], [100, false]]);
+    await read("By Eye", "ebook", [[40, false], [100, false]]);
+    await read("Unsaid", null, [[75, false], [100, true]]);
+    const p = (await portrait(listener, listener))!;
+    expect(p.formats).toEqual({ physical: 0, ebook: 3, audiobook: 0 });
+    expect(p.format_parts).toEqual({ physical: 0, ebook: 500 + 750 + 1000 + 125, audiobook: 500 + 250 + 125 });
+  });
+
+  it("count what the reading gained, not where an import or a step back left it", async () => {
+    listener = await db.createUser("portrait-listener-2@example.com");
+    // Imported at 60%, back to 20%, then followed to the end: only the 80 since count.
+    await read("Came From Elsewhere", "ebook", [[60, false, "storygraph"], [20, false], [100, true]]);
+    const p = (await portrait(listener, listener))!;
+    expect(p.format_parts).toEqual({ physical: 0, ebook: 500, audiobook: 500 });
   });
 });
 

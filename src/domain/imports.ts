@@ -134,13 +134,16 @@ export function stripSampleLabel(title: string): { title: string; sample: boolea
   return cleaned && cleaned !== title.trim() ? { title: cleaned, sample: true } : { title: title.trim(), sample: false };
 }
 
-/** Goodreads' "Binding" to a reading format. */
+/**
+ * How a book was read, from the edition it's shelved under. A paper edition says nothing: these
+ * sites shelve the paperback for a book heard or read on a phone too, so it's left open for the
+ * reader to say. An ebook or audiobook edition is one somebody picked.
+ */
 export function formatFromBinding(binding: string | undefined): ImportFormat | null {
   const b = (binding ?? "").toLowerCase();
   if (!b) return null;
   if (/audio|audible|mp3|\bcd\b|cassette/.test(b)) return "audiobook";
   if (/kindle|ebook|e-book|nook|kobo|digital|epub|electronic/.test(b)) return "ebook";
-  if (/paperback|hardcover|hardback|mass market|board book|library binding|leather|spiral|trade|print|comic|chapbook|pamphlet/.test(b)) return "physical";
   return null;
 }
 
@@ -312,7 +315,7 @@ function hardcoverFormat(media: string, binding: string): ImportFormat | null {
   const m = media.toLowerCase();
   if (/audio/.test(m)) return "audiobook";
   if (/e-?book|digital/.test(m)) return "ebook";
-  return formatFromBinding(binding) ?? (/book|print|physical/.test(m) ? "physical" : null);
+  return formatFromBinding(binding);
 }
 
 /**

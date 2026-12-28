@@ -602,6 +602,23 @@ extension BookActions {
         })
     }
 
+    /// How these books were read, or nil for "not set". Undo gives each the format it had.
+    func setFormat(_ format: ReadingFormat?, for entries: [ShelfEntry]) async {
+        let was = Dictionary(grouping: entries, by: { $0.format.flatMap(ReadingFormat.init) }).mapValues { $0.map(\.id) }
+        shelf?.setFormat(format, for: entries.map(\.id))
+        await perform(binding(\.error)) { try await self.api.setFormat(format, for: entries.map(\.id)) }
+        await shelf?.refresh()
+        guard error == nil else { return }
+        Haptics.success()
+        let count = Bookcase.countLabel(entries.count)
+        show(format.map { "Set \(count) to \($0.label)" } ?? "Took the format off \(count)", undo: {
+            await perform(self.binding(\.error)) {
+                for (format, ids) in was { try await self.api.setFormat(format, for: ids) }
+            }
+            await self.shelf?.refresh()
+        })
+    }
+
     func remove(_ entries: [ShelfEntry]) async {
         await perform(binding(\.error)) {
             for entry in entries { try await self.api.removeFromShelf(entry.id) }
@@ -620,7 +637,8 @@ extension BookActions {
     }
 }
 
-/// The bar along the bottom while books are selected: move, shelve or remove them together.
+/// The bar along the bottom while books are selected: move, shelve, stack or remove them
+/// together, or say how they were read.
 struct SelectionBar: View {
     let selected: [ShelfEntry]
     let done: () -> Void
@@ -653,14 +671,21 @@ struct SelectionBar: View {
                 Text("Add to shelf…").frame(maxWidth: .infinity)
             }
             .buttonStyle(.pillSecondary)
-            Button {
-                stack()
+            Menu {
+                Menu("Format", systemImage: "book") {
+                    ForEach(ReadingFormat.allCases) { format in
+                        Button(format.label) { run { await actions.setFormat(format, for: selected) } }
+                    }
+                    Divider()
+                    Button("Not set") { run { await actions.setFormat(nil, for: selected) } }
+                }
+                Button("Stack", systemImage: "square.stack.3d.up", action: stack)
+                    .disabled(selected.count < 2)
             } label: {
-                Image(systemName: "square.stack.3d.up")
+                Image(systemName: "ellipsis")
             }
             .buttonStyle(.pillSecondary)
-            .disabled(selected.count < 2)
-            .accessibilityLabel("Stack")
+            .accessibilityLabel("More")
             Button(role: .destructive) { confirmRemove = true } label: {
                 Image(systemName: "trash")
             }

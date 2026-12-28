@@ -9,6 +9,11 @@ final class ProgressSyncer {
     private let bookId: UUID
     private let policy = ProgressPolicy()
     private var inFlight = false
+    /// The audiobook is playing along with the book right now (Listening, or Follow along).
+    var isReadAlong: () -> Bool = { false }
+    /// It was at some point since the last send. The place it's sent for may come a moment after
+    /// the narration ended, and that stretch was still followed.
+    private var followed = false
 
     private(set) var lastError: Error?
 
@@ -20,6 +25,7 @@ final class ProgressSyncer {
 
     /// Call after every location change; it decides whether to send.
     func positionChanged(force: Bool = false) {
+        if isReadAlong() { followed = true }
         guard let book = library.book(id: bookId), book.shelfEntryId != nil else { return }
         guard !inFlight else { return }
         guard policy.shouldSync(
@@ -74,11 +80,13 @@ final class ProgressSyncer {
         // The last page of a book that wasn't at its end before: the finish moment plays once
         // the reader closes. Not for comics (a run of issues would stamp at every one).
         let finishes = percent >= 100 && (book.lastSyncedPercent ?? 0) < 100 && !book.isComic
+        let readAlong = followed
+        followed = false
         inFlight = true
         Task {
             defer { inFlight = false }
             do {
-                try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: chapter, page: page, positionSeconds: seconds, format: format)
+                try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: chapter, page: page, positionSeconds: seconds, format: format, readAlong: readAlong)
                 lastError = nil
                 library.update(bookId) {
                     $0.lastSyncedPercent = percent
@@ -86,6 +94,8 @@ final class ProgressSyncer {
                 }
                 if finishes { FinishMoment.shared.reachedEndInReader() }
             } catch {
+                // Goes with the next one.
+                if readAlong { followed = true }
                 lastError = error
             }
         }

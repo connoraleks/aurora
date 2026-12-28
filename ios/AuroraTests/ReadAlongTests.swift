@@ -168,6 +168,7 @@ final class ReadAlongTests: XCTestCase {
         isPlaying = false
         pass(60, along)
         XCTAssertEqual(along.phase, .paused)
+        XCTAssertFalse(along.isWithAudiobook)
         XCTAssertEqual(pages.page, 0)
         isPlaying = true
         pass(4, along)
@@ -268,9 +269,11 @@ final class ReadAlongTests: XCTestCase {
         ear.onEvent?(.started)
         XCTAssertEqual(along.phase, .finding)
         XCTAssertFalse(along.hasHeardWords)
+        XCTAssertFalse(along.isWithAudiobook, "nothing heard yet")
         // Word 200 is at character 1,200: page 12.
         say(200 ..< 212)
         XCTAssertEqual(along.phase, .running)
+        XCTAssertTrue(along.isWithAudiobook)
         XCTAssertEqual(pages.page, 12)
         XCTAssertEqual(pages.jumps, 1)
         say(212 ..< 220)
@@ -540,6 +543,7 @@ final class ReadAlongTests: XCTestCase {
         pass(1, along)
         XCTAssertEqual(pages.mark?.offset ?? 0, 300, accuracy: 6, "a moment to find the highlight")
         pass(3, along)
+        XCTAssertFalse(along.isWithAudiobook, "My pace has no audiobook")
         XCTAssertEqual(pages.page, 3)
         pass(2, along)
         XCTAssertEqual(pages.page, 4)

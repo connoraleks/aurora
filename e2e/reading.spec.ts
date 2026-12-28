@@ -22,6 +22,28 @@ test("add a book, log progress and finish it", async ({ reader }) => {
   await expect(page.getByRole("button", { name: "Status: Finished. Change" })).toBeVisible();
 });
 
+test("how you read a book is asked, never guessed", async ({ reader }) => {
+  const { page } = await reader("Robin Tester");
+  await addToLibrary(page, "The Lantern Keeper");
+  await page.getByRole("button", { name: "Log progress" }).click();
+  await page.getByLabel("Page", { exact: true }).last().fill("96");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Pick Paper, Ebook or Audiobook first.")).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  // Finishing it doesn't make it paper either; Edit details is where to say.
+  await page.getByRole("button", { name: "I finished it" }).click();
+  await expect(page.getByRole("button", { name: "Status: Finished. Change" })).toBeVisible();
+  const details = `${new URL(page.url()).pathname}/details`;
+  await page.goto(details);
+  await expect(page.getByLabel("Format")).toHaveValue("");
+  await page.getByLabel("Format").selectOption("Audiobook");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).not.toHaveURL(/details/);
+  await page.goto(details);
+  await expect(page.getByLabel("Format")).toHaveValue("audiobook");
+});
+
 test("a book's menu opens where you right-click, over the card it is in", async ({ reader }) => {
   const { page } = await reader("Robin Tester");
   await addToLibrary(page, "The Lantern Keeper");
@@ -109,6 +131,7 @@ test("a move that can't be saved says so", async ({ reader }) => {
   await page.getByText("Add a note").click();
   const box = page.getByPlaceholder(/A thought for your reading log/);
   await box.fill("The lighthouse again");
+  await page.getByRole("radio", { name: "Paper", exact: true }).click();
   await page.getByLabel("Page", { exact: true }).last().fill("96");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("That didn't save. Check your connection and try again.").last()).toBeVisible();

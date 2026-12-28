@@ -236,6 +236,10 @@ final class ReadAlong {
         }
     }
 
+    /// The narrator and the book are moving on together: read and listened to at once. My pace
+    /// has no audiobook, and while it's paused the reader is reading by eye.
+    var isWithAudiobook: Bool { version != .pace && phase == .running }
+
     var saysWhatToDo: Bool {
         switch phase {
         case .off: false

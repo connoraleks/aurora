@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { Saved } from "@/components/ui/save-form";
 import { DIDNT_SAVE } from "@/domain/shelve";
 import { stackName, validateShelfName, type BookcaseEntry } from "@/domain/bookcase";
+import { FORMATS } from "@/domain/settings";
 import { fillLibraryGenres } from "@/lib/genre-catch-up";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
@@ -126,6 +127,31 @@ export async function moveBooksAction(formData: FormData): Promise<{ ok: boolean
   refresh();
   revalidatePath("/home");
   return { ok: true };
+}
+
+/** How many books one request names: their ids go in its address. */
+const AT_ONCE = 200;
+
+/**
+ * Say how you read several books, or that you haven't said (an empty format). Answers with what
+ * they were before, for Undo: the books by the format they had ("" for none).
+ */
+export async function setFormatAction(formData: FormData): Promise<{ ok: boolean; was: Record<string, string[]> }> {
+  const entryIds = ids(formData);
+  const format = z.union([z.literal(""), z.enum(FORMATS)]).parse(formData.get("format") ?? "") || null;
+  const supabase = await createClient();
+  const was: Record<string, string[]> = {};
+  let ok = true;
+  for (let from = 0; ok && from < entryIds.length; from += AT_ONCE) {
+    const some = entryIds.slice(from, from + AT_ONCE);
+    const { data, error } = await supabase.from("user_books").select("id, format").in("id", some).returns<{ id: string; format: string | null }[]>();
+    const saved = error ? { error } : await supabase.from("user_books").update({ format }).in("id", some);
+    ok = !saved.error;
+    if (ok) for (const row of data ?? []) (was[row.format ?? ""] ??= []).push(row.id);
+  }
+  refresh();
+  revalidatePath("/home");
+  return { ok, was };
 }
 
 /** Put several books on one of your shelves. */

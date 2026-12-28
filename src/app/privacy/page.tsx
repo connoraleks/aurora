@@ -100,7 +100,8 @@ export default function PrivacyPage() {
           audiobook. The pictures are thrown away without being looked at. The sound is turned into words on your device
           with Apple&rsquo;s speech recognition, only to find your place in your own copy of the book. The pictures, the
           sound and the words are never saved, and never sent to us or anyone else. Your device keeps the pace it worked
-          out for each book. You can read along without listening, too.
+          out for each book. Your reading log keeps that the audiobook was playing along (only that, yes or no), so your
+          reader portrait can count the book as both. You can read along without listening, too.
         </p>
       </Section>
 
