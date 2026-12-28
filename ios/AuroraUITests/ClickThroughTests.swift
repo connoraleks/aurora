@@ -639,8 +639,8 @@ final class ClickThroughTests: XCTestCase {
         leave.tap()
         XCTAssertTrue(app.buttons["Rank Salt and Starlight"].firstMatch.waitForExistence(timeout: 20))
         keepPicture("vote-unsent")
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(unsent.waitForNonExistence(timeout: 20))
+        goBack()
+        XCTAssertTrue(unsent.waitForNonExistence(timeout: 20), "the vote page stayed open")
         reach(vote)
         vote.tap()
         XCTAssertTrue(unsent.waitForExistence(timeout: 20), "the order was lost on leaving")
@@ -856,13 +856,43 @@ final class ClickThroughTests: XCTestCase {
         text("Undo").coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
     }
 
-    /// Waits for it, then scrolls down until it can be tapped.
+    /// Waits for it, then scrolls until it can be tapped. A fast swipe can carry it past the top of a
+    /// folded screen, so once the page knows where it is, it's pulled to the middle instead.
     private func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         _ = element.waitForExistence(timeout: 40)
-        for _ in 0 ..< 8 {
+        for turn in 0 ..< 16 {
             if element.exists, element.isHittable { return }
-            app.swipeUp()
+            if element.exists, !element.frame.isEmpty {
+                pull(from: element.frame.midY)
+            } else if turn < 8 {
+                app.swipeUp()
+            } else {
+                app.swipeDown()
+            }
         }
-        XCTAssertTrue(element.exists && element.isHittable, "can't reach \(element)", file: file, line: line)
+        let place = element.exists ? "it's at \(element.frame), on a screen of \(app.frame)" : "it isn't on the page"
+        XCTAssertTrue(element.exists && element.isHittable, "can't reach \(element): \(place)", file: file, line: line)
+    }
+
+    /// Moves the page so that what is at this height comes to the middle, or a good way there.
+    private func pull(from y: CGFloat) {
+        let screen = app.frame
+        guard screen.height > 0 else { return }
+        let part = min(max((y - screen.midY) / screen.height, -0.4), 0.4)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5 + part / 2))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5 - part / 2))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.1)
+    }
+
+    /// Back from a pushed page. A folded iPhone Duo has its back button in the side column, not in a
+    /// navigation bar.
+    private func goBack() {
+        let back = app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == 'Back'")).firstMatch
+        if back.waitForExistence(timeout: 5), back.isHittable {
+            back.tap()
+        } else {
+            let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.5))
+            edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        }
     }
 }
