@@ -12,6 +12,8 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 export interface ShelfFormState {
   error?: string;
   ok?: string;
+  /** The shelf just made. */
+  shelf?: { id: string; name: string };
 }
 
 function refresh(bookId?: string | null) {
@@ -44,9 +46,16 @@ export async function createShelfAction(_prev: ShelfFormState, formData: FormDat
   if (error || !data) {
     return { error: error?.message?.includes("up to 100") ? "You can have up to 100 shelves." : "Couldn't make that shelf. Try again." };
   }
-  if (entryId) await supabase.from("collection_books").insert({ collection_id: data.id, user_book_id: entryId });
+  const shelf = { id: data.id as string, name: parsed.name };
+  if (entryId) {
+    const { error: left } = await supabase.from("collection_books").insert({ collection_id: shelf.id, user_book_id: entryId });
+    if (left) {
+      refresh(bookId);
+      return { ok: `Made “${shelf.name}”, but the book didn't go on it. Try again from its menu.`, shelf };
+    }
+  }
   refresh(bookId);
-  return { ok: `Made “${parsed.name}”.` };
+  return { ok: `Made “${shelf.name}”.`, shelf };
 }
 
 export async function renameShelfAction(_prev: ShelfFormState, formData: FormData): Promise<ShelfFormState> {

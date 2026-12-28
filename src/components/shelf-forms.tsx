@@ -35,15 +35,30 @@ export function NewShelfForm({ entryId, bookId }: { entryId?: string; bookId?: s
   );
 }
 
-/** A new shelf's name, in the dialog the Library's shelf menu opens. */
-export function MakeShelfForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) {
+/**
+ * A new shelf's name, in a ShelfDialog: from the Library's shelf menu, a book's menu (with
+ * entryId and bookId the book goes straight onto it) or the bar for picked books.
+ */
+export function MakeShelfForm({
+  entryId,
+  bookId,
+  onSaved,
+  onCancel,
+}: {
+  entryId?: string;
+  bookId?: string;
+  onSaved: (made: ShelfFormState) => void;
+  onCancel: () => void;
+}) {
   const [state, action, pending] = useActionState<ShelfFormState, FormData>(async (previous, data) => {
     const next = await createShelfAction(previous, data);
-    if (next.ok) onSaved();
+    if (next.ok) onSaved(next);
     return next;
   }, {});
   return (
     <form action={action} className="flex flex-col gap-2">
+      {entryId && <input type="hidden" name="entryId" value={entryId} />}
+      {bookId && <input type="hidden" name="bookId" value={bookId} />}
       <Input name="name" placeholder="Favorites, Cozy fantasy…" maxLength={60} required aria-label="Shelf name" data-autofocus className="h-10" />
       {state.error && <ErrorText>{state.error}</ErrorText>}
       <div className="mt-2 flex justify-end gap-2">

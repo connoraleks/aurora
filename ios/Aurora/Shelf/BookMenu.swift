@@ -626,6 +626,9 @@ struct SelectionBar: View {
     @Environment(ShelfModel.self) private var shelf
     @State private var confirmRemove = false
     @State private var working = false
+    @State private var namesShelf = false
+    /// The shelf just made here, which the picked books go on once its sheet has slid away.
+    @State private var made: UUID?
 
     var body: some View {
         HStack(spacing: 8) {
@@ -642,7 +645,8 @@ struct SelectionBar: View {
                 ForEach(shelf.collections) { c in
                     Button(c.name) { run { await actions.addToShelf(selected, c) } }
                 }
-                if shelf.collections.isEmpty { Text("No shelves yet. Make one with “New shelf”.") }
+                if !shelf.collections.isEmpty { Divider() }
+                Button("New shelf…", systemImage: "plus") { namesShelf = true }
             } label: {
                 Text("Add to shelf…").frame(maxWidth: .infinity)
             }
@@ -669,6 +673,12 @@ struct SelectionBar: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
         .frame(maxWidth: 560)
+        .sheet(isPresented: $namesShelf, onDismiss: fillShelf) {
+            ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
+                made = try await actions.api.createCollection(name: name)
+                await shelf.reloadCollections()
+            }
+        }
         .confirmationDialog("Remove \(Bookcase.countLabel(selected.count)) from your library?", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { run { await actions.remove(selected) } }
         } message: {
@@ -682,7 +692,25 @@ struct SelectionBar: View {
             actions.show("Stacks hold books with one status, like all Read.")
             return
         }
-        run { await actions.stack(selected, into: nil) }
+        // A stack among them takes the others in.
+        let stacks = Set(selected.map { shelf.stackOf[$0.id] })
+        let into = stacks.compactMap { $0 }.first
+        guard into == nil || stacks.count > 1 else {
+            actions.show("Those are one stack already.")
+            return
+        }
+        run { await actions.stack(selected, into: into) }
+    }
+
+    /// Puts the picked books on the shelf that was just named; closing the sheet without one does nothing.
+    private func fillShelf() {
+        guard let id = made else { return }
+        made = nil
+        guard let collection = shelf.collections.first(where: { $0.id == id }) else {
+            actions.show("The shelf is made, but the books aren't on it yet. Pick it under “Add to shelf…”.")
+            return
+        }
+        run { await actions.addToShelf(selected, collection) }
     }
 
     private func run(_ work: @escaping () async -> Void) {

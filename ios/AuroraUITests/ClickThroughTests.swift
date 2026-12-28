@@ -185,6 +185,56 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Bookcase look"].waitForExistence(timeout: 20))
     }
 
+    func testPickAWholeStackAndPutItOnANewShelf() {
+        open("library", ["-showcaseSpines"])
+        let options = app.buttons["Filter and view"].firstMatch
+        XCTAssertTrue(options.waitForExistence(timeout: 40))
+        options.tap()
+        let select = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Select books")).firstMatch
+        reach(select)
+        select.tap()
+        XCTAssertTrue(app.navigationBars["Select books"].waitForExistence(timeout: 20))
+        let stack = app.button("Stack Hyperion Cantos")
+        reach(stack)
+        stack.tap()
+        XCTAssertTrue(app.navigationBars["2 selected"].waitForExistence(timeout: 20), "a tap on the stack didn't pick its books")
+        XCTAssertTrue(stack.isSelected)
+        keepPicture("select-a-stack")
+        app.button("Add to shelf").tap()
+        let new = app.button("New shelf")
+        XCTAssertTrue(new.waitForExistence(timeout: 20), "there's no way to make a shelf from here")
+        new.tap()
+        let name = app.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 20))
+        name.tap()
+        name.typeText("Far future")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(text("Added 2 books to Far future").waitForExistence(timeout: 20), "the picked books didn't go on the new shelf")
+    }
+
+    func testAddAMissingBookOfASeries() {
+        open("library", ["-showcaseSpines", "-library.arrange", "series.mine.0"])
+        let add = app.buttons["Add Endymion"].firstMatch
+        reach(add)
+        keepPicture("series-add")
+        add.tap()
+        XCTAssertTrue(text("Added to Want to read").waitForExistence(timeout: 20), "+ Add didn't add the book")
+    }
+
+    func testASixthMoodSaysWhyNot() {
+        open("book", ["-showcaseSheet", "review"])
+        for mood in ["adventurous", "challenging", "dark", "emotional", "funny"] {
+            let button = app.buttons[mood].firstMatch
+            reach(button)
+            button.tap()
+        }
+        XCTAssertTrue(text("That's 5. Take one off to pick another.").waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["sad"].firstMatch.isEnabled)
+        keepPicture("five-moods")
+        app.buttons["dark"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["sad"].firstMatch.isEnabled, "taking one off didn't make room")
+    }
+
     func testBookcaseLookFromThemeAndColors() {
         open("you", ["-showcaseShelf", "walnut|plant,cat"])
         let settings = app.buttons["Settings"].firstMatch

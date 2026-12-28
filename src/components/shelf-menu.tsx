@@ -107,22 +107,22 @@ export function ShelfMenu({
         )}
       </Popover>
       {dialog === "new" && (
-        <Dialog title="New shelf" onClose={close}>
+        <ShelfDialog title="New shelf" onClose={close}>
           <MakeShelfForm onSaved={close} onCancel={close} />
-        </Dialog>
+        </ShelfDialog>
       )}
       {dialog === "reorder" && (
-        <Dialog title="Reorder shelves" onClose={close}>
+        <ShelfDialog title="Reorder shelves" onClose={close}>
           <ReorderShelves shelves={shelves} onClose={close} />
-        </Dialog>
+        </ShelfDialog>
       )}
       {open && dialog === "rename" && (
-        <Dialog title="Rename shelf" onClose={close}>
+        <ShelfDialog title="Rename shelf" onClose={close}>
           <RenameShelfForm shelfId={open.id} name={open.name} description={open.description} onSaved={close} onCancel={close} />
-        </Dialog>
+        </ShelfDialog>
       )}
       {open && dialog === "delete" && (
-        <Dialog title={`Delete “${open.name}”?`} onClose={close}>
+        <ShelfDialog title={`Delete “${open.name}”?`} onClose={close}>
           <p className="text-sm text-ink-muted">Its books stay in your library.</p>
           <form action={deleteShelfAction} className="flex justify-end gap-2">
             <input type="hidden" name="shelfId" value={open.id} />
@@ -133,7 +133,7 @@ export function ShelfMenu({
               Delete shelf
             </Button>
           </form>
-        </Dialog>
+        </ShelfDialog>
       )}
     </div>
   );
@@ -229,7 +229,8 @@ function Arrow({ d }: { d: string }) {
   );
 }
 
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+/** A small pop-up about your shelves: a name to type, a question. */
+export function ShelfDialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const dialog = useRef<HTMLDivElement>(null);
   useDialogFocus(dialog, true);
   // On the app's themed layer (your colors), not inside the shelf's heading: that can sit inside

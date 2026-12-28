@@ -1382,6 +1382,7 @@ struct ReviewSheet: View {
     /// Asks the book page to remove the whole book, after this sheet closes.
     var onRemoveBook: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @State private var confirmClear = false
     @State private var rating: Int
     @State private var review: String
@@ -1417,23 +1418,27 @@ struct ReviewSheet: View {
                     FlowLayout(spacing: 8) {
                         ForEach(Review.moods, id: \.self) { mood in
                             let on = moods.contains(mood)
+                            let full = !on && moods.count >= Review.maxMoods
                             Button {
-                                if on { moods.remove(mood) } else if moods.count < Review.maxMoods { moods.insert(mood) }
+                                if on { moods.remove(mood) } else { moods.insert(mood) }
                             } label: {
                                 Text(mood)
                                     .font(.footnote.weight(.medium))
                                     .padding(.horizontal, 12).padding(.vertical, 6)
                                     .background(Capsule().fill(on ? Theme.primary : Theme.surfaceSunken))
                                     .foregroundStyle(on ? Theme.primaryInk : Theme.ink)
+                                    .opacity(full ? Theme.fadedOpacity(scheme) : 1)
                             }
                             .buttonStyle(.plain)
+                            .disabled(full)
+                            .accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 4)
                 } header: {
                     Text("Moods")
                 } footer: {
-                    Text("Up to \(Review.maxMoods).")
+                    Text(moods.count < Review.maxMoods ? "Up to \(Review.maxMoods)." : Review.moodsFull)
                 }
                 Section("Pace") {
                     Picker("Pace", selection: $pace) {

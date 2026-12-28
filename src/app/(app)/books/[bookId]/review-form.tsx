@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
 import { save } from "@/components/ui/save-form";
 import { useKeptForm } from "@/components/use-kept-form";
-import { MAX_MOODS, MOODS, PACES, formatStars, type Mood, type Pace } from "@/domain/reviews";
+import { MAX_MOODS, MOODS, MOODS_FULL, PACES, formatStars, type Mood, type Pace } from "@/domain/reviews";
 import { cn } from "@/lib/cn";
 import { clearReviewAction, removeFromShelfAction, saveReviewAction, type FormState } from "../actions";
 
@@ -114,14 +114,18 @@ export function ReviewForm({
                 key={m}
                 type="button"
                 aria-pressed={on}
+                disabled={!on && moods.length >= MAX_MOODS}
                 onClick={() => toggleMood(m)}
-                className={cn(chip, on ? "border-transparent bg-primary text-primary-ink" : "border-line text-ink-muted hover:border-line-strong hover:text-ink")}
+                className={cn(chip, "disabled:opacity-(--faded)", on ? "border-transparent bg-primary text-primary-ink" : "border-line text-ink-muted hover:border-line-strong hover:text-ink")}
               >
                 {m}
               </button>
             );
           })}
         </div>
+        <p role="status" className="text-sm text-ink-muted">
+          {moods.length >= MAX_MOODS && MOODS_FULL}
+        </p>
       </fieldset>
 
       <fieldset className="flex flex-col gap-2">
