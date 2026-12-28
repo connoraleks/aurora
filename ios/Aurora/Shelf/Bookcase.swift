@@ -65,6 +65,16 @@ enum BookcaseSort: String, CaseIterable, Identifiable {
         case .custom: return "My order"
         }
     }
+
+    /// The sort in a sentence: over a bookcase that isn't in your own order, and when a dropped
+    /// book goes back. Mirrors SORT_NOTES in src/domain/bookcase.ts.
+    var note: String {
+        switch self {
+        case .recent: return "Recently updated first"
+        case .finished: return "Sorted by date finished"
+        default: return "Sorted by \(label.lowercased())"
+        }
+    }
 }
 
 /// Books or comics: a bookcase can show only one. Comics are anything marked as a comic;

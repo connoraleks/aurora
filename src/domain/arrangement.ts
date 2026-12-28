@@ -11,8 +11,10 @@ import {
   bookcaseSections,
   byLibraryOrder,
   byReadOrder,
+  SORT_NOTES,
   sortEntries,
   STATUS_TITLES,
+  USE_MY_ORDER,
   type BookcaseEntry,
   type BookcaseSection,
   type BookcaseSort,
@@ -72,6 +74,29 @@ export function ordersFor(by: ArrangeBy): readonly InsideOrder[] {
 export function normalizeArrangement(a: LibraryArrangement): LibraryArrangement {
   const orders = ordersFor(a.by);
   return orders.length === 0 || orders.includes(a.order) ? a : { ...a, order: orders[0] };
+}
+
+/** Why a book can't be put where it was dropped, and the arrangement where it could. */
+export interface OrderOffer {
+  /** "Sorted by title", "Grouped by author". */
+  why: string;
+  button: string;
+  arrangement: LibraryArrangement;
+  /** The same shelves in My order, so the book can also go where it was dropped. */
+  places: boolean;
+}
+
+/** Null in My order, where books stay where they're dropped. */
+export function orderOffer(a: LibraryArrangement): OrderOffer | null {
+  const now = normalizeArrangement(a);
+  if (!ordersFor(now.by).includes("mine"))
+    return {
+      why: `Grouped by ${ARRANGE_LABELS[now.by].toLowerCase()}`,
+      button: `Group by ${ARRANGE_LABELS.status}`,
+      arrangement: { by: "status", order: "mine", stackSeries: now.stackSeries },
+      places: false,
+    };
+  return now.order === "mine" ? null : { why: SORT_NOTES[now.order], button: USE_MY_ORDER, arrangement: { ...now, order: "mine" }, places: true };
 }
 
 export const ARRANGE_COOKIE = "library_arrange";

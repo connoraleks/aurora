@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 import { setShelfStyleAction } from "@/app/(app)/keepsake-actions";
 import { useLibrary } from "@/components/library-dnd";
+import { useOrderChoice } from "@/components/my-order";
 import { ShelfStyleTiles } from "@/components/shelf-style-tiles";
 import { ChipGroup } from "@/components/ui/chip-group";
 import { ErrorText } from "@/components/ui/error-text";
@@ -12,13 +12,11 @@ import { menuChip, menuItem } from "@/components/ui/menu";
 import { Forward, SwitchKnob } from "@/components/ui/menu-icons";
 import type { BookcaseView } from "@/domain/bookcase";
 import {
-  ARRANGE_COOKIE,
   ARRANGE_LABELS,
   ARRANGEMENTS,
   INSIDE_ORDER_LABELS,
   normalizeArrangement,
   ordersFor,
-  serializeArrangement,
   type LibraryArrangement,
 } from "@/domain/arrangement";
 import type { ShelfLook, ShelfStyle } from "@/domain/shelf-look";
@@ -65,9 +63,7 @@ export function LibraryViewPanel({
   /** Someone's profile: how they arranged it ("Grouped by year"). */
   note?: string;
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const order = useOrderChoice();
   const lib = useLibrary();
   const [pending, start] = useTransition();
   const [shown, setShown] = useOptimistic(arrangement);
@@ -77,16 +73,8 @@ export function LibraryViewPanel({
     const next = normalizeArrangement({ ...shown, ...change });
     start(() => {
       setShown(next);
-      document.cookie = `${ARRANGE_COOKIE}=${serializeArrangement(next)}; path=/; max-age=${60 * 60 * 24 * 400}; samesite=lax`;
-      // An old link's ?sort= would keep winning over the choice just made.
-      if (params.has("sort")) {
-        const rest = new URLSearchParams(params);
-        rest.delete("sort");
-        const query = rest.toString();
-        router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-      } else {
-        router.refresh();
-      }
+      order.remember({ arrangement: next });
+      order.show({ arrangement: next });
     });
   }
 

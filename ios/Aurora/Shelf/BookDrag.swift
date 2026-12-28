@@ -180,9 +180,9 @@ private struct BookDragWatcher: DropDelegate {
     }
 }
 
-/// A shelf's name that takes a dragged book.
-struct ShelfDropTarget: ViewModifier {
-    let collection: ShelfCollection
+/// A pill that takes a dragged book: a shelf's name, or the way out of an open stack.
+struct BookDropPill: ViewModifier {
+    let drop: ([URL]) -> Bool
     @Environment(BookActions.self) private var actions
     @State private var targeted = false
 
@@ -198,7 +198,7 @@ struct ShelfDropTarget: ViewModifier {
             .scaleEffect(targeted ? 1.08 : 1)
             .animation(.snappy(duration: 0.18), value: targeted)
             .dropDestination(for: URL.self) { urls, _ in
-                actions.drop(urls, onShelf: collection)
+                drop(urls)
             } isTargeted: { on in
                 targeted = on
                 if on {
@@ -208,6 +208,36 @@ struct ShelfDropTarget: ViewModifier {
                     actions.endDragSoon()
                 }
             }
+    }
+}
+
+/// While a book of an open stack is dragged: a place along the bottom to let it go, out of the stack.
+struct TakeOutBar: View {
+    let stack: UUID
+    @Environment(BookActions.self) private var actions
+    @Environment(ShelfModel.self) private var shelf
+
+    var body: some View {
+        if let dragged = actions.dragging, shelf.stackOf[dragged.id] == stack {
+            Label("Take out of the stack", systemImage: "square.stack.3d.up.slash")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .padding(.horizontal, 20)
+                .frame(maxWidth: 420, minHeight: 64)
+                .floatingBar(in: Capsule())
+                .contentShape(Capsule())
+                .modifier(BookDropPill { urls in
+                    actions.endDrag()
+                    guard let entry = actions.entry(dropped: urls), shelf.stackOf[entry.id] == stack else { return false }
+                    actions.unstack([entry])
+                    return true
+                })
+                .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
     }
 }
 

@@ -455,6 +455,11 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, Data("null".utf8), [:])
             }
+            if name == "stack_books" {
+                let stack = lock.withLock { ShowcaseFixtures.stackBooks(params, store: &store) }
+                log("RPC \(name) -> \(stack)")
+                return (200, json(stack), [:])
+            }
             // Your lending shelf, kept as you change it.
             if name == "my_lending" || name == "set_lending" {
                 let rows = lock.withLock { ShowcaseFixtures.lending(name, params: params, store: &store) }

@@ -7,6 +7,7 @@ import {
   arrangementSummary,
   DEFAULT_ARRANGEMENT,
   normalizeArrangement,
+  orderOffer,
   ordersFor,
   parseArrangement,
   serializeArrangement,
@@ -343,5 +344,28 @@ describe("Stack series", () => {
     const entries = [dune("one", 1, { stack_id: "mix" }), book("x", { stack_id: "mix" }), dune("two", 2), dune("three", 3)];
     const layout = libraryLayout([{ key: "finished", entries }], { mix: "Mixed" }, { stackSeries: true });
     expect(tiles(layout.finished.items)).toEqual(["[Mixed: one x]", "[Dune: two three]"]);
+  });
+});
+
+// The same cases as testOrderOffer in ArrangementTests.swift.
+describe("orderOffer", () => {
+  it("has nothing to say in My order", () => {
+    for (const group of ["status", "year", "shelves"] as const) expect(orderOffer(by(group, "mine"))).toBeNull();
+  });
+
+  it("keeps the shelves and stacks, and only changes the sort", () => {
+    expect(orderOffer(by("year", "title", true))).toEqual({
+      why: "Sorted by title",
+      button: "Use My order",
+      arrangement: by("year", "mine", true),
+      places: true,
+    });
+    expect(orderOffer(by("status", "recent"))?.why).toBe("Recently updated first");
+    expect(orderOffer(by("shelves", "rating"))?.why).toBe("Sorted by rating");
+  });
+
+  it("goes back to Status from groups that have no order of yours", () => {
+    for (const group of ["author", "genre", "series"] as const)
+      expect(orderOffer(by(group, "recent"))).toEqual({ why: `Grouped by ${group}`, button: "Group by Status", arrangement: by("status", "mine"), places: false });
   });
 });

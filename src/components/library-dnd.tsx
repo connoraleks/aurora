@@ -9,13 +9,16 @@ import {
   reorderReadShelfAction,
   reorderShelfBooksAction,
   reorderStackAction,
+  restackAction,
   stackBooksAction,
   toggleShelfBookAction,
+  unstackBooksAction,
 } from "@/app/(app)/shelf/actions";
 import { dropIntent, sectionDrop, type BookcaseStatus, type DropIntent, type SectionDrop } from "@/domain/bookcase";
 import { localToday } from "@/domain/days";
 import { cn } from "@/lib/cn";
 import { sectionOutline, useKeepsakeDrop } from "./keepsake-dnd";
+import { useOrderChoice, type OrderChoice } from "./my-order";
 import { useDialogFocus } from "./ui/use-dialog-focus";
 
 /**
@@ -23,8 +26,9 @@ import { useDialogFocus } from "./ui/use-dialog-focus";
  * app (ios/Aurora/Shelf/BookDrag.swift, BookMenu.swift): drag a cover onto a shelf
  * (they line up along the bottom while you drag) or onto another section (Want to read, Read in 2024, Read, date unknown…) to move it there;
  * in My order, drop a cover on another in the same section (or on a custom shelf)
- * on another to move it there; drop it on the center of a cover with the same status (Read
- * books of any year) to stack them; Select books to act on several.
+ * to move it there (in any other order it goes back, and a note offers My order); drop it on the center of a cover with the same status (Read
+ * books of any year) to stack them; on an open stack, drop a cover along the bottom to take
+ * it out; Select books to act on several.
  */
 
 export interface DragBook {
@@ -36,6 +40,26 @@ export interface DragBook {
   stackId?: string | null;
 }
 
+/** The stack that's open, whole and in order, so a book can be taken out of it and put back. */
+export interface OpenStack {
+  id: string;
+  name: string;
+  ids: string[];
+  /** You arranged it yourself. */
+  ordered: boolean;
+}
+
+/** A note at the bottom of the window, with one thing to do about it. */
+interface Note {
+  text: string;
+  act?: {
+    label: string;
+    run: () => Promise<void>;
+    /** The order the bookcase switches to as it runs. */
+    order?: OrderChoice;
+  };
+}
+
 interface LibraryState {
   dragging: DragBook | null;
   setDragging: (b: DragBook | null) => void;
@@ -43,7 +67,7 @@ interface LibraryState {
   setSelecting: (on: boolean) => void;
   selected: Set<string>;
   toggle: (entryId: string) => void;
-  toast: (text: string) => void;
+  toast: (text: string, act?: Note["act"]) => void;
   /** Ask for the day a dropped book was read. */
   pickDate: (book: DragBook, suggested: string) => void;
   /** What each book shown can stack with (entry id -> its status): books that share it. */
@@ -86,21 +110,25 @@ export function LibraryProvider({
   children,
   shelves,
   stackGroupOf = {},
+  openStack = null,
 }: {
   children: React.ReactNode;
   stackGroupOf?: Record<string, string>;
   shelves: { id: string; name: string }[];
+  openStack?: OpenStack | null;
 }) {
   const [dragging, setDragging] = useState<DragBook | null>(null);
   const [selecting, setSelectingState] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Note | null>(null);
+  const order = useOrderChoice();
+  const [, start] = useTransition();
   const [dating, setDating] = useState<{ book: DragBook; suggested: string } | null>(null);
   const [stackTarget, setStackTarget] = useState<string | null>(null);
 
   useEffect(() => {
     if (!message) return;
-    const t = setTimeout(() => setMessage(null), 2500);
+    const t = setTimeout(() => setMessage(null), message.act ? 6000 : 2500);
     return () => clearTimeout(t);
   }, [message]);
 
@@ -136,7 +164,7 @@ export function LibraryProvider({
           else next.add(id);
           return next;
         }),
-      toast: setMessage,
+      toast: (text, act) => setMessage({ text, act }),
       pickDate: (book, suggested) => setDating({ book, suggested }),
       stackGroupOf,
       stackTarget,
@@ -148,43 +176,89 @@ export function LibraryProvider({
   return (
     <Ctx.Provider value={value}>
       {children}
-      {dating && <FinishDateDialog {...dating} onClose={() => setDating(null)} toast={setMessage} />}
+      {dating && <FinishDateDialog {...dating} onClose={() => setDating(null)} toast={value.toast} />}
       {/* On a phone it sits above the tab bar, not on it. */}
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.75rem)] z-40 flex flex-col items-center gap-2 px-3 sm:bottom-4">
         {message && (
-          <p
-            role="status"
-            className="glass pointer-events-auto rounded-full px-4 py-2 text-sm font-medium text-ink shadow-lg"
-          >
-            {message}
-          </p>
+          <div className="glass pointer-events-auto flex items-center gap-3 rounded-full px-4 py-2 text-sm font-medium text-ink shadow-lg">
+            <p role="status">{message.text}</p>
+            {message.act && (
+              <button
+                type="button"
+                className="shrink-0 font-semibold text-accent"
+                onClick={() => {
+                  const act = message.act!;
+                  setMessage(null);
+                  start(async () => {
+                    // Before it runs, so the page it sends back is already in that order.
+                    if (act.order) order.remember(act.order);
+                    await act.run();
+                    if (act.order) order.show(act.order);
+                  });
+                }}
+              >
+                {message.act.label}
+              </button>
+            )}
+          </div>
         )}
         {selecting && <SelectionBar shelves={shelves} />}
-        {dragging && !selecting && shelves.length > 0 && <ShelfTray shelves={shelves} />}
+        {dragging && !selecting && (shelves.length > 0 || openStack) && <ShelfTray shelves={shelves} openStack={openStack} />}
       </div>
     </Ctx.Provider>
   );
 }
 
-/** While a book is dragged: your shelves along the bottom of the window, each taking the book. */
-function ShelfTray({ shelves }: { shelves: { id: string; name: string }[] }) {
+/**
+ * While a book is dragged: your shelves along the bottom of the window, each taking the book.
+ * On an open stack, the way out of it comes first.
+ */
+function ShelfTray({ shelves, openStack }: { shelves: { id: string; name: string }[]; openStack: OpenStack | null }) {
+  const lib = useLibrary()!;
   return (
     <div className="glass pointer-events-auto flex max-w-xl flex-wrap items-center justify-center gap-2 rounded-3xl bg-surface-raised p-2.5 shadow-xl">
-      <span className="px-1.5 text-sm text-ink-muted">Add to</span>
+      {openStack && (
+        <TrayDrop name="Take out of the stack" id="out" onBook={(book) => takeOut(lib, book, openStack)} />
+      )}
+      {shelves.length > 0 && <span className="px-1.5 text-sm text-ink-muted">Add to</span>}
       {shelves.map((s) => (
-        <ShelfDrop key={s.id} shelf={s} />
+        <TrayDrop
+          key={s.id}
+          id={s.id}
+          name={s.name}
+          onBook={async (book) => {
+            await toggleShelfBookAction(form({ shelfId: s.id, entryId: book.entryId, bookId: book.bookId, on: "true" }));
+            lib.toast(`Added to ${s.name}`);
+          }}
+        />
       ))}
     </div>
   );
 }
 
-function ShelfDrop({ shelf }: { shelf: { id: string; name: string } }) {
+/** Takes a book out of the open stack; Undo puts it back where it stood. */
+async function takeOut(lib: LibraryState, book: DragBook, stack: OpenStack) {
+  const { ok } = await unstackBooksAction(form({ entryIds: JSON.stringify([book.entryId]) }));
+  if (!ok) return lib.toast("Couldn't take it out. Try again.");
+  lib.toast("Taken out of the stack", {
+    label: "Undo",
+    run: async () => {
+      const back = await restackAction(
+        form({ entryIds: JSON.stringify(stack.ids), stackId: stack.id, name: stack.name, ordered: String(stack.ordered) }),
+      );
+      if (!back.ok) lib.toast("Couldn't put it back. Try again.");
+    },
+  });
+}
+
+/** One place in the tray that takes the dragged book. */
+function TrayDrop({ id, name, onBook }: { id: string; name: string; onBook: (book: DragBook) => Promise<void> }) {
   const lib = useLibrary()!;
   const [over, setOver] = useState(false);
   const [, start] = useTransition();
   return (
     <span
-      data-shelf-drop={shelf.id}
+      data-shelf-drop={id}
       className={cn(
         "inline-flex h-10 max-w-52 items-center rounded-full border px-3.5 text-sm font-medium transition",
         over ? "scale-105 border-transparent bg-primary text-primary-ink" : "border-line-strong text-ink",
@@ -199,14 +273,10 @@ function ShelfDrop({ shelf }: { shelf: { id: string; name: string } }) {
         e.preventDefault();
         const book = readDrag(e);
         lib.setDragging(null);
-        if (!book) return;
-        start(async () => {
-          await toggleShelfBookAction(form({ shelfId: shelf.id, entryId: book.entryId, bookId: book.bookId, on: "true" }));
-          lib.toast(`Added to ${shelf.name}`);
-        });
+        if (book) start(() => onBook(book));
       }}
     >
-      <span className="pointer-events-none truncate">{shelf.name}</span>
+      <span className="pointer-events-none truncate">{name}</span>
     </span>
   );
 }
@@ -220,6 +290,19 @@ export interface Arrange {
   stackId?: string | null;
   /** The one Read shelf of "Group by Status": its order is saved apart from the year shelves'. */
   readShelf?: boolean;
+  /**
+   * The books are in another order, so one dropped here goes back: why, and what would let it
+   * stay. `ids` are then in My order, not as they show.
+   */
+  off?: { why: string; button: string; order: OrderChoice; places: boolean };
+}
+
+/** Saves the books' new order, wherever they are arranged. */
+function saveOrder(arrange: Arrange, ids: string[]): Promise<{ ok: boolean }> {
+  const entryIds = JSON.stringify(ids);
+  if (arrange.shelfId) return reorderShelfBooksAction(form({ shelfId: arrange.shelfId, entryIds }));
+  if (arrange.stackId) return reorderStackAction(form({ stackId: arrange.stackId, entryIds }));
+  return arrange.readShelf ? reorderReadShelfAction(form({ entryIds })) : reorderLibraryAction(form({ entryIds }));
 }
 
 /** Whether two books can be stacked: they share a status (Read books can be from different years). */
@@ -258,7 +341,7 @@ export function LibraryBook({
   // A book from the same section (or shelf) is rearranged here, and one with the same status
   // stacks when dropped on the center. Anything else passes through to this section, which
   // moves it: so does a Read book from another year dropped on an edge.
-  const arranging = (entryId: string | undefined) => !!arrange && !!entryId && arrange.ids.includes(entryId);
+  const arranging = (entryId: string | undefined) => !!arrange && !!entryId && (arrange.ids.includes(entryId) || arrange.off?.places === false);
   const stacking = (entryId: string | undefined) => stackable(lib, entryId, book.entryId);
   const claim = (it: DropIntent | null) =>
     lib.setStackTarget((current) => (it === "stack" ? book.entryId : current === book.entryId ? null : current));
@@ -267,9 +350,11 @@ export function LibraryBook({
     if (!arranging(entryId) && !canStack) return null;
     const { x, y } = pointerAt(e);
     const it = dropIntent(x, y, vertical, canStack);
-    // Without My order, the edges do nothing; only the center (stack) does.
+    // A book from another section only stacks; its edges are the section's.
     return it === "stack" || arranging(entryId) ? it : null;
   };
+  // Not in My order: nothing shows where the book would land, because it goes back.
+  const shown = (it: DropIntent | null) => (it !== "stack" && arrange?.off ? null : it);
 
   return (
     <div
@@ -289,9 +374,10 @@ export function LibraryBook({
         const id = lib.dragging?.entryId;
         if (!e.dataTransfer.types.includes(MIME) || id === book.entryId) return;
         if (!arranging(id) && !stacking(id)) return;
-        const next = intentFor(e, id);
-        // Handled here when it would land or stack; otherwise the section may take it.
-        if (next) e.preventDefault();
+        const over = intentFor(e, id);
+        // Handled here when it would land, stack or go back; otherwise the section may take it.
+        if (over) e.preventDefault();
+        const next = shown(over);
         if (next !== intent) {
           setIntent(next);
           claim(next);
@@ -313,10 +399,11 @@ export function LibraryBook({
         lib.setDragging(null);
         if (it === "stack") {
           start(async () => {
-            const { ok } = await stackBooksAction(
+            const { ok, made } = await stackBooksAction(
               form({ entryIds: JSON.stringify([book.entryId, moved.entryId]), stackId: book.stackId ?? "" }),
             );
-            lib.toast(ok ? "Stacked" : "Couldn't stack those. Try again.");
+            if (ok) lib.toast("Stacked", undoStack(lib, made ? [book.entryId, moved.entryId] : [moved.entryId]));
+            else lib.toast("Couldn't stack those. Try again.");
           });
           return;
         }
@@ -324,15 +411,22 @@ export function LibraryBook({
         const next = arrange.ids.filter((id) => id !== moved.entryId);
         const at = next.indexOf(book.entryId);
         next.splice(it === "after" ? at + 1 : at, 0, moved.entryId);
+        if (arrange.off) {
+          const { why, button, order, places } = arrange.off;
+          lib.toast(`${why}, so it went back.`, {
+            label: button,
+            order,
+            run: async () => {
+              if (!places) return;
+              const { ok } = await saveOrder(arrange, next);
+              lib.toast(ok ? "Now in My order" : "Couldn't save that order. Try again.");
+            },
+          });
+          return;
+        }
         if (next.every((id, i) => id === arrange.ids[i])) return;
         start(async () => {
-          const { ok } = arrange.shelfId
-            ? await reorderShelfBooksAction(form({ shelfId: arrange.shelfId, entryIds: JSON.stringify(next) }))
-            : arrange.stackId
-              ? await reorderStackAction(form({ stackId: arrange.stackId, entryIds: JSON.stringify(next) }))
-              : arrange.readShelf
-                ? await reorderReadShelfAction(form({ entryIds: JSON.stringify(next) }))
-                : await reorderLibraryAction(form({ entryIds: JSON.stringify(next) }));
+          const { ok } = await saveOrder(arrange, next);
           if (!ok) lib.toast("Couldn't save that order. Try again.");
         });
       }}
@@ -368,6 +462,17 @@ export function LibraryBook({
       )}
     </div>
   );
+}
+
+/** Undo for a drop that stacked: the books it put in the stack come out again. */
+function undoStack(lib: LibraryState, entryIds: string[]): Note["act"] {
+  return {
+    label: "Undo",
+    run: async () => {
+      const { ok } = await unstackBooksAction(form({ entryIds: JSON.stringify(entryIds) }));
+      if (!ok) lib.toast("Couldn't undo that. Try again.");
+    },
+  };
 }
 
 /** A stack tile in your Library: drop a cover with the same status on it to add it. */
@@ -411,7 +516,8 @@ export function StackDropTarget({
         if (moved.stackId === stackId) return;
         start(async () => {
           const { ok } = await stackBooksAction(form({ entryIds: JSON.stringify([moved.entryId]), stackId }));
-          lib.toast(ok ? "Added to the stack" : "Couldn't add it. Try again.");
+          if (ok) lib.toast("Added to the stack", undoStack(lib, [moved.entryId]));
+          else lib.toast("Couldn't add it. Try again.");
         });
       }}
     >
