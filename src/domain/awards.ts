@@ -136,7 +136,7 @@ export const AWARDS: readonly Award[] = [
     name: "Nebula Award",
     short: "Nebula",
     group: "Science fiction, fantasy and horror",
-    about: "The best science fiction or fantasy novel, voted by fellow writers since 1966.",
+    about: "The best science fiction or fantasy novel, voted by fellow writers since 1965.",
     runnerUp: FINALIST,
     site: "https://nebulas.sfwa.org",
     categories: [{ slug: "novel", name: "Best novel", prize: "the Nebula Award for Best Novel", genres: ["science-fiction", "fantasy", "dystopian"] }],

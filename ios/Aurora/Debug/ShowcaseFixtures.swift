@@ -1198,7 +1198,7 @@ enum ShowcaseFixtures {
             ["id": "loved", "title": "Because you loved The Lantern Keeper", "items": Array(new.dropFirst(3))],
             [
                 "id": "awards", "title": "Award winners", "note": "Winners and finalists you haven't read",
-                "items": new.prefix(5).enumerated().map { awardBook($1, "\($0 % 2 == 0 ? "Won" : "Finalist for") the Pulitzer, \(2026 - $0)") },
+                "items": catalog.filter { $0.shelf == nil }.prefix(5).enumerated().map { awardBook($1, "\($0 % 2 == 0 ? "Won" : "Finalist for") the Pulitzer, \(2026 - $0)") },
             ],
         ]
     }
@@ -1222,7 +1222,7 @@ enum ShowcaseFixtures {
             award("national-book-award", "National Book Award", "The best American books of the year, picked by writers since 1950.", books, 7, 0, 160),
             award("booker", "Booker Prize", "The best novel in English published in the UK or Ireland, since 1969.", books, 8, 1, 59),
             award("hugo", "Hugo Award", "The best science fiction or fantasy novel, voted by fans since 1953.", fantasy, 9, 5, 73),
-            award("nebula", "Nebula Award", "The best science fiction or fantasy novel, voted by fellow writers since 1966.", fantasy, 10, 0, 60),
+            award("nebula", "Nebula Award", "The best science fiction or fantasy novel, voted by fellow writers since 1965.", fantasy, 10, 0, 60),
         ]
     }
 
