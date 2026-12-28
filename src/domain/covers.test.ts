@@ -17,6 +17,7 @@ import {
   sameEditionCovers,
   titleInLanguage,
   titleKey,
+  titleToSave,
   localTitle,
   preferredLanguage,
   searchResultEdition,
@@ -267,6 +268,17 @@ describe("covers", () => {
     expect(isCleanCover(facts(null, 277, 419))).toBe(false);
     expect(isCleanCover(facts(null, 500, 500))).toBe(false);
     expect(isCleanCover(null)).toBe(false);
+    // A phone's screenshot somebody added to Kafka on the Shore.
+    expect(isCleanCover(facts(null, 720, 1608))).toBe(false);
+    expect(isCleanCover(facts(null, 1080, 1920))).toBe(false);
+  });
+
+  it("renames a book under its original title, but never to drop an A or The", () => {
+    expect(titleToSave("Пикник на обочине", "Пикник на обочине", "Roadside Picnic")).toBe("Roadside Picnic");
+    expect(titleToSave("Roadside Picnic", "Пикник на обочине", "Roadside Picnic")).toBeNull();
+    expect(titleToSave("A Short Stay in Hell", "A Short Stay in Hell", "Short Stay in Hell")).toBeNull();
+    expect(titleToSave("Wager", "Wager", "The Wager")).toBe("The Wager");
+    expect(titleToSave("Dune", "Dune", null)).toBeNull();
   });
 
   it("finds the other pictures of the same edition", () => {
