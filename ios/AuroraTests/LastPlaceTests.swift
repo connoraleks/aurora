@@ -54,6 +54,7 @@ final class LastPlaceTests: XCTestCase {
             PersonRoute(username: "wren", section: .guestbook),
             AuthorRoute(name: "Ursula K. Le Guin", openLibraryKey: "OL31353A"),
             GenreRoute(slug: "fantasy"),
+            AwardsRoute(), AwardRoute(slug: "pulitzer", name: "Pulitzer Prize", category: "history", decade: 1990),
             BuddyReadRoute(id: otherId),
             LeagueRoute(),
             LeagueRoute(lastWeek: true),

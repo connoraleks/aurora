@@ -42,7 +42,7 @@ test("the pages one step further in open", async ({ reader }) => {
   await logPage(page, 41, 10);
   await openEach(page, [
     "/friends/lending", "/friends/league", "/messages", "/messages/new", "/stats/history", "/home/arrange", "/clubs/new", "/books/add",
-    "/shelf/discover/ask", "/shelf/discover/tune", "/profile/customize/bookcase", "/profile/customize/theme",
+    "/shelf/discover/ask", "/shelf/discover/tune", "/shelf/discover/awards", "/shelf/discover/awards/pulitzer", "/shelf/discover/awards/pulitzer?category=history&view=winners", "/profile/customize/bookcase", "/profile/customize/theme",
     "/authors/Idris%20Okonjo", "/search?q=okonjo&type=authors", `${book}/details`, `${book}/share`,
   ]);
 });

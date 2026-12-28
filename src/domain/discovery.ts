@@ -18,11 +18,14 @@ export type RowId =
   | "loved"
   | "genre"
   | "clubs"
+  | "awards"
   | "trending"
   | "more"
   // A club's Wishlists page (src/domain/club-wishlists.ts).
   | "wishes"
-  | "member";
+  | "member"
+  // One year (or decade) of an award's page (src/lib/awards.ts).
+  | "award";
 
 export interface OutsideRating {
   average: number;
@@ -37,6 +40,8 @@ export interface SuggestionPerson {
   /** 1-10, half stars. */
   rating: number;
 }
+
+export type ShelfStatus = "want_to_read" | "reading" | "finished" | "did_not_finish";
 
 export interface Suggestion {
   /** 'ol:OL45804W' or 'tx:<title key>': what "Not for me" stores. */
@@ -57,6 +62,12 @@ export interface Suggestion {
   social: string | null;
   /** Already on the reader's shelf (want to read): the card offers Start reading. */
   onShelf?: boolean;
+  /** Where the reader has it, on a page that shows their own books among the rest (an award's). */
+  shelf?: ShelfStatus;
+  /** Part of a list that stays whole, such as an award's year: nothing to turn down. */
+  whole?: boolean;
+  /** Up for an award without winning it: said more quietly than the winners around it. */
+  runnerUp?: boolean;
   /** On this club's Wishlists page: "Want to read" counts on the list the reader brought there. */
   clubId?: string;
 }

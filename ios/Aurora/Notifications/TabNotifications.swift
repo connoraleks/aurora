@@ -38,6 +38,8 @@ private struct TabNotificationsView: View {
         case .league: path.append(LeagueRoute())
         case .lending: path.append(LendingRoute())
         case .borrow(let copyId): path.append(BorrowRoute(copyId: copyId))
+        case .awards: path.append(AwardsRoute())
+        case .award(let slug): path.append(AwardRoute(slug: slug))
         case .myLending: goToTab(.lendingShelf)
         case .friends: goToTab(.friends)
         case .cheers: goToTab(.cheers)

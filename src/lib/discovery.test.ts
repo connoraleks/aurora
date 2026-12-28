@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AwardYear } from "@/domain/awards";
 
 /**
  * Discover's rows from the database to the card, with a stand-in database that filters the way
@@ -8,6 +9,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/picks", () => ({ loadPicks: async () => null, schedulePicks: () => {}, weeklyPicksOn: async () => false }));
 vi.mock("next/cache", () => ({ unstable_cache: (work: unknown) => work }));
+/** A short list in place of the real ones, for the award rows; empty for every other test. */
+let honored: AwardYear[] = [];
+vi.mock("@/lib/award-lists", () => ({
+  awardList: (award: string, category: string) => (award === "pulitzer" && category === "fiction" ? honored : []),
+}));
 
 type Row = Record<string, unknown>;
 const dcc = ["Dungeon Crawler Carl", "Carl’s Doomsday Scenario", "The Dungeon Anarchist’s Cookbook", "The Gate of the Feral Gods", "The Butcher’s Masquerade", "The Eye of the Bedlam Bride", "This Inevitable Ruin"];
@@ -69,6 +75,7 @@ async function discover() {
 
 beforeEach(() => {
   mine = [];
+  honored = [];
   loved = ["This Inevitable Ruin"];
   vi.stubGlobal("fetch", async () => new Response("{}", { status: 200 }));
 });
@@ -104,5 +111,23 @@ describe("Discover and series", () => {
     const { friends } = await discover();
     books.push(ours);
     expect(friends).toEqual([["Red Rising", "Book 1 of a series Maya loves", null]]);
+  });
+});
+
+describe("Discover and awards", () => {
+  const entry = (title: string, author: string, won: boolean, workId: string | null = "OL1W") => ({ title, authors: [author], won, workId });
+
+  it("offers winners and finalists, says which, and leaves out what the reader has", async () => {
+    loved = [];
+    mine = read(["Red Rising"]);
+    honored = [
+      { year: 2025, entries: [entry("James", "Percival Everett", true, "OL1W"), entry("Mice 1961", "Stacey Levine", false, "OL2W")] },
+      { year: 2024, entries: [entry("Red Rising", "Pierce Brown", true, "OL3W"), entry("No Match", "Nobody", false, null)] },
+    ];
+    const { awards } = await discover();
+    expect([...awards].sort()).toEqual([
+      ["James", "Won the Pulitzer, 2025", null],
+      ["Mice 1961", "Finalist for the Pulitzer, 2025", null],
+    ]);
   });
 });

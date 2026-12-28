@@ -83,7 +83,7 @@ export function SuggestionActions({ item, rounds }: { item: Suggestion; rounds: 
   const c = item.candidate;
   return (
     <>
-      {!item.onShelf && (
+      {!item.onShelf && !item.shelf && (
         <form action={alreadyReadAction}>
           <BookFields item={item} />
           <PendingButton role="menuitem" type="submit" className={itemClass}>
@@ -97,8 +97,8 @@ export function SuggestionActions({ item, rounds }: { item: Suggestion; rounds: 
       {rounds.map((r) => (
         <SuggestToClub key={r.roundId} item={item} round={r} />
       ))}
-      <p className="px-2 pt-2 pb-0.5 text-xs font-medium tracking-wide text-ink-faint uppercase">Not for me</p>
-      {dismissChoices(item).map((choice) => (
+      {!item.whole && <p className="px-2 pt-2 pb-0.5 text-xs font-medium tracking-wide text-ink-faint uppercase">Not for me</p>}
+      {(item.whole ? [] : dismissChoices(item)).map((choice) => (
         <form key={choice.label} action={dismissSuggestionAction}>
           <input type="hidden" name="key" value={item.key} />
           <input type="hidden" name="title" value={c.title} />

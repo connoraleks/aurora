@@ -14,6 +14,7 @@ enum SampleScreens {
         ("club", "Books in common"), ("discussion", "What did you think?"), ("club-books", "Where everyone is"), ("club-people", "Ana Reyes"),
         ("club-polls", "Snack theme for Thursday?"), ("club-vote", "Pick the next book"), ("club-wishlists", "Club wishlists"), ("club-library", "Free for everyone"),
         ("profile", "Sam Lee"), ("friend", "Challenge to a duel"), ("league", "League and duels"),
+        ("awards", "National Book Award"), ("award", "Official site"),
         ("lending", "Ask to borrow"), ("borrow", "Add a message"),
         ("club-goal", "Who's adding to it"),
     ]

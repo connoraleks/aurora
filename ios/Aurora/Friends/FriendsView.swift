@@ -603,6 +603,12 @@ extension View {
         .navigationDestination(for: GenreRoute.self) { route in
             GenreDiscoverView(api: api, genre: route.slug)
         }
+        .navigationDestination(for: AwardsRoute.self) { _ in
+            AwardsView(api: api)
+        }
+        .navigationDestination(for: AwardRoute.self) { route in
+            AwardView(api: api, route: route)
+        }
         .navigationDestination(for: BuddyReadRoute.self) { route in
             BuddyReadView(api: api, id: route.id)
         }
