@@ -415,7 +415,32 @@ extension AuroraAPI {
 
 // MARK: - Views
 
-/// A book of the series you don't have yet: a faint slot that opens the book to add it.
+/// "+ Add" on a book of a series you don't have yet: it goes on Want to read at once. The rest of
+/// its slot opens the book's page, and holding it offers Start reading too.
+struct AddMissingBook<Label: View>: View {
+    let book: MissingSeriesBook
+    @ViewBuilder let label: Label
+    @Environment(BookActions.self) private var actions
+    @State private var asked = false
+
+    var body: some View {
+        Button {
+            asked = true
+            actions.add(bookId: book.id, status: "want_to_read")
+        } label: {
+            label.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(asked)
+        .accessibilityLabel("Add \(book.title)")
+        .accessibilityHint("Puts it on Want to read")
+        // It couldn't be added: the button works again.
+        .onChange(of: actions.error) { _, error in if error != nil { asked = false } }
+    }
+}
+
+/// A book of the series you don't have yet: a faint slot that opens its page, with "+ Add" to put
+/// it in your library from here.
 struct MissingSeriesTile: View {
     let book: MissingSeriesBook
     @Environment(\.shelfFace) private var face
@@ -423,13 +448,26 @@ struct MissingSeriesTile: View {
     @Environment(\.shelfBackPaint) private var back
 
     var body: some View {
+        NavigationLink(value: BookRoute(bookId: book.id)) { slot }
+            .buttonStyle(.plain)
+            // Over the link, not in it: at the foot of the slot, whatever is written under it.
+            .overlay(alignment: .top) {
+                Color.clear.aspectRatio(2 / 3, contentMode: .fit).overlay(alignment: .bottom) {
+                    AddMissingBook(book: book) {
+                        Text("+ Add").font(.caption.weight(.semibold)).foregroundStyle(back == nil ? Theme.ink : ShelfBackPaint.ink)
+                    }
+                }
+            }
+    }
+
+    private var slot: some View {
         VStack(alignment: .leading, spacing: face?.edge == .labels ? 0 : 8) {
             VStack(spacing: 4) {
                 if let p = book.position { Text("#\(seriesNumber(p))").font(.caption2).foregroundStyle(back == nil ? Theme.inkFaint : ShelfBackPaint.ink(AppTheme.shelfBackFaint)) }
                 Text(book.title).font(.caption).foregroundStyle(back == nil ? Theme.inkMuted : ShelfBackPaint.ink(0.88)).multilineTextAlignment(.center).lineLimit(3)
-                Text("+ Add").font(.caption.weight(.semibold)).foregroundStyle(back == nil ? Theme.ink : ShelfBackPaint.ink)
             }
             .padding(6)
+            .padding(.bottom, 34)
             .frame(maxWidth: .infinity)
             .aspectRatio(2 / 3, contentMode: .fit)
             .background { if let back { RoundedRectangle(cornerRadius: 6).fill(back.from) } }
@@ -445,7 +483,8 @@ struct MissingSeriesTile: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(book.title)\(book.position.map { ", book \(seriesNumber($0))" } ?? ""), not in your library. Add it.")
+        .accessibilityLabel("\(book.title)\(book.position.map { ", book \(seriesNumber($0))" } ?? ""), not in your library")
+        .accessibilityHint("Opens its page")
         .accessibilityAddTraits(.isButton)
     }
 }

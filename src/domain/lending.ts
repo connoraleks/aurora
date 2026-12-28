@@ -34,6 +34,7 @@ export const LENDING_COPY = {
   paperOnly: "For the paper book or comic on your shelf, not a file.",
   free: "Out of copyright in the US, so there's no waiting and nothing to give back. Your friend gets a link to the free edition.",
   emptyTitle: "Nothing to borrow yet",
+  saidNotNow: "Not now. They can ask again in two weeks.",
   lentNow: "Friends can now borrow your paper copy",
   lentHidden: "On your lending shelf. Friends will see it once you share your library.",
   empty: "When a friend marks a paper book or comic they'd lend, it stands here. To lend one of yours, hold it in your Library, or right-click it, and choose Lend this copy.",

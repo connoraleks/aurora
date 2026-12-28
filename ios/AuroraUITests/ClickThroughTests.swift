@@ -52,6 +52,25 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(text("47%").waitForExistence(timeout: 20), "the book page doesn't show the new place")
     }
 
+    func testTakeBackABookFinishedByMistake() {
+        open("book")
+        let log = app.buttons["Log progress"].firstMatch
+        reach(log)
+        log.tap()
+        XCTAssertTrue(app.navigationBars["Log progress"].waitForExistence(timeout: 20))
+        let finished = app.buttons["I finished the book"].firstMatch
+        reach(finished)
+        finished.tap()
+        XCTAssertTrue(app.navigationBars["Log progress"].waitForNonExistence(timeout: 20), "the log sheet stayed open")
+        XCTAssertTrue(text("Finished. Nice one!").waitForExistence(timeout: 20), "finishing says nothing")
+        keepPicture("finish-undo")
+        tapUndo()
+        // Back where the reader was, and reading it again.
+        XCTAssertTrue(app.buttons["Status: Reading"].firstMatch.waitForExistence(timeout: 20), "the book stayed in Read")
+        XCTAssertTrue(text("42%").waitForExistence(timeout: 20), "the reader's place didn't come back")
+        keepPicture("finish-undone")
+    }
+
     func testKeepBooksInICloudAndOpenOneFromThere() {
         open("library", ["-showcaseCloud", "ask"])
         let yes = app.buttons["Keep in iCloud"].firstMatch
@@ -164,6 +183,56 @@ final class ClickThroughTests: XCTestCase {
         reach(rest)
         rest.tap()
         XCTAssertTrue(app.navigationBars["Bookcase look"].waitForExistence(timeout: 20))
+    }
+
+    func testPickAWholeStackAndPutItOnANewShelf() {
+        open("library", ["-showcaseSpines"])
+        let options = app.buttons["Filter and view"].firstMatch
+        XCTAssertTrue(options.waitForExistence(timeout: 40))
+        options.tap()
+        let select = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Select books")).firstMatch
+        reach(select)
+        select.tap()
+        XCTAssertTrue(app.navigationBars["Select books"].waitForExistence(timeout: 20))
+        let stack = app.button("Stack Hyperion Cantos")
+        reach(stack)
+        stack.tap()
+        XCTAssertTrue(app.navigationBars["2 selected"].waitForExistence(timeout: 20), "a tap on the stack didn't pick its books")
+        XCTAssertTrue(stack.isSelected)
+        keepPicture("select-a-stack")
+        app.button("Add to shelf").tap()
+        let new = app.button("New shelf")
+        XCTAssertTrue(new.waitForExistence(timeout: 20), "there's no way to make a shelf from here")
+        new.tap()
+        let name = app.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 20))
+        name.tap()
+        name.typeText("Far future")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(text("Added 2 books to Far future").waitForExistence(timeout: 20), "the picked books didn't go on the new shelf")
+    }
+
+    func testAddAMissingBookOfASeries() {
+        open("library", ["-showcaseSpines", "-library.arrange", "series.mine.0"])
+        let add = app.buttons["Add Endymion"].firstMatch
+        reach(add)
+        keepPicture("series-add")
+        add.tap()
+        XCTAssertTrue(text("Added to Want to read").waitForExistence(timeout: 20), "+ Add didn't add the book")
+    }
+
+    func testASixthMoodSaysWhyNot() {
+        open("book", ["-showcaseSheet", "review"])
+        for mood in ["adventurous", "challenging", "dark", "emotional", "funny"] {
+            let button = app.buttons[mood].firstMatch
+            reach(button)
+            button.tap()
+        }
+        XCTAssertTrue(text("That's 5. Take one off to pick another.").waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["sad"].firstMatch.isEnabled)
+        keepPicture("five-moods")
+        app.buttons["dark"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["sad"].firstMatch.isEnabled, "taking one off didn't make room")
     }
 
     func testBookcaseLookFromThemeAndColors() {
@@ -562,11 +631,113 @@ final class ClickThroughTests: XCTestCase {
         let up = app.buttons["Move Salt and Starlight up"].firstMatch
         reach(up)
         up.tap()
+        // The order isn't lost by leaving before it's sent, and a book can stay unranked.
+        let unsent = text("Not sent yet.")
+        XCTAssertTrue(unsent.waitForExistence(timeout: 20), "a changed order looks sent")
+        let leave = app.buttons["Don't rank Salt and Starlight"].firstMatch
+        reach(leave)
+        leave.tap()
+        XCTAssertTrue(app.buttons["Rank Salt and Starlight"].firstMatch.waitForExistence(timeout: 20))
+        keepPicture("vote-unsent")
+        goBack()
+        XCTAssertTrue(unsent.waitForNonExistence(timeout: 20), "the vote page stayed open")
+        reach(vote)
+        vote.tap()
+        XCTAssertTrue(unsent.waitForExistence(timeout: 20), "the order was lost on leaving")
+        let rank = app.buttons["Rank Salt and Starlight"].firstMatch
+        reach(rank)
+        rank.tap()
         let cast = app.buttons["Cast my vote"].firstMatch
         reach(cast)
         cast.tap()
         XCTAssertTrue(text("Vote saved.").waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Update my vote"].waitForExistence(timeout: 20))
+    }
+
+    func testTakeBackADeclinedClubInvite() {
+        open("social", ["-showcaseHome", "invited"])
+        let decline = app.buttons["Decline"].firstMatch
+        reach(decline)
+        decline.tap()
+        XCTAssertTrue(text("The Paper Boats can invite you again in a week").waitForExistence(timeout: 20), "declining says nothing")
+        XCTAssertTrue(decline.waitForNonExistence(timeout: 20))
+        keepPicture("invite-declined")
+        tapUndo()
+        XCTAssertTrue(decline.waitForExistence(timeout: 20), "the invite didn't come back")
+    }
+
+    func testTakeBackNotNowToAFriendWhoAsked() {
+        open("friends", ["-showcaseHome", "lending"])
+        let notNow = app.buttons["Not now: Salt and Starlight"].firstMatch
+        reach(notNow)
+        notNow.tap()
+        XCTAssertTrue(text("They can ask again in two weeks").waitForExistence(timeout: 20), "Not now says nothing")
+        XCTAssertTrue(notNow.waitForNonExistence(timeout: 20))
+        keepPicture("loan-not-now")
+        tapUndo()
+        XCTAssertTrue(notNow.waitForExistence(timeout: 20), "the request didn't come back")
+    }
+
+    func testTakeBackNotInterested() {
+        open("discover", ["-showcaseHome", "suggestions"])
+        let every = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "More options for "))
+        XCTAssertTrue(every.firstMatch.waitForExistence(timeout: 40))
+        // The rows go sideways, and the first one listed can be off to the right.
+        let screen = app.frame
+        guard let options = every.allElementsBoundByIndex.first(where: { $0.frame.minX >= 0 && $0.frame.maxX <= screen.width }) else {
+            return XCTFail("no suggestion is in view")
+        }
+        reach(options)
+        let book = options.label
+        options.tap()
+        let never = app.buttons["Not interested"].firstMatch
+        XCTAssertTrue(never.waitForExistence(timeout: 20))
+        never.tap()
+        XCTAssertTrue(text("It won't be suggested again").waitForExistence(timeout: 20), "Not interested says nothing")
+        XCTAssertTrue(app.buttons[book].waitForNonExistence(timeout: 20))
+        keepPicture("not-interested")
+        tapUndo()
+        XCTAssertTrue(app.buttons[book].firstMatch.waitForExistence(timeout: 20), "the suggestion didn't come back")
+    }
+
+    /// Home's cheers open in Social, which offers the way back.
+    func testALinkToAnotherTabHasAWayBack() {
+        open("home")
+        let cheers = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " cheered ")).firstMatch
+        reach(cheers)
+        cheers.tap()
+        let back = app.buttons["Back to Home"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 20), "there's no way back to Home")
+        keepPicture("back-to-home")
+        back.tap()
+        XCTAssertTrue(cheers.waitForExistence(timeout: 20))
+        XCTAssertTrue(back.waitForNonExistence(timeout: 20))
+    }
+
+    func testShowSpoilersAndHideThemAgain() {
+        open("discussion")
+        let show = app.buttons["Show everything"].firstMatch
+        reach(show)
+        show.tap()
+        let hide = app.buttons["Hide spoilers again"].firstMatch
+        XCTAssertTrue(hide.waitForExistence(timeout: 20), "there's no way back from Show everything")
+        keepPicture("spoilers-showing")
+        hide.tap()
+        XCTAssertTrue(show.waitForExistence(timeout: 20))
+    }
+
+    func testStartingTheNextClubBookSaysWhichOneEnds() {
+        open("club-books", ["-showcaseHome", "clubadmin"])
+        let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Options for ")).firstMatch
+        reach(options)
+        options.tap()
+        let start = app.buttons["Start reading it now"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        XCTAssertTrue(text("The Lantern Keeper ends for everyone").waitForExistence(timeout: 20), "it doesn't ask first")
+        keepPicture("club-start-asks")
+        app.buttons["Start"].firstMatch.tap()
+        XCTAssertTrue(text("The Lantern Keeper ends for everyone").waitForNonExistence(timeout: 20))
     }
 
     /// The room's shelf: another board, saved, and still there when settings open again.
@@ -686,13 +857,48 @@ final class ClickThroughTests: XCTestCase {
         app.text(words)
     }
 
-    /// Waits for it, then scrolls down until it can be tapped.
+    /// The note at the foot is one element for VoiceOver, with Undo at its end.
+    private func tapUndo() {
+        text("Undo").coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+    }
+
+    /// Waits for it, then scrolls until it can be tapped. A fast swipe can carry it past the top of a
+    /// folded screen, so once the page knows where it is, it's pulled to the middle instead.
     private func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         _ = element.waitForExistence(timeout: 40)
-        for _ in 0 ..< 8 {
+        for turn in 0 ..< 16 {
             if element.exists, element.isHittable { return }
-            app.swipeUp()
+            if element.exists, !element.frame.isEmpty {
+                pull(from: element.frame.midY)
+            } else if turn < 8 {
+                app.swipeUp()
+            } else {
+                app.swipeDown()
+            }
         }
-        XCTAssertTrue(element.exists && element.isHittable, "can't reach \(element)", file: file, line: line)
+        let place = element.exists ? "it's at \(element.frame), on a screen of \(app.frame)" : "it isn't on the page"
+        XCTAssertTrue(element.exists && element.isHittable, "can't reach \(element): \(place)", file: file, line: line)
+    }
+
+    /// Moves the page so that what is at this height comes to the middle, or a good way there.
+    private func pull(from y: CGFloat) {
+        let screen = app.frame
+        guard screen.height > 0 else { return }
+        let part = min(max((y - screen.midY) / screen.height, -0.4), 0.4)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5 + part / 2))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5 - part / 2))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.1)
+    }
+
+    /// Back from a pushed page. A folded iPhone Duo has its back button in the side column, not in a
+    /// navigation bar.
+    private func goBack() {
+        let back = app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == 'Back'")).firstMatch
+        if back.waitForExistence(timeout: 5), back.isHittable {
+            back.tap()
+        } else {
+            let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.5))
+            edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        }
     }
 }

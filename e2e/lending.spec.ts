@@ -24,6 +24,12 @@ test("a paper book goes to a friend and comes back, with its owner always first"
   await expect(robin.getByText(/Waiting for Sage to say yes/)).toBeVisible();
   await sage.goto("/friends");
   await expect(sage.getByText("“No rush, after the holidays”")).toBeVisible();
+  // "Not now" would keep Robin from asking for two weeks: tapped by mistake, it can be taken back.
+  await sage.getByRole("button", { name: "Not now: The Lantern Keeper" }).click();
+  await expect(sage.getByText("Not now. They can ask again in two weeks.")).toBeVisible();
+  await expect(sage.getByText("“No rush, after the holidays”")).toHaveCount(0);
+  await sage.getByRole("button", { name: "Undo" }).click();
+  await expect(sage.getByText("“No rush, after the holidays”")).toBeVisible();
   await sage.getByRole("button", { name: "Lend it: The Lantern Keeper" }).click();
   await expect(sage.getByRole("button", { name: "Lend it: The Lantern Keeper" })).toHaveCount(0);
 

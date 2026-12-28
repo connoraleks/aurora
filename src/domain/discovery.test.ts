@@ -7,6 +7,7 @@ import {
   bookTitleKey,
   capPerAuthor,
   dailyMix,
+  dismissedNote,
   filterSuggestions,
   friendsReason,
   keysFor,
@@ -412,5 +413,16 @@ describe("authorsOwnWorks", () => {
       "Dracula's Guest",
       "Lair of the White Worm",
     ]);
+  });
+});
+
+describe("dismissedNote", () => {
+  it("says what Discover does about it", () => {
+    const by = { author: "Bram Stoker", pages: 480 };
+    expect(dismissedNote({ later: true, reason: null, ...by })).toBe("Hidden for a month.");
+    expect(dismissedNote({ later: false, reason: null, ...by })).toBe("It won't be suggested again.");
+    expect(dismissedNote({ later: false, reason: "genre", ...by })).toBe("Fewer books like this from now on.");
+    expect(dismissedNote({ later: false, reason: "length", ...by })).toBe("Under 480 pages from now on.");
+    expect(dismissedNote({ later: false, reason: "author", ...by })).toBe("Nothing more by Bram Stoker.");
   });
 });

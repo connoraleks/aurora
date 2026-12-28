@@ -15,6 +15,7 @@ import { lockedMessage } from "@/domain/spoilers";
 import { type CommentRow, getClub, getDiscussion, getMyProfile, getBookChapters, visitDiscussion } from "@/lib/data";
 import { markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
+import { SaveForm } from "@/components/ui/save-form";
 import { shelveBookAction, updateShelfAction } from "../../../../books/actions";
 import { CommentItem, type CommentContext } from "./comment-item";
 import { NewComment } from "./composer";
@@ -124,15 +125,29 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-sunken px-3 py-2 text-sm text-ink-muted">
               <span>🔒 {locked}</span>
               {myShelf && myShelf.spoiler_shield && (
-                <form action={updateShelfAction}>
+                <SaveForm action={updateShelfAction}>
                   <input type="hidden" name="shelfId" value={myShelf.id} />
                   <input type="hidden" name="bookId" value={book.id} />
                   <input type="hidden" name="spoilerShield" value="off" />
                   <Button type="submit" size="sm" variant="ghost">
                     Show everything
                   </Button>
-                </form>
+                </SaveForm>
               )}
+            </div>
+          )}
+          {/* The way back, where "Show everything" was. */}
+          {!locked && myShelf && !myShelf.spoiler_shield && myShelf.status !== "finished" && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-sunken px-3 py-2 text-sm text-ink-muted">
+              <span>Comments past your place are showing.</span>
+              <SaveForm action={updateShelfAction}>
+                <input type="hidden" name="shelfId" value={myShelf.id} />
+                <input type="hidden" name="bookId" value={book.id} />
+                <input type="hidden" name="spoilerShield" value="on" />
+                <Button type="submit" size="sm" variant="ghost">
+                  Hide spoilers again
+                </Button>
+              </SaveForm>
             </div>
           )}
         </CardBody>

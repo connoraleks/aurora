@@ -6,9 +6,11 @@ import {
   alreadyReadAction,
   dismissSuggestionAction,
   suggestToClubAction,
+  undoDismissAction,
   type SuggestState,
 } from "@/app/(app)/shelf/discover/actions";
 import { PendingButton } from "@/components/ui/pending-button";
+import { SaveForm } from "@/components/ui/save-form";
 import type { Suggestion } from "@/domain/discovery";
 import type { OpenRound } from "@/lib/discovery";
 import { cn } from "@/lib/cn";
@@ -99,7 +101,7 @@ export function SuggestionActions({ item, rounds }: { item: Suggestion; rounds: 
       ))}
       <p className="px-2 pt-2 pb-0.5 text-xs font-medium tracking-wide text-ink-faint uppercase">Not for me</p>
       {dismissChoices(item).map((choice) => (
-        <form key={choice.label} action={dismissSuggestionAction}>
+        <SaveForm key={choice.label} action={dismissSuggestionAction} undo={undoDismissAction}>
           <input type="hidden" name="key" value={item.key} />
           <input type="hidden" name="title" value={c.title} />
           <input type="hidden" name="authors" value={JSON.stringify(c.authors)} />
@@ -111,7 +113,7 @@ export function SuggestionActions({ item, rounds }: { item: Suggestion; rounds: 
             {choice.label}
             <span className="block text-xs text-ink-faint">{choice.hint}</span>
           </PendingButton>
-        </form>
+        </SaveForm>
       ))}
     </>
   );

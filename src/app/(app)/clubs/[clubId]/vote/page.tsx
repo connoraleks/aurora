@@ -365,6 +365,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
                   <Ballot
                     clubId={club.id}
                     roundId={openDetail.round.id}
+                    viewerId={viewer?.id ?? ""}
                     nominations={openDetail.nominations}
                     initial={openDetail.myBallot}
                   />

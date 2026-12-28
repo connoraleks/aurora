@@ -58,7 +58,9 @@ struct FinishDateSheet: View {
         let day = remembers ? Self.localDay.string(from: date) : nil
         Task {
             do {
+                let point = entry.status == "finished" ? nil : await api.shelfUndoPoint(entry.id)
                 try await api.finishEarlier(shelfEntryId: entry.id, day: day)
+                ShelfUndo.shared.moved(entry.id, to: "finished", from: point, api: api)
                 // Moved to Read with today's date: finished today, so the finish moment plays
                 // (the website plays it for the same save).
                 if day == Self.localDay.string(from: Date()) { FinishMoment.shared.bookFinished(entry) }
