@@ -155,7 +155,7 @@ export async function removeBooksAction(formData: FormData): Promise<{ ok: boole
  * stack named by stackId, else the stack the first book (the one dropped on) is already in,
  * else a new stack named after the series or author they share.
  */
-export async function stackBooksAction(formData: FormData): Promise<{ ok: boolean; stackId?: string }> {
+export async function stackBooksAction(formData: FormData): Promise<{ ok: boolean; stackId?: string; made?: boolean }> {
   const entryIds = ids(formData);
   if (entryIds.length < 1) return { ok: false };
   const supabase = await createClient();
@@ -172,7 +172,33 @@ export async function stackBooksAction(formData: FormData): Promise<{ ok: boolea
   }
   const { data, error } = await supabase.rpc("stack_books", { p_entries: entryIds, p_name: name, p_stack: stackId });
   refresh();
-  return error ? { ok: false } : { ok: true, stackId: data as string };
+  return error ? { ok: false } : { ok: true, stackId: data as string, made: !stackId };
+}
+
+/**
+ * Undo for a book taken out of a stack: `entryIds` are the stack's books as they stood. A stack
+ * that came apart (it had two) is made again, with a name typed for it kept.
+ */
+export async function restackAction(formData: FormData): Promise<{ ok: boolean }> {
+  const entryIds = ids(formData);
+  const was = z.uuid().parse(formData.get("stackId"));
+  const supabase = await createClient();
+  const [{ data: stack }, { data }] = await Promise.all([
+    supabase.from("book_stacks").select("id").eq("id", was).maybeSingle(),
+    supabase
+      .from("user_books")
+      .select("id, status, rating, finished_on, updated_at, book:books!inner(title, authors, series_name, series_position)")
+      .in("id", entryIds),
+  ]);
+  const name = String(formData.get("name") ?? "").trim().slice(0, 60);
+  const { data: id, error } = await supabase.rpc("stack_books", { p_entries: entryIds, p_name: name, p_stack: stack?.id ?? null });
+  if (!error) {
+    if (!stack && name !== stackName((data ?? []) as unknown as BookcaseEntry[]))
+      await supabase.from("book_stacks").update({ name, auto_name: false }).eq("id", id as string);
+    if (formData.get("ordered") === "true") await supabase.rpc("reorder_stack", { p_stack: id as string, p_entries: entryIds });
+  }
+  refresh();
+  return { ok: !error };
 }
 
 /** Take books out of their stack (a stack left with one book comes apart on its own). */

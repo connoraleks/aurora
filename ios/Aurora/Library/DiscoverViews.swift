@@ -26,7 +26,7 @@ struct DiscoverSection: View {
     @State private var rows: [SuggestionRow]?
     @State private var failed = false
     @State private var opened: BookRoute?
-    @State private var moreLike: Suggestion?
+    @State private var moreLike: MoreLikeRef?
     @State private var busy: Set<String> = []
     @State private var added: Set<String> = []
     @State private var error: String?
@@ -147,12 +147,8 @@ struct DiscoverSection: View {
         }
         .onChange(of: genre) { Task { await reload() } }
         .onChange(of: length) { Task { await reload() } }
-        .navigationDestination(item: $opened) { route in
-            BookRouteView(api: api, bookId: route.bookId)
-        }
-        .navigationDestination(item: $moreLike) { item in
-            MoreLikeView(api: api, item: item)
-        }
+        .opensPage($opened)
+        .opensPage($moreLike)
         .sheet(isPresented: $tuning) {
             TastePickerView(api: api, initial: taste) { saved in
                 taste = saved
@@ -364,7 +360,7 @@ struct DiscoverSection: View {
                 onOpen: { open(item) },
                 onWant: { item.onShelf ? startReading(item) : want(item) },
                 onRead: { rating = item },
-                onMoreLike: { moreLike = item },
+                onMoreLike: { moreLike = MoreLikeRef(item) },
                 onSuggest: { suggest(item, to: $0) },
                 onDismiss: { dismiss(item, as: $0) }
             )
@@ -442,7 +438,7 @@ struct DiscoverSection: View {
             onOpen: { open(item) },
             onWant: { item.onShelf ? startReading(item) : want(item) },
             onRead: { rating = item },
-            onMoreLike: { moreLike = item },
+            onMoreLike: { moreLike = MoreLikeRef(item) },
             onSuggest: { suggest(item, to: $0) },
             onDismiss: { dismiss(item, as: $0) }
         )
@@ -548,11 +544,11 @@ struct DiscoverSection: View {
 /// "More like <book>": its own page, so Back returns to Discover where you were.
 struct MoreLikeView: View {
     let api: AuroraAPI
-    let item: Suggestion
+    let like: MoreLikeRef
 
     var body: some View {
         ScrollView {
-            DiscoverSection(api: api, like: MoreLikeRef(item))
+            DiscoverSection(api: api, like: like)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
                 .frame(maxWidth: 900)
@@ -560,7 +556,7 @@ struct MoreLikeView: View {
         }
         .scrollContentBackground(.hidden)
         .ambientBackground()
-        .navigationTitle("More like \(item.candidate.title)")
+        .navigationTitle("More like \(like.title)")
         .usageScreen("Discover")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -1152,9 +1148,7 @@ struct NextReadCard: View {
             }
         }
         .task { await load() }
-        .navigationDestination(item: $opened) { route in
-            BookRouteView(api: api, bookId: route.bookId)
-        }
+        .opensPage($opened)
         .sheet(isPresented: $asking) { PickVoteSheet(api: api) { opened = BookRoute(bookId: $0) } }
         .errorAlert($error)
     }

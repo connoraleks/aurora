@@ -90,9 +90,7 @@ struct SeriesLineView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(siblings) { book in
-                                NavigationLink {
-                                    BookRouteView(api: api, bookId: book.id)
-                                } label: {
+                                NavigationLink(value: BookRoute(bookId: book.id)) {
                                     Chip(text: Self.siblingLabel(book))
                                 }
                                 .buttonStyle(.plain)

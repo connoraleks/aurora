@@ -35,7 +35,9 @@ final class BookActions {
     struct Toast: Identifiable, Equatable {
         let id = UUID()
         let text: String
+        /// The one thing to do about it: Undo, unless `button` names something else.
         var undo: (@MainActor () async -> Void)?
+        var button = "Undo"
         static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
     }
 
@@ -428,7 +430,7 @@ private struct BookActionsHost: ViewModifier {
 
     private func toast(for note: ShelfUndo.Note) -> BookActions.Toast {
         guard let undo = note.undo else { return .init(text: note.text) }
-        return .init(text: note.text, undo: { await takeBack(undo) })
+        return .init(text: note.text, undo: { await takeBack(undo) }, button: note.button)
     }
 
     private func takeBack(_ undo: @escaping ShelfUndo.Undo) async {
@@ -527,9 +529,9 @@ struct UndoToast: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Text(toast.text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(2)
+            Text(toast.text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(3)
             if let undo = toast.undo {
-                Button("Undo") {
+                Button(toast.button) {
                     dismiss()
                     Task { await undo() }
                 }
@@ -733,13 +735,19 @@ extension BookActions {
         let target = stack ?? shelf?.stackOf[first.id]
         let name = target == nil ? Bookcase.stackName(entries) : nil
         let ids = entries.map(\.id)
+        // The books this puts in the stack, for Undo. Not when one leaves another stack for it:
+        // taking it out again wouldn't bring it back there.
+        let joining = ids.filter { target == nil || shelf?.stackOf[$0] != target }
+        let canUndo = !joining.isEmpty && joining.allSatisfy { shelf?.stackOf[$0] == nil }
         var made: UUID?
         await perform(binding(\.error)) { made = try await self.api.stackBooks(ids, name: name, into: target) }
         if error == nil, let made {
             // The stack shows as soon as it's saved; the reload (and its automatic name) follows.
             Motion.run { shelf?.setStack(made, name: name, for: ids) }
             Haptics.success()
-            show(target == nil ? "Stacked \(Bookcase.countLabel(entries.count))" : "Added to the stack")
+            var undo: ShelfUndo.Undo?
+            if canUndo { undo = { try await self.takeOut(joining) } }
+            ShelfUndo.shared.show(target == nil ? "Stacked \(Bookcase.countLabel(entries.count))" : "Added to the stack", undo: undo)
         }
         await shelf?.refresh()
     }
@@ -765,14 +773,42 @@ extension BookActions {
         }
     }
 
+    /// Takes books out of their stack; Undo puts them back where they stood.
     func unstack(_ entries: [ShelfEntry]) {
-        // On screen at once; the reload after the save puts things right if it failed.
-        Motion.run { shelf?.clearStack(for: entries.map(\.id)) }
+        let stack = entries.first.flatMap { shelf?.stackOf[$0.id] }
+        let name = stack.flatMap { shelf?.stackNames[$0] } ?? ""
+        let stood = stack.flatMap { shelf?.entries(inStack: $0) } ?? []
+        let arranged = stood.contains { shelf?.stackOrder[$0.id] != nil }
         Task {
-            await perform(binding(\.error)) { try await self.api.unstack(entries.map(\.id)) }
-            if error == nil { show("Taken out of the stack") }
+            await perform(binding(\.error)) { try await self.takeOut(entries.map(\.id)) }
+            if error == nil {
+                var undo: ShelfUndo.Undo?
+                if let stack { undo = { try await self.restack(stood, into: stack, named: name, arranged: arranged) } }
+                ShelfUndo.shared.show("Taken out of the stack", undo: undo)
+            }
             await shelf?.refresh()
         }
+    }
+
+    private func takeOut(_ ids: [UUID]) async throws {
+        // On screen at once; the caller's reload after the save puts things right if it failed.
+        Motion.run { shelf?.clearStack(for: ids) }
+        try await api.unstack(ids)
+    }
+
+    /// Undo for a book taken out: the stack as it stood. One that came apart (it had two books)
+    /// is made again, with a name typed for it kept.
+    private func restack(_ stood: [ShelfEntry], into stack: UUID, named name: String, arranged: Bool) async throws {
+        let ids = stood.map(\.id)
+        let gone = shelf?.stackNames[stack] == nil
+        let made = try await api.stackBooks(ids, name: gone ? name : nil, into: gone ? nil : stack)
+        if gone, name != Bookcase.stackName(stood) { try await api.renameStack(made, name: name) }
+        if arranged { try await api.reorderStack(made, entryIds: ids) }
+        Motion.run {
+            shelf?.setStack(made, name: name, for: ids)
+            if arranged { shelf?.setStackOrder(ids) }
+        }
+        Haptics.success()
     }
 }
 

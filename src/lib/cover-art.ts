@@ -6,6 +6,7 @@ import {
   COMPARE_HEIGHT,
   COMPARE_WIDTH,
   LARGE_ENOUGH,
+  SAME_ART_ACROSS_EDITIONS,
   SAME_PICTURE,
   hardcoverCandidates,
   isBigger,
@@ -112,6 +113,22 @@ export async function findLargeCoverArt(coverId: number): Promise<CoverArt | nul
     if (theirs && pictureDifference(mine, theirs) < SAME_PICTURE) return candidate;
   }
   return original;
+}
+
+/**
+ * The first of `candidates` (Open Library covers of the book's other editions) that is the same
+ * art as this cover, in a bigger size. Null when there's none, or when a picture can't be read.
+ */
+export async function biggerCopyOf(
+  cover: { id: number; width: number; height: number },
+  candidates: { id: number; width: number; height: number }[],
+): Promise<number | null> {
+  const bigger = candidates.filter((c) => isBigger(c, cover) && sameShape(c, cover));
+  if (!bigger.length) return null;
+  const [mine, ...theirs] = await Promise.all([cover, ...bigger].map((c) => thumbprint(coverUrlForId(c.id, "M"))));
+  if (!mine) return null;
+  const at = theirs.findIndex((t) => t && pictureDifference(mine, t) < SAME_ART_ACROSS_EDITIONS);
+  return at < 0 ? null : bigger[at].id;
 }
 
 /** findLargeCoverArt, cached for 30 days (a cover's art doesn't change). Throws when a source is down. */

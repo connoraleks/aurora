@@ -65,17 +65,27 @@ enum BookcaseSort: String, CaseIterable, Identifiable {
         case .custom: return "My order"
         }
     }
+
+    /// The sort in a sentence: over a bookcase that isn't in your own order, and when a dropped
+    /// book goes back. Mirrors SORT_NOTES in src/domain/bookcase.ts.
+    var note: String {
+        switch self {
+        case .recent: return "Recently updated first"
+        case .finished: return "Sorted by date finished"
+        default: return "Sorted by \(label.lowercased())"
+        }
+    }
 }
 
 /// Books or comics: a bookcase can show only one. Comics are anything marked as a comic;
 /// books are everything else. Mirrors KINDS in src/domain/bookcase.ts.
-enum BookcaseKind: String, CaseIterable, Identifiable {
+enum BookcaseKind: String, CaseIterable, Identifiable, Codable {
     case books, comics
     var id: String { rawValue }
     var label: String { self == .books ? "Books" : "Comics" }
 }
 
-enum BookcaseLayout: String, CaseIterable, Identifiable {
+enum BookcaseLayout: String, CaseIterable, Identifiable, Codable {
     case covers, spines, list
     var id: String { rawValue }
 
@@ -405,7 +415,7 @@ extension Bookcase {
 extension Bookcase {
     /// Which stack a tile is: one of your own (book_stacks), or a whole series stacked by
     /// itself (Stack series), by the series' key.
-    enum StackRef: Hashable {
+    enum StackRef: Hashable, Codable {
         case own(UUID)
         case series(String)
 

@@ -582,7 +582,7 @@ struct BookFriendsRow: View {
                 await load()
             } onStarted: { started = BuddyReadRoute(id: $0) }
         }
-        .navigationDestination(item: $started) { BuddyReadView(api: api, id: $0.id) }
+        .opensPage($started)
         .sheet(item: $reporting) { note in
             ReportSheet(api: api, subject: .friendNote, subjectId: note.id, title: "Report note")
         }

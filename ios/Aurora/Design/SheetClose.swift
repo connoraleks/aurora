@@ -119,6 +119,8 @@ private struct SheetCloseAction: ViewModifier {
             // Nor the tab's cover zoom (CoverZoom.swift): a page that grows from a cover is put
             // away with a swipe down, and in a sheet that swipe closes the sheet.
             .environment(\.coverZoom, nil)
+            // Nor its path: a page opened in a sheet goes on the sheet's own (`PageStack`).
+            .environment(\.pagePath, nil)
             .environment(\.sheetClose, SheetCloseConfiguration(title: title, disabled: disabled, action: close))
             // It is on your app's page, wherever it was opened from. A sheet over a reader wears the
             // book's light or dark, which a page of your own color may not go with.

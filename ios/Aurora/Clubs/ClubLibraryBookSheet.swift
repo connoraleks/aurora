@@ -32,7 +32,7 @@ struct ClubLibraryBookSheet: View {
     private var entry: ShelfEntry? { shelf.entry(bookId: bookId) }
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             ScrollView {
                 if let book {
                     VStack(alignment: .leading, spacing: 16) {

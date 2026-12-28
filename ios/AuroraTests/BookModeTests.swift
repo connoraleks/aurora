@@ -35,6 +35,48 @@ final class FoldDetectorTests: XCTestCase {
     }
 }
 
+final class BookModeFoldTests: XCTestCase {
+    /// Runs the sizes through, and gives what each did to the book and the fold it ended on.
+    private func play(
+        from start: FoldState, _ sizes: [(FoldState, away: Bool)], cover: BookCoverState?, bookMode: Bool = true, isReady: Bool = true
+    ) -> (steps: [BookModeFold?], fold: FoldState) {
+        var fold = start
+        let steps = sizes.map {
+            BookModeFold.change(&fold, to: $0.0, isAway: $0.away, cover: cover, bookMode: bookMode, isReady: isReady)
+        }
+        return (steps, fold)
+    }
+
+    func testFoldingClosesTheBookAndUnfoldingOpensIt() {
+        XCTAssertEqual(play(from: .unfolded, [(.folded, away: false)], cover: nil).steps, [.closes])
+        XCTAssertEqual(play(from: .folded, [(.unfolded, away: false)], cover: .opened).steps, [.opens])
+        XCTAssertEqual(play(from: .folded, [(.unfolded, away: false)], cover: .closed(nil)).steps, [.opens])
+    }
+
+    /// Going to the Home Screen: iOS lays the app out unfolded and folded again for its pictures.
+    func testLeavingTheAppKeepsThePageOrTheCover() {
+        for cover in [nil, .opened, .closed(nil)] as [BookCoverState?] {
+            let folded = play(from: .folded, [(.unfolded, away: true), (.folded, away: true), (.folded, away: false)], cover: cover)
+            XCTAssertEqual(folded.steps, [nil, nil, nil])
+            XCTAssertEqual(folded.fold, .folded)
+        }
+        let unfolded = play(from: .unfolded, [(.unknown, away: true), (.unfolded, away: true), (.unfolded, away: false)], cover: nil)
+        XCTAssertEqual(unfolded.steps, [nil, nil, nil])
+        XCTAssertEqual(unfolded.fold, .unfolded)
+    }
+
+    func testAPhoneFoldedOrUnfoldedWhileAwayCountsOnceBack() {
+        XCTAssertEqual(play(from: .unfolded, [(.folded, away: true), (.folded, away: false)], cover: nil).steps, [nil, .closes])
+        XCTAssertEqual(play(from: .folded, [(.unfolded, away: true), (.unfolded, away: false)], cover: .opened).steps, [nil, .opens])
+    }
+
+    func testNothingHappensWithBookModeOffOrTheBookStillLoading() {
+        XCTAssertEqual(play(from: .unfolded, [(.folded, away: false)], cover: nil, bookMode: false).steps, [nil])
+        XCTAssertEqual(play(from: .unfolded, [(.folded, away: false)], cover: nil, isReady: false).steps, [nil])
+        XCTAssertEqual(play(from: .folded, [(.unfolded, away: false)], cover: .opening).steps, [nil])
+    }
+}
+
 final class BookModeTextTests: XCTestCase {
     func testPlaceListsWhatIsKnown() {
         XCTAssertEqual(

@@ -167,6 +167,91 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Lend this copy"].waitForNonExistence(timeout: 20))
     }
 
+    /// Under another sort a dropped book goes back, says why, and one tap puts it there in My order.
+    func testADroppedBookSaysWhyItWentBack() {
+        // Picked in the options: a sort given as a launch argument can't be changed while the app runs.
+        openWithDrags([])
+        let options = app.buttons["Filter and view"].firstMatch
+        XCTAssertTrue(options.waitForExistence(timeout: 40))
+        options.tap()
+        let title = app.buttons["Title"].firstMatch
+        reach(title)
+        title.tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(text("Sorted by title").waitForExistence(timeout: 40), "the Library doesn't say how it's sorted")
+        let pines = cover("Hollow Pines"), salt = cover("Salt and Starlight")
+        // By title Hollow Pines comes first; it is let go after Salt and Starlight.
+        drag(pines, onto: salt, across: 0.9)
+        XCTAssertTrue(text("so it went back").waitForExistence(timeout: 20), "it went back without a word")
+        XCTAssertLessThan(pines.frame.minX, salt.frame.minX)
+        keepPicture("library-went-back")
+        pressToast("so it went back")
+        XCTAssertTrue(text("Sorted by title").waitForNonExistence(timeout: 20), "it's still sorted by title")
+        XCTAssertGreaterThan(pines.frame.minX, salt.frame.minX, "it isn't where it was let go")
+    }
+
+    /// A stack made by accident can be undone, and a book comes out of a stack by dragging it.
+    func testDragABookOutOfAStack() {
+        openWithDrags(["-library.arrange", "status.mine.0"])
+        let pines = cover("Hollow Pines"), salt = cover("Salt and Starlight")
+        drag(pines, onto: salt, across: 0.5)
+        XCTAssertTrue(text("Stacked 2 books").waitForExistence(timeout: 20))
+        keepPicture("library-stacked")
+        pressToast("Stacked 2 books")
+        XCTAssertTrue(pines.waitForExistence(timeout: 20), "Undo left them stacked")
+
+        drag(pines, onto: salt, across: 0.5)
+        XCTAssertTrue(pines.waitForNonExistence(timeout: 20))
+        // Not the note, which starts with "Stacked".
+        let stack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Stack ")).firstMatch
+        reach(stack)
+        stack.tap()
+        XCTAssertTrue(text("Drag a cover onto another").waitForExistence(timeout: 20))
+        keepPicture("stack")
+        // Down to the bar that shows along the bottom while a book is dragged.
+        settle(pines)
+        let bar = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -60))
+        pines.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.5, thenDragTo: bar, withVelocity: .slow, thenHoldForDuration: 1.5)
+        XCTAssertTrue(text("Taken out of the stack").waitForExistence(timeout: 20), "it's still in the stack")
+        keepPicture("stack-taken-out")
+    }
+
+    /// The Library with books that can be dragged, which the other tests leave out (SampleScreens.open).
+    private func openWithDrags(_ more: [String]) {
+        app.launchArguments = ["-layoutHarness", "showcase-library"] + more
+        app.launch()
+    }
+
+    private func cover(_ title: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+    }
+
+    /// Waits until it's there and clear of the bottom of the screen.
+    private func settle(_ book: XCUIElement) {
+        XCTAssertTrue(book.waitForExistence(timeout: 60))
+        for _ in 0 ..< 6 where book.frame.maxY > app.frame.maxY - 110 {
+            app.swipeUp(velocity: .slow)
+            Thread.sleep(forTimeInterval: 1)
+        }
+    }
+
+    /// Picks a book up and lets it go over another, `across` of the way from its left side.
+    /// Held no longer than that: the hold menu opens next, and then the book doesn't come along.
+    private func drag(_ book: XCUIElement, onto target: XCUIElement, across: CGFloat) {
+        settle(book)
+        settle(target)
+        Thread.sleep(forTimeInterval: 2)
+        book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.5, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: across, dy: 0.5)),
+                   withVelocity: .slow, thenHoldForDuration: 1.5)
+    }
+
+    /// The button at the end of the note along the bottom; VoiceOver reads the two as one.
+    private func pressToast(_ words: String) {
+        text(words).coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+    }
+
     func testChangeTheShelvesFromTheLibrary() {
         open("library", ["-showcaseShelf", "walnut|plant,cat"])
         let options = app.buttons["Filter and view"].firstMatch
@@ -262,6 +347,52 @@ final class ClickThroughTests: XCTestCase {
     }
 
     // MARK: You
+
+    /// A book opened from a series goes over it, and Back goes the way you came. Both ways into a
+    /// series from your page: your favorites, and its stack in the bookcase.
+    func testOpenABookFromAFavoriteSeries() {
+        open("you", ["-showcaseCovers", "-showcaseBooks", "24"])
+        openABookOfTheSeries(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Harbor Lights' AND label CONTAINS 'in library'")).firstMatch)
+    }
+
+    func testOpenABookFromAStackOnYourPage() {
+        open("you", ["-showcaseCovers", "-showcaseBooks", "24", "-showcaseStacks"])
+        openABookOfTheSeries(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stack Harbor Lights'")).firstMatch)
+    }
+
+    private func openABookOfTheSeries(_ way: XCUIElement) {
+        reach(way)
+        way.tap()
+        let series = app.navigationBars["Harbor Lights"]
+        XCTAssertTrue(series.waitForExistence(timeout: 20), "the series didn't open")
+        let book = app.button("Shelf Book 12")
+        reach(book)
+        book.tap()
+        XCTAssertTrue(series.waitForNonExistence(timeout: 20), "the book didn't open over the series")
+        XCTAssertTrue(app.buttons["Odile Marchetti"].firstMatch.waitForExistence(timeout: 20), "the book's page isn't on screen")
+        keepPicture("series-book")
+        goBack()
+        XCTAssertTrue(series.waitForExistence(timeout: 20), "Back from the book didn't go to the series")
+        goBack()
+        XCTAssertTrue(series.waitForNonExistence(timeout: 20), "Back from the series stayed there")
+        XCTAssertTrue(way.waitForExistence(timeout: 20), "Back from the series didn't go to your page")
+    }
+
+    /// A catalog book opens from an author's page once it has been looked up, then its own links lead on.
+    func testGoOnFromABookOpenedOnAnAuthorsPage() {
+        open("author")
+        let book = app.button("The Quiet Meridian")
+        reach(book)
+        book.tap()
+        let born = text("Born 1971")
+        XCTAssertTrue(born.waitForNonExistence(timeout: 20), "the book didn't open")
+        let author = app.buttons["Ines Calder"].firstMatch
+        reach(author)
+        author.tap()
+        XCTAssertTrue(born.waitForExistence(timeout: 20), "the author's page didn't open over the book")
+        goBack()
+        XCTAssertTrue(born.waitForNonExistence(timeout: 20), "Back from the author's page didn't go to the book")
+    }
 
     func testPickAReadyMadePicture() {
         open("you")
@@ -479,6 +610,51 @@ final class ClickThroughTests: XCTestCase {
         XCTAssertTrue(app.buttons["Post"].firstMatch.waitForExistence(timeout: 20))
         let quote = text("“").label
         XCTAssertGreaterThan(quote.split(separator: " ").count, 4, "only “\(quote)” was selected")
+    }
+
+    /// Going to the Home Screen and back leaves a folded book as it was: on its page, or on its
+    /// cover. iOS lays the app out unfolded and folded again on the way out, which used to close
+    /// the page and open the cover.
+    func testLeavingTheAppKeepsThePageOrTheCover() {
+        // A simulator that was never unfolded doesn't know it's a Duo, and shows no cover.
+        open("reader", ["-reader.deviceFolds", "YES"])
+        let toPage = app.buttons["Open to your page"].firstMatch, toCover = app.buttons["Close to the cover"].firstMatch
+        // "Open to your page" is there as long as the cover is, even while its buttons are faded out.
+        // The page's own buttons are found under the cover too, so they can't tell which is showing.
+        let window = app.windows.firstMatch
+        func at(_ x: Double, _ y: Double) -> XCUICoordinate { window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        func openToPage() {
+            // With the buttons faded out, the first tap only brings them back.
+            for _ in 1 ... 3 where toPage.exists {
+                toPage.tap()
+                _ = toPage.waitForNonExistence(timeout: 3)
+            }
+            XCTAssertFalse(toPage.exists, "the book didn't open")
+        }
+        func leaveAndComeBack() {
+            // A swipe up from the bottom edge: the Duo has no Home button, and pressing it does nothing.
+            at(0.5, 0.999).press(forDuration: 0.02, thenDragTo: at(0.5, 0.3), withVelocity: .fast, thenHoldForDuration: 0)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 20) || app.state == .runningBackgroundSuspended, "the app didn't leave")
+            Thread.sleep(forTimeInterval: 4)
+            app.activate()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+            Thread.sleep(forTimeInterval: 2)
+        }
+
+        XCTAssertTrue(toPage.waitForExistence(timeout: 40), "opened folded, the book isn't on its cover")
+        openToPage()
+        leaveAndComeBack()
+        keepPicture("reader-back-on-page")
+        XCTAssertFalse(toPage.exists, "the cover came back over the page")
+
+        // The page's controls came with the cover's; a tap brings them if those had faded.
+        if !toCover.exists { at(0.4, 0.5).tap() }
+        XCTAssertTrue(toCover.waitForExistence(timeout: 10))
+        toCover.tap()
+        XCTAssertTrue(toPage.waitForExistence(timeout: 10), "the book didn't close")
+        leaveAndComeBack()
+        keepPicture("reader-back-on-cover")
+        XCTAssertTrue(toPage.exists, "the cover was gone")
     }
 
     /// Highlight is a toggle: it highlights words that aren't all highlighted, and takes the

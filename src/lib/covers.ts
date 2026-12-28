@@ -15,6 +15,8 @@ import {
   isCleanCover,
   isLibraryScan,
   isPortraitCover,
+  isTinyCover,
+  otherEditionCovers,
   sameEditionCovers,
   type CoverFacts,
   type Edition,
@@ -25,6 +27,7 @@ import {
   type CoverOption,
 } from "@/domain/covers";
 import { writeCatalog } from "@/lib/catalog-writes";
+import { biggerCopyOf } from "@/lib/cover-art";
 import { addEditionReaders } from "@/lib/cover-popularity";
 import { fallbackCover } from "@/lib/fallback-cover";
 import { catalogUserAgent, inBackground, openLibraryJson } from "@/lib/open-library";
@@ -120,15 +123,30 @@ async function coverFacts(coverId: number): Promise<CoverFacts | null> {
   }
 }
 
-/** How many other pictures of an edition to look at before keeping its library scan. */
+/** How many other pictures of an edition to look at before keeping its library scan or tiny picture. */
 const CLEAN_TRIES = 6;
+/** How many of the book's other editions to search for a bigger copy of a tiny cover. */
+const BIGGER_TRIES = 8;
+
+/** A bigger copy of a tiny cover's art from another edition of the book, or null. */
+async function biggerCopy(edition: Edition, facts: CoverFacts, ranked: { e: Edition; score: number }[]): Promise<number | null> {
+  const ids = otherEditionCovers(edition, ranked).slice(0, BIGGER_TRIES);
+  const known = await Promise.all(ids.map(coverFacts));
+  const clean = ids.flatMap((id, i) => {
+    const f = known[i];
+    return f && isCleanCover(f) ? [{ id, width: f.width, height: f.height }] : [];
+  });
+  return biggerCopyOf({ id: edition.coverId, width: facts.width, height: facts.height }, clean);
+}
 
 /**
  * pickEdition, looking at the pictures too. Covers that aren't book-shaped are skipped: a
  * wraparound scan (front, spine and back in one wide image) looked broken on shelves (The
  * Maze Runner). Checks the best few; a cover whose size Open Library can't tell us is kept.
  * And a scan of a library's copy (The Wise Man's Fear had a "Withdrawn from collection"
- * sticker) gives way to a clean picture of the same edition, when there is one.
+ * sticker) gives way to a clean picture of the same edition, when there is one. So does a tiny
+ * picture (Golden Son's ebook had 266x400), or else to a bigger copy of the same art from
+ * another edition: no phone can sharpen a picture that small into a good one.
  */
 async function pickEditionByPicture(editions: Edition[], title: string, lang: string, workCovers: WorkCovers): Promise<Edition | null> {
   for (const l of lang === "eng" ? ["eng"] : [lang, "eng"]) {
@@ -137,10 +155,13 @@ async function pickEditionByPicture(editions: Edition[], title: string, lang: st
     for (const { e } of ranked.slice(0, 5)) {
       const facts = await coverFacts(e.coverId);
       if (!isPortraitCover(facts)) continue;
-      if (!isLibraryScan(facts)) return e;
+      const tiny = isTinyCover(facts);
+      if (!tiny && !isLibraryScan(facts)) return e;
       const others = sameEditionCovers(e, ranked).slice(0, CLEAN_TRIES);
       const clean = (await Promise.all(others.map(coverFacts))).findIndex(isCleanCover);
-      return clean < 0 ? e : { ...e, coverId: others[clean] };
+      if (clean >= 0) return { ...e, coverId: others[clean] };
+      const bigger = tiny && facts ? await biggerCopy(e, facts, ranked) : null;
+      return bigger === null ? e : { ...e, coverId: bigger };
     }
     return null;
   }

@@ -14,6 +14,7 @@ import {
   StackDropTarget,
   type Arrange,
 } from "@/components/library-dnd";
+import { SortNote } from "@/components/my-order";
 import { QuickAdd } from "@/components/quick-add";
 import { SectionFold } from "@/components/section-fold";
 import { ShelfItem } from "@/components/shelf-item";
@@ -32,11 +33,13 @@ import {
   sectionsFold,
   sectionTakesDrops,
   sharedSeries,
+  SORT_NOTES,
   sortEntries,
   stackGroupKey,
   stackOrder,
   stackFanTransform,
   stackYears,
+  USE_MY_ORDER,
   type BookcaseKind,
   type BookcaseSection,
   type BookcaseSort,
@@ -45,7 +48,7 @@ import {
   FACE_OUT_SECTION,
   type SectionItem,
 } from "@/domain/bookcase";
-import { ARRANGE_LABELS, arrangedSections, NO_GENRE_KEY, type LibraryArrangement } from "@/domain/arrangement";
+import { ARRANGE_LABELS, arrangedSections, NO_GENRE_KEY, orderOffer, type LibraryArrangement } from "@/domain/arrangement";
 import { GenreCatchUp } from "@/components/genre-catch-up";
 import { ProfileArrangeMenu } from "@/components/profile-arrange-menu";
 import { genreOf, needsGenreLookup } from "@/domain/genres";
@@ -210,23 +213,31 @@ export function Bookcase({
   /** The custom shelf a "My shelves" section shows. */
   const shelfOf = (key: string) => (arranged?.by === "shelves" ? (collections.find((c) => `shelf-${c.id}` === key) ?? null) : null);
   // Custom order: drag a cover onto another in the same section (or shelf) to rearrange. A
-  // search shows only part of a section, so its order can't be saved from there.
-  const arrangeFor = (section: { key: string; entries: Entry[] }): Arrange | null =>
-    openStack && menus
-      ? { ids: section.entries.map((e) => e.id), shelfId: null, stackId: openStack.id }
-      : !menus || filtering || loan
-      ? null
-      : selected
-        ? sort === "custom"
-          ? { ids: selected.entryIds.filter((id) => byId.has(id)), shelfId: selected.id }
-          : null
-        : (arranged ? arranged.order !== "mine" : sort !== "custom")
-          ? null
-          : sectionTakesDrops(section.key)
-            ? { ids: section.entries.map((e) => e.id), shelfId: null, readShelf: section.key === "finished" }
-            : shelfOf(section.key)
-              ? { ids: shelfOf(section.key)!.entryIds.filter((id) => byId.has(id)), shelfId: shelfOf(section.key)!.id }
-              : null;
+  // search shows only part of a section, so its order can't be saved from there. In any other
+  // order a dropped book goes back, and `off` says why and what would let it stay.
+  const off = ((): Arrange["off"] => {
+    if (!menus || filtering || loan || openStack) return undefined;
+    if (selected) return sort === "custom" ? undefined : { why: SORT_NOTES[sort], button: USE_MY_ORDER, order: { href: href({ sort: "custom" }) }, places: true };
+    const offer = arranged && orderOffer(arranged);
+    return offer ? { why: offer.why, button: offer.button, order: { arrangement: offer.arrangement }, places: offer.places } : undefined;
+  })();
+  // The same sections as they'd be in My order: a book is put where it was dropped in there.
+  const inMyOrder = off?.places && arranged ? arrangedSections(entries, { ...arranged, order: "mine" }, { shelves: collections }) : null;
+  const arrangeIn = (section: { key: string; entries: Entry[] }): Arrange | null => {
+    const ids = (inMyOrder?.find((s) => s.key === section.key) ?? section).entries.map((e) => e.id);
+    if (openStack) return menus ? { ids, shelfId: null, stackId: openStack.id } : null;
+    if (!menus || filtering || loan || openSeries) return null;
+    const shelf = selected ?? shelfOf(section.key);
+    if (shelf) return { ids: shelf.entryIds.filter((id) => byId.has(id)), shelfId: shelf.id, off };
+    if (sectionTakesDrops(section.key)) return { ids, shelfId: null, readShelf: section.key === "finished", off };
+    return off && !off.places ? { ids, shelfId: null, off } : null;
+  };
+  // Once a section: every book of it carries the same one, and the page is sent it once.
+  const arranges = new Map<string, Arrange | null>();
+  const arrangeFor = (section: { key: string; entries: Entry[] }) => {
+    if (!arranges.has(section.key)) arranges.set(section.key, arrangeIn(section));
+    return arranges.get(section.key)!;
+  };
   // On a profile the owner's stacks show too (read-only).
   const stacking = !!stacks && !openId && !openStack && !openSeries && !filtering;
   // Stack series also works on only your books or only your comics; a search shows every match.
@@ -511,6 +522,8 @@ export function Bookcase({
         </p>
       )}
 
+      {off?.places && entries.length > 1 && <SortNote why={off.why} to={off.order} />}
+
       {selected?.description && <p className="max-w-prose text-ink-muted">{selected.description}</p>}
       {(menus || profileSettings) && arranged?.by === "genre" && !filtering && (
         <GenreCatchUp
@@ -700,6 +713,11 @@ export function Bookcase({
       stackGroupOf={menus && (stacking || openStack) ? Object.fromEntries(entries.map((e) => [e.id, stackGroupKey(e)] as const)) : undefined}
       stackOf={menus ? Object.fromEntries(entries.flatMap((e) => (e.stack_id && stacks?.[e.stack_id] ? [[e.id, e.stack_id] as const] : []))) : undefined}
       shelves={collections.map((c) => ({ id: c.id, name: c.name }))}
+      openStack={
+        openStack && menus
+          ? { ...openStack, ids: stackBooks.map((e) => e.id), ordered: !filtering && stackBooks.some((e) => (e.stack_position ?? 0) > 0) }
+          : null
+      }
     >
       {bookcase}
     </LibraryProvider>
