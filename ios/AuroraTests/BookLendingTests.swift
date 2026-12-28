@@ -8,9 +8,9 @@ final class BookLendingTests: XCTestCase {
     private let now = Timestamp.date("2027-01-10T12:00:00Z")!
     private let later = "2027-01-17T12:00:00Z"
 
-    private func file(owner: UUID? = nil, copies: Int = 1, free: Int = 1, readers: [BookLending.Reader] = [], request: BookLending.MyRequest? = nil,
+    private func file(owner: UUID? = nil, format: BookLending.Format = .ebook, readers: [BookLending.Reader] = [], request: BookLending.MyRequest? = nil,
                       requests: [BookLending.Request]? = nil) -> BookLending.File {
-        BookLending.File(id: UUID(), format: .ebook, copies: copies, free: free, ownerId: owner ?? ana, readers: readers, myRequest: request, requests: requests,
+        BookLending.File(id: UUID(), format: format, free: readers.isEmpty, ownerId: owner ?? ana, readers: readers, myRequest: request, requests: requests,
                          book: .init(id: book, title: "Dune", authors: ["Frank Herbert"], publishedYear: nil, coverUrl: nil))
     }
 
@@ -20,37 +20,72 @@ final class BookLendingTests: XCTestCase {
 
     // MARK: Words
 
-    func testHowACopyStands() {
+    /// The copies of one book in one format.
+    private func all(_ files: BookLending.File...) -> BookLending.Copies { BookLending.copies(files, me: me)[0] }
+
+    func testHowABookStands() {
         let day = Timestamp.short(later)
-        XCTAssertEqual(BookLending.copiesText(file(), me: me), "Free to open")
-        XCTAssertEqual(BookLending.copiesText(file(copies: 3, free: 2, readers: [reader()]), me: me), "2 of 3 copies free")
-        XCTAssertEqual(BookLending.copiesText(file(free: 0, readers: [reader()]), me: me), "Sage has this open")
-        XCTAssertEqual(BookLending.copiesText(file(free: 0, readers: [reader(until: later)]), me: me), "Sage has it offline until \(day)")
-        XCTAssertEqual(BookLending.copiesText(file(copies: 2, free: 0, readers: [reader(), reader()]), me: me), "All 2 copies are in use")
-        XCTAssertEqual(BookLending.copiesText(file(copies: 2, free: 1, readers: [reader("Me", id: me)]), me: me), "You have this open")
+        func says(_ files: BookLending.File...) -> String { BookLending.copiesText(BookLending.copies(files, me: me)[0], me: me) }
+        XCTAssertEqual(says(file()), "Free to open")
+        XCTAssertEqual(says(file(readers: [reader()])), "Sage has this open")
+        XCTAssertEqual(says(file(readers: [reader(until: later)])), "Sage has it offline until \(day)")
+        // Everyone who shares it adds a copy.
+        XCTAssertEqual(says(file(readers: [reader()]), file(owner: UUID()), file(owner: UUID())), "2 of 3 copies free")
+        XCTAssertEqual(says(file(readers: [reader()]), file(owner: UUID(), readers: [reader()])), "All 2 copies are in use")
+        XCTAssertEqual(says(file(), file(owner: UUID(), readers: [reader("Me", id: me)])), "You have this open")
         // Somebody whose reading you may not see has no name here.
-        XCTAssertEqual(BookLending.copiesText(file(free: 0, readers: [reader(nil, id: nil)]), me: me), "Someone has this open")
+        XCTAssertEqual(says(file(readers: [reader(nil, id: nil)])), "Someone has this open")
         XCTAssertEqual(BookLending.readerText(reader(until: later, wanted: true), me: me), "Sage has it offline until \(day), asked back")
+    }
+
+    func testWhoseCopiesTheyAre() {
+        let leo = UUID(), priya = UUID(), sage = UUID(), own = file(owner: me)
+        let names = [ana: "Ana", leo: "Leo", priya: "Priya", sage: "Sage"]
+        func says(_ copies: BookLending.Copies) -> String { BookLending.ownersText(copies) { names[$0] ?? "?" } }
+        XCTAssertEqual(says(all(own)), "Yours")
+        XCTAssertEqual(says(all(file())), "From Ana")
+        XCTAssertEqual(says(all(file(), own)), "From you and Ana")
+        XCTAssertEqual(says(all(file(), file(owner: leo), file(owner: priya), file(owner: sage))), "From Ana, Leo and 2 more")
     }
 
     func testTheOthersWhenOneLineCannotNameThem() {
         let sage = reader(), mine = reader("Me", id: me)
-        XCTAssertEqual(BookLending.otherReaders(file(free: 0, readers: [sage]), me: me), [])
-        XCTAssertEqual(BookLending.otherReaders(file(copies: 2, free: 0, readers: [sage, mine]), me: me), [sage])
-        XCTAssertEqual(BookLending.otherReaders(file(owner: me, free: 0, readers: [sage]), me: me), [sage])
+        func others(_ copies: BookLending.Copies) -> [BookLending.Reader] { BookLending.otherReaders(copies, me: me).map(\.reader) }
+        XCTAssertEqual(others(all(file(readers: [sage]))), [])
+        XCTAssertEqual(others(all(file(readers: [sage]), file(owner: UUID(), readers: [mine]))), [sage])
+        XCTAssertEqual(others(all(file(owner: me, readers: [sage]))), [sage])
+    }
+
+    func testWhoseCopyOpensAndWhoIsAskedForDays() {
+        let mine = reader("Me", id: me)
+        let busy = file(readers: [reader()]), free = file(owner: UUID()), open = file(owner: UUID(), readers: [mine])
+        let no = file(owner: UUID(), request: .init(days: 3, status: .declined))
+        let asked = file(owner: UUID(), readers: [reader()], request: .init(days: 3, status: .asked))
+        let away = file(owner: UUID(), readers: [reader("Me", id: me, until: later)])
+        XCTAssertEqual(BookLending.copyToOpen(all(busy, free, open), me: me)?.id, open.id)
+        XCTAssertEqual(BookLending.copyToOpen(all(busy, free), me: me)?.id, free.id)
+        XCTAssertNil(BookLending.copyToOpen(all(busy), me: me))
+        func pick(_ files: BookLending.File...) -> UUID? { BookLending.copyToAskFor(files, me: me)?.id }
+        XCTAssertEqual(pick(no, busy, free, open, asked, away), away.id)
+        XCTAssertEqual(pick(no, busy, free, open, asked), asked.id)
+        XCTAssertEqual(pick(no, busy, free, open), open.id)
+        XCTAssertEqual(pick(no, busy, free), free.id)
+        XCTAssertEqual(pick(no, busy), busy.id)
+        XCTAssertEqual(pick(no), no.id)
     }
 
     func testTheLabelOnTheShelf() {
         let day = Timestamp.short(later)
         XCTAssertEqual(BookLending.label([file()], me: me), "Borrow")
-        XCTAssertEqual(BookLending.label([file(), file(free: 0, readers: [reader("Me", id: me, until: later)])], me: me), "Yours until \(day)")
+        XCTAssertEqual(BookLending.label([file(), file(readers: [reader("Me", id: me, until: later)])], me: me), "Yours until \(day)")
         XCTAssertEqual(BookLending.label([file(owner: me, requests: [])], me: me), "You share this")
         XCTAssertEqual(BookLending.label([file(owner: me, requests: [.init(id: UUID(), userId: UUID(), name: "Leo", days: 3)])], me: me), "1 request")
-        XCTAssertEqual(BookLending.label([file(free: 0, readers: [reader(until: later)])], me: me), "Offline until \(day)")
-        XCTAssertEqual(BookLending.label([file(free: 0, readers: [reader()])], me: me), "In use")
-        // Yours has nothing to borrow for you, but a clubmate's may.
-        XCTAssertFalse(BookLending.canBorrow([file(owner: me)], me: me))
-        XCTAssertTrue(BookLending.canBorrow([file(owner: me), file()], me: me))
+        XCTAssertEqual(BookLending.label([file(readers: [reader(until: later)])], me: me), "Offline until \(day)")
+        XCTAssertEqual(BookLending.label([file(readers: [reader()])], me: me), "In use")
+        // One you share is one you have. A clubmate's audiobook of it is another matter.
+        XCTAssertFalse(BookLending.canBorrow([file(owner: me), file()], me: me))
+        XCTAssertEqual(BookLending.label([file(owner: me), file()], me: me), "You share this")
+        XCTAssertTrue(BookLending.canBorrow([file(owner: me), file(format: .audiobook)], me: me))
     }
 
     func testTheClubsReadSaysItCanBeBorrowed() {
@@ -61,18 +96,18 @@ final class BookLendingTests: XCTestCase {
     func testAskingForDaysOffline() {
         XCTAssertEqual(BookLending.requestText("Leo", days: 1), "Leo asks to borrow this for 1 day, offline.")
         XCTAssertEqual(BookLending.yesMeans(copies: 1, name: "Leo"), "If you say yes, you can't open it yourself while Leo has it.")
-        XCTAssertTrue(BookLending.yesMeans(copies: 2, name: "Leo").contains("that copy is out while Leo has it"))
+        XCTAssertEqual(BookLending.yesMeans(copies: 2, name: "Leo"), "If you say yes, your copy is out while Leo has it. You can open it only when somebody else's is free.")
         XCTAssertEqual(BookLending.myRequestText(.init(days: 3, status: .asked), owner: "Ana"), "You asked Ana for 3 days. Waiting for an answer.")
         XCTAssertEqual(BookLending.myRequestText(.init(days: 3, status: .allowed), owner: "Ana"), "Ana said yes to 3 days. They start when you save it, within a week.")
         XCTAssertEqual(BookLending.myRequestText(.init(days: 3, status: .declined), owner: "Ana"), "Ana said not this time. You can ask again tomorrow.")
     }
 
     func testWhatYouShare() {
-        func shared(_ format: BookLending.Format, copies: Int, clubs: [String]) -> String {
-            BookLending.sharedText(.init(id: UUID(), title: "Dune", format: format, copies: copies, clubs: clubs, paused: nil))
+        func shared(_ format: BookLending.Format, clubs: [String]) -> String {
+            BookLending.sharedText(.init(id: UUID(), title: "Dune", format: format, clubs: clubs, paused: nil))
         }
-        XCTAssertEqual(shared(.ebook, copies: 1, clubs: ["Early Birds"]), "Ebook, 1 copy · Early Birds")
-        XCTAssertEqual(shared(.audiobook, copies: 2, clubs: ["Early Birds", "Night Owls"]), "Audiobook, 2 copies · Early Birds, Night Owls")
+        XCTAssertEqual(shared(.ebook, clubs: ["Early Birds"]), "Ebook · Early Birds")
+        XCTAssertEqual(shared(.audiobook, clubs: ["Early Birds", "Night Owls"]), "Audiobook · Early Birds, Night Owls")
         XCTAssertEqual(BookLending.pausedText(.private), "Nobody can open it while you keep it private.")
         XCTAssertEqual(BookLending.pausedText(.off), "Borrowing is off right now, so nobody can open it.")
     }
@@ -105,21 +140,20 @@ final class BookLendingTests: XCTestCase {
         XCTAssertNil(BookLending.offline(borrowed, mine, phone: phone, now: now))
     }
 
-    func testYourOwnWaitsOnlyWhileEveryCopyIsOffline() {
-        func lent(copies: Int, _ readers: [BookLending.Reader]) -> BookLending.Lent { .init(fileId: UUID(), cloudKey: UUID(), bookId: book, format: .ebook, copies: copies, readers: readers) }
+    func testYourOwnWaitsOnlyWhileItIsOffline() {
+        func lent(_ readers: BookLending.Reader...) -> BookLending.Lent { .init(fileId: UUID(), cloudKey: UUID(), bookId: book, format: .ebook, readers: readers) }
         let away = reader(until: later)
-        XCTAssertTrue(BookLending.isOut(lent(copies: 1, [away]), now: now))
-        XCTAssertFalse(BookLending.isOut(lent(copies: 2, [away]), now: now))
+        XCTAssertTrue(BookLending.isOut(lent(away), now: now))
         // Just open: yours closes theirs.
-        XCTAssertFalse(BookLending.isOut(lent(copies: 1, [reader()]), now: now))
+        XCTAssertFalse(BookLending.isOut(lent(reader()), now: now))
         // Their days ended since we were told.
-        XCTAssertFalse(BookLending.isOut(lent(copies: 1, [away]), now: Timestamp.date(later)!))
+        XCTAssertFalse(BookLending.isOut(lent(away), now: Timestamp.date(later)!))
     }
 
     func testWhichOfYourBooksIsShared() {
         var own = LocalBook(away: PlaceBook(id: PlaceKey(kind: .homeServer, id: UUID()).ref("a"), title: "Dune", format: .ebook))
         own.auroraBookId = book
-        func mine(_ format: BookLending.Format) -> BookLending.Mine { .init(canLend: true, lent: [.init(fileId: UUID(), cloudKey: UUID(), bookId: book, format: format, copies: 1, readers: [])]) }
+        func mine(_ format: BookLending.Format) -> BookLending.Mine { .init(canLend: true, lent: [.init(fileId: UUID(), cloudKey: UUID(), bookId: book, format: format, readers: [])]) }
         XCTAssertNotNil(BookLending.lent(own, mine(.ebook)))
         // The audiobook is another copy.
         XCTAssertNil(BookLending.lent(own, mine(.audiobook)))
@@ -167,7 +201,7 @@ final class BookLendingTests: XCTestCase {
 
     func testReadingItsAnswers() throws {
         let files = """
-        {"can_lend": true, "files": [{"id": "\(UUID())", "format": "comic", "copies": 2, "free": 1, "owner_id": "\(ana)", "shared_at": "2027-01-01T00:00:00Z",
+        {"can_lend": true, "files": [{"id": "\(UUID())", "format": "comic", "free": false, "owner_id": "\(ana)", "shared_at": "2027-01-01T00:00:00Z",
           "readers": [{"user_id": null, "name": null, "offline_until": null, "wanted": false}], "my_request": {"days": 3, "status": "allowed"}, "requests": null,
           "book": {"id": "\(book)", "title": "Saga", "authors": ["B. K. V."], "published_year": 2012, "cover_url": null}}]}
         """
@@ -180,7 +214,7 @@ final class BookLendingTests: XCTestCase {
         let mine = """
         {"can_lend": true,
          "offline": [{"file_id": "\(UUID())", "phone": "\(UUID())", "until": "\(later)", "keep": false}],
-         "lent": [{"file_id": "\(UUID())", "cloud_key": "\(ana)", "book_id": "\(book)", "format": "ebook", "copies": 1,
+         "lent": [{"file_id": "\(UUID())", "cloud_key": "\(ana)", "book_id": "\(book)", "format": "ebook",
            "readers": [{"user_id": "\(ana)", "name": "Ana", "offline_until": "\(later)", "wanted": true}]}]}
         """
         let told = try JSONDecoder().decode(BookLending.Mine.self, from: Data(mine.utf8))
@@ -189,7 +223,8 @@ final class BookLendingTests: XCTestCase {
         XCTAssertEqual(told.lent.first?.readers.first?.isWanted, true)
 
         func answer(_ json: String) throws -> BookLending.Answer { try JSONDecoder().decode(BookLending.Answer.self, from: Data(json.utf8)) }
-        XCTAssertEqual(try answer(#"{"open": true, "url": "https://www.icloud.com/share/0ab#x"}"#), .init(isOpen: true, address: URL(string: "https://www.icloud.com/share/0ab#x")))
+        XCTAssertEqual(try answer(#"{"open": true, "file_id": "\#(ana)", "owner": "Ana", "url": "https://www.icloud.com/share/0ab#x"}"#),
+                       .init(isOpen: true, address: URL(string: "https://www.icloud.com/share/0ab#x"), fileId: ana, owner: "Ana"))
         XCTAssertEqual(try answer(#"{"open": true, "url": null}"#), .init(isOpen: true))
         XCTAssertEqual(try answer(#"{"open": false, "why": "other_phone", "readers": []}"#), .init(isOpen: false, why: .otherPhone, readers: []))
     }

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { explained, MAX_COPIES, OFFLINE_DAYS } from "@/domain/book-lending";
+import { explained, OFFLINE_DAYS } from "@/domain/book-lending";
 import { LIBRARY_ADD_ERRORS } from "@/domain/club-library";
 import { preferredLanguage } from "@/domain/covers";
 import { addToClubLibrary, libraryAddSchema } from "@/lib/club-library";
@@ -42,17 +42,16 @@ export async function removeFreeBookAction(formData: FormData): Promise<{ error?
   redirect(`/clubs/${clubId}/library`);
 }
 
-export type LendingOp = "ask" | "cancel" | "yes" | "no" | "ask_back" | "copies";
+export type LendingOp = "ask" | "cancel" | "yes" | "no" | "ask_back";
 export interface LendingState {
   error?: string;
 }
 
 const lendingSchema = z.object({
-  op: z.enum(["ask", "cancel", "yes", "no", "ask_back", "copies"]),
+  op: z.enum(["ask", "cancel", "yes", "no", "ask_back"]),
   /** The shared file, or for "yes" and "no" the question. */
   id: z.uuid(),
   clubId: z.uuid(),
-  copies: z.coerce.number().int().min(1).max(MAX_COPIES).optional(),
   days: z.coerce.number().refine((n) => (OFFLINE_DAYS as readonly number[]).includes(n)).optional(),
   reader: z.uuid().optional(),
 });
@@ -60,15 +59,14 @@ const lendingSchema = z.object({
 const LENDING_FAILED = "That didn't work. Try again in a moment.";
 
 /**
- * Ask to take a clubmate's book offline, answer when they ask you, ask for yours back, or say how
- * many copies you own. The database checks who may and counts the copies. Opening a book needs no
- * asking, and happens in the iPhone app.
+ * Ask to take a clubmate's book offline, answer when they ask you, or ask for yours back. The
+ * database checks who may. Opening a book needs no asking, and happens in the iPhone app.
  */
 export async function lendingAction(_prev: LendingState, form: FormData): Promise<LendingState> {
   const parsed = lendingSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: LENDING_FAILED };
   if (!(await getViewer())) return { error: "Sign in first." };
-  const { op, id, clubId, copies, days, reader } = parsed.data;
+  const { op, id, clubId, days, reader } = parsed.data;
   const supabase = await createClient();
   const run = async () => {
     switch (op) {
@@ -81,8 +79,6 @@ export async function lendingAction(_prev: LendingState, form: FormData): Promis
         return supabase.rpc("answer_offline_request", { p_request: id, p_yes: op === "yes" });
       case "ask_back":
         return supabase.rpc("ask_for_file_back", { p_file: id, p_reader: reader });
-      case "copies":
-        return supabase.rpc("set_shared_copies", { p_file: id, p_copies: copies ?? 1 });
     }
   };
   const { error } = await run();

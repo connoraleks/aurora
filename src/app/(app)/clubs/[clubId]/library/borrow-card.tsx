@@ -9,22 +9,28 @@ import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
 import {
   BOOK_LENDING_COPY,
   copiesText,
+  copyToAskFor,
   daysText,
   formatName,
-  MAX_COPIES,
   myRequestText,
   OFFLINE_DAYS,
+  offlineNote,
   otherReaders,
+  ownersText,
   readerText,
   requestText,
+  sharedCopies,
   yesMeans,
+  type SharedCopies,
 } from "@/domain/book-lending";
 import type { ClubFile, OfflineRequest } from "@/domain/book-lending-answers";
+import { possessive } from "@/domain/words";
 import { lendingAction, stopSharingAction, type LendingOp, type LendingState } from "./actions";
 
 /**
- * "Borrow it", on a book of the club's library: each member's copies and who has them open, and
- * asking to take one offline. On your own: how many you share, and your answer when somebody asks.
+ * "Borrow it", on a book of the club's library: how many copies there are, one from each member who
+ * shares it, who has them open, and asking to take one offline. On your own: your answer when somebody
+ * asks.
  * The same as BorrowCard on iPhone, which also opens them: the website has no reader.
  */
 export function BorrowCard({
@@ -50,9 +56,9 @@ export function BorrowCard({
         <h3 className="font-display text-lg font-semibold">{allMine ? "Shared with the club" : "Borrow it"}</h3>
         {!allMine && <p className="text-sm text-ink">{BOOK_LENDING_COPY.openIt}</p>}
         <ul className="flex flex-col divide-y divide-line">
-          {files.map((file) => (
-            <li key={file.id} className="flex flex-col gap-3 py-3">
-              <Copy file={file} clubId={clubId} viewerId={viewerId} isAdmin={isAdmin} owner={owners[file.owner_id] ?? "A member"} timeZone={timeZone} />
+          {sharedCopies(files, viewerId).map((copies) => (
+            <li key={copies.format} className="flex flex-col gap-3 py-3">
+              <Copies copies={copies} clubId={clubId} viewerId={viewerId} isAdmin={isAdmin} name={(id) => owners[id] ?? "A member"} timeZone={timeZone} />
             </li>
           ))}
         </ul>
@@ -62,55 +68,59 @@ export function BorrowCard({
   );
 }
 
-function Copy({ file, clubId, viewerId, isAdmin, owner, timeZone }: { file: ClubFile; clubId: string; viewerId: string; isAdmin: boolean; owner: string; timeZone: string }) {
-  const [stopping, setStopping] = useState(false);
-  const isMine = file.owner_id === viewerId;
-  const name = formatName(file.format);
-  const status = copiesText(file, viewerId, timeZone);
+function Copies({ copies, clubId, viewerId, isAdmin, name, timeZone }: { copies: SharedCopies; clubId: string; viewerId: string; isAdmin: boolean; name: (id: string) => string; timeZone: string }) {
+  const [stopping, setStopping] = useState<ClubFile | null>(null);
+  const { files, mine } = copies;
+  const format = formatName(copies.format);
+  const status = copiesText(copies, viewerId, timeZone);
   // The line under the name says it already when there is one copy.
-  const readers = otherReaders(file, viewerId).filter((r) => readerText(r, viewerId, timeZone) !== status || (isMine && r.offline_until));
+  const readers = otherReaders(copies, viewerId).filter(({ file, reader }) => readerText(reader, viewerId, timeZone) !== status || (file === mine && reader.offline_until));
+  const canStop = files.filter((f) => f === mine || isAdmin);
+  const asked = mine ? null : copyToAskFor(files, viewerId);
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 basis-40 flex-col">
-          <span className="font-medium text-ink">{name}</span>
+          <span className="font-medium text-ink">{format}</span>
           <span className="text-sm text-ink-muted">
-            {isMine ? "Yours" : `From ${owner}`} · {status}
+            {ownersText(copies, name)} · {status}
           </span>
         </div>
-        {(isMine || isAdmin) && (
-          <MoreMenu label={isMine ? `More for your ${name.toLowerCase()}` : `More for ${owner}'s copy`}>
-            <MoreMenuItem danger onSelect={() => setStopping(true)}>
-              {isMine ? "Stop sharing" : "Stop sharing it here"}
-            </MoreMenuItem>
+        {canStop.length > 0 && (
+          <MoreMenu label={`More for the ${format.toLowerCase()}`}>
+            {canStop.map((f) => (
+              <MoreMenuItem key={f.id} danger onSelect={() => setStopping(f)}>
+                {f === mine ? "Stop sharing" : `Stop sharing ${possessive(name(f.owner_id))} copy`}
+              </MoreMenuItem>
+            ))}
           </MoreMenu>
         )}
       </div>
       {stopping && (
         <AskFirst
-          question="Stop sharing this with the club?"
+          question={stopping === mine ? "Stop sharing this with the club?" : `Stop sharing ${possessive(name(stopping.owner_id))} copy with the club?`}
           detail={BOOK_LENDING_COPY.stopDetail}
           confirmLabel="Stop sharing"
           danger
           action={stopSharingAction}
-          fields={{ clubId, file: file.id, bookId: file.book.id }}
-          onCancel={() => setStopping(false)}
+          fields={{ clubId, file: stopping.id }}
+          onCancel={() => setStopping(null)}
         />
       )}
       {readers.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {readers.map((r, i) => (
-            <li key={r.user_id ?? i} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="min-w-0 flex-1 basis-40 text-sm text-ink">{readerText(r, viewerId, timeZone)}</span>
-              {isMine && r.user_id && r.offline_until && !r.wanted && (
-                <Do op="ask_back" id={file.id} clubId={clubId} fields={{ reader: r.user_id }} label="Ask for it back" about={`from ${r.name}`} />
+          {readers.map(({ file, reader }) => (
+            <li key={file.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="min-w-0 flex-1 basis-40 text-sm text-ink">{readerText(reader, viewerId, timeZone)}</span>
+              {file === mine && reader.user_id && reader.offline_until && !reader.wanted && (
+                <Do op="ask_back" id={file.id} clubId={clubId} fields={{ reader: reader.user_id }} label="Ask for it back" about={`from ${reader.name}`} />
               )}
             </li>
           ))}
         </ul>
       )}
-      {file.requests?.map((q) => <Question key={q.id} question={q} copies={file.copies} clubId={clubId} />)}
-      {isMine ? <Copies file={file} clubId={clubId} /> : <Offline file={file} clubId={clubId} owner={owner} />}
+      {mine?.requests?.map((q) => <Question key={q.id} question={q} copies={files.length} clubId={clubId} />)}
+      {asked && <Offline key={asked.id} file={asked} clubId={clubId} owner={name(asked.owner_id)} />}
     </>
   );
 }
@@ -146,7 +156,7 @@ function Offline({ file, clubId, owner }: { file: ClubFile; clubId: string; owne
       <input type="hidden" name="id" value={file.id} />
       <input type="hidden" name="clubId" value={clubId} />
       <label htmlFor={id} className="min-w-0 flex-1 basis-40 text-sm text-ink">
-        {BOOK_LENDING_COPY.offlineNote}
+        {offlineNote(owner)}
       </label>
       <select id={id} name="days" defaultValue="3" className="h-9 rounded-xl border border-field-edge bg-surface-sunken px-3 text-[15px] text-ink">
         {OFFLINE_DAYS.map((n) => (
@@ -175,39 +185,6 @@ function Do({ op, id, clubId, fields = {}, label, about, variant = "secondary" }
         {label}
       </Button>
       {state.error && <ErrorText>{state.error}</ErrorText>}
-    </form>
-  );
-}
-
-/** How many copies you own, saved as you pick. */
-function Copies({ file, clubId }: { file: ClubFile; clubId: string }) {
-  const id = useId();
-  const [state, act, pending] = useActionState<LendingState, FormData>(lendingAction, {});
-  return (
-    <form action={act} className="flex flex-wrap items-center justify-between gap-2">
-      <input type="hidden" name="op" value="copies" />
-      <input type="hidden" name="id" value={file.id} />
-      <input type="hidden" name="clubId" value={clubId} />
-      <label htmlFor={id} className="text-sm text-ink">
-        Copies you own
-      </label>
-      <select
-        id={id}
-        name="copies"
-        // The database's answer, once it's back.
-        key={file.copies}
-        defaultValue={String(file.copies)}
-        disabled={pending}
-        onChange={(e) => e.currentTarget.form?.requestSubmit()}
-        className="h-9 w-20 rounded-xl border border-field-edge bg-surface-sunken px-3 text-[15px] text-ink"
-      >
-        {Array.from({ length: MAX_COPIES }, (_, i) => (
-          <option key={i} value={i + 1}>
-            {i + 1}
-          </option>
-        ))}
-      </select>
-      {state.error && <ErrorText className="basis-full">{state.error}</ErrorText>}
     </form>
   );
 }

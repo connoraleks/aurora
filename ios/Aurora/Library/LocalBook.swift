@@ -28,6 +28,10 @@ struct LocalBook: Codable, Identifiable, Hashable {
     /// The Aurora shelf entry this file reads for. Nil until linked.
     var shelfEntryId: UUID?
     var auroraBookId: UUID?
+    /// The book was in the library with a cover of its own before this file joined it, so that
+    /// cover stays: adding a file never changes what a book looks like. Nil when the book was
+    /// added from the file, or the reader chose the file's cover; then the file's shows.
+    var keepsShelfCover: Bool?
     var lastSyncedPercent: Double?
     var lastSyncedAt: Date?
     /// Aurora progress logged another way that this file should open at: ahead of it (an
@@ -96,6 +100,17 @@ struct LocalBook: Codable, Identifiable, Hashable {
     }
 
     var isLinked: Bool { shelfEntryId != nil }
+
+    /// Whether the cover inside this file is what its shelf entry shows. The reader's own pick
+    /// of cover art always comes first.
+    func showsItsCover(for entry: ShelfEntry) -> Bool {
+        entry.ownCoverUrl == nil && isDefaultCover(for: entry)
+    }
+
+    /// Whether the cover inside this file is what shows when the reader has picked none.
+    func isDefaultCover(for entry: ShelfEntry) -> Bool {
+        keepsShelfCover != true || entry.book.coverUrl == nil
+    }
 }
 
 /// Where a book sits in a series: `SeriesShelf.key` of the series name, and its number.
