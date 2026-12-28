@@ -84,8 +84,7 @@ struct VoteView: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 32)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
+            .readableColumn(WideLayout.underTitleWidth)
         }
         .ambientBackground()
         .scrollContentBackground(.hidden)

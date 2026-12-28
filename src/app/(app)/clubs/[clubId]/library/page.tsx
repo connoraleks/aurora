@@ -46,6 +46,8 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
   const reads = club.currentBooks.filter((b) => b.status !== "finished").sort((a, b) => Number(b.status === "current") - Number(a.status === "current"));
   const members = club.members.map((m) => m.user_id);
   const toBorrow = booksToBorrow(lending.files);
+  // Sharing a book takes the iPhone app, so the website says nothing of it until someone has.
+  const lends = lending.canLend && toBorrow.length > 0;
   const copies = await getLibraryCopies([...new Set([...reads.map((b) => b.book.id), ...free.map((f) => f.book.id), ...toBorrow.map((b) => b.id)])], members);
   const mine = (bookId: string) => copies.find((c) => c.book_id === bookId && c.user_id === viewer.id) ?? null;
   const nameOf = (id: string) => club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member";
@@ -84,7 +86,7 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
         <PageHeader
           back={{ href: `/clubs/${club.id}`, label: club.name }}
           title="Club library"
-          description={lending.canLend ? "What you're reading together, books to borrow, and free ones everyone here can open." : "What you're reading together, and free books everyone here can open."}
+          description={lends ? "What you're reading together, books to borrow, and free ones everyone here can open." : "What you're reading together, and free books everyone here can open."}
           actions={<ButtonLink href={`${library}/add`}>Add a free book</ButtonLink>}
         />
       </div>
@@ -99,19 +101,13 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
               </CoverShelf>
             )}
           </Section>
-          {lending.canLend && (
+          {lends && (
             <Section id="borrow" title="To borrow" count={toBorrow.length}>
-              {toBorrow.length === 0 ? (
-                <EmptyState title="No books to borrow yet" action={<ButtonLink href="/support#borrowing" variant="secondary" size="sm">How to share a book</ButtonLink>}>
-                  {BOOK_LENDING_COPY.empty}
-                </EmptyState>
-              ) : (
-                <CoverShelf look={look} className={columns}>
-                  {toBorrow.map((book) =>
-                    tile(book, { number: null, title: book.title, second: { kind: "text", text: lendingLabel(filesOf(lending.files, book.id, viewer.id), viewer.id, timeZone) }, end: null }),
-                  )}
-                </CoverShelf>
-              )}
+              <CoverShelf look={look} className={columns}>
+                {toBorrow.map((book) =>
+                  tile(book, { number: null, title: book.title, second: { kind: "text", text: lendingLabel(filesOf(lending.files, book.id, viewer.id), viewer.id, timeZone) }, end: null }),
+                )}
+              </CoverShelf>
             </Section>
           )}
           <Section id="free" title="Free for everyone" count={free.length}>
@@ -126,8 +122,8 @@ export default async function ClubLibraryPage({ params, searchParams }: PageProp
             )}
           </Section>
           <p className="max-w-prose text-sm text-ink-muted">
-            {lending.canLend ? BOOK_LENDING_COPY.libraryNote : LIBRARY_NOTE}
-            {toBorrow.length > 0 && (
+            {lends ? BOOK_LENDING_COPY.libraryNote : LIBRARY_NOTE}
+            {lends && (
               <>
                 {" "}
                 <Link href="/support#borrowing" className="underline underline-offset-4">

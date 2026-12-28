@@ -23,7 +23,6 @@ export const BOOK_LENDING_COPY = {
   openIt: "Books you borrow open in the iPhone app.",
   /** Where the library's own note stands, when the club lends. */
   libraryNote: "Your own copies open from your own storage. The club only sees the books you share here.",
-  empty: "Share a book you own from the iPhone app. A clubmate can open it whenever a copy is free.",
   stopDetail: "Anyone reading it from you is closed, and saved copies go the next time that phone is online.",
   offlineNote: "To read with no connection, ask for some days. It's saved in the app until they're over.",
 } as const;

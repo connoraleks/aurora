@@ -20,10 +20,7 @@ struct BookCoverView: View {
     /// their shadows add up to a dark patch under it.
     var shadowStrength = 1.0
 
-    private var shape: UnevenRoundedRectangle {
-        lit ? UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3, bottomTrailingRadius: 5, topTrailingRadius: 5, style: .continuous)
-            : UnevenRoundedRectangle(topLeadingRadius: 10, bottomLeadingRadius: 10, bottomTrailingRadius: 10, topTrailingRadius: 10, style: .continuous)
-    }
+    private var shape: CoverShape { CoverShape(lit: lit) }
 
     var body: some View {
         // The 2:3 frame comes first and the art is laid over it, so an image of any shape
@@ -53,6 +50,33 @@ struct BookCoverView: View {
             }
             .shadow(color: .black.opacity(lit ? 0 : 0.35), radius: lit ? 0 : 16, x: 0, y: lit ? 0 : 10)
             .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
+    }
+}
+
+/// A cover's outline. Its corners follow its size, so a small cover in a row is a small book
+/// rather than a pill; a book on a shelf is nearly square. The website's `BookCover` does the same.
+struct CoverShape: InsettableShape {
+    var lit = false
+    private var inset: CGFloat = 0
+
+    init(lit: Bool = false) { self.lit = lit }
+
+    /// A tenth of the width, up to 10.
+    static func radius(forWidth width: CGFloat) -> CGFloat { min(10, width / 10) }
+
+    func path(in rect: CGRect) -> Path {
+        let round = Self.radius(forWidth: rect.width)
+        let spine = lit ? 3 : round, edge = lit ? 5 : round
+        return UnevenRoundedRectangle(topLeadingRadius: spine, bottomLeadingRadius: spine, bottomTrailingRadius: edge,
+                                      topTrailingRadius: edge, style: .continuous)
+            .inset(by: inset)
+            .path(in: rect)
+    }
+
+    func inset(by amount: CGFloat) -> CoverShape {
+        var shape = self
+        shape.inset += amount
+        return shape
     }
 }
 

@@ -33,12 +33,18 @@ test("one copy of a book file is one open book, and its owner comes first", asyn
   const bookId = new URL(owner.page.url()).pathname.split("/").pop()!;
   const [phone, sagesPhone] = await Promise.all([asPhone(owner), asPhone(sage)]);
 
+  // Nothing about borrowing until someone shares a book: only the iPhone app can.
+  await sage.page.goto(`${club}/library`);
+  await expect(sage.page.getByRole("heading", { name: "Free for everyone" })).toBeVisible();
+  await expect(sage.page.getByRole("heading", { name: "To borrow" })).toHaveCount(0);
+
   // Robin's phone put the book in their iCloud, and says where.
   const address = "https://www.icloud.com/share/0abCdEfGhIjKlMnOpQrSt";
   await phone("share_book_file", { p_club: clubId, p_key: randomUUID(), p_url: address, p_book: bookId, p_format: "ebook", p_copies: 1 });
 
   const shelf = `${club}/library?book=${bookId}`;
-  await sage.page.goto(`${club}/library`);
+  await sage.page.reload();
+  await expect(sage.page.getByRole("heading", { name: "To borrow" })).toBeVisible();
   await sage.page.getByRole("link", { name: /The Salt Road.*Borrow/ }).click();
   await expect(borrowed(sage.page, /Free to open/)).toBeVisible();
 

@@ -42,6 +42,12 @@ extension View {
     func fillsSideColumnAtHalfHeight() -> some View {
         modifier(FillsSideColumnAtHalfHeight())
     }
+
+    /// Starts a sheet's Form close under its title. A Form keeps 35 pt there, which at half height
+    /// is an empty band with the last row cut off below it.
+    func startsUnderTitle() -> some View {
+        contentMargins(.top, 8, for: .scrollContent)
+    }
 }
 
 private struct FillsSideColumnAtHalfHeight: ViewModifier {

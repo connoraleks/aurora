@@ -85,6 +85,7 @@ struct ReaderSettingsSheet: View {
                 ReaderPresetsSection(preferences: $model.preferences)
             }
             .themedForm()
+            .startsUnderTitle()
             .fillsSideColumnAtHalfHeight()
             .navigationTitle("Themes and settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -121,7 +122,6 @@ private struct PageColorRow: View {
     private var swatches: some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(ReaderPreferences.Appearance.allCases) { option in
-                let theme = Self.theme(option, systemIsDark: systemIsDark)
                 let selected = option == selection
                 Button {
                     Haptics.select()
@@ -130,20 +130,13 @@ private struct PageColorRow: View {
                     VStack(spacing: 6) {
                         ZStack {
                             if option == .system {
-                                // Half Paper, half Night: follows the phone's own setting.
-                                HStack(spacing: 0) {
-                                    Color(uiColor: ReaderTheme.paper.background.platformColor)
-                                    Color(uiColor: ReaderTheme.night.background.platformColor)
-                                }
-                                .clipShape(Circle())
+                                // Half Paper, half Night, letters too: follows the phone's own setting.
+                                sample(.paper)
+                                sample(.night).mask(alignment: .trailing) { Rectangle().frame(width: Self.swatch / 2) }
                             } else {
-                                Circle().fill(Color(uiColor: theme.background.platformColor))
+                                sample(Self.theme(option, systemIsDark: systemIsDark))
                             }
-                            Text("Aa")
-                                .font(.system(size: 17, weight: .semibold, design: .serif))
-                                .foregroundStyle(Color(uiColor: theme.text.platformColor))
                         }
-                        .frame(width: 52, height: 52)
                         .overlay(Circle().strokeBorder(Theme.lineStrong, lineWidth: 0.5))
                         .overlay(Circle().strokeBorder(Theme.accent, lineWidth: selected ? 2.5 : 0).padding(-4))
                         Text(option.label)
@@ -164,6 +157,17 @@ private struct PageColorRow: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+    }
+
+    private static let swatch: CGFloat = 52
+
+    /// A page color with its own letters on it.
+    private func sample(_ theme: ReaderTheme) -> some View {
+        Text("Aa")
+            .font(.system(size: 17, weight: .semibold, design: .serif))
+            .foregroundStyle(Color(uiColor: theme.text.platformColor))
+            .frame(width: Self.swatch, height: Self.swatch)
+            .background(Color(uiColor: theme.background.platformColor), in: Circle())
     }
 
     private static func theme(_ appearance: ReaderPreferences.Appearance, systemIsDark: Bool) -> ReaderTheme {

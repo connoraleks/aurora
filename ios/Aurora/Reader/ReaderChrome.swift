@@ -122,6 +122,15 @@ struct ReaderBarButton: View {
 }
 
 extension View {
+    /// The reader's ✕ while a sheet is open: gone, with its place kept. On the folded Duo a
+    /// half-height sheet's own ✕ comes up right under it, and the two were one above the other.
+    func makesWay(for sheetIsOpen: Bool) -> some View {
+        opacity(sheetIsOpen ? 0 : 1)
+            .allowsHitTesting(!sheetIsOpen)
+            .accessibilityHidden(sheetIsOpen)
+            .settles(on: sheetIsOpen)
+    }
+
     /// Liquid Glass on iOS 26 and later; a frosted material with a hairline before that. In your
     /// theme's color when it has one, with text that reads on it.
     @ViewBuilder

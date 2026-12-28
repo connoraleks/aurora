@@ -281,6 +281,7 @@ struct ComicReaderView: View {
             model.flush()
             dismiss()
         }
+        .makesWay(for: showsSettings || showsContents)
     }
 
     private func bookmarkButton(size: CGFloat) -> some View {
