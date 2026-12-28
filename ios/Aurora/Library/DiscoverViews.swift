@@ -260,7 +260,7 @@ struct DiscoverSection: View {
                 rows = loaded
             }
             // An award's list is the same for everyone: nothing on it is news.
-            newKeys = award != nil ? [] : SeenSuggestions.markNew(rows?.flatMap { $0.items.map(\.key) } ?? [])
+            newKeys = SeenSuggestions.markNew(rows?.flatMap { $0.items.filter { !$0.whole }.map(\.key) } ?? [])
             failed = false
         } catch {
             failed = rows == nil
@@ -417,10 +417,11 @@ struct DiscoverSection: View {
     }
 
     /// A lazy strip is as tall as the first cards it draws. On a club's lists only some books have a
-    /// reason, so one further along can be taller: those are laid out up front.
+    /// reason, and a book can have two awards to name, so one further along can be taller: those
+    /// are laid out up front.
     @ViewBuilder private func strip(_ row: SuggestionRow) -> some View {
         let cards = ForEach(row.items.prefix(row.id == "awards" ? row.items.count : Self.preview)) { card($0, width: 140) }
-        if club != nil {
+        if club != nil || row.id == "awards" {
             HStack(alignment: .top, spacing: 14) { cards }
         } else {
             LazyHStack(alignment: .top, spacing: 14) { cards }
@@ -430,7 +431,7 @@ struct DiscoverSection: View {
     private func card(_ item: Suggestion, width: CGFloat?) -> some View {
         SuggestionCardView(
             item: item,
-            isNew: newKeys.contains(item.key),
+            isNew: !item.whole && newKeys.contains(item.key),
             busy: busy.contains(item.key),
             added: added.contains(item.key),
             rounds: rounds,
@@ -530,12 +531,13 @@ struct DiscoverSection: View {
     /// A book that went on the shelf leaves the suggestions. An award's list stays whole, and
     /// says where you have it.
     private func settle(_ item: Suggestion) async {
-        if award != nil { await load() } else { Motion.run { remove(item) } }
+        Motion.run { remove(item) }
+        if rows?.contains(where: { $0.items.contains { $0.key == item.key } }) == true { await load() }
     }
 
     private func remove(_ item: Suggestion) {
         rows = rows?.compactMap { row in
-            let items = row.items.filter { $0.key != item.key }
+            let items = row.items.filter { $0.whole || $0.key != item.key }
             return items.isEmpty ? nil : SuggestionRow(id: row.id, title: row.title, note: row.note, items: items)
         }
     }
@@ -697,7 +699,7 @@ struct SuggestionCardView: View {
                 Text(item.reason)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(item.runnerUp ? Theme.inkMuted : Theme.accent)
-                    .lineLimit(2)
+                    .lineLimit(item.whole ? nil : 2)
             }
             if let social = item.social {
                 Text(social).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)

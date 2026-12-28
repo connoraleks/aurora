@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { awardLine, awardsForReader, type AwardEntry } from "@/domain/awards";
+import { awardsForReader, newestOf, type AwardBook } from "@/domain/awards";
 import type { BookCandidate } from "@/domain/book-search";
 import {
   socialNames,
@@ -31,6 +31,7 @@ import {
   type OpenLibraryWork,
   type OutsideRating,
   type SeriesHint,
+  type ShelfStatus,
   type Suggestion,
   type SuggestionRow,
 } from "@/domain/discovery";
@@ -77,8 +78,6 @@ const MONTH = 30 * DAY;
 const ROW_SIZE = 20;
 /** Works asked about in one search: the address would get too long past this. */
 const WORKS_AT_ONCE = 60;
-/** Years of an award Discover picks from. Its page has them all. */
-const AWARD_YEARS = 8;
 
 async function getJson(url: string, revalidate = DAY): Promise<unknown> {
   if (new URL(url).host === "openlibrary.org") return openLibraryJson(url, { timeoutMs: TIMEOUT_MS, revalidate });
@@ -253,7 +252,7 @@ async function worksById(ids: string[], lang: string, revalidate = DAY): Promise
  * Books from an award's list as suggestions, in the list's order. The list has the title and
  * the author, so a book Open Library can't describe right now is still here, only plainer.
  */
-export async function fromAwards(books: { entry: AwardEntry; reason: string }[], lang: string): Promise<Suggestion[]> {
+async function fromAwards(books: AwardBook[], lang: string): Promise<Suggestion[]> {
   const ids = [...new Set(books.flatMap((b) => b.entry.workId ?? []))];
   const pages = Array.from({ length: Math.ceil(ids.length / WORKS_AT_ONCE) }, (_, i) => ids.slice(i * WORKS_AT_ONCE, (i + 1) * WORKS_AT_ONCE));
   // Lists of past years never change, and the covers have their own upkeep.
@@ -265,6 +264,25 @@ export async function fromAwards(books: { entry: AwardEntry; reason: string }[],
     // reader of another language gets their edition's.
     const candidate = work ? { ...work.candidate, ...(lang === "eng" ? { title, authors } : {}) } : plain;
     return { ...fromWork({ candidate, rating: work?.rating ?? null, wantToRead: null, genres: work?.genres ?? [] }, reason), runnerUp: !won };
+  });
+}
+
+/**
+ * An award's books for this reader. All of them, always: a list with books missing would say
+ * the wrong thing about who won and who was up for it. The ones they have are their own copy,
+ * with where they've got to.
+ */
+export async function awardItems(books: AwardBook[], ctx: ReaderContext): Promise<Suggestion[]> {
+  const mine = new Map<string, ShelfRow>();
+  for (const e of ctx.shelf) for (const k of keysFor(e.book.open_library_id, e.book.title, e.book.authors)) mine.set(k, e);
+  return (await fromAwards(books, ctx.lang)).map((s) => {
+    const own = keysFor(s.candidate.openLibraryId, s.candidate.title, s.candidate.authors)
+      .map((k) => mine.get(k))
+      .find(Boolean);
+    if (!own) return ctx.annotate({ ...s, whole: true });
+    const shelf = own.status as ShelfStatus;
+    const coverUrl = own.book.cover_url ?? s.candidate.coverUrl;
+    return ctx.annotate({ ...s, whole: true, bookId: own.book.id, shelf, onShelf: shelf === "want_to_read", candidate: { ...s.candidate, coverUrl } });
   });
 }
 
@@ -922,13 +940,12 @@ export async function loadDiscover(
   }
 
   // Asked for early: it waits on nothing above, and has its place further down.
-  const awardItems = opts.quick
-    ? Promise.resolve([])
-    : quietly(
-        awardBooks(taste.genres.length ? taste.genres : genresRead(shelf), outsideAvoid, opts.filters?.genre ?? null, lang).then((items) => inOrder(items, "outside")),
-        [],
-        "awards",
-      );
+  // A length filter would leave some of an award's books out, so then there is no row.
+  const awardGenres = (taste.genres.length ? taste.genres : genresRead(shelf)).filter((g) => !outsideAvoid.includes(g));
+  const honored =
+    opts.quick || opts.filters?.length
+      ? Promise.resolve([])
+      : quietly(awardItems(newestOf(awardsForReader(awardGenres, opts.filters?.genre ?? null, (a, c) => awardList(a, c).length > 0), awardList), ctx), [], "awards");
 
   // Picked for you: the reader's weekly Claude picks, made in the background (see src/lib/picks.ts).
   // Readers can switch them off (Settings → Privacy); then there is no row and nothing is made.
@@ -1035,9 +1052,10 @@ export async function loadDiscover(
     pushRow(rows, "genre", `More ${label.toLowerCase()} for you`, null, tidy(genreOrdered[i], true));
   });
 
-  // Award winners, from the awards for the reader's genres. Mixed more than the other rows:
-  // the winners at the front stay the same all year.
-  pushRow(rows, "awards", "Award winners", "Winners and finalists you haven't read", tidy(dailyMix(await awardItems, `${seed}|awards`, 24)));
+  // The newest year of the awards for the reader's genres. Not tidied, mixed or cut like the
+  // other rows: whoever won, won, also when the reader has the book or turned it down.
+  const awards = await honored;
+  if (awards.length > 0) rows.push({ id: "awards", title: "Award winners", note: "The latest winners and nominees", items: awards });
 
   // 6. Your clubs want these.
   const clubOrdered = await clubsInOrder;
@@ -1083,24 +1101,6 @@ function genresRead(shelf: ShelfRow[]): string[] {
   const counts = new Map<string, number>();
   for (const e of shelf) if (e.status === "finished" || e.status === "reading") for (const g of (e.book.subjects ?? []).slice(0, 2)) counts.set(g, (counts.get(g) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1]).map(([g]) => g);
-}
-
-/** Recent winners, then finalists, of the awards that suit these genres, the awards taking turns. */
-async function awardBooks(genres: string[], avoid: string[], filter: string | null, lang: string): Promise<Suggestion[]> {
-  const picked = awardsForReader(genres.filter((g) => !avoid.includes(g)), filter, (award, category) => awardList(award, category).length > 0);
-  // One award at a time, so every reader asks Open Library the same question and shares the answer.
-  const lists = await Promise.all(
-    picked.map(({ award, category }) => {
-      const books = awardList(award.slug, category.slug)
-        .slice(0, AWARD_YEARS)
-        .flatMap(({ year, entries }) =>
-          entries.filter((e) => e.workId).map((entry) => ({ entry, reason: awardLine(award, category, year, entry.won, "short") })),
-        );
-      return fromAwards([...books.filter((b) => b.entry.won), ...books.filter((b) => !b.entry.won)], lang);
-    }),
-  );
-  const longest = Math.max(0, ...lists.map((l) => l.length));
-  return Array.from({ length: longest }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat();
 }
 
 /** "More like this": books about the same things, then the same author. */
@@ -1182,7 +1182,8 @@ export async function loadMoreLike(
  */
 async function withoutCollections(supabase: SupabaseClient, rows: SuggestionRow[]): Promise<SuggestionRow[]> {
   const items = rows.flatMap((r) => r.items);
-  const suspects = items.filter((s) => isOddEdition(s.candidate.title, s.candidate.subtitle, s.genres));
+  // An award's list stays whole, a box set that won included.
+  const suspects = items.filter((s) => !s.whole && isOddEdition(s.candidate.title, s.candidate.subtitle, s.genres));
   if (suspects.length === 0) return rows;
   // Catalog books say outright whether they're comics.
   const ids = [...new Set(suspects.map((s) => s.bookId).filter((id): id is string => !!id))];
@@ -1192,7 +1193,7 @@ async function withoutCollections(supabase: SupabaseClient, rows: SuggestionRow[
     for (const b of data ?? []) comics.add(b.id as string);
   }
   const odd = new Set(suspects.filter((s) => !(s.bookId && comics.has(s.bookId))).map((s) => s.key));
-  return rows.map((r) => ({ ...r, items: r.items.filter((s) => !odd.has(s.key)) })).filter((r) => r.items.length > 0);
+  return rows.map((r) => ({ ...r, items: r.items.filter((s) => s.whole || !odd.has(s.key)) })).filter((r) => r.items.length > 0);
 }
 
 function pushRow(

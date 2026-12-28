@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  newestOf,
   AWARDS,
   AWARD_CATEGORIES,
   awardHref,
@@ -79,6 +80,25 @@ describe("awards for a reader", () => {
   it("only names genres the app has", () => {
     const known = new Set(GENRES.map((g) => g.slug));
     for (const { category } of AWARD_CATEGORIES) for (const g of category.genres) expect(known, `${category.prize}: ${g}`).toContain(g);
+  });
+});
+
+describe("the newest year of a reader's awards", () => {
+  const pick = (award: string, category: string) => AWARD_CATEGORIES.find((x) => x.award.slug === award && x.category.slug === category)!;
+  const book = (title: string, won: boolean) => ({ title, authors: ["A Writer"], won, workId: null });
+  const list = (award: string) =>
+    award === "hugo"
+      ? [{ year: 2026, entries: [book("Both", true), book("Third", false)] }, { year: 2025, entries: [book("Older", true)] }]
+      : award === "nebula"
+        ? [{ year: 2025, entries: [book("Best", true), book("Both", false)] }]
+        : [];
+
+  it("is everybody on those lists, winners first, a book of two awards once with both", () => {
+    expect(newestOf([pick("hugo", "novel"), pick("nebula", "novel"), pick("edgar", "novel")], list).map((b) => [b.entry.title, b.entry.won, b.reason])).toEqual([
+      ["Both", true, "Won the Hugo, 2026 · Finalist for the Nebula, 2025"],
+      ["Best", true, "Won the Nebula, 2025"],
+      ["Third", false, "Finalist for the Hugo, 2026"],
+    ]);
   });
 });
 

@@ -1194,12 +1194,14 @@ enum ShowcaseFixtures {
                 "pages": 412, "moods": ["dark", "tense"], "genres": ["mystery"], "social": "Priya wants to read it",
             ]
         }
+        // Sam's own books among them: an award's list leaves nobody out.
+        let honored: [CatalogBook] = Array(catalog.filter { $0.shelf == "finished" }) + Array(catalog.filter { $0.shelf == nil }.prefix(4))
         return [
             ["id": "picked", "title": "Picked for you", "items": Array(new.prefix(3))],
             ["id": "loved", "title": "Because you loved The Lantern Keeper", "items": Array(new.dropFirst(3))],
             [
-                "id": "awards", "title": "Award winners", "note": "Winners and finalists you haven't read",
-                "items": catalog.filter { $0.shelf == nil }.prefix(5).enumerated().map { awardBook($1, "\($0 % 2 == 0 ? "Won" : "Finalist for") the Pulitzer, \(2026 - $0)") },
+                "id": "awards", "title": "Award winners", "note": "The latest winners and nominees",
+                "items": honored.enumerated().map { awardBook($1, "\($0 == 0 ? "Won" : "Finalist for") the Pulitzer, 2026") },
             ],
         ]
     }

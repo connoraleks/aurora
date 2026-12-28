@@ -127,7 +127,7 @@ export function SuggestionCard({
         <h3 className="line-clamp-2 font-display text-[15px] leading-snug font-semibold text-ink">{c.title}</h3>
         {c.authors.length > 0 && <p className="truncate text-xs text-ink-muted">{c.authors.join(", ")}</p>}
       </div>
-      {item.reason && <p className={cn("line-clamp-2 text-xs font-semibold", item.runnerUp ? "text-ink-muted" : "text-accent")}>{item.reason}</p>}
+      {item.reason && <p className={cn(!item.whole && "line-clamp-2", "text-xs font-semibold", item.runnerUp ? "text-ink-muted" : "text-accent")}>{item.reason}</p>}
       {item.social && <p className="line-clamp-2 text-xs text-ink-muted">{item.social}</p>}
       {meta.length > 0 && <p className="text-xs text-ink-faint">{meta.join(" · ")}</p>}
     </article>
