@@ -115,14 +115,15 @@ describe("getACopy", () => {
     expect(classic.foldPurchases).toBe(true);
     expect(classic.groups.map((g) => [g.key, g.title, g.purchase])).toEqual([
       ["free", "Also free", false],
+      ["library", "Borrow from your library", false],
       ["ebook", "Ebook", true],
       ["audiobook", "Audiobook", true],
       ["apps", "Popular stores", true],
     ]);
     expect(classic.groups[0].links.map((l) => l.url)).toEqual(["https://www.gutenberg.org/ebooks/1342", "https://librivox.org/253"]);
     // Tor prints classics too; that says nothing about a public-domain book.
-    expect(classic.groups[1].links.every((l) => l.tag === "check")).toBe(true);
-    expect(classic.groups[1].note).toBeNull();
+    expect(classic.groups[2].links.every((l) => l.tag === "check")).toBe(true);
+    expect(classic.groups[2].note).toBeNull();
   });
 
   it("links to Project Gutenberg's page, never its file, when Standard Ebooks has none", () => {
@@ -149,8 +150,8 @@ describe("getACopy", () => {
     expect(tor.note!.text).toContain("Tor sells its ebooks without DRM");
     expect(tor.freeEbook).toBeNull();
     expect(tor.foldPurchases).toBe(false);
-    expect(tor.groups.map((g) => g.key)).toEqual(["ebook", "audiobook", "apps"]);
-    expect(tor.groups[0].links.map((l) => [l.id, l.tagLabel])).toEqual([
+    expect(tor.groups.map((g) => g.key)).toEqual(["library", "ebook", "audiobook", "apps"]);
+    expect(tor.groups[1].links.map((l) => [l.id, l.tagLabel])).toEqual([
       ["bookshop", "Usually DRM-free"],
       ["kobo", "Usually DRM-free"],
       ["ebooks_com", "Usually DRM-free"],
@@ -159,19 +160,19 @@ describe("getACopy", () => {
 
   it("doesn't guess for other books: the audiobook leads and ebooks say to check", () => {
     expect(unknown.note).toBeNull();
-    expect(unknown.groups.map((g) => g.key)).toEqual(["audiobook", "ebook", "apps"]);
-    expect(unknown.groups[0].links[0]).toMatchObject({ id: "libro_fm", tag: "drm_free", url: "https://libro.fm/search?q=The%20Tidewater%20Almanac%20Noor%20Haddad" });
-    expect(unknown.groups[1].note?.tone).toBe("warn");
-    expect(unknown.groups[1].links.map((l) => l.url)).toEqual([
+    expect(unknown.groups.map((g) => g.key)).toEqual(["library", "audiobook", "ebook", "apps"]);
+    expect(unknown.groups[1].links[0]).toMatchObject({ id: "libro_fm", tag: "drm_free", url: "https://libro.fm/search?q=The%20Tidewater%20Almanac%20Noor%20Haddad" });
+    expect(unknown.groups[2].note?.tone).toBe("warn");
+    expect(unknown.groups[2].links.map((l) => l.url)).toEqual([
       "https://bookshop.org/search?keywords=The%20Tidewater%20Almanac%20Noor%20Haddad",
       "https://www.kobo.com/search?query=The%20Tidewater%20Almanac%20Noor%20Haddad",
       "https://www.ebooks.com/en-us/searchapp/searchresults.net?term=The%20Tidewater%20Almanac%20Noor%20Haddad",
     ]);
-    expect(unknown.groups.every((g) => g.purchase)).toBe(true);
+    expect(unknown.groups.filter((g) => !g.purchase).map((g) => g.key)).toEqual(["library"]);
   });
 
   it("lists Kindle and Audible last, marked as locked to their own apps", () => {
-    const apps = unknown.groups[2];
+    const apps = unknown.groups[3];
     expect(apps.note).toMatchObject({ tone: "plain", purchase: true });
     expect(apps.note!.text).toContain("won't open in Book Worms");
     expect(apps.links.map((l) => [l.id, l.tagLabel, l.tagTone, l.allowedEverywhere, l.url])).toEqual([
@@ -179,20 +180,37 @@ describe("getACopy", () => {
       ["audible", "Has DRM", "plain", false, "https://www.audible.com/search?keywords=The%20Tidewater%20Almanac%20Noor%20Haddad"],
     ]);
     // The stores we can vouch for keep their colours.
-    expect(unknown.groups[0].links[0].tagTone).toBe("good");
-    expect(unknown.groups[1].links[0].tagTone).toBe("warn");
+    expect(unknown.groups[1].links[0].tagTone).toBe("good");
+    expect(unknown.groups[2].links[0].tagTone).toBe("warn");
   });
 
   it("adds Apple Books only when Apple's search found the book, as a link every App Store allows", () => {
     const card = getACopy({ title: "The Tidewater Almanac", authors: ["Noor Haddad"] }, { ...NO_SOURCES, appleBooksId: "597682312" })!;
-    expect(card.groups[2].links[2]).toMatchObject({
+    expect(card.groups[3].links[2]).toMatchObject({
       id: "apple_books",
       url: "https://books.apple.com/us/book/id597682312",
       tag: "locked",
       allowedEverywhere: true,
     });
     const odd = getACopy({ title: "X Book", authors: [] }, { ...NO_SOURCES, appleBooksId: "12/../x" })!;
-    expect(odd.groups[2].links.map((l) => l.id)).toEqual(["kindle", "audible"]);
+    expect(odd.groups[3].links.map((l) => l.id)).toEqual(["kindle", "audible"]);
+  });
+
+  it("offers Libby and hoopla for a library card, as borrowing and not as a shop", () => {
+    for (const card of [classic, tor, unknown]) {
+      const library = card.groups.find((g) => g.key === "library")!;
+      // Not a purchase, so the iPhone app shows it on every App Store and never folds it away.
+      expect(library).toMatchObject({ title: "Borrow from your library", purchase: false, note: { purchase: false } });
+      // Borrowed books open in the library's app, so they don't get the green "opens here" label.
+      expect(library.links.map((l) => [l.id, l.tagLabel, l.tagTone])).toEqual([
+        ["libby", "Library card", "plain"],
+        ["hoopla", "Library card", "plain"],
+      ]);
+    }
+    expect(unknown.groups[0].links.map((l) => l.url)).toEqual([
+      "https://www.overdrive.com/search?q=The%20Tidewater%20Almanac%20Noor%20Haddad",
+      "https://www.hoopladigital.com/search?q=The%20Tidewater%20Almanac%20Noor%20Haddad",
+    ]);
   });
 
   it("has no card for comics", () => {

@@ -5,7 +5,7 @@ import { authenticateRequest } from "@/lib/supabase/request";
 
 /**
  * GET /api/v1/books/:bookId/copies — the "Get a copy" card for the iPhone app: a free
- * public-domain ebook when there is one, then groups of links (free editions, ebook stores,
+ * public-domain ebook when there is one, then groups of links (free editions, library apps, ebook stores,
  * audiobook stores) with what we know about DRM for each. `card` is null for comics.
  * The first request for a book looks its free editions and publisher up and saves them.
  * The app hides groups marked `purchase` outside the US App Store. Newer apps send

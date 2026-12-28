@@ -102,6 +102,35 @@ final class WidgetWeekTests: XCTestCase {
         XCTAssertEqual(s.week(on: date("2026-12-13"), calendar: calendar)?.pages, 70)
     }
 
+    func testAFixedDayIsNotBlankAndAddsNoReading() throws {
+        var s = snapshot()
+        s.days?[4] = .init(date: "2026-12-08", pages: 0, seconds: 0, percent: 0, fixed: true)
+        s.days?[5] = .init(date: "2026-12-09", pages: 0, seconds: 0, percent: 0)
+        let saved = try WidgetStore.decoder.decode(WidgetSnapshot.self, from: WidgetStore.encoder.encode(s))
+        let week = try XCTUnwrap(saved.week(on: date("2026-12-10"), calendar: calendar))
+        XCTAssertEqual(week.days.map(\.keepsStreak), [true, true, true, true, true, false, true])
+        XCTAssertEqual(week.pages, 10)
+        XCTAssertEqual(week.activeDays, 2, "a fixed day isn't a reading day")
+        XCTAssertEqual(week.spoken, "Read 5 of the last 7 days, and 1 more marked as read")
+    }
+
+    func testTheWidgetsAreToldWhichDaysWereFixed() throws {
+        let json = """
+        {"timeZone":"UTC","today":"2026-12-27","streaks":{"current":3,"longest":9,"atRisk":false},
+         "thisWeek":{"pages":40,"seconds":0,"activeDays":2},
+         "lastSevenDays":[{"date":"2026-12-24","pages":20,"seconds":0,"percent":5},{"date":"2026-12-25","pages":0,"seconds":0,"percent":0},
+                          {"date":"2026-12-26","pages":0,"seconds":0,"percent":0},{"date":"2026-12-27","pages":20,"seconds":0,"percent":5}],
+         "year":{"year":2026,"pages":40,"seconds":0,"activeDays":2,"booksFinished":0,"finishedPages":0,
+                 "finishedSeconds":0,"finishedByMonth":[0,0,0,0,0,0,0,0,0,0,0,0],"didNotFinish":0},
+         "heatmap":[],"allTime":{"pages":40,"seconds":0,"activeDays":2,"booksFinished":0},
+         "hasActivity":true,"goal":null,"estimates":{},
+         "streakFix":{"days":[{"date":"2026-12-24","state":"read"},{"date":"2026-12-25","state":"fixed"},{"date":"2026-12-26","state":"missed"}],"left":3}}
+        """
+        let stats = try JSONDecoder().decode(ReadingStats.self, from: Data(json.utf8))
+        XCTAssertEqual(WidgetSync.days(of: stats).map(\.keepsStreak), [true, true, false, true])
+        XCTAssertEqual(WidgetSync.days(of: stats).map(\.isActive), [true, false, false, true])
+    }
+
     func testOlderSnapshotsHaveNoWeek() {
         var s = snapshot()
         s.days = nil

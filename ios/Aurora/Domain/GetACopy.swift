@@ -59,7 +59,7 @@ struct GetACopy: Decodable, Equatable {
     }
 
     struct Group: Decodable, Equatable, Identifiable {
-        /// "free", "ebook" or "audiobook".
+        /// "free", "library", "ebook", "audiobook" or "apps".
         let key: String
         let title: String
         /// True when the links lead to a shop.
@@ -68,6 +68,8 @@ struct GetACopy: Decodable, Equatable {
         let links: [Link]
 
         var id: String { key }
+        /// Apps that lend books with a library card (Libby, hoopla).
+        var isLibrary: Bool { key == "library" }
 
         /// The group as a phone outside the US App Store may show it: all of a free group, and
         /// of a shop group only the links every App Store allows, without its note on buying.

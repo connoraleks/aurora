@@ -952,7 +952,7 @@ enum ShowcaseFixtures {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-copyFixture"), i + 1 < args.count else { return nil }
         func link(_ id: String, _ name: String, _ monogram: String, _ detail: String, _ tag: String, _ label: String) -> [String: Any] {
-            let tone = tag == "check" ? "warn" : tag == "locked" ? "plain" : "good"
+            let tone = tag == "check" ? "warn" : tag == "locked" || tag == "library" ? "plain" : "good"
             return ["id": id, "name": name, "monogram": monogram, "detail": detail, "url": "https://example.com/\(id)",
                     "tag": tag, "tagLabel": label, "tagTone": tone, "allowedEverywhere": id == "apple_books"]
         }
@@ -964,6 +964,15 @@ enum ShowcaseFixtures {
                 link("kindle", "Kindle", "Ki", "Read in the Kindle app", "locked", "Has DRM"),
                 link("audible", "Audible", "Au", "Listen in the Audible app", "locked", "Has DRM"),
                 link("apple_books", "Apple Books", "AB", "Read in Apple Books", "locked", "Has DRM"),
+            ],
+        ]
+        let library: [String: Any] = [
+            "key": "library", "title": "Borrow from your library", "purchase": false,
+            "note": ["tone": "plain", "lead": NSNull(), "purchase": false,
+                     "text": "Read or listen in the library's app and log your progress here."],
+            "links": [
+                link("libby", "Libby", "Li", "Searches OverDrive's site", "library", "Library card"),
+                link("hoopla", "hoopla", "h", "If your library offers hoopla", "library", "Library card"),
             ],
         ]
         let sure = args[i + 1] == "drmfree"
@@ -1002,16 +1011,16 @@ enum ShowcaseFixtures {
                     "pageUrl": "https://standardebooks.org/ebooks/example/book",
                     "downloadUrl": "https://standardebooks.org/ebooks/example/book/downloads/example_book.epub",
                 ],
-                "groups": [free, ebooks, audiobooks, apps], "foldPurchases": true, "purchaseFootnote": footnote,
+                "groups": [free, library, ebooks, audiobooks, apps], "foldPurchases": true, "purchaseFootnote": footnote,
             ]
         case "drmfree":
             return [
                 "note": ["tone": "good", "lead": "Usually works in Book Worms.", "purchase": true,
                          "text": "Tor sells its ebooks without DRM. Check the store page says DRM-free before you buy."],
-                "freeEbook": NSNull(), "groups": [ebooks, audiobooks, apps], "foldPurchases": false, "purchaseFootnote": footnote,
+                "freeEbook": NSNull(), "groups": [library, ebooks, audiobooks, apps], "foldPurchases": false, "purchaseFootnote": footnote,
             ]
         default:
-            return ["note": NSNull(), "freeEbook": NSNull(), "groups": [audiobooks, ebooks, apps], "foldPurchases": false, "purchaseFootnote": footnote]
+            return ["note": NSNull(), "freeEbook": NSNull(), "groups": [library, audiobooks, ebooks, apps], "foldPurchases": false, "purchaseFootnote": footnote]
         }
     }
 

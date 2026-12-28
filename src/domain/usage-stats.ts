@@ -132,6 +132,8 @@ export const STORE_NAMES = [
   "standard_ebooks",
   "gutenberg",
   "librivox",
+  "libby",
+  "hoopla",
   "bookshop",
   "kobo",
   "ebooks_com",

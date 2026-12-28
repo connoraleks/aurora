@@ -93,6 +93,28 @@ final class GetACopyTests: XCTestCase {
         XCTAssertEqual(shown.groups.map(\.key), ["free"])
     }
 
+    /// Borrowing with a library card isn't buying, so it shows on every App Store, next to
+    /// the shops on the US one and without them elsewhere.
+    func testLibraryAppsShowOnEveryAppStore() throws {
+        let json = """
+        {"card":{"note":null,"freeEbook":null,"groups":[
+          {"key":"library","title":"Borrow from your library","purchase":false,
+           "note":{"tone":"plain","lead":null,"text":"Read or listen in the library's app and log your progress here.","purchase":false},
+           "links":[{"id":"libby","name":"Libby","monogram":"Li","detail":"Ebooks and audiobooks","url":"https://libbyapp.com/","tag":"library","tagLabel":"Library card","tagTone":"plain","allowedEverywhere":false}]},
+          {"key":"ebook","title":"Ebook","purchase":true,"note":null,"links":[
+           {"id":"kobo","name":"Kobo","monogram":"K","detail":"","url":"https://www.kobo.com/search?query=x","tag":"check","tagLabel":"Check store","tagTone":"warn","allowedEverywhere":false}]}],
+         "foldPurchases":false,"purchaseFootnote":"x"}}
+        """
+        let card = try XCTUnwrap(card(json))
+        XCTAssertEqual(card.freeGroups.map(\.isLibrary), [true])
+        XCTAssertEqual(card.shopCount, 1)
+        let abroad = try XCTUnwrap(card.shown(purchaseLinks: false))
+        XCTAssertEqual(abroad.groups.map(\.key), ["library"])
+        XCTAssertNotNil(abroad.groups[0].note)
+        XCTAssertEqual(abroad.groups[0].links[0].look, .plain)
+        XCTAssertEqual(UsageStats.storeNames.filter { ["libby", "hoopla"].contains($0) }, ["libby", "hoopla"])
+    }
+
     /// A book whose file is already on the phone (read in the app, say) still gets the card,
     /// for buying a copy to keep or to give: without the download, with the stores unfolded.
     func testWithTheFileOnThePhoneTheStoresStayAndTheDownloadGoes() throws {

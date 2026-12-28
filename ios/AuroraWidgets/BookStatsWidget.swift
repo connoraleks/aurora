@@ -556,7 +556,8 @@ struct WidgetWeekBars: View {
                                     .frame(height: max(5, geo.size.height * day.effort / top))
                                     .widgetAccentable(isToday)
                             } else {
-                                Capsule().fill(palette.track).frame(height: 3)
+                                // A fixed day has no pages to draw: its line takes the accent, so it isn't blank.
+                                Capsule().fill(day.keepsStreak ? palette.accent : palette.track).frame(height: 3)
                             }
                         }
                         .frame(maxWidth: 24)

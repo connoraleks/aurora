@@ -54,8 +54,8 @@ enum UsageStats {
     static let bookStatuses: [String] = ["want_to_read", "reading", "finished", "did_not_finish"]
     static let progressFormats: [String] = ["physical", "ebook", "audiobook"]
     static let storeNames: [String] = [
-        "standard_ebooks", "gutenberg", "librivox", "bookshop", "kobo", "ebooks_com", "libro_fm",
-        "kindle", "audible", "apple_books", "other",
+        "standard_ebooks", "gutenberg", "librivox", "libby", "hoopla", "bookshop", "kobo",
+        "ebooks_com", "libro_fm", "kindle", "audible", "apple_books", "other",
     ]
 
     /// Where a book was added from.
