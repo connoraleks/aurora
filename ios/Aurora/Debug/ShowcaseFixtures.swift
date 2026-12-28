@@ -1515,6 +1515,21 @@ enum ShowcaseFixtures {
         return stack
     }
 
+    /// Your own order, saved: in a Library section, on the one Read shelf and inside a stack, so a
+    /// book stays where it was dropped when the shelf loads again.
+    private static let placeColumns = ["reorder_library": "library_position", "reorder_read_shelf": "read_position", "reorder_stack": "stack_position"]
+
+    /// Numbers the books 1, 2, 3… as those rpcs do. False for any other rpc.
+    static func reorder(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) -> Bool {
+        guard let column = placeColumns[name] else { return false }
+        let ids = (params["p_entries"] as? [String] ?? []).map { $0.lowercased() }
+        for i in (store["user_books"] ?? []).indices {
+            guard let id = store["user_books"]![i]["id"] as? String, let at = ids.firstIndex(of: id.lowercased()) else { continue }
+            store["user_books"]![i][column] = at + 1
+        }
+        return true
+    }
+
     /// A stack left with one book comes apart, as the database does it.
     private static func dropLoneStacks(_ store: inout [String: [[String: Any]]]) {
         for stack in (store["book_stacks"] ?? []).compactMap({ $0["id"] as? String }) {
@@ -1683,6 +1698,31 @@ enum ShowcaseFixtures {
             }
             return []
         }
+        // A new book goes into the library, and one put on a shelf or taken off it shows there.
+        if table == "user_books", method == "POST", let row = (body as? [String: Any]) ?? (body as? [[String: Any]])?.first,
+           let bookId = (row["book_id"] as? String)?.lowercased(),
+           let new = store["books"]?.first(where: { ($0["id"] as? String)?.lowercased() == bookId }) {
+            let has = store["user_books"]?.contains { ($0["user_id"] as? String) == s(me) && ($0["book_id"] as? String)?.lowercased() == bookId } == true
+            if !has {
+                var copy = entry(UUID(), book: lantern, status: row["status"] as? String ?? "want_to_read", format: "physical", percent: 0, updated: 0)
+                copy["book_id"] = bookId
+                copy["book"] = book(lantern).merging(new) { _, its in its }
+                store["user_books", default: []].insert(copy, at: 0)
+            }
+            return []
+        }
+        if table == "collection_books" {
+            func filter(_ name: String) -> String { (filters.first { $0.name == name }?.value ?? "").replacingOccurrences(of: "eq.", with: "").lowercased() }
+            let row = (body as? [String: Any]) ?? (body as? [[String: Any]])?.first
+            let shelf = (row?["collection_id"] as? String)?.lowercased() ?? filter("collection_id")
+            let copy = (row?["user_book_id"] as? String)?.lowercased() ?? filter("user_book_id")
+            guard let i = store["collections"]?.firstIndex(where: { ($0["id"] as? String)?.lowercased() == shelf }) else { return [] }
+            var held = store["collections"]![i]["books"] as? [[String: Any]] ?? []
+            held.removeAll { ($0["user_book_id"] as? String)?.lowercased() == copy }
+            if method == "POST" { held.append(["user_book_id": copy, "added_at": ago(minutes: 0), "position": held.count]) }
+            store["collections"]![i]["books"] = held
+            return []
+        }
         // What Sam posts in a discussion and how Sam votes, there when the page reloads.
         if table == "comments", method == "POST", var row = body as? [String: Any] {
             row.merge([
@@ -1693,7 +1733,7 @@ enum ShowcaseFixtures {
             store["comments", default: []].append(row)
             return []
         }
-        // A shelf Sam makes, and what goes on it. The app asks for the new shelf's id back.
+        // A shelf Sam makes (what goes on it: above). The app asks for the new shelf's id back.
         if table == "collections", method == "POST", let row = body as? [String: Any] {
             let made = row.merging([
                 "id": s(UUID()), "user_id": s(me), "description": NSNull(), "position": store["collections"]?.count ?? 0,
@@ -1701,12 +1741,6 @@ enum ShowcaseFixtures {
             ] as [String: Any]) { sent, _ in sent }
             store["collections", default: []].append(made)
             return [made]
-        }
-        if table == "collection_books", method == "POST", let row = body as? [String: Any], let shelf = row["collection_id"] as? String,
-           let i = store["collections"]?.firstIndex(where: { ($0["id"] as? String)?.lowercased() == shelf.lowercased() }) {
-            let books = store["collections"]![i]["books"] as? [[String: Any]] ?? []
-            store["collections"]![i]["books"] = books + [["user_book_id": row["user_book_id"] ?? NSNull(), "added_at": ago(minutes: 0), "position": books.count] as [String: Any]]
-            return []
         }
         if table == "round_ballots", method == "POST", var row = body as? [String: Any] {
             row["user_id"] = s(me)

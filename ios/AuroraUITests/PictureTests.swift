@@ -16,10 +16,12 @@ final class PictureTests: XCTestCase {
             // "reader::-readerChrome 0" adds arguments for that one picture, after a second colon.
             // "library:hold=Lantern_Keeper" holds the book with those words, for its menu, and
             // "library:hold=Hollow_Pines>Lend_this_copy" then taps that in it.
+            // "library:tap=Shelf>Cozy_winter>Add_books" taps each in turn, rows of a menu too.
             // An underscore is a space inside one: "reader:reader-search:-readerSearch harbor_master".
             let parts = item.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
             let hold = parts.count > 1 && parts[1].hasPrefix("hold=") ? parts[1].dropFirst("hold=".count).replacingOccurrences(of: "_", with: " ").split(separator: ">").map(String.init) : []
-            let script = parts.count > 1 && !parts[1].isEmpty && hold.isEmpty ? parts[1] : nil
+            let taps = parts.count > 1 && parts[1].hasPrefix("tap=") ? parts[1].dropFirst("tap=".count).replacingOccurrences(of: "_", with: " ").split(separator: ">").map(String.init) : []
+            let script = parts.count > 1 && !parts[1].isEmpty && hold.isEmpty && taps.isEmpty ? parts[1] : nil
             let more = parts.count > 2 ? parts[2].split(separator: " ").map { $0.replacingOccurrences(of: "_", with: " ") } : []
             for theme in list("THEMES", "night") {
                 for text in list("TEXT", "normal") {
@@ -35,6 +37,11 @@ final class PictureTests: XCTestCase {
                                 XCTAssertTrue(row.waitForExistence(timeout: 10), "the menu has no “\(words)”")
                                 row.tap()
                             }
+                        }
+                        for words in taps {
+                            let thing = app.button(words)
+                            XCTAssertTrue(thing.waitForExistence(timeout: 40), "nothing to tap says “\(words)”")
+                            thing.tap()
                         }
                         take(name, screen: parts[0], scripted: parts.count > 1)
                     }

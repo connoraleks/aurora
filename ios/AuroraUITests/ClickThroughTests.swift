@@ -187,6 +187,8 @@ final class ClickThroughTests: XCTestCase {
         keepPicture("library-went-back")
         pressToast("so it went back")
         XCTAssertTrue(text("Sorted by title").waitForNonExistence(timeout: 20), "it's still sorted by title")
+        // The note's button saves the order and then loads the shelf again: it has to stay there.
+        Thread.sleep(forTimeInterval: 3)
         XCTAssertGreaterThan(pines.frame.minX, salt.frame.minX, "it isn't where it was let go")
     }
 
@@ -268,6 +270,82 @@ final class ClickThroughTests: XCTestCase {
         reach(rest)
         rest.tap()
         XCTAssertTrue(app.navigationBars["Bookcase look"].waitForExistence(timeout: 20))
+    }
+
+    /// "Add a book" from the Library, then a change of mind: back in the Library, not left in Search.
+    func testCancelingASearchGoesBackToTheLibrary() {
+        open("library")
+        let add = app.buttons["Add"].firstMatch
+        let library = app.buttons["Filter and view"].firstMatch
+        XCTAssertTrue(library.waitForExistence(timeout: 40))
+        reach(add)
+        add.tap()
+        let addABook = app.button("Add a book")
+        XCTAssertTrue(addABook.waitForExistence(timeout: 20))
+        addABook.tap()
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN[c] {'Cancel', 'Close'}")).firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 20), "the search box isn't ready to type in")
+        keepPicture("search-from-library")
+        cancel.tap()
+        XCTAssertTrue(library.waitForExistence(timeout: 20), "canceling the search didn't go back to the Library")
+
+        // Words taken along to Search: the arrow goes back.
+        app.buttons["Search your books"].firstMatch.tap()
+        let box = app.textFields.firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 20))
+        box.typeText("mapmaker")
+        let everything = app.button("Search everything for")
+        reach(everything)
+        everything.tap()
+        let back = app.buttons["Back to Library"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 20), "Search has no way back")
+        XCTAssertTrue(text("The Mapmaker's Daughter").waitForExistence(timeout: 20))
+        keepPicture("search-back-arrow")
+        back.tap()
+        XCTAssertTrue(everything.waitForExistence(timeout: 20), "the arrow didn't go back to the Library as it was left")
+    }
+
+    /// With a shelf of yours open: one of your books and a new one, put on it from there.
+    func testAddBooksToTheOpenShelf() {
+        open("library")
+        let shelf = app.buttons["Shelf"].firstMatch
+        reach(shelf)
+        shelf.tap()
+        let cozy = app.button("Cozy winter")
+        XCTAssertTrue(cozy.waitForExistence(timeout: 20))
+        cozy.tap()
+        let addBooks = app.buttons["Add books"].firstMatch
+        reach(addBooks)
+        keepPicture("shelf-add-books")
+        addBooks.tap()
+        let sheet = app.navigationBars["Add to Cozy winter"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20))
+        keepPicture("add-to-shelf")
+        let mine = app.buttons["Add Hollow Pines"].firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 20))
+        // Folded, it's under the keyboard: moving the list puts that away.
+        if !mine.isHittable {
+            let finger = app.staticTexts["In your library"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            finger.press(forDuration: 0.05, thenDragTo: finger.withOffset(CGVector(dx: 0, dy: -120)))
+        }
+        reach(mine)
+        mine.tap()
+        XCTAssertTrue(app.buttons["Added. Take Hollow Pines off this shelf"].firstMatch.waitForExistence(timeout: 20))
+        let box = app.textFields["Search for books to add to Cozy winter"].firstMatch
+        for _ in 0 ..< 4 where !box.isHittable { app.swipeDown() }
+        box.tap()
+        box.typeText("mapmaker")
+        let new = app.buttons["Add The Mapmaker's Daughter"].firstMatch
+        reach(new)
+        new.tap()
+        XCTAssertTrue(text("On Want to read too").waitForExistence(timeout: 20))
+        keepPicture("add-to-shelf-added")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 20), "the sheet stayed open")
+        XCTAssertEqual(shelf.value as? String, "Cozy winter, 4 books")
+        XCTAssertTrue(app.button("The Mapmaker's Daughter").waitForExistence(timeout: 20), "the new book isn't on the shelf")
+        XCTAssertTrue(app.button("Hollow Pines").exists, "the book of yours isn't on the shelf")
+        keepPicture("shelf-books-added")
     }
 
     func testPickAWholeStackAndPutItOnANewShelf() {
