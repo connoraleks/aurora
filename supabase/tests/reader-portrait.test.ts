@@ -216,7 +216,7 @@ describe("books followed with their audiobook", () => {
     await db.admin("update public.user_books set format = $2 where id = $1", [copy.id, format]);
   };
 
-  it("are half ebook and half audiobook for the part that was", async () => {
+  it("are audiobook for the part that was", async () => {
     listener = await db.createUser("portrait-listener@example.com");
     // All of it, half of it, none of it, and a book marked as nothing with a quarter followed.
     await read("All Along", "ebook", [[50, true], [100, true]]);
@@ -225,7 +225,7 @@ describe("books followed with their audiobook", () => {
     await read("Unsaid", null, [[75, false], [100, true]]);
     const p = (await portrait(listener, listener))!;
     expect(p.formats).toEqual({ physical: 0, ebook: 3, audiobook: 0 });
-    expect(p.format_parts).toEqual({ physical: 0, ebook: 500 + 750 + 1000 + 125, audiobook: 500 + 250 + 125 });
+    expect(p.format_parts).toEqual({ physical: 0, ebook: 500 + 1000, audiobook: 1000 + 500 + 250 });
   });
 
   it("count what the reading gained, not where an import or a step back left it", async () => {
@@ -233,7 +233,7 @@ describe("books followed with their audiobook", () => {
     // Imported at 60%, back to 20%, then followed to the end: only the 80 since count.
     await read("Came From Elsewhere", "ebook", [[60, false, "storygraph"], [20, false], [100, true]]);
     const p = (await portrait(listener, listener))!;
-    expect(p.format_parts).toEqual({ physical: 0, ebook: 500, audiobook: 500 });
+    expect(p.format_parts).toEqual({ physical: 0, ebook: 0, audiobook: 1000 });
   });
 });
 

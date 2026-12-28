@@ -83,8 +83,8 @@ struct ReaderPortrait: Decodable, Equatable {
     var genreBooks = 0
     /// Finished books by the format they're marked with.
     var formats: [Format: Int] = [:]
-    /// The same in thousandths of a book, where a book followed with its audiobook (Listening) is
-    /// half ebook, half audiobook for that part. Nil from a database that doesn't send it yet.
+    /// The same in thousandths of a book, where the part of a book followed with its audiobook
+    /// (Listening) is audiobook. Nil from a database that doesn't send it yet.
     var formatParts: [Format: Int]?
     var length: Length?
     var series = Series()

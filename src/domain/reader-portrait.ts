@@ -27,8 +27,8 @@ export interface ReaderPortrait {
   /** Finished books by the format they're marked with. */
   formats: Record<PortraitFormat, number>;
   /**
-   * The same in thousandths of a book, where a book followed with its audiobook (Listening) is
-   * half ebook, half audiobook for that part. Null from a database that doesn't send it yet.
+   * The same in thousandths of a book, where the part of a book followed with its audiobook
+   * (Listening) is audiobook. Null from a database that doesn't send it yet.
    */
   formatParts: Record<PortraitFormat, number> | null;
   length: { medianPages: number; books: number } | null;

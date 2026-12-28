@@ -3,8 +3,8 @@
 -- * Marking a book finished, or logging it, sends a format along with the entry ("physical" when
 --   nobody said), and that used to become the book's format. Now "physical" on an entry labels
 --   nothing. The apps save a format the reader picks on the book itself.
--- * An entry remembers whether the reader was following the audiobook (Listening on the iPhone),
---   and the Reader portrait counts that part of the book half ebook, half audiobook.
+-- * An entry remembers whether the page was following the audiobook (Listening on the iPhone),
+--   and the Reader portrait counts that part of the book as audiobook.
 
 /** The reader's audiobook was playing along: this stretch was read and listened to at once. */
 alter table public.progress_events add column read_along boolean not null default false;
@@ -215,8 +215,7 @@ as $$
     where g.source not in ('goodreads', 'storygraph', 'hardcover')
     group by g.user_book_id
   ),
-  -- Each book as one whole: its followed part is half ebook and half audiobook, the rest is the
-  -- format it's marked with. A book with no format has only its followed part.
+  -- Each book as one whole: its followed part is audiobook, the rest is the format it's marked with. A book with no format has only its followed part.
   shares as (
     select f.format, coalesce(w.share, 0) as followed
     from finished f left join followed w on w.user_book_id = f.id
@@ -293,8 +292,8 @@ as $$
     'format_parts', (
       select jsonb_build_object(
         'physical', coalesce(sum(1000 - s.followed * 1000) filter (where s.format = 'physical'), 0)::int,
-        'ebook', (coalesce(sum(1000 - s.followed * 1000) filter (where s.format = 'ebook'), 0) + coalesce(sum(s.followed), 0) * 500)::int,
-        'audiobook', (coalesce(sum(1000 - s.followed * 1000) filter (where s.format = 'audiobook'), 0) + coalesce(sum(s.followed), 0) * 500)::int
+        'ebook', coalesce(sum(1000 - s.followed * 1000) filter (where s.format = 'ebook'), 0)::int,
+        'audiobook', (coalesce(sum(1000 - s.followed * 1000) filter (where s.format = 'audiobook'), 0) + coalesce(sum(s.followed), 0) * 1000)::int
       )
       from shares s
     ),

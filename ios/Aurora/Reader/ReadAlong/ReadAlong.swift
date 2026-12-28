@@ -236,9 +236,21 @@ final class ReadAlong {
         }
     }
 
-    /// The narrator and the book are moving on together: read and listened to at once. My pace
-    /// has no audiobook, and while it's paused the reader is reading by eye.
-    var isWithAudiobook: Bool { version != .pace && phase == .running }
+    /// The page is really following the narrator, so what's read now counts as listened to.
+    /// Being switched on isn't enough: with the audiobook quiet, or the reader pages away from
+    /// it, they're reading by eye. A page ahead or behind is only somebody turning it themselves.
+    var isWithAudiobook: Bool {
+        guard version != .pace, phase == .running else { return false }
+        if version == .listen, now().timeIntervalSince(lastFollowed) > Self.carryOver { return false }
+        guard !isPageClosed, let pages else { return true }
+        guard let narrated else { return false }
+        switch pages.narrationDistance(to: narrated.position) {
+        case .onScreen: return true
+        case .turns(let turns): return abs(turns) == 1
+        case .far: return false
+        case .unknown: return !isLookingAway
+        }
+    }
 
     var saysWhatToDo: Bool {
         switch phase {

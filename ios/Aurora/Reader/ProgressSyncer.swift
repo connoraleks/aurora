@@ -9,11 +9,10 @@ final class ProgressSyncer {
     private let bookId: UUID
     private let policy = ProgressPolicy()
     private var inFlight = false
-    /// The audiobook is playing along with the book right now (Listening, or Follow along).
+    /// The page is following the audiobook right now (Listening, or Follow along).
     var isReadAlong: () -> Bool = { false }
-    /// It was at some point since the last send. The place it's sent for may come a moment after
-    /// the narration ended, and that stretch was still followed.
-    private var followed = false
+    /// What was read since the last send, by ear and by eye.
+    private var stretch = ReadStretch()
 
     private(set) var lastError: Error?
 
@@ -25,8 +24,8 @@ final class ProgressSyncer {
 
     /// Call after every location change; it decides whether to send.
     func positionChanged(force: Bool = false) {
-        if isReadAlong() { followed = true }
         guard let book = library.book(id: bookId), book.shelfEntryId != nil else { return }
+        stretch.moved(to: book.percent, from: book.furthestKnownPercent, isFollowing: isReadAlong())
         guard !inFlight else { return }
         guard policy.shouldSync(
             percent: book.percent,
@@ -44,8 +43,9 @@ final class ProgressSyncer {
         let percent = book.percent
         try await api.logProgress(
             shelfEntryId: shelfEntryId, percent: percent, chapter: book.chapter, page: Self.page(book),
-            positionSeconds: Self.seconds(book), format: Self.format(book)
+            positionSeconds: Self.seconds(book), format: Self.format(book), readAlong: stretch.isListened
         )
+        _ = stretch.taken()
         lastError = nil
         library.update(bookId) {
             $0.lastSyncedPercent = percent
@@ -80,13 +80,12 @@ final class ProgressSyncer {
         // The last page of a book that wasn't at its end before: the finish moment plays once
         // the reader closes. Not for comics (a run of issues would stamp at every one).
         let finishes = percent >= 100 && (book.lastSyncedPercent ?? 0) < 100 && !book.isComic
-        let readAlong = followed
-        followed = false
+        let sent = stretch.taken()
         inFlight = true
         Task {
             defer { inFlight = false }
             do {
-                try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: chapter, page: page, positionSeconds: seconds, format: format, readAlong: readAlong)
+                try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: chapter, page: page, positionSeconds: seconds, format: format, readAlong: sent.isListened)
                 lastError = nil
                 library.update(bookId) {
                     $0.lastSyncedPercent = percent
@@ -95,9 +94,40 @@ final class ProgressSyncer {
                 if finishes { FinishMoment.shared.reachedEndInReader() }
             } catch {
                 // Goes with the next one.
-                if readAlong { followed = true }
+                stretch.add(sent)
                 lastError = error
             }
         }
+    }
+}
+
+/// How far the book moved on since the last send, split by whether the page was following the
+/// audiobook. One entry in the log is one or the other, so the larger part names it.
+struct ReadStretch: Equatable {
+    private(set) var listened = 0.0
+    private(set) var byEye = 0.0
+    private var place: Double?
+
+    var isListened: Bool { listened > byEye }
+
+    /// Only new ground counts: `known` is the furthest place already saved.
+    mutating func moved(to percent: Double, from known: Double?, isFollowing: Bool) {
+        defer { place = percent }
+        guard let place else { return }
+        let gained = percent - max(place, known ?? 0)
+        guard gained > 0 else { return }
+        if isFollowing { listened += gained } else { byEye += gained }
+    }
+
+    /// Hands over what there is and starts again from the same place.
+    mutating func taken() -> ReadStretch {
+        defer { (listened, byEye) = (0, 0) }
+        return self
+    }
+
+    /// A send that failed goes with the next one.
+    mutating func add(_ other: ReadStretch) {
+        listened += other.listened
+        byEye += other.byEye
     }
 }

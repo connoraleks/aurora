@@ -62,8 +62,8 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         icon: "check",
       },
       {
-        title: "Listening counts as both",
-        how: "Follow your audiobook in an ebook and your reader portrait counts that part half ebook, half audiobook.",
+        title: "Listening counts as audiobook",
+        how: "When the page follows your audiobook, your reader portrait counts that part of the book as audiobook.",
         icon: "chart",
         platforms: ["ios"],
       },
