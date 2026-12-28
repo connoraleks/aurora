@@ -411,6 +411,13 @@ struct ReaderView: View {
             model.save()
             dismiss()
         }
+        .makesWay(for: sheetIsOpen)
+    }
+
+    /// Any sheet over the page: each has a ✕ of its own.
+    private var sheetIsOpen: Bool {
+        showsContents || showsSettings || showsSearch || showsReadAlong || showsStory || model.pickedWord != nil
+            || model.quoteDraft != nil || model.quoteCard != nil || model.noteTarget != nil || model.clubMarks.showsSettings
     }
 
     private var bookmarkButton: some View { bookmarkButton(size: 44) }

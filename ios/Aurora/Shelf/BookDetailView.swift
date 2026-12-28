@@ -80,6 +80,9 @@ struct BookDetailView: View {
     /// Opened on your copy of a book that isn't in your library anymore: removed on the
     /// website or another device, and then the app reopened on this page (LastPlace).
     private var copyIsGone: Bool { openedEntryId != nil && entry == nil && shelf.loadedAt != nil }
+    /// Your library hasn't come in yet (a first launch, straight onto this page), so the book
+    /// can't be called missing from it. A saved copy that has the book is answer enough.
+    private var awaitsLibrary: Bool { entry == nil && shelf.loadedAt == nil }
     /// The EPUB or comic of this book on this device, and its audiobook: a book can have both.
     /// Tied to your copy, or (before the book is added) to the book.
     private var local: LocalBook? {
@@ -129,7 +132,11 @@ struct BookDetailView: View {
                             .frame(maxWidth: .infinity)
                     } else if entry == nil, catalogLoaded, catalogBook == nil {
                         ContentUnavailableView("Book not found", systemImage: "book.closed").padding(.top, 60)
-                    } else if entry == nil, openedBookId != nil {
+                    } else if openedEntryId != nil, awaitsLibrary, let failure = shelf.error {
+                        TryAgainView(message: failure) { await shelf.load() }
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 60)
+                    } else if awaitsLibrary || (entry == nil && openedBookId != nil) {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                     } else {
                         // An empty scroll view has no width to report, so the page would never appear.
@@ -164,6 +171,8 @@ struct BookDetailView: View {
                 }
             }
         }
+        // Opened from a notification or a link, this may be the first page to ask for your library.
+        .task { if shelf.loadedAt == nil { await shelf.load() } }
         .task(id: bookId) {
             guard let bookId else { return }
             async let page: Void = model.load(api: api, bookId: bookId)
@@ -457,7 +466,21 @@ struct BookDetailView: View {
     /// Where you are with the book, or for a book that isn't in your library, a way to add it.
     @ViewBuilder
     private func stateCard(_ book: PageBook) -> some View {
-        if let entry = book.entry { statePanel(entry) } else { addCard }
+        if let entry = book.entry {
+            statePanel(entry)
+        } else if awaitsLibrary {
+            Group {
+                if let failure = shelf.error {
+                    TryAgainView(message: failure) { await shelf.load() }
+                } else {
+                    ProgressView().padding(24).accessibilityLabel("Looking for it in your library")
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .glassPanel()
+        } else {
+            addCard
+        }
     }
 
     /// Whose it is and when it goes back, while the copy you have is a friend's.

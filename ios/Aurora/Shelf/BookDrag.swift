@@ -120,7 +120,7 @@ extension View {
     /// Lets a cover or row of your own Library be picked up and dragged.
     @ViewBuilder
     func bookDrag(ifOwn entry: ShelfEntry?, image: UIImage? = nil) -> some View {
-        if let entry {
+        if let entry, BookDragSource.isOn {
             modifier(BookDragSource(entry: entry, image: image))
         } else {
             self
@@ -134,6 +134,17 @@ extension View {
 }
 
 private struct BookDragSource: ViewModifier {
+    /// Off in the tap-through tests (`-noBookDrags`). Holding a book that can also be dragged
+    /// leaves one of iOS's own animations unfinished while the menu is open, and a test waits a
+    /// full minute for it before every step. Nothing runs meanwhile, so readers don't notice.
+    static let isOn: Bool = {
+        #if DEBUG
+        !ProcessInfo.processInfo.arguments.contains("-noBookDrags")
+        #else
+        true
+        #endif
+    }()
+
     let entry: ShelfEntry
     let image: UIImage?
 

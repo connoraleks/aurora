@@ -64,7 +64,9 @@ export function BookCover({
   const alt = `Cover of ${title}${authors?.length ? ` by ${authors.join(", ")}` : ""}`;
   // Callers size covers with a width class; only fall back to w-24 when they don't.
   const sized = className?.split(/\s+/).some((c) => /^(?:[a-z]+:)?w-/.test(c));
-  const frame = cn("aspect-[2/3] shrink-0 overflow-hidden rounded-[6px] shadow-md ring-1 ring-white/10", !sized && "w-24", className);
+  // The corners follow the size: a tenth of the width, up to 6px, so a small cover isn't a pill
+  // (CoverShape on the iPhone). A percent up and down is of the height, hence the second one.
+  const frame = cn("aspect-[2/3] shrink-0 overflow-hidden rounded-[min(6px,10%)_/_min(6px,6.667%)] shadow-md ring-1 ring-white/10", !sized && "w-24", className);
   if (src) {
     const small = className?.split(/\s+/).some((c) => SMALL_WIDTH.test(c));
     return (

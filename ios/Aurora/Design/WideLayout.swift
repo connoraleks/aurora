@@ -1,10 +1,17 @@
 import SwiftUI
+import UIKit
 
 /// Shared sizes for wide screens (iPad, the unfolded iPhone Duo), so screens agree on how
 /// wide a column of cards gets instead of each picking its own number.
 enum WideLayout {
     /// A single column of cards or text: readable, and centered when the window is wider.
     static let readableWidth: CGFloat = 720
+    /// A column under a page's small title. The unfolded iPhone Duo draws that title at the left
+    /// edge, so a centered column started further in than its own title: there it fills the
+    /// width. An iPad centers the title, over a readable column.
+    @MainActor static var underTitleWidth: CGFloat {
+        UIDevice.current.userInterfaceIdiom == .phone ? .infinity : readableWidth
+    }
     /// A short form (sign in): narrower than a column of cards.
     static let formWidth: CGFloat = 520
 }

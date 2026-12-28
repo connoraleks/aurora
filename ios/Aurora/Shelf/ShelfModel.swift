@@ -54,6 +54,8 @@ final class ShelfModel {
     @ObservationIgnored private var statusPicks = StatusPicks()
     /// The newest load's stats, still on their way.
     @ObservationIgnored private var settling: Task<Void, Never>?
+    /// The newest load, while your books are on their way.
+    @ObservationIgnored private var loading: Task<Void, Never>?
 
     init(api: AuroraAPI) {
         self.api = api
@@ -81,12 +83,26 @@ final class ShelfModel {
     /// Loads everything. Your books show as soon as they are in: one round of requests
     /// straight to the database, where your books come with where you put them. Stats and automatic stack names go through the website,
     /// which is slower, so they follow without holding up the shelf, a save or a sheet.
+    ///
+    /// The load is the shelf's own: a screen's `.task` ends when something covers the screen (a
+    /// notification opening a book over Home), and a load that ended with it left every book
+    /// looking as if it weren't in your library.
     func load(force: Bool = false) async {
-        if !force, let loadedAt, Date().timeIntervalSince(loadedAt) < 60 { return }
+        if !force {
+            if let loadedAt, Date().timeIntervalSince(loadedAt) < 60 { return }
+            if let loading { return await loading.value }
+        }
         loadGeneration += 1
         let generation = loadGeneration
         isLoading = entries.isEmpty
         error = nil
+        let task = Task { await fetch(generation) }
+        loading = task
+        await task.value
+        if loading == task { loading = nil }
+    }
+
+    private func fetch(_ generation: Int) async {
         let api = self.api
         let lateStats = Task { try? await api.stats() }
         let lateNames = Task { try? await api.automaticStackNames() }
