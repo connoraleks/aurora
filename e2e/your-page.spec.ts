@@ -13,6 +13,8 @@ test("what you put on your page stays there when you change something else, and 
 
   // Bookcase look saves the same page: nothing else on it may change.
   await robin.goto("/shelf");
+  // The page notes that you were there once its scripts run (src/components/back-trail.tsx).
+  await expect.poll(() => robin.evaluate(() => sessionStorage.getItem("aurora-back-trail"))).toContain('"/shelf"');
   await robin.goto("/profile/customize/bookcase");
   await robin.getByRole("button", { name: "Walnut", exact: true }).click();
   await robin.getByRole("button", { name: "Save", exact: true }).click();

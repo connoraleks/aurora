@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BookCoverLink } from "@/components/book-links";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { BorrowForm, LoanButtons } from "@/components/lending";
 import { Avatar } from "@/components/ui/avatar";
 import { BackLink } from "@/components/ui/back-link";
-import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
 import { borrowOffer, firstName, lendingTime, loanDay, waitlistNow } from "@/domain/lending";
@@ -32,9 +31,7 @@ export default async function BorrowPage({ params }: PageProps<"/friends/lending
       <CoverBackdrop book={book} />
       <BackLink href="/friends/lending" label="Friends' lending shelf" />
       <header className="flex items-center gap-4">
-        <Link href={`/books/${book.id}`} className="shrink-0">
-          <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-20" priority />
-        </Link>
+        <BookCoverLink book={book} className="w-20" />
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-sm font-medium text-ink-muted">{offer.title}</p>
           <h1 className="font-display text-2xl leading-tight font-semibold tracking-tight text-balance text-ink sm:text-3xl">{book.title}</h1>

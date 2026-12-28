@@ -668,7 +668,6 @@ enum ShowcaseFixtures {
         case "buddy_read": return buddyRead
         case "my_buddy_reads": return [Any]()
         case "friends_lending": return friendsLending(book: (params["p_book"] as? String)?.lowercased())
-        case "my_lending": return lends ? myLending : [Any]()
         case "my_borrowing": return lends ? myBorrowing : [Any]()
         case "free_to_share":
             return [(rivers, true, true), (pines, true, false), (salt, false, true)].map { b, ebook, audiobook in
@@ -1448,7 +1447,24 @@ enum ShowcaseFixtures {
         return copies.filter { asked == nil || ($0["book"] as? [String: Any])?["id"] as? String == asked }
     }
 
-    static var myLending: [Any] {
+    /// my_lending and set_lending: your copies on the lending shelf, kept as you put them there and take them off.
+    static func lending(_ name: String, params: [String: Any], store: inout [String: [[String: Any]]]) -> [[String: Any]] {
+        var rows = store["my_lending"] ?? (lends ? myLending : [])
+        guard name == "set_lending", let copy = (params["p_user_book"] as? String)?.lowercased(),
+              let mine = store["user_books"]?.first(where: { ($0["id"] as? String)?.lowercased() == copy }) else { return rows }
+        let known = rows.first { $0["user_book_id"] as? String == copy }
+        rows.removeAll { $0["user_book_id"] as? String == copy }
+        let on = params["p_on"] as? Bool ?? false
+        if on || known?["loan"] is [String: Any] {
+            let new: [String: Any] = ["user_book_id": copy, "book": mine["book"] ?? NSNull(), "kept": false, "loan": NSNull(), "waiting": [Any]()]
+            let choices: [String: Any] = ["on": on, "remind_days": params["p_remind_days"] ?? NSNull(), "note": params["p_note"] ?? NSNull()]
+            rows.append((known ?? new).merging(choices) { $1 })
+        }
+        store["my_lending"] = rows
+        return rows
+    }
+
+    static var myLending: [[String: Any]] {
         [
             [
                 "user_book_id": s(ePines), "book": book(pines), "on": true, "remind_days": 28, "note": "Signed, please keep the jacket on", "kept": false,

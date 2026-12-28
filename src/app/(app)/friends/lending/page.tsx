@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BookMenu } from "@/components/book-menu";
 import { LendIcon } from "@/components/lending-sections";
 import { ShelfPlank } from "@/components/shelf-look";
 import { CoverShelf, ShelfTile } from "@/components/shelf-tile";
@@ -29,16 +30,19 @@ function CopyTile({ copy, today, edge }: { copy: FriendCopy; today: string; edge
   const { book } = copy;
   const label = friendCopyLabel(copy, today);
   return (
-    <ShelfTile
-      href={copy.with_me ? `/books/${book.id}` : `/friends/lending/${copy.user_book_id}`}
-      title={`${book.title}, ${firstName(copy.owner)}'s copy`}
-      book={book}
-      label={label}
-      edge={edge}
-      faded={copy.state !== "home" && !copy.with_me}
-      overName
-      below={<span className="truncate text-xs text-ink-muted">{labelWords(label)}</span>}
-    />
+    // Right-click or hold it for the book's menu, as in your Library.
+    <BookMenu bookId={book.id} title={book.title}>
+      <ShelfTile
+        href={copy.with_me ? `/books/${book.id}` : `/friends/lending/${copy.user_book_id}`}
+        title={`${book.title}, ${firstName(copy.owner)}'s copy`}
+        book={book}
+        label={label}
+        edge={edge}
+        faded={copy.state !== "home" && !copy.with_me}
+        overName
+        below={<span className="truncate text-xs text-ink-muted">{labelWords(label)}</span>}
+      />
+    </BookMenu>
   );
 }
 
@@ -131,14 +135,16 @@ export default async function LendingPage({ searchParams }: PageProps<"/friends/
             <ul className="grid grid-cols-1 gap-x-8 divide-y divide-line sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-3">
               {free.map((b) => (
                 <li key={b.id} className="flex items-center gap-3 py-3">
-                  <Link href={`/books/${b.id}`} className="group flex min-w-0 flex-1 items-center gap-3">
-                    <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-11" />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="line-clamp-2 text-sm font-semibold text-ink group-hover:text-accent">{b.title}</span>
-                      {b.authors[0] && <span className="truncate text-xs text-ink-muted">{b.authors[0]}</span>}
-                      <span className="text-xs text-ink-faint">{freeFormats(b)}</span>
-                    </span>
-                  </Link>
+                  <BookMenu bookId={b.id} title={b.title} compact className="min-w-0 flex-1">
+                    <Link href={`/books/${b.id}`} className="group flex min-w-0 items-center gap-3">
+                      <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-11" />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="line-clamp-2 text-sm font-semibold text-ink group-hover:text-accent">{b.title}</span>
+                        {b.authors[0] && <span className="truncate text-xs text-ink-muted">{b.authors[0]}</span>}
+                        <span className="text-xs text-ink-faint">{freeFormats(b)}</span>
+                      </span>
+                    </Link>
+                  </BookMenu>
                   <ButtonLink href={`/books/${b.id}/share?to=recommend`} size="sm" variant="secondary" aria-label={`Send ${b.title} to a friend`}>
                     Send
                   </ButtonLink>

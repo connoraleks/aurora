@@ -453,6 +453,12 @@ enum ShowcaseRouter {
                 log("RPC \(name) ok")
                 return (200, Data("null".utf8), [:])
             }
+            // Your lending shelf, kept as you change it.
+            if name == "my_lending" || name == "set_lending" {
+                let rows = lock.withLock { ShowcaseFixtures.lending(name, params: params, store: &store) }
+                log("RPC \(name) -> \(rows.count)")
+                return (200, json(rows), [:])
+            }
             // Comments and emoji on the book's own words, kept as they're left.
             if let value = lock.withLock({ ShowcasePassages.rpc(name, params: params, store: &store) }) {
                 log("RPC \(name) ok")

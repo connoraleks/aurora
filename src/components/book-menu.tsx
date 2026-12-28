@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import { updateShelfAction } from "@/app/(app)/books/actions";
-import { bookMenuStateAction, quickRemoveAction } from "@/app/(app)/books/menu-actions";
+import { bookMenuStateAction, quickLendAction, quickRemoveAction } from "@/app/(app)/books/menu-actions";
 import { toggleShelfBookAction, unstackBooksAction } from "@/app/(app)/shelf/actions";
 import { HoldMenu, MenuDivider, menuHeadingClass, menuItemClass } from "@/components/ui/hold-menu";
+import { Forward } from "@/components/ui/menu-icons";
 import { PendingButton } from "@/components/ui/pending-button";
 import { useQuickShelve } from "@/components/use-quick-shelve";
+import { LENDING_COPY, type LendMenu } from "@/domain/lending";
 import { cn } from "@/lib/cn";
 
 const STATUSES = [
@@ -32,7 +34,13 @@ export interface GiftFriend {
 
 /** What the menu shows for a book: your copy (null when it isn't in your library) and your shelves. */
 export interface BookMenuState {
-  entry: { id: string; status: string; inStack: boolean } | null;
+  entry: {
+    id: string;
+    status: string;
+    inStack: boolean;
+    /** Lending your copy to a friend. Null when the copy is a friend's. */
+    lend: LendMenu | null;
+  } | null;
   shelves: BookMenuShelf[];
 }
 
@@ -40,7 +48,7 @@ export interface BookMenuState {
  * The menu behind a book, wherever its cover or row shows: right-click it, hold it on a touch
  * screen, or use its ⋯ button (shown on hover, keyboard focus and, on big covers, touch
  * screens). A book in your library can be logged, finished, moved, shelved, re-covered,
- * recommended, shared or removed without opening it; any other book can be added, recommended
+ * recommended, lent to a friend, shared or removed without opening it; any other book can be added, recommended
  * or shared. On a friend's bookcase, a book they want to read can also be given to them. Mirrors the iPhone app's long-press menu (ios/Aurora/Shelf/BookMenu.swift).
  *
  * Your Library passes what it already knows (`known`); everywhere else the menu asks when it
@@ -236,6 +244,7 @@ export function BookMenu({
               <Link role="menuitem" href={`/books/${bookId}#friends`} className={menuItemClass}>
                 Recommend to a friend
               </Link>
+              {entry?.lend && <LendItem entryId={entry.id} bookId={bookId} lend={entry.lend} close={close} />}
               {giveTo && (
                 <Link role="menuitem" href={`/books/${bookId}/give/${giveTo.username}`} className={menuItemClass}>
                   Give to {giveTo.firstName}
@@ -271,5 +280,70 @@ export function BookMenu({
     >
       {children}
     </HoldMenu>
+  );
+}
+
+/**
+ * "Lend this copy": one press puts it on the lending shelf. Once it's there, or out with a
+ * friend, the same row says so and goes to the book's own Lend row, with everything about it.
+ * Undo takes it back off right after, like the iPhone app's.
+ */
+function LendItem({ entryId, bookId, lend, close }: { entryId: string; bookId: string; lend: LendMenu; close: () => void }) {
+  const router = useRouter();
+  const [note, setNote] = useState<string | null>(null);
+  // What was done here since it opened, ahead of the page's own answer.
+  const [lent, setLent] = useState<boolean | null>(null);
+  const [saving, start] = useTransition();
+  const row = useRef<HTMLButtonElement>(null);
+  const on = lent ?? lend.on;
+
+  function press() {
+    if (saving) return;
+    if (on) {
+      router.push(`/books/${bookId}#lend`);
+      close();
+      return;
+    }
+    start(async () => {
+      const { error, hidden } = await quickLendAction(entryId, bookId, true);
+      setLent(error ? null : true);
+      setNote(error ?? (hidden ? LENDING_COPY.lentHidden : LENDING_COPY.lentNow));
+    });
+  }
+
+  function undo() {
+    if (saving) return;
+    // The button goes away with the note: the keyboard's place moves up to the row.
+    row.current?.focus();
+    start(async () => {
+      const { error } = await quickLendAction(entryId, bookId, false);
+      setLent(!!error);
+      setNote(error ?? null);
+    });
+  }
+
+  return (
+    <>
+      {/* Never disabled: it keeps the keyboard's place while it saves and turns into the way there. */}
+      <button ref={row} role="menuitem" type="button" aria-busy={saving} onClick={press} className={menuItemClass}>
+        <span className="flex min-w-0 flex-col">
+          Lend this copy
+          {on && !note && <span className="text-xs text-ink-muted">{lend.value}</span>}
+        </span>
+        {on && <Forward />}
+      </button>
+      {(note || saving) && (
+        <div className="flex items-center gap-2 px-3 pb-1">
+          <p className="flex-1 text-xs text-ink-muted" role="status">
+            {saving ? "Saving…" : note}
+          </p>
+          {lent && !saving && (
+            <button role="menuitem" type="button" onClick={undo} className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-semibold text-accent hover:bg-surface-sunken focus-visible:bg-surface-sunken">
+              Undo
+            </button>
+          )}
+        </div>
+      )}
+    </>
   );
 }
